@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 
+	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -63,21 +64,46 @@ func (r *Reconciler) contractTaken(
 	return eck.ContractTakenMessage(values.SearchConfig, holder), nil
 }
 
-// stageContractTaken puts ContractTaken and message on StorageContractReady,
-// over whatever ocf reported there, and does nothing when message is empty.
-// ocf answers the guard with Blocked, which also means that the user Secret
-// is not there yet, and a blocked user Secret hides the guard. The reason is
-// the one that a DatabaseServer reports for the same case.
-func stageContractTaken(server *v1.SearchServer, message string) {
-	if message == "" {
-		return
+// clusterTaken says why es, the ECK resource of the name the server derives,
+// is not this server's to write, and returns the empty string when this server
+// controls it. An ECK resource with no controller is taken: see
+// eck.ClusterTakenMessage.
+func clusterTaken(server *v1.SearchServer, es *esv1.Elasticsearch) string {
+	holder := metav1.GetControllerOf(es)
+	if holder != nil && holder.UID == server.UID {
+		return ""
 	}
 
-	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
-		Type:               v1.ConditionStorageContractReady,
-		Status:             metav1.ConditionFalse,
-		Reason:             v1.ReasonContractTaken,
-		Message:            conditions.BoundMessage(message),
-		ObservedGeneration: server.Generation,
-	})
+	return eck.ClusterTakenMessage(es.Name, holder)
+}
+
+// stageTakenNames reports every derived name of the server that somebody else
+// holds, on the condition of the component that writes that object, over
+// whatever ocf reported there. ocf answers a guard with Blocked, which also
+// means that the user Secret is not there yet, and a blocked user Secret
+// hides the guard. The reasons are the ones that a DatabaseServer reports for
+// the same cases.
+func stageTakenNames(server *v1.SearchServer, resolved resolvedSpec) {
+	taken := []struct {
+		conditionType string
+		reason        string
+		message       string
+	}{
+		{v1.ConditionStorageContractReady, v1.ReasonContractTaken, resolved.contractTaken},
+		{v1.ConditionElasticsearchReady, v1.ReasonClusterTaken, resolved.clusterTaken},
+	}
+
+	for _, held := range taken {
+		if held.message == "" {
+			continue
+		}
+
+		meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+			Type:               held.conditionType,
+			Status:             metav1.ConditionFalse,
+			Reason:             held.reason,
+			Message:            conditions.BoundMessage(held.message),
+			ObservedGeneration: server.Generation,
+		})
+	}
 }

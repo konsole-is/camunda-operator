@@ -79,7 +79,7 @@ var _ = Describe("SearchServer objects of the user", func() {
 		Expect(k8sClient.Create(ctx, es)).To(Succeed())
 		createServer(server)
 
-		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionTrue, string(component.Suspended))
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		expectKept(client.ObjectKeyFromObject(es), &esv1.Elasticsearch{}, es.UID)
 	})
 })

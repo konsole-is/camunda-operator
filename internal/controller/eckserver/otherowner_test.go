@@ -22,15 +22,19 @@ import (
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // heldBy returns the owner references of an object that the SearchServer
@@ -176,10 +180,10 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		server := newServer(namespace, occupant.Name, eck.ShippedClass)
 		createServer(server)
 
-		blocked := expectConditionReason(
-			server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, string(component.GuardBlocked),
+		taken := expectConditionReason(
+			server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken,
 		)
-		Expect(blocked.Message).To(ContainSubstring("SearchServer holder"))
+		Expect(taken.Message).To(Equal(eck.ClusterTakenMessage(occupant.Name, &occupant.OwnerReferences[0])))
 		expectUntouched(occupant, &esv1.Elasticsearch{})
 
 		By("deleting the ECK resource of the other owner")
@@ -188,6 +192,87 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
 			g.Expect(metav1.IsControlledBy(es, latestServer(g, server))).To(BeTrue())
 		})
-		expectReasonCleared(server, v1.ConditionElasticsearchReady, string(component.GuardBlocked))
+		expectReasonCleared(server, v1.ConditionElasticsearchReady, v1.ReasonClusterTaken)
+	})
+
+	// An ECK resource that a person wrote holds data that the server did not
+	// build. The apply rewrites its spec, and the owner reference that it
+	// leaves behind deletes that data with the server.
+	It("writes no ECK resource that a person wrote, and takes the name once it is free", func() {
+		namespace := newNamespace()
+		external := &esv1.Elasticsearch{
+			ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: namespace},
+			Spec: esv1.ElasticsearchSpec{
+				Version:  serverVersion,
+				NodeSets: []esv1.NodeSet{{Name: "default", Count: 3}},
+			},
+		}
+		Expect(k8sClient.Create(ctx, external)).To(Succeed())
+
+		server := newServer(namespace, external.Name, eck.ShippedClass)
+		createServer(server)
+
+		taken := expectConditionReason(
+			server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken,
+		)
+		Expect(taken.Message).To(Equal(eck.ClusterTakenMessage(external.Name, nil)))
+		expectUntouched(external, &esv1.Elasticsearch{})
+
+		By("deleting the ECK resource that the person wrote")
+		Expect(k8sClient.Delete(ctx, external)).To(Succeed())
+
+		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
+			g.Expect(metav1.IsControlledBy(es, latestServer(g, server))).To(BeTrue())
+		})
+		makeHealthy(server)
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionTrue, v1.ReasonHealthy)
+	})
+
+	// The names that the server derives are the names that the cluster of the
+	// ECK resource reads: its file realm, its keystore, its HTTPS Service, and
+	// the Secrets that ECK publishes for it. A server of a recreated name
+	// meets the ECK resource of its predecessor this way until the garbage
+	// collector removes it.
+	It("writes nothing that the cluster of another owner reads", func() {
+		namespace := newNamespace()
+		settings := newSettings(providersv1.ECKSettingsSpec{
+			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+		})
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		occupant := &esv1.Elasticsearch{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:            "search",
+				Namespace:       namespace,
+				OwnerReferences: heldBy("predecessor"),
+			},
+			Spec: esv1.ElasticsearchSpec{
+				Version:  serverVersion,
+				NodeSets: []esv1.NodeSet{{Name: "default", Count: 1}},
+			},
+		}
+		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
+
+		server := newServer(namespace, occupant.Name, classOf(settings.Name).Name)
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket.Name}
+		createECKSecrets(server)
+		createServer(server)
+
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
+
+		derived := map[client.ObjectKey]client.Object{
+			{Namespace: namespace, Name: eck.UserSecretName(server)}:   &corev1.Secret{},
+			{Namespace: namespace, Name: eck.RolesSecretName(server)}:  &corev1.Secret{},
+			{Namespace: namespace, Name: server.Spec.SearchConfig}:     &v1.SearchConfig{},
+			{Namespace: namespace, Name: server.Name + "-es-exporter"}: &appsv1.Deployment{},
+		}
+		Consistently(func(g Gomega) {
+			g.Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(server))).To(BeZero())
+			latest := latestServer(g, server)
+			g.Expect(meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
+			g.Expect(latest.Status.SnapshotRepository).To(BeEmpty())
+			for key, obj := range derived {
+				g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, obj))).To(BeTrue(), key.Name)
+			}
+		}, 3*time.Second, interval).Should(Succeed())
 	})
 })

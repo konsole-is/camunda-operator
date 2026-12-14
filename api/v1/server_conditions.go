@@ -29,4 +29,15 @@ const (
 	// The message names the owner, or says that no owner controls it. Give this
 	// server a name of its own, or remove that contract.
 	ReasonContractTaken = "ContractTaken"
+	// ReasonClusterTaken is the reason of a server that derives the name of an
+	// existing cluster of the external operator that it does not control: a
+	// CloudNativePG cluster on ClusterReady of a DatabaseServer, and an ECK
+	// Elasticsearch on ElasticsearchReady of a SearchServer. The server does
+	// not write to that cluster and runs nothing itself, so the data of the
+	// other owner stays unchanged. The server publishes no contract for that
+	// cluster and sets up no backup of it. A DatabaseServer keeps the archive
+	// that it wrote before and its history. The message names the holder, or
+	// says that no owner controls it. Remove that cluster, or give this server
+	// a name of its own.
+	ReasonClusterTaken = "ClusterTaken"
 )

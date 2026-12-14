@@ -411,7 +411,16 @@ func (s *SnapshotStorage) Keystore() bool {
 // alone, never from the settings of the repository. The Secret is rendered
 // only while storage needs keystore entries. Otherwise the component deletes
 // it when it carries the owner reference of server. A nil storage needs none.
-func KeystoreComponent(server *v1.SearchServer, storage *SnapshotStorage) (*component.Component, error) {
+//
+// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
+// server belongs to somebody else, and empty otherwise. While it is set, a
+// guard keeps the apply off the Secret, because the cluster of the other owner
+// can read it under this name.
+func KeystoreComponent(
+	server *v1.SearchServer,
+	storage *SnapshotStorage,
+	clusterTaken string,
+) (*component.Component, error) {
 	keystoreSecret, err := secret.NewBuilder(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      KeystoreSecretName(server),
@@ -420,7 +429,7 @@ func KeystoreComponent(server *v1.SearchServer, storage *SnapshotStorage) (*comp
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: storage.KeystoreEntries(),
-	}).Build()
+	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
 	if err != nil {
 		return nil, err
 	}

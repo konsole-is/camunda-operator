@@ -101,7 +101,16 @@ const CamundaRole = `camunda:
 // delete of that Secret always rotates the password. The controller must
 // reconcile the component through credentials.NewApplyClient for the
 // precondition to hold.
-func CredentialsComponent(server *v1.SearchServer, password credentials.Password) (*component.Component, error) {
+//
+// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
+// server belongs to somebody else, and empty otherwise. While it is set, a
+// guard keeps the apply off both Secrets, because the cluster of the other
+// owner can read them under these names.
+func CredentialsComponent(
+	server *v1.SearchServer,
+	password credentials.Password,
+	clusterTaken string,
+) (*component.Component, error) {
 	userSecret, err := secret.NewBuilder(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        UserSecretName(server),
@@ -115,7 +124,7 @@ func CredentialsComponent(server *v1.SearchServer, password credentials.Password
 			PasswordKey: []byte(password.Value),
 			RolesKey:    []byte(UserRole),
 		},
-	}).Build()
+	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +137,7 @@ func CredentialsComponent(server *v1.SearchServer, password credentials.Password
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{RolesFileKey: []byte(CamundaRole)},
-	}).Build()
+	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
 	if err != nil {
 		return nil, err
 	}

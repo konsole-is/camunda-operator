@@ -63,7 +63,7 @@ func TestMetricsComponentOmitsUnsupportedServiceMonitor(t *testing.T) {
 	t.Parallel()
 
 	f := goldenRealistic()
-	comp, err := MetricsComponent(f.server, f.resolve(t), false, 0)
+	comp, err := MetricsComponent(f.server, f.resolve(t), false, "", 0)
 
 	// Typed objects carry no TypeMeta until serialized, so compare Go types.
 	objects := previewObjects(t, comp, err)
@@ -80,7 +80,7 @@ func TestExporterReadsTheEndpointAndTheUserOfTheServer(t *testing.T) {
 	t.Parallel()
 
 	f := goldenRealistic()
-	comp, err := MetricsComponent(f.server, f.resolve(t), true, 0)
+	comp, err := MetricsComponent(f.server, f.resolve(t), true, "", 0)
 	objects := previewObjects(t, comp, err)
 
 	pod := findObject[*appsv1.Deployment](t, objects).Spec.Template.Spec

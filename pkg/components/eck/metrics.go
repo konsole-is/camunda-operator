@@ -67,10 +67,16 @@ const (
 // omitted and the exporter still runs. gracePeriod is the time that the
 // exporter has to become ready before MetricsReady reports Degraded or Down.
 // Zero keeps the progress reason.
+//
+// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
+// server belongs to somebody else, and empty otherwise. While it is set, the
+// component is disabled as if monitoring were off, because the exporter reads
+// the cluster of the other owner.
 func MetricsComponent(
 	server *v1.SearchServer,
 	values Resolved,
 	serviceMonitorSupported bool,
+	clusterTaken string,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
 	exporter, err := deployment.NewBuilder(exporterDeployment(server, values)).Build()
@@ -95,7 +101,7 @@ func MetricsComponent(
 	return component.NewComponentBuilder().
 		WithName("metrics").
 		WithConditionType(v1.ConditionMetricsReady).
-		WithFeatureGate(feature.NewBooleanGate(MonitoringEnabled(values))).
+		WithFeatureGate(feature.NewBooleanGate(MonitoringEnabled(values) && clusterTaken == "")).
 		WithResource(exporter, component.DeleteOnlyIfOwned()).
 		WithResource(metrics, component.DeleteOnlyIfOwned()).
 		IncludeWhen(serviceMonitorSupported, func() component.Resource { return monitor }, component.DeleteOnlyIfOwned()).

@@ -19,6 +19,7 @@ package eckserver
 import (
 	"testing"
 
+	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -101,32 +102,100 @@ func TestContractTakenRefusesASearchConfigTheServerDoesNotControl(t *testing.T) 
 	}
 }
 
-// A taken name shows as ContractTaken on StorageContractReady, the reason a
-// DatabaseServer reports for the same case, with the message that names the
-// holder. A free name leaves the condition as the component reported it.
-func TestStageContractTakenReportsTheHolder(t *testing.T) {
+// An ECK resource of the name the server derives is the server's only while
+// the server controls it. One that another owner controls, or that nothing
+// controls, is taken: it holds data that the server did not build.
+func TestClusterTakenRefusesAnElasticsearchTheServerDoesNotControl(t *testing.T) {
 	t.Parallel()
 
-	blocked := metav1.Condition{
-		Type:   v1.ConditionStorageContractReady,
-		Status: metav1.ConditionFalse,
-		Reason: "Blocked",
+	server := &v1.SearchServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: "search-ns", UID: "server-uid"},
 	}
-	message := eck.ContractTakenMessage("search-config", nil)
+	predecessor := metav1.OwnerReference{
+		APIVersion: v1.GroupVersion.String(),
+		Kind:       "SearchServer",
+		Name:       "search",
+		UID:        "predecessor-uid",
+		Controller: new(true),
+	}
+
+	tests := []struct {
+		name   string
+		owners []metav1.OwnerReference
+		want   string
+	}{
+		{
+			name: "controlled by the server",
+			owners: []metav1.OwnerReference{
+				{Kind: "SearchServer", Name: "search", UID: server.UID, Controller: new(true)},
+			},
+		},
+		{
+			name:   "controlled by a server of the same name that was deleted",
+			owners: []metav1.OwnerReference{predecessor},
+			want:   eck.ClusterTakenMessage(server.Name, &predecessor),
+		},
+		{name: "written by a person", want: eck.ClusterTakenMessage(server.Name, nil)},
+		{
+			name: "owned by the server, but not as its controller",
+			owners: []metav1.OwnerReference{
+				{Kind: "SearchServer", Name: "search", UID: server.UID, Controller: new(false)},
+			},
+			want: eck.ClusterTakenMessage(server.Name, nil),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			es := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{
+				Name:            server.Name,
+				Namespace:       server.Namespace,
+				OwnerReferences: tt.owners,
+			}}
+
+			assert.Equal(t, tt.want, clusterTaken(server, es))
+		})
+	}
+}
+
+// A taken name shows on the condition of the component that writes the
+// object, with the reason that a DatabaseServer reports for the same case and
+// the message that names the holder. A free name leaves the condition as the
+// component reported it.
+func TestStageTakenNamesReportsTheHolder(t *testing.T) {
+	t.Parallel()
+
+	blocked := func(conditionType string) metav1.Condition {
+		return metav1.Condition{Type: conditionType, Status: metav1.ConditionFalse, Reason: "Blocked"}
+	}
+	contract := eck.ContractTakenMessage("search-config", nil)
+	cluster := eck.ClusterTakenMessage("search", nil)
 
 	free := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
-	free.Status.Conditions = []metav1.Condition{blocked}
-	stageContractTaken(free, "")
+	free.Status.Conditions = []metav1.Condition{
+		blocked(v1.ConditionStorageContractReady), blocked(v1.ConditionElasticsearchReady),
+	}
+	stageTakenNames(free, resolvedSpec{})
 	assert.Equal(t, "Blocked", free.Status.Conditions[0].Reason)
+	assert.Equal(t, "Blocked", free.Status.Conditions[1].Reason)
 
 	taken := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Generation: 3}}
-	taken.Status.Conditions = []metav1.Condition{blocked}
-	stageContractTaken(taken, message)
+	taken.Status.Conditions = []metav1.Condition{
+		blocked(v1.ConditionStorageContractReady), blocked(v1.ConditionElasticsearchReady),
+	}
+	stageTakenNames(taken, resolvedSpec{contractTaken: contract, clusterTaken: cluster})
 
-	condition := meta.FindStatusCondition(taken.Status.Conditions, v1.ConditionStorageContractReady)
-	require.NotNil(t, condition)
-	assert.Equal(t, metav1.ConditionFalse, condition.Status)
-	assert.Equal(t, v1.ReasonContractTaken, condition.Reason)
-	assert.Equal(t, message, condition.Message)
-	assert.Equal(t, int64(3), condition.ObservedGeneration)
+	for conditionType, want := range map[string]struct{ reason, message string }{
+		v1.ConditionStorageContractReady: {v1.ReasonContractTaken, contract},
+		v1.ConditionElasticsearchReady:   {v1.ReasonClusterTaken, cluster},
+	} {
+		condition := meta.FindStatusCondition(taken.Status.Conditions, conditionType)
+		require.NotNil(t, condition, conditionType)
+		assert.Equal(t, metav1.ConditionFalse, condition.Status, conditionType)
+		assert.Equal(t, want.reason, condition.Reason, conditionType)
+		assert.Equal(t, want.message, condition.Message, conditionType)
+		assert.Equal(t, int64(3), condition.ObservedGeneration, conditionType)
+	}
 }

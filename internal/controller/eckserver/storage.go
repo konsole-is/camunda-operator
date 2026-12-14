@@ -24,7 +24,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -56,14 +55,15 @@ const (
 // PersistentVolumeClaim that reports a capacity, sorted by name, and the spec
 // of the data claim and the requested storage annotations of the applied ECK
 // resource when that resource exists. requestedClass is nil when the resource
-// has no requested class annotation. foreign is true for a resource that
-// another owner controls.
+// has no requested class annotation. taken says why an ECK resource of the
+// name of the server is not the server's, and the volumes of that resource
+// are then not the server's either.
 type dataVolumes struct {
 	volumes        []v1.VolumeStatus
 	applied        *corev1.PersistentVolumeClaimSpec
 	requested      string
 	requestedClass *string
-	foreign        bool
+	taken          string
 }
 
 // largest returns the largest of the claim capacities and the applied claim
@@ -134,12 +134,14 @@ func (r *Reconciler) dataVolumes(ctx context.Context, server *v1.SearchServer) (
 
 		return dataVolumes{}, fmt.Errorf("reading applied Elasticsearch %q: %w", key.Name, err)
 	}
+	if taken := clusterTaken(server, &es); taken != "" {
+		return dataVolumes{taken: taken}, nil
+	}
 	volumes.applied = eck.AppliedDataClaim(&es)
 	volumes.requested = es.Annotations[eck.RequestedStorageSizeAnnotation]
 	if class, ok := es.Annotations[eck.RequestedStorageClassAnnotation]; ok {
 		volumes.requestedClass = &class
 	}
-	volumes.foreign = metav1.GetControllerOf(&es) != nil && !metav1.IsControlledBy(&es, server)
 
 	return volumes, nil
 }
@@ -150,8 +152,8 @@ func (r *Reconciler) dataVolumes(ctx context.Context, server *v1.SearchServer) (
 // so this covers a volume that grew outside the spec, and a new server of the
 // same name on retained volumes that are larger than its storage.size. It
 // records a Warning event while the applied ECK resource does not carry the
-// request, except while the server is suspended or the resource has another
-// owner. It returns the size for the requested size annotation.
+// request, except while the server is suspended. It returns the size for the
+// requested size annotation.
 func (r *Reconciler) keepAppliedStorageSize(
 	server *v1.SearchServer,
 	values *eck.Resolved,
@@ -164,8 +166,7 @@ func (r *Reconciler) keepAppliedStorageSize(
 	}
 	values.StorageSize = largest.DeepCopy()
 
-	// A resource that another owner controls never takes the request.
-	if volumes.foreign || volumes.requestApplied(requested) {
+	if volumes.requestApplied(requested) {
 		return &requested
 	}
 
@@ -196,9 +197,8 @@ func (r *Reconciler) keepAppliedStorageSize(
 // of the applied ECK resource. storage.className can be set once while it is
 // unset and cannot change after that, but the storageClassName of the
 // settings can change at any time. It records a Warning event while that
-// resource does not carry the request, except while the server is suspended
-// or the resource has another owner. It returns the class for the requested
-// class annotation.
+// resource does not carry the request, except while the server is suspended.
+// It returns the class for the requested class annotation.
 func (r *Reconciler) keepAppliedStorageClass(
 	server *v1.SearchServer,
 	values *eck.Resolved,
@@ -212,8 +212,7 @@ func (r *Reconciler) keepAppliedStorageClass(
 	// storage request.
 	values.StorageClassName = volumes.applied.StorageClassName
 
-	// A resource that another owner controls never takes the request.
-	if volumes.foreign || volumes.classRequestApplied(requested) {
+	if volumes.classRequestApplied(requested) {
 		return requested
 	}
 

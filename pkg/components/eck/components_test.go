@@ -221,21 +221,21 @@ func assertGoldens(t *testing.T, dir string, f goldenFixture, storage *SnapshotS
 		)
 	}
 
-	credentialsComp, err := CredentialsComponent(server, credentials.Password{Value: goldenPassword})
+	credentialsComp, err := CredentialsComponent(server, credentials.Password{Value: goldenPassword}, "")
 	assertComponent("credentials.yaml", credentialsComp, err)
 
-	keystore, err := KeystoreComponent(server, storage)
+	keystore, err := KeystoreComponent(server, storage, "")
 	assertComponent("keystore.yaml", keystore, err)
 
 	requested := RequestedStorage{Size: &values.StorageSize, StorageClassName: values.StorageClassName}
-	elasticsearch, err := ElasticsearchComponent(server, values, requested, storage, 0)
+	elasticsearch, err := ElasticsearchComponent(server, values, requested, storage, "", 0)
 	assertComponent("elasticsearch.yaml", elasticsearch, err)
 
-	contract, err := StorageContractComponent(server, values, storage, registered, "")
+	contract, err := StorageContractComponent(server, values, storage, registered, "", "")
 	assertComponent("storage-contract.yaml", contract, err)
 
 	if MonitoringEnabled(values) {
-		metrics, err := MetricsComponent(server, values, true, 0)
+		metrics, err := MetricsComponent(server, values, true, "", 0)
 		assertComponent("metrics.yaml", metrics, err)
 	}
 }
@@ -431,7 +431,7 @@ func renderElasticsearch(
 ) (*corev1.ServiceAccount, *esv1.Elasticsearch) {
 	t.Helper()
 
-	comp, err := ElasticsearchComponent(f.server, f.resolve(t), requested, storage, 0)
+	comp, err := ElasticsearchComponent(f.server, f.resolve(t), requested, storage, "", 0)
 	objects := previewObjects(t, comp, err)
 
 	return findObject[*corev1.ServiceAccount](t, objects), findObject[*esv1.Elasticsearch](t, objects)
@@ -550,7 +550,7 @@ func TestNoBucketRendersNoSnapshotStorage(t *testing.T) {
 	assert.Nil(t, es.Spec.NodeSets[0].PodTemplate.Spec.AutomountServiceAccountToken)
 	assert.Empty(t, es.Spec.NodeSets[0].PodTemplate.Spec.Volumes)
 
-	keystore, err := KeystoreComponent(f.server, nil)
+	keystore, err := KeystoreComponent(f.server, nil, "")
 	assert.Empty(t, previewObjects(t, keystore, err), "the keystore Secret is gated off")
 }
 
@@ -594,7 +594,7 @@ func renderContract(
 ) *v1.SearchConfig {
 	t.Helper()
 
-	comp, err := StorageContractComponent(f.server, f.resolve(t), storage, registered, "")
+	comp, err := StorageContractComponent(f.server, f.resolve(t), storage, registered, "", "")
 
 	return findObject[*v1.SearchConfig](t, previewObjects(t, comp, err))
 }
@@ -630,7 +630,7 @@ func TestStorageContractCarriesTheResolvedEngine(t *testing.T) {
 	values := f.resolve(t)
 	values.Engine = "some-engine"
 
-	comp, err := StorageContractComponent(f.server, values, nil, "", "")
+	comp, err := StorageContractComponent(f.server, values, nil, "", "", "")
 	search := findObject[*v1.SearchConfig](t, previewObjects(t, comp, err))
 
 	assert.Equal(t, v1.SearchEngine("some-engine"), search.Spec.Engine)
@@ -686,7 +686,7 @@ func TestContractTakenMessageNamesTheHolderAndTheRemedy(t *testing.T) {
 func TestCredentialsComponentCarriesThePassword(t *testing.T) {
 	t.Parallel()
 
-	comp, err := CredentialsComponent(goldenMinimal().server, credentials.Password{Value: "s3cret"})
+	comp, err := CredentialsComponent(goldenMinimal().server, credentials.Password{Value: "s3cret"}, "")
 	objects := previewObjects(t, comp, err)
 
 	secrets := map[string]*corev1.Secret{}
@@ -716,7 +716,7 @@ func TestCredentialsComponentCarriesTheApplyPrecondition(t *testing.T) {
 
 	server := goldenMinimal().server
 
-	comp, err := CredentialsComponent(server, credentials.Password{Value: "s3cret", SourceUID: "uid-1"})
+	comp, err := CredentialsComponent(server, credentials.Password{Value: "s3cret", SourceUID: "uid-1"}, "")
 	annotations := map[string]map[string]string{}
 	for _, obj := range previewObjects(t, comp, err) {
 		annotations[obj.GetName()] = obj.GetAnnotations()
@@ -728,7 +728,7 @@ func TestCredentialsComponentCarriesTheApplyPrecondition(t *testing.T) {
 	)
 	assert.Empty(t, annotations["my-cluster-es-es-roles"])
 
-	fresh, err := CredentialsComponent(server, credentials.Password{Value: "s3cret"})
+	fresh, err := CredentialsComponent(server, credentials.Password{Value: "s3cret"}, "")
 	for _, obj := range previewObjects(t, fresh, err) {
 		assert.Empty(t, obj.GetAnnotations(), obj.GetName())
 	}

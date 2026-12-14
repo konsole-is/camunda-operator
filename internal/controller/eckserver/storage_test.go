@@ -44,8 +44,18 @@ func TestDataVolumesReadsTheRequestLive(t *testing.T) {
 	require.NoError(t, scheme.AddToScheme(s))
 	require.NoError(t, esv1.AddToScheme(s))
 
-	server := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
-	stale := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns"}}
+	server := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Name: "es", Namespace: "ns", UID: "server-uid"}}
+	stale := &esv1.Elasticsearch{ObjectMeta: metav1.ObjectMeta{
+		Name:      "es",
+		Namespace: "ns",
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: v1.GroupVersion.String(),
+			Kind:       "SearchServer",
+			Name:       "es",
+			UID:        server.UID,
+			Controller: new(true),
+		}},
+	}}
 	applied := stale.DeepCopy()
 	applied.Annotations = map[string]string{
 		eck.RequestedStorageSizeAnnotation:  "512Mi",
@@ -290,14 +300,10 @@ func TestKeepAppliedStorageClass(t *testing.T) {
 			keepsRequest: true,
 		},
 		{
-			name: "an ECK resource that another owner controls",
-			volumes: dataVolumes{
-				applied:        &corev1.PersistentVolumeClaimSpec{StorageClassName: new("class-a")},
-				requestedClass: new("class-a"),
-				foreign:        true,
-			},
+			name:      "an ECK resource that another owner controls",
+			volumes:   dataVolumes{taken: eck.ClusterTakenMessage("es", nil)},
 			requested: new("class-b"),
-			wantClass: new("class-a"),
+			wantClass: new("class-b"),
 		},
 	}
 

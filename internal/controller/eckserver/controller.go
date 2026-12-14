@@ -76,6 +76,13 @@ type resolvedSpec struct {
 	// its own, and it is empty when the name is free or the server controls
 	// it. The storage-contract component blocks while it is set.
 	contractTaken string
+	// clusterTaken says why the ECK resource of the name the server derives is
+	// not its own, and it is empty when the name is free or the server
+	// controls it. dataVolumes fills it in, not preCheck, because the clamp of
+	// the data volumes reads the same resource. Every component that writes an
+	// object the cluster of that resource reads holds off while it is set,
+	// and the server registers no snapshot repository.
+	clusterTaken string
 }
 
 // serverComponents are the components of one reconcile. ready are the ones
@@ -168,12 +175,14 @@ type Reconciler struct {
 // storage-contract, and metrics components, registers the snapshot
 // repository of a server with a bucket, derives Ready from the first four
 // components and the repository, and lists the data volumes in
-// status.volumes.
+// status.volumes. An ECK resource of the name of the server that the server
+// does not control is left as it is, and the server reports ClusterTaken.
 //
 // Status is written once per reconcile, by the deferred flush. A failed
 // pre-check applies nothing, so the resources of an earlier reconcile stay as
-// they are, and it removes the SnapshotRepositoryReady condition. A suspended
-// server registers nothing and keeps that condition as it is.
+// they are, and it removes the SnapshotRepositoryReady condition. So does a
+// taken ECK resource. A suspended server registers nothing and keeps that
+// condition as it is.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	var server v1.SearchServer
 	if err := r.Get(ctx, req.NamespacedName, &server); err != nil {
@@ -225,6 +234,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	resolved.clusterTaken = existing.taken
+	// An ECK resource whose name was held gets the whole grace period once
+	// the name is free. Otherwise the transition time of the held period ends
+	// it at once.
+	if resolved.clusterTaken == "" {
+		grace.Restart(&server, v1.ConditionElasticsearchReady, v1.ReasonClusterTaken)
+	}
 	requested := eck.RequestedStorage{
 		Size:             r.keepAppliedStorageSize(&server, &resolved.values, existing),
 		StorageClassName: r.keepAppliedStorageClass(&server, &resolved.values, existing),
@@ -238,16 +254,23 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
 
 	// Before Ready, which reads the component conditions off the server.
-	stageContractTaken(&server, resolved.contractTaken)
+	stageTakenNames(&server, resolved)
 
 	// After the components: the registration needs the Elasticsearch that
 	// the elasticsearch component applies. A suspended server has no
 	// Elasticsearch, so the repository condition stays as the last known
-	// state.
+	// state. An Elasticsearch of another owner holds no repository of this
+	// server, and the elastic user is not the server's to use.
 	retryRepository := false
-	if resolved.values.Suspend {
+	switch {
+	case resolved.clusterTaken != "":
+		meta.RemoveStatusCondition(server.GetStatusConditions(), v1.ConditionSnapshotRepositoryReady)
+		r.forgetSnapshotRepository(&server)
+		server.Status.SnapshotRepository = ""
 		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
-	} else {
+	case resolved.values.Suspend:
+		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
+	default:
 		repository := r.registerSnapshotRepository(ctx, &server, resolved.storage)
 		conditions.Stage(&server, eck.ReadyWithRepository(&server, repository, built.ready))
 		// No watch reports that a registration became possible: MissingSecret
@@ -303,25 +326,25 @@ func (r *Reconciler) buildComponents(
 		return serverComponents{}, err
 	}
 
-	credentialsComp, err := eck.CredentialsComponent(server, password)
+	credentialsComp, err := eck.CredentialsComponent(server, password, resolved.clusterTaken)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building credentials component: %w", err)
 	}
 
-	keystoreComp, err := eck.KeystoreComponent(server, storage)
+	keystoreComp, err := eck.KeystoreComponent(server, storage, resolved.clusterTaken)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building keystore component: %w", err)
 	}
 
 	elasticsearchComp, err := eck.ElasticsearchComponent(
-		server, values, requested, storage, r.GracePeriods.Datastore,
+		server, values, requested, storage, resolved.clusterTaken, r.GracePeriods.Datastore,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building elasticsearch component: %w", err)
 	}
 
 	contractComp, err := eck.StorageContractComponent(
-		server, values, storage, server.Status.SnapshotRepository, resolved.contractTaken,
+		server, values, storage, server.Status.SnapshotRepository, resolved.contractTaken, resolved.clusterTaken,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building storage-contract component: %w", err)
@@ -332,7 +355,9 @@ func (r *Reconciler) buildComponents(
 		return serverComponents{}, err
 	}
 
-	metricsComp, err := eck.MetricsComponent(server, values, serviceMonitorServed, r.GracePeriods.Workload)
+	metricsComp, err := eck.MetricsComponent(
+		server, values, serviceMonitorServed, resolved.clusterTaken, r.GracePeriods.Workload,
+	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building metrics component: %w", err)
 	}

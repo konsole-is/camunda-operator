@@ -68,7 +68,7 @@ func TestElasticsearchGracePeriod(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := goldenMinimal()
-			comp, err := ElasticsearchComponent(f.server, f.resolve(t), RequestedStorage{}, nil, gracePeriod)
+			comp, err := ElasticsearchComponent(f.server, f.resolve(t), RequestedStorage{}, nil, "", gracePeriod)
 			require.NoError(t, err)
 
 			var existing []client.Object
@@ -103,7 +103,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := goldenMinimal()
 			f.settings.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
-			comp, err := MetricsComponent(f.server, f.resolve(t), false, gracePeriod)
+			comp, err := MetricsComponent(f.server, f.resolve(t), false, "", gracePeriod)
 			require.NoError(t, err)
 
 			cond := reconcileCreating(t, f.server, comp, tt.since)
@@ -119,7 +119,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 func TestServiceAccountOfAnotherOwnerBlocksTheElasticsearch(t *testing.T) {
 	f := goldenMinimal()
 	f.server.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "shared-es"}
-	comp, err := ElasticsearchComponent(f.server, f.resolve(t), RequestedStorage{}, nil, 0)
+	comp, err := ElasticsearchComponent(f.server, f.resolve(t), RequestedStorage{}, nil, "", 0)
 	require.NoError(t, err)
 
 	foreign := &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{

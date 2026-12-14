@@ -95,8 +95,12 @@ func (r RequestedStorage) annotations() map[string]string {
 // When another owner controls an account of that name, the component reports
 // Blocked and applies neither resource. An account of that name that no owner
 // controls gets the owner reference of server, so it is deleted with server.
-// When another owner controls an ECK resource of that name, the component
-// reports Blocked and leaves it as it is.
+//
+// The clusterTaken message is the ClusterTakenMessage while an ECK resource of
+// that name exists and server does not control it, and empty otherwise. While
+// it is set, a guard keeps the apply off that resource, and the caller reports
+// v1.ReasonClusterTaken over the block. The component is then never suspended,
+// because a suspension deletes the ECK resource.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
 // RequestedStorageClassAnnotation, and no annotation for a nil field.
@@ -108,6 +112,7 @@ func ElasticsearchComponent(
 	values Resolved,
 	requested RequestedStorage,
 	storage *SnapshotStorage,
+	clusterTaken string,
 	gracePeriod time.Duration,
 ) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, storage)).Build()
@@ -120,6 +125,7 @@ func ElasticsearchComponent(
 
 	elasticsearch, err := eckelasticsearch.NewBuilder(baseline).
 		WithMutation(elasticsearchMutations(server, values, storage)...).
+		WithGuard(takenGuard[esv1.Elasticsearch](clusterTaken)).
 		Build()
 	if err != nil {
 		return nil, err
@@ -131,7 +137,7 @@ func ElasticsearchComponent(
 		WithResource(account, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		WithResource(elasticsearch, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(gracePeriod).
-		Suspend(values.Suspend).
+		Suspend(values.Suspend && clusterTaken == "").
 		Build()
 }
 
@@ -378,12 +384,19 @@ func retainsVolumes(values Resolved) bool {
 // otherwise. While it is set, the component reports Blocked with it and
 // leaves that SearchConfig as it is. The caller reports v1.ReasonContractTaken
 // over the block.
+//
+// The clusterTaken message is the ClusterTakenMessage while the ECK resource of
+// server belongs to somebody else, and empty otherwise. While it is set and
+// contractTaken is not, the feature gate is off and the component deletes the
+// SearchConfig that server published, because its endpoint and its CA are
+// those of the cluster of the other owner.
 func StorageContractComponent(
 	server *v1.SearchServer,
 	values Resolved,
 	storage *SnapshotStorage,
 	registered string,
 	contractTaken string,
+	clusterTaken string,
 ) (*component.Component, error) {
 	userSecret, err := secret.NewBuilder(&corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
@@ -424,14 +437,16 @@ func StorageContractComponent(
 	return component.NewComponentBuilder().
 		WithName("storage-contract").
 		WithConditionType(v1.ConditionStorageContractReady).
+		WithFeatureGate(feature.NewBooleanGate(clusterTaken == "" || contractTaken != "")).
 		WithResource(userSecret, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
-		WithResource(contract, component.BlockOnForeignController()).
+		WithResource(contract, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		Build()
 }
 
 // takenGuard blocks a resource while the object of the name the server
-// publishes is not this component's to apply. reason says why, and it is
-// empty when the name is the component's.
+// publishes is not this component's to apply, or while the cluster that reads
+// it is not the server's. reason says why, and it is empty when the name is
+// the component's.
 //
 // component.BlockOnForeignController covers an object that another owner
 // controls. This covers the one it does not: an object that nothing controls
@@ -459,15 +474,36 @@ func takenGuard[T any](reason string) func(T) (concepts.GuardStatusWithReason, e
 // would rewrite the endpoint and the credentials that every consumer of it
 // reads.
 func ContractTakenMessage(name string, holder *metav1.OwnerReference) string {
-	controller := "no owner controls it"
-	if holder != nil {
-		controller = fmt.Sprintf("%s %q controls it", holder.Kind, holder.Name)
-	}
-
 	return fmt.Sprintf(
 		"SearchConfig %q already exists and %s. This server publishes nothing on it, so "+
 			"the endpoint and the credentials its consumers read stay what they are. Give this "+
 			"server a name of its own in spec.searchConfig, or remove that contract.",
-		name, controller,
+		name, controlledBy(holder),
 	)
+}
+
+// ClusterTakenMessage says that an ECK Elasticsearch of the name the server
+// derives exists and is not this server's, and what to do about it. holder is
+// the owner that controls it, and it is nil when nothing controls it.
+//
+// An Elasticsearch with no controller is refused rather than adopted. It holds
+// data that the server did not build, the apply rewrites its spec, and the
+// owner reference that the apply leaves behind deletes it with the server.
+func ClusterTakenMessage(name string, holder *metav1.OwnerReference) string {
+	return fmt.Sprintf(
+		"Elasticsearch %q already exists and %s. It holds data this server did not build, so "+
+			"the server writes nothing that it reads, publishes no SearchConfig, and registers no "+
+			"snapshot repository in it. Remove that Elasticsearch, or give this server a name of its own.",
+		name, controlledBy(holder),
+	)
+}
+
+// controlledBy names holder, the controller of an object, or says that no
+// owner controls it.
+func controlledBy(holder *metav1.OwnerReference) string {
+	if holder == nil {
+		return "no owner controls it"
+	}
+
+	return fmt.Sprintf("%s %q controls it", holder.Kind, holder.Name)
 }
