@@ -375,8 +375,6 @@ metadata:
         f:presets:
           f:camundaCluster:
             v:"small": {}
-          f:elasticsearchCluster:
-            v:"small-es": {}
         f:releases:
           f:allowed:
             v:"camunda-8-9-0": {}
@@ -444,8 +442,6 @@ spec:
   presets:
     camundaCluster:
     - small
-    elasticsearchCluster:
-    - small-es
   releases:
     allowed:
     - camunda-8-9-0
@@ -2744,29 +2740,6 @@ metadata:
   name: default
   uid: 1d3e51a8-4f3d-5230-bca0-ba9d5b96f624
 spec: {}
----
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchClusterPreset
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  generation: 1
-  managedFields:
-  - apiVersion: providers.camunda.io/v1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:spec:
-        f:cluster:
-          f:replicas: {}
-          f:storageSize: {}
-    manager: kubectl
-    operation: Apply
-    time: "2026-01-01T00:00:00Z"
-  name: small-es
-  uid: d793925c-3e20-5190-a9bd-4ad542b91fda
-spec:
-  cluster:
-    replicas: 1
-    storageSize: 16Gi
 ---
 apiVersion: v1
 kind: Namespace
