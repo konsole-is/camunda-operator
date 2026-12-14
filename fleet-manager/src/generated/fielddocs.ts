@@ -7197,11 +7197,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#ecksettings"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nA ConfigMap or a Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.",
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nEach ConfigMap and Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.\nA reference with optional set to true can be missing.",
         "anchor": "#ecksettingsspec"
       },
       "spec.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source must exist in the namespace of\nevery server of each class that points to these settings.",
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source without optional set to true must\nexist in the namespace of every server of each class that points to\nthese settings.",
         "anchor": "#ecksettingsspec"
       },
       "spec.monitoring": {
