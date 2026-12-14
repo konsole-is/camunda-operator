@@ -4810,7 +4810,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `camundaCluster` _string array_ | CamundaCluster are the names of the CamundaClusterPresets that a<br />cluster claim can use. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
-| `elasticsearchCluster` _string array_ | ElasticsearchCluster are the names of the ElasticsearchClusterPresets<br />that the built-in Elasticsearch of a claim can use: the parameter<br />preset of the registration elasticsearch. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
+| `elasticsearchCluster` _string array_ | ElasticsearchCluster are names of ElasticsearchClusterPresets. The<br />operator checks no claim against this list. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
 
 
 #### EnvironmentReleases

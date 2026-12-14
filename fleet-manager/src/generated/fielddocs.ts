@@ -6653,7 +6653,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#environmentpresets"
       },
       "spec.presets.elasticsearchCluster": {
-        "description": "ElasticsearchCluster are the names of the ElasticsearchClusterPresets\nthat the built-in Elasticsearch of a claim can use: the parameter\npreset of the registration elasticsearch.",
+        "description": "ElasticsearchCluster are names of ElasticsearchClusterPresets. The\noperator checks no claim against this list.",
         "anchor": "#environmentpresets"
       },
       "spec.releases": {
