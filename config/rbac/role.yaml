@@ -291,7 +291,6 @@ rules:
   - plugins.camunda.io
   resourceNames:
   - database-server
-  - elasticsearch
   - existing-database
   - existing-database-configs
   - existing-object-storage

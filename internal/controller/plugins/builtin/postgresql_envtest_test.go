@@ -28,7 +28,6 @@ import (
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
@@ -50,7 +49,8 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		}
 		createContract(release)
 		claim := "pg-" + utilrand.String(6)
-		request := newPostgresRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationDatabaseServer,
 			claim,
 			`{"class":"cloudnative-pg","releaseRef":"`+release.Name+`","storageSize":"10Gi","retentionDays":7,`+
 				`"size":{"resources":{"requests":{"cpu":"1"}}},"overrides":{"instances":2}}`,
@@ -106,7 +106,8 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 
 	It("keeps a larger storage size and warns about the smaller one", func() {
 		claim := "pg-" + utilrand.String(6)
-		request := newPostgresRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationDatabaseServer,
 			claim,
 			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi","overrides":{"storageSize":"20Gi"}}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
@@ -147,7 +148,8 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 
 	It("deletes the server with the Database, and keeps the request until both are gone", func() {
 		claim := "pg-" + utilrand.String(6)
-		request := newPostgresRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationDatabaseServer,
 			claim,
 			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
@@ -183,7 +185,8 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 
 	It("keeps the server and the database without owner references with Orphan", func() {
 		claim := "pg-" + utilrand.String(6)
-		request := newPostgresRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationDatabaseServer,
 			claim,
 			`{"class":"cloudnative-pg","releaseRef":"camunda","storageSize":"10Gi"}`,
 			pluginsv1alpha1.DeletionPolicyOrphan,
@@ -219,21 +222,6 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 		}
 	})
 })
-
-// newPostgresRequest creates a database-server request of claim with params
-// and policy. Each edit changes the request before it is created.
-func newPostgresRequest(
-	claim, params string,
-	policy pluginsv1alpha1.DeletionPolicy,
-	edits ...func(*pluginsv1alpha1.PluginRequest),
-) *pluginsv1alpha1.PluginRequest {
-	GinkgoHelper()
-	claimEdit := func(r *pluginsv1alpha1.PluginRequest) {
-		r.Spec.ClaimRef.Name = claim
-		r.Labels[fleetv1alpha1.LabelClaim] = claim
-	}
-	return newRequest(pluginstartup.RegistrationDatabaseServer, params, policy, append(edits, claimEdit)...)
-}
 
 // setBackingReady writes Ready=True on obj of name in default at its current
 // generation. Its controller does not run in this suite.

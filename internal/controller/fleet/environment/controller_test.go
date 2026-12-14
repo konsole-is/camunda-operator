@@ -32,7 +32,6 @@ var _ = Describe("Environment Ready", func() {
 	It("reports Healthy when every object that the spec names exists", func() {
 		platform := create(newPlatformConfig(uniqueName("cpc")))
 		clusterPreset := create(newClusterPreset(uniqueName("ccp")))
-		esPreset := create(newElasticsearchPreset(uniqueName("escp")))
 		dbClass := create(newDatabaseServerClass(uniqueName("dbsc")))
 		searchClass := create(newSearchServerClass(uniqueName("ssc")))
 		release := create(newRelease(uniqueName("cr")))
@@ -42,8 +41,7 @@ var _ = Describe("Environment Ready", func() {
 		env := createEnvironment(fleetv1alpha1.EnvironmentSpec{
 			PlatformConfigRef: platform.GetName(),
 			Presets: fleetv1alpha1.EnvironmentPresets{
-				CamundaCluster:       []string{clusterPreset.GetName()},
-				ElasticsearchCluster: []string{esPreset.GetName()},
+				CamundaCluster: []string{clusterPreset.GetName()},
 			},
 			DatabaseServerClasses: []string{dbClass.GetName()},
 			SearchServerClasses:   []string{searchClass.GetName()},
@@ -100,10 +98,6 @@ var _ = Describe("Environment Ready", func() {
 		Entry(
 			"a cluster preset", "CamundaClusterPreset", newClusterPreset,
 			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.Presets.CamundaCluster = []string{n} },
-		),
-		Entry(
-			"an Elasticsearch preset", "ElasticsearchClusterPreset", newElasticsearchPreset,
-			func(s *fleetv1alpha1.EnvironmentSpec, n string) { s.Presets.ElasticsearchCluster = []string{n} },
 		),
 		Entry(
 			"a database server class", "DatabaseServerClass", newDatabaseServerClass,

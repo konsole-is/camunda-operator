@@ -48,16 +48,6 @@ func Registrations(
 		name string
 		spec pluginsv1alpha1.PluginRegistrationSpec
 	}{
-		{RegistrationElasticsearch, pluginsv1alpha1.PluginRegistrationSpec{
-			Sections:      []string{SectionSecondaryStorage},
-			Label:         "New Elasticsearch cluster",
-			Description:   "Runs an Elasticsearch cluster for the cluster, from an Elasticsearch cluster preset.",
-			Mode:          pluginsv1alpha1.ModeOptional,
-			Parameters:    schema(elasticsearchParameters),
-			ClaimEditable: []string{"overrides"},
-			Inputs:        storageInputs,
-			Outputs:       storageOutputs,
-		}},
 		{RegistrationSearchServer, pluginsv1alpha1.PluginRegistrationSpec{
 			Sections:      []string{SectionSecondaryStorage},
 			Label:         "New search server",

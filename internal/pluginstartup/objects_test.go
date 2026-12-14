@@ -88,7 +88,6 @@ func TestRegistrationsDeclareTheSectionOutputs(t *testing.T) {
 	assert.ElementsMatch(
 		t,
 		[]string{
-			RegistrationElasticsearch,
 			RegistrationSearchServer,
 			RegistrationDatabaseServer,
 			RegistrationExistingSearch,

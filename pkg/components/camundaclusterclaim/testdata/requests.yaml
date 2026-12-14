@@ -16,7 +16,7 @@ spec:
   section: cloud-identity
   target:
     additionalServiceAccounts:
-    - orders-es-es
+    - orders-search-es
     kind: CamundaCluster
     name: orders
     serviceAccountName: orders-camunda
@@ -47,7 +47,7 @@ kind: PluginRequest
 metadata:
   labels:
     fleet.camunda.io/claim: orders
-    plugins.camunda.io/registration: elasticsearch
+    plugins.camunda.io/registration: search-server
     plugins.camunda.io/section: secondary-storage
   name: orders-secondary-storage
   namespace: team-a
@@ -56,7 +56,7 @@ spec:
     kind: CamundaClusterClaim
     name: orders
   deletionPolicy: Delete
-  registration: elasticsearch
+  registration: search-server
   section: secondary-storage
   target:
     kind: CamundaCluster

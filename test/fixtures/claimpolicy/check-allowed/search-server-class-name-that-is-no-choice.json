@@ -1,31 +1,29 @@
 {
   "schemaVersion": 1,
-  "name": "A preset name that is no choice is refused as a choice before the preset list is checked",
+  "name": "A class name that is no choice is refused as a choice before the class list is checked",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "elasticsearchCluster": [
-            "small"
-          ]
-        }
+        "searchServerClasses": [
+          "small"
+        ]
       }
     },
     "policy": {
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
+            "search-server",
             "database-server"
           ]
         }
       },
       "parameters": {
-        "elasticsearch": {
-          "preset": {
+        "search-server": {
+          "class": {
             "claimEditable": true,
             "allowed": [
               {
@@ -41,9 +39,9 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch",
+        "registration": "search-server",
         "parameters": {
-          "preset": "large"
+          "class": "large"
         }
       }
     ]
@@ -51,7 +49,7 @@
   "result": {
     "refusal": {
       "reason": "NotAllowed",
-      "message": "parameter \"preset\" of registration \"elasticsearch\" has the name \"large\", which is not one of small"
+      "message": "parameter \"class\" of registration \"search-server\" has the name \"large\", which is not one of small"
     }
   }
 }

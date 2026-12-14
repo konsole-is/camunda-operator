@@ -29,7 +29,6 @@ import (
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
@@ -41,7 +40,8 @@ import (
 var _ = Describe("Built-in search-server requests", func() {
 	It("goes to OutputsReady when the SearchConfig exists, then to Ready with the server", func() {
 		claim := "ss-" + utilrand.String(6)
-		request := newSearchServerRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationSearchServer,
 			claim,
 			`{"class":"eck","releaseRef":"camunda","storageSize":"30Gi","instances":1,`+
 				`"size":{"resources":{"requests":{"cpu":"1"}}},"overrides":{"instances":3}}`,
@@ -99,7 +99,8 @@ var _ = Describe("Built-in search-server requests", func() {
 
 	It("keeps a larger storage size and warns about the smaller one", func() {
 		claim := "ss-" + utilrand.String(6)
-		request := newSearchServerRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationSearchServer,
 			claim,
 			`{"class":"eck","releaseRef":"camunda","storageSize":"10Gi","overrides":{"storageSize":"20Gi"}}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
@@ -140,7 +141,8 @@ var _ = Describe("Built-in search-server requests", func() {
 
 	It("deletes the server with the Delete policy", func() {
 		claim := "ss-" + utilrand.String(6)
-		request := newSearchServerRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationSearchServer,
 			claim,
 			`{"class":"eck","releaseRef":"camunda"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
@@ -158,7 +160,8 @@ var _ = Describe("Built-in search-server requests", func() {
 
 	It("keeps the server without the owner reference with the Orphan policy", func() {
 		claim := "ss-" + utilrand.String(6)
-		request := newSearchServerRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationSearchServer,
 			claim,
 			`{"class":"eck","releaseRef":"camunda"}`,
 			pluginsv1alpha1.DeletionPolicyOrphan,
@@ -203,7 +206,8 @@ var _ = Describe("Built-in search-server requests", func() {
 			Spec: v1.SearchServerSpec{Class: "eck", Engine: v1.SearchEngineElasticsearch, SearchConfig: name},
 		}
 		createContract(foreign)
-		request := newSearchServerRequest(
+		request := newClaimRequest(
+			pluginstartup.RegistrationSearchServer,
 			claim,
 			`{"class":"eck","releaseRef":"camunda"}`,
 			pluginsv1alpha1.DeletionPolicyDelete,
@@ -222,21 +226,6 @@ var _ = Describe("Built-in search-server requests", func() {
 		Expect(metav1.IsControlledBy(server, holder)).To(BeTrue())
 	})
 })
-
-// newSearchServerRequest creates a search-server request of claim with
-// params and policy. Each edit changes the request before it is created.
-func newSearchServerRequest(
-	claim, params string,
-	policy pluginsv1alpha1.DeletionPolicy,
-	edits ...func(*pluginsv1alpha1.PluginRequest),
-) *pluginsv1alpha1.PluginRequest {
-	GinkgoHelper()
-	claimEdit := func(r *pluginsv1alpha1.PluginRequest) {
-		r.Spec.ClaimRef.Name = claim
-		r.Labels[fleetv1alpha1.LabelClaim] = claim
-	}
-	return newRequest(pluginstartup.RegistrationSearchServer, params, policy, append(edits, claimEdit)...)
-}
 
 // searchServerStorageSize returns spec.storage.size of the SearchServer name
 // in default.

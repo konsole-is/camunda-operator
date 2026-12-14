@@ -5,7 +5,7 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch"
+        "registration": "not-registered"
       }
     ]
   },

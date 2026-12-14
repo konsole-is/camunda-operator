@@ -44,7 +44,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/observability"
@@ -101,8 +100,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginrequests/finalizers,verbs=update
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=get;list;watch
 // A new handler adds its registration here: REG-RBAC and the Grant admission policy check serve.
-// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;elasticsearch;search-server;existing-object-storage;existing-search;existing-database;existing-database-configs;management-database-server
-// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusters,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginregistrations,verbs=serve,resourceNames=database-server;search-server;existing-object-storage;existing-search;existing-database;existing-database-configs;management-database-server
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs;searchconfigs;databaseconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers;databases;searchservers,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
@@ -398,8 +396,8 @@ func (u uncachedReads) List(ctx context.Context, list client.ObjectList, opts ..
 // registration in Registrations, or with a parameter schema that it cannot
 // read. Then it registers the contractsField and registrationField indexes
 // and the controller. The controller runs for a request whose registration
-// label names a handler, for a request whose ElasticsearchCluster,
-// SearchServer, DatabaseServer, or Database changed, for every request that
+// label names a handler, for a request whose SearchServer, DatabaseServer,
+// or Database changed, for every request that
 // reads a contract that changed, and for every request whose
 // spec.registration names a registration that changed.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
@@ -449,8 +447,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	b := ctrl.NewControllerManagedBy(mgr).
-		For(&pluginsv1alpha1.PluginRequest{}, builder.WithPredicates(predicate.NewPredicateFuncs(r.serves))).
-		Owns(&providersv1.ElasticsearchCluster{})
+		For(&pluginsv1alpha1.PluginRequest{}, builder.WithPredicates(predicate.NewPredicateFuncs(r.serves)))
 	for kind, obj := range map[string]client.Object{
 		adapter.KindObjectStorageConfig: &v1.ObjectStorageConfig{},
 		adapter.KindSearchConfig:        &v1.SearchConfig{},

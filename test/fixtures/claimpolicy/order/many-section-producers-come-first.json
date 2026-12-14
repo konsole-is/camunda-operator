@@ -5,7 +5,7 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch"
+        "registration": "search-server"
       },
       {
         "section": "backup-storage",
@@ -19,7 +19,7 @@
     "registrations": [
       {
         "metadata": {
-          "name": "elasticsearch"
+          "name": "search-server"
         },
         "spec": {
           "sections": [
@@ -103,7 +103,7 @@
       },
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch"
+        "registration": "search-server"
       }
     ]
   }

@@ -50,9 +50,6 @@ const (
 	KindDatabase       = "Database"
 )
 
-// KindElasticsearchCluster is the kind of the backing object of elasticsearch.
-const KindElasticsearchCluster = "ElasticsearchCluster"
-
 // KindSearchServer is the kind of the backing object of search-server.
 const KindSearchServer = "SearchServer"
 
