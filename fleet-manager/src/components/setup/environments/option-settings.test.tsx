@@ -156,7 +156,54 @@ function withElasticsearch(listed: string[]) {
   return sources;
 }
 
+function withSearchServer(listed: string[]) {
+  const sources = sectionFixtures();
+  sources.sections.push({
+    apiVersion: "plugins.camunda.io/v1alpha1",
+    kind: "PluginSection",
+    metadata: { name: "secondary-storage" },
+    spec: {
+      label: "Secondary storage",
+      appliesTo: ["CamundaClusterClaim"],
+      selection: "One",
+    },
+  });
+  sources.registrations.push({
+    ...sources.registrations[0],
+    metadata: { name: "search-server" },
+    spec: {
+      ...sources.registrations[0].spec,
+      label: "Search server in the cluster",
+      sections: ["secondary-storage"],
+      controller: { name: "camunda-operator" },
+      parameters: {
+        type: "object",
+        properties: {
+          class: { type: "string", title: "Class" },
+          releaseRef: { type: "string" },
+        },
+      },
+    },
+  } as (typeof sources.registrations)[number]);
+  const spec = sources.environments[0].spec;
+  spec.sections = {
+    ...spec.sections,
+    "secondary-storage": { allowed: ["search-server"] },
+  };
+  spec.searchServerClasses = listed;
+  return sources;
+}
+
 describe("OptionSettings", () => {
+  it("search-server shows its note while spec.searchServerClasses is empty", () => {
+    renderEditor("production", withSearchServer([]));
+    expect(
+      within(group("Search server in the cluster", "Class")).getByText(
+        "No search server class is allowed. A new claim that picks this option is refused until you check one under Search server classes.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("shows a number parameter with its range and an enum parameter as a select", () => {
     renderEditor("production", withRustfsSchema());
     const replicas = within(group("RustFS", "Replicas")).getByLabelText(

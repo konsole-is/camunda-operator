@@ -3,6 +3,7 @@ import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import { accessPatterns, defaultAccessPatterns } from "@/lib/claims/hosts";
+import { searchServerNameErrors } from "@/lib/claims/names";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import { ACCESS_SECTION } from "@/lib/labels";
 import {
@@ -109,7 +110,7 @@ export function storageDraftOf(
  * last reported, by section name. A plugin value that the policy of the
  * environment or the schema of its registration refuses blocks the step
  * too, and so does a preset or a config that a request names and that does
- * not exist.
+ * not exist, and a claim name that is too long for its search server.
  */
 export function storageErrors(
   draft: ClusterDraft,
@@ -119,16 +120,23 @@ export function storageErrors(
 ): string[] {
   const views = storageViews(draft, data);
   const storage = storageDraftOf(draft, data);
-  const errors = [...draftErrors(storage, views, cardErrors), ...conflicts];
+  // The step reports each section that it shows in its first render, so a
+  // draft that never showed the step takes the defaults that it preselects.
+  const selections = draft.storage
+    ? draftSelections(draft)
+    : viewSelections(storage, views);
+  const errors = [
+    ...draftErrors(storage, views, cardErrors),
+    ...conflicts,
+    ...searchServerNameErrors(draft.claim.metadata.name, selections),
+  ];
   if (errors.length > 0) return errors;
   // A later step picks the release when the Environment gives no default.
   const release = releaseOf(draft, data.environment);
   return resolvedErrors(
     storage,
     views,
-    // The step reports each section that it shows in its first render, so a
-    // draft that never showed the step takes the defaults that it preselects.
-    draft.storage ? draftSelections(draft) : viewSelections(storage, views),
+    selections,
     clusterControllerParameters(release),
   );
 }

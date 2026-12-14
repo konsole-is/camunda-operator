@@ -173,6 +173,72 @@ describe("ReferencesSection", () => {
     });
   });
 
+  it("lists the search server classes and writes spec.searchServerClasses", async () => {
+    const { applyChange } = renderEditor("production");
+    const list = screen.getByRole("group", { name: "Search server classes" });
+    expect(
+      within(list).getByText(
+        "No class is allowed, so the built-in search server of a new claim can use none.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(within(list).getByText("eck").closest("label")!).getByRole(
+        "checkbox",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    const save = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toHaveProperty("disabled", false));
+    fireEvent.click(save);
+    await waitFor(() => expect(applyChange).toHaveBeenCalledTimes(1));
+    expect(applyChange.mock.calls[0][0].apply[0].spec).toMatchObject({
+      searchServerClasses: ["eck"],
+    });
+  });
+
+  it("notes a search server class that is not accepted", () => {
+    const sources = environmentFixtures();
+    sources.searchServerClasses.push({
+      apiVersion: "core.camunda.io/v1",
+      kind: "SearchServerClass",
+      metadata: { name: "refused" },
+      spec: { controller: "camunda.io/eck" },
+      status: {
+        conditions: [
+          {
+            type: "Accepted",
+            status: "False",
+            reason: "InvalidParameters",
+            message: "The settings do not exist",
+            lastTransitionTime: "2026-01-01T00:00:00Z",
+          },
+        ],
+      },
+    });
+    renderEditor("production", sources);
+    const list = screen.getByRole("group", { name: "Search server classes" });
+    expect(
+      within(within(list).getByText("refused").closest("label")!).getByText(
+        "The settings do not exist",
+      ),
+    ).toBeTruthy();
+    expect(
+      within(within(list).getByText("eck").closest("label")!).queryByText(
+        /accepted|exist/,
+      ),
+    ).toBeNull();
+  });
+
+  it("says that no search server class exists", () => {
+    const sources = environmentFixtures();
+    sources.searchServerClasses = [];
+    renderEditor("production", sources);
+    const list = screen.getByRole("group", { name: "Search server classes" });
+    expect(
+      within(list).getByText("No search server class exists."),
+    ).toBeTruthy();
+  });
+
   it("says that an empty list allows no release and no cluster preset", () => {
     const sources = environmentFixtures();
     sources.environments[0].spec.releases = undefined;

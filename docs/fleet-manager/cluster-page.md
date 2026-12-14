@@ -61,11 +61,14 @@ Select the card to open the option. Its tabs are the same as for a component. Th
 
 The **Settings** tab lists the parameters of the option. **Edit settings** opens the same editor as on the **Claim** tab.
 
-The options **New Elasticsearch cluster** and **New PostgreSQL server** also show the version and the conditions of the storage that they made. An Elasticsearch cluster also shows its volumes. A PostgreSQL server also shows:
+The options **New search server** and **New PostgreSQL server** also show the class, the version, and the conditions of their server. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running. **Not used by the class** lists each field of the server that its class does not use, from `status.ignoredFields`.
 
-- Its class, which links to the page of the class in [Database classes](database-classes.md) when the class exists. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running.
+A search server also shows its snapshot repository and its volumes. See [Snapshot repository](../crds/searchserver.md#snapshot-repository).
+
+A PostgreSQL server also shows:
+
+- A link to the page of its class in [Database classes](database-classes.md), when the class exists.
 - The **Earliest restore point**, from `status.reachableFrom`.
-- **Not used by the class**: each field of the server that its class does not use, from `status.ignoredFields`.
 - **PostgreSQL parameters**: each parameter that the server gives to PostgreSQL, with its value, from `status.parameters`. The list holds the defaults of the class and the values of the option and the claim. A change of some parameters restarts the instances.
 - The condition `ParametersReady`. It names each parameter that the server runs without, and why. See [Refused parameters](../crds/databaseserver.md#refused-parameters).
 

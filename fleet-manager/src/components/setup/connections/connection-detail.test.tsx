@@ -93,8 +93,8 @@ describe("ConnectionDetail", () => {
 
   it.each<[ContractRef, string]>([
     [
-      inTeamA("SearchConfig", "orders-es"),
-      "Managed by ElasticsearchCluster orders-es. Change it there.",
+      inTeamA("SearchConfig", "orders-search"),
+      "Managed by SearchServer orders-search. Change it there.",
     ],
     [
       inTeamA("ObjectStorageConfig", "orders-backup"),
@@ -486,7 +486,7 @@ describe("ConnectionDetail with changes", () => {
   });
 
   it.each<[string, ContractRef]>([
-    ["owner", inTeamA("SearchConfig", "orders-es")],
+    ["owner", inTeamA("SearchConfig", "orders-search")],
     ["registration", inTeamA("ObjectStorageConfig", "orders-backup")],
     ["plane", { kind: "ManagementAuthConfig", name: "plane-a-optimize" }],
   ])(

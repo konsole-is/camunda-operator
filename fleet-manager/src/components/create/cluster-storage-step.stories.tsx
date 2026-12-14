@@ -9,6 +9,7 @@ import type {
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { CLUSTER_STEPS, type ClusterDraft } from "@/lib/clusters/draft";
 import {
   type StorageData,
@@ -151,6 +152,36 @@ const storageRegistrations = [
     description: "An Elasticsearch cluster that runs outside Kubernetes.",
     sections: ["secondary-storage"],
   }),
+  storageRegistration("search-server", {
+    label: "New search server",
+    description:
+      "Runs a search server of a search server class for the cluster.",
+    sections: ["secondary-storage"],
+    controller: BUILTIN,
+    parameters: {
+      type: "object",
+      required: ["class", "releaseRef"],
+      properties: {
+        class: { type: "string", title: "Class", minLength: 1 },
+        releaseRef: { type: "string", title: "Release" },
+        overrides: {
+          type: "object",
+          title: "Overrides",
+          properties: {
+            size: { type: "object", title: "Size" },
+            instances: { type: "integer", title: "Instances", minimum: 1 },
+            storageSize: { type: "string", title: "Storage size" },
+          },
+        },
+      },
+    },
+    inputs: [
+      {
+        name: "objectStorageConfig",
+        from: "backup-storage/objectStorageConfig",
+      },
+    ],
+  }),
   storageRegistration("elasticsearch", {
     label: "New Elasticsearch cluster",
     description:
@@ -189,6 +220,29 @@ function searchPreset(
     kind: "ElasticsearchClusterPreset",
     metadata: { name },
     spec: { cluster },
+  };
+}
+
+function searchServerClass(
+  name: string,
+  sizes: NonNullable<SearchServerClass["spec"]["sizes"]>,
+): SearchServerClass {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
+    metadata: { name },
+    spec: { controller: "camunda.io/eck", sizes },
+    status: {
+      conditions: [
+        {
+          type: "Accepted",
+          status: "True",
+          reason: "Accepted",
+          message: "",
+          lastTransitionTime: "2026-11-10T00:00:00Z",
+        },
+      ],
+    },
   };
 }
 
@@ -301,8 +355,8 @@ export const OptionsWithAnUnavailableOneAndARequiredSection: Story = {
   },
 };
 
-export const BuiltInStorageWithPresetCards: Story = {
-  name: "Built-in storage with preset cards",
+export const ElasticsearchPresetCards: Story = {
+  name: "Elasticsearch preset cards",
   args: {
     sections: storageSections.filter((s) =>
       ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
@@ -336,6 +390,71 @@ export const BuiltInStorageWithPresetCards: Story = {
           storageSize: "200Gi",
         }),
       ],
+    },
+  },
+};
+
+const searchServerEnvironment: Environment = {
+  ...production,
+  spec: {
+    ...production.spec,
+    sections: {
+      "backup-storage": { allowed: ["bucket"] },
+      "secondary-storage": {
+        allowed: ["search-server"],
+        default: "search-server",
+        required: true,
+      },
+    },
+    parameters: {
+      "search-server": {
+        class: { claimEditable: true },
+        overrides: { claimEditable: true },
+      },
+    },
+    searchServerClasses: ["eck"],
+  },
+};
+
+const eck = searchServerClass("eck", [
+  {
+    name: "small",
+    description: "For development.",
+    size: { resources: { requests: { cpu: "1", memory: "4Gi" } } },
+  },
+  {
+    name: "large",
+    description: "For production.",
+    size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+  },
+]);
+
+export const SearchServerWithSizeOffers: Story = {
+  name: "Search server with size offers",
+  args: {
+    sections: storageSections.filter((s) =>
+      ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
+    ),
+    environment: searchServerEnvironment,
+    objects: { SearchServerClass: [eck] },
+  },
+};
+
+export const SearchServerLongClaimName: Story = {
+  name: "Search server with a claim name that is too long",
+  args: {
+    sections: storageSections.filter((s) =>
+      ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
+    ),
+    environment: searchServerEnvironment,
+    objects: { SearchServerClass: [eck] },
+    initial: {
+      environment: "prod",
+      namespace: { kind: "existing", name: "team-orders" },
+      claim: {
+        metadata: { name: "orders-search-for-the-eu-team-1" },
+        spec: { presetRef: "medium" },
+      },
     },
   },
 };

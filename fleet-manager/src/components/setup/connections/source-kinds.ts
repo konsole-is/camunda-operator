@@ -9,6 +9,7 @@ export const CONNECTION_SOURCE_KINDS = {
   clusterClaims: "CamundaClusterClaim",
   elasticsearchClusters: "ElasticsearchCluster",
   elasticsearchPresets: "ElasticsearchClusterPreset",
+  searchServers: "SearchServer",
   databaseServers: "DatabaseServer",
   databases: "Database",
   databaseConfigs: "DatabaseConfig",

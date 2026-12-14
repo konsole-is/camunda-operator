@@ -1,10 +1,10 @@
 schemaVersion: 1
 description: >-
   An Environment Apps that lets a claim create its namespace with the
-  label team, and that asks for a new Elasticsearch cluster from the
-  preset small-es as secondary storage. It also allows a new PostgreSQL
-  server of the class cloudnative-pg, whose class and size values a claim
-  sets. One namespace, apps-existing, belongs to it. The cluster create flow writes a new namespace and a
+  label team, and that asks for a new search server as secondary storage.
+  A claim picks the class eck or search-small of the search server and
+  its size, and the Environment gives its storage size. It also allows a new PostgreSQL server of the class
+  cloudnative-pg, whose class and size values a claim sets. One namespace, apps-existing, belongs to it. The cluster create flow writes a new namespace and a
   claim in it. No controller runs while the page test runs.
 seed:
   - apiVersion: v1
@@ -44,6 +44,29 @@ seed:
       cluster:
         replicas: 1
         storageSize: "16Gi"
+  - apiVersion: core.camunda.io/v1
+    kind: SearchServerClass
+    metadata:
+      name: search-small
+    spec:
+      controller: camunda.io/eck
+      parametersRef:
+        group: providers.camunda.io
+        kind: ECKSettings
+        name: default
+      sizes:
+        - name: small
+          size:
+            resources:
+              requests:
+                cpu: "500m"
+                memory: "1Gi"
+        - name: large
+          size:
+            resources:
+              requests:
+                cpu: "2"
+                memory: "4Gi"
   - apiVersion: fleet.camunda.io/v1alpha1
     kind: Environment
     metadata:
@@ -55,6 +78,7 @@ seed:
         camundaCluster: [small]
         elasticsearchCluster: [small-es]
       databaseServerClasses: [cloudnative-pg]
+      searchServerClasses: [eck, search-small]
       releases:
         allowed: [camunda-8-9-0]
         default: camunda-8-9-0
@@ -64,12 +88,16 @@ seed:
       sections:
         secondary-storage:
           required: true
-          allowed: [elasticsearch, database-server]
-          default: elasticsearch
+          allowed: [search-server, database-server]
+          default: search-server
       parameters:
-        elasticsearch:
-          preset:
-            value: small-es
+        search-server:
+          class:
+            claimEditable: true
+          storageSize:
+            value: "20Gi"
+          overrides:
+            claimEditable: true
         database-server:
           class:
             claimEditable: true

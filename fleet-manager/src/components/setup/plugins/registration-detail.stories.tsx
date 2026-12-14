@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { detailData } from "./fixtures";
 import { RegistrationDetail } from "./registration-detail";
 
-const data = detailData("elasticsearch");
+const data = detailData("search-server");
 
 const meta = {
   title: "setup/plugins/RegistrationDetail",

@@ -57,6 +57,7 @@ describe("EnvironmentsPage", () => {
       "PluginRegistration",
       "PluginRequest",
       "PluginSection",
+      "SearchServerClass",
     ]);
     expect(dynamic).toBe("force-dynamic");
   });

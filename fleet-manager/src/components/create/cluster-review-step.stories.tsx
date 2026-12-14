@@ -24,7 +24,11 @@ const claim = {
     presetRef: "small",
     releaseRef: "camunda-8-9-0",
     plugins: [
-      { section: "secondary-storage", registration: "elasticsearch" },
+      {
+        section: "secondary-storage",
+        registration: "search-server",
+        parameters: { class: "eck" },
+      },
       { section: "backup-storage", registration: "s3" },
     ],
   },
@@ -51,8 +55,8 @@ const summary: ClusterReviewSummary = [
     terms: [
       {
         label: "Secondary storage",
-        value: "New Elasticsearch cluster",
-        note: "Preset: small-es",
+        value: "New search server",
+        note: "Class: eck",
       },
       { label: "Backup storage", value: "S3 bucket" },
       { label: "When the claim is deleted", value: "Delete the data" },
@@ -82,7 +86,7 @@ const summary: ClusterReviewSummary = [
 const effects = [
   "Creates the namespace team-new.",
   "Creates the claim orders.",
-  "Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.",
+  "Requests Secondary storage: New search server as orders-secondary-storage.",
   "Requests Backup storage: S3 bucket as orders-backup-storage.",
   "Creates the CamundaCluster orders.",
 ];

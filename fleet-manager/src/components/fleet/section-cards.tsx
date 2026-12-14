@@ -53,7 +53,7 @@ function parameterKey(registration: string, parameter: string): string {
  * is a field that is checked against its schema, or, with an allowed list, a
  * select or a checkbox group for an array that shows the labels and submits
  * the names. An array whose choices are whole lists is a select of one name.
- * The size values of a built-in database server (OptionView.serverSize) get
+ * The size values of a built-in server (OptionView.serverSize) get
  * ServerSizeFields, with the size offers of the class that the option picks,
  * in place of the rows of the values that they cover. A change of the
  * class removes the size of the size values, so the size of the
@@ -397,14 +397,14 @@ function OptionParameters({
           <legend className="mb-1 text-sm font-medium text-muted">
             {choiceRule?.label ?? "Preset"}
           </legend>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <div className="grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]">
             {choices.items.map((item) => {
               const current = values[choices.parameter];
               return (
                 <label
                   key={item.name}
                   className={cn(
-                    "flex gap-2 rounded-md border p-2 text-sm",
+                    "flex min-w-0 gap-2 rounded-md border p-2 text-sm",
                     current === item.name ? "border-accent" : "border-border",
                   )}
                 >
@@ -415,13 +415,17 @@ function OptionParameters({
                     className="mt-0.5"
                   />
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="font-medium text-text">{item.name}</span>
+                    <span className="break-words font-medium text-text">
+                      {item.name}
+                    </span>
                     {item.specs && item.specs.length > 0 && (
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-xs">
+                      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
                         {item.specs.map((spec) => (
                           <Fragment key={spec.label}>
                             <dt className="text-muted">{spec.label}</dt>
-                            <dd className="text-text-2">{spec.value}</dd>
+                            <dd className="break-words text-text-2">
+                              {spec.value}
+                            </dd>
                           </Fragment>
                         ))}
                       </dl>

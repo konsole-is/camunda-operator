@@ -1,4 +1,4 @@
-import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import type { Decorator, Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import type { OptionView, SectionView } from "@/lib/policy/types";
 import { SectionCards } from "./section-cards";
@@ -179,8 +179,8 @@ export const OptionThatNeedsAnInput: Story = {
   },
 };
 
-export const PresetCards: Story = {
-  name: "Preset cards",
+export const ElasticsearchPresetCards: Story = {
+  name: "Elasticsearch preset cards",
   args: {
     section: {
       name: "secondary-storage",
@@ -455,4 +455,165 @@ export const DatabaseServerClassWithoutSizeOffers: Story = {
       },
     ],
   },
+};
+
+const searchServer: OptionView = {
+  registration: "search-server",
+  label: "New search server",
+  isDefault: true,
+  parameters: [
+    { name: "class", label: "Class", claimEditable: true },
+    {
+      name: "engine",
+      label: "Engine",
+      claimEditable: false,
+      summary: "elasticsearch",
+    },
+    {
+      name: "overrides",
+      label: "Overrides",
+      schema: { type: "object" },
+      claimEditable: true,
+    },
+  ],
+  choices: {
+    parameter: "class",
+    items: [
+      {
+        name: "eck",
+        specs: [
+          { label: "Controller", value: "camunda.io/eck" },
+          { label: "State", value: "Accepted" },
+        ],
+      },
+      {
+        name: "search-small",
+        specs: [
+          { label: "Controller", value: "camunda.io/eck" },
+          { label: "State", value: "Accepted" },
+        ],
+      },
+    ],
+  },
+  serverSize: {
+    parameter: "overrides",
+    classParameter: "class",
+    retention: false,
+    environment: {},
+    covers: ["size", "instances", "storageSize"],
+    offers: {
+      eck: [],
+      "search-small": [
+        {
+          name: "small",
+          size: { resources: { requests: { cpu: "500m", memory: "1Gi" } } },
+        },
+      ],
+    },
+  },
+};
+
+// Two option cards share this width, as in a column of the create flow.
+const optionColumn: Decorator = (Story) => (
+  <div style={{ maxWidth: 680 }}>
+    <Story />
+  </div>
+);
+
+const LONG_CLASS = "production.search.europe.platform.example.com";
+const LONG_OFFER = "productionmemoryoptimizedextralarge";
+
+function withLongNames(option: OptionView, picked: string): OptionView {
+  const { choices, serverSize } = option;
+  if (!choices || !serverSize) return option;
+  return {
+    ...option,
+    choices: {
+      ...choices,
+      items: [
+        ...choices.items,
+        { name: LONG_CLASS, specs: [{ label: "State", value: "Accepted" }] },
+      ],
+    },
+    serverSize: {
+      ...serverSize,
+      offers: {
+        ...serverSize.offers,
+        [picked]: [
+          ...(serverSize.offers[picked] ?? []),
+          {
+            name: LONG_OFFER,
+            size: { resources: { requests: { cpu: "8", memory: "64Gi" } } },
+          },
+        ],
+      },
+    },
+  };
+}
+
+async function expectCardsKeepTheirText(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const classes = canvas.getByRole("group", { name: "Class" });
+  const size = canvas.getByRole("group", { name: "Server size" });
+  const offers = within(size).getByRole("group", {
+    name: "Size offers of the class",
+  });
+  for (const [group, outer] of [
+    [classes, classes],
+    [offers, size],
+  ]) {
+    const cards = group.querySelectorAll(":scope > div > label");
+    await expect(cards.length).toBeGreaterThan(0);
+    const right = outer.getBoundingClientRect().right;
+    for (const card of cards) {
+      await expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(
+        right,
+      );
+      await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    }
+  }
+}
+
+export const SearchServerClassesInAColumn: Story = {
+  name: "Search server classes in a column",
+  decorators: [optionColumn],
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [withLongNames(searchServer, "search-small")],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "search-server",
+        parameters: { class: "search-small" },
+      },
+    ],
+  },
+  play: ({ canvasElement }) => expectCardsKeepTheirText(canvasElement),
+};
+
+export const DatabaseServerClassesInAColumn: Story = {
+  name: "Database server classes in a column",
+  decorators: [optionColumn],
+  args: {
+    section: {
+      name: "secondary-storage",
+      label: "Secondary storage",
+      selection: "One",
+      required: true,
+      options: [withLongNames(databaseServer, "cloudnative-pg")],
+    },
+    defaultValue: [
+      {
+        section: "secondary-storage",
+        registration: "database-server",
+        parameters: { class: "cloudnative-pg" },
+      },
+    ],
+  },
+  play: ({ canvasElement }) => expectCardsKeepTheirText(canvasElement),
 };

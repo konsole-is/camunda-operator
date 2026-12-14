@@ -1,11 +1,10 @@
 // This module runs in the browser and on the server.
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
+import { type ClassState, classState } from "@/lib/serverclass/state";
 import {
   CLASSES_HREF,
-  type ClassState,
   type SettingsRef,
-  classState,
   serversOfClass,
   settingsHref,
 } from "./classes";

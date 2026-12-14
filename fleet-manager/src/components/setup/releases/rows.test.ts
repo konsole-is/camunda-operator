@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SourceReads } from "@/lib/k8s/unread";
-import { releaseFixtures } from "./fixtures";
+import { release, releaseFixtures } from "./fixtures";
 import { allowedInText, defaultInText, releaseRows, usedByText } from "./rows";
 
 const rowOf = (name: string) => {
@@ -22,7 +22,7 @@ describe("releaseRows", () => {
   it("shows only the four facts", () => {
     for (const row of releaseRows(releaseFixtures())) {
       expect(usedByText(row.usage)).toMatch(
-        /^(Unused|\d+ (cluster|Elasticsearch cluster|database server|claim)s?(, \d+ (cluster|Elasticsearch cluster|database server)s?)*)$/,
+        /^(Unused|\d+ (cluster|Elasticsearch cluster|search server|database server|claim)s?(, \d+ (cluster|Elasticsearch cluster|search server|database server)s?)*)$/,
       );
       const defaults = defaultInText(row);
       if (defaults !== undefined) expect(defaults).toMatch(/^Default in /);
@@ -97,6 +97,30 @@ describe("releaseRows", () => {
     ]).toEqual(["8.9.0", "8.9.7", "9.2.4", "17"]);
     expect(rowOf("camunda-8-9-1").connectors).toBeUndefined();
   });
+
+  it("shows the Elasticsearch version of the search server entry", () => {
+    const sources = releaseFixtures();
+    sources.releases = [
+      release("searched", {
+        version: "8.9.0",
+        elasticsearch: { version: "9.1.0" },
+        searchServer: {
+          versions: [{ engine: "elasticsearch", version: "9.2.8" }],
+        },
+      }),
+      release("legacy", {
+        version: "8.9.0",
+        elasticsearch: { version: "9.1.0" },
+      }),
+    ];
+    const rows = releaseRows(sources);
+    expect(rows.find((r) => r.name === "searched")?.elasticsearch).toBe(
+      "9.2.8",
+    );
+    expect(
+      rows.find((r) => r.name === "legacy")?.elasticsearch,
+    ).toBeUndefined();
+  });
 });
 
 describe("usedByText", () => {
@@ -105,9 +129,33 @@ describe("usedByText", () => {
       usedByText({
         clusters: ["a/one", "b/two"],
         elasticsearchClusters: [],
+        searchServers: [],
         databaseServers: ["a/db"],
         claims: ["a/one"],
       }),
     ).toBe("2 clusters, 1 database server");
+  });
+
+  it("counts a search server", () => {
+    expect(
+      usedByText({
+        clusters: ["a/one"],
+        elasticsearchClusters: ["a/es"],
+        searchServers: ["a/search", "b/search"],
+        databaseServers: ["a/db"],
+        claims: [],
+      }),
+    ).toBe(
+      "1 cluster, 1 Elasticsearch cluster, 2 search servers, 1 database server",
+    );
+    expect(
+      usedByText({
+        clusters: [],
+        elasticsearchClusters: [],
+        searchServers: ["a/search"],
+        databaseServers: [],
+        claims: ["a/one"],
+      }),
+    ).toBe("1 search server");
   });
 });

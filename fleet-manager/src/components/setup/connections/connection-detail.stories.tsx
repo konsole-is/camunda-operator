@@ -67,13 +67,13 @@ type Story = StoryObj<typeof meta>;
 
 export const CreatedByHand: Story = { name: "Created by hand" };
 
-export const ManagedByAnElasticsearchCluster: Story = {
-  name: "Managed by an Elasticsearch cluster",
+export const ManagedByASearchServer: Story = {
+  name: "Managed by a search server",
   args: {
     target: {
       kind: "SearchConfig",
       namespace: "team-a",
-      name: "orders-es",
+      name: "orders-search",
     },
   },
 };

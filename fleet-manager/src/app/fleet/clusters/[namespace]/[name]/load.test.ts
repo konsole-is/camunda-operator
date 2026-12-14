@@ -181,6 +181,25 @@ describe("loadClusterPage", () => {
     }
   });
 
+  it("reads SearchServer in the namespace and SearchServerClass cluster-wide", async () => {
+    named("orders");
+    const data = await loadClusterPage("team-a", "orders");
+    expect(listOf("SearchServer")).toEqual({ namespace: "team-a" });
+    expect(listOf("SearchServerClass")).toEqual({});
+    expect(data?.searchServers).toEqual([]);
+    expect(data?.searchServerClasses).toEqual([]);
+  });
+
+  it("gives no SearchServerClass objects and a read error when their list fails", async () => {
+    named("orders");
+    k8s.failing = "SearchServerClass";
+    const data = await loadClusterPage("team-a", "orders");
+    expect(data?.searchServerClasses).toEqual([]);
+    expect(data?.readErrors).toEqual([
+      { kind: "SearchServerClass", message: "SearchServerClass is forbidden" },
+    ]);
+  });
+
   it("selects the pods of a name longer than 63 characters by the hashed owner name", async () => {
     const fixture = JSON.parse(
       readFileSync(

@@ -4,19 +4,21 @@ import { ContractTab } from "./contract-tab";
 import { pluginRegistration, registrationSources } from "./fixtures";
 
 const sources = registrationSources();
-const es = sources.registrations.find(
-  (r) => r.metadata.name === "elasticsearch",
+const searchServer = sources.registrations.find(
+  (r) => r.metadata.name === "search-server",
 )!;
 
 const meta = {
   title: "setup/plugins/ContractTab",
   component: ContractTab,
-  args: { contract: contractOf(es, sources.sections, []) },
+  args: {
+    contract: contractOf(searchServer, sources.sections, []),
+  },
 } satisfies Meta<typeof ContractTab>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const BuiltInElasticsearch: Story = { name: "Built-in elasticsearch" };
+export const BuiltInSearchServer: Story = { name: "Built-in search server" };
 
 export const RequiredInput: Story = {
   name: "Required input with formats",

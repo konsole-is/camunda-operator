@@ -9,28 +9,32 @@ import type { OpenAPISchema } from "@/lib/schema";
 import { secrets } from "./fixtures";
 import { SelectionSettingsEditor } from "./selection-settings-editor";
 
-const ELASTICSEARCH: OpenAPISchema = {
+const QUANTITIES: OpenAPISchema = {
+  type: "object",
+  properties: { cpu: { type: "string" }, memory: { type: "string" } },
+};
+
+const SEARCH_SERVER: OpenAPISchema = {
   type: "object",
   properties: {
-    preset: { type: "string", title: "Preset" },
+    class: { type: "string", title: "Class" },
+    engine: { type: "string", title: "Engine", enum: ["elasticsearch"] },
     releaseRef: { type: "string", title: "Release" },
     overrides: {
       type: "object",
       properties: {
-        replicas: { type: "integer", format: "int32", minimum: 1 },
-        resources: {
+        instances: { type: "integer", format: "int32", minimum: 1 },
+        size: {
           type: "object",
-          "x-kubernetes-preserve-unknown-fields": true,
+          properties: {
+            resources: {
+              type: "object",
+              properties: { requests: QUANTITIES, limits: QUANTITIES },
+            },
+            instanceClass: { type: "string" },
+          },
         },
         storageSize: { type: "string" },
-        scheduling: {
-          type: "object",
-          "x-kubernetes-preserve-unknown-fields": true,
-        },
-        podLabels: {
-          type: "object",
-          additionalProperties: { type: "string" },
-        },
       },
     },
   },
@@ -51,20 +55,23 @@ const fields = parameterFields({
       plugins: [
         {
           section: "secondary-storage",
-          registration: "elasticsearch",
-          parameters: { overrides: { replicas: 3, storageSize: "50Gi" } },
+          registration: "search-server",
+          parameters: {
+            class: "eck",
+            overrides: { instances: 3, storageSize: "50Gi" },
+          },
         },
       ],
     },
   } as unknown as Resource<"CamundaClusterClaim">,
   policy: {
     parameters: {
-      elasticsearch: {
-        preset: { value: "medium" },
+      "search-server": {
+        class: { value: "eck" },
         releaseRef: { value: "camunda-8-9-23" },
         overrides: {
           claimEditable: true,
-          value: { replicas: 1, storageSize: "50Gi" },
+          value: { instances: 1, storageSize: "50Gi" },
         },
       },
     },
@@ -73,8 +80,8 @@ const fields = parameterFields({
   registrations: [
     {
       kind: "PluginRegistration",
-      metadata: { name: "elasticsearch" },
-      spec: { parameters: ELASTICSEARCH },
+      metadata: { name: "search-server" },
+      spec: { parameters: SEARCH_SERVER },
     } as unknown as Resource<"PluginRegistration">,
   ],
 });
@@ -95,7 +102,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const BuiltInElasticsearchOverrides: Story = {
-  name: "Built-in Elasticsearch overrides",
-  args: { fields, schema: ELASTICSEARCH },
+export const BuiltInSearchServerOverrides: Story = {
+  name: "Built-in search server overrides",
+  args: { fields, schema: SEARCH_SERVER },
 };

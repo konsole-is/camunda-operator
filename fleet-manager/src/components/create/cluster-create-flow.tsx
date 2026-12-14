@@ -13,6 +13,7 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useResources, useWatchesFresh } from "@/lib/k8s/hooks";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
@@ -111,6 +112,7 @@ export type ClusterCreateData = {
   registrations: Resource<"PluginRegistration">[];
   accessRequests: Resource<"PluginRequest">[];
   elasticsearchPresets: Resource<"ElasticsearchClusterPreset">[];
+  searchServerClasses: Resource<"SearchServerClass">[];
   databaseServerClasses: Resource<"DatabaseServerClass">[];
   searchConfigs: Resource<"SearchConfig">[];
   databaseConfigs: Resource<"DatabaseConfig">[];
@@ -231,6 +233,12 @@ export function ClusterCreateFlow({
       initial.elasticsearchPresets,
       readErrors,
     ),
+    SearchServerClass: useLive(
+      "SearchServerClass",
+      EVERYWHERE,
+      initial.searchServerClasses,
+      readErrors,
+    ),
     DatabaseServerClass: useLive(
       "DatabaseServerClass",
       EVERYWHERE,
@@ -287,6 +295,9 @@ export function ClusterCreateFlow({
   const objects = {
     ElasticsearchClusterPreset: models<ElasticsearchClusterPreset>(
       sources.ElasticsearchClusterPreset.items,
+    ),
+    SearchServerClass: models<SearchServerClass>(
+      sources.SearchServerClass.items,
     ),
     DatabaseServerClass: models<DatabaseServerClass>(
       sources.DatabaseServerClass.items,

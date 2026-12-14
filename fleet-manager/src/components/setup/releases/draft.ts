@@ -6,19 +6,20 @@ import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION, referenceNameError } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
-import type { ReleaseUsage } from "@/lib/usage";
+import type { OwnVersionServers, ReleaseUsage } from "@/lib/usage";
 import { deleteChangeOf } from "@/lib/write/delete";
 import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import { usedByText } from "./rows";
+import { searchServerVersion } from "./search-server-versions";
 
 const KIND = "CamundaRelease";
 const API_VERSION = apiVersionOf(KindMap[KIND]);
 
 /** RELEASE_CHANGE_NOTICE is the notice above the save of a release that exists. */
 export const RELEASE_CHANGE_NOTICE =
-  "A change reaches every resource that uses this release. Their pods roll. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
+  "A change rolls the pods of each resource that reads a changed field. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
 
 /** ReleaseDraft is the form of one release: its name and the spec as the admin edits it. */
 export type ReleaseDraft = { name: string; spec: CamundaReleaseSpec };
@@ -55,13 +56,24 @@ const BLOCKS = new Set([
 
 /**
  * specOf drops each empty string and empty list of the draft spec and of
- * its blocks, and each block that ends up empty. It keeps every other field
- * as it is.
+ * its blocks, and each block that ends up empty. It drops each entry of
+ * spec.searchServer.versions with an empty version. It keeps every other
+ * field as it is.
  */
 export function specOf(draft: ReleaseDraft): CamundaReleaseSpec {
   const spec: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(structuredClone(draft.spec))) {
-    const kept = BLOCKS.has(key) && isObject(value) ? compact(value) : value;
+    const kept =
+      key === "searchServer" && isObject(value)
+        ? compact({
+            ...value,
+            versions: (
+              value as NonNullable<CamundaReleaseSpec["searchServer"]>
+            ).versions?.filter((v) => v.version !== ""),
+          })
+        : BLOCKS.has(key) && isObject(value)
+          ? compact(value)
+          : value;
     if (!isEmpty(kept)) spec[key] = kept;
   }
   return spec as unknown as CamundaReleaseSpec;
@@ -106,8 +118,8 @@ export function draftErrors(
     "The Connectors version is a version such as 8.9.7.",
   );
   optional(
-    "spec.elasticsearch.version",
-    spec.elasticsearch?.version,
+    "spec.searchServer.versions.elasticsearch",
+    searchServerVersion(spec, "elasticsearch"),
     VERSION,
     "The Elasticsearch version is a version such as 9.2.4.",
   );
@@ -210,39 +222,84 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
 
 /**
  * saveEffects returns the effect lines of the save of draft for the users
- * of the release. Each version that the save changes gets its own line,
- * when a resource of the kind that runs that version uses the release.
+ * of the release. Clusters and claims count only when the save changes a
+ * field other than a storage version. A search server or a database
+ * server counts only when the save changes the version of its engine and
+ * the server does not set its own version (ownVersions lists those
+ * servers), because the release gives it nothing else. Elasticsearch
+ * clusters never count, because no save changes what they read. Each
+ * changed version that reaches a counting user gets its own line. It
+ * returns no line when only users that do not count use the release.
  */
 export function saveEffects(
   base: CamundaRelease | undefined,
   draft: ReleaseDraft,
   usage: ReleaseUsage,
+  ownVersions: OwnVersionServers,
 ): string[] {
   if (!base) return ["The release is new. No resource uses it yet."];
+  const changed = VERSIONS.filter(
+    (v) => (v.of(base.spec) ?? "") !== (v.of(draft.spec) ?? ""),
+  );
+  const reached = (users: "searchServers" | "databaseServers") =>
+    changed.some((v) => v.users === users)
+      ? usage[users].filter((ref) => !ownVersions[users].includes(ref))
+      : [];
+  const clustersRead = !equalJSON(
+    clusterFields(specOf(draftOf(base))),
+    clusterFields(specOf(draft)),
+  );
+  const rolling: ReleaseUsage = {
+    clusters: clustersRead ? usage.clusters : [],
+    claims: clustersRead ? usage.claims : [],
+    elasticsearchClusters: [],
+    searchServers: reached("searchServers"),
+    databaseServers: reached("databaseServers"),
+  };
   const resources =
-    usage.clusters.length +
-    usage.elasticsearchClusters.length +
-    usage.databaseServers.length;
+    rolling.clusters.length +
+    rolling.searchServers.length +
+    rolling.databaseServers.length;
   if (resources > 0) {
     const lines = [
-      `${usedByText(usage)} ${resources === 1 ? "uses" : "use"} this release. Their pods roll.`,
+      `${usedByText(rolling)} ${resources === 1 ? "uses" : "use"} this release. Their pods roll.`,
     ];
-    for (const v of VERSIONS) {
-      const before = v.of(base.spec) ?? "";
-      const after = v.of(draft.spec) ?? "";
-      if (before !== after && usage[v.users].length > 0)
+    for (const v of changed) {
+      if (rolling[v.users].length > 0)
         lines.push(
-          `The ${v.label} version changes from ${before || "none"} to ${after || "none"} for each ${v.user} that does not set its own.`,
+          `The ${v.label} version changes from ${v.of(base.spec) || "none"} to ${v.of(draft.spec) || "none"} for each ${v.user} that does not set its own.`,
         );
     }
     return lines;
   }
-  const claims = usage.claims.length;
+  const claims = rolling.claims.length;
   if (claims > 0)
     return [
-      `${usedByText(usage)} ${claims === 1 ? "names" : "name"} this release. Their clusters take the change when they are made.`,
+      `${usedByText({ ...rolling, searchServers: [], databaseServers: [] })} ${claims === 1 ? "names" : "name"} this release. Their clusters take the change when they are made.`,
     ];
+  const users =
+    usage.clusters.length +
+    usage.claims.length +
+    usage.elasticsearchClusters.length +
+    usage.searchServers.length +
+    usage.databaseServers.length;
+  if (users > 0) return [];
   return ["No resource uses this release."];
+}
+
+/**
+ * saveReview returns the lines of the review of the save of draft: the
+ * lines of saveEffects, then RELEASE_CHANGE_NOTICE for a release that
+ * exists. It gives no notice when saveEffects gives no line.
+ */
+export function saveReview(
+  base: CamundaRelease | undefined,
+  draft: ReleaseDraft,
+  usage: ReleaseUsage,
+  ownVersions: OwnVersionServers,
+): string[] {
+  const lines = saveEffects(base, draft, usage, ownVersions);
+  return base && lines.length > 0 ? [...lines, RELEASE_CHANGE_NOTICE] : lines;
 }
 
 const VERSIONS: readonly {
@@ -265,9 +322,9 @@ const VERSIONS: readonly {
   },
   {
     label: "Elasticsearch",
-    of: (spec) => spec.elasticsearch?.version,
-    users: "elasticsearchClusters",
-    user: "Elasticsearch cluster",
+    of: (spec) => searchServerVersion(spec, "elasticsearch"),
+    users: "searchServers",
+    user: "search server",
   },
   {
     label: "PostgreSQL",
@@ -293,6 +350,19 @@ function preconditionsOf(
     ),
   );
   return Object.keys(preconditions).length > 0 ? { preconditions } : {};
+}
+
+// A CamundaCluster reads none of these blocks of its release.
+const STORAGE_BLOCKS = new Set([
+  "elasticsearch",
+  "searchServer",
+  "databaseServer",
+]);
+
+function clusterFields(spec: CamundaReleaseSpec): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(spec).filter(([key]) => !STORAGE_BLOCKS.has(key)),
+  );
 }
 
 function compact(block: Record<string, unknown>): Record<string, unknown> {

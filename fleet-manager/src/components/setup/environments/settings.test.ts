@@ -5,6 +5,7 @@ import type { PluginSection } from "@/generated/crds/pluginsection";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
 import {
   allowedErrors,
+  choiceMessage,
   optionSettings,
   settingErrors,
   unknownOptions,
@@ -177,6 +178,22 @@ describe("optionSettings", () => {
       [],
     );
     expect(settings.parameters[0].choiceKind).toBe("DatabaseServerClass");
+  });
+
+  it("the class of search-server gets choiceKind SearchServerClass", () => {
+    const search = registration("search-server", ["secondary-storage"], {
+      controller: { name: BUILTIN_CONTROLLER },
+      parameters: {
+        type: "object",
+        properties: { class: { type: "string" } },
+      },
+    } as Partial<PluginRegistration["spec"]>);
+    const [settings] = optionSettings(
+      [search],
+      allowing({ "secondary-storage": ["search-server"] }),
+      [],
+    );
+    expect(settings.parameters[0].choiceKind).toBe("SearchServerClass");
   });
 
   it("marks the access patterns and the template parameters", () => {
@@ -592,6 +609,12 @@ describe("settingErrors of a class parameter", () => {
         (e) => e.path,
       ),
     ).toEqual(["spec.parameters.database-server.class.value"]);
+  });
+
+  it("choiceMessage of a SearchServerClass names Search server classes", () => {
+    expect(choiceMessage("SearchServerClass", "eck-gone")).toBe(
+      "The environment does not allow the class eck-gone. Check it under Search server classes, or pick another.",
+    );
   });
 });
 

@@ -81,7 +81,7 @@ function remove(...names: string[]): Change {
 }
 
 const IN_USE =
-  "Delete is possible when no cluster, Elasticsearch cluster, database server, or claim names this release and no environment allows it.";
+  "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.";
 
 describe("the delete guard of applyReleaseChange", () => {
   it("deletes an unused release that no environment allows, with the precondition and the UID of the page", async () => {

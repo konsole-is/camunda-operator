@@ -49,6 +49,38 @@ function serverClass(
   } as unknown as Resource<"DatabaseServerClass">;
 }
 
+function searchServer(status?: object): Resource<"SearchServer"> {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServer",
+    metadata: { namespace: "team-a", name: "orders-search" },
+    spec: { class: "eck", engine: "elasticsearch" },
+    ...(status && { status }),
+  } as unknown as Resource<"SearchServer">;
+}
+
+function searchServerClass(
+  accepted?: "True" | "False",
+): Resource<"SearchServerClass"> {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
+    metadata: { name: "eck" },
+    spec: { controller: "camunda.io/eck" },
+    ...(accepted && {
+      status: {
+        conditions: [
+          fixtureCondition(
+            "Accepted",
+            accepted,
+            accepted === "True" ? "Accepted" : "ECKNotInstalled",
+          ),
+        ],
+      },
+    }),
+  } as unknown as Resource<"SearchServerClass">;
+}
+
 const term = (box: HTMLElement, label: string) =>
   within(box).getByText(label, { selector: "dt" }).nextElementSibling
     ?.textContent;
@@ -276,6 +308,92 @@ describe("BuiltinStorage", () => {
     const box = screen.getByRole("region", { name: "DatabaseServer" });
     expect(term(box, "Class")).toBe("cloudnative-pgNot known");
     expect(within(box).queryByRole("link")).toBeNull();
+  });
+
+  it("shows the class, version, snapshot repository, and volumes of a SearchServer", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer({
+            version: "9.4.1",
+            snapshotRepository: "orders-search",
+            ignoredFields: ["size.instanceClass"],
+            volumes: [
+              {
+                name: "elasticsearch-data-orders-search-es-default-0",
+                capacity: "50Gi",
+              },
+            ],
+            conditions: [fixtureCondition("Ready", "True", "Healthy")],
+          }),
+          serverClass: searchServerClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(
+      within(box).getByText("orders-search", { selector: "span" }),
+    ).toBeTruthy();
+    expect(term(box, "Class")).toBe("eck");
+    expect(term(box, "Version")).toBe("9.4.1");
+    expect(term(box, "Snapshot repository")).toBe("orders-search");
+    expect(
+      within(
+        within(box).getByRole("list", {
+          name: "Fields that the class does not use",
+        }),
+      )
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["spec.size.instanceClass"]);
+    expect(
+      within(box).getByRole("row", {
+        name: "elasticsearch-data-orders-search-es-default-0 50Gi",
+      }),
+    ).toBeTruthy();
+    expect(
+      within(box).getByRole("list", { name: "orders-search conditions" })
+        .textContent,
+    ).toContain("Healthy");
+    expect(within(box).queryByText("Earliest restore point")).toBeNull();
+    expect(within(box).queryByText("Recovery request")).toBeNull();
+  });
+
+  it("says beside the class of a SearchServer when no controller accepted it", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer(),
+          serverClass: searchServerClass("False"),
+        }}
+        unread={["DatabaseServerClass"]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(term(box, "Class")).toBe("eckECKNotInstalled");
+  });
+
+  it("shows Not known for the class state while SearchServerClass is unread", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer(),
+        }}
+        unread={["SearchServerClass"]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(term(box, "Class")).toBe("eckNot known");
   });
 
   it("says Not reported yet for a field that the status does not hold", () => {

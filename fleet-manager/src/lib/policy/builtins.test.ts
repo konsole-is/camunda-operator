@@ -9,6 +9,7 @@ import type {
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import {
   BUILTIN_OPTIONS,
   type BuiltinContext,
@@ -151,6 +152,71 @@ const pgEnvironment = (classes?: string[]) =>
       },
     },
     ...(classes && { databaseServerClasses: classes }),
+  });
+
+const SEARCH_SERVER_SCHEMA = {
+  type: "object",
+  required: ["class", "releaseRef"],
+  properties: {
+    class: { type: "string", title: "Class" },
+    releaseRef: { type: "string", title: "Release" },
+    size: { type: "object" },
+    instances: { type: "integer" },
+    storageSize: { type: "string" },
+    overrides: {
+      type: "object",
+      title: "Overrides",
+      properties: {
+        size: { type: "object" },
+        instances: { type: "integer" },
+        storageSize: { type: "string" },
+      },
+    },
+  },
+};
+
+const LARGE_SIZE = {
+  name: "large",
+  size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+};
+const OTHER_SIZE = {
+  name: "other",
+  size: { resources: { requests: { cpu: "8" } } },
+};
+
+function searchClass(
+  name: string,
+  sizes?: NonNullable<SearchServerClass["spec"]["sizes"]>,
+): SearchServerClass {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
+    metadata: { name },
+    spec: { controller: "camunda.io/eck", ...(sizes && { sizes }) },
+    status: {
+      conditions: [
+        {
+          type: "Accepted",
+          status: "True",
+          reason: "Accepted",
+          message: "",
+          lastTransitionTime: "2026-11-10T00:00:00Z",
+        },
+      ],
+    },
+  };
+}
+
+const searchEnvironment = (classes: string[]) =>
+  environment({
+    sections: { "secondary-storage": { allowed: ["search-server"] } },
+    parameters: {
+      "search-server": {
+        class: { claimEditable: true },
+        overrides: { claimEditable: true },
+      },
+    },
+    searchServerClasses: classes,
   });
 
 function storageConfig(name: string, namespace: string): SearchConfig {
@@ -415,6 +481,27 @@ describe("builtinOption", () => {
       });
     });
 
+    it("keys the size offers by the choice names of an allowed class list", () => {
+      const env = environment({
+        sections: { "secondary-storage": { allowed: ["database-server"] } },
+        databaseServerClasses: ["cloudnative-pg"],
+        parameters: {
+          "database-server": {
+            class: {
+              claimEditable: true,
+              allowed: [
+                { name: "fast", label: "Fast", value: "cloudnative-pg" },
+              ],
+            },
+            overrides: { claimEditable: true },
+          },
+        },
+      });
+      expect(optionIn(env).serverSize?.offers).toEqual({
+        fast: [SMALL_SIZE],
+      });
+    });
+
     it("gives no retention to an overrides schema without retentionDays", () => {
       const plane = builtin("management-database-server", {
         parameters: {
@@ -450,25 +537,119 @@ describe("builtinOption", () => {
     });
   });
 
-  it("search-server offers the classes of spec.searchServerClasses", () => {
+  describe("of a built-in search server", () => {
     const search = builtin("search-server", {
+      parameters: SEARCH_SERVER_SCHEMA,
+      claimEditable: ["class", "overrides"],
+    });
+    const optionIn = (
+      env: Environment | undefined,
+      objects: BuiltinContext["objects"],
+    ) =>
+      builtinOption(optionOf(search, env), [search], {
+        environment: env,
+        objects,
+      });
+    const ECK_FACTS = [
+      { label: "Controller", value: "camunda.io/eck" },
+      { label: "State", value: "Accepted" },
+    ];
+
+    it("search-server offers the loaded classes of spec.searchServerClasses in list order", () => {
+      const option = optionIn(searchEnvironment(["large", "eck"]), {
+        SearchServerClass: [searchClass("eck"), searchClass("large")],
+      });
+
+      expect(option.choices).toEqual({
+        parameter: "class",
+        items: [
+          { name: "large", specs: ECK_FACTS },
+          { name: "eck", specs: ECK_FACTS },
+        ],
+      });
+      expect(option.disabledReason).toBeUndefined();
+    });
+
+    it("search-server leaves out a listed class with no loaded object", () => {
+      const option = optionIn(searchEnvironment(["eck", "gone"]), {
+        SearchServerClass: [searchClass("eck")],
+      });
+
+      expect(option.choices?.items.map((i) => i.name)).toEqual(["eck"]);
+    });
+
+    it("search-server without an Environment offers every loaded class by name", () => {
+      const option = optionIn(undefined, {
+        SearchServerClass: [searchClass("large"), searchClass("eck")],
+      });
+
+      expect(option.choices?.items.map((i) => i.name)).toEqual([
+        "eck",
+        "large",
+      ]);
+    });
+
+    it("search-server is disabled when no listed class is loaded", () => {
+      const option = optionIn(searchEnvironment(["gone"]), {
+        SearchServerClass: [searchClass("eck")],
+      });
+
+      expect(option.disabledReason).toBe("No SearchServerClass is offered");
+    });
+
+    it("search-server keys the size offers by the choice names of an allowed class list", () => {
+      const env = environment({
+        sections: { "secondary-storage": { allowed: ["search-server"] } },
+        searchServerClasses: ["eck"],
+        parameters: {
+          "search-server": {
+            class: {
+              claimEditable: true,
+              allowed: [{ name: "fast", label: "Fast", value: "eck" }],
+            },
+            overrides: { claimEditable: true },
+          },
+        },
+      });
+      const option = optionIn(env, {
+        SearchServerClass: [searchClass("eck", [SMALL_SIZE])],
+      });
+
+      expect(option.serverSize?.offers).toEqual({ fast: [SMALL_SIZE] });
+    });
+
+    it("search-server gets the size offers of SearchServerClass", () => {
+      const option = optionIn(undefined, {
+        SearchServerClass: [searchClass("eck", [SMALL_SIZE, LARGE_SIZE])],
+        DatabaseServerClass: [dbClass("eck", { sizes: [OTHER_SIZE] })],
+      });
+
+      expect(option.serverSize).toEqual({
+        parameter: "overrides",
+        classParameter: "class",
+        retention: false,
+        environment: {},
+        covers: ["size", "instances", "storageSize"],
+        offers: { eck: [SMALL_SIZE, LARGE_SIZE] },
+      });
+    });
+  });
+
+  it("database-server reads no size offer of a SearchServerClass", () => {
+    const pg = builtin("database-server", {
       parameters: SERVER_SCHEMA,
       claimEditable: ["class", "overrides"],
     });
-    const env = environment({
-      sections: { "secondary-storage": { allowed: ["search-server"] } },
-      parameters: { "search-server": { class: { claimEditable: true } } },
-      searchServerClasses: ["eck", "large"],
+
+    const option = builtinOption(optionOf(pg, undefined), [pg], {
+      environment: undefined,
+      objects: {
+        DatabaseServerClass: [dbClass("eck", { sizes: [SMALL_SIZE] })],
+        SearchServerClass: [searchClass("eck", [LARGE_SIZE])],
+      },
     });
 
-    const option = builtinOption(optionOf(search, env), [search], {
-      environment: env,
-      objects: {},
-    });
-
-    expect(option.choices?.parameter).toBe("class");
-    expect(option.choices?.items.map((i) => i.name)).toEqual(["eck", "large"]);
-    expect(option.disabledReason).toBeUndefined();
+    expect(option.serverSize?.offers).toEqual({ eck: [SMALL_SIZE] });
   });
 
   it("keeps a locked preset as it is", () => {

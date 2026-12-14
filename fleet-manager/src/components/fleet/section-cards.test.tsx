@@ -1861,6 +1861,34 @@ describe("SectionCards of a built-in database server", () => {
     ]);
   });
 
+  it("names the retention in the note of the empty fields when the option has it", async () => {
+    render(<SectionCards section={storage()} />);
+    await pickClass("cloudnative-pg");
+    expect(
+      screen.getByText(
+        /An empty storage size, number of instances, or retention takes the value of the environment\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("names only the fields that the option shows in the note of the empty fields", async () => {
+    render(
+      <SectionCards
+        section={storage({
+          ...server,
+          serverSize: { ...server.serverSize!, retention: false },
+        })}
+      />,
+    );
+    await pickClass("cloudnative-pg");
+    expect(
+      screen.getByText(
+        /An empty storage size or number of instances takes the value of the environment\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/retention/)).toBeNull();
+  });
+
   it("shows the facts of the size of the environment on its card", async () => {
     render(<SectionCards section={storage()} />);
     await pickClass("cloudnative-pg");

@@ -99,9 +99,11 @@ import { TopologyView } from "./topology-view";
  * cluster-scoped.
  * optimizes holds every CamundaOptimize of the namespace, and sections and
  * registrations every PluginSection and PluginRegistration.
- * platformConfigs and managementAuthConfigs are cluster-scoped. grants and
- * elasticsearchClusters hold the Grants and ElasticsearchClusters of the
- * namespace. fieldDocs holds the help of the settings fields by field key.
+ * platformConfigs and managementAuthConfigs are cluster-scoped. grants,
+ * elasticsearchClusters, and searchServers hold the Grants,
+ * ElasticsearchClusters, and SearchServers of the namespace.
+ * searchServerClasses are cluster-scoped. fieldDocs holds the help of the
+ * settings fields by field key.
  * readErrors names each kind whose first read failed: its list is then
  * empty.
  */
@@ -142,6 +144,8 @@ export type ClusterPageData = {
   managementAuthConfigs: Resource<"ManagementAuthConfig">[];
   grants: Resource<"Grant">[];
   elasticsearchClusters: Resource<"ElasticsearchCluster">[];
+  searchServers: Resource<"SearchServer">[];
+  searchServerClasses: Resource<"SearchServerClass">[];
   fieldDocs: Record<string, FieldDoc>;
   readErrors?: { kind: string; message: string }[];
 };
@@ -330,6 +334,16 @@ export function ClusterView({
     { namespace: ns },
     initial.elasticsearchClusters,
   );
+  const searchServers = useResources(
+    "SearchServer",
+    { namespace: ns },
+    initial.searchServers,
+  );
+  const searchServerClasses = useResources(
+    "SearchServerClass",
+    {},
+    initial.searchServerClasses,
+  );
   // The detail of a section reads these lists, and the Backups tab the
   // lists after them.
   const sectionLists = [
@@ -339,6 +353,7 @@ export function ClusterView({
     { kind: "PluginRegistration", opts: {} },
     { kind: "Grant", opts: { namespace: ns } },
     { kind: "ElasticsearchCluster", opts: { namespace: ns } },
+    { kind: "SearchServer", opts: { namespace: ns } },
     { kind: "DatabaseServer", opts: { namespace: ns } },
     { kind: "SearchConfig", opts: { namespace: ns } },
     { kind: "ObjectStorageConfig", opts: { namespace: ns } },
@@ -354,6 +369,8 @@ export function ClusterView({
     { kind: "PointInTimeRestore", opts: { namespace: ns } },
     { kind: "Database", opts: {} },
     { kind: "DatabaseServerConfig", opts: { namespace: ns } },
+    { kind: "DatabaseServerClass", opts: {} },
+    { kind: "SearchServerClass", opts: {} },
   ] as const;
   const listFresh = useWatchesFresh(followedLists);
   const listOverdue = useWatchesOverdue(followedLists);
@@ -372,7 +389,6 @@ export function ClusterView({
       kind: "Pod",
       opts: { namespace: ns, labelSelector: initial.podSelector },
     },
-    "DatabaseServerClass",
     { kind: "BackupSchedule", opts: { namespace: ns } },
     { kind: "CamundaOptimize", opts: { namespace: ns } },
     "CamundaPlatformConfig",
@@ -443,6 +459,8 @@ export function ClusterView({
       ["ManagementAuthConfig", managementAuthConfigs],
       ["Grant", grants],
       ["ElasticsearchCluster", elasticsearchClusters],
+      ["SearchServer", searchServers],
+      ["SearchServerClass", searchServerClasses],
     ] as const
   ).flatMap(([kind, result]) =>
     result.error ? [{ kind, message: result.error }] : [],
@@ -685,12 +703,13 @@ export function ClusterView({
       : undefined;
   const builtin =
     openSection?.request &&
-    builtinStorageOf(
-      openSection.request,
-      elasticsearchClusters.items,
-      databaseServers.items,
-      databaseServerClasses.items,
-    );
+    builtinStorageOf(openSection.request, {
+      elasticsearchClusters: elasticsearchClusters.items,
+      searchServers: searchServers.items,
+      searchServerClasses: searchServerClasses.items,
+      databaseServers: databaseServers.items,
+      databaseServerClasses: databaseServerClasses.items,
+    });
   const sectionOverview = (builtin || sectionDetail) && (
     <div className="flex flex-col gap-4">
       {builtin && (

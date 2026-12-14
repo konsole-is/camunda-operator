@@ -20,6 +20,7 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import {
   storageContractOf,
   storageOutputNames,
@@ -197,6 +198,7 @@ export type ContractUserSources = {
   clusterClaims: readonly CamundaClusterClaim[];
   elasticsearchClusters: readonly ElasticsearchCluster[];
   elasticsearchPresets: readonly ElasticsearchClusterPreset[];
+  searchServers: readonly SearchServer[];
   databaseServers: readonly DatabaseServer[];
   databases: readonly Database[];
   databaseConfigs: readonly DatabaseConfig[];
@@ -395,6 +397,15 @@ export function contractUsage(
       ],
       preset?.metadata.name,
     );
+  }
+  for (const server of sources.searchServers) {
+    add("SearchServer", server, [
+      {
+        kind: "ObjectStorageConfig",
+        name: server.spec.backupStorage?.objectStorageRef,
+        field: "spec.backupStorage.objectStorageRef",
+      },
+    ]);
   }
   for (const server of sources.databaseServers) {
     add("DatabaseServer", server, [
@@ -827,6 +838,7 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "ElasticsearchClusterPreset",
     "LogicalBackupElasticsearch",
     "LogicalBackupRDBMS",
+    "SearchServer",
     ...SELECTION_KINDS,
   ],
   SearchConfig: [

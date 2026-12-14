@@ -28,13 +28,13 @@ import {
   CLASSES_HREF,
   KNOWN_SETTINGS_GROUP,
   KNOWN_SETTINGS_KIND,
-  classState,
   classesOfSettings,
   serversOfClass,
   settingsHref,
 } from "@/lib/databaseservers/classes";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import type { ValidationError } from "@/lib/schema";
+import { classState } from "@/lib/serverclass/state";
 import type {
   Change,
   Preview,

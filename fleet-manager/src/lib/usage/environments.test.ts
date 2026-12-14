@@ -107,6 +107,18 @@ describe("allowedIn", () => {
       allowedIn(environments, "DatabaseServerClass", "cloudnative-pg"),
     ).toEqual(["production"]));
 
+  it("finds a SearchServerClass in spec.searchServerClasses", () =>
+    expect(
+      allowedIn(
+        [
+          env("production", { searchServerClasses: ["eck"] }),
+          env("staging", { databaseServerClasses: ["eck"] }),
+        ],
+        "SearchServerClass",
+        "eck",
+      ),
+    ).toEqual(["production"]));
+
   it("reads releases.allowed for a release", () =>
     expect(allowedIn(environments, "CamundaRelease", "8.9.1")).toEqual([
       "production",

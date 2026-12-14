@@ -243,6 +243,53 @@ const ELASTICSEARCH_PARAMETERS = {
   },
 };
 
+// The parameter schema of the built-in search-server registration, as the
+// scenario cluster-create holds it, without instances, size, storageSize,
+// and the fields of overrides.
+const SEARCH_SERVER_PARAMETERS = {
+  type: "object",
+  required: ["class", "releaseRef"],
+  properties: {
+    class: {
+      type: "string",
+      title: "Class",
+      minLength: 1,
+      description:
+        "The name of the SearchServerClass of the server. The class cannot change once the server exists.",
+    },
+    engine: {
+      type: "string",
+      title: "Engine",
+      enum: ["elasticsearch"],
+      default: "elasticsearch",
+      description:
+        "The search engine of the server. It cannot change once the server exists.",
+    },
+    overrides: {
+      type: "object",
+      title: "Overrides",
+      description:
+        "The values of the claim that replace the values of the registration.",
+    },
+    releaseRef: {
+      type: "string",
+      title: "Release",
+      minLength: 1,
+      description:
+        "The name of the CamundaRelease that gives the version of the search engine. The claim controller sets it to the release of the claim.",
+    },
+  },
+};
+
+const STORAGE_INPUTS = [
+  { name: "storageClassName", from: "volume-encryption/storageClassName" },
+  { name: "objectStorageConfig", from: "backup-storage/objectStorageConfig" },
+  {
+    name: "serviceAccountAnnotations",
+    from: "cloud-identity/serviceAccountAnnotations",
+  },
+];
+
 const DATABASE_OUTPUTS = [
   {
     key: "keycloakDatabaseConfig",
@@ -334,7 +381,7 @@ const CORE_SECTIONS: PluginSection[] = [
 
 /**
  * registrationSources returns the sources of the Plugins page after a fresh
- * install: the core sections, the seven built-in registrations, the
+ * install: the core sections, the eight built-in registrations, the
  * Environment production with the namespace team-orders, and one request of
  * existing-search there. overrides replaces whole lists.
  */
@@ -349,26 +396,20 @@ export function registrationSources(
         "New Elasticsearch cluster",
         "secondary-storage",
         {
-          mode: "Default",
+          mode: "Optional",
           claimEditable: ["overrides"],
-          inputs: [
-            {
-              name: "storageClassName",
-              from: "volume-encryption/storageClassName",
-            },
-            {
-              name: "objectStorageConfig",
-              from: "backup-storage/objectStorageConfig",
-            },
-            {
-              name: "serviceAccountAnnotations",
-              from: "cloud-identity/serviceAccountAnnotations",
-            },
-          ],
+          inputs: STORAGE_INPUTS,
           outputs: [STORAGE_OUTPUT],
           parameters: ELASTICSEARCH_PARAMETERS,
         },
       ),
+      builtin("search-server", "New search server", "secondary-storage", {
+        mode: "Default",
+        claimEditable: ["class", "overrides"],
+        inputs: STORAGE_INPUTS,
+        outputs: [STORAGE_OUTPUT],
+        parameters: SEARCH_SERVER_PARAMETERS,
+      }),
       builtin("database-server", "New PostgreSQL server", "secondary-storage", {
         claimEditable: ["overrides"],
         outputs: [STORAGE_OUTPUT],

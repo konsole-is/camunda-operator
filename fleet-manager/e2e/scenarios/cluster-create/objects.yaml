@@ -236,6 +236,104 @@ status:
     type: Accepted
   observedGeneration: 1
 ---
+apiVersion: core.camunda.io/v1
+kind: SearchServerClass
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  finalizers:
+  - camunda.io/eck
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:controller: {}
+        f:parametersRef:
+          f:group: {}
+          f:kind: {}
+          f:name: {}
+        f:sizes:
+          k:{"name":"large"}:
+            .: {}
+            f:name: {}
+            f:size:
+              f:resources:
+                f:requests:
+                  f:cpu: {}
+                  f:memory: {}
+          k:{"name":"small"}:
+            .: {}
+            f:name: {}
+            f:size:
+              f:resources:
+                f:requests:
+                  f:cpu: {}
+                  f:memory: {}
+    manager: kubectl
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:finalizers:
+          .: {}
+          v:"camunda.io/eck": {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: search-small
+  uid: d743e77c-1e6d-54dc-a15a-c15901043d56
+spec:
+  controller: camunda.io/eck
+  parametersRef:
+    group: providers.camunda.io
+    kind: ECKSettings
+    name: default
+  sizes:
+  - name: small
+    size:
+      resources:
+        requests:
+          cpu: 500m
+          memory: 1Gi
+  - name: large
+    size:
+      resources:
+        requests:
+          cpu: "2"
+          memory: 4Gi
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The controller camunda.io/eck serves the class
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1
+---
 apiVersion: fleet.camunda.io/v1alpha1
 kind: Environment
 metadata:
@@ -262,9 +360,15 @@ metadata:
             f:overrides:
               .: {}
               f:claimEditable: {}
-          f:elasticsearch:
+          f:search-server:
             .: {}
-            f:preset:
+            f:class:
+              .: {}
+              f:claimEditable: {}
+            f:overrides:
+              .: {}
+              f:claimEditable: {}
+            f:storageSize:
               .: {}
               f:value: {}
         f:platformConfigRef: {}
@@ -277,12 +381,15 @@ metadata:
           f:allowed:
             v:"camunda-8-9-0": {}
           f:default: {}
+        f:searchServerClasses:
+          v:"eck": {}
+          v:"search-small": {}
         f:sections:
           f:secondary-storage:
             .: {}
             f:allowed:
               v:"database-server": {}
-              v:"elasticsearch": {}
+              v:"search-server": {}
             f:default: {}
             f:required: {}
     manager: kubectl
@@ -326,9 +433,13 @@ spec:
         claimEditable: true
       overrides:
         claimEditable: true
-    elasticsearch:
-      preset:
-        value: small-es
+    search-server:
+      class:
+        claimEditable: true
+      overrides:
+        claimEditable: true
+      storageSize:
+        value: 20Gi
   platformConfigRef: default-platform
   presets:
     camundaCluster:
@@ -339,12 +450,15 @@ spec:
     allowed:
     - camunda-8-9-0
     default: camunda-8-9-0
+  searchServerClasses:
+  - eck
+  - search-small
   sections:
     secondary-storage:
       allowed:
-      - elasticsearch
+      - search-server
       - database-server
-      default: elasticsearch
+      default: search-server
       required: true
 status:
   conditions:

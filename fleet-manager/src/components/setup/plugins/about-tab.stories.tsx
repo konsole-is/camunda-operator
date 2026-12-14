@@ -38,7 +38,7 @@ export const WithoutLimits: Story = {
   name: "Without limits",
   args: {
     registration: sources.registrations.find(
-      (r) => r.metadata.name === "elasticsearch",
+      (r) => r.metadata.name === "search-server",
     )!,
     registrations: sources.registrations,
   },

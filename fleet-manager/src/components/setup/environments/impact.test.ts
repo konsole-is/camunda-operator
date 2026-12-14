@@ -75,6 +75,7 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     clusterPresets: [],
     elasticsearchPresets: [],
     databaseServerClasses: [],
+    searchServerClasses: [],
     releases: [],
     platformConfigs: [],
     ...s,

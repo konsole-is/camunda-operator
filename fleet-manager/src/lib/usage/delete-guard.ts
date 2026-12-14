@@ -121,13 +121,14 @@ export const RELEASE_DELETE_KINDS: readonly KindName[] = [
   "Environment",
   "CamundaCluster",
   "ElasticsearchCluster",
+  "SearchServer",
   "DatabaseServer",
   "CamundaClusterClaim",
 ];
 
 /** RELEASE_IN_USE_TEXT says why the delete of a release that something uses is not possible. */
 export const RELEASE_IN_USE_TEXT =
-  "Delete is possible when no cluster, Elasticsearch cluster, database server, or claim names this release and no environment allows it.";
+  "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.";
 
 /**
  * releaseDeleteBlock returns why the release name cannot be deleted, or
@@ -152,6 +153,7 @@ export function releaseDeleteBlock(
   const users = [
     ...usage.clusters.map((ref) => `CamundaCluster ${ref}`),
     ...usage.elasticsearchClusters.map((ref) => `ElasticsearchCluster ${ref}`),
+    ...usage.searchServers.map((ref) => `SearchServer ${ref}`),
     ...usage.databaseServers.map((ref) => `DatabaseServer ${ref}`),
     ...usage.claims.map((ref) => `CamundaClusterClaim ${ref}`),
     ...environments.map((e) => `Environment ${e}`),
