@@ -57,6 +57,12 @@ export const AReferenceFromAPreset: Story = {
         },
       },
       {
+        kind: "SearchServer",
+        namespace: "team-a",
+        name: "orders-search",
+        fields: ["spec.backupStorage.objectStorageRef"],
+      },
+      {
         kind: "DatabaseServer",
         namespace: "team-a",
         name: "orders-pg",

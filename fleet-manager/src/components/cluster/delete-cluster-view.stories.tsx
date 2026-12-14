@@ -40,7 +40,7 @@ const controlled = {
 const selections = [
   { section: "access", registration: "gateway" },
   { section: "backup-storage", registration: "aws-s3" },
-  { section: "secondary-storage", registration: "elasticsearch" },
+  { section: "secondary-storage", registration: "search-server" },
 ];
 
 const claim = (deletionPolicy?: DeletionPolicy, status: object = {}) =>
@@ -141,8 +141,8 @@ const data = (over: Partial<DeleteClusterData> = {}): DeleteClusterData => ({
       ["Delete", "Orphan"],
     ),
     registration(
-      "elasticsearch",
-      "Elasticsearch",
+      "search-server",
+      "New search server",
       ["secondary-storage"],
       ["Delete", "Orphan"],
     ),
@@ -161,7 +161,7 @@ const data = (over: Partial<DeleteClusterData> = {}): DeleteClusterData => ({
       },
     ]),
     request("orders-secondary-storage", [
-      { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Kept" },
+      { kind: "SearchServer", name: "orders-search", onOrphan: "Kept" },
     ]),
   ],
   optimizes: [
@@ -214,8 +214,8 @@ const refused = data({
       ["Delete", "Orphan"],
     ),
     registration(
-      "elasticsearch",
-      "Elasticsearch",
+      "search-server",
+      "New search server",
       ["secondary-storage"],
       ["Delete", "Orphan"],
     ),

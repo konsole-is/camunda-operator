@@ -19,16 +19,13 @@ const sections = [
 
 const registrations = [
   { metadata: { name: "gateway" }, spec: { label: "Gateway" } },
-  {
-    metadata: { name: "elasticsearch" },
-    spec: { label: "New Elasticsearch cluster" },
-  },
+  { metadata: { name: "search-server" }, spec: { label: "New search server" } },
   { metadata: { name: "kms" }, spec: { label: "KMS key" } },
 ] as PluginRegistration[];
 
 const plugins = [
   { section: "access", registration: "gateway" },
-  { section: "secondary-storage", registration: "elasticsearch" },
+  { section: "secondary-storage", registration: "search-server" },
   { section: "encryption-key", registration: "kms" },
 ];
 
@@ -77,7 +74,14 @@ const requests = [
   },
   {
     metadata: { namespace: "team-a", name: "orders-secondary-storage" },
-    status: { summary: [{ label: "Nodes", value: "3 of 3 ready" }] },
+    status: {
+      summary: [
+        {
+          label: "SearchServer",
+          value: "orders-search, Elasticsearch 9.2.4, Ready",
+        },
+      ],
+    },
   },
 ] as unknown as PluginRequest[];
 
@@ -112,7 +116,7 @@ export const WaitingForOutputs: Story = {
       ],
       requests: [
         entry("access", "gateway", "True", "True"),
-        entry("secondary-storage", "elasticsearch", "True", "True"),
+        entry("secondary-storage", "search-server", "True", "True"),
         entry("encryption-key", "kms", "False", "False"),
       ],
     }),
@@ -152,7 +156,7 @@ export const ClusterHeldAtZero: Story = {
       ],
       requests: [
         entry("access", "gateway", "True", "True"),
-        entry("secondary-storage", "elasticsearch", "True", "True"),
+        entry("secondary-storage", "search-server", "True", "True"),
         entry("encryption-key", "kms", "True", "True"),
       ],
     }),
@@ -178,7 +182,7 @@ export const ReadyWithTheClusterLink: Story = {
       ],
       requests: [
         entry("access", "gateway", "True", "True"),
-        entry("secondary-storage", "elasticsearch", "True", "True"),
+        entry("secondary-storage", "search-server", "True", "True"),
         entry("encryption-key", "kms", "True", "True"),
       ],
     }),

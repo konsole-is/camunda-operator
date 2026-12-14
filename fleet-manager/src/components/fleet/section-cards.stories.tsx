@@ -179,8 +179,8 @@ export const OptionThatNeedsAnInput: Story = {
   },
 };
 
-export const PresetCards: Story = {
-  name: "Preset cards",
+export const ElasticsearchPresetCards: Story = {
+  name: "Elasticsearch preset cards",
   args: {
     section: {
       name: "secondary-storage",

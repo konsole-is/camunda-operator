@@ -296,7 +296,7 @@ describe("applyContractChange", () => {
   });
 
   it.each([
-    ["SearchConfig", "team-a", "orders-es", "ElasticsearchCluster orders-es"],
+    ["SearchConfig", "team-a", "orders-search", "SearchServer orders-search"],
     ["ObjectStorageConfig", "team-a", "orders-backup", "Registration aws-s3"],
     [
       "ManagementAuthConfig",

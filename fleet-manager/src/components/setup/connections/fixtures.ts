@@ -84,7 +84,7 @@ function databaseConfig(name: string, database: string): DatabaseConfig {
 /**
  * connectionFixtures holds a contract of each writer and each kind in the
  * namespace team-a of the Environment production: backups created by hand,
- * orders-es owned by an ElasticsearchCluster, shared-es created by hand and
+ * orders-search owned by a SearchServer, shared-es created by hand and
  * refused to the cluster billing, orders-backup written by the registration
  * aws-s3 for a live request, old-backup kept from aws-s3, postgres that two
  * DatabaseConfigs use and that is not ready, and plane-a-optimize of the
@@ -108,12 +108,12 @@ export function connectionFixtures(): ConnectionSources {
       kind: "SearchConfig",
       metadata: {
         namespace: "team-a",
-        name: "orders-es",
+        name: "orders-search",
         ownerReferences: [
           {
-            apiVersion: "providers.camunda.io/v1",
-            kind: "ElasticsearchCluster",
-            name: "orders-es",
+            apiVersion: "core.camunda.io/v1",
+            kind: "SearchServer",
+            name: "orders-search",
             uid: "0b6f",
             controller: true,
           },
@@ -121,13 +121,13 @@ export function connectionFixtures(): ConnectionSources {
       },
       spec: {
         engine: "elasticsearch",
-        endpoint: "https://orders-es-es-http.team-a:9200",
-        credentialsSecretRef: { name: "orders-es-es-elastic-user" },
+        endpoint: "https://orders-search-es-http.team-a:9200",
+        credentialsSecretRef: { name: "orders-search-es-elastic-user" },
         caSecretRef: {
-          name: "orders-es-es-http-certs-public",
+          name: "orders-search-es-http-certs-public",
           key: "ca.crt",
         },
-        snapshotRepository: "orders-es",
+        snapshotRepository: "orders-search",
       },
       status: healthy,
     },

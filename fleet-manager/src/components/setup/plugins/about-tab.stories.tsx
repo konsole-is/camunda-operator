@@ -1,8 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { AboutTab } from "./about-tab";
-import { pluginRegistration, registrationSources } from "./fixtures";
+import {
+  pluginRegistration,
+  registrationSources,
+  searchServerRegistration,
+} from "./fixtures";
 
-const sources = registrationSources();
+const searchServer = searchServerRegistration();
+const registrations = [...registrationSources().registrations, searchServer];
 const kms = pluginRegistration("aws-kms", {
   label: "New KMS key",
   description:
@@ -37,9 +42,7 @@ export const WithLimits: Story = { name: "With limits" };
 export const WithoutLimits: Story = {
   name: "Without limits",
   args: {
-    registration: sources.registrations.find(
-      (r) => r.metadata.name === "elasticsearch",
-    )!,
-    registrations: sources.registrations,
+    registration: searchServer,
+    registrations,
   },
 };
