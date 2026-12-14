@@ -17,6 +17,7 @@ limitations under the License.
 package eckserver
 
 import (
+	"math"
 	"time"
 
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
@@ -29,13 +30,16 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/utils/ptr"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // reasons are the reasons that a condition can carry at one point of a spec.
@@ -595,5 +599,396 @@ var _ = Describe("SearchServer data volumes", func() {
 			v1.VolumeStatus{Name: claim0.Name, Capacity: resource.MustParse("2Gi")},
 			v1.VolumeStatus{Name: claim1.Name, Capacity: resource.MustParse("1Gi")},
 		)
+	})
+})
+
+var _ = Describe("SearchServer snapshot repository", func() {
+	It("reports InvalidReference for a backupStorage.objectStorageRef that does not resolve", func() {
+		namespace := newNamespace()
+		server := serverWithBucket(namespace, "no-such-bucket", true)
+
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(ready.Message).To(Equal("ObjectStorageConfig " + namespace + "/no-such-bucket not found"))
+	})
+
+	// Elasticsearch addresses an azure account as https://<account>.blob.<suffix>
+	// and configures only the suffix. A repository against the public
+	// endpoint of the account is a different store than the contract names.
+	It("reports InvalidReference for an azure endpoint that is not a suffix", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, azureBucketSpec("http://azurite.azurite.svc:10000/devstoreaccount1"))
+		server := serverWithBucket(namespace, bucket.Name, true)
+
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(ready.Message).To(ContainSubstring("endpoint suffix"))
+	})
+
+	It("reports MissingSecret when the bucket names a Secret that does not exist", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, staticS3BucketSpec("absent"))
+		server := serverWithBucket(namespace, bucket.Name, true)
+
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(ready.Message).To(ContainSubstring("absent"))
+		Expect(ready.Message).To(ContainSubstring("not found"))
+	})
+
+	It("reports no SnapshotRepositoryReady condition without a bucket", func() {
+		server := serverInNewNamespace(eck.ShippedClass, func(*v1.SearchServerSpec) {})
+		createECKSecrets(server)
+
+		Eventually(func(g Gomega) {
+			latest := latestServer(g, server)
+			g.Expect(meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionReady)).NotTo(BeNil())
+			g.Expect(repositoryConditionOf(g, server)).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// The identity of the bucket reaches the pods without the user stating it
+	// in identity.serviceAccountAnnotations.
+	It("derives the workload-identity annotation of the bucket onto the ServiceAccount", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, false)
+
+		Eventually(func(g Gomega) {
+			var account corev1.ServiceAccount
+			key := client.ObjectKey{Namespace: namespace, Name: eck.ServiceAccountName(server)}
+			g.Expect(k8sClient.Get(ctx, key, &account)).To(Succeed())
+			g.Expect(account.Annotations).To(HaveKeyWithValue(
+				v1.IRSARoleARNAnnotation, "arn:aws:iam::123456789012:role/camunda",
+			))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// A consumer that reads the name before the registration converged
+	// snapshots against a repository that does not exist.
+	It("publishes the repository name once registration converges, not before", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, false)
+		key := client.ObjectKey{Namespace: namespace, Name: server.Spec.SearchConfig}
+
+		By("publishing no name while the Secrets that ECK publishes are absent")
+		expectConditionReason(
+			server, v1.ConditionSnapshotRepositoryReady, metav1.ConditionFalse, v1.ReasonMissingSecret,
+		)
+		Consistently(func(g Gomega) {
+			var contract v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
+			g.Expect(contract.Spec.SnapshotRepository).To(BeEmpty())
+			g.Expect(latestServer(g, server).Status.SnapshotRepository).To(BeEmpty())
+		}, "2s", interval).Should(Succeed())
+
+		By("publishing the name once the registration converged")
+		createECKSecrets(server)
+		Eventually(func(g Gomega) {
+			var contract v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
+			g.Expect(contract.Spec.SnapshotRepository).To(Equal(snapshotrepository.RepositoryName(server)))
+		}, timeout, interval).Should(Succeed())
+		Expect(latestServer(Default, server).Status.SnapshotRepository).To(
+			Equal(snapshotrepository.RepositoryName(server)),
+		)
+	})
+
+	// Nothing reports that Elasticsearch started to answer, so a failed
+	// registration comes back on a requeue that the controller asks for.
+	It("registers again after a registration that could not reach the server", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		name := snapshotrepository.RepositoryName(server)
+		expectRepositoryRegistered(server)
+
+		elasticsearch.DropNext("repository", math.MaxInt)
+		DeferCleanup(func() { elasticsearch.DropNext("repository", 0) })
+
+		By("changing the bucket once, so the next reconcile registers")
+		Eventually(func(g Gomega) {
+			var changed v1.ObjectStorageConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(bucket), &changed)).To(Succeed())
+			changed.Spec.S3.Endpoint = "http://minio.minio.svc:9000"
+			changed.Spec.S3.ForcePathStyle = true
+			g.Expect(k8sClient.Update(ctx, &changed)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		failed := expectConditionReason(
+			server, v1.ConditionSnapshotRepositoryReady, metav1.ConditionFalse, v1.ReasonConnectionFailed,
+		)
+		Expect(failed.Message).To(HavePrefix(`registering snapshot repository "` + name + `": `))
+
+		By("turning a True Ready to False with the reason of the repository")
+		makeHealthy(server)
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonConnectionFailed)
+		Expect(ready.Message).To(HavePrefix(`registering snapshot repository "` + name + `": `))
+
+		By("asking for a retry after a failed registration")
+		Eventually(func(g Gomega) {
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(result.RequeueAfter).To(Equal(reconciler.RetryInterval))
+		}, timeout, interval).Should(Succeed())
+
+		By("registering once Elasticsearch answers, with nothing else written")
+		elasticsearch.DropNext("repository", 0)
+		Eventually(func(g Gomega) {
+			condition := repositoryConditionOf(g, server)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+
+			registered := elasticsearch.Repository(name)
+			g.Expect(registered).NotTo(BeNil())
+			g.Expect(registered.Settings).To(HaveKeyWithValue("endpoint", "http://minio.minio.svc:9000"))
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy)
+	})
+
+	It("registers the snapshot repository and converges it idempotently", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		name := snapshotrepository.RepositoryName(server)
+
+		registered := expectConditionReason(
+			server, v1.ConditionSnapshotRepositoryReady, metav1.ConditionTrue, v1.ReasonHealthy,
+		)
+		Expect(registered.Message).To(Equal(`snapshot repository "` + name + `" is registered`))
+
+		repo := elasticsearch.Repository(name)
+		Expect(repo).NotTo(BeNil())
+		Expect(repo.Type).To(Equal("s3"))
+		Expect(repo.Settings).To(HaveKeyWithValue("bucket", "camunda-backups"))
+		Expect(repo.Settings).To(HaveKeyWithValue("base_path", "clusters/"+namespace+"/"+server.Name))
+		// The bucket names no endpoint and no path style, so neither reaches
+		// the repository settings.
+		Expect(repo.Settings).NotTo(HaveKey("endpoint"))
+		Expect(repo.Settings).NotTo(HaveKey("path_style_access"))
+		Expect(elasticsearch.RepositoryPuts(name)).To(Equal(1))
+
+		By("keeping the repository through a change that does not touch it")
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.Instances = new(int32(1)) })
+		Eventually(func(g Gomega) {
+			latest := latestServer(g, server)
+			condition := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.ObservedGeneration).To(Equal(latest.Generation))
+			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		}, timeout, interval).Should(Succeed())
+		Expect(elasticsearch.RepositoryPuts(name)).To(Equal(1))
+
+		By("registering again when the bucket changes")
+		Eventually(func(g Gomega) {
+			var changed v1.ObjectStorageConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(bucket), &changed)).To(Succeed())
+			changed.Spec.S3.Endpoint = "http://minio.minio.svc:9000"
+			changed.Spec.S3.ForcePathStyle = true
+			g.Expect(k8sClient.Update(ctx, &changed)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(elasticsearch.RepositoryPuts(name)).To(BeNumerically(">", 1))
+			refreshed := elasticsearch.Repository(name)
+			g.Expect(refreshed).NotTo(BeNil())
+			g.Expect(refreshed.Settings).To(HaveKeyWithValue("endpoint", "http://minio.minio.svc:9000"))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// A failed pre-check says nothing about what Elasticsearch held in
+	// between, so the repository is registered again once it passes.
+	It("registers the snapshot repository again after a failed pre-check", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		name := snapshotrepository.RepositoryName(server)
+		Eventually(func() int { return elasticsearch.RepositoryPuts(name) }, timeout, interval).Should(Equal(1))
+
+		By("failing the pre-check on a dangling releaseRef")
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.ReleaseRef = "missing-" + utilrand.String(8) })
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(conditionOf(server, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
+
+		By("registering again once the pre-check passes")
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.ReleaseRef = "" })
+		Eventually(func() int { return elasticsearch.RepositoryPuts(name) }, timeout, interval).Should(Equal(2))
+		expectRepositoryRegistered(server)
+	})
+
+	// One Elasticsearch behind every server is what a contract that names the
+	// Elasticsearch of another namespace produces. Two servers of one name
+	// must not meet on one registration there.
+	It("gives two servers of one name in two namespaces two repositories", func() {
+		var servers []*v1.SearchServer
+		for range 2 {
+			namespace := newNamespace()
+			bucket := createBucket(namespace, s3BucketSpec(nil))
+			server := serverWithBucket(namespace, bucket.Name, true)
+			expectRepositoryRegistered(server)
+			servers = append(servers, server)
+		}
+		Expect(snapshotrepository.RepositoryName(servers[0])).NotTo(
+			Equal(snapshotrepository.RepositoryName(servers[1])),
+		)
+
+		Consistently(func(g Gomega) {
+			for _, server := range servers {
+				repo := elasticsearch.Repository(snapshotrepository.RepositoryName(server))
+				g.Expect(repo).NotTo(BeNil(), server.Namespace)
+				g.Expect(repo.Settings).To(HaveKeyWithValue("base_path", "clusters/"+server.Namespace+"/"+server.Name))
+			}
+		}, "2s", interval).Should(Succeed())
+	})
+
+	It("registers a gcs repository for a gcs bucket", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, gcsBucketSpec())
+		server := serverWithBucket(namespace, bucket.Name, true)
+		expectRepositoryRegistered(server)
+
+		repo := elasticsearch.Repository(snapshotrepository.RepositoryName(server))
+		Expect(repo).NotTo(BeNil())
+		Expect(repo.Type).To(Equal("gcs"))
+		Expect(repo.Settings).To(HaveKeyWithValue("bucket", "camunda-backups"))
+		Expect(repo.Settings).To(HaveKeyWithValue("base_path", "clusters/"+namespace+"/"+server.Name))
+	})
+
+	It("registers an azure repository for an azure container", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, azureBucketSpec(""))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		expectRepositoryRegistered(server)
+
+		repo := elasticsearch.Repository(snapshotrepository.RepositoryName(server))
+		Expect(repo).NotTo(BeNil())
+		Expect(repo.Type).To(Equal("azure"))
+		Expect(repo.Settings).To(HaveKeyWithValue("container", "camunda-backups"))
+		Expect(repo.Settings).To(HaveKeyWithValue("base_path", "clusters/"+namespace+"/"+server.Name))
+		Expect(repo.Settings).NotTo(HaveKey("bucket"))
+	})
+
+	// The bucket Secret carries no owner reference to the server. Only a
+	// watch brings the controller back when it changes.
+	It("re-renders the keystore when the bucket credentials rotate", func() {
+		namespace := newNamespace()
+		credentials := createBucketSecret(namespace, "old-access")
+		bucket := createBucket(namespace, staticS3BucketSpec(credentials.Name))
+		server := serverWithBucket(namespace, bucket.Name, true)
+
+		keystoreKey := client.ObjectKey{Namespace: namespace, Name: eck.KeystoreSecretName(server)}
+		Eventually(func(g Gomega) {
+			var keystore corev1.Secret
+			g.Expect(k8sClient.Get(ctx, keystoreKey, &keystore)).To(Succeed())
+			g.Expect(keystore.Data["s3.client.default.access_key"]).To(Equal([]byte("old-access")))
+		}, timeout, interval).Should(Succeed())
+
+		var fresh corev1.Secret
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(credentials), &fresh)).To(Succeed())
+		fresh.Data["accessKeyId"] = []byte("new-access")
+		fresh.Data["secretAccessKey"] = []byte("new-secret")
+		Expect(k8sClient.Update(ctx, &fresh)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			var keystore corev1.Secret
+			g.Expect(k8sClient.Get(ctx, keystoreKey, &keystore)).To(Succeed())
+			g.Expect(keystore.Data["s3.client.default.access_key"]).To(Equal([]byte("new-access")))
+			g.Expect(keystore.Data["s3.client.default.secret_key"]).To(Equal([]byte("new-secret")))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// A suspended server has no Elasticsearch, so there is nothing to
+	// register. A failed condition drags Ready to False, and suspension is a
+	// True Ready.
+	It("reports no repository condition while suspended, even with a bucket", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := newServer(namespace, "search", eck.ShippedClass)
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket.Name}
+		server.Spec.Suspend = true
+		createServer(server)
+
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(conditionOf(server, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
+	})
+
+	It("keeps the repository condition while suspended and registers nothing", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		name := snapshotrepository.RepositoryName(server)
+		expectRepositoryRegistered(server)
+
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.Suspend = true })
+		expectObservedGeneration(server)
+		Eventually(func(g Gomega) {
+			var changed v1.ObjectStorageConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(bucket), &changed)).To(Succeed())
+			changed.Spec.S3.Endpoint = "http://minio.minio.svc:9000"
+			changed.Spec.S3.ForcePathStyle = true
+			g.Expect(k8sClient.Update(ctx, &changed)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Consistently(func(g Gomega) {
+			latest := latestServer(g, server)
+			condition := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+			g.Expect(condition).NotTo(BeNil())
+			g.Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+			g.Expect(latest.Status.SnapshotRepository).To(Equal(name))
+			g.Expect(elasticsearch.RepositoryPuts(name)).To(Equal(1))
+		}, "2s", interval).Should(Succeed())
+	})
+
+	It("drops the repository condition when the bucket reference is removed", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		expectRepositoryRegistered(server)
+
+		updateServer(server, func(s *v1.SearchServer) { s.Spec.BackupStorage = nil })
+
+		Eventually(func(g Gomega) {
+			g.Expect(repositoryConditionOf(g, server)).To(BeNil())
+			g.Expect(latestServer(g, server).Status.SnapshotRepository).To(BeEmpty())
+
+			var contract v1.SearchConfig
+			key := client.ObjectKey{Namespace: namespace, Name: server.Spec.SearchConfig}
+			g.Expect(k8sClient.Get(ctx, key, &contract)).To(Succeed())
+			g.Expect(contract.Spec.SnapshotRepository).To(BeEmpty())
+		}, timeout, interval).Should(Succeed())
+	})
+
+	// A suspended server is deleted and its pods do not run, so a bucket
+	// Secret that goes away during the suspension does not flap Ready.
+	It("stays Suspended when the bucket Secret disappears during suspension", func() {
+		namespace := newNamespace()
+		credentials := createBucketSecret(namespace, "access")
+		bucket := createBucket(namespace, staticS3BucketSpec(credentials.Name))
+		server := newServer(namespace, "search", eck.ShippedClass)
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket.Name}
+		server.Spec.Suspend = true
+		createServer(server)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+
+		Expect(k8sClient.Delete(ctx, credentials)).To(Succeed())
+
+		Consistently(func(g Gomega) {
+			ready := meta.FindStatusCondition(latestServer(g, server).Status.Conditions, v1.ConditionReady)
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Status).To(Equal(metav1.ConditionTrue))
+			g.Expect(ready.Reason).To(Equal(string(component.Suspended)))
+		}, "2s", interval).Should(Succeed())
+	})
+
+	// A True repository condition does not outlive the bucket that it
+	// asserts.
+	It("drops the repository condition when the bucket contract is deleted", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, true)
+		expectRepositoryRegistered(server)
+
+		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(ready.Message).To(Equal("ObjectStorageConfig " + namespace + "/" + bucket.Name + " not found"))
+		Expect(conditionOf(server, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
 	})
 })

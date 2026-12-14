@@ -29,6 +29,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 )
 
 // healthyComponent returns a component whose condition is staged True on
@@ -78,7 +79,7 @@ func TestReadyWithRepositoryOverridesATrueReady(t *testing.T) {
 	comp := healthyComponent(t, cluster)
 	failure := repositoryFailure(cluster)
 
-	ready := readyWithRepository(cluster, failure, []*component.Component{comp})
+	ready := eck.ReadyWithRepository(cluster, failure, []*component.Component{comp})
 
 	require.Equal(t, metav1.ConditionFalse, ready.Status)
 	assert.Equal(t, v1.ReasonConnectionFailed, ready.Reason)
@@ -101,7 +102,7 @@ func TestReadyWithRepositoryKeepsATrueReadyWhenHealthy(t *testing.T) {
 		Reason: v1.ReasonHealthy,
 	}
 
-	ready := readyWithRepository(cluster, healthy, []*component.Component{comp})
+	ready := eck.ReadyWithRepository(cluster, healthy, []*component.Component{comp})
 
 	assert.Equal(t, metav1.ConditionTrue, ready.Status)
 }
@@ -113,7 +114,7 @@ func TestReadyWithRepositoryKeepsAFalseReadysReason(t *testing.T) {
 	t.Parallel()
 
 	cluster := &providersv1.ElasticsearchCluster{}
-	ready := readyWithRepository(cluster, repositoryFailure(cluster), nil)
+	ready := eck.ReadyWithRepository(cluster, repositoryFailure(cluster), nil)
 
 	assert.NotEqual(t, v1.ReasonConnectionFailed, ready.Reason)
 }
@@ -127,7 +128,7 @@ func TestReadyWithRepositoryDropsAStaleCondition(t *testing.T) {
 	cluster := &providersv1.ElasticsearchCluster{}
 	meta.SetStatusCondition(&cluster.Status.Conditions, repositoryFailure(cluster))
 
-	readyWithRepository(cluster, metav1.Condition{}, nil)
+	eck.ReadyWithRepository(cluster, metav1.Condition{}, nil)
 
 	assert.Nil(t, meta.FindStatusCondition(
 		cluster.Status.Conditions, providersv1.ConditionSnapshotRepositoryReady,

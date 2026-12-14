@@ -75,6 +75,15 @@ func RepositoryConfig(server metav1.Object, bucket *v1.ObjectStorageConfig) esad
 	return repo.At(logicalbackup.ClusterPrefix(bucket.BasePath(), server.GetNamespace(), server.GetName()))
 }
 
+// Fingerprint returns a key of the registration of the repository of server
+// with the settings config. Two registrations get the same key only when
+// Elasticsearch holds the same repository after both. The key changes when
+// server is created again under its name, because the new server can sit on
+// a new Elasticsearch that holds no repository.
+func Fingerprint(server metav1.Object, config esadmin.RepositoryConfig) string {
+	return fmt.Sprintf("%s|%s|%+v", server.GetUID(), RepositoryName(server), config)
+}
+
 // Resolve reduces bucket, which must not be nil, to the repository that a
 // server registers in it. The error says why the bucket cannot back a
 // repository: its declared type and block disagree, or it is an azure

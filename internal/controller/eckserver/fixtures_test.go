@@ -299,3 +299,154 @@ func expectControlledBy(obj client.Object, server *v1.SearchServer) {
 	Expect(controller.Kind).To(Equal("SearchServer"))
 	Expect(controller.Name).To(Equal(server.Name))
 }
+
+// s3BucketSpec returns an S3 bucket contract: with workload identity when
+// credentials is nil, with the given static credentials otherwise.
+func s3BucketSpec(credentials *v1.S3Credentials) v1.ObjectStorageConfigSpec {
+	auth := v1.S3StorageAuth{
+		Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
+		WorkloadIdentity: &v1.S3WorkloadIdentity{RoleARN: "arn:aws:iam::123456789012:role/camunda"},
+	}
+	if credentials != nil {
+		auth = v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeCredentials, Credentials: credentials}
+	}
+
+	return v1.ObjectStorageConfigSpec{
+		Type: v1.ObjectStorageTypeS3,
+		S3: &v1.S3Storage{
+			BucketName: "camunda-backups",
+			BasePath:   "clusters",
+			Region:     "eu-west-1",
+			Auth:       auth,
+		},
+	}
+}
+
+// staticS3BucketSpec returns an S3 bucket contract whose static credentials
+// are the keys accessKeyId and secretAccessKey of the Secret called secret.
+func staticS3BucketSpec(secret string) v1.ObjectStorageConfigSpec {
+	return s3BucketSpec(&v1.S3Credentials{
+		SecretRef: v1.S3CredentialsSecretRef{
+			Name:               secret,
+			AccessKeyIDKey:     "accessKeyId",
+			SecretAccessKeyKey: "secretAccessKey",
+		},
+	})
+}
+
+// gcsBucketSpec returns a GCS bucket contract with workload identity.
+func gcsBucketSpec() v1.ObjectStorageConfigSpec {
+	return v1.ObjectStorageConfigSpec{
+		Type: v1.ObjectStorageTypeGCS,
+		GCS: &v1.GCSStorage{
+			BucketName: "camunda-backups",
+			BasePath:   "clusters",
+			Auth: v1.GCSStorageAuth{
+				Type: v1.ObjectStorageAuthTypeWorkloadIdentity,
+				WorkloadIdentity: &v1.GCSWorkloadIdentity{
+					ServiceAccountEmail: "camunda@example.iam.gserviceaccount.com",
+				},
+			},
+		},
+	}
+}
+
+// azureBucketSpec returns an Azure container contract with workload identity.
+// An empty endpoint means the public Azure endpoint of the account.
+func azureBucketSpec(endpoint string) v1.ObjectStorageConfigSpec {
+	return v1.ObjectStorageConfigSpec{
+		Type: v1.ObjectStorageTypeAzureBlob,
+		AzureBlob: &v1.AzureBlobStorage{
+			AccountName: "camundabackups",
+			Container:   "camunda-backups",
+			BasePath:    "clusters",
+			Endpoint:    endpoint,
+			Auth: v1.AzureBlobStorageAuth{
+				Type:             v1.ObjectStorageAuthTypeWorkloadIdentity,
+				WorkloadIdentity: &v1.AzureBlobWorkloadIdentity{ClientID: "00000000-0000-0000-0000-000000000000"},
+			},
+		},
+	}
+}
+
+// createBucket creates a uniquely named bucket contract with spec in
+// namespace, registers its deletion, and returns it.
+func createBucket(namespace string, spec v1.ObjectStorageConfigSpec) *v1.ObjectStorageConfig {
+	GinkgoHelper()
+
+	config := &v1.ObjectStorageConfig{
+		ObjectMeta: metav1.ObjectMeta{Name: "bucket-" + utilrand.String(8), Namespace: namespace},
+		Spec:       spec,
+	}
+	Expect(k8sClient.Create(ctx, config)).To(Succeed())
+	DeferCleanup(func() { _ = k8sClient.Delete(ctx, config) })
+
+	return config
+}
+
+// createBucketSecret creates a Secret with the static credentials that
+// staticS3BucketSpec reads, with the access key access, in namespace, and
+// returns it. The spec deletes it, or its namespace goes with the suite.
+func createBucketSecret(namespace, access string) *corev1.Secret {
+	GinkgoHelper()
+
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "bucket-credentials-" + utilrand.String(8), Namespace: namespace},
+		Data: map[string][]byte{
+			"accessKeyId":     []byte(access),
+			"secretAccessKey": []byte(access + "-secret"),
+		},
+	}
+	Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+
+	return secret
+}
+
+// createECKSecrets creates the Secrets that ECK publishes for a running
+// server: the password of the elastic user, and the CA that verifies the TLS
+// fake of the suite.
+func createECKSecrets(server *v1.SearchServer) {
+	GinkgoHelper()
+
+	for name, data := range map[string]map[string][]byte{
+		esv1.ElasticUserSecret(server.Name): {"elastic": []byte("elastic-password")},
+		eck.CACertSecretName(server):        {eck.CACertKey: elasticsearch.CertificatePEM()},
+	} {
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: server.Namespace},
+			Data:       data,
+		}
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, secret) })
+	}
+}
+
+// serverWithBucket creates a server called search of the shipped class in
+// namespace that names the bucket called bucket. With eckSecrets, the Secrets
+// that ECK publishes exist first, so the registration can run.
+func serverWithBucket(namespace, bucket string, eckSecrets bool) *v1.SearchServer {
+	GinkgoHelper()
+
+	server := newServer(namespace, "search", eck.ShippedClass)
+	server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: bucket}
+	if eckSecrets {
+		createECKSecrets(server)
+	}
+	createServer(server)
+
+	return server
+}
+
+// expectRepositoryRegistered waits until server reports a registered
+// snapshot repository.
+func expectRepositoryRegistered(server *v1.SearchServer) {
+	GinkgoHelper()
+
+	expectConditionReason(server, v1.ConditionSnapshotRepositoryReady, metav1.ConditionTrue, v1.ReasonHealthy)
+}
+
+// repositoryConditionOf reads the SnapshotRepositoryReady condition of the
+// reconciled server, or nil.
+func repositoryConditionOf(g Gomega, server *v1.SearchServer) *metav1.Condition {
+	return meta.FindStatusCondition(latestServer(g, server).Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+}

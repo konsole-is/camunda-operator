@@ -58,6 +58,10 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		return err
 	}
 
+	if err := refindex.EnsureObjectStorageConfigSecretIndex(mgr); err != nil {
+		return err
+	}
+
 	controller := ctrl.NewControllerManagedBy(mgr).
 		For(&v1.SearchServer{})
 
@@ -84,10 +88,85 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 				searchServerReleaseRefField, refindex.ObjectName,
 			),
 		).
+		Watches(&v1.ObjectStorageConfig{}, r.enqueueForSnapshotStorage()).
+		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
 		Watches(&corev1.ServiceAccount{}, r.enqueueForServiceAccount(), builder.OnlyMetadata).
 		Watches(&corev1.PersistentVolumeClaim{}, enqueueForDataClaim()).
 		Named(controllerName).
 		Complete(r)
+}
+
+// enqueueForSnapshotStorage maps a bucket event to each server of the bucket
+// namespace whose spec.backupStorage.objectStorageRef names it.
+func (r *Reconciler) enqueueForSnapshotStorage() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		return r.serversReferencingBuckets(ctx, o.GetNamespace(), map[string]bool{o.GetName(): true})
+	})
+}
+
+// enqueueForSecret maps a Secret event to each server of the Secret namespace
+// whose bucket holds its static credentials in that Secret. The Secret
+// carries no owner reference to a server, so without this watch a rotated
+// credential reaches the keystore only when something unrelated starts a
+// reconcile.
+func (r *Reconciler) enqueueForSecret() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		return r.serversReferencingBuckets(ctx, o.GetNamespace(), r.bucketsOfSecret(ctx, o))
+	})
+}
+
+// bucketsOfSecret returns the names of the buckets that hold their static
+// credentials in the Secret secret. A bucket names a Secret of its own
+// namespace, so every bucket is in the namespace of secret.
+func (r *Reconciler) bucketsOfSecret(ctx context.Context, secret client.Object) map[string]bool {
+	key := refindex.ObjectNamespacedName(secret)
+
+	var buckets v1.ObjectStorageConfigList
+	if err := r.List(
+		ctx, &buckets,
+		client.MatchingFields{refindex.ObjectStorageConfigSecretField: key},
+	); err != nil {
+		logf.FromContext(ctx).Error(err, "Could not list ObjectStorageConfigs for a Secret event", "secret", key)
+		return nil
+	}
+
+	named := make(map[string]bool, len(buckets.Items))
+	for i := range buckets.Items {
+		named[buckets.Items[i].Name] = true
+	}
+
+	return named
+}
+
+// serversReferencingBuckets returns a request for each server of namespace
+// whose spec.backupStorage.objectStorageRef is one of the bucket names
+// buckets. A server resolves its bucket in its own namespace.
+func (r *Reconciler) serversReferencingBuckets(
+	ctx context.Context,
+	namespace string,
+	buckets map[string]bool,
+) []reconcile.Request {
+	if len(buckets) == 0 {
+		return nil
+	}
+
+	var servers v1.SearchServerList
+	if err := r.List(ctx, &servers, client.InNamespace(namespace)); err != nil {
+		logf.FromContext(ctx).Error(err, "Could not list SearchServers for an ObjectStorageConfig event")
+		return nil
+	}
+
+	var requests []reconcile.Request
+	for i := range servers.Items {
+		backup := servers.Items[i].Spec.BackupStorage
+		if backup != nil && buckets[backup.ObjectStorageRef] {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
+			})
+		}
+	}
+
+	return requests
 }
 
 // enqueueForServiceAccount maps a ServiceAccount event to each server of its

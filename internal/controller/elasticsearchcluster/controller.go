@@ -255,7 +255,7 @@ func (r *ElasticsearchClusterReconciler) Reconcile(
 		conditions.Stage(&cluster, conditions.Aggregate(&cluster, core...))
 	} else {
 		repository := r.registerSnapshotRepository(ctx, &cluster, storage)
-		conditions.Stage(&cluster, readyWithRepository(&cluster, repository, core))
+		conditions.Stage(&cluster, eck.ReadyWithRepository(&cluster, repository, core))
 		// Nothing reports that registration became possible, so a failed
 		// registration retries until it succeeds. The two failures it can
 		// report are both unwatched. MissingSecret waits on the Secrets
@@ -602,32 +602,6 @@ func (r *ElasticsearchClusterReconciler) serviceMonitorSupported() bool {
 		schema.GroupKind{Group: "monitoring.coreos.com", Kind: "ServiceMonitor"}, "v1",
 	)
 	return err == nil
-}
-
-// readyWithRepository derives Ready from the components and lets a failed
-// snapshot-repository registration override a True result. The repository is
-// not a component, so conditions.Aggregate cannot see it, and a cluster whose
-// backups cannot be written is not ready.
-func readyWithRepository(
-	cluster *providersv1.ElasticsearchCluster,
-	repository metav1.Condition,
-	core []*component.Component,
-) metav1.Condition {
-	ready := conditions.Aggregate(cluster, core...)
-	if repository.Type == "" {
-		// The cluster has no repository, now or any more. Drop a condition
-		// left over from a bucket that the spec used to reference, so status
-		// never asserts something the spec no longer asks for.
-		meta.RemoveStatusCondition(cluster.GetStatusConditions(), providersv1.ConditionSnapshotRepositoryReady)
-		return ready
-	}
-
-	meta.SetStatusCondition(cluster.GetStatusConditions(), repository)
-	if repository.Status == metav1.ConditionTrue || ready.Status != metav1.ConditionTrue {
-		return ready
-	}
-
-	return conditions.Ready(metav1.ConditionFalse, repository.Reason, repository.Message, cluster.Generation)
 }
 
 // dataVolumes lists the data volumes of cluster. ECK labels the claims with

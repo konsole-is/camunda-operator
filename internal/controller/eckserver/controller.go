@@ -27,11 +27,14 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
+	"time"
 
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
@@ -52,9 +55,18 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "eckserver"
 
+// defaultRetryInterval is the wait before a failed registration of the
+// snapshot repository runs again. No watch reports what it waits on: the
+// Secrets that ECK publishes once the server runs, and an Elasticsearch that
+// starts to answer.
+const defaultRetryInterval = 30 * time.Second
+
 // resolvedSpec is everything the pre-checks resolved for one reconcile.
 type resolvedSpec struct {
 	values eck.Resolved
+	// storage is the bucket of the server, nil when the server names none or
+	// is suspended.
+	storage *eck.SnapshotStorage
 }
 
 // serverComponents are the components of one reconcile. ready are the ones
@@ -91,6 +103,14 @@ type Reconciler struct {
 	// uses the workload period. The zero value keeps both on their progress
 	// reason.
 	GracePeriods grace.Periods
+	// EndpointFor returns the Elasticsearch endpoint of a server. Nil means
+	// the in-cluster HTTPS Service that eck.HTTPEndpoint names. Tests point
+	// it at a fake, because no Service resolves inside envtest.
+	EndpointFor func(*v1.SearchServer) string
+	// RetryInterval is the wait before a failed registration of the snapshot
+	// repository runs again. SetupWithManager sets defaultRetryInterval when
+	// it is zero.
+	RetryInterval time.Duration
 
 	// componentClient is the uncached client that the ocf components
 	// reconcile through. SetupWithManager builds it. The cached client of the
@@ -105,6 +125,11 @@ type Reconciler struct {
 	// kind when SetupWithManager ran. The watch on that kind is registered
 	// then or never, so the answer is fixed for the life of the process.
 	eckInstalled bool
+	// registeredRepositories holds, per server, the fingerprint of the last
+	// registration of its snapshot repository that converged, so an
+	// unchanged repository is not verified on every reconcile. It is in
+	// memory on purpose: a restart verifies each repository once.
+	registeredRepositories sync.Map
 }
 
 // +kubebuilder:rbac:groups=core.camunda.io,resources=searchservers,verbs=get;list;watch;update;patch
@@ -129,12 +154,15 @@ type Reconciler struct {
 // For a served server, it lists the fields that the class ignores, runs the
 // pre-checks, keeps the size and the class of the data volumes that are
 // already there, reconciles the credentials, keystore, elasticsearch,
-// storage-contract, and metrics components, derives Ready from the first
-// four, and lists the data volumes in status.volumes.
+// storage-contract, and metrics components, registers the snapshot
+// repository of a server with a bucket, derives Ready from the first four
+// components and the repository, and lists the data volumes in
+// status.volumes.
 //
 // Status is written once per reconcile, by the deferred flush. A failed
 // pre-check applies nothing, so the resources of an earlier reconcile stay as
-// they are.
+// they are, and it removes the SnapshotRepositoryReady condition. A suspended
+// server registers nothing and keeps that condition as it is.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
 	var server v1.SearchServer
 	if err := r.Get(ctx, req.NamespacedName, &server); err != nil {
@@ -168,6 +196,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	resolved, err := r.preCheck(ctx, &server, class)
 	var failure *conditions.PreCheckFailure
 	if errors.As(err, &failure) {
+		// A failed pre-check leaves the bucket unresolved, so a True
+		// condition asserts a registration that nobody can verify.
+		meta.RemoveStatusCondition(server.GetStatusConditions(), v1.ConditionSnapshotRepositoryReady)
+		r.forgetSnapshotRepository(&server)
 		conditions.Stage(&server, conditions.Failed(&server, failure))
 		return ctrl.Result{}, nil
 	}
@@ -186,13 +218,28 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		StorageClassName: r.keepAppliedStorageClass(&server, &resolved.values, existing),
 	}
 
-	built, err := r.buildComponents(ctx, &server, resolved.values, requested)
+	built, err := r.buildComponents(ctx, &server, resolved, requested)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
-	conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
+
+	// After the components: the registration needs the Elasticsearch that
+	// the elasticsearch component applies. A suspended server has no
+	// Elasticsearch, so the repository condition stays as the last known
+	// state.
+	retryRepository := false
+	if resolved.values.Suspend {
+		conditions.Stage(&server, conditions.Aggregate(&server, built.ready...))
+	} else {
+		repository := r.registerSnapshotRepository(ctx, &server, resolved.storage)
+		conditions.Stage(&server, eck.ReadyWithRepository(&server, repository, built.ready))
+		// No watch reports that a registration became possible: MissingSecret
+		// waits on the Secrets that ECK owns, and ConnectionFailed waits on
+		// an Elasticsearch that answers.
+		retryRepository = repository.Type != "" && repository.Status != metav1.ConditionTrue
+	}
 
 	volumes, err := r.dataVolumes(ctx, &server)
 	if err != nil {
@@ -204,7 +251,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, reconcileErr
 	}
 
-	wait, _ := grace.Remaining(&server, built.all()...)
+	var wait time.Duration
+	if retryRepository {
+		wait = r.RetryInterval
+	}
+	if graceWait, ok := grace.Remaining(&server, built.all()...); ok {
+		wait = grace.Sooner(wait, graceWait)
+	}
 
 	return ctrl.Result{RequeueAfter: wait}, nil
 }
@@ -212,14 +265,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 // buildComponents builds the components in dependency order: credentials,
 // keystore, elasticsearch, and storage contract, which make up Ready, and the
 // metrics component apart. The ECK resource carries requested in its
-// requested storage annotations. The password comes from the user Secret that
-// exists, so it stays stable after creation. To rotate it, delete the Secret.
+// requested storage annotations. The SearchConfig names the snapshot
+// repository only once status.snapshotRepository records a registration that
+// converged, because a consumer that reads the name earlier snapshots against
+// a repository that does not exist. The password comes from the user Secret
+// that exists, so it stays stable after creation. To rotate it, delete the
+// Secret.
 func (r *Reconciler) buildComponents(
 	ctx context.Context,
 	server *v1.SearchServer,
-	values eck.Resolved,
+	resolved resolvedSpec,
 	requested eck.RequestedStorage,
 ) (serverComponents, error) {
+	values, storage := resolved.values, resolved.storage
+
 	password, err := credentials.LookupOrNew(
 		ctx, r.APIReader,
 		client.ObjectKey{Namespace: server.Namespace, Name: eck.UserSecretName(server)},
@@ -234,20 +293,20 @@ func (r *Reconciler) buildComponents(
 		return serverComponents{}, fmt.Errorf("building credentials component: %w", err)
 	}
 
-	keystoreComp, err := eck.KeystoreComponent(server, nil)
+	keystoreComp, err := eck.KeystoreComponent(server, storage)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building keystore component: %w", err)
 	}
 
 	elasticsearchComp, err := eck.ElasticsearchComponent(
-		server, values, requested, nil, r.GracePeriods.Datastore,
+		server, values, requested, storage, r.GracePeriods.Datastore,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building elasticsearch component: %w", err)
 	}
 
 	contractComp, err := eck.StorageContractComponent(
-		server, values, nil, server.Status.SnapshotRepository,
+		server, values, storage, server.Status.SnapshotRepository,
 	)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building storage-contract component: %w", err)
@@ -294,6 +353,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 	if r.Metrics == nil {
 		r.Metrics = observability.Recorder(controllerName)
+	}
+	if r.RetryInterval == 0 {
+		r.RetryInterval = defaultRetryInterval
 	}
 	r.restMapper = mgr.GetRESTMapper()
 	r.eckInstalled = r.served(esv1.GroupVersion.Group, esv1.Kind, esv1.GroupVersion.Version)

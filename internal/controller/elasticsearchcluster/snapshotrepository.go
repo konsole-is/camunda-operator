@@ -199,9 +199,8 @@ func (r *ElasticsearchClusterReconciler) registerSnapshotRepository(
 
 	// The cache can hold the cluster from before the status write of the last
 	// registration, so the condition of this read does not tell whether it
-	// converged. The UID tells apart a cluster that was created again under the
-	// same name.
-	fingerprint := fmt.Sprintf("%s|%s|%+v", cluster.UID, name, config)
+	// converged.
+	fingerprint := snapshotrepository.Fingerprint(cluster, config)
 	key := client.ObjectKeyFromObject(cluster)
 	if previous, ok := r.registeredRepositories.Load(key); ok && previous == fingerprint {
 		cluster.Status.SnapshotRepository = name

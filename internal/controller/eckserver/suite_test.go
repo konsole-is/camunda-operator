@@ -32,8 +32,10 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/eckclass"
 	"github.com/konsole-is/camunda-operator/internal/observability"
+	"github.com/konsole-is/camunda-operator/pkg/esadmin/esadmintest"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/test/envtest"
 )
@@ -56,6 +58,11 @@ var (
 	// series records the owners that the reconciler recorded a condition
 	// series for.
 	series *seriesRecorder
+
+	// elasticsearch fakes the admin API of every server of the suite. A
+	// repository name holds the namespace and the name of its server, so one
+	// fake serves them all.
+	elasticsearch *esadmintest.Server
 )
 
 // suiteGracePeriods are longer than any spec, so no condition of the suite
@@ -106,6 +113,11 @@ func TestSearchServerController(t *testing.T) {
 var _ = BeforeSuite(func() {
 	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
 
+	// TLS with a self-signed certificate, as ECK serves Elasticsearch. The
+	// specs hand its CA to the reconciler through the fake ECK Secret, so the
+	// CA path of the admin client runs as in production.
+	elasticsearch = esadmintest.NewTLS()
+
 	env = envtest.Start(func(mgr ctrl.Manager) error {
 		series = &seriesRecorder{
 			MetricsRecorder: observability.Recorder(controllerName),
@@ -117,6 +129,10 @@ var _ = BeforeSuite(func() {
 			Scheme:       mgr.GetScheme(),
 			Metrics:      series,
 			GracePeriods: suiteGracePeriods,
+			EndpointFor:  func(*v1.SearchServer) string { return elasticsearch.URL() },
+			// Short, so a failed registration runs again inside the timeout
+			// of a spec.
+			RetryInterval: 500 * time.Millisecond,
 		}
 		return reconciler.SetupWithManager(mgr)
 	})
@@ -130,5 +146,6 @@ var _ = BeforeSuite(func() {
 
 var _ = AfterSuite(func() {
 	By("tearing down the test environment")
+	elasticsearch.Close()
 	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
 })

@@ -27,7 +27,10 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
+	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
 // preCheck resolves the settings of the class and the release, and reduces
@@ -36,8 +39,9 @@ import (
 // ECKNotInstalled for an operator that started without the ECK CRDs,
 // EngineNotServed for an engine that the class does not serve,
 // ClassNotAccepted for a class whose settings do not resolve,
-// InvalidReference for a dangling releaseRef, and the reasons of
-// eck.Resolve. Any other error is a transient API failure.
+// InvalidReference for a dangling releaseRef, the reasons of eck.Resolve,
+// and the reasons of resolveSnapshotStorage. A suspended server skips the
+// bucket and gets no storage. Any other error is a transient API failure.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *v1.SearchServer,
@@ -88,6 +92,81 @@ func (r *Reconciler) preCheck(
 	}
 
 	resolved.values, err = eck.Resolve(server, settings, release)
+	if err != nil {
+		return resolved, err
+	}
+
+	// A suspended server is deleted and its pods do not run, so the bucket is
+	// not consulted: a Secret deleted during the suspension must not flap
+	// Ready, which reports Suspended.
+	if resolved.values.Suspend {
+		return resolved, nil
+	}
+
+	resolved.storage, err = r.resolveSnapshotStorage(ctx, server.Namespace, resolved.values)
 
 	return resolved, err
+}
+
+// resolveSnapshotStorage resolves the bucket that values.BackupStorageRef
+// names in namespace, with the keys of its Secret when the bucket holds
+// static credentials. It returns nil when the server names no bucket. A
+// bucket that does not exist or that no repository can express is an
+// InvalidReference *conditions.PreCheckFailure, and a Secret or key that is
+// absent is a MissingSecret one. Any other error is a transient API failure.
+func (r *Reconciler) resolveSnapshotStorage(
+	ctx context.Context,
+	namespace string,
+	values eck.Resolved,
+) (*eck.SnapshotStorage, error) {
+	if values.BackupStorageRef == "" {
+		return nil, nil
+	}
+
+	bucketKey := types.NamespacedName{Namespace: namespace, Name: values.BackupStorageRef}
+
+	// The cached client: the kind is watched, so the cache is current, and
+	// each bucket event brings the server back here.
+	var config v1.ObjectStorageConfig
+	if err := r.Get(ctx, bucketKey, &config); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: fmt.Sprintf("ObjectStorageConfig %s not found", bucketKey),
+			}
+		}
+
+		return nil, fmt.Errorf("resolving snapshot storage %s: %w", bucketKey, err)
+	}
+
+	// A bucket whose settings Elasticsearch cannot express fails the
+	// reference, so no repository is registered that does not match it.
+	if _, err := snapshotrepository.Resolve(&config); err != nil {
+		return nil, &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: err.Error()}
+	}
+
+	storage := &eck.SnapshotStorage{Config: &config}
+
+	credentialsSecret := config.CredentialsSecret()
+	if credentialsSecret == nil {
+		return storage, nil
+	}
+
+	// Read live: the Secret informer holds metadata only.
+	key := types.NamespacedName{Namespace: credentialsSecret.Namespace, Name: credentialsSecret.Name}
+	secret, msg, err := secretref.Get(ctx, r.APIReader, key, credentialsSecret.Keys...)
+	if err != nil {
+		return nil, fmt.Errorf("reading credentials of snapshot storage %q: %w", config.Name, err)
+	}
+	if msg != "" {
+		return nil, &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: msg}
+	}
+
+	credentials, err := objectstore.CredentialsFrom(&config, secret.Data)
+	if err != nil {
+		return nil, &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: err.Error()}
+	}
+	storage.Credentials = credentials
+
+	return storage, nil
 }
