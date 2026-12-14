@@ -89,7 +89,7 @@ const (
 var (
 	conditionName = regexp.MustCompile(`^Condition[A-Z]`)
 	groupMarker   = regexp.MustCompile(`\+groupName=(\S+)`)
-	kindsMarker   = regexp.MustCompile(`\+tsconditions:kinds=(\S+)`)
+	kindsMarker   = regexp.MustCompile(`\+tsconditions:kinds=(.*)`)
 	groupPrefix   = regexp.MustCompile(`^[a-z][a-z0-9]*$`)
 )
 
@@ -303,13 +303,32 @@ func conditionTypes(fset *token.FileSet, file *ast.File) (types []string, blocks
 		}
 
 		if m := kindsMarker.FindStringSubmatch(gen.Doc.Text()); m != nil {
-			blocks = append(blocks, markedBlock{Kinds: strings.Split(m[1], ","), Types: block})
+			kinds, err := markedKinds(m[1])
+			if err != nil {
+				return nil, nil, fmt.Errorf("%s: %w", fset.Position(gen.Pos()), err)
+			}
+			blocks = append(blocks, markedBlock{Kinds: kinds, Types: block})
 		} else {
 			types = append(types, block...)
 		}
 	}
 
 	return types, blocks, nil
+}
+
+// markedKinds returns the kinds of the comma-separated list of a kinds
+// marker, each without the space around it. A list with an empty kind is an
+// error.
+func markedKinds(list string) ([]string, error) {
+	kinds := strings.Split(list, ",")
+	for i, kind := range kinds {
+		kinds[i] = strings.TrimSpace(kind)
+		if kinds[i] == "" {
+			return nil, fmt.Errorf("+tsconditions:kinds names an empty kind in %q", list)
+		}
+	}
+
+	return kinds, nil
 }
 
 // stringValue returns the value of the i-th name of vs, which must be a

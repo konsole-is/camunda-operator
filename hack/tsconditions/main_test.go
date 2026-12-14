@@ -251,6 +251,49 @@ func TestAMarkedBlockInAFileWithoutAKind(t *testing.T) {
 	assert.Equal(t, []string{"Ready"}, set(t, out, "exampleThingamajigConditionTypes"))
 }
 
+func TestAMarkerTrimsTheSpaceAroundEachKind(t *testing.T) {
+	for _, marker := range []string{"Widget ,Gadget", "Widget, Gadget", " Widget , Gadget "} {
+		t.Run(marker, func(t *testing.T) {
+			api := writeAPI(t, map[string]map[string]string{
+				"v1": {
+					"groupversion_info.go": exampleGroupInfo,
+					"class_conditions.go": "package v1\n\n// +tsconditions:kinds=" + marker +
+						"\nconst ConditionAccepted = \"Accepted\"\n",
+					"widget_types.go": widgetTypes,
+					"gadget_types.go": gadgetTypes,
+				},
+			})
+
+			out, err := generate(api)
+			require.NoError(t, err)
+
+			assert.Contains(t, set(t, out, "exampleWidgetConditionTypes"), "Accepted")
+			assert.Contains(t, set(t, out, "exampleGadgetConditionTypes"), "Accepted")
+		})
+	}
+}
+
+func TestAMarkerWithAnEmptyKindFails(t *testing.T) {
+	for _, marker := range []string{"", "Widget,,Gadget", "Widget,", " , Gadget"} {
+		t.Run(marker, func(t *testing.T) {
+			api := writeAPI(t, map[string]map[string]string{
+				"v1": {
+					"groupversion_info.go": exampleGroupInfo,
+					"class_conditions.go": "package v1\n\n// +tsconditions:kinds=" + marker +
+						"\nconst ConditionAccepted = \"Accepted\"\n",
+					"widget_types.go": widgetTypes,
+					"gadget_types.go": gadgetTypes,
+				},
+			})
+
+			_, err := generate(api)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), "class_conditions.go")
+			assert.Contains(t, err.Error(), "+tsconditions:kinds names an empty kind")
+		})
+	}
+}
+
 func TestAMarkerThatNamesAnUnknownKindFails(t *testing.T) {
 	api := writeAPI(t, map[string]map[string]string{
 		"v1": {
