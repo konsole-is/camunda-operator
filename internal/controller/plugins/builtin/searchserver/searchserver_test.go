@@ -18,6 +18,9 @@ package searchserver
 
 import (
 	"flag"
+	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -25,9 +28,11 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/testing/golden"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"sigs.k8s.io/yaml"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -178,6 +183,7 @@ func TestSearchServerTreatsAnEmptyInputAsAbsent(t *testing.T) {
 	require.NoError(t, err)
 
 	server := renderedServer(t, s)
+	require.NotNil(t, server.Spec.Storage)
 	assert.Nil(t, server.Spec.Storage.ClassName)
 	assert.Nil(t, server.Spec.BackupStorage)
 	assert.Nil(t, server.Spec.Identity.ServiceAccountAnnotations)
@@ -307,6 +313,26 @@ func TestSearchServerRefusesALongClaimName(t *testing.T) {
 	assert.Len(t, Handler{}.Contracts(request), 1)
 }
 
+func TestSearchServerNameLimitMatchesTheRuleOfTheServer(t *testing.T) {
+	raw, err := os.ReadFile("../../../../../config/crd/bases/core.camunda.io_searchservers.yaml")
+	require.NoError(t, err)
+	var crd apiextensionsv1.CustomResourceDefinition
+	require.NoError(t, yaml.Unmarshal(raw, &crd))
+
+	var rules []string
+	for _, rule := range crd.Spec.Versions[0].Schema.OpenAPIV3Schema.XValidations {
+		rules = append(rules, rule.Rule)
+	}
+
+	assert.True(
+		t,
+		slices.ContainsFunc(rules, func(rule string) bool {
+			return strings.Contains(rule, "self.metadata.name.size() <= "+strconv.Itoa(serverNameLimit))
+		}),
+		"no rule limits metadata.name to %d characters: %v", serverNameLimit, rules,
+	)
+}
+
 func TestSearchServerRefusesParametersThatDoNotDecode(t *testing.T) {
 	tests := []struct{ params, field string }{
 		{parametersWith(`"preset":"small"`), "preset"},
@@ -355,6 +381,24 @@ func TestSearchServerRefusesASizeThatTheServerRefuses(t *testing.T) {
 			assert.Contains(t, failure.Message, tt.message)
 		})
 	}
+}
+
+func TestSearchServerChecksOnlyTheSizeThatTheServerGets(t *testing.T) {
+	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"2"},"limits":{"cpu":"1"}}},` +
+		`"overrides":{"size":{"instanceClass":"m6g.large.search"}}`)
+
+	s, err := Handler{}.Build(searchRequest(params, nil), nil)
+	require.NoError(t, err)
+
+	server := renderedServer(t, s)
+	assert.Equal(t, &v1.ServerSize{InstanceClass: "m6g.large.search"}, server.Spec.Size)
+}
+
+func TestSearchServerAcceptsASizeOfZero(t *testing.T) {
+	params := parametersWith(`"size":{"resources":{"requests":{"cpu":"0"}}}`)
+
+	_, err := Handler{}.Build(searchRequest(params, nil), nil)
+	require.NoError(t, err)
 }
 
 func TestSearchServerRefusesAnnotationsThatAreNotAnObject(t *testing.T) {
