@@ -777,11 +777,13 @@ func startInstanceOf(cluster *v1.CamundaCluster, id string) string {
 }
 
 // camundaRESTUntilDelivered is camundaREST, repeated while the gateway answers
-// 503. A cluster reports Ready before its broker leads a partition, and until
-// then the gateway cannot deliver a command. A 503 means that the broker never
-// saw the command, so a repeat does not deploy or start anything twice. An
-// error stops at once: the request can have reached the broker before the
-// helper Pod failed, and a repeat could start a second instance.
+// that it could not deliver the request. A cluster reports Ready before its
+// broker leads a partition, and until then the gateway answers 503 with the
+// title UNAVAILABLE. That answer means that no broker saw the command, so a
+// repeat does not deploy or start anything twice. Any other answer, a 503 with
+// another title included, ends the retry. An error stops at once: the request
+// can have reached the broker before the helper Pod failed, and a repeat could
+// start a second instance.
 func camundaRESTUntilDelivered(
 	cluster *v1.CamundaCluster,
 	name, method, path string,
@@ -795,10 +797,24 @@ func camundaRESTUntilDelivered(
 		if err != nil {
 			StopTrying(fmt.Sprintf("%s %s", method, path)).Wrap(err).Now()
 		}
-		g.Expect(resp.Status).NotTo(Equal(http.StatusServiceUnavailable), resp.Body)
+		g.Expect(undelivered(resp)).To(BeFalse(), resp.Body)
 	}, ccAPITimeout).Should(Succeed())
 
 	return resp
+}
+
+// undelivered reports whether resp is the answer of a gateway that could not
+// deliver the request to a broker.
+func undelivered(resp utils.CamundaResponse) bool {
+	if resp.Status != http.StatusServiceUnavailable {
+		return false
+	}
+
+	var problem struct {
+		Title string `json:"title"`
+	}
+
+	return json.Unmarshal([]byte(resp.Body), &problem) == nil && problem.Title == "UNAVAILABLE"
 }
 
 // expectInstanceSearchable waits until the process instance search returns
