@@ -579,7 +579,11 @@ describe("OptionSettings", () => {
   });
 
   it("shows a class value that the environment no longer allows, and blocks Review", () => {
-    const sources = withSearchServer(["eck"]);
+    const sources = withSearchServer(["eck", "large"]);
+    sources.searchServerClasses.push({
+      ...sources.searchServerClasses[0],
+      metadata: { name: "large" },
+    });
     sources.environments[0].spec.parameters = {
       "search-server": { class: { value: "eck" } },
     };
