@@ -34,7 +34,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -45,9 +44,12 @@ const (
 	// Keycloak, and the cluster under test.
 	ccOIDCNamespace = "camunda-oidc-e2e"
 	// ccOIDCPlatform is the cluster-scoped platform config of the flow, and
-	// ccOIDCStorageConfig the SearchConfig its Elasticsearch publishes.
+	// ccOIDCStorageConfig the SearchConfig its search server publishes.
+	// ccOIDCSearchClass names the SearchServerClass of that server and the
+	// ECKSettings that the class reads.
 	ccOIDCPlatform      = "camunda-oidc-e2e"
 	ccOIDCStorageConfig = "camunda-oidc-storage"
+	ccOIDCSearchClass   = "camunda-oidc-e2e-es"
 
 	// The realm of testdata/keycloak.yaml: one confidential client with
 	// service accounts, and the static secret the flow authenticates with.
@@ -134,15 +136,17 @@ func oidcPlatformConfig() *v1.CamundaPlatformConfig {
 
 var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaClusterOIDC), func() {
 	var (
-		elasticsearch = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		settings, class = eckClass(ccOIDCSearchClass)
+		server          = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccOIDCNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
+			Spec: v1.SearchServerSpec{
+				Class:        ccOIDCSearchClass,
+				Engine:       v1.SearchEngineElasticsearch,
 				Version:      os.Getenv(envElasticsearchVersion),
-				Replicas:     new(int32(1)),
-				StorageSize:  new(resource.MustParse(esStorageSize)),
-				Resources:    capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:     esHeapEnv(),
+				Instances:    new(int32(1)),
+				Storage:      &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+				Size:         cappedSize("500m", "1Gi", "1536Mi"),
 				SearchConfig: ccOIDCStorageConfig,
 			},
 		}
@@ -161,10 +165,14 @@ var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaCl
 		By("creating the client secret in the manager namespace")
 		Expect(apply(oidcClientSecret())).To(Succeed())
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(elasticsearch)).To(Succeed())
+		By("creating the class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(server)).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, ccOIDCNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, ccOIDCNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, ccOIDCStorageConfig, ccOIDCNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -194,13 +202,22 @@ var _ = Describe("CamundaCluster with OIDC", Ordered, Label(utils.LabelCamundaCl
 	})
 
 	AfterAll(func() {
-		By("removing the cluster, the platform config, the client secret, and the test namespace")
+		By("removing the cluster, the server, the platform config, the client secret, the test namespace, " +
+			"the class, and its settings")
 		_, _ = utils.Kubectl(
 			"delete", ccResource, ccName, "-n", ccOIDCNamespace, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", ccOIDCNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", ccPlatformResource, ccOIDCPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "secret", ccOIDCSecretName, "-n", namespace, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", ccOIDCNamespace, "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, ccOIDCSearchClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl("delete", eckSettingsResource, ccOIDCSearchClass, "--ignore-not-found", "--wait=false")
 	})
 
 	AfterEach(func() {

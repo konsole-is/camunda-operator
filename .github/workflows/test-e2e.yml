@@ -60,7 +60,7 @@ jobs:
         include:
           - minor: "8.9"
             suffix: " elasticsearch"
-            labels: "manager || camundacluster || camundacluster-oidc || elasticsearchcluster || camundaoptimize || builtin-registrations"
+            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations"
             eckInstallSkip: "false"
             cnpgInstallSkip: "true"
           - minor: "8.9"
@@ -95,7 +95,7 @@ jobs:
             cnpgInstallSkip: "false"
           - minor: "8.10"
             suffix: " elasticsearch"
-            labels: "manager || camundacluster || camundacluster-oidc || elasticsearchcluster || camundaoptimize || builtin-registrations"
+            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations"
             eckInstallSkip: "false"
             cnpgInstallSkip: "true"
           - minor: "8.10"
