@@ -79,7 +79,7 @@ In Git mode, the button of the review is **Push the delete to Git**. GitOps must
 
 ## Releases
 
-Clusters, Elasticsearch clusters, and database servers name a release. The page **Setup > Releases** lists the releases with their Camunda, Connectors, Elasticsearch, and PostgreSQL versions, and these facts:
+Clusters, search servers, Elasticsearch clusters, and database servers name a release. The page **Setup > Releases** lists the releases with their Camunda, Connectors, Elasticsearch, and PostgreSQL versions, and these facts:
 
 | Fact | Meaning |
 | --- | --- |
@@ -107,8 +107,10 @@ spec:
   version: "8.9.4"
   connectors:
     version: "8.9.7"
-  elasticsearch:
-    version: "9.2.8"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        version: "9.2.8"
   databaseServer:
     version: "17"
   images:
@@ -118,11 +120,11 @@ spec:
       value: "true"
 ```
 
-- **Versions**: only **Camunda version** is required. **PostgreSQL version** takes a major version such as `17`.
+- **Versions**: only **Camunda version** is required. **Elasticsearch version** is the version of the search servers, a full version such as `9.2.8`. **PostgreSQL version** takes a major version such as `17`.
 - **Images**: a release can pin only the Camunda image and the Connectors image. Leave the field empty to use the default image for the version.
 - **Environment variables**: one group for every workload, and one for each process. A variable takes a value, or a key of a Secret.
 
-A change reaches every cluster, Elasticsearch cluster, and database server that uses the release, and their pods roll. A resource that sets its own version keeps it. The review names the users and each version that changes.
+A change reaches every cluster, search server, Elasticsearch cluster, and database server that uses the release, and their pods roll. A resource that sets its own version keeps it. The review names the users and each version that changes.
 
 ![The Settings tab of a release with the versions, the images, and the Environments that use it.](images/release-settings.png)
 
@@ -143,7 +145,7 @@ The **Rollout** tab of a release page lists every cluster with its current relea
 
 ![The Rollout tab of a release, with the cluster orders marked Can move.](images/release-rollout.png)
 
-To move many clusters, select their checkboxes, or **Select all that can move**, and then **Move selected**. The review shows each cluster and what the move does to it. A move restarts the cluster, and a built-in Elasticsearch cluster or database server of the cluster moves too. The move sets `spec.releaseRef` of each claim:
+To move many clusters, select their checkboxes, or **Select all that can move**, and then **Move selected**. The review shows each cluster and what the move does to it. A move restarts the cluster, and the built-in secondary storage of the cluster moves too. The move sets `spec.releaseRef` of each claim:
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1

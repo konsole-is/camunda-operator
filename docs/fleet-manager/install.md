@@ -55,7 +55,7 @@ When you create a cluster, the fleet manager writes a **claim**, a [CamundaClust
 Each change that you make to the cluster in the fleet manager is a change of its claim. A cluster without a claim shows **Not managed**, and you can only read it here.
 
 - A **preset** holds the shared size and settings of a cluster, and a **release** holds the Camunda version. See [Presets and releases](presets-and-releases.md).
-- An **option** gives the cluster its storage or its access, for example **New Elasticsearch cluster**. See [Plugins](registrations.md).
+- An **option** gives the cluster its storage or its access, for example **New search server**. See [Plugins](registrations.md).
 - An **environment** sets the presets, the releases, and the options that its namespaces can use. See [Environments](environments.md).
 - A **management plane** runs Management Identity, Console, and Web Modeler for many clusters. See [Management planes](management-planes.md).
 

@@ -26,18 +26,26 @@ The step has one group for each storage and access choice that the environment a
 
 If another cluster already uses a host of the access option, the step says so. Go back and pick another name.
 
-The option **New PostgreSQL server** asks for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, **Server size** sets the size of the server:
+The default of **Secondary storage** is **New search server**, unless the environment sets another default. With this option, the name of the cluster can have at most 29 characters. A longer name stops the step with an error:
+
+```text
+The claim name "orders-production-eu-central-1" has 30 characters, and search-server allows at most 29, because the SearchServer "orders-production-eu-central-1-search" has a limit of 36 characters.
+```
+
+Go back and pick a shorter name.
+
+The options **New search server** and **New PostgreSQL server** ask for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, **Server size** sets the size of the server:
 
 - If the class offers sizes, pick one, or keep **The size of the environment**. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.
 - If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.
 - Type the **Storage size**, for example `20Gi`, and the number of **Instances**. The class `cloudnative-pg` needs a storage size, from the environment or from this field.
-- **Retention in days** sets how far back a restore to a point in time can reach. It applies only with a bucket from **Backup storage**.
+- **Retention in days** shows only for **New PostgreSQL server**. It sets how far back a restore to a point in time can reach. It applies only with a bucket from **Backup storage**.
 
 Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. A change of the class removes the size that you picked or typed.
 
 **When the cluster is deleted** says what happens to the resources of these options, for example a bucket. Pick **Keep the resources** or **Delete the resources**. The default comes from the environment.
 
-![The Storage and access step with a group for each choice, and New Elasticsearch cluster picked as the default.](images/create-cluster-storage-and-access.png)
+![The Storage and access step with a group for each choice, and New search server picked as the default.](images/create-cluster-storage-and-access.png)
 
 ## Cluster settings
 
