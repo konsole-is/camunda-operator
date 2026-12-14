@@ -4,8 +4,7 @@ import type { Step } from "./walk";
 /**
  * FieldGroup is where a field shows: one of the six components of a cluster,
  * "cluster" for every other field of the CamundaCluster spec, an attachment,
- * the body of an Elasticsearch or a database server preset, or the section
- * parameters.
+ * a backup schedule, or the section parameters.
  */
 export type FieldGroup =
   | "zeebe"
@@ -16,7 +15,6 @@ export type FieldGroup =
   | "connectors"
   | "cluster"
   | "optimize"
-  | "elasticsearch"
   | "backupSchedule"
   | "parameters";
 

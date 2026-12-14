@@ -3,7 +3,6 @@ import {
   authRules,
   child,
   clusterRules,
-  elasticsearchRules,
   type FieldPath,
   type Rule,
   type Rules,
@@ -55,8 +54,6 @@ export function rulesOf(kind: PresetKind): Rules {
   switch (kind) {
     case "CamundaClusterPreset":
       return clusterRules;
-    case "ElasticsearchClusterPreset":
-      return elasticsearchRules;
   }
 }
 
@@ -89,15 +86,13 @@ export function presetParts(
 /**
  * cannotSet returns the fields, relative to the preset body, that each
  * resource sets itself and the CRD of kind refuses in a preset: the
- * instance-bound fields, the version, and for a cluster preset the version
- * and the ServiceAccount name of the Connectors.
+ * instance-bound fields, the version, and the version and the
+ * ServiceAccount name of the Connectors.
  */
 export function cannotSet(kind: PresetKind): string[] {
   const paths: string[] = [];
   instancePaths(rulesOf(kind), "", paths);
-  paths.push("version");
-  if (kind === "CamundaClusterPreset")
-    paths.push("connectors.version", "connectors.serviceAccount.name");
+  paths.push("version", "connectors.version", "connectors.serviceAccount.name");
   return paths;
 }
 

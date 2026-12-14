@@ -123,11 +123,17 @@ describe("PresetList", () => {
       .getAllByRole("link")
       .map((l) => l.getAttribute("href"));
     expect(hrefs).toContain("/setup/presets/cluster/medium");
-    expect(hrefs).toContain("/setup/presets/elasticsearch/standard");
+    expect(hrefs).toContain("/setup/presets/cluster/spare");
   });
 
   it("selects nothing at first and selects only the unused presets with Select all unused", () => {
-    setup();
+    const sources = presetFixtures();
+    const spare = sources.clusterPresets[1];
+    sources.clusterPresets.push({
+      ...spare,
+      metadata: { ...spare.metadata, name: "lab", uid: "uid-lab" },
+    });
+    setup({ sources });
     expect(screen.queryByRole("button", { name: /^Delete/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Select all unused" }));
     expect(
@@ -222,19 +228,16 @@ describe("PresetList", () => {
   });
 
   it("offers no delete while a list of users cannot be read, and says why", () => {
-    failing.kind = "PluginRequest";
+    failing.kind = "CamundaClusterClaim";
     setup();
     expect(
       screen.getByText(
-        "Could not read PluginRequest: PluginRequest is forbidden",
+        "Could not read CamundaClusterClaim: CamundaClusterClaim is forbidden",
       ),
     ).toBeTruthy();
-    expect(
-      within(rowOf(/standard Elasticsearch/)).getByRole("checkbox"),
-    ).toHaveProperty("disabled", true);
     expect(within(rowOf(/spare/)).getByRole("checkbox")).toHaveProperty(
       "disabled",
-      false,
+      true,
     );
   });
 
@@ -253,28 +256,24 @@ describe("PresetList", () => {
   });
 
   it("keeps a failed read of the server until the watch of its kind sends a list", () => {
-    watch.stale = ["PluginRequest"];
+    watch.stale = ["CamundaClusterClaim"];
     const { rerender } = setup({
-      readErrors: [{ kind: "PluginRequest", message: "forbidden" }],
+      readErrors: [{ kind: "CamundaClusterClaim", message: "forbidden" }],
     });
     expect(
-      screen.getByText("Could not read PluginRequest: forbidden"),
+      screen.getByText("Could not read CamundaClusterClaim: forbidden"),
     ).toBeTruthy();
-    const row = () => rowOf(/standard Elasticsearch/);
+    const row = () => rowOf(/spare/);
     expect(within(row()).getByRole("checkbox")).toHaveProperty(
       "disabled",
       true,
     );
     expect(within(row()).queryByText("Unused")).toBeNull();
     expect(within(row()).getAllByText("Unknown")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Select all unused" }));
-    expect(
-      screen.getByRole("button", { name: "Delete the preset spare" }),
-    ).toBeTruthy();
     watch.stale = [];
     rerender(presetFixtures());
     expect(
-      screen.queryByText("Could not read PluginRequest: forbidden"),
+      screen.queryByText("Could not read CamundaClusterClaim: forbidden"),
     ).toBeNull();
     expect(within(row()).getByRole("checkbox")).toHaveProperty(
       "disabled",
@@ -347,7 +346,6 @@ describe("PresetList", () => {
       sources: {
         ...presetFixtures(),
         clusterPresets: [],
-        elasticsearchPresets: [],
       },
     });
     expect(

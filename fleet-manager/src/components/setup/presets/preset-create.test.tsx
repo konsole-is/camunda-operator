@@ -147,14 +147,13 @@ describe("PresetCreate", () => {
             metadata: { name: "staging", resourceVersion: "21" },
             spec: {
               displayName: "Staging",
-              presets: { elasticsearchCluster: ["search-two"] },
+              presets: { camundaCluster: ["lab-two"] },
             },
           },
         ],
       },
     });
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    await u.type(nameField(), "search-two");
+    await u.type(nameField(), "lab-two");
     await u.click(reviewButton());
     expect(
       within(
@@ -165,40 +164,7 @@ describe("PresetCreate", () => {
     ).toBeTruthy();
   });
 
-  it("creates an empty Elasticsearch preset under spec.cluster", async () => {
-    const u = user();
-    setup();
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    expect(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole("region", { name: "Brokers settings" }),
-    ).toBeNull();
-    expect(
-      within(
-        screen.getByRole("list", { name: "Fields a preset cannot set" }),
-      ).getByText("searchConfig"),
-    ).toBeTruthy();
-    await u.type(nameField(), "search-two");
-    await create(u);
-    expect(fakeWriter.applied[0].apply).toEqual([
-      {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchClusterPreset",
-        metadata: { name: "search-two" },
-        spec: { cluster: {} },
-      },
-    ]);
-    expect(fakeWriter.applied[0].create).toEqual([
-      "ElasticsearchClusterPreset//search-two",
-    ]);
-  });
-
-  it.each([
-    ["Cluster", "CamundaClusterPreset", "medium"],
-    ["Elasticsearch", "ElasticsearchClusterPreset", "standard"],
-  ] as const)(
+  it.each([["Cluster", "CamundaClusterPreset", "medium"]] as const)(
     "creates a copy of a %s preset with the body of its source only",
     async (label, kind, source) => {
       const u = user();
@@ -285,23 +251,6 @@ describe("PresetCreate", () => {
     expect(fakeWriter.applied[0].apply[0].spec).toEqual({ cluster: body });
   });
 
-  it("keeps the typed name and description and starts empty when the kind changes", async () => {
-    const u = user();
-    setup();
-    await u.type(nameField(), "lab-two");
-    await u.type(screen.getByLabelText("Description"), "For labs.");
-    await u.type(spinbutton("Brokers settings", "replicas"), "12");
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    expect(nameField().value).toBe("lab-two");
-    await create(u);
-    expect(fakeWriter.applied).toEqual([
-      createChange("ElasticsearchClusterPreset", "lab-two", {
-        body: {},
-        description: "For labs.",
-      }),
-    ]);
-  });
-
   it("keeps the typed name and description and replaces the body when the copy source changes", async () => {
     const u = user();
     setup();
@@ -332,35 +281,16 @@ describe("PresetCreate", () => {
     expect(spinbutton("Brokers settings", "replicas").value).toBe("3");
   });
 
-  it("starts empty when the kind changes after a copy", async () => {
-    const u = user();
-    setup();
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    await u.selectOptions(copyFrom(), "standard");
-    await u.click(screen.getByRole("radio", { name: "Cluster" }));
-    expect(copyFrom().value).toBe("");
-    expect([...copyFrom().options].map((o) => o.text)).toEqual([
-      "Nothing, start empty",
-      "medium",
-      "spare",
-    ]);
-    expect(spinbutton("Brokers settings", "replicas").value).toBe("");
-    await u.type(nameField(), "cluster-three");
-    await create(u);
-    expect(fakeWriter.applied[0].apply[0].spec).toEqual({ cluster: {} });
-  });
-
   it("checks the name against the presets of the chosen kind", async () => {
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    await u.type(nameField(), "standard");
+    await u.type(nameField(), "medium");
     expect(
       screen.getAllByText("A preset of this kind with this name exists.")
         .length,
     ).toBeGreaterThan(0);
     expect(reviewButton().disabled).toBe(true);
-    await u.click(screen.getByRole("radio", { name: "Cluster" }));
+    await u.type(nameField(), "-two");
     expect(
       screen.queryByText("A preset of this kind with this name exists."),
     ).toBeNull();
@@ -375,18 +305,16 @@ describe("PresetCreate", () => {
     expect(reviewButton().disabled).toBe(true);
   });
 
-  it("blocks the create while a field shows an error, and drops the error with the kind", async () => {
+  it("blocks the create while a field shows an error", async () => {
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    await u.type(nameField(), "search-three");
-    await u.type(spinbutton("Elasticsearch settings", "replicas"), "-3");
-    expect(screen.getAllByText("Enter 1 or more").length).toBeGreaterThan(0);
+    await u.type(nameField(), "lab-three");
+    await u.type(spinbutton("Brokers settings", "replicas"), "-3");
+    expect(screen.getAllByText("Enter 0 or more").length).toBeGreaterThan(0);
     expect(reviewButton().disabled).toBe(true);
-    await u.click(screen.getByRole("radio", { name: "Cluster" }));
-    expect(screen.queryByText("Enter 1 or more")).toBeNull();
-    expect(reviewButton().disabled).toBe(false);
+    await u.clear(spinbutton("Brokers settings", "replicas"));
     await u.type(spinbutton("Brokers settings", "replicas"), "15");
+    expect(screen.queryByText("Enter 0 or more")).toBeNull();
     expect(reviewButton().disabled).toBe(false);
   });
 
@@ -398,35 +326,33 @@ describe("PresetCreate", () => {
           {
             code: "Stale",
             message:
-              "The ElasticsearchClusterPreset search-four exists already. Pick another name.",
+              "The CamundaClusterPreset lab-four exists already. Pick another name.",
           },
         ],
       },
     ];
     const u = user();
     setup();
-    await u.click(screen.getByRole("radio", { name: "Elasticsearch" }));
-    await u.type(nameField(), "search-four");
+    await u.type(nameField(), "lab-four");
     await create(u);
     expect(
       await screen.findByText(
-        "The ElasticsearchClusterPreset search-four exists already. Pick another name.",
+        "The CamundaClusterPreset lab-four exists already. Pick another name.",
         { exact: false },
       ),
     ).toBeTruthy();
     expect(router.push).not.toHaveBeenCalled();
     await u.click(screen.getByRole("button", { name: "Back" }));
     expect(nameField().matches(":disabled")).toBe(false);
-    expect(nameField().value).toBe("search-four");
+    expect(nameField().value).toBe("lab-four");
   });
 
   it("disables the form while changes are off", () => {
     setup({ mode: undefined });
     expect(screen.getByText(CHANGES_OFF)).toBeTruthy();
-    for (const label of ["Cluster", "Elasticsearch"])
-      expect(
-        screen.getByRole("radio", { name: label }).matches(":disabled"),
-      ).toBe(true);
+    expect(
+      screen.getByRole("radio", { name: "Cluster" }).matches(":disabled"),
+    ).toBe(true);
     expect(copyFrom().matches(":disabled")).toBe(true);
     expect(nameField().matches(":disabled")).toBe(true);
     expect(screen.queryByRole("button", { name: "Review" })).toBeNull();

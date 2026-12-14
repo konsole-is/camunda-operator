@@ -127,7 +127,7 @@ describe("PresetDetail", () => {
     setup();
     expect(
       screen.getByText(
-        "Delete is possible when no resource, claim, or request uses the preset.",
+        "Delete is possible when no cluster or claim uses the preset.",
       ),
     ).toBeTruthy();
     expect(screen.queryByLabelText("Type medium to confirm")).toBeNull();
@@ -177,25 +177,6 @@ describe("PresetDetail", () => {
       within(review).getByRole("button", { name: "Push the delete to Git" }),
     ).toBeTruthy();
     expect(review.textContent).toContain("GitOps must prune the presets");
-  });
-
-  it("deletes the preset of the kind of the page", async () => {
-    const { actions } = setup({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
-    });
-    expect(screen.getByRole("banner").textContent).toContain("Elasticsearch");
-    openDelete("standard");
-    const confirm = within(
-      screen.getByRole("region", { name: "Review the delete" }),
-    ).getByRole("button", { name: "Delete the preset" });
-    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
-    fireEvent.click(confirm);
-    await waitFor(() =>
-      expect(actions.applyChange).toHaveBeenCalledWith(
-        presetDeleteChange([presetFixtures().elasticsearchPresets[0]]),
-      ),
-    );
   });
 
   it("closes the delete review when an environment allows the preset", () => {
@@ -378,37 +359,36 @@ describe("PresetDetail", () => {
     );
   });
 
-  it("saves an edit of an Elasticsearch preset with its empty storage class, empty block, and ConfigMap and pod variables unchanged", async () => {
+  it("saves an edit of a preset with its empty storage class, empty block, and ConfigMap and pod variables unchanged", async () => {
     const sources = presetFixtures();
-    const live = sources.elasticsearchPresets[0];
-    const body = {
-      ...live.spec.cluster,
+    const live = sources.clusterPresets[1];
+    const zeebe = {
+      ...live.spec.cluster?.zeebe,
       storageClassName: "",
-      serviceAccount: {},
+      resources: {},
       extraEnv: [
         {
           name: "NODE_NAME",
           valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } },
         },
         {
-          name: "ES_SETTINGS",
-          valueFrom: { configMapKeyRef: { name: "es-settings", key: "yml" } },
+          name: "APP_SETTINGS",
+          valueFrom: { configMapKeyRef: { name: "app-settings", key: "yml" } },
         },
       ],
     };
-    const preset = { ...live, spec: { cluster: body } };
-    sources.elasticsearchPresets[0] = preset;
+    const preset = { ...live, spec: { cluster: { zeebe } } };
+    sources.clusterPresets[1] = preset;
     const { actions } = setup({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
+      name: "spare",
       sources,
       preview: (change) => ({
         objects: [
           {
             ref: {
-              apiVersion: "providers.camunda.io/v1",
-              kind: "ElasticsearchClusterPreset",
-              name: "standard",
+              apiVersion: "core.camunda.io/v1",
+              kind: "CamundaClusterPreset",
+              name: "spare",
             },
             before: preset as unknown as KubeObject,
             after: change.apply[0],
@@ -418,12 +398,7 @@ describe("PresetDetail", () => {
         errors: [],
       }),
     });
-    const replicas = within(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).getByRole("group", { name: "replicas" });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
-      target: { value: "12" },
-    });
+    editReplicas("12");
     fireEvent.click(await screen.findByRole("button", { name: "Review" }));
     const review = screen.getByRole("region", { name: "Review the preset" });
     const save = within(review).getByRole("button", { name: "Save" });
@@ -433,7 +408,7 @@ describe("PresetDetail", () => {
       expect(actions.applyChange).toHaveBeenCalledWith(
         presetUpdateChange(preset, {
           ...presetDraftOf(preset),
-          body: { ...body, replicas: 12 },
+          body: { zeebe: { ...zeebe, replicas: 12 } },
         }),
       ),
     );
@@ -646,27 +621,17 @@ describe("PresetDetail", () => {
 
   it("refuses a change that the dry run refuses in the review and never writes it", async () => {
     const { actions } = setup({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
       preview: () => ({
         objects: [],
         errors: [
           {
             code: "Invalid",
-            message: ".spec.cluster.snapshotStorageRef: Required value",
+            message: ".spec.cluster.zeebe.storageSize: Required value",
           },
         ],
       }),
     });
-    const settings = screen.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    const replicas = within(settings).getByRole("group", {
-      name: "replicas",
-    });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
-      target: { value: "5" },
-    });
+    editReplicas("5");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Review" })).toBeTruthy(),
     );
@@ -677,18 +642,6 @@ describe("PresetDetail", () => {
     expect(save).toHaveProperty("disabled", true);
     fireEvent.click(save);
     expect(actions.applyChange).not.toHaveBeenCalled();
-  });
-
-  it("shows the field editors and the fields it cannot set for an Elasticsearch preset, with no second list of its settings", () => {
-    setup({ kind: "ElasticsearchClusterPreset", name: "standard" });
-    expect(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("list", { name: "Fields a preset cannot set" }),
-    ).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "General" })).toBeNull();
-    expect(screen.queryByLabelText("spec.cluster")).toBeNull();
   });
 
   it("disables the rotation while the form has changes", () => {
@@ -723,11 +676,6 @@ describe("PresetDetail", () => {
     await waitFor(() =>
       expect(replicasInput().matches(":disabled")).toBe(true),
     );
-  });
-
-  it("offers no rotation for an Elasticsearch preset", () => {
-    setup({ kind: "ElasticsearchClusterPreset", name: "standard" });
-    expect(screen.queryByRole("button", { name: /^Rotate/ })).toBeNull();
   });
 
   it("keeps the inheriting resources and the delete section", () => {

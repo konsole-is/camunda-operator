@@ -1,9 +1,7 @@
 "use server";
 
-import type { V1Namespace } from "@kubernetes/client-node";
 import { PRESET_SOURCE_KINDS } from "@/components/setup/presets/source-kinds";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import {
   PRESET_DELETE_KINDS,
   type PresetKind,
@@ -17,12 +15,9 @@ import {
 } from "@/lib/write/run-change";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 
-const presetSchema = adminChangeSchema([
-  "CamundaClusterPreset",
-  "ElasticsearchClusterPreset",
-]);
+const presetSchema = adminChangeSchema(["CamundaClusterPreset"]);
 
-/** previewPresetChange is the dry run of a create, an update, or a delete of presets of both kinds, under the rules of applyPresetChange. */
+/** previewPresetChange is the dry run of a create, an update, or a delete of presets, under the rules of applyPresetChange. */
 export async function previewPresetChange(change: Change): Promise<Preview> {
   const errors = await deleteRefusals(change, presetSchema, presetRule);
   if (errors.length > 0) return { objects: [], errors };
@@ -30,8 +25,8 @@ export async function previewPresetChange(change: Change): Promise<Preview> {
 }
 
 /**
- * applyPresetChange writes a create, an update, or a delete of presets of the
- * two kinds with the writer of the settings. It refuses with Forbidden the
+ * applyPresetChange writes a create, an update, or a delete of presets with
+ * the writer of the settings. It refuses with Forbidden the
  * whole change when presetDeleteChecks blocks the delete of one of its presets:
  * a preset in use or allowed in an environment, with each user named, or a
  * preset whose users cannot be read.
@@ -52,8 +47,6 @@ const presetRule: DeleteRule<typeof PRESET_SOURCE_KINDS> = {
       {
         ...lists,
         environments: lists.environments as unknown as Environment[],
-        namespaces: lists.namespaces as unknown as V1Namespace[],
-        registrations: lists.registrations as unknown as PluginRegistration[],
       },
       unread,
     );

@@ -24,8 +24,6 @@ import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
 import type { ECKSettings } from "@/generated/crds/ecksettings";
-import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { Grant } from "@/generated/crds/grant";
 import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
@@ -77,8 +75,6 @@ export interface KindTypes {
   SearchServer: SearchServer;
   SearchServerClass: SearchServerClass;
   ECKSettings: ECKSettings;
-  ElasticsearchCluster: ElasticsearchCluster;
-  ElasticsearchClusterPreset: ElasticsearchClusterPreset;
   LogicalBackupElasticsearch: LogicalBackupElasticsearch;
   LogicalBackupRDBMS: LogicalBackupRDBMS;
   LogicalRestoreElasticsearch: LogicalRestoreElasticsearch;
@@ -241,18 +237,6 @@ export const KindMap = {
     group: providers,
     version: "v1",
     plural: "ecksettings",
-    scope: "Cluster",
-  },
-  ElasticsearchCluster: {
-    group: providers,
-    version: "v1",
-    plural: "elasticsearchclusters",
-    scope: "Namespaced",
-  },
-  ElasticsearchClusterPreset: {
-    group: providers,
-    version: "v1",
-    plural: "elasticsearchclusterpresets",
     scope: "Cluster",
   },
   LogicalBackupElasticsearch: {

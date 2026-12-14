@@ -3,11 +3,7 @@ import { clusterFields } from "@/lib/fields";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
 import { CLAIM_LABEL } from "@/lib/labels";
-import {
-  type FieldSourceMap,
-  mergeCluster,
-  mergeElasticsearch,
-} from "@/lib/merge";
+import { mergeCluster } from "@/lib/merge";
 import { byCodeUnit, environmentNameOf } from "@/lib/policy";
 import { type PresetKind, presetResources } from "@/lib/usage";
 import type { PresetObject } from "./kinds";
@@ -18,27 +14,25 @@ import type { PresetSources } from "./sources";
 export type OwnField = { path: string; filledBy?: string };
 
 /**
- * InheritingRow is one resource that inherits a preset. environment is the
- * display name, else the name, of the Environment of its namespace. href
- * is set for a CamundaCluster only.
+ * InheritingRow is one cluster that inherits a preset. environment is the
+ * display name, else the name, of the Environment of its namespace. href is
+ * the path of the cluster page.
  */
 export type InheritingRow = {
-  kind: "CamundaCluster" | "ElasticsearchCluster";
+  kind: "CamundaCluster";
   namespace: string;
   name: string;
   environment?: string;
   ownFields: OwnField[];
   ready?: ConditionLike;
-  href?: string;
+  href: string;
 };
 
-type Inheriting = Resource<"CamundaCluster"> | Resource<"ElasticsearchCluster">;
-
 /**
- * inheritingRows returns the resources whose spec.presetRef names preset,
+ * inheritingRows returns the clusters whose spec.presetRef names preset,
  * in the order of presetResources. Own fields are the fields that a
- * resource sets over the preset, and for a CamundaCluster also each field
- * that a slot of a section that its claim selects fills. A field that a
+ * cluster sets over the preset, and each field that a slot of a section
+ * that its claim selects fills. A field that a
  * preset cannot set is not an own field. Paths start below spec and are
  * sorted by code unit.
  */
@@ -50,7 +44,7 @@ export function inheritingRows(
   const blocked = cannotSet(kind);
   return presetResources(kind, preset.metadata.name ?? "", sources).flatMap(
     (user) => {
-      const object = listOf(user.kind, sources).find(
+      const object = sources.clusters.find(
         (o) =>
           (o.metadata.namespace ?? "") === user.namespace &&
           o.metadata.name === user.name,
@@ -68,7 +62,7 @@ export function inheritingRows(
       );
       return [
         {
-          kind: user.kind as InheritingRow["kind"],
+          kind: "CamundaCluster",
           namespace: user.namespace,
           name: user.name,
           ...(environment && {
@@ -83,9 +77,7 @@ export function inheritingRows(
               ...(filledBy !== undefined && { filledBy }),
             })),
           ...(ready && { ready }),
-          ...(user.kind === "CamundaCluster" && {
-            href: `/fleet/clusters/${encodeURIComponent(user.namespace)}/${encodeURIComponent(user.name)}`,
-          }),
+          href: `/fleet/clusters/${encodeURIComponent(user.namespace)}/${encodeURIComponent(user.name)}`,
         },
       ];
     },
@@ -94,7 +86,6 @@ export function inheritingRows(
 
 const INHERITING_KIND: Record<PresetKind, InheritingRow["kind"]> = {
   CamundaClusterPreset: "CamundaCluster",
-  ElasticsearchClusterPreset: "ElasticsearchCluster",
 };
 
 /**
@@ -113,65 +104,38 @@ export function inheritingUnread(
     : [];
 }
 
-function listOf(kind: string, sources: PresetSources): readonly Inheriting[] {
-  switch (kind) {
-    case "CamundaCluster":
-      return sources.clusters;
-    default:
-      return sources.elasticsearchClusters;
-  }
-}
-
 // ownFields maps each own field path, below spec, to the label of the
 // section that fills it, or undefined.
 function ownFields(
   preset: PresetObject,
-  object: Inheriting,
+  cluster: Resource<"CamundaCluster">,
   sources: PresetSources,
 ): Map<string, string | undefined> {
   const own = new Map<string, string | undefined>();
-  const add = (source: FieldSourceMap) => {
-    for (const [path, layer] of Object.entries(source))
-      if (layer === "overrides") own.set(belowSpec(path), undefined);
-  };
-  if (object.kind === "CamundaCluster") {
-    const cluster = object as Resource<"CamundaCluster">;
-    const merged = mergeCluster(
-      (preset as Resource<"CamundaClusterPreset">).spec,
-      undefined,
-      cluster.spec,
-    );
-    add(merged.source);
-    const claimName = cluster.metadata.labels?.[CLAIM_LABEL];
-    const claim = sources.clusterClaims.find(
-      (c) =>
-        c.metadata.namespace === cluster.metadata.namespace &&
-        c.metadata.name === claimName,
-    );
-    for (const field of clusterFields({
-      cluster,
-      merged,
-      claim,
-      sections: sources.sections,
-      registrations: sources.registrations,
-    })) {
-      if (
-        field.state.kind === "filled" &&
-        field.target.kind === "CamundaCluster"
-      ) {
-        const path = belowSpec(field.path);
-        for (const key of own.keys())
-          if (isAtOrUnder(key, path)) own.delete(key);
-        own.set(path, field.state.sectionLabel);
-      }
+  const merged = mergeCluster(preset.spec, undefined, cluster.spec);
+  for (const [path, layer] of Object.entries(merged.source))
+    if (layer === "overrides") own.set(belowSpec(path), undefined);
+  const claimName = cluster.metadata.labels?.[CLAIM_LABEL];
+  const claim = sources.clusterClaims.find(
+    (c) =>
+      c.metadata.namespace === cluster.metadata.namespace &&
+      c.metadata.name === claimName,
+  );
+  for (const field of clusterFields({
+    cluster,
+    merged,
+    claim,
+    sections: sources.sections,
+    registrations: sources.registrations,
+  })) {
+    if (
+      field.state.kind === "filled" &&
+      field.target.kind === "CamundaCluster"
+    ) {
+      const path = belowSpec(field.path);
+      for (const key of own.keys()) if (isAtOrUnder(key, path)) own.delete(key);
+      own.set(path, field.state.sectionLabel);
     }
-  } else {
-    add(
-      mergeElasticsearch(
-        (preset as Resource<"ElasticsearchClusterPreset">).spec,
-        (object as Resource<"ElasticsearchCluster">).spec,
-      ).source,
-    );
   }
   return own;
 }

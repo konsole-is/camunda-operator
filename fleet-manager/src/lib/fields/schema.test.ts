@@ -11,23 +11,9 @@ it("maps each settings group to the root of the field schema that describes it",
   expect(schemaRootOf("zeebe")).toBe("cluster");
   expect(schemaRootOf("cluster")).toBe("cluster");
   expect(schemaRootOf("optimize")).toBe("optimize");
-  expect(schemaRootOf("elasticsearch")).toBe("elasticsearch");
 });
 
 describe("componentFieldPaths", () => {
-  it("offers every field of the body of an Elasticsearch preset", () => {
-    const elasticsearch = componentFieldPaths("elasticsearch");
-    expect(elasticsearch).toEqual(
-      expect.arrayContaining([
-        "replicas",
-        "storageSize",
-        "extraEnv",
-        "monitoring.serviceMonitor.enabled",
-      ]),
-    );
-    expect(elasticsearch).not.toContain("monitoring.serviceMonitor");
-  });
-
   it("offers the fields of a process block, also when no layer sets them", () => {
     const paths = componentFieldPaths("tasklist");
 

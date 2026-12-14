@@ -79,10 +79,7 @@ const environments = [
     platformConfigRef: "shared",
   }),
   env("production", {
-    presets: {
-      camundaCluster: ["small", "large"],
-      elasticsearchCluster: ["es-small"],
-    },
+    presets: { camundaCluster: ["small", "large"] },
     releases: { allowed: ["8.9.1"] },
     platformConfigRef: "shared",
     databaseServerClasses: ["cloudnative-pg"],
@@ -97,10 +94,10 @@ describe("allowedIn", () => {
       "staging",
     ]));
 
-  it("reads the list of the preset kind", () =>
-    expect(
-      allowedIn(environments, "ElasticsearchClusterPreset", "small"),
-    ).toEqual([]));
+  it("reads the list of the kind", () =>
+    expect(allowedIn(environments, "DatabaseServerClass", "small")).toEqual(
+      [],
+    ));
 
   it("reads spec.databaseServerClasses for a database server class", () =>
     expect(

@@ -25,7 +25,6 @@ vi.mock("@/lib/k8s/read", () => ({
 
 const sources = presetFixtures();
 const spare = sources.clusterPresets[1];
-const esStandard = sources.elasticsearchPresets[0];
 
 beforeEach(() => {
   fakeWriter.reset();
@@ -66,11 +65,11 @@ function refusals(result: WriteResult): { code: string; message: string }[] {
 }
 
 const MEDIUM_IN_USE =
-  "Delete is possible when no resource, claim, or request uses the preset. Used by CamundaCluster team-orders/orders, CamundaClusterClaim team-orders/orders, Environment production.";
+  "Delete is possible when no cluster or claim uses the preset. Used by CamundaCluster team-orders/orders, CamundaClusterClaim team-orders/orders, Environment production.";
 
 describe("applyPresetChange", () => {
-  it("applyPresetChange writes a delete of presets of two kinds through the writer", async () => {
-    const change = presetDeleteChange([spare, esStandard]);
+  it("applyPresetChange writes a delete of presets through the writer", async () => {
+    const change = presetDeleteChange([spare]);
     expect(await applyPresetChange(change)).toEqual({
       ok: true,
       mode: "direct",
@@ -122,7 +121,6 @@ describe("the delete guard of applyPresetChange", () => {
       remove(
         ["CamundaClusterPreset", "spare"],
         ["CamundaClusterPreset", "medium"],
-        ["ElasticsearchClusterPreset", "standard"],
       ),
     );
     expect(refusals(result)).toEqual([
@@ -154,18 +152,18 @@ describe("the delete guard of applyPresetChange", () => {
   });
 
   it("refuses a delete when an object that can name the preset is malformed, and writes nothing", async () => {
-    cache.lists.PluginRequest = [
-      ...cache.lists.PluginRequest,
+    cache.lists.CamundaCluster = [
+      ...cache.lists.CamundaCluster,
       { metadata: { namespace: "team-a", name: "broken" } },
     ];
     const result = await applyPresetChange(
-      remove(["ElasticsearchClusterPreset", "standard"]),
+      remove(["CamundaClusterPreset", "spare"]),
     );
     expect(refusals(result)).toEqual([
       {
         code: "Forbidden",
         message: expect.stringMatching(
-          /^Could not check the users of ElasticsearchClusterPreset standard: /,
+          /^Could not check the users of CamundaClusterPreset spare: /,
         ),
       },
     ]);
@@ -173,11 +171,11 @@ describe("the delete guard of applyPresetChange", () => {
   });
 
   it("passes the precondition and the UID of the page to the writer", async () => {
-    const change = remove(["ElasticsearchClusterPreset", "standard"]);
+    const change = remove(["CamundaClusterPreset", "spare"]);
     await applyPresetChange(change);
     expect(fakeWriter.applied[0]).toMatchObject({
-      preconditions: { "ElasticsearchClusterPreset//standard": "10" },
-      uids: { "ElasticsearchClusterPreset//standard": "uid-standard" },
+      preconditions: { "CamundaClusterPreset//spare": "10" },
+      uids: { "CamundaClusterPreset//spare": "uid-spare" },
     });
   });
 
@@ -199,8 +197,8 @@ describe("the delete guard of applyPresetChange", () => {
 
   it("applyPresetChange writes the create of a new preset", async () => {
     const change = createChange(
-      "ElasticsearchClusterPreset",
-      "search-two",
+      "CamundaClusterPreset",
+      "lab-two",
       presetDraftOf(undefined),
     );
     expect(await applyPresetChange(change)).toEqual({
@@ -214,8 +212,8 @@ describe("the delete guard of applyPresetChange", () => {
 describe("previewPresetChange", () => {
   it("previewPresetChange previews the create of a new preset", async () => {
     const change = createChange(
-      "ElasticsearchClusterPreset",
-      "search-two",
+      "CamundaClusterPreset",
+      "lab-two",
       presetDraftOf(undefined),
     );
     expect(await previewPresetChange(change)).toEqual({

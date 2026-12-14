@@ -161,6 +161,7 @@ describe("PresetEditor of a cluster preset", () => {
     expect(screen.getByRole("group", { name: "POD_IP" }).textContent).toContain(
       "Edit this variable with kubectl or through your Git repository",
     );
+    expect(screen.queryByText(/YAML of the claim/)).toBeNull();
   });
 
   it("keeps the last valid env list and shows the YAML error again when the scope reopens", async () => {
@@ -191,199 +192,86 @@ describe("PresetEditor of a cluster preset", () => {
   });
 });
 
-describe("PresetEditor of an Elasticsearch preset", () => {
-  it("edits a field of an Elasticsearch preset with its field editor and writes it into the body", async () => {
-    const { last } = setup(fixtures.elasticsearchPresets[0]);
-    const settings = screen.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    const replicas = within(settings).getByRole("group", { name: "replicas" });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
-      target: { value: "12" },
-    });
-    await waitFor(() => expect(last()?.body.replicas).toBe(12));
-    expect(last()?.body.storageSize).toBe("64Gi");
-  });
-
-  it("shows the merge rule of each field that an Elasticsearch preset sets", () => {
-    setup(fixtures.elasticsearchPresets[0]);
-    const elasticsearch = screen.getByRole("list", {
-      name: "Merge rules of Elasticsearch",
-    });
-    expect(
-      within(elasticsearch).getByText("replicas").closest("li")?.textContent,
-    ).toContain("A resource value replaces it");
-    expect(
-      within(elasticsearch).getByText("resources").closest("li")?.textContent,
-    ).toContain("Replaces whole");
-  });
-
-  it("offers no editor for a field that an Elasticsearch preset cannot set", () => {
-    setup(fixtures.elasticsearchPresets[0]);
-    const elasticsearch = screen.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    for (const label of [
-      "presetRef",
-      "releaseRef",
-      "searchConfig",
-      "suspend",
-      "version",
-    ])
-      expect(
-        within(elasticsearch).queryByRole("group", { name: label }),
-      ).toBeNull();
-  });
-
-  it("edits extraEnv of an Elasticsearch preset as a setting that replaces the list of a resource", () => {
-    const preset = fixtures.elasticsearchPresets[0];
-    setup(
-      preset,
-      {},
-      {
-        description: "",
-        body: {
-          ...preset.spec.cluster,
-          extraEnv: [{ name: "ES_JAVA_OPTS", value: "-Xms2g" }],
-        },
-      },
+describe("PresetEditor body", () => {
+  const brokerReplicas = () =>
+    within(screen.getByRole("region", { name: "Brokers settings" })).getByRole(
+      "group",
+      { name: "replicas" },
     );
-    const settings = screen.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    expect(
-      within(
-        // The env editor names its own group after the setting too.
-        within(settings).getAllByRole("group", { name: "extraEnv" })[0],
-      ).getByDisplayValue("ES_JAVA_OPTS"),
-    ).toBeTruthy();
-    const rules = screen.getByRole("list", {
-      name: "Merge rules of Elasticsearch",
-    });
-    expect(
-      within(rules).getByText("extraEnv").closest("li")?.textContent,
-    ).toContain("Replaces whole");
-  });
+  const medium = fixtures.clusterPresets[0];
+  const cluster = medium.spec.cluster as Record<string, unknown> & {
+    zeebe: Record<string, unknown>;
+  };
 
   it("refuses a replicas value below the minimum of the CRD and keeps the last valid body", async () => {
-    const { last, errors } = setup(fixtures.elasticsearchPresets[0]);
-    const replicas = within(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).getByRole("group", { name: "replicas" });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
-      target: { value: "0" },
+    const { last, errors } = setup(medium);
+    fireEvent.change(within(brokerReplicas()).getByRole("spinbutton"), {
+      target: { value: "-1" },
     });
-    expect(await within(replicas).findByText("Enter 1 or more")).toBeTruthy();
+    expect(
+      await within(brokerReplicas()).findByText("Enter 0 or more"),
+    ).toBeTruthy();
     await waitFor(() =>
       expect(errors.mock.calls.at(-1)?.[0]).toEqual([
-        "replicas: Enter 1 or more",
+        "replicas: Enter 0 or more",
       ]),
     );
-    expect(last()?.body.replicas ?? 3).toBe(3);
+    expect(
+      (last()?.body.zeebe as Record<string, unknown> | undefined)?.replicas ??
+        3,
+    ).toBe(3);
   });
 
   it("keeps a body field that the field schema does not know when another field changes", async () => {
-    const preset = fixtures.elasticsearchPresets[0];
     const { last } = setup(
-      preset,
+      medium,
       {},
-      {
-        description: "",
-        body: { ...preset.spec.cluster, futureField: "kept" },
-      },
+      { description: "", body: { ...cluster, futureField: "kept" } },
     );
-    const replicas = within(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).getByRole("group", { name: "replicas" });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
+    fireEvent.change(within(brokerReplicas()).getByRole("spinbutton"), {
       target: { value: "12" },
     });
-    await waitFor(() => expect(last()?.body.replicas).toBe(12));
+    await waitFor(() =>
+      expect(
+        (last()?.body.zeebe as Record<string, unknown> | undefined)?.replicas,
+      ).toBe(12),
+    );
     expect(last()?.body.futureField).toBe("kept");
   });
 
   it("keeps an empty storage class, an empty block, and variables from a ConfigMap or the pod when another field changes", async () => {
-    const preset = fixtures.elasticsearchPresets[0];
-    const kept = {
-      storageClassName: "",
-      serviceAccount: {},
+    const body = {
+      ...cluster,
       extraEnv: [
         {
           name: "NODE_NAME",
           valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } },
         },
         {
-          name: "ES_SETTINGS",
-          valueFrom: { configMapKeyRef: { name: "es-settings", key: "yml" } },
+          name: "APP_SETTINGS",
+          valueFrom: { configMapKeyRef: { name: "app-settings", key: "yml" } },
         },
       ],
+      zeebe: { ...cluster.zeebe, storageClassName: "", resources: {} },
     };
-    const { last } = setup(
-      preset,
-      {},
-      {
-        description: "",
-        body: { ...preset.spec.cluster, ...kept },
-      },
-    );
-    const replicas = within(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).getByRole("group", { name: "replicas" });
-    fireEvent.change(within(replicas).getByRole("spinbutton"), {
+    const { last } = setup(medium, {}, { description: "", body });
+    fireEvent.change(within(brokerReplicas()).getByRole("spinbutton"), {
       target: { value: "12" },
     });
-    await waitFor(() => expect(last()?.body.replicas).toBe(12));
+    await waitFor(() =>
+      expect(
+        (last()?.body.zeebe as Record<string, unknown> | undefined)?.replicas,
+      ).toBe(12),
+    );
     expect(last()?.body).toEqual({
-      ...preset.spec.cluster,
-      ...kept,
-      replicas: 12,
+      ...body,
+      zeebe: { ...body.zeebe, replicas: 12 },
     });
-  });
-
-  it("says where to change a variable from the pod that the editor cannot change", () => {
-    const preset = fixtures.elasticsearchPresets[0];
-    setup(
-      preset,
-      {},
-      {
-        description: "",
-        body: {
-          ...preset.spec.cluster,
-          extraEnv: [
-            {
-              name: "NODE_NAME",
-              valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } },
-            },
-          ],
-        },
-      },
-    );
-    const settings = screen.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    expect(
-      within(settings).getByRole("group", { name: "NODE_NAME" }).textContent,
-    ).toContain(
-      "Edit this variable with kubectl or through your Git repository",
-    );
-    expect(within(settings).queryByText(/YAML of the claim/)).toBeNull();
-  });
-
-  it("removes a field from an Elasticsearch preset with its reset link", async () => {
-    const { last } = setup(fixtures.elasticsearchPresets[0]);
-    const storage = within(
-      screen.getByRole("region", { name: "Elasticsearch settings" }),
-    ).getAllByRole("group", { name: "storageSize" })[0];
-    fireEvent.click(
-      within(storage).getByRole("button", { name: "Remove from the preset" }),
-    );
-    await waitFor(() => expect(last()?.body).not.toHaveProperty("storageSize"));
   });
 
   it("shows a Secret key that is missing in a user namespace", () => {
-    const preset = fixtures.elasticsearchPresets[0];
     setup(
-      preset,
+      medium,
       {
         "team-a": [{ name: "db-credentials", keys: ["password"] }],
         "team-b": [{ name: "db-credentials", keys: ["user"] }],
@@ -391,14 +279,9 @@ describe("PresetEditor of an Elasticsearch preset", () => {
       {
         description: "",
         body: {
-          extraEnv: [
-            {
-              name: "PASSWORD",
-              valueFrom: {
-                secretKeyRef: { name: "db-credentials", key: "password" },
-              },
-            },
-          ],
+          auth: {
+            clientSecretRef: { name: "db-credentials", key: "password" },
+          },
         },
       },
     );
@@ -410,7 +293,7 @@ describe("PresetEditor of an Elasticsearch preset", () => {
 
 describe("PresetEditor description", () => {
   it("edits the description", async () => {
-    const { last } = setup(fixtures.elasticsearchPresets[0]);
+    const { last } = setup(fixtures.clusterPresets[0]);
     fireEvent.change(screen.getByLabelText("Description"), {
       target: { value: "For the plane" },
     });
@@ -418,7 +301,7 @@ describe("PresetEditor description", () => {
   });
 
   it("names the lists that it cannot read in place of the Secret lists", () => {
-    setup(fixtures.elasticsearchPresets[0], {}, undefined, ["CamundaCluster"]);
+    setup(fixtures.clusterPresets[0], {}, undefined, ["CamundaCluster"]);
     expect(screen.getByRole("alert").textContent).toBe(
       "The Secrets of the users are not known while the fleet manager cannot read CamundaCluster. Reload the page when it can read them.",
     );

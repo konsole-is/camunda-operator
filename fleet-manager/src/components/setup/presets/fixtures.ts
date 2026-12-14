@@ -1,4 +1,4 @@
-import { apiVersionOf, KindMap, type Resource } from "@/lib/k8s/kinds";
+import type { Resource } from "@/lib/k8s/kinds";
 import {
   CLAIM_LABEL,
   DESCRIPTION_ANNOTATION,
@@ -11,21 +11,18 @@ const FLEET = "fleet.camunda.io/v1alpha1";
 const PLUGINS = "plugins.camunda.io/v1alpha1";
 const SINCE = "2026-11-10T09:00:00Z";
 
-function preset<
-  K extends "CamundaClusterPreset" | "ElasticsearchClusterPreset",
->(
-  kind: K,
+function preset(
   name: string,
   resourceVersion: string,
-  spec: Resource<K>["spec"],
-  metadata: Partial<Resource<K>["metadata"]> = {},
-): Resource<K> {
+  spec: Resource<"CamundaClusterPreset">["spec"],
+  metadata: Partial<Resource<"CamundaClusterPreset">["metadata"]> = {},
+): Resource<"CamundaClusterPreset"> {
   return {
-    apiVersion: apiVersionOf(KindMap[kind]),
-    kind,
+    apiVersion: CORE,
+    kind: "CamundaClusterPreset",
     metadata: { name, resourceVersion, uid: `uid-${name}`, ...metadata },
     spec,
-  } as Resource<K>;
+  } as Resource<"CamundaClusterPreset">;
 }
 
 function section(
@@ -49,16 +46,14 @@ function section(
 /**
  * presetFixtures returns the sources of the preset pages for the stories and
  * the component tests. The cluster preset medium is used by the cluster
- * team-orders/orders and its claim and is allowed in production. Every
- * other preset is allowed nowhere. spare and the Elasticsearch preset
- * standard are unused. The cluster uses the release camunda-8-9-0 and the
+ * team-orders/orders and its claim and is allowed in production. The
+ * cluster preset spare is unused and allowed nowhere. The cluster uses the release camunda-8-9-0 and the
  * platform config shared, which sets no auth method.
  */
 export function presetFixtures(): PresetSources {
   return {
     clusterPresets: [
       preset(
-        "CamundaClusterPreset",
         "medium",
         "10",
         {
@@ -102,24 +97,9 @@ export function presetFixtures(): PresetSources {
           ],
         },
       ),
-      preset("CamundaClusterPreset", "spare", "11", {
+      preset("spare", "11", {
         cluster: { zeebe: { replicas: 1, storageSize: "8Gi" } },
       }),
-    ],
-    elasticsearchPresets: [
-      preset(
-        "ElasticsearchClusterPreset",
-        "standard",
-        "12",
-        {
-          cluster: {
-            replicas: 3,
-            resources: { requests: { cpu: "1", memory: "4Gi" } },
-            storageSize: "64Gi",
-          },
-        },
-        { uid: "uid-es" },
-      ),
     ],
     environments: [
       {
@@ -171,7 +151,6 @@ export function presetFixtures(): PresetSources {
         },
       } as Resource<"CamundaCluster">,
     ],
-    elasticsearchClusters: [],
     clusterClaims: [
       {
         apiVersion: FLEET,
@@ -190,23 +169,6 @@ export function presetFixtures(): PresetSources {
         },
       } as Resource<"CamundaClusterClaim">,
     ],
-    planeClaims: [
-      {
-        apiVersion: FLEET,
-        kind: "CamundaManagementClusterClaim",
-        metadata: { namespace: "platform", name: "plane" },
-        spec: {
-          plugins: [
-            {
-              section: "management-database",
-              registration: "management-database-server",
-              parameters: { class: "cloudnative-pg" },
-            },
-          ],
-        },
-      } as Resource<"CamundaManagementClusterClaim">,
-    ],
-    requests: [],
     sections: [
       section("secondary-storage", "Secondary storage", "secondaryStorage"),
       section("volume-encryption", "Volume encryption", "volumeEncryption"),

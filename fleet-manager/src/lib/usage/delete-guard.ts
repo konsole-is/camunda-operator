@@ -8,10 +8,10 @@ import { byCodeUnit } from "@/lib/policy";
 import { allowedIn, defaultIn } from "./environments";
 import { platformUsers, type PlatformUsageSources } from "./platform";
 import {
-  findPresetUsers,
   type PresetKind,
   type PresetUser,
   type PresetUsageSources,
+  presetUsers,
 } from "./presets";
 import { type ReleaseUsageSources, releaseUsage } from "./releases";
 
@@ -42,15 +42,6 @@ export const PRESET_DELETE_KINDS: Record<PresetKind, readonly KindName[]> = {
     "CamundaCluster",
     "CamundaClusterClaim",
   ],
-  ElasticsearchClusterPreset: [
-    "Environment",
-    "Namespace",
-    "PluginRegistration",
-    "ElasticsearchCluster",
-    "CamundaClusterClaim",
-    "CamundaManagementClusterClaim",
-    "PluginRequest",
-  ],
 };
 
 /**
@@ -78,9 +69,8 @@ export function presetDeleteChecks(
   unread: readonly string[],
   pending: readonly string[] = [],
 ): (kind: PresetKind, name: string) => PresetDeleteCheck {
-  const usersOf = findPresetUsers(sources);
   return (kind, name) => {
-    const users = usersOf(kind, name);
+    const users = presetUsers(kind, name, sources);
     const allowed = allowedIn(sources.environments, kind, name);
     const missing = PRESET_DELETE_KINDS[kind].filter((k) => unread.includes(k));
     const stale = PRESET_DELETE_KINDS[kind].some((k) => pending.includes(k));
@@ -110,7 +100,7 @@ function presetBlockReason(
   if (unread.length > 0) return unreadDeleteText(unread);
   if (pending) return PENDING_DELETE_TEXT;
   if (users.length > 0)
-    return "Delete is possible when no resource, claim, or request uses the preset.";
+    return "Delete is possible when no cluster or claim uses the preset.";
   if (allowed.length > 0)
     return "Delete is possible when no environment allows the preset.";
   return undefined;

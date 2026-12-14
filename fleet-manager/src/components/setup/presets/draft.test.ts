@@ -17,12 +17,12 @@ import { presetFixtures } from "./fixtures";
 
 const sources = presetFixtures();
 const medium = sources.clusterPresets[0];
-const standardEs = sources.elasticsearchPresets[0];
+const spare = sources.clusterPresets[1];
 
 describe("presetDraftOf", () => {
   it("holds the body and the description of the preset", () => {
-    expect(presetDraftOf(standardEs)).toEqual({
-      body: standardEs.spec.cluster,
+    expect(presetDraftOf(spare)).toEqual({
+      body: spare.spec.cluster,
       description: "",
     });
     expect(presetDraftOf(medium).description).toBe(
@@ -37,28 +37,25 @@ describe("presetDraftOf", () => {
 
 describe("presetUpdateChange", () => {
   it("applies the edited body and description with the precondition and no force", () => {
-    const draft = {
-      body: { ...standardEs.spec.cluster, replicas: 5 },
-      description: "  Five nodes for search  ",
-    };
-    expect(presetUpdateChange(standardEs, draft)).toEqual({
-      intent: "Change the preset standard",
+    const body = { zeebe: { replicas: 5, storageSize: "8Gi" } };
+    const draft = { body, description: "  Five brokers for labs  " };
+    expect(presetUpdateChange(spare, draft)).toEqual({
+      intent: "Change the preset spare",
       apply: [
         {
-          apiVersion: "providers.camunda.io/v1",
-          kind: "ElasticsearchClusterPreset",
+          apiVersion: "core.camunda.io/v1",
+          kind: "CamundaClusterPreset",
           metadata: {
-            name: "standard",
+            name: "spare",
             annotations: {
-              [DESCRIPTION_ANNOTATION]: "Five nodes for search",
+              [DESCRIPTION_ANNOTATION]: "Five brokers for labs",
             },
           },
-          spec: { cluster: { ...standardEs.spec.cluster, replicas: 5 } },
+          spec: { cluster: body },
         },
       ],
       preconditions: {
-        [refKey({ kind: "ElasticsearchClusterPreset", name: "standard" })]:
-          "12",
+        [refKey({ kind: "CamundaClusterPreset", name: "spare" })]: "11",
       },
     });
   });
@@ -129,12 +126,12 @@ describe("presetChangeCount", () => {
 });
 
 describe("presetUpdateChange over the empty values of another tool", () => {
-  // presetWith is the preset standard with a description and a node count
+  // presetWith is the preset spare with a description and a broker count
   // that kubectl set.
   const presetWith = (description: string) => ({
-    ...standardEs,
+    ...spare,
     metadata: {
-      ...standardEs.metadata,
+      ...spare.metadata,
       annotations: { [DESCRIPTION_ANNOTATION]: description },
       managedFields: [
         {
@@ -144,44 +141,45 @@ describe("presetUpdateChange over the empty values of another tool", () => {
             "f:metadata": {
               "f:annotations": { [`f:${DESCRIPTION_ANNOTATION}`]: {} },
             },
-            "f:spec": { "f:cluster": { "f:replicas": {} } },
+            "f:spec": { "f:cluster": { "f:zeebe": { "f:replicas": {} } } },
           },
         },
       ],
     },
   });
-  const rows = (live: typeof standardEs, draft: PresetDraft) => {
+  const rows = (live: typeof spare, draft: PresetDraft) => {
     const change = presetUpdateChange(live, draft);
     const { changed, cleared } = foreignFields(
       live as unknown as KubeObject,
       change.apply[0],
-      change.keep?.[
-        refKey({ kind: "ElasticsearchClusterPreset", name: "standard" })
-      ],
+      change.keep?.[refKey({ kind: "CamundaClusterPreset", name: "spare" })],
     );
     return {
       changed: changed.map((f) => f.path),
       cleared: cleared.map((f) => f.path),
     };
   };
-  const moreNodes = (live: typeof standardEs): PresetDraft => {
+  const moreBrokers = (live: typeof spare): PresetDraft => {
     const draft = presetDraftOf(live);
-    return { ...draft, body: { ...draft.body, replicas: 5 } };
+    return {
+      ...draft,
+      body: { ...draft.body, zeebe: { replicas: 5, storageSize: "8Gi" } },
+    };
   };
 
   it("shows only the changed field", () => {
     const live = presetWith("");
-    expect(rows(live, moreNodes(live))).toEqual({
-      changed: ["spec.cluster.replicas"],
+    expect(rows(live, moreBrokers(live))).toEqual({
+      changed: ["spec.cluster.zeebe.replicas"],
       cleared: [],
     });
   });
 
   it("still shows a description that the edit cleared", () => {
     const live = presetWith("Two replicas");
-    expect(rows(live, { ...moreNodes(live), description: "" }).cleared).toEqual(
-      [`metadata.annotations.${DESCRIPTION_ANNOTATION}`],
-    );
+    expect(
+      rows(live, { ...moreBrokers(live), description: "" }).cleared,
+    ).toEqual([`metadata.annotations.${DESCRIPTION_ANNOTATION}`]);
   });
 });
 
@@ -209,12 +207,6 @@ describe("createChange", () => {
       "core.camunda.io/v1",
       "cluster",
       { zeebe: { replicas: 1 } },
-    ],
-    [
-      "ElasticsearchClusterPreset",
-      "providers.camunda.io/v1",
-      "cluster",
-      { replicas: 1 },
     ],
   ] as const)(
     "creates a %s in %s with its body under spec.%s",
@@ -245,7 +237,7 @@ describe("createChange", () => {
   });
 
   it("writes the trimmed description as the annotation", () => {
-    const change = createChange("ElasticsearchClusterPreset", "lab", {
+    const change = createChange("CamundaClusterPreset", "lab", {
       body: {},
       description: "  For labs. ",
     });
@@ -256,11 +248,8 @@ describe("createChange", () => {
 
   it("writes an empty body as an empty map, since the CRD requires it", () => {
     expect(
-      createChange(
-        "ElasticsearchClusterPreset",
-        "lab",
-        presetDraftOf(undefined),
-      ).apply[0].spec,
+      createChange("CamundaClusterPreset", "lab", presetDraftOf(undefined))
+        .apply[0].spec,
     ).toEqual({ cluster: {} });
   });
 });

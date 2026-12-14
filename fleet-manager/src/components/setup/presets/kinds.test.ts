@@ -3,15 +3,13 @@ import { presetFixtures } from "./fixtures";
 import { PRESET_KINDS, presetKindOf, presetsOf } from "./kinds";
 
 describe("PRESET_KINDS", () => {
-  it("holds the cluster preset and the Elasticsearch preset only", () => {
-    expect(PRESET_KINDS.map((k) => k.kind)).toEqual([
-      "CamundaClusterPreset",
-      "ElasticsearchClusterPreset",
-    ]);
+  it("holds the cluster preset only", () => {
+    expect(PRESET_KINDS.map((k) => k.kind)).toEqual(["CamundaClusterPreset"]);
   });
 
-  it("has no page for a PostgreSQL preset", () => {
+  it("has no page for a PostgreSQL or an Elasticsearch preset", () => {
     expect(presetKindOf("postgresql")).toBeUndefined();
+    expect(presetKindOf("elasticsearch")).toBeUndefined();
   });
 });
 
@@ -20,9 +18,6 @@ describe("presetsOf", () => {
     const sources = presetFixtures();
     expect(presetsOf("CamundaClusterPreset", sources)).toBe(
       sources.clusterPresets,
-    );
-    expect(presetsOf("ElasticsearchClusterPreset", sources)).toBe(
-      sources.elasticsearchPresets,
     );
   });
 });

@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { child, indexItem, keyedItem } from "@/lib/merge";
 
-export type MergeKind = "camundacluster" | "elasticsearchcluster";
+export type MergeKind = "camundacluster";
 
 type JsonObject = Record<string, unknown>;
 
@@ -37,8 +37,8 @@ const FIELDS = new Set([
 /**
  * loadMergeFixtures reads every *.json case of kind under dir, in file name
  * order. It throws an error that names the file when a case has another
- * schemaVersion, a field that the format does not have, no name or rule, no
- * spec or merged object, or a release in a kind other than camundacluster.
+ * schemaVersion, a field that the format does not have, no name or rule, or
+ * no spec or merged object.
  */
 export function loadMergeFixtures(
   kind: MergeKind,
@@ -53,7 +53,7 @@ export function loadMergeFixtures(
       try {
         return {
           file,
-          ...parseFixture(JSON.parse(readFileSync(file, "utf8")), kind),
+          ...parseFixture(JSON.parse(readFileSync(file, "utf8"))),
         };
       } catch (error) {
         throw new Error(
@@ -63,10 +63,7 @@ export function loadMergeFixtures(
     });
 }
 
-function parseFixture(
-  data: unknown,
-  kind: MergeKind,
-): Omit<MergeFixture, "file"> {
+function parseFixture(data: unknown): Omit<MergeFixture, "file"> {
   const doc = object(data, "the case");
   if (doc.schemaVersion !== 1) {
     throw new Error(
@@ -83,9 +80,6 @@ function parseFixture(
     doc.rule === ""
   ) {
     throw new Error("a case needs a name and a rule");
-  }
-  if (doc.release !== undefined && kind !== "camundacluster") {
-    throw new Error(`a ${kind} case must not have a release`);
   }
   return {
     name: doc.name,

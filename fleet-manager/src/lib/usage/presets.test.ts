@@ -36,60 +36,37 @@ const named = <S>(namespace: string, name: string, spec: S) => ({
   metadata: { namespace, name },
   spec,
 });
-const selection = (registration: string, parameters: unknown) => ({
-  section: "storage",
-  registration,
-  parameters,
-});
 
 const sources: PresetUsageSources = {
   clusters: [named("team-a", "orders", { presetRef: "medium" })],
-  elasticsearchClusters: [
-    named("team-a", "orders-es", { presetRef: "standard" }),
-  ],
   clusterClaims: [
     named("team-b", "billing", { presetRef: "large" }),
     named("team-a", "orders", {
       presetRef: "medium",
-      plugins: [selection("elasticsearch", { preset: "small" })],
-    }),
-    named("team-d", "twice", {
-      presetRef: "medium",
       plugins: [
-        selection("elasticsearch", { preset: "twice" }),
-        selection("elasticsearch", { preset: "twice" }),
+        {
+          section: "storage",
+          registration: "search-store",
+          parameters: { preset: "small" },
+        },
       ],
     }),
-  ],
-  planeClaims: [],
-  requests: [
-    named("team-c", "search-abc12", {
-      registration: "elasticsearch",
-      parameters: { preset: "kept" },
-    }),
-    named("team-c", "files-abc12", {
-      registration: "rustfs",
-      parameters: { preset: "rustfs-small" },
-    }),
+    named("team-d", "twice", { presetRef: "medium" }),
   ],
   environments: [],
-  namespaces: [],
-  registrations: [],
 };
 
 describe("presetResources", () => {
   it("lists the resources of the preset kind whose presetRef names the preset", () => {
-    expect(
-      presetResources("ElasticsearchClusterPreset", "standard", sources),
-    ).toEqual([
-      { kind: "ElasticsearchCluster", namespace: "team-a", name: "orders-es" },
+    expect(presetResources("CamundaClusterPreset", "medium", sources)).toEqual([
+      { kind: "CamundaCluster", namespace: "team-a", name: "orders" },
     ]);
   });
 
-  it("ignores a resource of another kind with the same presetRef", () => {
-    expect(
-      presetResources("CamundaClusterPreset", "standard", sources),
-    ).toEqual([]);
+  it("ignores a claim with the same presetRef", () => {
+    expect(presetResources("CamundaClusterPreset", "large", sources)).toEqual(
+      [],
+    );
   });
 
   it("matches nothing for an empty name", () => {
@@ -117,25 +94,15 @@ describe("presetUsers", () => {
     ]);
   });
 
-  it("does not count a preset parameter of a registration that names no preset kind", () => {
-    expect(
-      presetUsers("ElasticsearchClusterPreset", "rustfs-small", sources),
-    ).toEqual([]);
-  });
-
-  it("does not count a selection of a registration whose preset is of another kind", () => {
+  it("does not count a selection that names the preset in a parameter", () => {
     expect(presetUsers("CamundaClusterPreset", "small", sources)).toEqual([]);
   });
 
   it("matches nothing for an empty name", () => {
     expect(
-      presetUsers("ElasticsearchClusterPreset", "", {
+      presetUsers("CamundaClusterPreset", "", {
         ...sources,
-        clusterClaims: [
-          named("team-a", "bare", {
-            plugins: [selection("elasticsearch", { preset: "" })],
-          }),
-        ],
+        clusterClaims: [named("team-a", "bare", { presetRef: "" })],
       }),
     ).toEqual([]);
   });

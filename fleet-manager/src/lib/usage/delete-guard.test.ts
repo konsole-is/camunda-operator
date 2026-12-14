@@ -4,7 +4,6 @@ import { platformFixtures } from "@/components/setup/platform/fixtures";
 import { presetFixtures } from "@/components/setup/presets/fixtures";
 import { releaseFixtures } from "@/components/setup/releases/fixtures";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import {
   deleteRefusalText,
   ENVIRONMENT_IN_USE_TEXT,
@@ -20,15 +19,13 @@ import {
 import type { PresetUsageSources } from "./presets";
 
 const PRESET_IN_USE =
-  "Delete is possible when no resource, claim, or request uses the preset.";
+  "Delete is possible when no cluster or claim uses the preset.";
 
 function presetSources(): PresetUsageSources {
   const sources = presetFixtures();
   return {
     ...sources,
     environments: sources.environments as unknown as Environment[],
-    namespaces: sources.namespaces as unknown as V1Namespace[],
-    registrations: sources.registrations as unknown as PluginRegistration[],
   };
 }
 
