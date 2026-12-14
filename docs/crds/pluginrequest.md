@@ -307,7 +307,9 @@ The first item takes one of these values:
 | `orders-search, not Ready (<reason>)` | The server is not `Ready`. Without a reason, the value is `orders-search, not Ready`. |
 | `orders-search, waiting` | The server does not exist. |
 
-The class and the StorageClass of a server cannot change, and its storage size only grows. When the request asks for another value, the server keeps its value, and the summary has a `Warning` item. The item of a class reads `class large is not used: the server keeps the class eck, which cannot change`.
+The `Disk` item appears once the server has a data volume. It shows the size of the largest volume.
+
+The class and the StorageClass of a server cannot change, and its storage size only grows. When the request asks for another value, or for none, the server keeps its value. The summary then has a `Warning` item. The item of a class reads `class large is not used: the server keeps the class eck, which cannot change`.
 
 When the claim or you delete the request, the deletion policy applies to the server:
 
