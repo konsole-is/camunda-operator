@@ -31,7 +31,7 @@ const NO_CHOICE = {
   ElasticsearchClusterPreset:
     "No Elasticsearch preset is allowed. A new claim that picks this option is refused until you check one under Presets.",
   SearchServerClass:
-    "No search server class is allowed. A new claim that picks this option is refused until you check one under Search server classes.",
+    "No search server class is allowed. A new claim that picks this option is refused until spec.searchServerClasses of the Environment names one.",
   DatabaseServerClass:
     "No database server class is allowed. A new claim that picks this option is refused until you check one under Database server classes.",
 } as const;
