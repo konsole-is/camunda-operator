@@ -12,7 +12,12 @@ import {
   fixtureRequests,
   fixtureSelections,
 } from "./request-fixtures";
-import { builtinStorageOf, requestDetail, storageFacts } from "./requests";
+import {
+  type BuiltinStorageObjects,
+  builtinStorageOf,
+  requestDetail,
+  storageFacts,
+} from "./requests";
 
 type Over = {
   deletionPolicy?: "Delete" | "Orphan";
@@ -589,8 +594,8 @@ const searchRequest = fixtureRequest("secondary-storage", {
 
 // objects gives the objects of builtinStorageOf, empty but for over.
 function objects(
-  over: Partial<Parameters<typeof builtinStorageOf>[1]> = {},
-): Parameters<typeof builtinStorageOf>[1] {
+  over: Partial<BuiltinStorageObjects> = {},
+): BuiltinStorageObjects {
   return {
     elasticsearchClusters: [],
     searchServers: [],
