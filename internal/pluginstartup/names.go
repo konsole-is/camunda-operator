@@ -48,7 +48,7 @@ const (
 )
 
 // The suffixes that a built-in registration adds to the claim name to name
-// its backing resource (CL4).
+// its backing resource.
 const (
 	BackingSuffixElasticsearch            = "-es"
 	BackingSuffixSearchServer             = "-search"

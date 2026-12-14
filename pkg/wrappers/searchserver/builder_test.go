@@ -119,7 +119,7 @@ func TestWithDataGuardAndOptionalDataDeclarations(t *testing.T) {
 	t.Parallel()
 
 	guarded := concepts.NewData[string]("search-host")
-	optional := concepts.NewData[string]("db-port")
+	optional := concepts.NewData[string]("search-port")
 
 	res, err := NewBuilder(testObject()).
 		WithDataGuard(guarded).
@@ -131,7 +131,7 @@ func TestWithDataGuardAndOptionalDataDeclarations(t *testing.T) {
 	require.Len(t, consumed, 2)
 	assert.Equal(t, "search-host", consumed[0].Cell.Name())
 	assert.False(t, consumed[0].Optional)
-	assert.Equal(t, "db-port", consumed[1].Cell.Name())
+	assert.Equal(t, "search-port", consumed[1].Cell.Name())
 	assert.True(t, consumed[1].Optional)
 
 	status, err := res.GuardStatus()
