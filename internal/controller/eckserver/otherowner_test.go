@@ -306,4 +306,73 @@ var _ = Describe("SearchServer objects of another owner", func() {
 			return elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(server))
 		}, 3*time.Second, interval).Should(BeZero())
 	})
+
+	// The ECK resource of a running server can go and come back under another
+	// owner, for example an ElasticsearchCluster of the same name. The server
+	// then withdraws what points at that cluster and writes nothing that the
+	// cluster reads.
+	It("withdraws from its ECK name once another owner takes it", func() {
+		namespace := newNamespace()
+		settings := newSettings(providersv1.ECKSettingsSpec{
+			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+		})
+		server := newServer(namespace, "search", classOf(settings.Name).Name)
+		createECKSecrets(server)
+		createServer(server)
+
+		makeHealthy(server)
+		expectConditionReason(server, v1.ConditionElasticsearchReady, metav1.ConditionTrue, v1.ReasonHealthy)
+		withdrawn := map[client.ObjectKey]client.Object{
+			{Namespace: namespace, Name: server.Spec.SearchConfig}:       &v1.SearchConfig{},
+			{Namespace: namespace, Name: server.Name + "-es-exporter"}:   &appsv1.Deployment{},
+			{Namespace: namespace, Name: eck.ServiceAccountName(server)}: &corev1.ServiceAccount{},
+		}
+		Eventually(func(g Gomega) {
+			for key, obj := range withdrawn {
+				g.Expect(k8sClient.Get(ctx, key, obj)).To(Succeed(), key.Name)
+			}
+		}, timeout, interval).Should(Succeed())
+
+		var user, roles corev1.Secret
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: namespace, Name: eck.UserSecretName(server)}, &user)).
+			To(Succeed())
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: namespace, Name: eck.RolesSecretName(server)}, &roles)).
+			To(Succeed())
+
+		By("replacing the ECK resource with one of another owner")
+		occupant := &esv1.Elasticsearch{
+			ObjectMeta: metav1.ObjectMeta{Name: "search", Namespace: namespace, OwnerReferences: heldBy("holder")},
+			Spec: esv1.ElasticsearchSpec{
+				Version:  serverVersion,
+				NodeSets: []esv1.NodeSet{{Name: "default", Count: 1}},
+			},
+		}
+		var created error
+		done := make(chan struct{})
+		absentElasticsearch.once(client.ObjectKeyFromObject(occupant), func() {
+			created = k8sClient.Create(ctx, occupant)
+			close(done)
+		})
+		Expect(k8sClient.Delete(ctx, fetchElasticsearch(server, anyElasticsearch))).To(Succeed())
+		Eventually(done, timeout, interval).Should(BeClosed())
+		Expect(created).To(Succeed())
+
+		message := eck.ClusterTakenMessage(occupant.Name, &occupant.OwnerReferences[0])
+		for _, conditionType := range []string{
+			v1.ConditionReady, v1.ConditionElasticsearchReady, v1.ConditionCredentialsReady,
+			v1.ConditionStorageContractReady, v1.ConditionMetricsReady,
+		} {
+			taken := expectConditionReason(server, conditionType, metav1.ConditionFalse, v1.ReasonClusterTaken)
+			Expect(taken.Message).To(Equal(message), conditionType)
+		}
+		Eventually(func(g Gomega) {
+			for key, obj := range withdrawn {
+				g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, obj))).To(BeTrue(), key.Name)
+			}
+		}, timeout, interval).Should(Succeed())
+
+		expectUntouched(&user, &corev1.Secret{})
+		expectUntouched(&roles, &corev1.Secret{})
+		expectUntouched(occupant, &esv1.Elasticsearch{})
+	})
 })
