@@ -91,9 +91,10 @@ func (r RequestedStorage) annotations() map[string]string {
 //
 // The ServiceAccount is always rendered, and the pods always run under it.
 // When another owner controls an account of that name, the component reports
-// Blocked and applies neither resource. When another owner controls an ECK
-// resource of that name, the component reports Blocked and leaves it as it is. A deletion removes only an account
-// that carries the owner reference of server.
+// Blocked and applies neither resource. An account of that name that no owner
+// controls gets the owner reference of server, so it is deleted with server.
+// When another owner controls an ECK resource of that name, the component
+// reports Blocked and leaves it as it is.
 //
 // The ECK resource carries requested in RequestedStorageSizeAnnotation and
 // RequestedStorageClassAnnotation, and no annotation for a nil field.
