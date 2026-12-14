@@ -51,7 +51,10 @@ func TestATakenClusterKeepsTheElasticsearchOfItsHolder(t *testing.T) {
 
 			holder := &esv1.Elasticsearch{
 				ObjectMeta: metav1.ObjectMeta{Name: ElasticsearchName(f.server), Namespace: f.server.Namespace},
-				Spec:       esv1.ElasticsearchSpec{Version: "8.17.0", NodeSets: []esv1.NodeSet{{Name: "data", Count: 5}}},
+				Spec: esv1.ElasticsearchSpec{
+					Version:  "8.17.0",
+					NodeSets: []esv1.NodeSet{{Name: "data", Count: 5}},
+				},
 			}
 			c, cond := reconcileWith(t, f.server, comp, holder)
 
@@ -87,7 +90,11 @@ func TestATakenClusterWritesNoSecretThatTheClusterReads(t *testing.T) {
 
 		assert.Equal(t, string(component.GuardBlocked), cond.Reason, cond.Type)
 		for _, name := range []string{UserSecretName(f.server), RolesSecretName(f.server), KeystoreSecretName(f.server)} {
-			err := c.Get(context.Background(), client.ObjectKey{Namespace: f.server.Namespace, Name: name}, &corev1.Secret{})
+			err := c.Get(
+				context.Background(),
+				client.ObjectKey{Namespace: f.server.Namespace, Name: name},
+				&corev1.Secret{},
+			)
 			assert.True(t, apierrors.IsNotFound(err), "%s: %v", name, err)
 		}
 	}

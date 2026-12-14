@@ -264,7 +264,8 @@ var _ = Describe("SearchServer objects of another owner", func() {
 		Consistently(func(g Gomega) {
 			g.Expect(elasticsearch.RepositoryPuts(snapshotrepository.RepositoryName(server))).To(BeZero())
 			latest := latestServer(g, server)
-			g.Expect(meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
+			g.Expect(meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)).
+				To(BeNil())
 			g.Expect(latest.Status.SnapshotRepository).To(BeEmpty())
 			for key, obj := range derived {
 				g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, obj))).To(BeTrue(), key.Name)

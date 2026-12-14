@@ -239,6 +239,24 @@ func stageTakenNames(server *components.Server, resolved resolvedSpec) {
 	}
 }
 
+// contractTakenFailure returns the Ready failure of a contract that somebody
+// else holds, or nil when the contract is the server's.
+func contractTakenFailure(resolved resolvedSpec) *conditions.PreCheckFailure {
+	if resolved.contractTaken == "" {
+		return nil
+	}
+
+	return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+}
+
+// stageReadyFailure stages failure on Ready, over whatever the components
+// report, and does nothing when failure is nil.
+func stageReadyFailure(server *components.Server, failure *conditions.PreCheckFailure) {
+	if failure != nil {
+		conditions.Stage(server, conditions.Failed(server, failure))
+	}
+}
+
 // stageFailure puts a reason and a remedy on the condition of one component,
 // over whatever ocf reported there. ocf answers a blocked apply with Blocked
 // and the object it stopped at, which carries no remedy and reads the same as

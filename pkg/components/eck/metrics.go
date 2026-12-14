@@ -157,7 +157,11 @@ func exporterDeployment(server *v1.SearchServer, values Resolved, password crede
 					// The exporter takes the password into its environment at
 					// the start of its pod.
 					Annotations: map[string]string{
-						ConfigHashAnnotation: secretref.DataDigest(userSecret(server, password), UsernameKey, PasswordKey),
+						ConfigHashAnnotation: secretref.DataDigest(
+							userSecret(server, password),
+							UsernameKey,
+							PasswordKey,
+						),
 					},
 				},
 				Spec: corev1.PodSpec{
