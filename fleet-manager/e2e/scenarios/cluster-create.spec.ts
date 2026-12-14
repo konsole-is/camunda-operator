@@ -6,7 +6,7 @@ import { checkPage } from "./themes";
 
 test.use({ scenarioName: "cluster-create" });
 
-test("creates a cluster with a new namespace and a new Elasticsearch", async ({
+test("creates a cluster with a new namespace and a new search server", async ({
   page,
   scenario,
 }) => {
@@ -26,12 +26,17 @@ test("creates a cluster with a new namespace and a new Elasticsearch", async ({
   });
   await next.click();
 
-  // Storage and access: the default option of Secondary storage stays.
+  // Storage and access: the default option of Secondary storage stays, with
+  // a class and a size offer of that class.
+  const storage = page.getByRole("group", { name: /Secondary storage/ });
   await expect(
-    page
-      .getByRole("group", { name: /Secondary storage/ })
-      .getByRole("radio", { name: /New Elasticsearch cluster/ }),
+    storage.getByRole("radio", { name: /New search server/ }),
   ).toBeChecked();
+  await storage.getByRole("radio", { name: /search-small/ }).check();
+  await storage
+    .getByRole("group", { name: "Size offers of the class" })
+    .getByRole("radio", { name: /^small/ })
+    .check();
   const storageStep = page.getByRole("heading", {
     level: 2,
     name: "Storage and access",
@@ -98,11 +103,61 @@ test("creates a cluster with a new namespace and a new Elasticsearch", async ({
   expect(claim.spec).toEqual({
     presetRef: "small",
     releaseRef: "camunda-8-9-0",
-    plugins: [{ section: "secondary-storage", registration: "elasticsearch" }],
+    plugins: [
+      {
+        section: "secondary-storage",
+        registration: "search-server",
+        parameters: {
+          class: "search-small",
+          overrides: {
+            size: { resources: { requests: { cpu: "500m", memory: "1Gi" } } },
+          },
+        },
+      },
+    ],
   });
   expect(claim.metadata.managedFields?.map((f) => f.manager)).toContain(
     "fleet-manager",
   );
+});
+
+test("refuses a claim name over 29 characters for a search server", async ({
+  page,
+  scenario,
+}) => {
+  const name = "orders-with-a-long-claim-name1";
+  expect(name).toHaveLength(30);
+  const next = page.getByRole("button", { name: "Next" });
+  await page.goto("/fleet/clusters/new");
+
+  await page.getByRole("radio", { name: /Apps/ }).check();
+  await page.getByRole("textbox", { name: "Name" }).first().fill(name);
+  await page.getByRole("radio", { name: "Create a namespace" }).check();
+  await page.getByRole("textbox", { name: "Name" }).nth(1).fill("team-long");
+  await page.getByRole("textbox", { name: "team" }).fill("orders");
+  await page.getByRole("radio", { name: /^small/ }).check();
+  await next.click();
+
+  const storage = page.getByRole("group", { name: /Secondary storage/ });
+  await expect(
+    storage.getByRole("radio", { name: /New search server/ }),
+  ).toBeChecked();
+  await storage.getByRole("radio", { name: /search-small/ }).check();
+  await expect(
+    page
+      .getByText(
+        `The claim name "${name}" has 30 characters, and search-server allows at most 29, because the SearchServer "${name}-search" has a limit of 36 characters.`,
+      )
+      .first(),
+  ).toBeVisible();
+  await expect(next).toBeDisabled();
+
+  const claims = await kubeRequest<{ items: CamundaClusterClaim[] }>(
+    scenario.admin,
+    "GET",
+    "/apis/fleet.camunda.io/v1alpha1/camundaclusterclaims",
+  );
+  expect(claims.items.map((claim) => claim.metadata?.name)).not.toContain(name);
 });
 
 test("creates a cluster on PostgreSQL with a class and size values", async ({

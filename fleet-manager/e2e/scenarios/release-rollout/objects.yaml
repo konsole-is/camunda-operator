@@ -2287,13 +2287,17 @@ metadata:
           f:version: {}
         f:databaseServer:
           f:version: {}
-        f:elasticsearch:
-          f:version: {}
         f:extraEnv:
           k:{"name":"CAMUNDA_FEATURE_FLAG"}:
             .: {}
             f:name: {}
             f:value: {}
+        f:searchServer:
+          f:versions:
+            k:{"engine":"elasticsearch"}:
+              .: {}
+              f:engine: {}
+              f:version: {}
         f:version: {}
     manager: kubectl
     operation: Apply
@@ -2305,11 +2309,13 @@ spec:
     version: 8.9.7
   databaseServer:
     version: "17"
-  elasticsearch:
-    version: 9.2.4
   extraEnv:
   - name: CAMUNDA_FEATURE_FLAG
     value: "true"
+  searchServer:
+    versions:
+    - engine: elasticsearch
+      version: 9.2.4
   version: 8.9.0
 ---
 apiVersion: core.camunda.io/v1
@@ -2333,8 +2339,12 @@ metadata:
           f:version: {}
         f:databaseServer:
           f:version: {}
-        f:elasticsearch:
-          f:version: {}
+        f:searchServer:
+          f:versions:
+            k:{"engine":"elasticsearch"}:
+              .: {}
+              f:engine: {}
+              f:version: {}
         f:version: {}
     manager: kubectl
     operation: Apply
@@ -2346,8 +2356,10 @@ spec:
     version: 8.9.7
   databaseServer:
     version: "17"
-  elasticsearch:
-    version: 9.2.4
+  searchServer:
+    versions:
+    - engine: elasticsearch
+      version: 9.2.4
   version: 8.9.1
 ---
 apiVersion: core.camunda.io/v1

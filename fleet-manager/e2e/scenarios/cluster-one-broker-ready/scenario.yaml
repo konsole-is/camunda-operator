@@ -100,8 +100,10 @@ seed:
       version: "8.9.0"
       connectors:
         version: "8.9.7"
-      elasticsearch:
-        version: "9.2.4"
+      searchServer:
+        versions:
+          - engine: elasticsearch
+            version: "9.2.4"
       databaseServer:
         version: "17"
       extraEnv:
@@ -125,7 +127,7 @@ seed:
       namespace: team-a
     spec:
       engine: elasticsearch
-      endpoint: "https://elasticsearchcluster-sample-es-http:9200"
+      endpoint: "https://searchserver-sample-es-http:9200"
       credentialsSecretRef:
         name: camundacluster-sample-storage-credentials
         usernameKey: username
