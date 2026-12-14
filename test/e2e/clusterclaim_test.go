@@ -34,7 +34,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -46,22 +45,22 @@ const (
 	clusterClaimNamespace = "cluster-claim-e2e"
 	clusterClaimName      = "orders"
 	// The cluster-scoped objects of the flow. The Environment gives the
-	// release, the platform config, and the Elasticsearch preset, so the
+	// release, the platform config, and the search server class, so the
 	// claim names only the cluster preset and the bucket contract.
 	clusterClaimEnvironment = "cluster-claim-e2e"
 	clusterClaimPreset      = "cluster-claim-e2e"
-	clusterClaimESPreset    = "cluster-claim-e2e-es"
+	clusterClaimClass       = "cluster-claim-e2e-es"
 	clusterClaimRelease     = "cluster-claim-e2e"
 	clusterClaimPlatform    = "cluster-claim-e2e"
 
 	clusterClaimResource = "camundaclusterclaims.fleet.camunda.io"
 
-	// clusterClaimReadyTimeout covers the Elasticsearch node, whose output
+	// clusterClaimReadyTimeout covers the search server node, whose output
 	// the cluster waits for, and then the start of the cluster.
 	clusterClaimReadyTimeout = esReadyTimeout + ccReadyTimeout
 	// clusterClaimDeleteTimeout covers the deletion in its stages: the
-	// cluster first, then the requests, whose adapter deletes the
-	// Elasticsearch cluster.
+	// cluster first, then the requests, whose adapter deletes the search
+	// server.
 	clusterClaimDeleteTimeout = 10 * time.Minute
 )
 
@@ -76,7 +75,7 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 			},
 		})).To(Succeed())
 
-		By("creating the presets, the release, and the platform config")
+		By("creating the preset, the search server class, the release, and the platform config")
 		Expect(apply(&v1.CamundaClusterPreset{
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaClusterPreset"},
 			ObjectMeta: metav1.ObjectMeta{Name: clusterClaimPreset},
@@ -88,27 +87,20 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 				Gateway: &v1.GatewaySpec{WorkloadSpec: v1.WorkloadSpec{Resources: requests("500m", "512Mi")}},
 			}},
 		})).To(Succeed())
-		Expect(apply(&providersv1.ElasticsearchClusterPreset{
-			TypeMeta: metav1.TypeMeta{
-				APIVersion: providersv1.GroupVersion.String(),
-				Kind:       "ElasticsearchClusterPreset",
-			},
-			ObjectMeta: metav1.ObjectMeta{Name: clusterClaimESPreset},
-			Spec: providersv1.ElasticsearchClusterPresetSpec{
-				Cluster: providersv1.ElasticsearchClusterSpec{
-					Replicas:    new(int32(1)),
-					StorageSize: new(resource.MustParse(esStorageSize)),
-					Resources:   capped("500m", "1Gi", "1Gi"),
-					ExtraEnv:    esHeapEnv(),
-				},
-			},
-		})).To(Succeed())
+		settings, class := eckClass(clusterClaimClass)
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
 		Expect(apply(&v1.CamundaRelease{
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaRelease"},
 			ObjectMeta: metav1.ObjectMeta{Name: clusterClaimRelease},
 			Spec: v1.CamundaReleaseSpec{
-				Version:       os.Getenv(envCamundaVersion),
-				Elasticsearch: &v1.ReleaseElasticsearchSpec{Version: os.Getenv(envElasticsearchVersion)},
+				Version: os.Getenv(envCamundaVersion),
+				SearchServer: &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{
+						Engine:  v1.SearchEngineElasticsearch,
+						Version: os.Getenv(envElasticsearchVersion),
+					}},
+				},
 			},
 		})).To(Succeed())
 		Expect(apply(basicPlatform(clusterClaimPlatform))).To(Succeed())
@@ -131,7 +123,8 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		)
 		_, _ = utils.Kubectl("delete", environmentResource, clusterClaimEnvironment, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPresetResource, clusterClaimPreset, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", esPresetResource, clusterClaimESPreset, "--ignore-not-found")
+		_, _ = utils.Kubectl("delete", searchServerClassResource, clusterClaimClass, "--ignore-not-found")
+		_, _ = utils.Kubectl("delete", eckSettingsResource, clusterClaimClass, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccReleaseResource, clusterClaimRelease, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPlatformResource, clusterClaimPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", clusterClaimNamespace, "--ignore-not-found", "--wait=false")
@@ -141,14 +134,14 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		dumpDiagnostics(clusterClaimNamespace)
 	})
 
-	It("runs a CamundaCluster on the built-in Elasticsearch and object storage options", func() {
+	It("runs a CamundaCluster on the built-in search-server and object storage options", func() {
 		By("creating the claim")
 		Expect(apply(clusterClaimObject())).To(Succeed())
 
-		By("waiting for the claim, its CamundaCluster, and its Elasticsearch cluster to report Healthy")
-		elasticsearch := clusterClaimName + pluginstartup.BackingSuffixElasticsearch
+		By("waiting for the claim, its CamundaCluster, and its search server to report Healthy")
+		search := clusterClaimName + pluginstartup.BackingSuffixSearchServer
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, elasticsearch, clusterClaimNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, search, clusterClaimNamespace, v1.ReasonHealthy)
 			expectReady(g, ccResource, clusterClaimName, clusterClaimNamespace, v1.ReasonHealthy)
 			expectReady(g, clusterClaimResource, clusterClaimName, clusterClaimNamespace, v1.ReasonHealthy)
 		}, clusterClaimReadyTimeout, 10*time.Second).Should(Succeed())
@@ -176,7 +169,7 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		Expect(cluster.Spec.PlatformConfigRef).To(Equal(clusterClaimPlatform))
 	})
 
-	It("deletes the cluster, the Elasticsearch cluster, and the requests with the claim", func() {
+	It("deletes the cluster, the search server, and the requests with the claim", func() {
 		var names []string
 		Eventually(func(g Gomega) {
 			requests := claimRequests(g, clusterClaimResource, clusterClaimName, clusterClaimNamespace)
@@ -193,7 +186,7 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		By("waiting until the claim and everything it created are gone")
 		Eventually(func(g Gomega) {
 			expectGone(g, ccResource, clusterClaimName, clusterClaimNamespace)
-			expectGone(g, esResource, clusterClaimName+pluginstartup.BackingSuffixElasticsearch, clusterClaimNamespace)
+			expectGone(g, searchServerResource, clusterClaimName+pluginstartup.BackingSuffixSearchServer, clusterClaimNamespace)
 			for _, name := range names {
 				expectGone(g, pluginRequestResource, name, clusterClaimNamespace)
 			}
@@ -208,7 +201,7 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 })
 
 // clusterClaimEnvironmentObject returns the Environment of the claim
-// namespace. The claim must select Elasticsearch for secondary storage, and
+// namespace. The claim must select search-server for secondary storage, and
 // can select the existing bucket contract for its backups and name it.
 func clusterClaimEnvironmentObject() *fleetv1alpha1.Environment {
 	return &fleetv1alpha1.Environment{
@@ -220,9 +213,9 @@ func clusterClaimEnvironmentObject() *fleetv1alpha1.Environment {
 		Spec: fleetv1alpha1.EnvironmentSpec{
 			PlatformConfigRef: clusterClaimPlatform,
 			Presets: fleetv1alpha1.EnvironmentPresets{
-				CamundaCluster:       []string{clusterClaimPreset},
-				ElasticsearchCluster: []string{clusterClaimESPreset},
+				CamundaCluster: []string{clusterClaimPreset},
 			},
+			SearchServerClasses: []string{clusterClaimClass},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{clusterClaimRelease},
 				Default: clusterClaimRelease,
@@ -230,16 +223,21 @@ func clusterClaimEnvironmentObject() *fleetv1alpha1.Environment {
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionSecondaryStorage: {
 					Required: true,
-					Default:  pluginstartup.RegistrationElasticsearch,
-					Allowed:  []string{pluginstartup.RegistrationElasticsearch},
+					Default:  pluginstartup.RegistrationSearchServer,
+					Allowed:  []string{pluginstartup.RegistrationSearchServer},
 				},
 				pluginstartup.SectionBackupStorage: {
 					Allowed: []string{pluginstartup.RegistrationExistingObjectStorage},
 				},
 			},
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
-				pluginstartup.RegistrationElasticsearch: {
-					"preset": {Value: &apiextensionsv1.JSON{Raw: []byte(`"` + clusterClaimESPreset + `"`)}},
+				pluginstartup.RegistrationSearchServer: {
+					"class": {Value: &apiextensionsv1.JSON{Raw: []byte(`"` + clusterClaimClass + `"`)}},
+					"size": {Value: &apiextensionsv1.JSON{Raw: []byte(
+						`{"resources":{"requests":{"cpu":"500m","memory":"1Gi"},"limits":{"memory":"1Gi"}}}`,
+					)}},
+					"instances":   {Value: &apiextensionsv1.JSON{Raw: []byte(`1`)}},
+					"storageSize": {Value: &apiextensionsv1.JSON{Raw: []byte(`"` + esStorageSize + `"`)}},
 				},
 				pluginstartup.RegistrationExistingObjectStorage: {
 					"name": {ClaimEditable: true},
@@ -261,7 +259,7 @@ func clusterClaimObject() *fleetv1alpha1.CamundaClusterClaim {
 		Spec: fleetv1alpha1.CamundaClusterClaimSpec{
 			PresetRef: clusterClaimPreset,
 			Plugins: []fleetv1alpha1.PluginSelection{
-				{Section: pluginstartup.SectionSecondaryStorage, Registration: pluginstartup.RegistrationElasticsearch},
+				{Section: pluginstartup.SectionSecondaryStorage, Registration: pluginstartup.RegistrationSearchServer},
 				{
 					Section:      pluginstartup.SectionBackupStorage,
 					Registration: pluginstartup.RegistrationExistingObjectStorage,

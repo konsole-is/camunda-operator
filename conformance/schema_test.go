@@ -26,22 +26,56 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// builtinShapedSchema is a copy of the Elasticsearch parameter schema of the
-// built-in registrations of the operator, which this module cannot import.
+// builtinShapedSchema is a copy of the parameter schema of the built-in
+// registration search-server of the operator, which this module cannot import.
 const builtinShapedSchema = `{
   "type": "object",
-  "required": ["preset"],
+  "required": ["class", "releaseRef"],
   "properties": {
-    "preset": {"type": "string", "minLength": 1, "description": "The name of the ElasticsearchClusterPreset."},
+    "class": {"type": "string", "minLength": 1, "title": "Class", "description": "The name of the SearchServerClass of the server. The class cannot change once the server exists."},
+    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the version of the search engine. The claim controller sets it to the release of the claim."},
+    "engine": {"type": "string", "enum": ["elasticsearch"], "default": "elasticsearch", "title": "Engine", "description": "The search engine of the server. It cannot change once the server exists."},
+    "size": {
+      "type": "object",
+      "title": "Size",
+      "description": "The size of each node, as spec.size of a SearchServer. A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
+      "properties": {
+        "resources": {
+          "type": "object",
+          "description": "The CPU and memory of each instance.",
+          "properties": {
+            "requests": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}},
+            "limits": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}
+          }
+        },
+        "instanceClass": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 63, "description": "The instance type of a managed database, for example db.t4g.medium."}
+      }
+    },
+    "instances": {"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of search engine nodes."},
+    "storageSize": {"type": "string", "title": "Storage size", "description": "The volume size of each node, for example 50Gi. A class that runs pods needs it. The size only grows, and it is not removed once the server has one."},
     "overrides": {
       "type": "object",
-      "description": "The values that replace the values of the preset.",
+      "title": "Overrides",
+      "description": "The values of the claim that replace the values of the registration.",
       "properties": {
-        "replicas": {"type": "integer", "format": "int32", "minimum": 1, "description": "The number of nodes."},
-        "resources": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "CPU and memory."},
-        "storageSize": {"type": "string", "description": "The volume size of each node."},
-        "scheduling": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "Where."},
-        "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The pod labels."}
+        "size": {
+          "type": "object",
+          "title": "Size",
+          "description": "The size of each node, as spec.size of a SearchServer. A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
+          "properties": {
+            "resources": {
+              "type": "object",
+              "description": "The CPU and memory of each instance.",
+              "properties": {
+                "requests": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}},
+                "limits": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}
+              }
+            },
+            "instanceClass": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 63, "description": "The instance type of a managed database, for example db.t4g.medium."}
+          }
+        },
+        "instances": {"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of search engine nodes."},
+        "storageSize": {"type": "string", "title": "Storage size", "description": "The volume size of each node, for example 50Gi. A class that runs pods needs it. The size only grows, and it is not removed once the server has one."}
       }
     }
   }
