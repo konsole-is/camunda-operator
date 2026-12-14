@@ -40,13 +40,13 @@ import (
 
 const (
 	// scHolder takes the backend first, scWaiting waits for it. Both run in
-	// the namespace of the SearchServer flow, against the
-	// Elasticsearch that flow provisions.
+	// the namespace of the SearchServer flow, against the search server that
+	// flow provisions.
 	scHolder  = "storage-claim-a"
 	scWaiting = "storage-claim-b"
 	// scContract is a second SearchConfig on the endpoint that the
-	// SearchServer publishes. Two contracts on one address are what
-	// the claim has to see through.
+	// SearchServer publishes. Two contracts on one address are what the claim
+	// has to see through.
 	scContract = "camunda-es-storage-shared"
 	// scPlatform is the platform config of both clusters.
 	scPlatform = "storage-claim-e2e"
@@ -62,10 +62,10 @@ const (
 )
 
 // itHandsTheStorageBackendOver runs the journey of the storage claim inside
-// the SearchServer flow: two CamundaClusters on two contracts that
-// name one Elasticsearch. The first one writes it, the second one waits, and
-// the backend moves to the second one when the first is deleted. It reuses
-// the Elasticsearch of that flow, so it needs no backend of its own.
+// the SearchServer flow: two CamundaClusters on two contracts that name one
+// search server. The first one writes it, the second one waits, and the
+// backend moves to the second one when the first is deleted. It reuses the
+// search server of that flow, so it needs no backend of its own.
 func itHandsTheStorageBackendOver() {
 	It("holds the Elasticsearch backend for one cluster and hands it to the next", func() {
 		By("reading the published contract and the backend it addresses")
@@ -93,8 +93,8 @@ func itHandsTheStorageBackendOver() {
 		brokerOfWaiting := components.WorkloadName(waiting, components.ComponentZeebe)
 		gatewayOfWaiting := components.WorkloadName(waiting, components.ComponentGateway)
 
-		// The spec that follows deletes the Elasticsearch these clusters
-		// write, so neither of them may outlive this one. A cluster is gone
+		// The spec that follows suspends the search server these clusters
+		// write, so this cleanup removes both of them first. A cluster is gone
 		// before its pods are: the garbage collector removes the workloads
 		// after the finalizer cleared, so the cleanup waits for the pods too.
 		DeferCleanup(func() {
