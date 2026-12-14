@@ -126,6 +126,9 @@ nav:
       - Storage backends:
           - ElasticsearchCluster: crds/elasticsearchcluster.md
           - ElasticsearchClusterPreset: crds/elasticsearchclusterpreset.md
+          - SearchServer: crds/searchserver.md
+          - SearchServerClass: crds/searchserverclass.md
+          - ECKSettings: crds/ecksettings.md
           - DatabaseServer: crds/databaseserver.md
           - DatabaseServerClass: crds/databaseserverclass.md
           - CloudNativePGSettings: crds/cloudnativepgsettings.md
