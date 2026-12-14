@@ -31,12 +31,12 @@ import (
 	"time"
 
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -44,6 +44,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -60,6 +61,10 @@ const controllerName = "eckserver"
 // Secrets that ECK publishes once the server runs, and an Elasticsearch that
 // starts to answer.
 const defaultRetryInterval = 30 * time.Second
+
+// serviceMonitorKind is the kind of the ServiceMonitor that the metrics
+// component applies when the cluster serves it.
+var serviceMonitorKind = monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.ServiceMonitorsKind)
 
 // resolvedSpec is everything the pre-checks resolved for one reconcile.
 type resolvedSpec struct {
@@ -314,9 +319,12 @@ func (r *Reconciler) buildComponents(
 		return serverComponents{}, fmt.Errorf("building storage-contract component: %w", err)
 	}
 
-	metricsComp, err := eck.MetricsComponent(
-		server, values, r.served("monitoring.coreos.com", "ServiceMonitor", "v1"), r.GracePeriods.Workload,
-	)
+	serviceMonitorServed, err := apikind.Served(r.restMapper, serviceMonitorKind)
+	if err != nil {
+		return serverComponents{}, err
+	}
+
+	metricsComp, err := eck.MetricsComponent(server, values, serviceMonitorServed, r.GracePeriods.Workload)
 	if err != nil {
 		return serverComponents{}, fmt.Errorf("building metrics component: %w", err)
 	}
@@ -349,6 +357,7 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 // start on a cluster that runs no ECK. Without it the controller still runs
 // and reports ECKNotInstalled. The decision is made once: install ECK, then
 // restart the operator.
+// A discovery failure that does not say the kind is absent fails the setup.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.EventRecorder == nil {
 		r.EventRecorder = mgr.GetEventRecorder(controllerName)
@@ -360,7 +369,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		r.RetryInterval = defaultRetryInterval
 	}
 	r.restMapper = mgr.GetRESTMapper()
-	r.eckInstalled = r.served(esv1.GroupVersion.Group, esv1.Kind, esv1.GroupVersion.Version)
+	eckInstalled, err := apikind.Served(r.restMapper, esv1.GroupVersion.WithKind(esv1.Kind))
+	if err != nil {
+		return err
+	}
+	r.eckInstalled = eckInstalled
 
 	if r.componentClient == nil {
 		// Uncached: see the componentClient field doc. The ECK apply wrapper
@@ -379,17 +392,4 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return r.watches(mgr)
-}
-
-// served reports whether the cluster serves the given kind at the given
-// version. The version is named on purpose: a cluster that serves only another
-// version passes an any-version check and then fails at apply.
-func (r *Reconciler) served(group, kind, version string) bool {
-	if r.restMapper == nil {
-		return false
-	}
-
-	_, err := r.restMapper.RESTMapping(schema.GroupKind{Group: group, Kind: kind}, version)
-
-	return err == nil
 }

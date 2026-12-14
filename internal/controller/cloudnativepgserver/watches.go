@@ -31,6 +31,7 @@ import (
 
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
@@ -89,7 +90,11 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		)
 	}
 
-	if r.podMonitorSupported() {
+	podMonitorServed, err := apikind.Served(r.restMapper, podMonitorKind)
+	if err != nil {
+		return err
+	}
+	if podMonitorServed {
 		controller = controller.Owns(&monitoringv1.PodMonitor{})
 	}
 

@@ -31,13 +31,13 @@ import (
 	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -45,6 +45,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
@@ -54,6 +55,10 @@ import (
 // controllerName is the name the controller registers with controller-runtime.
 // It labels its events and every metrics series it records.
 const controllerName = "cloudnativepgserver"
+
+// podMonitorKind is the kind of the PodMonitor that the monitoring component
+// applies when the cluster serves it.
+var podMonitorKind = monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.PodMonitorsKind)
 
 // defaultRetryInterval is how long the controller waits before it looks again
 // at the superuser Secret. CloudNativePG owns that Secret, so no watch of this
@@ -538,8 +543,13 @@ func (r *Reconciler) buildComponents(
 		return built, fmt.Errorf("building contract component: %w", err)
 	}
 
+	podMonitorServed, err := apikind.Served(r.restMapper, podMonitorKind)
+	if err != nil {
+		return built, err
+	}
+
 	built.monitoring, err = components.MonitoringComponent(
-		server, values, r.podMonitorSupported(), resolved.clusterTaken,
+		server, values, podMonitorServed, resolved.clusterTaken,
 	)
 	if err != nil {
 		return built, fmt.Errorf("building monitoring component: %w", err)
@@ -551,13 +561,6 @@ func (r *Reconciler) buildComponents(
 	}
 
 	return built, nil
-}
-
-// podMonitorSupported reports whether the cluster serves the PodMonitor kind.
-// On a cluster without the prometheus-operator CRDs the monitoring component
-// then omits the resource instead of failing every reconcile.
-func (r *Reconciler) podMonitorSupported() bool {
-	return r.served("monitoring.coreos.com", "PodMonitor", "v1")
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
@@ -654,6 +657,7 @@ func (r *Reconciler) retryInterval() time.Duration {
 // controller still runs and reports CNPGNotInstalled or
 // BarmanPluginNotInstalled. The decision is made once: install the missing
 // operator, then restart this one.
+// A discovery failure that does not say the kind is absent fails the setup.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.EventRecorder == nil {
 		r.EventRecorder = mgr.GetEventRecorder(controllerName)
@@ -662,10 +666,17 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		r.Metrics = observability.Recorder(controllerName)
 	}
 	r.restMapper = mgr.GetRESTMapper()
-	r.cnpgInstalled = r.served(cnpgv1.SchemeGroupVersion.Group, "Cluster", cnpgv1.SchemeGroupVersion.Version)
-	r.barmanInstalled = r.served(
-		barmanobjectstore.GroupVersion.Group, "ObjectStore", barmanobjectstore.GroupVersion.Version,
-	)
+	cnpgInstalled, err := apikind.Served(r.restMapper, cnpgv1.SchemeGroupVersion.WithKind("Cluster"))
+	if err != nil {
+		return err
+	}
+	r.cnpgInstalled = cnpgInstalled
+
+	barmanInstalled, err := apikind.Served(r.restMapper, barmanobjectstore.GroupVersion.WithKind("ObjectStore"))
+	if err != nil {
+		return err
+	}
+	r.barmanInstalled = barmanInstalled
 
 	if r.componentClient == nil {
 		// Uncached: see the componentClient field doc.
@@ -680,19 +691,6 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	}
 
 	return r.watches(mgr)
-}
-
-// served reports whether the cluster serves the given kind at the given
-// version. The version is named on purpose: a cluster that serves only another
-// version would pass an any-version check and then fail at apply.
-func (r *Reconciler) served(group, kind, version string) bool {
-	if r.restMapper == nil {
-		return false
-	}
-
-	_, err := r.restMapper.RESTMapping(schema.GroupKind{Group: group, Kind: kind}, version)
-
-	return err == nil
 }
 
 // recordStatus writes the status that server changed since before at once,
