@@ -244,7 +244,8 @@ const ELASTICSEARCH_PARAMETERS = {
 };
 
 // The parameter schema of the built-in search-server registration, as the
-// scenario cluster-create holds it, without the fields of size and overrides.
+// scenario cluster-create holds it, without instances, size, storageSize,
+// and the fields of overrides.
 const SEARCH_SERVER_PARAMETERS = {
   type: "object",
   required: ["class", "releaseRef"],

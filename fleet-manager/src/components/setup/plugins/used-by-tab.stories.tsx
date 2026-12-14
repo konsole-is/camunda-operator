@@ -38,17 +38,7 @@ const searchRows = usedByRows(
             { label: "Disk", value: "50Gi per node", severity: "Info" },
           ],
           resources: [
-            {
-              kind: "SearchServer",
-              name: "orders-search",
-              role: "Search and secondary storage",
-              onOrphan: "Kept",
-            },
-            {
-              kind: "SearchConfig",
-              name: "orders-search",
-              onOrphan: "Kept",
-            },
+            { kind: "SearchServer", name: "orders-search", onOrphan: "Kept" },
           ],
         },
       ),
