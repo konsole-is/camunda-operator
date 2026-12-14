@@ -53,7 +53,8 @@ function clusterRoleRules(): Rule[] {
   return (parse(text) as { rules: Rule[] }).rules;
 }
 
-// The app reads no object of these kinds, so KindMap has no entry for them.
+// These CRDs exist, and the app reads no object of them, so KindMap has no
+// entry for them.
 const UNREAD_KINDS = ["ElasticsearchCluster", "ElasticsearchClusterPreset"];
 
 describe("KindMap", () => {

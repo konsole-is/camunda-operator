@@ -55,7 +55,7 @@ rules:
       - databaserestores
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [ecksettings]
+    resources: [elasticsearchclusters, elasticsearchclusterpresets, ecksettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]
