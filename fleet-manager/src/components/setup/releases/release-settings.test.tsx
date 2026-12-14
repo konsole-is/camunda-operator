@@ -230,7 +230,7 @@ describe("ReleaseSettings", () => {
     );
   });
 
-  it("shows the notice that a change reaches every user", () => {
+  it("shows the notice that a change reaches the users that read the changed field", () => {
     setup();
     expect(screen.getByRole("note").textContent).toBe(RELEASE_CHANGE_NOTICE);
   });

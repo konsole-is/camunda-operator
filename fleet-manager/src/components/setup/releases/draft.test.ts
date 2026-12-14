@@ -609,9 +609,9 @@ describe("saveReview", () => {
 });
 
 describe("RELEASE_CHANGE_NOTICE", () => {
-  it("says that a change reaches every user and that their pods roll", () => {
+  it("says that a change rolls only the resources that read the changed field", () => {
     expect(RELEASE_CHANGE_NOTICE).toBe(
-      "A change reaches every resource that uses this release. Their pods roll. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.",
+      "A change rolls the pods of each resource that reads a changed field. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.",
     );
   });
 });

@@ -19,7 +19,7 @@ const API_VERSION = apiVersionOf(KindMap[KIND]);
 
 /** RELEASE_CHANGE_NOTICE is the notice above the save of a release that exists. */
 export const RELEASE_CHANGE_NOTICE =
-  "A change reaches every resource that uses this release. Their pods roll. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
+  "A change rolls the pods of each resource that reads a changed field. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.";
 
 /** ReleaseDraft is the form of one release: its name and the spec as the admin edits it. */
 export type ReleaseDraft = { name: string; spec: CamundaReleaseSpec };

@@ -36,7 +36,7 @@ test("the release page shows the settings, the default images, and the Environme
   await expect(page.getByText("camunda/camunda:8.9.0")).toBeVisible();
   await expect(page.getByText("camunda/connectors-bundle:8.9.7")).toBeVisible();
   await expect(page.getByRole("note")).toContainText(
-    "A change reaches every resource that uses this release.",
+    "A change rolls the pods of each resource that reads a changed field.",
   );
   const card = page.getByRole("region", { name: "Environments" });
   const production = card.getByRole("link", { name: "Production" });
