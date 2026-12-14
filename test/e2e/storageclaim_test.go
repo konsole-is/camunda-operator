@@ -40,12 +40,12 @@ import (
 
 const (
 	// scHolder takes the backend first, scWaiting waits for it. Both run in
-	// the namespace of the ElasticsearchCluster flow, against the
+	// the namespace of the SearchServer flow, against the
 	// Elasticsearch that flow provisions.
 	scHolder  = "storage-claim-a"
 	scWaiting = "storage-claim-b"
 	// scContract is a second SearchConfig on the endpoint that the
-	// ElasticsearchCluster publishes. Two contracts on one address are what
+	// SearchServer publishes. Two contracts on one address are what
 	// the claim has to see through.
 	scContract = "camunda-es-storage-shared"
 	// scPlatform is the platform config of both clusters.
@@ -62,7 +62,7 @@ const (
 )
 
 // itHandsTheStorageBackendOver runs the journey of the storage claim inside
-// the ElasticsearchCluster flow: two CamundaClusters on two contracts that
+// the SearchServer flow: two CamundaClusters on two contracts that
 // name one Elasticsearch. The first one writes it, the second one waits, and
 // the backend moves to the second one when the first is deleted. It reuses
 // the Elasticsearch of that flow, so it needs no backend of its own.
@@ -204,15 +204,15 @@ func itHandsTheStorageBackendOver() {
 		}, scHoldInterval, scHoldSample).Should(Succeed())
 
 		// One node stays Ready only when the indices of both clusters carry no replica.
-		By("keeping the ElasticsearchCluster Ready after both clusters wrote to it")
+		By("keeping the SearchServer Ready after both clusters wrote to it")
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, esNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, esNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 	})
 }
 
 // expectReadyFailure asserts that the CamundaCluster name of the
-// ElasticsearchCluster flow reports Ready False with reason, and that its
+// SearchServer flow reports Ready False with reason, and that its
 // message holds every part. It is written for Eventually and for Consistently.
 func expectReadyFailure(g Gomega, name, reason string, parts ...string) {
 	expectConditionFalse(g, ccResource, name, esNamespace, v1.ConditionReady, reason)
@@ -226,7 +226,7 @@ func expectReadyFailure(g Gomega, name, reason string, parts ...string) {
 }
 
 // expectBrokerReplicas asserts that the broker StatefulSet name of the
-// ElasticsearchCluster flow asks for replicas and serves them. It reads the
+// SearchServer flow asks for replicas and serves them. It reads the
 // ready count, because the pod count also counts a pod that is pending or
 // terminating. It is the read of a cluster that keeps its workloads, as
 // expectScaledToZero is the read of one that stopped. It is written for
