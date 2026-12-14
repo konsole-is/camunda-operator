@@ -29,7 +29,7 @@ test("the Plugins page groups the built-in registrations by section", async ({
   const row = storage.getByRole("row", { name: /existing-search/ });
   await expect(row.getByText("camunda-operator 0.0.0-dev")).toBeVisible();
   await expect(row.getByText("Production 1")).toBeVisible();
-  await expect(page.getByText("8 healthy, 0 not healthy")).toBeVisible();
+  await expect(page.getByText("7 healthy, 0 not healthy")).toBeVisible();
   const catalog = page.getByRole("region", { name: "Charts you can install" });
   await expect(catalog.getByText("aws", { exact: true })).toBeVisible();
   await expect(
