@@ -7,8 +7,8 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
 import type { SearchServerClass } from "@/generated/crds/searchserverclass";
-import { classState } from "@/lib/databaseservers/classes";
 import { BUILTIN_CONTROLLER } from "@/lib/labels";
+import { classState } from "@/lib/serverclass/state";
 import { byCodeUnit, own } from "./json";
 import { parameterPolicies, resolve } from "./resolve";
 import type {

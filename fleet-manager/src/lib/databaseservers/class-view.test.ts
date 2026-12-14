@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
+import { NOT_ACCEPTED_TEXT } from "@/lib/serverclass/state";
 import { classDetail, classRow } from "./class-view";
-import { NOT_ACCEPTED_TEXT } from "./classes";
 
 function cls(
   overrides: {

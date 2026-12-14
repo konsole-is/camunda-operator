@@ -1,7 +1,7 @@
 "use client";
 
-import { classState } from "@/lib/databaseservers/classes";
 import type { ValidationError } from "@/lib/schema";
+import { classState } from "@/lib/serverclass/state";
 import type { EnvironmentDraft } from "./draft";
 import {
   EditorSection,

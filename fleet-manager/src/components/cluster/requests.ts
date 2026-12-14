@@ -17,7 +17,6 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import { controlledBy, requestPolicy } from "@/lib/claims/deletion";
 import { resourceFate, type ResourceRow } from "@/lib/claims/resources";
 import type { SectionComponent } from "@/lib/claims/sections";
-import { type ClassState, classState } from "@/lib/databaseservers/classes";
 import type { ParameterRow } from "@/lib/databaseservers/parameters";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
@@ -32,6 +31,7 @@ import {
   splitFrom,
 } from "@/lib/policy";
 import { REGISTRATION_LABEL } from "@/lib/labels";
+import { type ClassState, classState } from "@/lib/serverclass/state";
 
 /** SummaryRow is one summary item of a request. A missing severity is Info. */
 export type SummaryRow = {
