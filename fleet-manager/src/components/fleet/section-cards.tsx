@@ -415,7 +415,9 @@ function OptionParameters({
                     className="mt-0.5"
                   />
                   <span className="flex min-w-0 flex-col gap-1">
-                    <span className="font-medium text-text">{item.name}</span>
+                    <span className="break-words font-medium text-text">
+                      {item.name}
+                    </span>
                     {item.specs && item.specs.length > 0 && (
                       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 text-xs">
                         {item.specs.map((spec) => (

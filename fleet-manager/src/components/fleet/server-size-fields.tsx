@@ -309,7 +309,7 @@ function SizeCard({
   return (
     <label
       className={cn(
-        "flex gap-2 rounded-md border p-2 text-sm",
+        "flex min-w-0 gap-2 rounded-md border p-2 text-sm",
         checked ? "border-accent" : "border-border",
         disabledReason ? "cursor-not-allowed" : "cursor-pointer",
       )}
@@ -324,7 +324,7 @@ function SizeCard({
       <span className="flex min-w-0 flex-col gap-1">
         <span
           className={cn(
-            "font-medium",
+            "break-words font-medium",
             disabledReason ? "text-muted" : "text-text",
           )}
         >

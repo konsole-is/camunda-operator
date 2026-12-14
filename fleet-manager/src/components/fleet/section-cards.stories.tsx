@@ -520,17 +520,57 @@ const optionColumn: Decorator = (Story) => (
   </div>
 );
 
-async function expectClassFactsInsideCards(canvasElement: HTMLElement) {
-  const cards = within(canvasElement)
-    .getByRole("group", { name: "Class" })
-    .querySelectorAll("label");
-  await expect(cards.length).toBeGreaterThan(0);
-  for (const card of cards) {
-    const right = card.getBoundingClientRect().right;
-    for (const value of card.querySelectorAll("dd"))
-      await expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(
+const LONG_CLASS = "production.search.europe.platform.example.com";
+const LONG_OFFER = "productionmemoryoptimizedextralarge";
+
+function withLongNames(option: OptionView, picked: string): OptionView {
+  const { choices, serverSize } = option;
+  if (!choices || !serverSize) return option;
+  return {
+    ...option,
+    choices: {
+      ...choices,
+      items: [
+        ...choices.items,
+        { name: LONG_CLASS, specs: [{ label: "State", value: "Accepted" }] },
+      ],
+    },
+    serverSize: {
+      ...serverSize,
+      offers: {
+        ...serverSize.offers,
+        [picked]: [
+          ...(serverSize.offers[picked] ?? []),
+          {
+            name: LONG_OFFER,
+            size: { resources: { requests: { cpu: "8", memory: "64Gi" } } },
+          },
+        ],
+      },
+    },
+  };
+}
+
+async function expectCardsKeepTheirText(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const classes = canvas.getByRole("group", { name: "Class" });
+  const size = canvas.getByRole("group", { name: "Server size" });
+  const offers = within(size).getByRole("group", {
+    name: "Size offers of the class",
+  });
+  for (const [group, outer] of [
+    [classes, classes],
+    [offers, size],
+  ]) {
+    const cards = group.querySelectorAll(":scope > div > label");
+    await expect(cards.length).toBeGreaterThan(0);
+    const right = outer.getBoundingClientRect().right;
+    for (const card of cards) {
+      await expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(
         right,
       );
+      await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    }
   }
 }
 
@@ -543,7 +583,7 @@ export const SearchServerClassesInAColumn: Story = {
       label: "Secondary storage",
       selection: "One",
       required: true,
-      options: [searchServer],
+      options: [withLongNames(searchServer, "search-small")],
     },
     defaultValue: [
       {
@@ -553,7 +593,7 @@ export const SearchServerClassesInAColumn: Story = {
       },
     ],
   },
-  play: ({ canvasElement }) => expectClassFactsInsideCards(canvasElement),
+  play: ({ canvasElement }) => expectCardsKeepTheirText(canvasElement),
 };
 
 export const DatabaseServerClassesInAColumn: Story = {
@@ -565,7 +605,7 @@ export const DatabaseServerClassesInAColumn: Story = {
       label: "Secondary storage",
       selection: "One",
       required: true,
-      options: [databaseServer],
+      options: [withLongNames(databaseServer, "cloudnative-pg")],
     },
     defaultValue: [
       {
@@ -575,5 +615,5 @@ export const DatabaseServerClassesInAColumn: Story = {
       },
     ],
   },
-  play: ({ canvasElement }) => expectClassFactsInsideCards(canvasElement),
+  play: ({ canvasElement }) => expectCardsKeepTheirText(canvasElement),
 };
