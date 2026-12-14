@@ -34,7 +34,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
@@ -54,8 +53,11 @@ const (
 	optimizeName       = "camunda-optimize"
 	optimizePlatform   = "camunda-optimize-e2e"
 	optimizeAuthConfig = "camunda-optimize-e2e-auth"
-	// optimizeStorage is the SearchConfig of the flow.
-	optimizeStorage = "camunda-optimize-storage"
+	// optimizeStorage is the SearchConfig of the flow. optimizeSearchClass
+	// names the SearchServerClass of its server and the ECKSettings that the
+	// class reads.
+	optimizeStorage     = "camunda-optimize-storage"
+	optimizeSearchClass = "camunda-optimize-e2e-es"
 	// optimizeSecretName is the Secret of the namespace that holds the client
 	// secret of the realm, and optimizeClientKey the key inside it.
 	optimizeSecretName = "camunda-optimize-client"
@@ -78,28 +80,29 @@ const (
 	optimizeImportTimeout = 10 * time.Minute
 )
 
-// optimizeContract is the SearchConfig that the ElasticsearchCluster of
-// this flow publishes. BeforeAll reads it, and every call against
+// optimizeContract is the SearchConfig that the SearchServer of this flow
+// publishes. BeforeAll reads it, and every call against
 // Elasticsearch authenticates and trusts through it.
 var optimizeContract v1.SearchConfig
 
-// optimizeElasticsearch is the Elasticsearch of this flow. It is an
-// ElasticsearchCluster, so its endpoint is HTTPS with the private
-// certificate authority of ECK, and the storage contract it publishes names
-// that authority. This is the shape that the trust store of the brokers
-// exists for: the legacy Zeebe Elasticsearch exporter carries no TLS setting
-// of its own, so the records reach Elasticsearch only when the JVM of the
-// broker trusts that authority.
-func optimizeElasticsearch() *providersv1.ElasticsearchCluster {
-	return &providersv1.ElasticsearchCluster{
-		TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+// optimizeSearchServer is the search server of this flow. Its class runs it
+// with ECK, so its endpoint is HTTPS with the private certificate authority
+// of ECK, and the storage contract it publishes names that authority. This
+// is the shape that the trust store of the brokers exists for: the legacy
+// Zeebe Elasticsearch exporter carries no TLS setting of its own, so the
+// records reach Elasticsearch only when the JVM of the broker trusts that
+// authority.
+func optimizeSearchServer() *v1.SearchServer {
+	return &v1.SearchServer{
+		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 		ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: optimizeNamespace},
-		Spec: providersv1.ElasticsearchClusterSpec{
+		Spec: v1.SearchServerSpec{
+			Class:        optimizeSearchClass,
+			Engine:       v1.SearchEngineElasticsearch,
 			Version:      os.Getenv(envElasticsearchVersion),
-			Replicas:     new(int32(1)),
-			StorageSize:  new(resource.MustParse(esStorageSize)),
-			Resources:    capped("500m", "1Gi", "1536Mi"),
-			ExtraEnv:     esHeapEnv(),
+			Instances:    new(int32(1)),
+			Storage:      &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+			Size:         cappedSize("500m", "1Gi", "1536Mi"),
 			SearchConfig: optimizeStorage,
 		},
 	}
@@ -178,7 +181,8 @@ func newOptimize() *v1.CamundaOptimize {
 
 var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), func() {
 	var (
-		cluster = newCluster(
+		settings, class = eckClass(optimizeSearchClass)
+		cluster         = newCluster(
 			optimizeNamespace,
 			optimizePlatform,
 			&v1.ClusterStorage{Search: optimizeStorage},
@@ -202,10 +206,14 @@ var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), 
 		_, err = utils.Kubectl("apply", "-n", optimizeNamespace, "-f", "test/e2e/testdata/keycloak.yaml")
 		Expect(err).NotTo(HaveOccurred())
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(optimizeElasticsearch())).To(Succeed())
+		By("creating the class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(optimizeSearchServer())).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, optimizeNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, optimizeNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, optimizeStorage, optimizeNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -248,7 +256,8 @@ var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), 
 	})
 
 	AfterAll(func() {
-		By("removing the Optimize instance, the cluster, the cluster-scoped contracts, and the namespace")
+		By("removing the Optimize instance, the cluster, the server, the cluster-scoped contracts, the namespace, " +
+			"the class, and its settings")
 		_, _ = utils.Kubectl(
 			"delete", optimizeResource, optimizeName, "-n", optimizeNamespace, "--ignore-not-found", "--wait=false",
 		)
@@ -256,18 +265,25 @@ var _ = Describe("CamundaOptimize", Ordered, Label(utils.LabelCamundaOptimize), 
 			"delete", ccResource, ccName, "-n", optimizeNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", esResource, esName, "-n", optimizeNamespace, "--ignore-not-found", "--wait=false",
+			"delete", searchServerResource, esName, "-n", optimizeNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", authConfigResource, optimizeAuthConfig, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccPlatformResource, optimizePlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", optimizeNamespace, "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, optimizeSearchClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl(
+			"delete", eckSettingsResource, optimizeSearchClass, "--ignore-not-found", "--wait=false",
+		)
 	})
 
 	AfterEach(func() {
 		dumpDiagnostics(optimizeNamespace)
 	})
 
-	// The brokers reach the HTTPS endpoint of the ElasticsearchCluster only
+	// The brokers reach the HTTPS endpoint of the search server only
 	// because the operator builds a JVM trust store from the certificate
 	// authority that the contract names. The exporter of the broker carries
 	// no TLS setting of its own, so without that store the export below

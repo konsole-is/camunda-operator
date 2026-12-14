@@ -32,9 +32,11 @@ metadata:
 spec:
   # renovate: datasource=docker depName=camunda/camunda
   version: "8.9.18"
-  elasticsearch:
-    # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
-    version: "9.2.8"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
+        version: "9.2.8"
   databaseServer:
     version: "17"
 `
@@ -59,7 +61,7 @@ var testPins = []pin{
 	},
 	{
 		file:   "camunda-release.yaml",
-		path:   "spec.elasticsearch.version",
+		path:   "spec.searchServer.versions.version",
 		env:    "ELASTICSEARCH_VERSION",
 		marker: elasticsearchMarker,
 	},
@@ -94,7 +96,8 @@ func TestCheck(t *testing.T) {
 		{
 			name: "a tracked version that lost its marker",
 			manifest: "apiVersion: core.camunda.io/v1\nspec:\n  version: \"8.9.18\"\n" +
-				"  elasticsearch:\n    # renovate: " + elasticsearchMarker + "\n    version: \"9.2.8\"\n" +
+				"  searchServer:\n    versions:\n      - engine: elasticsearch\n" +
+				"        # renovate: " + elasticsearchMarker + "\n        version: \"9.2.8\"\n" +
 				"  databaseServer:\n    version: \"17\"\n",
 			problems: []string{
 				"camunda-release.yaml:3: spec.version has no Renovate marker. " +
@@ -106,7 +109,7 @@ func TestCheck(t *testing.T) {
 			manifest: releaseManifest[:len(releaseManifest)-len("    version: \"17\"\n")] +
 				"    # renovate: datasource=docker depName=postgres\n    version: \"17\"\n",
 			problems: []string{
-				"camunda-release.yaml:13: spec.databaseServer.version carries a Renovate marker. " +
+				"camunda-release.yaml:15: spec.databaseServer.version carries a Renovate marker. " +
 					"Add the marker to its entry in hack/exampleversions",
 			},
 		},
@@ -114,7 +117,7 @@ func TestCheck(t *testing.T) {
 			name:     "a version that no entry holds",
 			manifest: releaseManifest + "  connectors:\n    version: \"8.9.9\"\n",
 			problems: []string{
-				"camunda-release.yaml:14: spec.connectors.version is in no entry of hack/exampleversions. " +
+				"camunda-release.yaml:16: spec.connectors.version is in no entry of hack/exampleversions. " +
 					"Add one that names the variable it follows",
 			},
 		},
@@ -122,14 +125,22 @@ func TestCheck(t *testing.T) {
 			name:     "a version inside a sequence",
 			manifest: releaseManifest + "  images:\n    - version: \"8.9.18\"\n",
 			problems: []string{
-				"camunda-release.yaml:14: spec.images.version is in no entry of hack/exampleversions. " +
+				"camunda-release.yaml:16: spec.images.version is in no entry of hack/exampleversions. " +
 					"Add one that names the variable it follows",
+			},
+		},
+		{
+			name: "a second entry of a pinned sequence",
+			manifest: releaseManifest[:len(releaseManifest)-len("  databaseServer:\n    version: \"17\"\n")] +
+				"      - engine: other\n        version: \"1.0.0\"\n  databaseServer:\n    version: \"17\"\n",
+			problems: []string{
+				"camunda-release.yaml: spec.searchServer.versions.version stands 2 times. It has to stand once",
 			},
 		},
 		{
 			name:     "a variable the matrix entry does not hold",
 			matrix:   "CAMUNDA_VERSION=8.9.18\nELASTICSEARCH_VERSION=9.2.8\n",
-			problems: []string{"camunda-release.yaml:12: the matrix entry holds no POSTGRES_VERSION"},
+			problems: []string{"camunda-release.yaml:14: the matrix entry holds no POSTGRES_VERSION"},
 		},
 	}
 
@@ -166,7 +177,7 @@ func TestCheckMissingFile(t *testing.T) {
 	assert.Equal(t, []string{
 		filepath.Join(dir, "camunda-release.yaml") + ": no such file. An entry expects spec.version in it",
 		filepath.Join(dir, "camunda-release.yaml") +
-			": no such file. An entry expects spec.elasticsearch.version in it",
+			": no such file. An entry expects spec.searchServer.versions.version in it",
 		filepath.Join(dir, "camunda-release.yaml") +
 			": no such file. An entry expects spec.databaseServer.version in it",
 	}, problems)

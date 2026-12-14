@@ -8,14 +8,15 @@ The orchestration cluster is `my-cluster` in the namespace `my-cluster-ns`.
 The manifests use the names of
 [Management plane](https://konsole-is.github.io/camunda-operator/dev/guides/management-plane/).
 
-The sizing lives in [`config/example/presets`](../../presets). The
-`ElasticsearchCluster` names the preset `standard`, and the `CamundaCluster`
-names `small`. The `DatabaseServer` sets its own size and names the class
-`cloudnative-pg`, which the operator creates when it starts. `CamundaManagementCluster` and `CamundaOptimize` have no preset kind, so
-every value on them is their own.
+The sizing of the `CamundaCluster` lives in
+[`config/example/presets`](../../presets), which it names as the preset
+`small`. The `SearchServer` sets its own size and names the class `eck`. The
+`DatabaseServer` sets its own size and names the class `cloudnative-pg`. The
+operator creates both classes when it starts. `CamundaManagementCluster` and
+`CamundaOptimize` have no preset kind, so every value on them is their own.
 
 The versions live in [`config/example/releases`](../../releases). The
-`CamundaCluster`, the `ElasticsearchCluster`, and the `DatabaseServer` all name
+`CamundaCluster`, the `SearchServer`, and the `DatabaseServer` all name
 the release `camunda-8-10` and set no `version` of their own. Raise a version in
 that one file, and every resource that names the release follows. The
 management plane keeps its versions on itself, because Management Identity
@@ -30,7 +31,7 @@ and Hub each carry a patch line of their own.
   `spec.identityProvider.keycloak.version`.
 - Give the Kubernetes cluster a default StorageClass that can bind 40Gi in
   total. The volumes are 16Gi for the Zeebe broker, 16Gi for the
-  Elasticsearch node, and 8Gi for PostgreSQL. The `ElasticsearchCluster`
+  Elasticsearch node, and 8Gi for PostgreSQL. The `SearchServer`
   needs about 4 GB of free memory, and the management
   plane, the orchestration cluster, and Optimize need more on top of that.
 - On kind, raise the map count that Elasticsearch needs:
@@ -80,9 +81,8 @@ files in their number order:
       --for=condition=Ready --timeout=15m
     ```
 
-8. `07-elasticsearch-cluster.yaml` creates the `ElasticsearchCluster`
-   `my-cluster-es`, which inherits the preset `standard` and the release
-   `camunda-8-10`.
+8. `07-search-server.yaml` creates the `SearchServer` `my-cluster-es` of the
+   class `eck`, which takes its version from the release `camunda-8-10`.
 9. `08-camunda-cluster.yaml` creates the `CamundaCluster` `my-cluster`, which
    inherits the preset `small` and the release `camunda-8-10`. Wait for it:
 
@@ -127,7 +127,7 @@ you want the management plane alone.
 ```sh
 kubectl delete camundaoptimize/my-cluster-optimize -n my-cluster-ns
 kubectl delete camundacluster/my-cluster -n my-cluster-ns
-kubectl delete elasticsearchcluster/my-cluster-es -n my-cluster-ns
+kubectl delete searchserver/my-cluster-es -n my-cluster-ns
 kubectl delete camundamanagementcluster/my-management -n my-management-ns
 kubectl delete database --all -n my-management-ns
 kubectl delete databaseserver/my-db -n my-management-ns

@@ -1,5 +1,5 @@
 # The orchestration cluster. storage.search names the SearchConfig that the
-# ElasticsearchCluster publishes.
+# SearchServer my-cluster-es publishes.
 #
 # Every size and the version are inline here. Compare with
 # config/example/camunda-cluster/rdbms/05-camunda-cluster.yaml, which inherits

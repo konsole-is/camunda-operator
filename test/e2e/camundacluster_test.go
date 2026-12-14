@@ -36,7 +36,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -60,8 +59,10 @@ const (
 	ccRDBMSPreset  = "camunda-rdbms-e2e-preset"
 	ccRDBMSRelease = "camunda-rdbms-e2e-release"
 	// ccStorageConfig is the SearchConfig of the Elasticsearch flow,
-	// published by its ElasticsearchCluster.
+	// published by its SearchServer. ccSearchClass names the SearchServerClass
+	// of that server and the ECKSettings that the class reads.
 	ccStorageConfig = "camunda-storage"
+	ccSearchClass   = "camunda-e2e-es"
 	// ccRDBMSServer and ccRDBMSDatabase are the DatabaseServerConfig and the
 	// Database of the RDBMS flow. The cluster names the DatabaseConfig that the
 	// Database publishes under its own name.
@@ -204,17 +205,19 @@ func basicPlatform(name string) *v1.CamundaPlatformConfig {
 
 var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), func() {
 	var (
-		elasticsearch = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		settings, class = eckClass(ccSearchClass)
+		server          = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: ccNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
-				Version:            os.Getenv(envElasticsearchVersion),
-				Replicas:           new(int32(1)),
-				StorageSize:        new(resource.MustParse(esStorageSize)),
-				Resources:          capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:           esHeapEnv(),
-				SearchConfig:       ccStorageConfig,
-				SnapshotStorageRef: backupStorage,
+			Spec: v1.SearchServerSpec{
+				Class:         ccSearchClass,
+				Engine:        v1.SearchEngineElasticsearch,
+				Version:       os.Getenv(envElasticsearchVersion),
+				Instances:     new(int32(1)),
+				Storage:       &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+				Size:          cappedSize("500m", "1Gi", "1536Mi"),
+				BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: backupStorage},
+				SearchConfig:  ccStorageConfig,
 			},
 		}
 		cluster = newCluster(ccNamespace, ccPlatform, &v1.ClusterStorage{Search: ccStorageConfig}, backupStorage, true)
@@ -230,10 +233,14 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 
 		createBackupStorage(ccNamespace)
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(elasticsearch)).To(Succeed())
+		By("creating the class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(server)).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, ccNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, ccNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, ccStorageConfig, ccNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -242,7 +249,8 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 	})
 
 	AfterAll(func() {
-		By("removing the restore, its backup, the cluster, the platform config, and the test namespace")
+		By("removing the restore, its backup, the cluster, the server, the platform config, the test namespace, " +
+			"the class, and its settings")
 		_, _ = utils.Kubectl(
 			"delete", lresResource, esRestore, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
 		)
@@ -250,8 +258,14 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 			"delete", lbesResource, esRestoreBackup, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", ccResource, ccName, "-n", ccNamespace, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccPlatformResource, ccPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", ccNamespace, "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl("delete", searchServerClassResource, ccSearchClass, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl("delete", eckSettingsResource, ccSearchClass, "--ignore-not-found", "--wait=false")
 	})
 
 	AfterEach(func() {
