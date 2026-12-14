@@ -94,21 +94,23 @@ const (
 // databaseServerSizeProperty is the size property of the database server
 // registrations.
 var databaseServerSizeProperty = sizeProperty(
-	"The size of each instance, as spec.size of a DatabaseServer. " +
+	"The size of each instance, as spec.size of a DatabaseServer. "+
 		"A class that runs pods reads resources, and a class that orders a managed database reads instanceClass.",
+	"The instance type of a managed database, for example db.t4g.medium.",
 )
 
 // sizeProperty returns the size property of the server registrations, with
-// the description given. The shape of instanceClass comes from serversize,
-// which states the rule of the ServerSize schema.
-func sizeProperty(description string) string {
+// the descriptions given of the property and of its instanceClass. The shape
+// of instanceClass comes from serversize, which states the rule of the
+// ServerSize schema.
+func sizeProperty(description, instanceClassDescription string) string {
 	return `{
       "type": "object",
       "title": "Size",
       "description": ` + strconv.Quote(description) + `,
       "properties": {
         "resources": {"type": "object", "description": "The CPU and memory of each instance.", "properties": {"requests": ` + serverCPUAndMemory + `, "limits": ` + serverCPUAndMemory + `}},
-        "instanceClass": {"type": "string", "pattern": ` + strconv.Quote(serversize.InstanceClassPattern) + `, "maxLength": ` + strconv.Itoa(serversize.InstanceClassMaxLength) + `, "description": "The instance type of a managed database, for example db.t4g.medium."}
+        "instanceClass": {"type": "string", "pattern": ` + strconv.Quote(serversize.InstanceClassPattern) + `, "maxLength": ` + strconv.Itoa(serversize.InstanceClassMaxLength) + `, "description": ` + strconv.Quote(instanceClassDescription) + `}
       }
     }`
 }
@@ -152,8 +154,9 @@ const (
 
 // searchServerSizeProperty is the size property of search-server.
 var searchServerSizeProperty = sizeProperty(
-	"The size of each node, as spec.size of a SearchServer. " +
+	"The size of each node, as spec.size of a SearchServer. "+
 		"A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
+	"The instance type of a managed search service, for example m6g.large.search.",
 )
 
 // The parameter schemas of the server registrations and of

@@ -17,6 +17,7 @@ limitations under the License.
 package conformance
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,62 +27,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// builtinShapedSchema is a copy of the parameter schema of the built-in
-// registration search-server of the operator, which this module cannot import.
-//
-//nolint:lll // The copy keeps the descriptions of the original on one line each.
-const builtinShapedSchema = `{
-  "type": "object",
-  "required": ["class", "releaseRef"],
-  "properties": {
-    "class": {"type": "string", "minLength": 1, "title": "Class", "description": "The name of the SearchServerClass of the server. The class cannot change once the server exists."},
-    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the version of the search engine. The claim controller sets it to the release of the claim."},
-    "engine": {"type": "string", "enum": ["elasticsearch"], "default": "elasticsearch", "title": "Engine", "description": "The search engine of the server. It cannot change once the server exists."},
-    "size": {
-      "type": "object",
-      "title": "Size",
-      "description": "The size of each node, as spec.size of a SearchServer. A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
-      "properties": {
-        "resources": {
-          "type": "object",
-          "description": "The CPU and memory of each instance.",
-          "properties": {
-            "requests": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}},
-            "limits": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}
-          }
-        },
-        "instanceClass": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 63, "description": "The instance type of a managed database, for example db.t4g.medium."}
-      }
-    },
-    "instances": {"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of search engine nodes."},
-    "storageSize": {"type": "string", "title": "Storage size", "description": "The volume size of each node, for example 50Gi. A class that runs pods needs it. The size only grows, and it is not removed once the server has one."},
-    "overrides": {
-      "type": "object",
-      "title": "Overrides",
-      "description": "The values of the claim that replace the values of the registration.",
-      "properties": {
-        "size": {
-          "type": "object",
-          "title": "Size",
-          "description": "The size of each node, as spec.size of a SearchServer. A class that runs pods reads resources, and a class of a managed service reads instanceClass.",
-          "properties": {
-            "resources": {
-              "type": "object",
-              "description": "The CPU and memory of each instance.",
-              "properties": {
-                "requests": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}},
-                "limits": {"type": "object", "properties": {"cpu": {"type": "string", "description": "An amount of CPU, for example 500m or 2."}, "memory": {"type": "string", "description": "An amount of memory, for example 2Gi."}}}
-              }
-            },
-            "instanceClass": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 63, "description": "The instance type of a managed database, for example db.t4g.medium."}
-          }
-        },
-        "instances": {"type": "integer", "format": "int32", "minimum": 1, "title": "Instances", "description": "The number of search engine nodes."},
-        "storageSize": {"type": "string", "title": "Storage size", "description": "The volume size of each node, for example 50Gi. A class that runs pods needs it. The size only grows, and it is not removed once the server has one."}
-      }
-    }
-  }
-}`
+// builtinSearchServerSchemaFile holds a copy of the parameter schema of the
+// built-in registration search-server of the operator, which this module
+// cannot import. A test of the operator keeps the copy equal to the original.
+const builtinSearchServerSchemaFile = "testdata/builtin-search-server-schema.json"
 
 // schemaSuite returns the suite of a run with cases on a fake cluster that
 // holds validRegistration with the parameter schema schema. An empty schema
@@ -107,8 +56,11 @@ func parameters(raw string) *apiextensionsv1.JSON {
 	return &apiextensionsv1.JSON{Raw: []byte(raw)}
 }
 
-func TestSchemaAcceptsABuiltinShapedSchema(t *testing.T) {
-	_, err := parseSchema(t.Context(), []byte(builtinShapedSchema))
+func TestSchemaAcceptsTheSchemaOfTheBuiltinSearchServer(t *testing.T) {
+	schema, err := os.ReadFile(builtinSearchServerSchemaFile)
+	require.NoError(t, err)
+
+	_, err = parseSchema(t.Context(), schema)
 
 	assert.NoError(t, err)
 }

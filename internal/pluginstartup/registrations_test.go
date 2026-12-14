@@ -64,6 +64,15 @@ func TestSearchServerEngineMatchesTheEnumOfTheServer(t *testing.T) {
 	assert.JSONEq(t, `"`+string(v1.SearchEngineElasticsearch)+`"`, string(engine.Default.Raw))
 }
 
+// The conformance module cannot import this package, so it tests its checks
+// on a copy of the schema.
+func TestTheConformanceCopyOfTheSearchServerSchemaMatches(t *testing.T) {
+	copied, err := os.ReadFile("../../conformance/testdata/builtin-search-server-schema.json")
+	require.NoError(t, err)
+
+	assert.JSONEq(t, string(copied), string(registration(t, RegistrationSearchServer).Spec.Parameters.Raw))
+}
+
 func TestTheDatabaseServerSchemaDoesNotChange(t *testing.T) {
 	for name, want := range map[string]string{
 		RegistrationDatabaseServer:           databaseServerSchema,
