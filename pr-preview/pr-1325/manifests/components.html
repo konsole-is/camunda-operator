@@ -30186,7 +30186,7 @@ import { fn } from 'storybook/test';</code></pre>
       label: &quot;Secondary storage&quot;,
       selection: &quot;One&quot;,
       required: true,
-      options: [searchServer],
+      options: [withLongNames(searchServer, &quot;search-small&quot;)],
     }}
     onChange={fn()}
     defaultValue={[
@@ -30198,7 +30198,7 @@ import { fn } from 'storybook/test';</code></pre>
     ]}
   /&gt;
 );</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `searchServer` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `withLongNames`, `searchServer` could not be resolved statically.</div>
             </div>
             <div class="note ok">
               <div class="row">
@@ -30214,7 +30214,7 @@ import { fn } from 'storybook/test';</code></pre>
       label: &quot;Secondary storage&quot;,
       selection: &quot;One&quot;,
       required: true,
-      options: [databaseServer],
+      options: [withLongNames(databaseServer, &quot;cloudnative-pg&quot;)],
     }}
     onChange={fn()}
     defaultValue={[
@@ -30226,7 +30226,7 @@ import { fn } from 'storybook/test';</code></pre>
     ]}
   /&gt;
 );</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `databaseServer` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `withLongNames`, `databaseServer` could not be resolved statically.</div>
             </div>
         </div>
     

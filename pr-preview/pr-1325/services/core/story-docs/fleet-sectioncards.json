@@ -377,13 +377,13 @@
         "fleet-sectioncards--search-server-classes-in-a-column": {
           "id": "fleet-sectioncards--search-server-classes-in-a-column",
           "name": "Search server classes in a column",
-          "snippet": "const SearchServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [searchServer],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"search-server\",\n        parameters: { class: \"search-small\" },\n      },\n    ]}\n  />\n);",
+          "snippet": "const SearchServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(searchServer, \"search-small\")],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"search-server\",\n        parameters: { class: \"search-small\" },\n      },\n    ]}\n  />\n);",
           "template": [
             "const SearchServerClassesInAColumn = () => (\n  <SectionCards",
             {
               "kind": "attr",
               "arg": "section",
-              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [searchServer],\n    }}",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(searchServer, \"search-small\")],\n    }}",
               "space": "\n    "
             },
             {
@@ -412,18 +412,18 @@
             },
             "\n  />\n);"
           ],
-          "warning": "Incomplete snippet: `searchServer` could not be resolved statically."
+          "warning": "Incomplete snippet: `withLongNames`, `searchServer` could not be resolved statically."
         },
         "fleet-sectioncards--database-server-classes-in-a-column": {
           "id": "fleet-sectioncards--database-server-classes-in-a-column",
           "name": "Database server classes in a column",
-          "snippet": "const DatabaseServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}\n  />\n);",
+          "snippet": "const DatabaseServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(databaseServer, \"cloudnative-pg\")],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}\n  />\n);",
           "template": [
             "const DatabaseServerClassesInAColumn = () => (\n  <SectionCards",
             {
               "kind": "attr",
               "arg": "section",
-              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [databaseServer],\n    }}",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(databaseServer, \"cloudnative-pg\")],\n    }}",
               "space": "\n    "
             },
             {
@@ -452,7 +452,7 @@
             },
             "\n  />\n);"
           ],
-          "warning": "Incomplete snippet: `databaseServer` could not be resolved statically."
+          "warning": "Incomplete snippet: `withLongNames`, `databaseServer` could not be resolved statically."
         }
       }
     }
