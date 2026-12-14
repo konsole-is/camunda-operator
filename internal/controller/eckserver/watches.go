@@ -40,6 +40,11 @@ import (
 // release edit enqueues every server that references it.
 const searchServerReleaseRefField = "searchserver.spec.releaseRef"
 
+// eckSettingsReferenceField indexes ECKSettings by each object of
+// eck.RequiredReferences, as <kind>/<name>, so a Secret or ConfigMap event
+// finds the settings that name it without reading every ECKSettings.
+const eckSettingsReferenceField = "ecksettings.references"
+
 // watches registers the controller with every watch it needs.
 func (r *Reconciler) watches(mgr ctrl.Manager) error {
 	if err := mgr.GetFieldIndexer().IndexField(
@@ -49,6 +54,20 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 				return []string{ref}
 			}
 			return nil
+		},
+	); err != nil {
+		return err
+	}
+
+	if err := mgr.GetFieldIndexer().IndexField(
+		context.Background(), &providersv1.ECKSettings{},
+		eckSettingsReferenceField, func(o client.Object) []string {
+			refs := eck.RequiredReferences(&o.(*providersv1.ECKSettings).Spec)
+			keys := make([]string, 0, len(refs))
+			for _, ref := range refs {
+				keys = append(keys, referenceKey(ref.Kind, ref.Name))
+			}
+			return keys
 		},
 	); err != nil {
 		return err
@@ -90,6 +109,7 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		).
 		Watches(&v1.ObjectStorageConfig{}, r.enqueueForSnapshotStorage()).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
+		Watches(&corev1.ConfigMap{}, r.enqueueForConfigMap(), builder.OnlyMetadata).
 		Watches(&corev1.ServiceAccount{}, r.enqueueForServiceAccount(), builder.OnlyMetadata).
 		Watches(&corev1.PersistentVolumeClaim{}, enqueueForDataClaim()).
 		Named(controllerName).
@@ -105,13 +125,15 @@ func (r *Reconciler) enqueueForSnapshotStorage() handler.EventHandler {
 }
 
 // enqueueForSecret maps a Secret event to each server of the Secret namespace
-// whose bucket holds its static credentials in that Secret. The Secret
-// carries no owner reference to a server, so without this watch a rotated
-// credential reaches the keystore only when something unrelated starts a
-// reconcile.
+// whose bucket holds its static credentials in that Secret, and to each
+// server of that namespace whose settings need it. The Secret carries no
+// owner reference to a server, so without this watch a rotated credential
+// reaches the keystore, and a server that waits for the Secret starts, only
+// when something unrelated starts a reconcile.
 func (r *Reconciler) enqueueForSecret() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		return r.serversReferencingBuckets(ctx, o.GetNamespace(), r.bucketsOfSecret(ctx, o))
+		requests := r.serversReferencingBuckets(ctx, o.GetNamespace(), r.bucketsOfSecret(ctx, o))
+		return append(requests, r.serversWhoseSettingsNeed(ctx, eck.ReferenceKindSecret, o)...)
 	})
 }
 
@@ -167,6 +189,77 @@ func (r *Reconciler) serversReferencingBuckets(
 	}
 
 	return requests
+}
+
+// serversWhoseSettingsNeed returns a request for each server of the namespace
+// of obj whose class points to settings that need obj, an object of the
+// given kind. A setting names an object of the namespace of each server, so
+// only that namespace can match.
+func (r *Reconciler) serversWhoseSettingsNeed(ctx context.Context, kind string, obj client.Object) []reconcile.Request {
+	log := logf.FromContext(ctx).WithValues("kind", kind, "object", client.ObjectKeyFromObject(obj))
+
+	var settings providersv1.ECKSettingsList
+	if err := r.List(
+		ctx, &settings,
+		client.MatchingFields{eckSettingsReferenceField: referenceKey(kind, obj.GetName())},
+	); err != nil {
+		log.Error(err, "Could not list ECKSettings for a referenced object event")
+		return nil
+	}
+	if len(settings.Items) == 0 {
+		return nil
+	}
+
+	var classes v1.SearchServerClassList
+	if err := r.List(ctx, &classes); err != nil {
+		log.Error(err, "Could not list SearchServerClasses for a referenced object event")
+		return nil
+	}
+
+	needing := map[string]bool{}
+	for i := range classes.Items {
+		class := eck.ClassOf(&classes.Items[i])
+		for j := range settings.Items {
+			if eck.Controller.PointsTo(class, settings.Items[j].Name) {
+				needing[classes.Items[i].Name] = true
+			}
+		}
+	}
+	if len(needing) == 0 {
+		return nil
+	}
+
+	var servers v1.SearchServerList
+	if err := r.List(ctx, &servers, client.InNamespace(obj.GetNamespace())); err != nil {
+		log.Error(err, "Could not list SearchServers for a referenced object event")
+		return nil
+	}
+
+	var requests []reconcile.Request
+	for i := range servers.Items {
+		if needing[servers.Items[i].Spec.Class] {
+			requests = append(requests, reconcile.Request{
+				NamespacedName: client.ObjectKeyFromObject(&servers.Items[i]),
+			})
+		}
+	}
+
+	return requests
+}
+
+// referenceKey returns the value of eckSettingsReferenceField for the object
+// called name of the given kind.
+func referenceKey(kind, name string) string {
+	return kind + "/" + name
+}
+
+// enqueueForConfigMap maps a ConfigMap event to each server of the ConfigMap
+// namespace whose settings need it, so a server that waits for the ConfigMap
+// starts when it appears.
+func (r *Reconciler) enqueueForConfigMap() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		return r.serversWhoseSettingsNeed(ctx, eck.ReferenceKindConfigMap, o)
+	})
 }
 
 // enqueueForServiceAccount maps a ServiceAccount event to each server of its

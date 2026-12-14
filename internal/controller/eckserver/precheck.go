@@ -40,8 +40,10 @@ import (
 // EngineNotServed for an engine that the class does not serve,
 // ClassNotAccepted for a class whose settings do not resolve,
 // InvalidReference for a dangling releaseRef, the reasons of eck.Resolve,
-// and the reasons of resolveSnapshotStorage. A suspended server skips the
-// bucket and gets no storage. Any other error is a transient API failure.
+// the reasons of checkReferences for the objects that the settings name, and
+// the reasons of resolveSnapshotStorage. A suspended server skips those
+// objects and the bucket, and gets no storage. Any other error is a
+// transient API failure.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *v1.SearchServer,
@@ -96,11 +98,20 @@ func (r *Reconciler) preCheck(
 		return resolved, err
 	}
 
-	// A suspended server is deleted and its pods do not run, so the bucket is
-	// not consulted: a Secret deleted during the suspension must not flap
-	// Ready, which reports Suspended.
+	// A suspended server is deleted and its pods do not run, so the objects
+	// that the settings and the bucket name are not consulted: a Secret
+	// deleted during the suspension must not flap Ready, which reports
+	// Suspended.
 	if resolved.values.Suspend {
 		return resolved, nil
+	}
+
+	// ResolveSettings returns settings only for a class with a parametersRef.
+	if settings != nil {
+		refs := eck.RequiredReferences(settings)
+		if err := r.checkReferences(ctx, server, class.ParametersRef.Name, refs); err != nil {
+			return resolved, err
+		}
 	}
 
 	resolved.storage, err = r.resolveSnapshotStorage(ctx, server.Namespace, resolved.values)

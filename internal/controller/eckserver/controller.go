@@ -88,8 +88,9 @@ func (c serverComponents) all() []*component.Component {
 // credentials, and publishes a SearchConfig in the namespace of the server.
 type Reconciler struct {
 	client.Client
-	// APIReader reads without the cache. The settings, the release, and the
-	// user Secret are read live: the Secret is watched with metadata only.
+	// APIReader reads without the cache. The settings, the release, the user
+	// Secret, and the Secrets and ConfigMaps that the settings name are read
+	// live: Secrets and ConfigMaps are watched with metadata only.
 	APIReader client.Reader
 	Scheme    *runtime.Scheme
 	// EventRecorder publishes the component lifecycle events. SetupWithManager
@@ -142,6 +143,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=elasticsearch.k8s.elastic.co,resources=elasticsearches,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups="",resources=configmaps,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=services,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
