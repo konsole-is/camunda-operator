@@ -16,6 +16,7 @@ import {
   RELEASE_CHANGE_NOTICE,
   type ReleaseDraft,
   saveEffects,
+  saveReview,
   specOf,
   updateChange,
 } from "./draft";
@@ -484,14 +485,42 @@ describe("saveEffects", () => {
     ).toEqual([]);
   });
 
-  it("names no version change for a kind of user that the release does not have", () => {
+  it("names no search server when only the Camunda version changes", () => {
     expect(
       saveEffects(
         live,
         { name: "r", spec: { version: "8.9.1" } },
-        { ...noUsers, databaseServers: ["a/db"] },
+        { ...noUsers, clusters: ["a/one"], searchServers: ["a/search"] },
       ),
-    ).toEqual(["1 database server uses this release. Their pods roll."]);
+    ).toEqual([
+      "1 cluster uses this release. Their pods roll.",
+      "The Camunda version changes from 8.9.0 to 8.9.1 for each cluster that does not set its own.",
+    ]);
+  });
+
+  // A SearchServer and a DatabaseServer read only the version of their
+  // engine from the release.
+  it("says no pods roll when no server version changes for the servers that use the release", () => {
+    expect(
+      saveEffects(
+        live,
+        { name: "r", spec: { version: "8.9.1" } },
+        { ...noUsers, searchServers: ["a/search"], databaseServers: ["a/db"] },
+      ),
+    ).toEqual([]);
+  });
+
+  it("names no database server when only the Camunda version changes", () => {
+    expect(
+      saveEffects(
+        live,
+        { name: "r", spec: { version: "8.9.1" } },
+        { ...noUsers, clusters: ["a/one"], databaseServers: ["a/db"] },
+      ),
+    ).toEqual([
+      "1 cluster uses this release. Their pods roll.",
+      "The Camunda version changes from 8.9.0 to 8.9.1 for each cluster that does not set its own.",
+    ]);
   });
 
   // The editor keeps spec.elasticsearch, the only field that an
@@ -549,6 +578,33 @@ describe("saveEffects", () => {
         noUsers,
       ),
     ).toEqual(["The release is new. No resource uses it yet."]);
+  });
+});
+
+describe("saveReview", () => {
+  const live = release("r", { version: "8.9.0" });
+  const draft = { name: "r", spec: { version: "8.9.1" } };
+
+  it("adds the change notice after the effect lines of a save", () => {
+    expect(
+      saveReview(live, draft, { ...noUsers, clusters: ["a/one"] }),
+    ).toEqual([
+      "1 cluster uses this release. Their pods roll.",
+      "The Camunda version changes from 8.9.0 to 8.9.1 for each cluster that does not set its own.",
+      RELEASE_CHANGE_NOTICE,
+    ]);
+  });
+
+  it("shows no notice when the save has no effect line", () => {
+    expect(
+      saveReview(live, draft, { ...noUsers, searchServers: ["a/search"] }),
+    ).toEqual([]);
+  });
+
+  it("shows no notice for a new release", () => {
+    expect(saveReview(undefined, draft, noUsers)).toEqual([
+      "The release is new. No resource uses it yet.",
+    ]);
   });
 });
 

@@ -222,10 +222,12 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
 
 /**
  * saveEffects returns the effect lines of the save of draft for the users
- * of the release. Each version that the save changes gets its own line,
- * when a resource of the kind that runs that version uses the release. It
- * leaves out the Elasticsearch clusters, because no save changes what they
- * read, and returns no line when only they use the release.
+ * of the release. Clusters always count. A search server or a database
+ * server counts only when the save changes the version of its engine,
+ * because the release gives it nothing else. Elasticsearch clusters never
+ * count, because no save changes what they read. Each version that the
+ * save changes gets its own line. It returns no line when only users that
+ * do not count use the release.
  */
 export function saveEffects(
   base: CamundaRelease | undefined,
@@ -233,7 +235,17 @@ export function saveEffects(
   usage: ReleaseUsage,
 ): string[] {
   if (!base) return ["The release is new. No resource uses it yet."];
-  const rolling = { ...usage, elasticsearchClusters: [] };
+  const changed = VERSIONS.filter(
+    (v) => (v.of(base.spec) ?? "") !== (v.of(draft.spec) ?? ""),
+  );
+  const reached = (users: "searchServers" | "databaseServers") =>
+    changed.some((v) => v.users === users) ? usage[users] : [];
+  const rolling: ReleaseUsage = {
+    ...usage,
+    elasticsearchClusters: [],
+    searchServers: reached("searchServers"),
+    databaseServers: reached("databaseServers"),
+  };
   const resources =
     rolling.clusters.length +
     rolling.searchServers.length +
@@ -242,12 +254,10 @@ export function saveEffects(
     const lines = [
       `${usedByText(rolling)} ${resources === 1 ? "uses" : "use"} this release. Their pods roll.`,
     ];
-    for (const v of VERSIONS) {
-      const before = v.of(base.spec) ?? "";
-      const after = v.of(draft.spec) ?? "";
-      if (before !== after && usage[v.users].length > 0)
+    for (const v of changed) {
+      if (usage[v.users].length > 0)
         lines.push(
-          `The ${v.label} version changes from ${before || "none"} to ${after || "none"} for each ${v.user} that does not set its own.`,
+          `The ${v.label} version changes from ${v.of(base.spec) || "none"} to ${v.of(draft.spec) || "none"} for each ${v.user} that does not set its own.`,
         );
     }
     return lines;
@@ -255,10 +265,28 @@ export function saveEffects(
   const claims = usage.claims.length;
   if (claims > 0)
     return [
-      `${usedByText(rolling)} ${claims === 1 ? "names" : "name"} this release. Their clusters take the change when they are made.`,
+      `${usedByText({ ...rolling, searchServers: [], databaseServers: [] })} ${claims === 1 ? "names" : "name"} this release. Their clusters take the change when they are made.`,
     ];
-  if (usage.elasticsearchClusters.length > 0) return [];
+  const users =
+    usage.elasticsearchClusters.length +
+    usage.searchServers.length +
+    usage.databaseServers.length;
+  if (users > 0) return [];
   return ["No resource uses this release."];
+}
+
+/**
+ * saveReview returns the lines of the review of the save of draft: the
+ * lines of saveEffects, then RELEASE_CHANGE_NOTICE for a release that
+ * exists. It gives no notice when saveEffects gives no line.
+ */
+export function saveReview(
+  base: CamundaRelease | undefined,
+  draft: ReleaseDraft,
+  usage: ReleaseUsage,
+): string[] {
+  const lines = saveEffects(base, draft, usage);
+  return base && lines.length > 0 ? [...lines, RELEASE_CHANGE_NOTICE] : lines;
 }
 
 const VERSIONS: readonly {

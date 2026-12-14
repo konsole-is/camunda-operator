@@ -45,7 +45,7 @@ import {
   draftErrors,
   draftOf,
   RELEASE_CHANGE_NOTICE,
-  saveEffects,
+  saveReview,
   updateChange,
 } from "./draft";
 import { namedSecretRefs } from "./env";
@@ -309,10 +309,7 @@ export function ReleaseSettings({
                         ]
                       : []),
                   ]
-                : [
-                    ...saveEffects(base, draft, usage),
-                    ...(isNew ? [] : [RELEASE_CHANGE_NOTICE]),
-                  ]
+                : saveReview(base, draft, usage)
             }
             confirm={
               deleting

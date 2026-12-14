@@ -124,7 +124,7 @@ spec:
 - **Images**: a release can pin only the Camunda image and the Connectors image. Leave the field empty to use the default image for the version.
 - **Environment variables**: one group for every workload, and one for each process. A variable takes a value, or a key of a Secret.
 
-A change reaches every cluster, search server, and database server that uses the release, and their pods roll. A resource that sets its own version keeps it. The review names the users and each version that changes.
+A change rolls the pods of each cluster that uses the release, and of each search server or database server whose engine version changes. A resource that sets its own version keeps it. The review names the users and each version that changes.
 
 ![The Settings tab of a release with the versions, the images, and the Environments that use it.](images/release-settings.png)
 
