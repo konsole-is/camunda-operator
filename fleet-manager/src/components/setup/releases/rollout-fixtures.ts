@@ -115,7 +115,7 @@ export function clusterClaim(
  * Pending backup billing-nightly, team-legacy/legacy has no claim label,
  * team-pay/paused is suspended, team-pay/fresh reports no version,
  * team-pay/current is on the release, and team-pay/orphan names a claim
- * that does not exist. The claim orders selects the built-in Elasticsearch,
+ * that does not exist. The claim orders selects search-server,
  * which takes the release of the claim, and attaches Optimize. The claim
  * payments holds allowVersionDowngrade 8.9.0.
  */

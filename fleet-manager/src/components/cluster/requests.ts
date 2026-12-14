@@ -289,12 +289,11 @@ export function requestDetail(input: {
 }
 
 /**
- * builtinStorageOf returns the SearchServer or DatabaseServer that the
- * first such row of status.resources of request
- * names, looked up in the namespace of request. A SearchServer gets its
- * class from the SearchServerClasses of objects, and a DatabaseServer from
- * the DatabaseServerClasses. It returns undefined for a request without
- * such a row.
+ * builtinStorageOf returns the SearchServer or DatabaseServer that the first
+ * such row of status.resources of request names, looked up in the namespace
+ * of request. A SearchServer gets its class from the SearchServerClasses of
+ * objects, and a DatabaseServer from the DatabaseServerClasses. It returns
+ * undefined for a request without such a row.
  */
 export function builtinStorageOf(
   request: Resource<"PluginRequest">,
@@ -348,12 +347,12 @@ export function builtinStorageOf(
 export type VolumeRow = { name: string; capacity: string };
 
 /**
- * StorageFacts is what the status of built-in storage holds: a field that
- * the status does not hold is absent. The snapshot repository and the
- * volumes are set only for a SearchServer. The class, its state, and the
- * fields that the class does not use (status.ignoredFields, absent when
- * empty) are set for both kinds. The earliest restore point (status.reachableFrom),
- * the PostgreSQL parameters (status.parameters, sorted by name, absent when
+ * StorageFacts is what the status of built-in storage holds: a field that the
+ * status does not hold is absent. The snapshot repository and the volumes are
+ * set only for a SearchServer. The class, its state, and the fields that the
+ * class does not use (status.ignoredFields, absent when empty) are set for
+ * both kinds. The earliest restore point (status.reachableFrom), the
+ * PostgreSQL parameters (status.parameters, sorted by name, absent when
  * empty), and the recovery are set only for a DatabaseServer. errors name
  * each value of the wrong type, and that value is absent.
  */

@@ -117,9 +117,8 @@ var storageChoiceLists = map[string]choiceList{
 //     management-database-server that it does not list in
 //     spec.databaseServerClasses. The value is the parameter class that
 //     Resolve gives the request of the selection, from the claim or from the
-//     snapshot. A value that the request in Requests of
-//     the same section and registration already carries passes. An empty
-//     list allows no value.
+//     snapshot. A value that the request in Requests of the same section and
+//     registration already carries passes. An empty list allows no value.
 //
 // Without an Environment, every preset, class, and release passes. The registrations
 // and the parameters are always checked against the snapshot, so a later

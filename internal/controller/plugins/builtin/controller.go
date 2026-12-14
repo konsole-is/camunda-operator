@@ -396,10 +396,10 @@ func (u uncachedReads) List(ctx context.Context, list client.ObjectList, opts ..
 // registration in Registrations, or with a parameter schema that it cannot
 // read. Then it registers the contractsField and registrationField indexes
 // and the controller. The controller runs for a request whose registration
-// label names a handler, for a request whose SearchServer, DatabaseServer,
-// or Database changed, for every request that
-// reads a contract that changed, and for every request whose
-// spec.registration names a registration that changed.
+// label names a handler, for a request whose SearchServer, DatabaseServer, or
+// Database changed, for every request that reads a contract that changed, and
+// for every request whose spec.registration names a registration that
+// changed.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.Metrics == nil {
 		r.Metrics = observability.Recorder(controllerName)
