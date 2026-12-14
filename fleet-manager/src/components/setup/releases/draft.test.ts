@@ -3,7 +3,7 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { LAST_APPLIED_ANNOTATION } from "@/lib/labels";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
-import type { ReleaseUsage } from "@/lib/usage";
+import type { OwnVersionServers, ReleaseUsage } from "@/lib/usage";
 import { foreignFields } from "@/lib/write/ownership";
 import type { KubeObject } from "@/lib/write/types";
 import {
@@ -29,6 +29,11 @@ const noUsers: ReleaseUsage = {
   searchServers: [],
   databaseServers: [],
   claims: [],
+};
+
+const noOwnVersions: OwnVersionServers = {
+  searchServers: [],
+  databaseServers: [],
 };
 
 const NAME_RULE =
@@ -423,6 +428,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, clusters: ["a/one", "b/two"] },
+        noOwnVersions,
       ),
     ).toEqual([
       "2 clusters use this release. Their pods roll.",
@@ -449,6 +455,7 @@ describe("saveEffects", () => {
           elasticsearchClusters: ["a/search"],
           databaseServers: ["a/db"],
         },
+        noOwnVersions,
       ),
     ).toEqual([
       "1 cluster, 1 database server use this release. Their pods roll.",
@@ -469,18 +476,65 @@ describe("saveEffects", () => {
       spec: withSearchServerVersion(base.spec, "elasticsearch", "9.2.8"),
     };
     expect(
-      saveEffects(base, draft, {
-        ...noUsers,
-        searchServers: ["a/search", "b/search"],
-      }),
+      saveEffects(
+        base,
+        draft,
+        {
+          ...noUsers,
+          searchServers: ["a/search", "b/search"],
+        },
+        noOwnVersions,
+      ),
     ).toEqual([
       "2 search servers use this release. Their pods roll.",
       "The Elasticsearch version changes from 9.2.4 to 9.2.8 for each search server that does not set its own.",
     ]);
     expect(
-      saveEffects(base, draft, {
-        ...noUsers,
-        elasticsearchClusters: ["a/search"],
+      saveEffects(
+        base,
+        draft,
+        {
+          ...noUsers,
+          elasticsearchClusters: ["a/search"],
+        },
+        noOwnVersions,
+      ),
+    ).toEqual([]);
+  });
+
+  it("names no server that sets its own version when the version of its engine changes", () => {
+    const base = release("r", {
+      version: "8.9.0",
+      searchServer: {
+        versions: [{ engine: "elasticsearch", version: "9.2.4" }],
+      },
+      databaseServer: { version: "16" },
+    });
+    const draft = {
+      name: "r",
+      spec: {
+        ...withSearchServerVersion(base.spec, "elasticsearch", "9.2.8"),
+        databaseServer: { version: "17" },
+      },
+    };
+    const usage = {
+      ...noUsers,
+      searchServers: ["a/pinned", "a/search"],
+      databaseServers: ["a/db"],
+    };
+    expect(
+      saveEffects(base, draft, usage, {
+        searchServers: ["a/pinned"],
+        databaseServers: ["a/db"],
+      }),
+    ).toEqual([
+      "1 search server uses this release. Their pods roll.",
+      "The Elasticsearch version changes from 9.2.4 to 9.2.8 for each search server that does not set its own.",
+    ]);
+    expect(
+      saveEffects(base, draft, usage, {
+        searchServers: ["a/pinned", "a/search"],
+        databaseServers: ["a/db"],
       }),
     ).toEqual([]);
   });
@@ -491,6 +545,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, clusters: ["a/one"], searchServers: ["a/search"] },
+        noOwnVersions,
       ),
     ).toEqual([
       "1 cluster uses this release. Their pods roll.",
@@ -506,6 +561,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, searchServers: ["a/search"], databaseServers: ["a/db"] },
+        noOwnVersions,
       ),
     ).toEqual([]);
   });
@@ -516,6 +572,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, clusters: ["a/one"], databaseServers: ["a/db"] },
+        noOwnVersions,
       ),
     ).toEqual([
       "1 cluster uses this release. Their pods roll.",
@@ -531,6 +588,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.1" } },
         { ...noUsers, elasticsearchClusters: ["a/search"] },
+        noOwnVersions,
       ),
     ).toEqual([]);
   });
@@ -545,6 +603,7 @@ describe("saveEffects", () => {
           clusters: ["a/one"],
           elasticsearchClusters: ["a/search"],
         },
+        noOwnVersions,
       ),
     ).toEqual([
       "1 cluster uses this release. Their pods roll.",
@@ -558,6 +617,7 @@ describe("saveEffects", () => {
         live,
         { name: "r", spec: { version: "8.9.0", extraEnv: [{ name: "A" }] } },
         { ...noUsers, claims: ["a/one"] },
+        noOwnVersions,
       ),
     ).toEqual([
       "1 claim names this release. Their clusters take the change when they are made.",
@@ -566,7 +626,12 @@ describe("saveEffects", () => {
 
   it("says that no resource uses an unused release", () => {
     expect(
-      saveEffects(live, { name: "r", spec: { version: "8.9.1" } }, noUsers),
+      saveEffects(
+        live,
+        { name: "r", spec: { version: "8.9.1" } },
+        noUsers,
+        noOwnVersions,
+      ),
     ).toEqual(["No resource uses this release."]);
   });
 
@@ -576,6 +641,7 @@ describe("saveEffects", () => {
         undefined,
         { name: "n", spec: { version: "8.9.1" } },
         noUsers,
+        noOwnVersions,
       ),
     ).toEqual(["The release is new. No resource uses it yet."]);
   });
@@ -587,7 +653,12 @@ describe("saveReview", () => {
 
   it("adds the change notice after the effect lines of a save", () => {
     expect(
-      saveReview(live, draft, { ...noUsers, clusters: ["a/one"] }),
+      saveReview(
+        live,
+        draft,
+        { ...noUsers, clusters: ["a/one"] },
+        noOwnVersions,
+      ),
     ).toEqual([
       "1 cluster uses this release. Their pods roll.",
       "The Camunda version changes from 8.9.0 to 8.9.1 for each cluster that does not set its own.",
@@ -597,12 +668,17 @@ describe("saveReview", () => {
 
   it("shows no notice when the save has no effect line", () => {
     expect(
-      saveReview(live, draft, { ...noUsers, searchServers: ["a/search"] }),
+      saveReview(
+        live,
+        draft,
+        { ...noUsers, searchServers: ["a/search"] },
+        noOwnVersions,
+      ),
     ).toEqual([]);
   });
 
   it("shows no notice for a new release", () => {
-    expect(saveReview(undefined, draft, noUsers)).toEqual([
+    expect(saveReview(undefined, draft, noUsers, noOwnVersions)).toEqual([
       "The release is new. No resource uses it yet.",
     ]);
   });

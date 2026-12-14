@@ -31,6 +31,7 @@ import {
 import { minorOf } from "@/lib/merge";
 import type { ValidationError } from "@/lib/schema";
 import {
+  ownVersionServers,
   pendingDeleteBlock,
   releaseDeleteBlock,
   releaseUsage,
@@ -119,6 +120,7 @@ export function ReleaseSettings({
   const errors = [...draftErrors(draft, { isNew, taken: names }), ...envErrors];
   const count = changeCount(base, draft, isNew);
   const usage = releaseUsage(name ?? "", sources);
+  const ownVersions = ownVersionServers(name ?? "", sources);
   const unread = unreadKinds(sources);
   const deleteBlock =
     releaseDeleteBlock(name ?? "", sources, unread) ??
@@ -309,7 +311,7 @@ export function ReleaseSettings({
                         ]
                       : []),
                   ]
-                : saveReview(base, draft, usage)
+                : saveReview(base, draft, usage, ownVersions)
             }
             confirm={
               deleting

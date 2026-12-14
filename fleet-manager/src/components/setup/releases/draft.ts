@@ -6,7 +6,7 @@ import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION, referenceNameError } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
-import type { ReleaseUsage } from "@/lib/usage";
+import type { OwnVersionServers, ReleaseUsage } from "@/lib/usage";
 import { deleteChangeOf } from "@/lib/write/delete";
 import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
@@ -223,23 +223,26 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
 /**
  * saveEffects returns the effect lines of the save of draft for the users
  * of the release. Clusters always count. A search server or a database
- * server counts only when the save changes the version of its engine,
- * because the release gives it nothing else. Elasticsearch clusters never
- * count, because no save changes what they read. Each version that the
- * save changes gets its own line. It returns no line when only users that
- * do not count use the release.
+ * server counts only when the save changes the version of its engine and
+ * it is not in ownVersions, because the release gives it nothing else.
+ * Elasticsearch clusters never count, because no save changes what they
+ * read. Each version that the save changes gets its own line. It returns
+ * no line when only users that do not count use the release.
  */
 export function saveEffects(
   base: CamundaRelease | undefined,
   draft: ReleaseDraft,
   usage: ReleaseUsage,
+  ownVersions: OwnVersionServers,
 ): string[] {
   if (!base) return ["The release is new. No resource uses it yet."];
   const changed = VERSIONS.filter(
     (v) => (v.of(base.spec) ?? "") !== (v.of(draft.spec) ?? ""),
   );
   const reached = (users: "searchServers" | "databaseServers") =>
-    changed.some((v) => v.users === users) ? usage[users] : [];
+    changed.some((v) => v.users === users)
+      ? usage[users].filter((ref) => !ownVersions[users].includes(ref))
+      : [];
   const rolling: ReleaseUsage = {
     ...usage,
     elasticsearchClusters: [],
@@ -255,7 +258,7 @@ export function saveEffects(
       `${usedByText(rolling)} ${resources === 1 ? "uses" : "use"} this release. Their pods roll.`,
     ];
     for (const v of changed) {
-      if (usage[v.users].length > 0)
+      if (rolling[v.users].length > 0)
         lines.push(
           `The ${v.label} version changes from ${v.of(base.spec) || "none"} to ${v.of(draft.spec) || "none"} for each ${v.user} that does not set its own.`,
         );
@@ -284,8 +287,9 @@ export function saveReview(
   base: CamundaRelease | undefined,
   draft: ReleaseDraft,
   usage: ReleaseUsage,
+  ownVersions: OwnVersionServers,
 ): string[] {
-  const lines = saveEffects(base, draft, usage);
+  const lines = saveEffects(base, draft, usage, ownVersions);
   return base && lines.length > 0 ? [...lines, RELEASE_CHANGE_NOTICE] : lines;
 }
 
