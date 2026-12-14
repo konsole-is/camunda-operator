@@ -69,7 +69,7 @@ func TestOnlyTheCloudNativePGPackagesImportItsTypes(t *testing.T) {
 	assert.Empty(t, offenders)
 }
 
-// eckPackages are the packages of the root module that may import a type of
+// eckPackages are the packages of the root module that can import a type of
 // ECK: the server and class controllers of ECK, their pure package, the ECK
 // wrapper, the scheme of the manager, and the e2e suites with their helpers.
 var eckPackages = []string{
@@ -108,7 +108,7 @@ var eckImportPrefixes = []string{
 const eckComponentsImport = "github.com/konsole-is/camunda-operator/pkg/components/eck"
 
 // The core of the operator serves a SearchServer of any class, so no package
-// outside the ECK packages may depend on an ECK type. A test file may,
+// outside the ECK packages can depend on an ECK type. A test file can,
 // because it ships in no binary.
 func TestOnlyTheECKPackagesImportItsTypes(t *testing.T) {
 	t.Parallel()
