@@ -301,9 +301,10 @@ func (s *SnapshotStorage) HasRepository() bool {
 // waits for the repository under the new name.
 //
 // The record is the last observed convergence, so it also holds through a
-// suspension: a suspended owner, with suspended true, resolves no bucket and
-// keeps the name, because the repository persists in the cluster state that
-// the data volumes retain. A running owner with no bucket publishes nothing.
+// suspension: a suspended owner, with suspended true, keeps the name also when
+// its bucket does not resolve, because the repository persists in the cluster
+// state that the data volumes retain. A running owner with no bucket publishes
+// nothing.
 func (s *SnapshotStorage) PublishedRepositoryName(owner metav1.Object, registered string, suspended bool) string {
 	name := snapshotrepository.RepositoryName(owner)
 	if registered != name {

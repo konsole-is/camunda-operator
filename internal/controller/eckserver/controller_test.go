@@ -20,6 +20,7 @@ import (
 	"math"
 	"time"
 
+	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -987,6 +988,68 @@ var _ = Describe("SearchServer snapshot repository", func() {
 		Expect(ready).NotTo(BeNil())
 		Expect(ready.Status).To(Equal(metav1.ConditionTrue))
 		Expect(ready.Reason).To(Equal(string(component.Suspended)))
+	})
+
+	// The bucket stays the bucket of a suspended server, so a suspension
+	// changes nothing that the bucket gives the server.
+	It("keeps the keystore and the secure settings of a server while it is suspended", func() {
+		namespace := newNamespace()
+		credentials := createBucketSecret(namespace, "access")
+		bucket := createBucket(namespace, staticS3BucketSpec(credentials.Name))
+		server := serverWithBucket(namespace, bucket.Name, false)
+		keystoreKey := client.ObjectKey{Namespace: namespace, Name: eck.KeystoreSecretName(server)}
+		keystoreSource := commonv1.SecretSource{SecretName: keystoreKey.Name}
+		fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
+			g.Expect(es.Spec.SecureSettings).To(ContainElement(keystoreSource))
+		})
+
+		setSuspend(server, true)
+		retaining := fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
+			g.Expect(es.Spec.VolumeClaimDeletePolicy).To(Equal(esv1.DeleteOnScaledownOnlyPolicy))
+		})
+		Expect(retaining.Spec.SecureSettings).To(ContainElement(keystoreSource))
+
+		updateECKStatus(server, func(es *esv1.Elasticsearch) { es.Status.Phase = esv1.ElasticsearchReadyPhase })
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		expectObservedGeneration(server)
+
+		var keystore corev1.Secret
+		Expect(k8sClient.Get(ctx, keystoreKey, &keystore)).To(Succeed())
+		Expect(keystore.Data).To(HaveKeyWithValue("s3.client.default.access_key", []byte("access")))
+		Expect(keystore.Data).To(HaveKeyWithValue("s3.client.default.secret_key", []byte("access-secret")))
+	})
+
+	It("keeps the identity of the bucket on the nodes and the ServiceAccount while the server is suspended", func() {
+		namespace := newNamespace()
+		bucket := createBucket(namespace, s3BucketSpec(nil))
+		server := serverWithBucket(namespace, bucket.Name, false)
+		accountKey := client.ObjectKey{Namespace: namespace, Name: eck.ServiceAccountName(server)}
+		identity := HaveKeyWithValue(v1.IRSARoleARNAnnotation, "arn:aws:iam::123456789012:role/camunda")
+		Eventually(func(g Gomega) {
+			var account corev1.ServiceAccount
+			g.Expect(k8sClient.Get(ctx, accountKey, &account)).To(Succeed())
+			g.Expect(account.Annotations).To(identity)
+		}, timeout, interval).Should(Succeed())
+		tokenVolume := HaveField("Name", "aws-web-identity-token")
+		running := nodeTemplate(server, func(g Gomega, template *corev1.PodTemplateSpec) {
+			g.Expect(template.Spec.Volumes).To(ContainElement(tokenVolume))
+		})
+
+		setSuspend(server, true)
+		retaining := fetchElasticsearch(server, func(g Gomega, es *esv1.Elasticsearch) {
+			g.Expect(es.Spec.VolumeClaimDeletePolicy).To(Equal(esv1.DeleteOnScaledownOnlyPolicy))
+		})
+		Expect(retaining.Spec.NodeSets[0].PodTemplate.Spec.Volumes).To(ContainElement(tokenVolume))
+		Expect(retaining.Spec.NodeSets[0].PodTemplate.Spec.AutomountServiceAccountToken).
+			To(Equal(running.Spec.AutomountServiceAccountToken))
+
+		updateECKStatus(server, func(es *esv1.Elasticsearch) { es.Status.Phase = esv1.ElasticsearchReadyPhase })
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		expectObservedGeneration(server)
+
+		var account corev1.ServiceAccount
+		Expect(k8sClient.Get(ctx, accountKey, &account)).To(Succeed())
+		Expect(account.Annotations).To(identity)
 	})
 
 	// A True repository condition does not outlive the bucket that it

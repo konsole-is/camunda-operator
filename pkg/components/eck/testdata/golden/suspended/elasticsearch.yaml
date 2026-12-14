@@ -68,6 +68,8 @@ spec:
     service:
       metadata: {}
       spec: {}
+  secureSettings:
+  - secretName: my-cluster-es-es-snapshot-keystore
   transport:
     service:
       metadata: {}

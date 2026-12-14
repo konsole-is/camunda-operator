@@ -41,9 +41,10 @@ import (
 // ClassNotAccepted for a class whose settings do not resolve,
 // InvalidReference for a dangling releaseRef, the reasons of eck.Resolve,
 // the reasons of checkReferences for the objects that the settings name, and
-// the reasons of resolveSnapshotStorage. A suspended server skips those
-// objects and the bucket, and gets no storage. Any other error is a
-// transient API failure.
+// the reasons of resolveSnapshotStorage. A suspended server skips the objects
+// that the settings name. It keeps the storage of a bucket that resolves, and
+// gets no storage and no failure for a bucket that does not. Any other error
+// is a transient API failure.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *v1.SearchServer,
@@ -98,23 +99,25 @@ func (r *Reconciler) preCheck(
 		return resolved, err
 	}
 
-	// A suspended server is deleted and its pods do not run, so the objects
-	// that the settings and the bucket name are not consulted: a Secret
-	// deleted during the suspension must not flap Ready, which reports
-	// Suspended.
-	if resolved.values.Suspend {
-		return resolved, nil
-	}
-
-	// ResolveSettings returns settings only for a class with a parametersRef.
-	if settings != nil {
+	// A suspended server is deleted and its pods do not run, so a Secret or a
+	// bucket that goes away during the suspension must not flap Ready, which
+	// reports Suspended. ResolveSettings returns settings only for a class
+	// with a parametersRef.
+	if !resolved.values.Suspend && settings != nil {
 		refs := eck.RequiredReferences(settings)
 		if err := r.checkReferences(ctx, server, class.ParametersRef.Name, refs); err != nil {
 			return resolved, err
 		}
 	}
 
+	// A suspended server still resolves its bucket: without it the keystore
+	// Secret, the identity of the ServiceAccount, and the bucket parts of the
+	// node template go with the suspension.
 	resolved.storage, err = r.resolveSnapshotStorage(ctx, server.Namespace, resolved.values)
+	var unresolved *conditions.PreCheckFailure
+	if resolved.values.Suspend && errors.As(err, &unresolved) {
+		return resolved, nil
+	}
 
 	return resolved, err
 }

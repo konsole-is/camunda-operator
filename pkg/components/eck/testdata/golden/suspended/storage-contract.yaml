@@ -18,3 +18,4 @@ spec:
   endpoint: https://my-cluster-es-es-http.my-cluster-ns.svc:9200
   engine: elasticsearch
   nodeCount: 3
+  snapshotRepository: my-cluster-ns.my-cluster-es

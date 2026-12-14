@@ -70,7 +70,7 @@ var serviceMonitorKind = monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.S
 type resolvedSpec struct {
 	values eck.Resolved
 	// storage is the bucket of the server, nil when the server names none or
-	// is suspended.
+	// is suspended on a bucket that does not resolve.
 	storage *eck.SnapshotStorage
 }
 

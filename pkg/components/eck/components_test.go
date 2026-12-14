@@ -260,14 +260,16 @@ func TestGoldenRealistic(t *testing.T) {
 
 // Suspension is a runtime mutation: the wrapper switches the applied resource
 // to the retaining volume policy, then deletes it. It never alters the
-// declared state, in particular the data volume claims.
+// declared state, in particular the data volume claims. A suspended server
+// keeps its bucket, so the keystore Secret and its secure settings source
+// stay.
 func TestGoldenSuspended(t *testing.T) {
 	t.Parallel()
 
-	f := goldenMinimal()
+	f := goldenMinimal().withBucket()
 	f.server.Spec.Suspend = true
 
-	assertGoldens(t, "suspended", f, nil)
+	assertGoldens(t, "suspended", f, staticS3Storage())
 }
 
 // snapshotBucket returns the golden S3 bucket contract with the given auth.
@@ -307,7 +309,13 @@ func TestGoldenSnapshotCredentials(t *testing.T) {
 		Entries:    []providersv1.SecureSettingEntry{{Key: "someKey", Path: "some.secure.setting"}},
 	}}
 	f.server.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "es-prod"}
-	storage := &SnapshotStorage{
+
+	assertGoldens(t, "snapshot-credentials", f, staticS3Storage())
+}
+
+// staticS3Storage returns the golden S3 bucket with static keys, resolved.
+func staticS3Storage() *SnapshotStorage {
+	return &SnapshotStorage{
 		Config: snapshotBucket(v1.S3StorageAuth{
 			Type: v1.ObjectStorageAuthTypeCredentials,
 			Credentials: &v1.S3Credentials{
@@ -320,8 +328,6 @@ func TestGoldenSnapshotCredentials(t *testing.T) {
 		}),
 		Credentials: &objectstore.Credentials{AccessKeyID: "minio-root", SecretAccessKey: "minio-secret"},
 	}
-
-	assertGoldens(t, "snapshot-credentials", f, storage)
 }
 
 // A GCS bucket with a static key carries the whole service-account JSON in
