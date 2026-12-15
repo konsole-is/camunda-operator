@@ -1,6 +1,4 @@
-import type { V1Namespace } from "@kubernetes/client-node";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { KindName } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
 import { presetDescription } from "@/lib/labels";
@@ -20,7 +18,7 @@ export type Fact = { label: string; value: string };
 
 /**
  * PresetRow is one preset of the list. id is <slug>/<name>, unique over the
- * two kinds. lastChanged is an ISO time. blockedBy says why delete is not
+ * kinds. lastChanged is an ISO time. blockedBy says why delete is not
  * offered, and is set exactly when deletable is false.
  */
 export type PresetRow = {
@@ -49,18 +47,12 @@ const FACTS: Record<PresetKind, [string, string[]][]> = {
     ["Memory", ["zeebe", "resources", "requests", "memory"]],
     ["Storage", ["zeebe", "storageSize"]],
   ],
-  ElasticsearchClusterPreset: [
-    ["Nodes", ["replicas"]],
-    ["CPU", ["resources", "requests", "cpu"]],
-    ["Memory", ["resources", "requests", "memory"]],
-    ["Storage", ["storageSize"]],
-  ],
 };
 
 /**
  * presetFacts returns the key facts that body sets, in a fixed order for
- * each kind: the brokers or nodes, the partitions of a cluster,
- * the CPU and memory requests, and the storage size.
+ * each kind: the brokers, the partitions, the CPU and memory requests of
+ * the brokers, and the storage size.
  */
 export function presetFacts(
   kind: PresetKind,
@@ -93,7 +85,6 @@ export function presetRows(
 ): PresetRow[] {
   const lists: Record<PresetKind, readonly PresetObject[]> = {
     CamundaClusterPreset: sources.clusterPresets,
-    ElasticsearchClusterPreset: sources.elasticsearchPresets,
   };
   // A Resource is plain JSON, so it differs from its model type only in its
   // timestamps, which presetDeleteChecks does not read.
@@ -101,8 +92,6 @@ export function presetRows(
     {
       ...sources,
       environments: sources.environments as unknown as Environment[],
-      namespaces: sources.namespaces as unknown as V1Namespace[],
-      registrations: sources.registrations as unknown as PluginRegistration[],
     },
     errors.map((e) => e.kind),
     pending,
@@ -126,11 +115,7 @@ export function presetRows(
           allowedIn: allowed,
           users,
           allowedUnknown: unread.includes("Environment"),
-          // The environments give the policy of a claim of an Elasticsearch
-          // preset, so they find its users too.
-          usersUnknown: unread.some(
-            (k) => k !== "Environment" || kind !== "CamundaClusterPreset",
-          ),
+          usersUnknown: unread.some((k) => k !== "Environment"),
           ...(changed !== undefined && { lastChanged: changed }),
           deletable: blockedBy === undefined,
           ...(blockedBy !== undefined && { blockedBy }),
@@ -141,12 +126,10 @@ export function presetRows(
 
 const USER_WORDS: [readonly PresetUserKind[], string][] = [
   [["CamundaCluster"], "cluster"],
-  [["ElasticsearchCluster"], "Elasticsearch cluster"],
-  [["CamundaClusterClaim", "CamundaManagementClusterClaim"], "claim"],
-  [["PluginRequest"], "request"],
+  [["CamundaClusterClaim"], "claim"],
 ];
 
-/** usedByLabel returns "Unused", or the number of users of each kind, such as "2 clusters, 1 claim". Both claim kinds count as claims. */
+/** usedByLabel returns "Unused", or the number of users of each kind, such as "2 clusters, 1 claim". */
 export function usedByLabel(users: readonly PresetUser[]): string {
   const counts = USER_WORDS.flatMap(([kinds, word]) => {
     const n = users.filter((u) => kinds.includes(u.kind)).length;

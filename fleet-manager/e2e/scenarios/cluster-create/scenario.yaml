@@ -1,11 +1,13 @@
 schemaVersion: 1
 description: >-
-  An Environment Apps that lets a claim create its namespace with the
-  label team, and that asks for a new search server as secondary storage.
-  A claim picks the class eck or search-small of the search server and
-  its size, and the Environment gives its storage size. It also allows a new PostgreSQL server of the class
-  cloudnative-pg, whose class and size values a claim sets. One namespace, apps-existing, belongs to it. The cluster create flow writes a new namespace and a
-  claim in it. No controller runs while the page test runs.
+  An Environment Apps that allows the cluster preset small, that lets a
+  claim create its namespace with the label team, and that asks for a new
+  search server as secondary storage. A claim picks the class eck or
+  search-small of the search server and its size, and the Environment gives
+  its storage size. It also allows a new PostgreSQL server of the class
+  cloudnative-pg, whose class and size values a claim sets. One namespace,
+  apps-existing, belongs to it. The cluster create flow writes a new
+  namespace and a claim in it. No controller runs while the page test runs.
 seed:
   - apiVersion: v1
     kind: Namespace
@@ -36,14 +38,6 @@ seed:
           replicas: 1
           partitions: 1
           replicationFactor: 1
-  - apiVersion: providers.camunda.io/v1
-    kind: ElasticsearchClusterPreset
-    metadata:
-      name: small-es
-    spec:
-      cluster:
-        replicas: 1
-        storageSize: "16Gi"
   - apiVersion: core.camunda.io/v1
     kind: SearchServerClass
     metadata:
@@ -76,7 +70,6 @@ seed:
       platformConfigRef: default-platform
       presets:
         camundaCluster: [small]
-        elasticsearchCluster: [small-es]
       databaseServerClasses: [cloudnative-pg]
       searchServerClasses: [eck, search-small]
       releases:

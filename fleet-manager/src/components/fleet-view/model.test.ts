@@ -174,7 +174,7 @@ describe("componentDots", () => {
     section("secondary-storage", "Secondary storage", 50),
   ];
 
-  it("gives an Elasticsearch cluster of a claim the processes, Optimize, and its sections", () => {
+  it("gives a search server of a claim the processes, Optimize, and its sections", () => {
     const orders = cluster("team-a", "orders", {
       claim: "orders",
       spec: {
@@ -189,7 +189,7 @@ describe("componentDots", () => {
         claims: [
           claim("team-a", "orders", {
             plugins: [
-              { section: "secondary-storage", registration: "elasticsearch" },
+              { section: "secondary-storage", registration: "search-server" },
               {
                 section: "backup-storage",
                 registration: "existing-object-storage",
@@ -199,7 +199,7 @@ describe("componentDots", () => {
         ],
         sections,
         registrations: [
-          registration("elasticsearch", "New Elasticsearch cluster"),
+          registration("search-server", "New search server"),
           registration("existing-object-storage", "Existing bucket"),
         ],
         optimizes: [
@@ -217,7 +217,7 @@ describe("componentDots", () => {
       "Connectors",
       "Optimize",
       "Backup storage (Existing bucket)",
-      "Secondary storage (New Elasticsearch cluster)",
+      "Secondary storage (New search server)",
     ]);
     expect(dots.every((d) => d.used)).toBe(true);
     expect(dots.slice(-2).map((d) => d.id)).toEqual([

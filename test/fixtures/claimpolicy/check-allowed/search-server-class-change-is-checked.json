@@ -1,19 +1,14 @@
 {
   "schemaVersion": 1,
-  "name": "A preset that the request of another registration carries as its class is checked",
+  "name": "A class change of an existing claim is checked against the current list",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "elasticsearchCluster": [
-            "small"
-          ]
-        },
-        "databaseServerClasses": [
-          "large"
+        "searchServerClasses": [
+          "medium"
         ]
       }
     },
@@ -21,14 +16,14 @@
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
+            "search-server",
             "database-server"
           ]
         }
       },
       "parameters": {
-        "elasticsearch": {
-          "preset": {
+        "search-server": {
+          "class": {
             "claimEditable": true
           }
         }
@@ -37,9 +32,9 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch",
+        "registration": "search-server",
         "parameters": {
-          "preset": "large"
+          "class": "large"
         }
       }
     ],
@@ -50,9 +45,9 @@
         },
         "spec": {
           "section": "secondary-storage",
-          "registration": "database-server",
+          "registration": "search-server",
           "parameters": {
-            "class": "large"
+            "class": "small"
           }
         }
       }
@@ -61,7 +56,7 @@
   "result": {
     "refusal": {
       "reason": "NotAllowed",
-      "message": "ElasticsearchClusterPreset \"large\" is not in spec.presets.elasticsearchCluster of Environment \"dev\""
+      "message": "SearchServerClass \"large\" is not in spec.searchServerClasses of Environment \"dev\""
     }
   }
 }

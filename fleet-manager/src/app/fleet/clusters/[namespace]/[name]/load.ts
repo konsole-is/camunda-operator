@@ -74,7 +74,6 @@ export async function loadClusterPage(
     platformConfigs,
     managementAuthConfigs,
     grants,
-    elasticsearchClusters,
     searchServers,
     searchServerClasses,
   ] = await Promise.all([
@@ -110,7 +109,6 @@ export async function loadClusterPage(
     listRecorded("CamundaPlatformConfig", {}),
     listRecorded("ManagementAuthConfig", {}),
     listRecorded("Grant", inNamespace),
-    listRecorded("ElasticsearchCluster", inNamespace),
     listRecorded("SearchServer", inNamespace),
     listRecorded("SearchServerClass", {}),
   ]);
@@ -188,7 +186,6 @@ export async function loadClusterPage(
     platformConfigs,
     managementAuthConfigs,
     grants,
-    elasticsearchClusters,
     searchServers,
     searchServerClasses,
     fieldDocs: fieldDocsOf(fields),

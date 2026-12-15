@@ -22,7 +22,6 @@ function sources(
 ): ReleaseUsageSources {
   return {
     clusters: [],
-    elasticsearchClusters: [],
     searchServers: [],
     databaseServers: [],
     claims: [],
@@ -50,7 +49,6 @@ function namespace(name: string, environment?: string): V1Namespace {
 
 const empty = {
   clusters: [],
-  elasticsearchClusters: [],
   searchServers: [],
   databaseServers: [],
   claims: [],
@@ -66,15 +64,14 @@ describe("releaseUsage", () => {
             user("team-b", "billing", "r1"),
             user("team-a", "orders", "r1"),
           ],
-          elasticsearchClusters: [user("team-a", "search", "r1")],
+          searchServers: [user("team-a", "search", "r1")],
           databaseServers: [user("team-a", "db", "r2")],
           claims: [user("team-a", "orders", "r1")],
         }),
       ),
     ).toEqual({
       clusters: ["team-a/orders", "team-b/billing"],
-      elasticsearchClusters: ["team-a/search"],
-      searchServers: [],
+      searchServers: ["team-a/search"],
       databaseServers: [],
       claims: ["team-a/orders"],
     });
@@ -159,7 +156,6 @@ describe("releaseSecretNamespaces", () => {
         ...sources({
           clusters: [user("team-b", "billing", "r1")],
           claims: [user("team-a", "orders", "r1")],
-          elasticsearchClusters: [user("team-a", "search", "r1")],
         }),
         environments: [environment("production", ["r1"])],
         namespaces: [namespace("team-orders", "production")],

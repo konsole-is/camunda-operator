@@ -53,18 +53,23 @@ function clusterRoleRules(): Rule[] {
   return (parse(text) as { rules: Rule[] }).rules;
 }
 
+// These CRDs exist, and the app reads no object of them, so KindMap has no
+// entry for them.
+const UNREAD_KINDS = ["ElasticsearchCluster", "ElasticsearchClusterPreset"];
+
 describe("KindMap", () => {
-  it.each(crds.map((crd) => [crd.spec.names.kind, crd] as const))(
-    "maps %s as its CRD serves it",
-    (kind, crd) => {
-      expect(KindMap[kind as KindName]).toEqual({
-        group: crd.spec.group,
-        version: crd.spec.versions.find((v) => v.served && v.storage)!.name,
-        plural: crd.spec.names.plural,
-        scope: crd.spec.scope,
-      });
-    },
-  );
+  it.each(
+    crds
+      .filter((crd) => !UNREAD_KINDS.includes(crd.spec.names.kind))
+      .map((crd) => [crd.spec.names.kind, crd] as const),
+  )("maps %s as its CRD serves it", (kind, crd) => {
+    expect(KindMap[kind as KindName]).toEqual({
+      group: crd.spec.group,
+      version: crd.spec.versions.find((v) => v.served && v.storage)!.name,
+      plural: crd.spec.names.plural,
+      scope: crd.spec.scope,
+    });
+  });
 
   it.each(Object.entries(KindMap))(
     "%s can be listed and watched under the ClusterRole of the chart",

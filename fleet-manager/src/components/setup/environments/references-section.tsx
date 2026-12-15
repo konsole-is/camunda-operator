@@ -16,7 +16,7 @@ const namesOf = (objects: readonly { metadata?: { name?: string } }[]) =>
   objects.map((o) => o.metadata?.name ?? "");
 
 /**
- * ReferencesSection edits the platform config, the two preset lists, the
+ * ReferencesSection edits the platform config, the cluster preset list, the
  * database server classes, the search server classes, the allowed releases,
  * and the default release.
  * A name of the spec that no object has shows "Not found", and a class that
@@ -76,14 +76,6 @@ export function ReferencesSection({
           empty="No cluster preset exists."
           noneText="No cluster preset is allowed, so a cluster claim can use none."
           onChange={(list) => presets("camundaCluster", list)}
-        />
-        <NameChecklist
-          legend="Elasticsearch presets"
-          available={namesOf(sources.elasticsearchPresets)}
-          selected={spec.presets?.elasticsearchCluster ?? []}
-          empty="No Elasticsearch preset exists."
-          noneText="No Elasticsearch preset is allowed, so the built-in Elasticsearch of a new claim can use none."
-          onChange={(list) => presets("elasticsearchCluster", list)}
         />
       </EditorSection>
       <EditorSection title="Database server classes">

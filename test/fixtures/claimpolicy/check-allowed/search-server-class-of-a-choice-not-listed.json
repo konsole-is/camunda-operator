@@ -1,31 +1,29 @@
 {
   "schemaVersion": 1,
-  "name": "The preset of a choice is checked, not the name of the choice",
+  "name": "The class of a choice is checked, not the name of the choice",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "elasticsearchCluster": [
-            "small"
-          ]
-        }
+        "searchServerClasses": [
+          "small"
+        ]
       }
     },
     "policy": {
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
+            "search-server",
             "database-server"
           ]
         }
       },
       "parameters": {
-        "elasticsearch": {
-          "preset": {
+        "search-server": {
+          "class": {
             "claimEditable": true,
             "allowed": [
               {
@@ -41,9 +39,9 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch",
+        "registration": "search-server",
         "parameters": {
-          "preset": "big"
+          "class": "big"
         }
       }
     ]
@@ -51,7 +49,7 @@
   "result": {
     "refusal": {
       "reason": "NotAllowed",
-      "message": "ElasticsearchClusterPreset \"large\" is not in spec.presets.elasticsearchCluster of Environment \"dev\""
+      "message": "SearchServerClass \"large\" is not in spec.searchServerClasses of Environment \"dev\""
     }
   }
 }

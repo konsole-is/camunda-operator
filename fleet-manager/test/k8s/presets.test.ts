@@ -15,17 +15,18 @@ kc.loadFromFile(inject("kubeconfig"));
 const api = KubernetesObjectApi.makeApiClient(kc);
 const writer = directWriter(kc);
 
-// The editor of an Elasticsearch preset has no schema of its
-// own: the dry run of the review is the check against the CRD.
+// The dry run of the review is the check of a preset body against the CRD.
 describe.each([
   {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
-    body: "cluster",
-    spec: { cluster: { replicas: 3, storageSize: "64Gi" } },
-    typo: { replicas: 3, storageSize: "64Gi", storgeClassName: "fast" },
+    apiVersion: "core.camunda.io/v1",
+    kind: "CamundaClusterPreset",
+    spec: { cluster: { zeebe: { replicas: 3, storageSize: "64Gi" } } },
+    typo: {
+      zeebe: { replicas: 3, storageSize: "64Gi", storgeClassName: "fast" },
+    },
+    typoField: "storgeClassName",
   },
-])("an update of a $kind", ({ apiVersion, kind, body, spec, typo }) => {
+])("an update of a $kind", ({ apiVersion, kind, spec, typo, typoField }) => {
   const name = `typo-${randomUUID().slice(0, 8)}`;
   const ref = { apiVersion, kind, name };
   let live: PresetObject;
@@ -50,7 +51,7 @@ describe.each([
     expect(preview.errors).not.toEqual([]);
     expect(
       preview.errors.map((e) => `${e.path ?? ""} ${e.message}`).join("\n"),
-    ).toMatch(Object.keys(typo).at(-1) ?? "");
+    ).toMatch(typoField);
 
     const result = await writer.apply(change);
     expect(result.ok).toBe(false);
@@ -64,22 +65,19 @@ describe.each([
   it("writes a body that the CRD knows", async () => {
     const change = presetUpdateChange(live, {
       ...presetDraftOf(live),
-      body: {
-        ...(spec as unknown as Record<string, Record<string, unknown>>)[body],
-        storageSize: "80Gi",
-      },
+      body: { zeebe: { ...spec.cluster.zeebe, storageSize: "80Gi" } },
     });
     const preview = await writer.preview(change);
     expect(
       (preview.ownership ?? []).flatMap((o) => o.changed.map((f) => f.path)),
-    ).toEqual([`spec.${body}.storageSize`]);
+    ).toEqual(["spec.cluster.zeebe.storageSize"]);
     const taken = withTakeOver(change, preview.ownership ?? []);
     expect((await writer.preview(taken)).errors).toEqual([]);
     expect((await writer.apply(taken)).ok).toBe(true);
     const after = await readObject(kc, ref);
     expect(
-      (after?.spec as Record<string, Record<string, unknown>>)[body]
-        .storageSize,
+      (after?.spec as { cluster: { zeebe: { storageSize: string } } }).cluster
+        .zeebe.storageSize,
     ).toBe("80Gi");
   });
 });

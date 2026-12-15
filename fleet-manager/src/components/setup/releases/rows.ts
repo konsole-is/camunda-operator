@@ -79,14 +79,13 @@ export function releaseRows(sources: ReleasesData & SourceReads): ReleaseRow[] {
 }
 
 /**
- * usedByText counts the clusters, Elasticsearch clusters, search servers,
- * and database servers of usage. When none of them exists, it counts the
- * claims, and says "Unused" when there is no claim either.
+ * usedByText counts the clusters, search servers, and database servers of
+ * usage. When none of them exists, it counts the claims, and says "Unused"
+ * when there is no claim either.
  */
 export function usedByText(usage: ReleaseUsage): string {
   const parts = [
     count(usage.clusters.length, "cluster"),
-    count(usage.elasticsearchClusters.length, "Elasticsearch cluster"),
     count(usage.searchServers.length, "search server"),
     count(usage.databaseServers.length, "database server"),
   ].filter((part) => part !== undefined);

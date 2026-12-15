@@ -84,7 +84,7 @@ The selections of a claim do not change after creation. Delete the claim, and cr
 | [CamundaClusterClaim](camundaclusterclaim.md) `orders` | `CamundaCluster` | `orders-camunda`, the account of every pod of the cluster except the connectors. A section with the slot `connectorsIdentity` targets `orders-connectors`. |
 | [CamundaManagementClusterClaim](camundamanagementclusterclaim.md) `my-plane` | `CamundaManagementCluster` | `my-plane-management`, the account of every workload of the plane. |
 
-Only the request of the section with the slot `workloadIdentity`, the core section `cloud-identity`, gets `target.additionalServiceAccounts`. The list holds the ServiceAccounts of the built-in storage that the claim selects: `<claim>-es-es` for `elasticsearch`, `<claim>-search-es` for `search-server`, and `<claim>-pg-postgres` for `database-server`. The plugin of `cloud-identity` trusts these accounts too, so that Elasticsearch or PostgreSQL can write to the backup bucket.
+Only the request of the section with the slot `workloadIdentity`, the core section `cloud-identity`, gets `target.additionalServiceAccounts`. The list holds the ServiceAccounts of the built-in storage that the claim selects: `<claim>-search-es` for `search-server`, and `<claim>-pg-postgres` for `database-server`. The plugin of `cloud-identity` trusts these accounts too, so that Elasticsearch or PostgreSQL can write to the backup bucket.
 
 A component of a management plane with a `serviceAccount` block of its own does not get this access. See [ServiceAccounts](camundamanagementcluster.md#serviceaccounts).
 
@@ -122,12 +122,11 @@ Set `spec.deletionPolicy: Delete` on the claim, or install a version of the plug
 
 ## Built-in requests
 
-The operator serves the requests of eight [built-in registrations](pluginregistration.md#built-in-registrations):
+The operator serves the requests of seven [built-in registrations](pluginregistration.md#built-in-registrations):
 
 | Registration | Parameters | Inputs | Outputs |
 | --- | --- | --- | --- |
 | `search-server` | `class` (required), `releaseRef` (required), `engine`, `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `search` |
-| `elasticsearch` | `preset` (required), `releaseRef` (required), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `search` |
 | `database-server` | `class` (required), `releaseRef` (required), `size`, `instances`, `storageSize`, `retentionDays`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays`, `parameters` | `storageClassName`, `objectStorageConfig`, `serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-object-storage` | `name` (required): an `ObjectStorageConfig` | none | `objectStorageConfig` |
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
@@ -145,7 +144,7 @@ Each object that the operator creates for a built-in request has these labels:
 
 | Label | Value |
 | --- | --- |
-| `plugins.camunda.io/registration` | The name of the registration, for example `elasticsearch`. |
+| `plugins.camunda.io/registration` | The name of the registration, for example `search-server`. |
 | `plugins.camunda.io/request` | The name of the request. |
 | `app.kubernetes.io/managed-by` | `camunda-operator` |
 
@@ -315,100 +314,6 @@ When the claim or you delete the request, the deletion policy applies to the ser
 
 - `Delete` deletes the `SearchServer` when the request owns it.
 - `Orphan` keeps the `SearchServer` and its data, without the owner reference to the request.
-
-### Elasticsearch
-
-A request of `elasticsearch` runs an Elasticsearch cluster for the claim `<claim>`. The claim writes the request, and fills `releaseRef` with the `CamundaRelease` of the claim. A request of the claim `orders`:
-
-```yaml
-apiVersion: plugins.camunda.io/v1alpha1
-kind: PluginRequest
-metadata:
-  name: orders-secondary-storage
-  namespace: my-cluster-ns
-  labels:
-    plugins.camunda.io/section: secondary-storage
-    plugins.camunda.io/registration: elasticsearch
-    fleet.camunda.io/claim: orders
-spec:
-  section: secondary-storage
-  registration: elasticsearch
-  claimRef:
-    kind: CamundaClusterClaim
-    name: orders
-  parameters:
-    preset: small
-    releaseRef: camunda-8-10
-    overrides:
-      replicas: 5
-      storageSize: 80Gi
-  inputs:
-    storageClassName: encrypted
-    objectStorageConfig: orders-backup
-  # ... the rest of your request
-```
-
-The operator creates the [ElasticsearchCluster](elasticsearchcluster.md) `<claim>-es`, here `orders-es`, in the namespace of the request. It starts from the `ElasticsearchClusterPreset` that `preset` names and takes its Elasticsearch version from the release. Each field in `overrides` replaces the value of the preset for that field. The cluster publishes the `SearchConfig` `<claim>-es`, and the output `storage` names it as `{"search":"<claim>-es"}`. The cluster has the [labels of a built-in request](#built-in-requests).
-
-The inputs come from other sections of the claim. Each input is optional:
-
-- `storageClassName` sets the StorageClass of the data volumes. Without it, the preset decides.
-- `objectStorageConfig` names the bucket of the snapshot repository. Without it, the preset decides.
-- `serviceAccountAnnotations` is a JSON object of strings. The ServiceAccount `<claim>-es-es` of the Elasticsearch pods gets these annotations, for workload identity to the bucket.
-
-With `objectStorageConfig` or `serviceAccountAnnotations`, the ServiceAccount of the pods is always `<claim>-es-es`, and the operator creates it. This replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount. If `serviceAccountAnnotations` is not a JSON object of strings, `Ready` is `False` with reason `InvalidParameters`. An override that does not fit the field of the `ElasticsearchCluster`, or a field that the override does not know, gives the same reason.
-
-`OutputsReady` turns `True` when the `SearchConfig` exists. `Ready` follows the `Ready` condition of the `ElasticsearchCluster`. `status.resources` lists the cluster, and `status.podSelector` selects its pods:
-
-```yaml
-status:
-  conditions:
-    - type: OutputsReady
-      status: "True"
-      reason: Healthy
-      message: Component is healthy.
-      observedGeneration: 1
-    - type: Ready
-      status: "True"
-      reason: Healthy
-      message: "backing: Component is healthy."
-      observedGeneration: 1
-  outputs:
-    storage: '{"search":"orders-es"}'
-  summary:
-    - label: Elasticsearch
-      value: Ready, 5 nodes
-      severity: Info
-    - label: Disk
-      value: 80Gi per node
-      severity: Info
-  resources:
-    - kind: ElasticsearchCluster
-      name: orders-es
-      onOrphan: Kept
-  podSelector:
-    matchLabels:
-      camunda.io/elasticsearch-cluster: orders-es
-```
-
-The first summary item counts the nodes by their data volumes. While the cluster is not `Ready`, its value is `not Ready (<reason>), <n> nodes` with the `Warning` severity, or `not Ready, <n> nodes` when the cluster reports no reason. While the cluster has not yet reported on its current spec, the value is `updating, <n> nodes`, also with `Warning`. Right after the request is created, the value is `waiting`, also with `Warning`.
-
-The storage size only grows. If `overrides.storageSize` is smaller than the size of the cluster, the cluster keeps its size, and the summary has a `Warning` item:
-
-```yaml
-status:
-  summary:
-    - label: Storage size
-      value: Storage size 20Gi is smaller than 50Gi, kept 50Gi
-      severity: Warning
-```
-
-Without `overrides.storageSize`, the size of the preset applies. If that size is smaller than the size of the cluster, the volumes keep their size, and the `ElasticsearchCluster` records a `StorageShrinkIgnored` event.
-
-When the claim or you delete the request, the deletion policy applies to the cluster:
-
-- `Delete` deletes the `ElasticsearchCluster`, and the request goes away after the cluster. A cluster of that name that the request does not own stays.
-- `Orphan` keeps the `ElasticsearchCluster` with its data and its labels, without the owner reference to the request. The request goes away when the owner reference is gone.
 
 ### PostgreSQL
 

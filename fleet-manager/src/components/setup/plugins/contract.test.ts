@@ -8,13 +8,13 @@ import {
 } from "./fixtures";
 
 const sources = registrationSources();
-const es = sources.registrations.find(
-  (r) => r.metadata.name === "elasticsearch",
+const server = sources.registrations.find(
+  (r) => r.metadata.name === "search-server",
 )!;
 
 describe("contractOf", () => {
-  it("shows the declared output of the built-in elasticsearch registration", () => {
-    const contract = contractOf(es, sources.sections, []);
+  it("shows the declared output of the built-in search-server registration", () => {
+    const contract = contractOf(server, sources.sections, []);
     expect(contract.outputs).toEqual([
       {
         key: "storage",
@@ -103,7 +103,7 @@ describe("contractOf", () => {
   });
 
   it("knows no section while PluginSection is not read", () => {
-    const contract = contractOf(es, [], ["PluginSection"]);
+    const contract = contractOf(server, [], ["PluginSection"]);
     expect(contract.sectionsUnknown).toBe(true);
   });
 

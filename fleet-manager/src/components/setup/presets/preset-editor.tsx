@@ -23,7 +23,6 @@ import { COMPONENTS, type SchemaGroup, type Step } from "@/lib/fields";
 import { without, withValue } from "@/lib/session";
 import type { PresetKind } from "@/lib/usage";
 import type { PresetDraft } from "./draft";
-import { presetLabel } from "./kinds";
 import { cannotSet, type PresetPart, presetParts } from "./merge-rules";
 import { missingSecrets } from "./secrets";
 
@@ -42,31 +41,22 @@ const GROUPS: Readonly<Record<PresetKind, readonly SettingsGroup[]>> = {
       fields: [],
     })),
   ],
-  ElasticsearchClusterPreset: [
-    {
-      label: presetLabel("ElasticsearchClusterPreset"),
-      component: "elasticsearch",
-      embedded: false,
-      fields: [],
-    },
-  ],
 };
 
 /**
- * PresetEditor edits draft, the body and the description of a preset of
- * kind. Every kind edits each field that it can set with the field editors
- * of the cluster page, and each group shows the merge rules of the fields
- * that the draft sets. A cluster preset edits the env lists of each scope
- * with EnvScopes. secrets are the Secret refs of each namespace whose
- * Secrets the body can name, and a Secret key that one of them lacks shows
- * as missing there. The editor names each list of secretsUnread: the lists
- * that secrets needs and that were not read. onDraft gets a function that
- * applies each valid edit to a draft. onErrors gets every error that the
- * editors show, and an empty list once they show none. While an editor
- * shows an error, the draft keeps the last valid value of its field. The
- * editors read draft once, so a caller gives the component a new key when
- * it replaces the draft. noSecretsText replaces the text of a Secret
- * reference setting that has no Secret to pick.
+ * PresetEditor edits draft, the body and the description of a preset of kind.
+ * It edits each field that the preset can set with the field editors of the
+ * cluster page, and each group shows the merge rules of the fields that the
+ * draft sets. It edits the env lists of each scope with EnvScopes. secrets
+ * are the Secret refs of each namespace whose Secrets the body can name, and
+ * a Secret key that one of them lacks shows as missing there. The editor
+ * names each list of secretsUnread: the lists that secrets needs and that
+ * were not read. onDraft gets a function that applies each valid edit to a
+ * draft. onErrors gets every error that the editors show, and an empty list
+ * once they show none. While an editor shows an error, the draft keeps the
+ * last valid value of its field. The editors read draft once, so a caller
+ * gives the component a new key when it replaces the draft. noSecretsText
+ * replaces the text of a Secret reference setting that has no Secret to pick.
  */
 export function PresetEditor({
   kind,
@@ -96,7 +86,7 @@ export function PresetEditor({
   const union = secretRefsUnion(secrets);
   const missing = missingSecrets(draft.body, union.missingIn).filter(
     // EnvScopes shows a missing key at its env entry.
-    (m) => kind !== "CamundaClusterPreset" || !m.env,
+    (m) => !m.env,
   );
 
   return (
@@ -165,7 +155,6 @@ function BodySettings({
   report: (source: string, messages: string[]) => void;
 }): ReactNode {
   const invalid = useRef<Record<string, string>>({});
-  const cluster = kind === "CamundaClusterPreset";
   const refused = cannotSet(kind);
   const parts = presetParts(kind, draft.body);
   const setBody = (
@@ -176,7 +165,7 @@ function BodySettings({
     if (path === undefined) return undefined;
     if (refused.some((r) => path === r || path.startsWith(`${r}.`)))
       return undefined;
-    if (cluster && ENV_LISTS.has(path.split(".").at(-1) ?? "") && isScope(path))
+    if (ENV_LISTS.has(path.split(".").at(-1) ?? "") && isScope(path))
       return undefined;
     const set = setting.value !== undefined;
     return {
@@ -196,7 +185,7 @@ function BodySettings({
             spec: draft.body,
             live,
           }).flatMap((s) => editable(s) ?? []);
-          const rules = rulesFor(kind, group, parts);
+          const rules = rulesFor(group, parts);
           return (
             <div key={group.component} className="flex min-w-0 flex-col gap-2">
               <SettingsEditor
@@ -247,25 +236,23 @@ function BodySettings({
           );
         })}
       </EditorSection>
-      {cluster && (
-        <EditorSection title="Environment variables">
-          <EnvScopes
-            spec={draft.body as EnvSpec}
-            secrets={secrets}
-            missingIn={missingIn}
-            otherSourceReason={OTHER_SOURCE_REASON}
-            onChange={(update, envErrors) => {
-              setBody(
-                (body) => update(body as EnvSpec) as Record<string, unknown>,
-              );
-              report(
-                "env",
-                envErrors.map((e) => `${e.path}: ${e.message}`),
-              );
-            }}
-          />
-        </EditorSection>
-      )}
+      <EditorSection title="Environment variables">
+        <EnvScopes
+          spec={draft.body as EnvSpec}
+          secrets={secrets}
+          missingIn={missingIn}
+          otherSourceReason={OTHER_SOURCE_REASON}
+          onChange={(update, envErrors) => {
+            setBody(
+              (body) => update(body as EnvSpec) as Record<string, unknown>,
+            );
+            report(
+              "env",
+              envErrors.map((e) => `${e.path}: ${e.message}`),
+            );
+          }}
+        />
+      </EditorSection>
     </>
   );
 }
@@ -290,8 +277,7 @@ function isScope(path: string): boolean {
   );
 }
 
-function rulesFor(kind: PresetKind, group: SettingsGroup, parts: PresetPart[]) {
-  if (kind !== "CamundaClusterPreset") return parts.flatMap((p) => p.settings);
+function rulesFor(group: SettingsGroup, parts: PresetPart[]) {
   const titles =
     group.component === "cluster"
       ? ["General", "Authentication", "Backup"]

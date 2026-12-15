@@ -38,7 +38,7 @@ export const WaitingForOutputs: Story = {
       {
         id: "storage",
         label: "Secondary storage",
-        detail: "New Elasticsearch",
+        detail: "New search server",
         checks: [
           { label: "Outputs", condition: { status: "True" } },
           {

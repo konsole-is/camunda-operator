@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 describe("CannotSetSection", () => {
   it("lists the fields that a preset cannot set", () => {
-    render(<CannotSetSection kind="ElasticsearchClusterPreset" />);
+    render(<CannotSetSection kind="CamundaClusterPreset" />);
     const list = screen.getByRole("list", {
       name: "Fields a preset cannot set",
     });
@@ -16,11 +16,21 @@ describe("CannotSetSection", () => {
         .getAllByRole("listitem")
         .map((i) => i.textContent),
     ).toEqual([
+      "platformConfigRef",
       "presetRef",
       "releaseRef",
-      "searchConfig",
+      "externalUrl",
+      "serviceAccount",
+      "secrets",
+      "storage",
+      "backupStorageRef",
+      "documentStorageRef",
+      "monitoring",
       "suspend",
+      "pause",
       "version",
+      "connectors.version",
+      "connectors.serviceAccount.name",
     ]);
   });
 });

@@ -23,16 +23,15 @@ type Story = StoryObj<typeof meta>;
 
 export const EmptyPreset: Story = { name: "Empty preset" };
 
-export const CopyOfAnElasticsearchPreset: Story = {
-  name: "Copy of an Elasticsearch preset",
+export const CopyOfAPreset: Story = {
+  name: "Copy of a preset",
   play: async ({ canvas }) => {
-    await userEvent.click(canvas.getByRole("radio", { name: "Elasticsearch" }));
     await userEvent.selectOptions(
       canvas.getByRole("combobox", { name: "Copy from" }),
-      "standard",
+      "medium",
     );
     const settings = canvas.getByRole("region", {
-      name: "Elasticsearch settings",
+      name: "Brokers settings",
     });
     await expect(settings).toBeVisible();
     const replicas = within(settings).getByRole("group", { name: "replicas" });

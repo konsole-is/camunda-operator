@@ -88,11 +88,11 @@ describe("fieldDocsOf", () => {
         docNames: ["spec", "zeebe", "partitions"],
       }),
       field({
-        key: "secondary-storage/elasticsearch:spec.parameters.spec",
+        key: "secondary-storage/search-server:spec.parameters.spec",
         target: {
           kind: "PluginRequest",
           section: "secondary-storage",
-          registration: "elasticsearch",
+          registration: "search-server",
         },
         group: "parameters",
       }),
@@ -109,11 +109,11 @@ describe("fieldDocsOf", () => {
   it("reads the doc of a field in the group of its kind", () => {
     const docs = fieldDocsOf([
       {
-        key: "secondary-storage/elasticsearch:spec.parameters",
+        key: "secondary-storage/search-server:spec.parameters",
         target: {
           kind: "PluginRequest",
           section: "secondary-storage",
-          registration: "elasticsearch",
+          registration: "search-server",
         },
         group: "parameters",
         path: "",
@@ -124,14 +124,14 @@ describe("fieldDocsOf", () => {
       },
     ]);
     expect(docs).toEqual({
-      "secondary-storage/elasticsearch:spec.parameters": fieldDocFor(
+      "secondary-storage/search-server:spec.parameters": fieldDocFor(
         "plugins.camunda.io",
         "PluginRequest",
         "spec.parameters",
       ),
     });
     expect(
-      docs["secondary-storage/elasticsearch:spec.parameters"],
+      docs["secondary-storage/search-server:spec.parameters"],
     ).toBeDefined();
   });
 });

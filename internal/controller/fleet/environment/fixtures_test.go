@@ -27,7 +27,6 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
@@ -63,15 +62,6 @@ func newRelease(name string) client.Object {
 
 func newClusterPreset(name string) client.Object {
 	return &v1.CamundaClusterPreset{ObjectMeta: metav1.ObjectMeta{Name: name}}
-}
-
-func newElasticsearchPreset(name string) client.Object {
-	return &providersv1.ElasticsearchClusterPreset{
-		ObjectMeta: metav1.ObjectMeta{Name: name},
-		Spec: providersv1.ElasticsearchClusterPresetSpec{
-			Cluster: providersv1.ElasticsearchClusterSpec{Replicas: new(int32(3))},
-		},
-	}
 }
 
 func newDatabaseServerClass(name string) client.Object {

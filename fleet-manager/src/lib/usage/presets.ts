@@ -1,17 +1,7 @@
 // This module runs in the browser and on the server.
-import type { V1Namespace } from "@kubernetes/client-node";
 import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
-import {
-  BUILTIN_OPTIONS,
-  byCodeUnit,
-  decodeObject,
-  nameOf,
-  own,
-  type ResolvedPolicy,
-} from "@/lib/policy";
-import { requestedParameters } from "./requested";
+import { byCodeUnit } from "@/lib/policy";
 
 /**
  * presetUsage returns, for each preset that a cluster uses, the
@@ -36,15 +26,10 @@ export function presetUsage(
 }
 
 /** PresetKind is a kind of preset. */
-export type PresetKind = "CamundaClusterPreset" | "ElasticsearchClusterPreset";
+export type PresetKind = "CamundaClusterPreset";
 
 /** PresetUserKind is a kind of object that can name a preset, in the order that presetUsers sorts by. */
-export type PresetUserKind =
-  | "CamundaCluster"
-  | "ElasticsearchCluster"
-  | "CamundaClusterClaim"
-  | "CamundaManagementClusterClaim"
-  | "PluginRequest";
+export type PresetUserKind = "CamundaCluster" | "CamundaClusterClaim";
 
 /** PresetUser is one object that names a preset. */
 export type PresetUser = {
@@ -54,158 +39,71 @@ export type PresetUser = {
 };
 
 type Named = { metadata: { namespace?: string; name?: string } };
-type Selecting = Named & {
-  spec: {
-    plugins?: { section: string; registration: string; parameters?: unknown }[];
-  };
-  status?: { resolvedPolicy?: ResolvedPolicy };
-};
 type Referring = Named & { spec: { presetRef?: string } };
 
-/** PresetUsageSources holds the lists that presetUsers reads, in all namespaces. */
+/** PresetUsageSources holds the lists that presetUsers and the delete guard read, in all namespaces. */
 export type PresetUsageSources = {
   clusters: readonly Referring[];
-  elasticsearchClusters: readonly Referring[];
-  clusterClaims: readonly (Selecting & Referring)[];
-  planeClaims: readonly Selecting[];
-  requests: readonly (Named & {
-    spec: { registration: string; parameters?: unknown };
-  })[];
+  clusterClaims: readonly Referring[];
   environments: readonly Environment[];
-  namespaces: readonly V1Namespace[];
-  registrations: readonly PluginRegistration[];
 };
 
 const USER_ORDER: readonly PresetUserKind[] = [
   "CamundaCluster",
-  "ElasticsearchCluster",
   "CamundaClusterClaim",
-  "CamundaManagementClusterClaim",
-  "PluginRequest",
 ];
 
+// RESOURCE_KIND is the kind that each preset kind is the preset of.
+const RESOURCE_KIND: Record<PresetKind, PresetUserKind> = {
+  CamundaClusterPreset: "CamundaCluster",
+};
+
 /**
- * presetResources returns the resources of the kind that kind is the preset
- * of (CamundaCluster or ElasticsearchCluster) whose
- * spec.presetRef is name. They are sorted by namespace, then name, by code
+ * presetResources returns the clusters whose spec.presetRef is the preset
+ * called name of kind. They are sorted by namespace, then name, by code
  * unit. An empty name matches nothing.
  */
 export function presetResources(
   kind: PresetKind,
   name: string,
-  sources: Pick<PresetUsageSources, "clusters" | "elasticsearchClusters">,
+  sources: Pick<PresetUsageSources, "clusters">,
 ): PresetUser[] {
   if (name === "") return [];
-  const [userKind, list] = resourcesOf(kind, sources);
-  return sortUsers(
-    list
-      .filter((r) => r.spec.presetRef === name)
-      .map((r) => userOf(userKind, r)),
-  );
+  return sortUsers(namingUsers(RESOURCE_KIND[kind], sources.clusters, name));
 }
 
 /**
- * presetUsers returns every object that names the preset name of kind: the
- * resources of presetResources; for a cluster preset, the cluster claims
- * whose spec.presetRef is name; each claim of either kind with a selection,
- * and each request, of a built-in registration whose preset parameter lists
- * kind, when that parameter, or the one that requestedParameters gives its
- * request, is name. A claim names a preset this way before its resource
- * exists. Each object is in the list once, sorted by kind in the order of
- * PresetUserKind, then namespace, then name, by code unit. An empty name
- * matches nothing.
+ * presetUsers returns every object that names the preset called name of
+ * kind: the clusters of presetResources and the cluster claims whose
+ * spec.presetRef is name. A claim names a preset this way before its
+ * cluster exists. Each object is in the list once, sorted by kind in the
+ * order of PresetUserKind, then namespace, then name, by code unit. An
+ * empty name matches nothing.
  */
 export function presetUsers(
   kind: PresetKind,
   name: string,
-  sources: PresetUsageSources,
+  sources: Pick<PresetUsageSources, "clusters" | "clusterClaims">,
 ): PresetUser[] {
-  return findPresetUsers(sources)(kind, name);
+  if (name === "") return [];
+  return sortUsers([
+    ...presetResources(kind, name, sources),
+    ...namingUsers("CamundaClusterClaim", sources.clusterClaims, name),
+  ]);
 }
 
-/**
- * findPresetUsers returns presetUsers over sources. It resolves the claim
- * policies when it is called, so a caller that looks up many presets in the
- * same sources calls it once and then calls the result for each preset.
- */
-export function findPresetUsers(
-  sources: PresetUsageSources,
-): (kind: PresetKind, name: string) => PresetUser[] {
-  const claims = [
-    ...sources.clusterClaims.map((claim) =>
-      claimUse("CamundaClusterClaim", claim, claim.spec.presetRef, sources),
-    ),
-    ...sources.planeClaims.map((claim) =>
-      claimUse("CamundaManagementClusterClaim", claim, undefined, sources),
-    ),
-  ];
-  return (kind, name) => {
-    if (name === "") return [];
-    const names = (registration: string, parameters: unknown) =>
-      own(BUILTIN_OPTIONS, registration)?.lists.preset === kind &&
-      nameOf(decodeObject(parameters)?.preset) === name;
-    const users = presetResources(kind, name, sources);
-    for (const claim of claims) {
-      const byRef = kind === "CamundaClusterPreset" && claim.presetRef === name;
-      const selects = claim.selections.some(
-        (s, i) =>
-          names(s.registration, s.parameters) ||
-          names(s.registration, claim.requested[i]),
-      );
-      if (byRef || selects) users.push(claim.user);
-    }
-    for (const request of sources.requests) {
-      if (names(request.spec.registration, request.spec.parameters))
-        users.push(userOf("PluginRequest", request));
-    }
-    return sortUsers(users);
-  };
-}
-
-type ClaimUse = {
-  user: PresetUser;
-  presetRef?: string;
-  selections: { registration: string; parameters?: unknown }[];
-  requested: unknown[];
-};
-
-function claimUse(
-  kind: PresetUserKind,
-  claim: Selecting,
-  presetRef: string | undefined,
-  sources: PresetUsageSources,
-): ClaimUse {
-  const selections = claim.spec.plugins ?? [];
-  return {
-    user: userOf(kind, claim),
-    presetRef,
-    selections,
-    requested: selections.map((s) =>
-      own(BUILTIN_OPTIONS, s.registration)?.lists.preset === undefined
-        ? undefined
-        : requestedParameters(claim, s, sources),
-    ),
-  };
-}
-
-function resourcesOf(
-  kind: PresetKind,
-  sources: Pick<PresetUsageSources, "clusters" | "elasticsearchClusters">,
-): [PresetUserKind, readonly Referring[]] {
-  switch (kind) {
-    case "CamundaClusterPreset":
-      return ["CamundaCluster", sources.clusters];
-    case "ElasticsearchClusterPreset":
-      return ["ElasticsearchCluster", sources.elasticsearchClusters];
-  }
-}
-
-function userOf(kind: PresetUserKind, object: Named): PresetUser {
-  return {
-    kind,
-    namespace: object.metadata.namespace ?? "",
-    name: object.metadata.name ?? "",
-  };
+function namingUsers(
+  userKind: PresetUserKind,
+  list: readonly Referring[],
+  name: string,
+): PresetUser[] {
+  return list
+    .filter((r) => r.spec.presetRef === name)
+    .map((r) => ({
+      kind: userKind,
+      namespace: r.metadata.namespace ?? "",
+      name: r.metadata.name ?? "",
+    }));
 }
 
 function sortUsers(users: PresetUser[]): PresetUser[] {

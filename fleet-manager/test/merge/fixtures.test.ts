@@ -5,9 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
 import type { CamundaClusterPresetSpec } from "@/generated/crds/camundaclusterpreset";
 import type { CamundaReleaseSpec } from "@/generated/crds/camundarelease";
-import type { ElasticsearchClusterSpec } from "@/generated/crds/elasticsearchcluster";
-import type { ElasticsearchClusterPresetSpec } from "@/generated/crds/elasticsearchclusterpreset";
-import { mergeCluster, mergeElasticsearch, type Merged } from "@/lib/merge";
+import { mergeCluster, type Merged } from "@/lib/merge";
 import {
   loadMergeFixtures,
   sourceProblems,
@@ -37,36 +35,24 @@ const validCase = {
 
 describe("loadMergeFixtures", () => {
   it("reads every case of the kind in file name order", async () => {
-    const dir = await fixtureDir("elasticsearchcluster", {
+    const dir = await fixtureDir("camundacluster", {
       "b.json": { ...validCase, name: "second" },
       "a.json": { ...validCase, name: "first" },
     });
 
-    const fixtures = loadMergeFixtures("elasticsearchcluster", dir);
+    const fixtures = loadMergeFixtures("camundacluster", dir);
 
     expect(fixtures.map((f) => f.name)).toEqual(["first", "second"]);
-    expect(fixtures[0].file).toBe(
-      path.join(dir, "elasticsearchcluster", "a.json"),
-    );
+    expect(fixtures[0].file).toBe(path.join(dir, "camundacluster", "a.json"));
   });
 
   it("refuses a schemaVersion that it does not know and names the file", async () => {
-    const dir = await fixtureDir("elasticsearchcluster", {
+    const dir = await fixtureDir("camundacluster", {
       "future.json": { ...validCase, schemaVersion: 2 },
     });
 
-    expect(() => loadMergeFixtures("elasticsearchcluster", dir)).toThrow(
+    expect(() => loadMergeFixtures("camundacluster", dir)).toThrow(
       /future\.json: schemaVersion 2 is not 1/,
-    );
-  });
-
-  it("refuses a release in a case of a storage kind", async () => {
-    const dir = await fixtureDir("elasticsearchcluster", {
-      "release.json": { ...validCase, release: { version: "8.9.4" } },
-    });
-
-    expect(() => loadMergeFixtures("elasticsearchcluster", dir)).toThrow(
-      /release\.json: a elasticsearchcluster case must not have a release/,
     );
   });
 
@@ -138,14 +124,6 @@ const runs: Array<[MergeKind, MergeRun]> = [
         f.spec as unknown as CamundaClusterSpec,
       ),
   ],
-  [
-    "elasticsearchcluster",
-    (f) =>
-      mergeElasticsearch(
-        f.preset as unknown as ElasticsearchClusterPresetSpec | undefined,
-        f.spec as unknown as ElasticsearchClusterSpec,
-      ),
-  ],
 ];
 
 describe.each(runs)("the %s merge", (kind, merge) => {
@@ -164,9 +142,6 @@ describe.each(runs)("the %s merge", (kind, merge) => {
       expect(sourceProblems(spec as Record<string, unknown>, source)).toEqual(
         [],
       );
-      if (kind !== "camundacluster") {
-        expect(Object.values(source)).not.toContain("release");
-      }
     },
   );
 });

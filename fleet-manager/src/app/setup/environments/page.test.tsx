@@ -51,7 +51,6 @@ describe("EnvironmentsPage", () => {
       "CamundaPlatformConfig",
       "CamundaRelease",
       "DatabaseServerClass",
-      "ElasticsearchClusterPreset",
       "Environment",
       "Namespace",
       "PluginRegistration",

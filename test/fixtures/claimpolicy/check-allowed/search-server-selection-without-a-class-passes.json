@@ -1,19 +1,29 @@
 {
   "schemaVersion": 1,
-  "name": "Without an Environment, every Elasticsearch preset passes",
+  "name": "A storage selection whose request gets no class passes, and the parameter schema decides",
   "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
     "policy": {
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
+            "search-server",
             "database-server"
           ]
         }
       },
       "parameters": {
-        "elasticsearch": {
-          "preset": {
+        "search-server": {
+          "class": {
             "claimEditable": true
           }
         }
@@ -22,10 +32,7 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch",
-        "parameters": {
-          "preset": "large"
-        }
+        "registration": "search-server"
       }
     ]
   },

@@ -142,11 +142,11 @@ describe("parameterRows", () => {
   });
 
   it("leaves out the parameters that the claim controller sets", () => {
-    const es = registrationSources().registrations.find(
-      (r) => r.metadata.name === "elasticsearch",
+    const server = registrationSources().registrations.find(
+      (r) => r.metadata.name === "search-server",
     )!;
-    const rows = valueOf(parameterRows(es, [], []));
-    expect(rows.map((r) => r.name)).toEqual(["overrides", "preset"]);
+    const rows = valueOf(parameterRows(server, [], []));
+    expect(rows.map((r) => r.name)).toEqual(["class", "engine", "overrides"]);
   });
 
   it("gives a row for a value without a schema", () => {

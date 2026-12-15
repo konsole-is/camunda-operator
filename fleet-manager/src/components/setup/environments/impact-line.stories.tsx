@@ -41,7 +41,7 @@ export const Warnings: Story = {
         },
         {
           claim: { ...orders, name: "search" },
-          kind: "ElasticsearchClusterPreset",
+          kind: "SearchServerClass",
           name: "es-small",
           removed: true,
         },

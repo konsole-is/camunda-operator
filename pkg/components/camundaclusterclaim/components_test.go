@@ -75,7 +75,7 @@ func TestRequestsInputTrustsTheBuiltinStorageOnTheCloudIdentity(t *testing.T) {
 
 	requests := RequestsInput(in)
 
-	assert.Equal(t, map[string][]string{"cloud-identity": {"orders-es-es"}}, requests.AdditionalServiceAccounts)
+	assert.Equal(t, map[string][]string{"cloud-identity": {"orders-search-es"}}, requests.AdditionalServiceAccounts)
 	assert.Equal(t, pluginsv1alpha1.ClaimKindCamundaClusterClaim, requests.ClaimKind)
 	assert.Equal(t, claimpolicy.KindCamundaCluster, requests.TargetKind)
 	assert.Equal(t, "camunda-8-9", requests.ReleaseRef)

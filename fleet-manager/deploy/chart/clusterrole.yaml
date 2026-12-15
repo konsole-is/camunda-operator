@@ -27,9 +27,6 @@ rules:
       - pointintimerestores
       - backupschedules
     verbs: [get, list, watch, create, update, patch, delete]
-  - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusterpresets]
-    verbs: [get, list, watch, create, update, patch, delete]
   # The operator creates the settings default, and the app edits settings
   # that exist.
   - apiGroups: [providers.camunda.io]
@@ -58,7 +55,7 @@ rules:
       - databaserestores
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters, ecksettings]
+    resources: [ecksettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]
@@ -80,5 +77,9 @@ rules:
     verbs: [get, list]
   - apiGroups: [gateway.networking.k8s.io]
     resources: [httproutes, grpcroutes]
+    verbs: [get, list, watch]
+  # These CRDs are installed, and the app shows no object of them.
+  - apiGroups: [providers.camunda.io]
+    resources: [elasticsearchclusters, elasticsearchclusterpresets]
     verbs: [get, list, watch]
 {{- end }}

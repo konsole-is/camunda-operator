@@ -40,7 +40,6 @@ describe("useReleaseSources", () => {
       "Environment",
       "Namespace",
       "CamundaCluster",
-      "ElasticsearchCluster",
       "SearchServer",
       "DatabaseServer",
       "CamundaClusterClaim",
@@ -50,7 +49,6 @@ describe("useReleaseSources", () => {
       "Environment",
       "Namespace",
       "CamundaCluster",
-      "ElasticsearchCluster",
       "SearchServer",
       "DatabaseServer",
     ];
@@ -65,7 +63,6 @@ describe("useReleaseSources", () => {
     const { result } = renderHook(() => useReleaseSources(releaseFixtures()));
     expect(result.current.stale).toEqual([
       "CamundaCluster",
-      "ElasticsearchCluster",
       "SearchServer",
       "DatabaseServer",
       "CamundaClusterClaim",

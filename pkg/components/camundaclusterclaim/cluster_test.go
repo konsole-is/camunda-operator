@@ -311,7 +311,7 @@ func TestClusterApplySendsOnlyTheClaimAndOutputFields(t *testing.T) {
 	}).Build()
 	in := fullInput(t)
 	in.Claim.Spec.Plugins = []fleetv1alpha1.PluginSelection{
-		{Section: "secondary-storage", Registration: "elasticsearch"},
+		{Section: "secondary-storage", Registration: "search-server"},
 	}
 	in.Order = in.Claim.Spec.Plugins
 

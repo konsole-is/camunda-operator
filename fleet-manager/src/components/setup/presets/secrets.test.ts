@@ -53,7 +53,7 @@ describe("secretsUnread", () => {
     const errors = [
       { kind: "Namespace", message: "forbidden" },
       { kind: "CamundaCluster", message: "forbidden" },
-      { kind: "ElasticsearchCluster", message: "forbidden" },
+      { kind: "PluginRequest", message: "forbidden" },
     ];
     expect(secretsUnread("CamundaClusterPreset", errors)).toEqual([
       "CamundaCluster",
@@ -63,15 +63,15 @@ describe("secretsUnread", () => {
 
   it("names the kind of the preset when the presets of the kind cannot be read", () => {
     expect(
-      secretsUnread("ElasticsearchClusterPreset", [
-        { kind: "ElasticsearchClusterPreset", message: "forbidden" },
+      secretsUnread("CamundaClusterPreset", [
+        { kind: "CamundaClusterPreset", message: "forbidden" },
       ]),
-    ).toEqual(["ElasticsearchClusterPreset"]);
+    ).toEqual(["CamundaClusterPreset"]);
   });
 
   it("names nothing when every list that it needs is read", () => {
     expect(
-      secretsUnread("ElasticsearchClusterPreset", [
+      secretsUnread("CamundaClusterPreset", [
         { kind: "CamundaRelease", message: "forbidden" },
       ]),
     ).toEqual([]);

@@ -4,7 +4,6 @@ import { platformFixtures } from "@/components/setup/platform/fixtures";
 import { presetFixtures } from "@/components/setup/presets/fixtures";
 import { releaseFixtures } from "@/components/setup/releases/fixtures";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import {
   deleteRefusalText,
   ENVIRONMENT_IN_USE_TEXT,
@@ -20,15 +19,13 @@ import {
 import type { PresetUsageSources } from "./presets";
 
 const PRESET_IN_USE =
-  "Delete is possible when no resource, claim, or request uses the preset.";
+  "Delete is possible when no cluster or claim uses the preset.";
 
 function presetSources(): PresetUsageSources {
   const sources = presetFixtures();
   return {
     ...sources,
     environments: sources.environments as unknown as Environment[],
-    namespaces: sources.namespaces as unknown as V1Namespace[],
-    registrations: sources.registrations as unknown as PluginRegistration[],
   };
 }
 
@@ -75,89 +72,6 @@ describe("presetDeleteChecks", () => {
         "CamundaClusterClaim team-orders/orders",
         "Environment production",
       ],
-    });
-  });
-
-  it("blocks a preset that only a claim selection names", () => {
-    const sources = presetSources();
-    sources.clusterClaims = [
-      {
-        metadata: { namespace: "team-b", name: "search" },
-        spec: {
-          plugins: [
-            {
-              section: "secondary-storage",
-              registration: "elasticsearch",
-              parameters: { preset: "standard" },
-            },
-          ],
-        },
-      },
-    ];
-    const check = presetDeleteChecks(sources, [])(
-      "ElasticsearchClusterPreset",
-      "standard",
-    );
-    expect(check.block).toEqual({
-      reason: PRESET_IN_USE,
-      users: ["CamundaClusterClaim team-b/search"],
-    });
-  });
-
-  describe("with a claim whose recorded policy alone names the preset", () => {
-    const blockOf = (
-      plugins: {
-        section: string;
-        registration: string;
-        parameters?: unknown;
-      }[],
-    ) => {
-      const sources = presetSources();
-      sources.clusterClaims = [
-        {
-          metadata: { namespace: "team-orders", name: "search" },
-          spec: { plugins },
-          status: {
-            resolvedPolicy: {
-              deletionPolicy: "Delete",
-              parameters: { elasticsearch: { preset: { value: "recorded" } } },
-            },
-          },
-        },
-      ];
-      return presetDeleteChecks(sources, [])(
-        "ElasticsearchClusterPreset",
-        "recorded",
-      ).block;
-    };
-    const refused = {
-      reason: PRESET_IN_USE,
-      users: ["CamundaClusterClaim team-orders/search"],
-    };
-
-    it("blocks the delete while another selection is not a JSON object", () => {
-      expect(
-        blockOf([
-          { section: "secondary-storage", registration: "elasticsearch" },
-          {
-            section: "backup-storage",
-            registration: "existing-object-storage",
-            parameters: "x",
-          },
-        ]),
-      ).toEqual(refused);
-    });
-
-    it("blocks the delete while the selection of the preset is not a JSON object", () => {
-      expect(
-        blockOf([
-          {
-            section: "secondary-storage",
-            registration: "elasticsearch",
-            parameters: "x",
-          },
-        ]),
-      ).toEqual(refused);
     });
   });
 
@@ -235,7 +149,7 @@ describe("releaseDeleteBlock", () => {
       reason: RELEASE_IN_USE_TEXT,
       users: [
         "CamundaCluster team-orders/orders",
-        "ElasticsearchCluster team-orders/orders-search",
+        "SearchServer team-orders/orders-search",
         "CamundaClusterClaim team-orders/orders",
         "Environment production",
         "Environment staging",
@@ -255,11 +169,11 @@ describe("releaseDeleteBlock", () => {
     ];
     expect(releaseDeleteBlock("camunda-8-9-1", sources, [])).toEqual({
       reason:
-        "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.",
+        "Delete is possible when no cluster, search server, database server, or claim names this release and no environment allows it.",
       users: ["SearchServer team-a/orders-search"],
     });
     expect(RELEASE_IN_USE_TEXT).toBe(
-      "Delete is possible when no cluster, Elasticsearch cluster, search server, database server, or claim names this release and no environment allows it.",
+      "Delete is possible when no cluster, search server, database server, or claim names this release and no environment allows it.",
     );
   });
 

@@ -115,7 +115,7 @@ export function clusterClaim(
  * Pending backup billing-nightly, team-legacy/legacy has no claim label,
  * team-pay/paused is suspended, team-pay/fresh reports no version,
  * team-pay/current is on the release, and team-pay/orphan names a claim
- * that does not exist. The claim orders selects the built-in Elasticsearch,
+ * that does not exist. The claim orders selects search-server,
  * which takes the release of the claim, and attaches Optimize. The claim
  * payments holds allowVersionDowngrade 8.9.0.
  */
@@ -168,7 +168,7 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
     claims: [
       clusterClaim("team-orders", "orders", {
         plugins: [
-          { section: "secondary-storage", registration: "elasticsearch" },
+          { section: "secondary-storage", registration: "search-server" },
         ],
         attachments: { optimize: {} },
       }),
@@ -205,9 +205,9 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
       {
         apiVersion: "plugins.camunda.io/v1alpha1",
         kind: "PluginRegistration",
-        metadata: { name: "elasticsearch" },
+        metadata: { name: "search-server" },
         spec: {
-          label: "Elasticsearch",
+          label: "New search server",
           section: "secondary-storage",
           mode: "Default",
           deletionPolicies: ["Delete", "Orphan"],

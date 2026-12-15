@@ -6653,7 +6653,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#environmentpresets"
       },
       "spec.presets.elasticsearchCluster": {
-        "description": "ElasticsearchCluster are the names of the ElasticsearchClusterPresets\nthat the built-in Elasticsearch of a claim can use: the parameter\npreset of the registration elasticsearch.",
+        "description": "ElasticsearchCluster are names of ElasticsearchClusterPresets. The\noperator checks no claim against this list.",
         "anchor": "#environmentpresets"
       },
       "spec.releases": {
@@ -7285,7 +7285,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster\nor the SearchServer that loads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.storageClassName": {
@@ -7407,7 +7407,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster\nor the SearchServer that loads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.serviceAccount": {
@@ -7597,7 +7597,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.cluster.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster\nor the SearchServer that loads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.cluster.serviceAccount": {

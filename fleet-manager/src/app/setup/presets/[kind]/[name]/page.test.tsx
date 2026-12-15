@@ -13,7 +13,7 @@ import PresetPage, { dynamic } from "./page";
 
 const failing = vi.hoisted(() => ({ kind: "", cachedEmpty: "" }));
 const standard = vi.hoisted(() => ({
-  kind: "ElasticsearchClusterPreset",
+  kind: "CamundaClusterPreset",
   metadata: { name: "standard" },
   spec: {},
 }));
@@ -26,7 +26,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/k8s/read", () => ({
   list: vi.fn(async (kind: string) => {
     if (kind === failing.kind) throw new Error(`${kind} is forbidden`);
-    return kind === "ElasticsearchClusterPreset" ? [standard] : [];
+    return kind === "CamundaClusterPreset" ? [standard] : [];
   }),
 }));
 // The watch of a kind whose server read failed has not answered yet.
@@ -47,7 +47,7 @@ vi.mock("@/lib/k8s/hooks", () => ({
 }));
 vi.mock("@/lib/secrets", () => ({
   listSecretRefsIn: vi.fn(async () => ({
-    search: [{ name: "es-credentials", keys: ["password"] }],
+    search: [{ name: "app-credentials", keys: ["password"] }],
   })),
 }));
 vi.mock("@/lib/write/writer", () => ({
@@ -104,36 +104,36 @@ describe("PresetPage", () => {
   });
 
   it("is not found for a preset that does not exist", async () => {
-    await expect(PresetPage(params("elasticsearch", "gone"))).rejects.toThrow(
+    await expect(PresetPage(params("cluster", "gone"))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });
 
-  it("is not found for a name that only a preset of another kind has", async () => {
-    await expect(PresetPage(params("cluster", "standard"))).rejects.toThrow(
-      "NEXT_NOT_FOUND",
-    );
+  it("is not found under the elasticsearch kind segment", async () => {
+    await expect(
+      PresetPage(params("elasticsearch", "standard")),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("opens the detail of the preset of the kind of the path", async () => {
     vi.mocked(writeMode).mockResolvedValueOnce("git");
-    render(await PresetPage(params("elasticsearch", "standard")));
+    render(await PresetPage(params("cluster", "standard")));
     expect(
-      screen.getByText("detail ElasticsearchClusterPreset standard git"),
+      screen.getByText("detail CamundaClusterPreset standard git"),
     ).toBeTruthy();
     expect(dynamic).toBe("force-dynamic");
   });
 
   it("passes no write mode when the settings cannot be read", async () => {
     vi.mocked(writeMode).mockRejectedValueOnce(new Error("forbidden"));
-    render(await PresetPage(params("elasticsearch", "standard")));
+    render(await PresetPage(params("cluster", "standard")));
     expect(
-      screen.getByText("detail ElasticsearchClusterPreset standard unknown"),
+      screen.getByText("detail CamundaClusterPreset standard unknown"),
     ).toBeTruthy();
   });
 
   it("gives the detail the server actions of the presets", async () => {
-    render(await PresetPage(params("elasticsearch", "standard")));
+    render(await PresetPage(params("cluster", "standard")));
     expect(detail.actions).toEqual({
       previewChange: previewPresetChange,
       applyChange: applyPresetChange,
@@ -141,20 +141,20 @@ describe("PresetPage", () => {
   });
 
   it("shows the read error and no preset when the presets of the kind cannot be read", async () => {
-    failing.kind = "ElasticsearchClusterPreset";
+    failing.kind = "CamundaClusterPreset";
     detail.real = true;
-    render(await PresetPage(params("elasticsearch", "standard")), {
+    render(await PresetPage(params("cluster", "standard")), {
       wrapper: GitPushesProvider,
     });
     expect(
       screen.getByRole("heading", { level: 1, name: "standard" }),
     ).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe(
-      "Could not read ElasticsearchClusterPreset: ElasticsearchClusterPreset is forbidden",
+      "Could not read CamundaClusterPreset: CamundaClusterPreset is forbidden",
     );
     expect(
       screen.getByText(
-        "Not known: the fleet manager has no current list of ElasticsearchClusterPreset.",
+        "Not known: the fleet manager has no current list of CamundaClusterPreset.",
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("group")).toBeNull();
@@ -162,9 +162,9 @@ describe("PresetPage", () => {
   });
 
   it("shows the preset of the server while an older cached list misses it and the watch has not answered", async () => {
-    failing.cachedEmpty = "ElasticsearchClusterPreset";
+    failing.cachedEmpty = "CamundaClusterPreset";
     detail.real = true;
-    render(await PresetPage(params("elasticsearch", "standard")), {
+    render(await PresetPage(params("cluster", "standard")), {
       wrapper: GitPushesProvider,
     });
     expect(
@@ -175,7 +175,7 @@ describe("PresetPage", () => {
 
   it("gives the detail the Secrets of the namespaces that use the preset", async () => {
     vi.mocked(list).mockImplementation((async (kind: string) =>
-      kind === "ElasticsearchCluster"
+      kind === "CamundaCluster"
         ? [
             {
               kind,
@@ -183,13 +183,13 @@ describe("PresetPage", () => {
               spec: { presetRef: "standard" },
             },
           ]
-        : kind === "ElasticsearchClusterPreset"
+        : kind === "CamundaClusterPreset"
           ? [standard]
           : []) as unknown as typeof list);
-    render(await PresetPage(params("elasticsearch", "standard")));
+    render(await PresetPage(params("cluster", "standard")));
     expect(vi.mocked(listSecretRefsIn)).toHaveBeenCalledWith(["search"]);
     expect(detail.secrets).toEqual({
-      search: [{ name: "es-credentials", keys: ["password"] }],
+      search: [{ name: "app-credentials", keys: ["password"] }],
     });
   });
 });

@@ -16,7 +16,6 @@
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
             "search-server"
           ]
         }

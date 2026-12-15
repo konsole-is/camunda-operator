@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { type ComponentProps, useState } from "react";
 import { fn } from "storybook/test";
 import { WizardStepper } from "@/components/fleet/wizard-stepper";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
@@ -182,27 +181,6 @@ const storageRegistrations = [
       },
     ],
   }),
-  storageRegistration("elasticsearch", {
-    label: "New Elasticsearch cluster",
-    description:
-      "Runs an Elasticsearch cluster for the cluster, from an Elasticsearch cluster preset.",
-    sections: ["secondary-storage"],
-    controller: BUILTIN,
-    parameters: {
-      type: "object",
-      properties: {
-        preset: { type: "string", title: "Preset" },
-        releaseRef: { type: "string", title: "Release" },
-        overrides: { type: "object", title: "Overrides" },
-      },
-    },
-    inputs: [
-      {
-        name: "objectStorageConfig",
-        from: "backup-storage/objectStorageConfig",
-      },
-    ],
-  }),
   storageRegistration("gateway", {
     label: "Gateway",
     description: "A host for each cluster on the shared gateway.",
@@ -210,18 +188,6 @@ const storageRegistrations = [
     parameterValues: { hostnamePattern: "{name}.{namespace}.example.com" },
   }),
 ];
-
-function searchPreset(
-  name: string,
-  cluster: ElasticsearchClusterPreset["spec"]["cluster"],
-): ElasticsearchClusterPreset {
-  return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
-    metadata: { name },
-    spec: { cluster },
-  };
-}
 
 function searchServerClass(
   name: string,
@@ -290,7 +256,6 @@ function ClusterStorageStepHarness({
         views={storageViews(flow.draft, data)}
         registrations={registrations}
         sections={sections}
-        context={{ environment, objects }}
         hosts={[]}
         conflicts={[]}
         onSection={(name, selections, errors) => {
@@ -351,45 +316,6 @@ export const OptionsWithAnUnavailableOneAndARequiredSection: Story = {
         },
         parameters: { bucket: { retentionDays: { claimEditable: true } } },
       },
-    },
-  },
-};
-
-export const ElasticsearchPresetCards: Story = {
-  name: "Elasticsearch preset cards",
-  args: {
-    sections: storageSections.filter((s) =>
-      ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
-    ),
-    environment: {
-      ...production,
-      spec: {
-        ...production.spec,
-        sections: {
-          "backup-storage": { allowed: ["bucket"] },
-          "secondary-storage": {
-            allowed: ["elasticsearch"],
-            default: "elasticsearch",
-            required: true,
-          },
-        },
-        presets: { elasticsearchCluster: ["search-small", "search-ha"] },
-        parameters: { elasticsearch: { preset: { claimEditable: true } } },
-      },
-    },
-    objects: {
-      ElasticsearchClusterPreset: [
-        searchPreset("search-small", {
-          replicas: 1,
-          resources: { requests: { cpu: "1", memory: "4Gi" } },
-          storageSize: "50Gi",
-        }),
-        searchPreset("search-ha", {
-          replicas: 3,
-          resources: { requests: { cpu: "2", memory: "8Gi" } },
-          storageSize: "200Gi",
-        }),
-      ],
     },
   },
 };

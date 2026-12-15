@@ -54,7 +54,7 @@ var slotSections = []slotSection{
 		outputs: map[string]string{"serviceAccountAnnotations": `{"eks.amazonaws.com/role-arn":"arn:connectors"}`},
 	},
 	{
-		section: "secondary-storage", registration: "elasticsearch", slot: pluginsv1alpha1.SlotSecondaryStorage,
+		section: "secondary-storage", registration: "search-server", slot: pluginsv1alpha1.SlotSecondaryStorage,
 		outputs: map[string]string{"storage": `{"search":"orders-es"}`},
 	},
 	{
@@ -76,9 +76,6 @@ var slotSections = []slotSection{
 
 // storage is the BuiltinStorage that the controller passes.
 var storage = BuiltinStorage{
-	ElasticsearchRegistration:   "elasticsearch",
-	ElasticsearchSuffix:         "-es",
-	ElasticsearchAccountSuffix:  "-es",
 	SearchServerRegistration:    "search-server",
 	SearchServerSuffix:          "-search",
 	SearchServerAccountSuffix:   "-es",

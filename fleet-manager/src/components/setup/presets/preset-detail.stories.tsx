@@ -57,9 +57,9 @@ export const UsedClusterPresetWithAnEditUnderReview: Story = {
   },
 };
 
-export const UnusedElasticsearchPresetWithDelete: Story = {
-  name: "Unused Elasticsearch preset, with delete",
-  args: { kind: "ElasticsearchClusterPreset", name: "standard" },
+export const UnusedPresetWithDelete: Story = {
+  name: "Unused preset, with delete",
+  args: { name: "spare" },
 };
 
 export const GitMode: Story = {

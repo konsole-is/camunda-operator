@@ -146,22 +146,22 @@ describe("optionSettings", () => {
   });
 
   it("hides the parameters that the built-in table hides", () => {
-    const elasticsearch = registration("elasticsearch", ["secondary-storage"], {
+    const search = registration("search-server", ["secondary-storage"], {
       controller: { name: BUILTIN_CONTROLLER },
       parameters: {
         type: "object",
         properties: {
-          preset: { type: "string" },
+          class: { type: "string" },
           releaseRef: { type: "string" },
         },
       },
     } as Partial<PluginRegistration["spec"]>);
     const [settings] = optionSettings(
-      [elasticsearch],
-      allowing({ "secondary-storage": ["elasticsearch"] }),
+      [search],
+      allowing({ "secondary-storage": ["search-server"] }),
       [],
     );
-    expect(settings.parameters.map((p) => p.name)).toEqual(["preset"]);
+    expect(settings.parameters.map((p) => p.name)).toEqual(["class"]);
   });
 
   it("names the kind of the parameter that names a class", () => {

@@ -38,8 +38,6 @@ spec:
     camundaCluster:
       - small
       - large
-    elasticsearchCluster:
-      - es-small
   databaseServerClasses:
     - cloudnative-pg
   searchServerClasses:
@@ -52,7 +50,7 @@ spec:
   # ... the rest of your environment
 ```
 
-A cluster can use only the presets, the classes, and the releases that its environment allows. The Elasticsearch presets are for the built-in option **New Elasticsearch cluster**. The search server classes are for the built-in option **New search server**. The database server classes are for the built-in option **New PostgreSQL server**, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.
+A cluster can use only the presets, the classes, and the releases that its environment allows. The search server classes are for the built-in option **New search server**. The database server classes are for the built-in option **New PostgreSQL server**, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.
 
 A database server class says which controller runs a PostgreSQL server. The operator ships the class `cloudnative-pg`. [Database classes](database-classes.md) shows each class with its settings, its size offers, and its servers. The list in the editor shows the state of each class that is not accepted. With `No controller accepted the class`, no controller serves the class, and its servers get no status and do not start. A class that its controller refused shows the reason of the refusal. Its servers keep running. With `InvalidParameters`, they are not Ready, with the reason `ClassNotAccepted`.
 

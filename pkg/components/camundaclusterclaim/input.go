@@ -31,9 +31,6 @@ import (
 // built-in registration adds to the name of its backing resource to name the
 // ServiceAccount of the server.
 type BuiltinStorage struct {
-	ElasticsearchRegistration   string
-	ElasticsearchSuffix         string
-	ElasticsearchAccountSuffix  string
 	SearchServerRegistration    string
 	SearchServerSuffix          string
 	SearchServerAccountSuffix   string

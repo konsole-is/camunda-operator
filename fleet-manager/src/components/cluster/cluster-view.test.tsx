@@ -206,7 +206,6 @@ function data(over: Partial<ClusterPageData> = {}): ClusterPageData {
     platformConfigs: [],
     managementAuthConfigs: [],
     grants: [],
-    elasticsearchClusters: [],
     searchServers: [],
     searchServerClasses: [],
     fieldDocs: {},
@@ -483,14 +482,10 @@ describe("ClusterView", () => {
     ).toBe("true");
   });
 
-  it("follows the Grants and ElasticsearchClusters of the namespace of the cluster", () => {
+  it("follows the Grants of the namespace of the cluster", () => {
     render(view());
     expect(live.calls).toContainEqual({
       kind: "Grant",
-      opts: { namespace: "team-a" },
-    });
-    expect(live.calls).toContainEqual({
-      kind: "ElasticsearchCluster",
       opts: { namespace: "team-a" },
     });
   });
@@ -1528,7 +1523,7 @@ describe("slot context", () => {
       nsObject("PluginRequest", `${claimName}-secondary-storage`, {
         claimRef: { kind, name: claimName },
         section: "secondary-storage",
-        registration: "elasticsearch",
+        registration: "search-server",
       });
     render(
       view({
@@ -2196,45 +2191,6 @@ describe("The detail of a section", () => {
         name: "SearchConfig orders-storage Ready",
       }),
     ).toBeTruthy();
-  });
-
-  it("shows the ElasticsearchCluster of a built-in secondary storage", () => {
-    const selections = fixtureSelections.map((s) =>
-      s.section === "secondary-storage"
-        ? { section: s.section, registration: "elasticsearch" }
-        : s,
-    );
-    const request = fixtureRequest("secondary-storage", {
-      resources: [
-        {
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          onOrphan: "Deleted",
-        },
-      ],
-    });
-    request.spec.registration = "elasticsearch";
-    const es = {
-      kind: "ElasticsearchCluster",
-      metadata: { namespace: "team-a", name: "orders-es" },
-      spec: {},
-      status: { version: "8.19.2", snapshotRepository: "camunda" },
-    } as unknown as Resource<"ElasticsearchCluster">;
-    open("section:secondary-storage");
-    render(
-      view({
-        initial: withClaim({
-          claims: [fixtureClaim(selections)],
-          requests: fixtureRequests.map((r) =>
-            r.spec.section === "secondary-storage" ? request : r,
-          ),
-          elasticsearchClusters: [es],
-        }),
-      }),
-    );
-    const box = detail("ElasticsearchCluster");
-    expect(within(box).getByText("8.19.2")).toBeTruthy();
-    expect(within(box).getByText("camunda")).toBeTruthy();
   });
 
   // builtinServer gives the page data of a secondary storage built as a

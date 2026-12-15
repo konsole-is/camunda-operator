@@ -10,8 +10,3 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ClusterPreset: Story = { name: "Cluster preset" };
-
-export const ElasticsearchPreset: Story = {
-  name: "Elasticsearch preset",
-  args: { kind: "ElasticsearchClusterPreset" },
-};

@@ -6,7 +6,6 @@ import { ImpactPreview } from "./impact-preview";
 
 const sources = presetFixtures();
 const medium = sources.clusterPresets[0];
-const es = sources.elasticsearchPresets[0];
 
 function after(
   change: (c: CamundaClusterPresetSpec["cluster"]) => void,
@@ -67,29 +66,6 @@ export const ConnectorsRestart: Story = {
 export const Unchanged: Story = {
   name: "Unchanged",
   args: { impact: cluster(medium.spec) },
-};
-
-export const PodsMayRoll: Story = {
-  name: "Pods may roll",
-  args: {
-    impact: presetImpact({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
-      before: es.spec,
-      after: { cluster: { ...es.spec.cluster, replicas: 5 } },
-      sources: {
-        ...sources,
-        elasticsearchClusters: [
-          {
-            apiVersion: "providers.camunda.io/v1",
-            kind: "ElasticsearchCluster",
-            metadata: { namespace: "search", name: "logs" },
-            spec: { presetRef: "standard" },
-          } as (typeof sources.elasticsearchClusters)[number],
-        ],
-      },
-    }),
-  },
 };
 
 export const TheTwoStorageRules: Story = {

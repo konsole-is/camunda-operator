@@ -179,8 +179,8 @@ export const OptionThatNeedsAnInput: Story = {
   },
 };
 
-export const ElasticsearchPresetCards: Story = {
-  name: "Elasticsearch preset cards",
+export const PresetCards: Story = {
+  name: "Preset cards",
   args: {
     section: {
       name: "secondary-storage",
@@ -189,8 +189,8 @@ export const ElasticsearchPresetCards: Story = {
       required: true,
       options: [
         {
-          registration: "elasticsearch",
-          label: "New Elasticsearch",
+          registration: "search-store",
+          label: "New search store",
           isDefault: true,
           parameters: [
             {

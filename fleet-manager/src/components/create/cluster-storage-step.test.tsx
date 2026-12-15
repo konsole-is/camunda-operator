@@ -3,13 +3,13 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import {
   type ClusterClaimObject,
   type ClusterDraft,
@@ -78,12 +78,12 @@ function registration(
   };
 }
 
-function esPreset(name: string, replicas: number): ElasticsearchClusterPreset {
+function searchClass(name: string): SearchServerClass {
   return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
     metadata: { name },
-    spec: { cluster: { replicas } },
+    spec: { controller: "camunda.io/eck" },
   };
 }
 
@@ -117,13 +117,13 @@ const REGISTRATIONS = [
       },
     },
   }),
-  registration("elasticsearch", "New Elasticsearch cluster", {
+  registration("search-server", "New search server", {
     sections: ["secondary-storage"],
     controller: { name: "camunda-operator", version: "0.0.0" },
     parameters: {
       type: "object",
       properties: {
-        preset: { type: "string", title: "Preset" },
+        class: { type: "string", title: "Class" },
         releaseRef: { type: "string", title: "Release" },
       },
     },
@@ -168,16 +168,16 @@ const ENV: Environment = {
       "volume-encryption": { allowed: ["ebs"] },
       "backup-storage": { allowed: ["s3"] },
       "secondary-storage": {
-        allowed: ["elasticsearch"],
-        default: "elasticsearch",
+        allowed: ["search-server"],
+        default: "search-server",
         required: true,
       },
       "connectors-permissions": { allowed: ["aws-connectors-role"] },
     },
-    presets: { elasticsearchCluster: ["small", "large"] },
+    searchServerClasses: ["small", "large"],
     parameters: {
       s3: { retentionDays: { claimEditable: true } },
-      elasticsearch: { preset: { claimEditable: true } },
+      "search-server": { class: { claimEditable: true } },
       "aws-connectors-role": {
         managedPolicyArns: {
           value: [
@@ -222,7 +222,7 @@ const DATA: StorageData = {
   sections: SECTIONS,
   registrations: REGISTRATIONS,
   objects: {
-    ElasticsearchClusterPreset: [esPreset("small", 1), esPreset("large", 3)],
+    SearchServerClass: [searchClass("small"), searchClass("large")],
   },
 };
 
@@ -272,7 +272,6 @@ function Harness({
       views={views}
       registrations={data.registrations}
       sections={data.sections}
-      context={{ environment: data.environment, objects: data.objects }}
       hosts={[]}
       conflicts={[]}
       onSection={(name, selections, errors) => {
@@ -353,18 +352,9 @@ describe("ClusterStorageStep", () => {
     expect(JSON.stringify(claim)).not.toMatch(/arn:aws/);
   });
 
-  it("shows preset cards for an editable built-in preset and the snapshot line", async () => {
+  it("shows the snapshot line of a picked built-in server", async () => {
     render(<Harness />);
 
-    const presets = screen.getByRole("group", { name: "Preset" });
-    expect(within(presets).getByText("small")).toBeTruthy();
-    expect(within(presets).getByText("large")).toBeTruthy();
-    expect(within(presets).getAllByText("Nodes")).toHaveLength(2);
-    expect(screen.queryByText(/^Snapshots:/)).toBeNull();
-
-    await userEvent.click(
-      within(presets).getByRole("radio", { name: /^small/ }),
-    );
     expect(screen.getByText("Snapshots: No snapshots")).toBeTruthy();
 
     await userEvent.click(radio(/S3 bucket/));
@@ -419,7 +409,7 @@ describe("ClusterStorageStep", () => {
   it("preselects the default of a section that the step did not show before", () => {
     render(<Harness />);
 
-    expect(radio(/New Elasticsearch cluster/).checked).toBe(true);
+    expect(radio(/New search server/).checked).toBe(true);
   });
 
   it("preselects a default that needs the default of another section on the first visit", () => {

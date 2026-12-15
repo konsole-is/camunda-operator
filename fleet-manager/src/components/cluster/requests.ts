@@ -139,11 +139,6 @@ export type RequestDetail = {
  */
 export type BuiltinStorage =
   | {
-      kind: "ElasticsearchCluster";
-      name: string;
-      object?: Resource<"ElasticsearchCluster">;
-    }
-  | {
       kind: "SearchServer";
       name: string;
       object?: Resource<"SearchServer">;
@@ -161,18 +156,13 @@ export type BuiltinStorage =
  * servers can come from any namespace, and the classes are cluster-scoped.
  */
 export type BuiltinStorageObjects = {
-  elasticsearchClusters: readonly Resource<"ElasticsearchCluster">[];
   searchServers: readonly Resource<"SearchServer">[];
   searchServerClasses: readonly Resource<"SearchServerClass">[];
   databaseServers: readonly Resource<"DatabaseServer">[];
   databaseServerClasses: readonly Resource<"DatabaseServerClass">[];
 };
 
-const STORAGE_KINDS: readonly string[] = [
-  "ElasticsearchCluster",
-  "SearchServer",
-  "DatabaseServer",
-];
+const STORAGE_KINDS: readonly string[] = ["SearchServer", "DatabaseServer"];
 
 // CONNECTING are the built-in options that connect contracts that exist
 // already, in place of making resources.
@@ -299,12 +289,11 @@ export function requestDetail(input: {
 }
 
 /**
- * builtinStorageOf returns the ElasticsearchCluster, SearchServer, or
- * DatabaseServer that the first such row of status.resources of request
- * names, looked up in the namespace of request. A SearchServer gets its
- * class from the SearchServerClasses of objects, and a DatabaseServer from
- * the DatabaseServerClasses. It returns undefined for a request without
- * such a row.
+ * builtinStorageOf returns the SearchServer or DatabaseServer that the first
+ * such row of status.resources of request names, looked up in the namespace
+ * of request. A SearchServer gets its class from the SearchServerClasses of
+ * objects, and a DatabaseServer from the DatabaseServerClasses. It returns
+ * undefined for a request without such a row.
  */
 export function builtinStorageOf(
   request: Resource<"PluginRequest">,
@@ -334,10 +323,6 @@ export function builtinStorageOf(
     classes: readonly C[],
     object: { spec: { class: string } } | undefined,
   ) => object && classes.find((c) => c.metadata?.name === object.spec.class);
-  if (row.kind === "ElasticsearchCluster") {
-    const object = named(objects.elasticsearchClusters);
-    return { kind: row.kind, name: row.name, ...(object && { object }) };
-  }
   if (row.kind === "SearchServer") {
     const object = named(objects.searchServers);
     const serverClass = classOf(objects.searchServerClasses, object);
@@ -362,13 +347,12 @@ export function builtinStorageOf(
 export type VolumeRow = { name: string; capacity: string };
 
 /**
- * StorageFacts is what the status of built-in storage holds: a field that
- * the status does not hold is absent. The snapshot repository and the
- * volumes are set only for an ElasticsearchCluster and a SearchServer. The
- * class, its state, and the fields that the class does not use
- * (status.ignoredFields, absent when empty) are set only for a SearchServer
- * and a DatabaseServer. The earliest restore point (status.reachableFrom),
- * the PostgreSQL parameters (status.parameters, sorted by name, absent when
+ * StorageFacts is what the status of built-in storage holds: a field that the
+ * status does not hold is absent. The snapshot repository and the volumes are
+ * set only for a SearchServer. The class, its state, and the fields that the
+ * class does not use (status.ignoredFields, absent when empty) are set for
+ * both kinds. The earliest restore point (status.reachableFrom), the
+ * PostgreSQL parameters (status.parameters, sorted by name, absent when
  * empty), and the recovery are set only for a DatabaseServer. errors name
  * each value of the wrong type, and that value is absent.
  */
@@ -408,7 +392,7 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
     conditions: [],
     errors,
   };
-  if (storage.kind !== "DatabaseServer") {
+  if (storage.kind === "SearchServer") {
     const repository = text(read, "snapshotRepository", "snapshot repository");
     if (repository !== undefined) facts.snapshotRepository = repository;
     facts.volumes = itemsOf(read.volumes, isVolume, "Volume", "volumes").map(
@@ -418,19 +402,17 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
           : { name: item.name, capacity: String(item.capacity) },
     );
   }
-  if (storage.kind !== "ElasticsearchCluster") {
-    const name = storage.object?.spec.class;
-    if (name)
-      facts.serverClass = { name, state: classState(storage.serverClass) };
-    const ignored = read.ignoredFields;
-    if (
-      Array.isArray(ignored) &&
-      ignored.every((f): f is string => typeof f === "string")
-    ) {
-      if (ignored.length > 0) facts.ignoredFields = ignored;
-    } else if (ignored !== undefined) {
-      errors.push("The ignored fields are not a list of texts.");
-    }
+  const name = storage.object?.spec.class;
+  if (name)
+    facts.serverClass = { name, state: classState(storage.serverClass) };
+  const ignored = read.ignoredFields;
+  if (
+    Array.isArray(ignored) &&
+    ignored.every((f): f is string => typeof f === "string")
+  ) {
+    if (ignored.length > 0) facts.ignoredFields = ignored;
+  } else if (ignored !== undefined) {
+    errors.push("The ignored fields are not a list of texts.");
   }
   if (storage.kind === "DatabaseServer") {
     const reachableFrom = text(read, "reachableFrom", "earliest restore point");

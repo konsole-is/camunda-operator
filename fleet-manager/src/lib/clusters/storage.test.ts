@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
@@ -7,6 +6,7 @@ import type {
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import type { ClusterDraft } from "./draft";
 import {
   type StorageData,
@@ -428,19 +428,19 @@ describe("storageErrors", () => {
 
 describe("storageErrors and a live list that changed after the pick", () => {
   const builtin = { name: "camunda-operator", version: "0.0.0" };
-  const elasticsearch = registration("elasticsearch", {
+  const searchServer = registration("search-server", {
     sections: ["secondary-storage"],
-    label: "New Elasticsearch cluster",
+    label: "New search server",
     controller: builtin,
     parameters: {
       type: "object",
-      required: ["preset", "releaseRef"],
+      required: ["class", "releaseRef"],
       properties: {
-        preset: { type: "string", minLength: 1, title: "Preset" },
+        class: { type: "string", minLength: 1, title: "Class" },
         releaseRef: { type: "string", minLength: 1, title: "Release" },
         overrides: {
           type: "object",
-          properties: { replicas: { type: "integer", minimum: 1 } },
+          properties: { instances: { type: "integer", minimum: 1 } },
         },
       },
     },
@@ -463,24 +463,24 @@ describe("storageErrors and a live list that changed after the pick", () => {
       releases: { allowed: ["r1"], default: "r1" },
       sections: {
         "secondary-storage": {
-          allowed: ["elasticsearch", "existing-search"],
+          allowed: ["search-server", "existing-search"],
         },
       },
       ...spec,
     },
   });
-  const preset = (name: string) =>
+  const searchClass = (name: string) =>
     ({
       metadata: { name },
-      spec: { cluster: { replicas: 1 } },
-    }) as ElasticsearchClusterPreset;
+      spec: { controller: "camunda.io/eck" },
+    }) as SearchServerClass;
   const dataOf = (
     spec: Partial<Environment["spec"]>,
     objects: StorageData["objects"],
   ): StorageData => ({
     environment: environment(spec),
     sections: [section("secondary-storage", "Secondary storage")],
-    registrations: [elasticsearch, existing],
+    registrations: [searchServer, existing],
     objects,
   });
   const picking = (registration: string, parameters: Record<string, unknown>) =>
@@ -567,14 +567,14 @@ describe("storageErrors and a live list that changed after the pick", () => {
     ).toEqual(["Pick another SearchConfig for Name. orders is not in team-a."]);
   });
 
-  it("refuses a preset that an allowed name of the Environment gives once the Environment no longer lists it", () => {
-    const withPresets = (listed: string[]) =>
+  it("refuses a class that an allowed name of the Environment gives once the Environment no longer lists it", () => {
+    const withClasses = (listed: string[]) =>
       dataOf(
         {
-          presets: { camundaCluster: ["small"], elasticsearchCluster: listed },
+          searchServerClasses: listed,
           parameters: {
-            elasticsearch: {
-              preset: {
+            "search-server": {
+              class: {
                 claimEditable: true,
                 allowed: [
                   { name: "small-option", label: "Small", value: "small" },
@@ -583,26 +583,26 @@ describe("storageErrors and a live list that changed after the pick", () => {
             },
           },
         },
-        { ElasticsearchClusterPreset: [preset("small"), preset("large")] },
+        { SearchServerClass: [searchClass("small"), searchClass("large")] },
       );
-    const draft = picking("elasticsearch", { preset: "small-option" });
+    const draft = picking("search-server", { class: "small-option" });
 
     expect(
-      storageErrors(draft, withPresets(["small", "large"]), {}, []),
+      storageErrors(draft, withClasses(["small", "large"]), {}, []),
     ).toEqual([]);
-    expect(storageErrors(draft, withPresets(["large"]), {}, [])).toEqual([
-      'ElasticsearchClusterPreset "small" is not in spec.presets.elasticsearchCluster of Environment "prod"',
+    expect(storageErrors(draft, withClasses(["large"]), {}, [])).toEqual([
+      'SearchServerClass "small" is not in spec.searchServerClasses of Environment "prod"',
     ]);
   });
 
-  it("refuses a preset that an allowed name of the Environment gives once the preset is deleted", () => {
-    const data = (presets: ElasticsearchClusterPreset[]) =>
+  it("refuses a class that an allowed name of the Environment gives once the class is deleted", () => {
+    const data = (classes: SearchServerClass[]) =>
       dataOf(
         {
-          presets: { elasticsearchCluster: ["small", "large"] },
+          searchServerClasses: ["small", "large"],
           parameters: {
-            elasticsearch: {
-              preset: {
+            "search-server": {
+              class: {
                 claimEditable: true,
                 allowed: [
                   { name: "small-option", label: "Small", value: "small" },
@@ -611,26 +611,31 @@ describe("storageErrors and a live list that changed after the pick", () => {
             },
           },
         },
-        { ElasticsearchClusterPreset: presets },
+        { SearchServerClass: classes },
       );
-    const draft = picking("elasticsearch", { preset: "small-option" });
+    const draft = picking("search-server", { class: "small-option" });
 
     expect(
-      storageErrors(draft, data([preset("small"), preset("large")]), {}, []),
+      storageErrors(
+        draft,
+        data([searchClass("small"), searchClass("large")]),
+        {},
+        [],
+      ),
     ).toEqual([]);
-    expect(storageErrors(draft, data([preset("large")]), {}, [])).toEqual([
-      "Pick another ElasticsearchClusterPreset for Preset. small does not exist.",
+    expect(storageErrors(draft, data([searchClass("large")]), {}, [])).toEqual([
+      "Pick another SearchServerClass for Class. small does not exist.",
     ]);
   });
 
   it("leaves the release to a later step while no release is known, and still checks each editable value", () => {
-    const schema = elasticsearch.spec.parameters as {
+    const schema = searchServer.spec.parameters as {
       properties: Record<string, unknown>;
     };
     const constrained = {
-      ...elasticsearch,
+      ...searchServer,
       spec: {
-        ...elasticsearch.spec,
+        ...searchServer.spec,
         parameters: {
           ...schema,
           properties: {
@@ -644,15 +649,15 @@ describe("storageErrors and a live list that changed after the pick", () => {
       ...dataOf(
         {
           releases,
-          presets: { elasticsearchCluster: ["small"] },
+          searchServerClasses: ["small"],
           parameters: {
-            elasticsearch: {
-              preset: { claimEditable: true },
+            "search-server": {
+              class: { claimEditable: true },
               overrides: { claimEditable: true },
             },
           },
         },
-        { ElasticsearchClusterPreset: [preset("small")] },
+        { SearchServerClass: [searchClass("small")] },
       ),
       registrations: [constrained, existing],
     });
@@ -661,37 +666,37 @@ describe("storageErrors and a live list that changed after the pick", () => {
       allowed: ["camunda-8-9"],
       default: "camunda-8-9",
     });
-    const withReplicas = (replicas: number) =>
-      picking("elasticsearch", { preset: "small", overrides: { replicas } });
+    const withInstances = (instances: number) =>
+      picking("search-server", { class: "small", overrides: { instances } });
 
-    expect(storageErrors(withReplicas(1), unknown, {}, [])).toEqual([]);
+    expect(storageErrors(withInstances(1), unknown, {}, [])).toEqual([]);
     for (const data of [unknown, known]) {
-      expect(storageErrors(withReplicas(0), data, {}, [])).toEqual([
-        "Fix the overrides of New Elasticsearch cluster.",
+      expect(storageErrors(withInstances(0), data, {}, [])).toEqual([
+        "Fix the overrides of New search server.",
       ]);
     }
   });
 
   it("refuses a locked policy value that the schema of its registration refuses", () => {
-    const locked = (replicas: number) =>
+    const locked = (instances: number) =>
       dataOf(
         {
-          presets: { elasticsearchCluster: ["small"] },
+          searchServerClasses: ["small"],
           parameters: {
-            elasticsearch: {
-              preset: { value: "small" },
-              overrides: { value: { replicas } },
+            "search-server": {
+              class: { value: "small" },
+              overrides: { value: { instances } },
             },
           },
         },
-        { ElasticsearchClusterPreset: [preset("small")] },
+        { SearchServerClass: [searchClass("small")] },
       );
-    const draft = picking("elasticsearch", {});
+    const draft = picking("search-server", {});
 
     expect(storageErrors(draft, locked(1), {}, [])).toEqual([]);
     expect(storageErrors(draft, locked(0), {}, [])).toEqual([
       expect.stringMatching(
-        /^The policy gives New Elasticsearch cluster a value that its schema refuses: .+\. Pick another option, or ask your admin to change the policy of the Environment\.$/,
+        /^The policy gives New search server a value that its schema refuses: .+\. Pick another option, or ask your admin to change the policy of the Environment\.$/,
       ),
     ]);
   });
@@ -865,7 +870,7 @@ describe("storageSummary", () => {
           "backup-storage": { allowed: ["s3"] },
           "secondary-storage": {
             allowed: [
-              "elasticsearch",
+              "search-server",
               "database-server",
               "existing-search",
               "existing-database",
@@ -926,7 +931,7 @@ describe("storageSummary", () => {
     ],
     registrations: [
       registration("s3", { sections: ["backup-storage"] }),
-      registration("elasticsearch", {
+      registration("search-server", {
         sections: ["secondary-storage"],
         controller: builtin,
       }),
@@ -994,10 +999,10 @@ describe("storageSummary", () => {
     expect(summaryOf({}).backupStorage).toBeUndefined();
   });
 
-  it("knows the type of built-in Elasticsearch and PostgreSQL", () => {
+  it("knows the type of the built-in search server and PostgreSQL", () => {
     expect(
       summaryOf({
-        "secondary-storage": [pick("secondary-storage", "elasticsearch")],
+        "secondary-storage": [pick("secondary-storage", "search-server")],
       }).secondaryStorageType,
     ).toBe("elasticsearch");
     expect(

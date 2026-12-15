@@ -44,7 +44,6 @@ export function copyDraft(
 // when they end up empty.
 const BLOCKS = new Set([
   "connectors",
-  "elasticsearch",
   "databaseServer",
   "images",
   "zeebe",
@@ -226,9 +225,8 @@ export function deleteChange(releases: readonly CamundaRelease[]): Change {
  * field other than a storage version. A search server or a database
  * server counts only when the save changes the version of its engine and
  * the server does not set its own version (ownVersions lists those
- * servers), because the release gives it nothing else. Elasticsearch
- * clusters never count, because no save changes what they read. Each
- * changed version that reaches a counting user gets its own line. It
+ * servers), because the release gives it nothing else. Each changed
+ * version that reaches a counting user gets its own line. It
  * returns no line when only users that do not count use the release.
  */
 export function saveEffects(
@@ -252,7 +250,6 @@ export function saveEffects(
   const rolling: ReleaseUsage = {
     clusters: clustersRead ? usage.clusters : [],
     claims: clustersRead ? usage.claims : [],
-    elasticsearchClusters: [],
     searchServers: reached("searchServers"),
     databaseServers: reached("databaseServers"),
   };
@@ -280,7 +277,6 @@ export function saveEffects(
   const users =
     usage.clusters.length +
     usage.claims.length +
-    usage.elasticsearchClusters.length +
     usage.searchServers.length +
     usage.databaseServers.length;
   if (users > 0) return [];
@@ -353,11 +349,7 @@ function preconditionsOf(
 }
 
 // A CamundaCluster reads none of these blocks of its release.
-const STORAGE_BLOCKS = new Set([
-  "elasticsearch",
-  "searchServer",
-  "databaseServer",
-]);
+const STORAGE_BLOCKS = new Set(["searchServer", "databaseServer"]);
 
 function clusterFields(spec: CamundaReleaseSpec): Record<string, unknown> {
   return Object.fromEntries(

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
@@ -19,11 +18,11 @@ import {
 } from "./builtins";
 import { sectionOptions } from "./options";
 
-const PRESET_SCHEMA = {
+const BUILTIN_SCHEMA = {
   type: "object",
-  required: ["preset", "releaseRef"],
+  required: ["class", "releaseRef"],
   properties: {
-    preset: { type: "string", title: "Preset" },
+    class: { type: "string", title: "Class" },
     releaseRef: { type: "string", title: "Release" },
     overrides: { type: "object", title: "Overrides" },
   },
@@ -44,7 +43,7 @@ function builtin(
       deletionPolicies: ["Delete", "Orphan"],
       serviceAccount: { name: "operator", namespace: "system" },
       controller: { name: "camunda-operator", version: "0.0.0" },
-      parameters: PRESET_SCHEMA,
+      parameters: BUILTIN_SCHEMA,
       inputs: [
         {
           name: "objectStorageConfig",
@@ -71,18 +70,6 @@ function section(name: string, label: string): PluginSection {
     kind: "PluginSection",
     metadata: { name },
     spec: { appliesTo: ["CamundaClusterClaim"], label, selection: "One" },
-  };
-}
-
-function esPreset(
-  name: string,
-  cluster: ElasticsearchClusterPreset["spec"]["cluster"],
-): ElasticsearchClusterPreset {
-  return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
-    metadata: { name },
-    spec: { cluster },
   };
 }
 
@@ -241,12 +228,6 @@ function environment(spec: Partial<Environment["spec"]>): Environment {
   };
 }
 
-const small = esPreset("small", {
-  replicas: 1,
-  resources: { requests: { cpu: "1", memory: "2Gi" } },
-  storageSize: "20Gi",
-});
-const large = esPreset("large", { replicas: 3 });
 const shared = storageConfig("shared", "team-a");
 const other = storageConfig("other", "team-b");
 
@@ -271,7 +252,6 @@ function ctx(env: Environment | undefined, namespace?: string): BuiltinContext {
     environment: env,
     ...(namespace && { namespace }),
     objects: {
-      ElasticsearchClusterPreset: [small, large],
       SearchConfig: [shared, other],
       DatabaseConfig: [
         {
@@ -284,29 +264,17 @@ function ctx(env: Environment | undefined, namespace?: string): BuiltinContext {
   };
 }
 
-const editablePreset = (
-  extra: Partial<Environment["spec"]> = {},
-  preset: NonNullable<Environment["spec"]["parameters"]>[string][string] = {
-    claimEditable: true,
-  },
-) =>
-  environment({
-    sections: { "secondary-storage": { allowed: ["elasticsearch"] } },
-    parameters: { elasticsearch: { preset } },
-    ...extra,
-  });
-
 describe("builtinEntry", () => {
   it("gives the entry of a built-in registration", () => {
-    expect(builtinEntry(builtin("elasticsearch"))).toBe(
-      BUILTIN_OPTIONS.elasticsearch,
+    expect(builtinEntry(builtin("search-server"))).toBe(
+      BUILTIN_OPTIONS["search-server"],
     );
   });
 
   it("gives nothing for a registration that another controller serves", () => {
     expect(
       builtinEntry(
-        builtin("elasticsearch", {
+        builtin("search-server", {
           controller: { name: "someone-else", version: "1.0.0" },
         }),
       ),
@@ -319,51 +287,18 @@ describe("builtinEntry", () => {
 });
 
 describe("builtinOption", () => {
-  it("hides releaseRef of the built-in Elasticsearch", () => {
-    const es = builtin("elasticsearch");
+  it("hides releaseRef of the built-in search server", () => {
+    const search = builtin("search-server");
 
-    const option = builtinOption(optionOf(es, undefined), [es], ctx(undefined));
+    const option = builtinOption(
+      optionOf(search, undefined),
+      [search],
+      ctx(undefined),
+    );
 
     expect(option.parameters.map((r) => r.name)).toEqual([
-      "preset",
+      "class",
       "overrides",
-    ]);
-  });
-
-  it("lists the presets that the Environment allows as cards, in its order, with their facts", () => {
-    const es = builtin("elasticsearch");
-    const env = editablePreset({
-      presets: { elasticsearchCluster: ["large", "gone", "small"] },
-    });
-
-    const option = builtinOption(optionOf(es, env), [es], ctx(env));
-
-    expect(option.choices).toEqual({
-      parameter: "preset",
-      items: [
-        { name: "large", specs: [{ label: "Nodes", value: "3" }] },
-        {
-          name: "small",
-          specs: [
-            { label: "Nodes", value: "1" },
-            { label: "CPU", value: "1" },
-            { label: "Memory", value: "2Gi" },
-            { label: "Storage", value: "20Gi" },
-          ],
-        },
-      ],
-    });
-    expect(option.disabledReason).toBeUndefined();
-  });
-
-  it("lists every preset by name without an Environment", () => {
-    const es = builtin("elasticsearch", { claimEditable: ["preset"] });
-
-    const option = builtinOption(optionOf(es, undefined), [es], ctx(undefined));
-
-    expect(option.choices?.items.map((i) => i.name)).toEqual([
-      "large",
-      "small",
     ]);
   });
 
@@ -652,57 +587,41 @@ describe("builtinOption", () => {
     expect(option.serverSize?.offers).toEqual({ eck: [SMALL_SIZE] });
   });
 
-  it("keeps a locked preset as it is", () => {
-    const es = builtin("elasticsearch");
-    const option = optionOf(es, undefined);
+  it("keeps a locked class as it is", () => {
+    const search = builtin("search-server");
+    const option = optionOf(search, undefined);
 
-    const decorated = builtinOption(option, [es], ctx(undefined));
+    const decorated = builtinOption(option, [search], ctx(undefined));
 
     expect(decorated.choices).toBeUndefined();
-    expect(decorated.parameters.find((r) => r.name === "preset")).toEqual(
-      option.parameters.find((r) => r.name === "preset"),
+    expect(decorated.parameters.find((r) => r.name === "class")).toEqual(
+      option.parameters.find((r) => r.name === "class"),
     );
   });
 
-  it("keeps the allowed list that the Environment gives a preset", () => {
-    const es = builtin("elasticsearch");
-    const env = editablePreset(
-      { presets: { elasticsearchCluster: ["small"] } },
-      {
-        claimEditable: true,
-        allowed: [{ name: "tiny", label: "Tiny", value: "small" }],
+  it("keeps the allowed list that the Environment gives a class", () => {
+    const search = builtin("search-server");
+    const env = environment({
+      sections: { "secondary-storage": { allowed: ["search-server"] } },
+      parameters: {
+        "search-server": {
+          class: {
+            claimEditable: true,
+            allowed: [{ name: "tiny", label: "Tiny", value: "small" }],
+          },
+        },
       },
-    );
-    const option = optionOf(es, env);
+      searchServerClasses: ["small"],
+    });
+    const option = optionOf(search, env);
 
-    const decorated = builtinOption(option, [es], ctx(env));
+    const decorated = builtinOption(option, [search], ctx(env));
 
     expect(decorated.choices).toBeUndefined();
-    expect(decorated.parameters.find((r) => r.name === "preset")).toEqual(
-      option.parameters.find((r) => r.name === "preset"),
+    expect(decorated.parameters.find((r) => r.name === "class")).toEqual(
+      option.parameters.find((r) => r.name === "class"),
     );
   });
-
-  it.each([
-    ["lists no preset", { presets: { elasticsearchCluster: [] } }],
-    ["has no preset list", {}],
-    [
-      "names only unknown presets",
-      { presets: { elasticsearchCluster: ["x"] } },
-    ],
-  ])(
-    "disables the option when the Environment %s",
-    (_, extra: Partial<Environment["spec"]>) => {
-      const es = builtin("elasticsearch");
-      const env = editablePreset(extra);
-
-      const option = builtinOption(optionOf(es, env), [es], ctx(env));
-
-      expect(option.disabledReason).toBe(
-        "No ElasticsearchClusterPreset is offered",
-      );
-    },
-  );
 
   it("lists the config objects of the namespace for a claim-editable name", () => {
     const existing = builtin("existing-search", {
@@ -800,9 +719,9 @@ describe("builtinOption", () => {
   });
 
   it("changes no option of a registration that another controller serves", () => {
-    const foreign = builtin("elasticsearch", {
+    const foreign = builtin("search-server", {
       controller: { name: "someone-else", version: "1.0.0" },
-      claimEditable: ["preset"],
+      claimEditable: ["class"],
     });
     const option = optionOf(foreign, undefined);
 
@@ -833,32 +752,16 @@ describe("builtinOption", () => {
 
 describe("bucketNote", () => {
   const BUCKET = [{ section: "backup-storage", registration: "s3" }];
-  const objects = {
-    ElasticsearchClusterPreset: [
-      esPreset("with-snapshots", { snapshotStorageRef: "preset-bucket" }),
-      esPreset("no-snapshots", { replicas: 1 }),
-    ],
-  };
-  const locked = (registration: string, preset: string): BuiltinContext => ({
-    environment: environment({
-      parameters: { [registration]: { preset: { value: preset } } },
-    }),
-    objects,
-  });
-  const es = builtin("elasticsearch");
+  const search = builtin("search-server");
   const pg = builtin("database-server");
 
   it.each([
-    ["with-snapshots", BUCKET, "Snapshots: From Backup storage"],
-    ["no-snapshots", BUCKET, "Snapshots: From Backup storage"],
-    ["with-snapshots", [], "Snapshots: From the preset"],
-    ["no-snapshots", [], "Snapshots: No snapshots"],
+    [BUCKET, "Snapshots: From Backup storage"],
+    [[], "Snapshots: No snapshots"],
   ])(
-    "says the snapshot bucket of Elasticsearch with preset %s and backup storage %j",
-    (preset, selections, note) => {
-      expect(
-        bucketNote(es, selections, SECTIONS, locked("elasticsearch", preset)),
-      ).toBe(note);
+    "says the snapshot bucket of a search server with backup storage %j",
+    (selections, note) => {
+      expect(bucketNote(search, selections, SECTIONS)).toBe(note);
     },
   );
 
@@ -868,90 +771,24 @@ describe("bucketNote", () => {
   ])(
     "says the archive bucket of PostgreSQL with backup storage %j",
     (selections, note) => {
-      expect(
-        bucketNote(pg, selections, SECTIONS, {
-          environment: undefined,
-          objects,
-        }),
-      ).toBe(note);
+      expect(bucketNote(pg, selections, SECTIONS)).toBe(note);
     },
   );
 
-  it("says From Backup storage for Elasticsearch whose preset is not known", () => {
-    expect(
-      bucketNote(es, BUCKET, SECTIONS, { environment: undefined, objects }),
-    ).toBe("Snapshots: From Backup storage");
-  });
-
-  it("gives no line for Elasticsearch without backup storage while the preset is not known", () => {
-    expect(
-      bucketNote(es, [], SECTIONS, { environment: undefined, objects }),
-    ).toBeUndefined();
-  });
-
-  it("gives no line for a preset that does not exist", () => {
-    expect(
-      bucketNote(es, [], SECTIONS, locked("elasticsearch", "gone")),
-    ).toBeUndefined();
-  });
-
-  it("reads the preset that the claim picks when the preset is claim-editable", () => {
-    const context = {
-      environment: environment({
-        parameters: {
-          elasticsearch: {
-            preset: { claimEditable: true, value: "no-snapshots" },
-          },
-        },
-      }),
-      objects,
-    };
-    const picked = {
-      section: "secondary-storage",
-      registration: "elasticsearch",
-      parameters: { preset: "with-snapshots" },
-    };
-
-    expect(bucketNote(es, [picked], SECTIONS, context)).toBe(
-      "Snapshots: From the preset",
-    );
-  });
-
-  it("ignores the pick of a locked preset", () => {
-    const picked = {
-      section: "secondary-storage",
-      registration: "elasticsearch",
-      parameters: { preset: "with-snapshots" },
-    };
-
-    expect(
-      bucketNote(
-        es,
-        [picked],
-        SECTIONS,
-        locked("elasticsearch", "no-snapshots"),
-      ),
-    ).toBe("Snapshots: No snapshots");
-  });
-
   it("gives nothing for a registration without a bucket entry", () => {
     expect(
-      bucketNote(builtin("existing-search"), [], SECTIONS, {
-        environment: undefined,
-        objects,
-      }),
+      bucketNote(builtin("existing-search"), [], SECTIONS),
     ).toBeUndefined();
   });
 
   it("gives nothing for a registration that another controller serves", () => {
     expect(
       bucketNote(
-        builtin("elasticsearch", {
+        builtin("search-server", {
           controller: { name: "someone-else", version: "1.0.0" },
         }),
         BUCKET,
         SECTIONS,
-        locked("elasticsearch", "with-snapshots"),
       ),
     ).toBeUndefined();
   });

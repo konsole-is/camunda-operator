@@ -58,21 +58,21 @@ describe("impactLines", () => {
     expect(line).not.toContain("refused");
   });
 
-  it("names the Elasticsearch preset in the warning", () => {
+  it("names the search server class in the warning", () => {
     const [, line] = impactLines({
       clusters: 0,
       planes: 0,
       warnings: [
         {
           claim: orders,
-          kind: "ElasticsearchClusterPreset",
-          name: "es-small",
+          kind: "SearchServerClass",
+          name: "eck-small",
           removed: true,
         },
       ],
     });
     expect(line).toBe(
-      "orders in team-a uses Elasticsearch preset es-small, which this change no longer allows. The cluster keeps running. A later change of its preset must pick an allowed one.",
+      "orders in team-a uses search server class eck-small, which this change no longer allows. The cluster keeps running. A later change of its class must pick an allowed one.",
     );
   });
 

@@ -328,7 +328,6 @@ export function environmentFixtures(): EnvironmentSources {
           spec: {},
         }) as CamundaClusterPreset,
     ),
-    elasticsearchPresets: [],
     databaseServerClasses: [
       {
         apiVersion: "core.camunda.io/v1",

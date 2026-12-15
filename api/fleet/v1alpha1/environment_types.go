@@ -115,9 +115,8 @@ type EnvironmentPresets struct {
 	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	CamundaCluster []string `json:"camundaCluster,omitempty"`
-	// ElasticsearchCluster are the names of the ElasticsearchClusterPresets
-	// that the built-in Elasticsearch of a claim can use: the parameter
-	// preset of the registration elasticsearch.
+	// ElasticsearchCluster are names of ElasticsearchClusterPresets. The
+	// operator checks no claim against this list.
 	// +listType=set
 	// +kubebuilder:validation:items:MinLength=1
 	// +optional

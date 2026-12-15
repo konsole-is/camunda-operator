@@ -140,28 +140,9 @@ type DatabaseServerPITR struct {
 	RetentionDays int32 `json:"retentionDays"`
 }
 
-// The reasons of a DatabaseServer and a SearchServer that each class
-// controller reports.
-const (
-	// ReasonClassNotAccepted is the Ready reason of a server whose class the
-	// controller of the class cannot use, for example because the settings of
-	// the class are missing. The message gives the cause. The running
-	// workloads of the server do not change. An invalid size offer on the
-	// class does not stop the server.
-	ReasonClassNotAccepted = "ClassNotAccepted"
-	// ReasonSizeFormMissing is the Ready reason of a server that does not set
-	// the form of size that its class reads. The message names the field.
-	ReasonSizeFormMissing = "SizeFormMissing"
-	// ReasonStorageSizeMissing is the Ready reason of a server that sets no
-	// storage.size on a class that needs it. The message names the field.
-	ReasonStorageSizeMissing = "StorageSizeMissing"
-	// ReasonBackupStorageMissing is the Ready reason of a server that asks for
-	// pitr on a class that needs backupStorage for it, and sets none.
-	ReasonBackupStorageMissing = "BackupStorageMissing"
-	// ReasonEngineNotServed is the Ready reason of a SearchServer whose class
-	// does not serve the engine of the server.
-	ReasonEngineNotServed = "EngineNotServed"
-)
+// ReasonBackupStorageMissing is the Ready reason of a server that asks for
+// pitr on a class that needs backupStorage for it, and sets none.
+const ReasonBackupStorageMissing = "BackupStorageMissing"
 
 // The per-component conditions of a DatabaseServer of the class
 // cloudnative-pg. Ready follows ClusterReady, ContractReady, and, on a server

@@ -215,34 +215,6 @@ const STORAGE_OUTPUT = {
     "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
 };
 
-// The parameter schema of the built-in elasticsearch registration, as the
-// scenario claim-ready holds it, without the fields of overrides.
-const ELASTICSEARCH_PARAMETERS = {
-  type: "object",
-  required: ["preset", "releaseRef"],
-  properties: {
-    preset: {
-      type: "string",
-      title: "Preset",
-      minLength: 1,
-      description:
-        "The name of the ElasticsearchClusterPreset that the Elasticsearch cluster starts from.",
-    },
-    overrides: {
-      type: "object",
-      title: "Overrides",
-      description: "The values that replace the values of the preset.",
-    },
-    releaseRef: {
-      type: "string",
-      title: "Release",
-      minLength: 1,
-      description:
-        "The name of the CamundaRelease that gives the Elasticsearch version. The claim controller sets it to the release of the claim.",
-    },
-  },
-};
-
 // The parameter schema of the built-in search-server registration, as the
 // scenario cluster-create holds it, without instances, size, storageSize,
 // and the fields of overrides.
@@ -381,7 +353,7 @@ const CORE_SECTIONS: PluginSection[] = [
 
 /**
  * registrationSources returns the sources of the Plugins page after a fresh
- * install: the core sections, the eight built-in registrations, the
+ * install: the core sections, the seven built-in registrations, the
  * Environment production with the namespace team-orders, and one request of
  * existing-search there. overrides replaces whole lists.
  */
@@ -391,18 +363,6 @@ export function registrationSources(
   return {
     sections: CORE_SECTIONS.map((s) => structuredClone(s)),
     registrations: [
-      builtin(
-        "elasticsearch",
-        "New Elasticsearch cluster",
-        "secondary-storage",
-        {
-          mode: "Optional",
-          claimEditable: ["overrides"],
-          inputs: STORAGE_INPUTS,
-          outputs: [STORAGE_OUTPUT],
-          parameters: ELASTICSEARCH_PARAMETERS,
-        },
-      ),
       builtin("search-server", "New search server", "secondary-storage", {
         mode: "Default",
         claimEditable: ["class", "overrides"],

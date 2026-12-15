@@ -10,7 +10,7 @@ import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { TypedConfirm } from "@/components/fleet/typed-confirm";
 import { EditorSection } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
-import type { KindName, Resource } from "@/lib/k8s/kinds";
+import type { KindName } from "@/lib/k8s/kinds";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import type { PresetKind } from "@/lib/usage";
 import type { Change, Preview, WriteMode } from "@/lib/write/types";
@@ -231,10 +231,10 @@ export function PresetDetail({
           unread={inheritingUnread(kind, sources.errors, sources.stale)}
         />
       </EditorSection>
-      {live?.kind === "CamundaClusterPreset" && (
+      {live && (
         <EditorSection title="Admin password">
           <RotateAction
-            preset={live as Resource<"CamundaClusterPreset">}
+            preset={live}
             sources={sources}
             unread={rotationUnread(sources.errors, sources.stale)}
             mode={mode}
@@ -267,8 +267,8 @@ export function PresetDetail({
                   })
                 }
               >
-                No resource, claim, or request uses this preset, and no
-                environment allows it.
+                No cluster or claim uses this preset, and no environment allows
+                it.
               </TypedConfirm>
             ) : (
               <p className="text-sm text-muted">{row.blockedBy}</p>

@@ -55,9 +55,7 @@ const (
 	// no replicas, so a single node stays green.
 	esIndex    = "documents"
 	esDocument = `{"message":"survives suspension"}`
-	// esResource is the kubectl resource name of the ElasticsearchCluster
-	// kind, and eckResource the name of the ECK Elasticsearch kind.
-	esResource  = "elasticsearchclusters.providers.camunda.io"
+	// eckResource is the kubectl resource name of the ECK Elasticsearch kind.
 	eckResource = "elasticsearches.elasticsearch.k8s.elastic.co"
 	// esReadyTimeout covers the Elasticsearch image pull and the bootstrap
 	// of the server on a fresh kind node.

@@ -21,7 +21,6 @@ import (
 	"slices"
 
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
-	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/elasticsearch"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/existing"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/managementdatabase"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/postgresql"
@@ -41,7 +40,6 @@ func Served() []string {
 func handlers() map[string]adapter.Handler {
 	return map[string]adapter.Handler{
 		pluginstartup.RegistrationDatabaseServer: postgresql.Handler{},
-		pluginstartup.RegistrationElasticsearch:  elasticsearch.Handler{},
 		pluginstartup.RegistrationSearchServer:   searchserver.Handler{},
 		pluginstartup.RegistrationExistingObjectStorage: existing.OneContract(
 			pluginstartup.OutputObjectStorageConfig,

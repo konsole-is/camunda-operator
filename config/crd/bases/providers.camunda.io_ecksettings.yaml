@@ -1027,8 +1027,8 @@ spec:
                       type: array
                     secretName:
                       description: |-
-                        SecretName is the Secret, in the namespace of the ElasticsearchCluster
-                        or the SearchServer that loads it.
+                        SecretName is the Secret, in the namespace of the server that loads
+                        it.
                       minLength: 1
                       type: string
                   required:

@@ -11,30 +11,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ElasticsearchCluster: Story = {
-  name: "ElasticsearchCluster",
-  args: {
-    storage: {
-      kind: "ElasticsearchCluster",
-      name: "orders-es",
-      object: {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchCluster",
-        metadata: { namespace: "team-a", name: "orders-es" },
-        status: {
-          version: "8.19.2",
-          snapshotRepository: "camunda",
-          volumes: [
-            { name: "data-orders-es-0", capacity: "32Gi" },
-            { name: "data-orders-es-1", capacity: "32Gi" },
-          ],
-          conditions: [fixtureCondition("Ready", "True", "Healthy")],
-        },
-      } as unknown as Resource<"ElasticsearchCluster">,
-    },
-  },
-};
-
 const serverClass = (accepted: boolean) =>
   ({
     apiVersion: "core.camunda.io/v1",
@@ -214,9 +190,9 @@ export const SearchServerClassUnread: Story = {
 };
 
 export const NotReadYet: Story = {
-  name: "ElasticsearchCluster not read",
+  name: "SearchServer not read",
   args: {
-    storage: { kind: "ElasticsearchCluster", name: "orders-es" },
-    unread: ["ElasticsearchCluster"],
+    storage: { kind: "SearchServer", name: "orders-search" },
+    unread: ["SearchServer"],
   },
 };

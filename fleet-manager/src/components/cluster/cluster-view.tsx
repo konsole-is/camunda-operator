@@ -99,9 +99,8 @@ import { TopologyView } from "./topology-view";
  * cluster-scoped.
  * optimizes holds every CamundaOptimize of the namespace, and sections and
  * registrations every PluginSection and PluginRegistration.
- * platformConfigs and managementAuthConfigs are cluster-scoped. grants,
- * elasticsearchClusters, and searchServers hold the Grants,
- * ElasticsearchClusters, and SearchServers of the namespace.
+ * platformConfigs and managementAuthConfigs are cluster-scoped. grants and
+ * searchServers hold the Grants and SearchServers of the namespace.
  * searchServerClasses are cluster-scoped. fieldDocs holds the help of the
  * settings fields by field key.
  * readErrors names each kind whose first read failed: its list is then
@@ -143,7 +142,6 @@ export type ClusterPageData = {
   platformConfigs: Resource<"CamundaPlatformConfig">[];
   managementAuthConfigs: Resource<"ManagementAuthConfig">[];
   grants: Resource<"Grant">[];
-  elasticsearchClusters: Resource<"ElasticsearchCluster">[];
   searchServers: Resource<"SearchServer">[];
   searchServerClasses: Resource<"SearchServerClass">[];
   fieldDocs: Record<string, FieldDoc>;
@@ -329,11 +327,6 @@ export function ClusterView({
     initial.managementAuthConfigs,
   );
   const grants = useResources("Grant", { namespace: ns }, initial.grants);
-  const elasticsearchClusters = useResources(
-    "ElasticsearchCluster",
-    { namespace: ns },
-    initial.elasticsearchClusters,
-  );
   const searchServers = useResources(
     "SearchServer",
     { namespace: ns },
@@ -352,7 +345,6 @@ export function ClusterView({
     { kind: "PluginSection", opts: {} },
     { kind: "PluginRegistration", opts: {} },
     { kind: "Grant", opts: { namespace: ns } },
-    { kind: "ElasticsearchCluster", opts: { namespace: ns } },
     { kind: "SearchServer", opts: { namespace: ns } },
     { kind: "DatabaseServer", opts: { namespace: ns } },
     { kind: "SearchConfig", opts: { namespace: ns } },
@@ -458,7 +450,6 @@ export function ClusterView({
       ["CamundaPlatformConfig", platformConfigs],
       ["ManagementAuthConfig", managementAuthConfigs],
       ["Grant", grants],
-      ["ElasticsearchCluster", elasticsearchClusters],
       ["SearchServer", searchServers],
       ["SearchServerClass", searchServerClasses],
     ] as const
@@ -704,7 +695,6 @@ export function ClusterView({
   const builtin =
     openSection?.request &&
     builtinStorageOf(openSection.request, {
-      elasticsearchClusters: elasticsearchClusters.items,
       searchServers: searchServers.items,
       searchServerClasses: searchServerClasses.items,
       databaseServers: databaseServers.items,

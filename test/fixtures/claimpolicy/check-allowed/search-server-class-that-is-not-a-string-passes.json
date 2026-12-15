@@ -1,31 +1,29 @@
 {
   "schemaVersion": 1,
-  "name": "An Elasticsearch preset that the Environment lists passes",
+  "name": "A class that is not a string is left to the parameter schema",
   "input": {
     "environment": {
       "metadata": {
         "name": "dev"
       },
       "spec": {
-        "presets": {
-          "elasticsearchCluster": [
-            "small"
-          ]
-        }
+        "searchServerClasses": [
+          "small"
+        ]
       }
     },
     "policy": {
       "sections": {
         "secondary-storage": {
           "allowed": [
-            "elasticsearch",
+            "search-server",
             "database-server"
           ]
         }
       },
       "parameters": {
-        "elasticsearch": {
-          "preset": {
+        "search-server": {
+          "class": {
             "claimEditable": true
           }
         }
@@ -34,9 +32,9 @@
     "selections": [
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch",
+        "registration": "search-server",
         "parameters": {
-          "preset": "small"
+          "class": 5
         }
       }
     ]

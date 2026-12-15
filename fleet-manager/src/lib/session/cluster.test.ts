@@ -167,56 +167,54 @@ describe("validateClusterClaim", () => {
     ]);
   });
 
-  describe("with a built-in Elasticsearch preset that the Environment no longer lists", () => {
+  describe("with a built-in search server class that the Environment no longer lists", () => {
     const policy = {
-      sections: { "secondary-storage": { allowed: ["elasticsearch"] } },
-      parameters: { elasticsearch: { preset: { claimEditable: true } } },
+      sections: { "secondary-storage": { allowed: ["search-server"] } },
+      parameters: { "search-server": { class: { claimEditable: true } } },
     } as unknown as ResolvedPolicy;
     const environment = {
       metadata: { name: "dev" },
       spec: {
-        presets: {
-          camundaCluster: ["medium"],
-          elasticsearchCluster: ["small"],
-        },
+        presets: { camundaCluster: ["medium"] },
+        searchServerClasses: ["small"],
         releases: { allowed: ["camunda-8-9-5"], default: "camunda-8-9-5" },
       },
     } as unknown as Resource<"Environment">;
-    const storage = (preset = "large") =>
+    const storage = (serverClass = "large") =>
       open(
         claim(
           {
             plugins: [
               {
                 section: "secondary-storage",
-                registration: "elasticsearch",
-                parameters: { preset },
+                registration: "search-server",
+                parameters: { class: serverClass },
               },
             ],
           },
           policy,
         ),
       );
-    const request = (preset: string) =>
+    const request = (serverClass: string) =>
       ({
         metadata: { name: "orders-secondary-storage", namespace: "team-a" },
         spec: {
           section: "secondary-storage",
-          registration: "elasticsearch",
-          parameters: { preset },
+          registration: "search-server",
+          parameters: { class: serverClass },
         },
       }) as unknown as Resource<"PluginRequest">;
-    const PRESET: Step[] = [
+    const CLASS: Step[] = [
       f("spec"),
       f("plugins"),
       {
         item: {
           section: "secondary-storage",
-          registration: "elasticsearch",
+          registration: "search-server",
         },
       },
       f("parameters"),
-      f("preset"),
+      f("class"),
     ];
     const context = (over: Partial<ClusterClaimContext> = {}) =>
       ctx({
@@ -240,11 +238,11 @@ describe("validateClusterClaim", () => {
           {
             apiVersion: "plugins.camunda.io/v1alpha1",
             kind: "PluginRegistration",
-            metadata: { name: "elasticsearch" },
+            metadata: { name: "search-server" },
             spec: {
               parameters: {
                 type: "object",
-                properties: { preset: { type: "string" } },
+                properties: { class: { type: "string" } },
               },
             },
           } as unknown as Resource<"PluginRegistration">,
@@ -253,33 +251,33 @@ describe("validateClusterClaim", () => {
         ...over,
       });
 
-    it("accepts the claim while its request carries the preset", () => {
+    it("accepts the claim while its request carries the class", () => {
       expect(validateClusterClaim(storage(), context())).toEqual([]);
     });
 
-    it("refuses the preset when no request carries it", () => {
+    it("refuses the class when no request carries it", () => {
       expect(
         validateClusterClaim(storage(), context({ requests: [] })),
       ).toEqual([
         {
           message:
-            'ElasticsearchClusterPreset "large" is not in spec.presets.elasticsearchCluster of Environment "dev"',
+            'SearchServerClass "large" is not in spec.searchServerClasses of Environment "dev"',
         },
       ]);
     });
 
-    it("refuses a change to a preset that the Environment does not list", () => {
-      const s = set(storage(), PRESET, "medium");
+    it("refuses a change to a class that the Environment does not list", () => {
+      const s = set(storage(), CLASS, "medium");
       expect(validateClusterClaim(s, context())).toEqual([
         {
           message:
-            'ElasticsearchClusterPreset "medium" is not in spec.presets.elasticsearchCluster of Environment "dev"',
+            'SearchServerClass "medium" is not in spec.searchServerClasses of Environment "dev"',
         },
       ]);
     });
 
-    it("accepts a change back to the preset that the request still carries after a refused change", () => {
-      const s = set(storage("large"), PRESET, "medium");
+    it("accepts a change back to the class that the request still carries after a refused change", () => {
+      const s = set(storage("large"), CLASS, "medium");
       expect(
         validateClusterClaim(s, context({ requests: [request("medium")] })),
       ).toEqual([]);

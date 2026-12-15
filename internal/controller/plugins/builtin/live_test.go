@@ -25,7 +25,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/existing"
@@ -35,31 +34,31 @@ import (
 func TestReadBackingReturnsTheLiveObjectsAndLeavesOutAMissingOne(t *testing.T) {
 	request := requestFor(pluginstartup.RegistrationExistingObjectStorage, `{"name":"bucket"}`)
 	h := &recordingHandler{refs: []adapter.BackingRef{
-		clusterRef("orders-es", request.Namespace),
-		clusterRef("gone-es", request.Namespace),
+		serverRef("orders-search", request.Namespace),
+		serverRef("gone-search", request.Namespace),
 	}}
-	r := &Reconciler{APIReader: fakeReader(t, storedCluster("orders-es", request.Namespace, "50Gi"))}
+	r := &Reconciler{APIReader: fakeReader(t, storedServer("orders-search", request.Namespace, "50Gi"))}
 
 	live, err := r.readBacking(t.Context(), request, h)
 
 	require.NoError(t, err)
-	got, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](live, "ElasticsearchCluster", "orders-es")
+	got, ok := adapter.LiveAs[*v1.SearchServer](live, "SearchServer", "orders-search")
 	require.True(t, ok)
-	assert.Equal(t, "50Gi", got.Spec.StorageSize.String())
-	_, ok = adapter.LiveAs[*providersv1.ElasticsearchCluster](live, "ElasticsearchCluster", "gone-es")
+	assert.Equal(t, "50Gi", got.Spec.Storage.Size.String())
+	_, ok = adapter.LiveAs[*v1.SearchServer](live, "SearchServer", "gone-search")
 	assert.False(t, ok)
 }
 
 func TestReadBackingReadsAClusterScopedObject(t *testing.T) {
 	request := requestFor(pluginstartup.RegistrationExistingObjectStorage, `{"name":"bucket"}`)
 	h := &recordingHandler{refs: []adapter.BackingRef{{
-		Kind:   "ElasticsearchClusterPreset",
-		Object: &providersv1.ElasticsearchClusterPreset{ObjectMeta: metav1.ObjectMeta{Name: "small"}},
+		Kind:   "SearchServerClass",
+		Object: &v1.SearchServerClass{ObjectMeta: metav1.ObjectMeta{Name: "small"}},
 	}}}
-	stored := &providersv1.ElasticsearchClusterPreset{
+	stored := &v1.SearchServerClass{
 		ObjectMeta: metav1.ObjectMeta{Name: "small"},
-		Spec: providersv1.ElasticsearchClusterPresetSpec{
-			Cluster: providersv1.ElasticsearchClusterSpec{Replicas: new(int32(3))},
+		Spec: v1.SearchServerClassSpec{
+			Sizes: []v1.ServerSizeOffer{{Name: "medium", Size: v1.ServerSize{InstanceClass: "m6g.large.search"}}},
 		},
 	}
 	r := &Reconciler{APIReader: fakeReader(t, stored)}
@@ -67,35 +66,36 @@ func TestReadBackingReadsAClusterScopedObject(t *testing.T) {
 	live, err := r.readBacking(t.Context(), request, h)
 
 	require.NoError(t, err)
-	got, ok := adapter.LiveAs[*providersv1.ElasticsearchClusterPreset](live, "ElasticsearchClusterPreset", "small")
+	got, ok := adapter.LiveAs[*v1.SearchServerClass](live, "SearchServerClass", "small")
 	require.True(t, ok)
-	assert.Equal(t, int32(3), *got.Spec.Cluster.Replicas)
+	require.Len(t, got.Spec.Sizes, 1)
+	assert.Equal(t, "medium", got.Spec.Sizes[0].Name)
 }
 
 func TestBuildGivesTheHandlerTheLiveObjects(t *testing.T) {
 	request := requestFor(pluginstartup.RegistrationExistingObjectStorage, `{"name":"bucket"}`)
 	schema, err := newParameterSchema(schemaOf(t, pluginstartup.RegistrationExistingObjectStorage))
 	require.NoError(t, err)
-	h := &recordingHandler{refs: []adapter.BackingRef{clusterRef("orders-es", request.Namespace)}}
+	h := &recordingHandler{refs: []adapter.BackingRef{serverRef("orders-search", request.Namespace)}}
 	r := &Reconciler{
-		APIReader: fakeReader(t, storedCluster("orders-es", request.Namespace, "50Gi")),
+		APIReader: fakeReader(t, storedServer("orders-search", request.Namespace, "50Gi")),
 		schemas:   map[string]*parameterSchema{pluginstartup.RegistrationExistingObjectStorage: schema},
 	}
 
 	_, err = r.build(t.Context(), request, h)
 
 	require.NoError(t, err)
-	got, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](h.builtWith, "ElasticsearchCluster", "orders-es")
+	got, ok := adapter.LiveAs[*v1.SearchServer](h.builtWith, "SearchServer", "orders-search")
 	require.True(t, ok)
-	assert.Equal(t, "50Gi", got.Spec.StorageSize.String())
+	assert.Equal(t, "50Gi", got.Spec.Storage.Size.String())
 }
 
 func TestLiveAsReportsAnObjectOfAnotherType(t *testing.T) {
 	live := adapter.LiveObjects{
-		{Kind: "ElasticsearchCluster", Name: "orders-es"}: &v1.SearchConfig{},
+		{Kind: "SearchServer", Name: "orders-search"}: &v1.SearchConfig{},
 	}
 
-	_, ok := adapter.LiveAs[*providersv1.ElasticsearchCluster](live, "ElasticsearchCluster", "orders-es")
+	_, ok := adapter.LiveAs[*v1.SearchServer](live, "SearchServer", "orders-search")
 
 	assert.False(t, ok)
 }
@@ -118,16 +118,16 @@ func (h *recordingHandler) Backing(*pluginsv1alpha1.PluginRequest) []adapter.Bac
 	return h.refs
 }
 
-func clusterRef(name, namespace string) adapter.BackingRef {
+func serverRef(name, namespace string) adapter.BackingRef {
 	return adapter.BackingRef{
-		Kind:   "ElasticsearchCluster",
-		Object: &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace}},
+		Kind:   "SearchServer",
+		Object: &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace}},
 	}
 }
 
-func storedCluster(name, namespace, size string) *providersv1.ElasticsearchCluster {
-	return &providersv1.ElasticsearchCluster{
+func storedServer(name, namespace, size string) *v1.SearchServer {
+	return &v1.SearchServer{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
-		Spec:       providersv1.ElasticsearchClusterSpec{StorageSize: new(resource.MustParse(size))},
+		Spec:       v1.SearchServerSpec{Storage: &v1.ServerStorage{Size: new(resource.MustParse(size))}},
 	}
 }

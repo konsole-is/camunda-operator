@@ -22,15 +22,6 @@ describe("cannotSet", () => {
         "connectors.version",
       ]),
     );
-    expect(new Set(cannotSet("ElasticsearchClusterPreset"))).toEqual(
-      new Set([
-        "presetRef",
-        "releaseRef",
-        "searchConfig",
-        "suspend",
-        "version",
-      ]),
-    );
   });
 });
 
@@ -103,23 +94,6 @@ describe("presetParts", () => {
     });
   });
 
-  it("replaces the lists and maps of an Elasticsearch preset whole", () => {
-    expect(
-      presetParts("ElasticsearchClusterPreset", {
-        replicas: 3,
-        podLabels: { a: "b" },
-      }),
-    ).toEqual([
-      {
-        title: "General",
-        settings: [
-          { path: "replicas", value: 3, rule: "A resource value replaces it" },
-          { path: "podLabels", value: { a: "b" }, rule: "Replaces whole" },
-        ],
-      },
-    ]);
-  });
-
   it("labels the entries of a list that the resource appends to", () => {
     const [general] = presetParts("CamundaClusterPreset", {
       extraEnvFrom: [{ configMapRef: { name: "shared" } }],
@@ -167,7 +141,7 @@ describe("presetParts", () => {
 
   it("shows no field that a preset cannot set", () => {
     expect(
-      presetParts("ElasticsearchClusterPreset", {
+      presetParts("CamundaClusterPreset", {
         suspend: true,
         presetRef: "x",
       }),
@@ -175,7 +149,7 @@ describe("presetParts", () => {
   });
 
   it("has no part for an empty body", () => {
-    expect(presetParts("ElasticsearchClusterPreset", undefined)).toEqual([]);
+    expect(presetParts("CamundaClusterPreset", undefined)).toEqual([]);
     expect(presetParts("CamundaClusterPreset", {})).toEqual([]);
   });
 });

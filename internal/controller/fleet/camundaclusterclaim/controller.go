@@ -56,9 +56,6 @@ const controllerName = "camundaclusterclaim"
 // builtinStorage names the built-in storage whose ServiceAccounts the cloud
 // identity of a claim trusts.
 var builtinStorage = components.BuiltinStorage{
-	ElasticsearchRegistration:   pluginstartup.RegistrationElasticsearch,
-	ElasticsearchSuffix:         pluginstartup.BackingSuffixElasticsearch,
-	ElasticsearchAccountSuffix:  pluginstartup.SuffixElasticsearchAccount,
 	SearchServerRegistration:    pluginstartup.RegistrationSearchServer,
 	SearchServerSuffix:          pluginstartup.BackingSuffixSearchServer,
 	SearchServerAccountSuffix:   pluginstartup.SuffixSearchServerAccount,

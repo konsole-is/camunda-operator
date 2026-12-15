@@ -117,10 +117,10 @@ func TestWrappersApplyOnlyWhatTheySet(t *testing.T) {
 	require.NoError(t, err)
 
 	request, err := pluginrequest.NewBuilder(&pluginsv1alpha1.PluginRequest{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-elasticsearch", Namespace: "default"},
+		ObjectMeta: metav1.ObjectMeta{Name: "orders-search-server", Namespace: "default"},
 		Spec: pluginsv1alpha1.PluginRequestSpec{
-			Section:      "elasticsearch",
-			Registration: "elasticsearch",
+			Section:      "search-server",
+			Registration: "search-server",
 			ClaimRef:     pluginsv1alpha1.ClaimRef{Kind: pluginsv1alpha1.ClaimKindCamundaClusterClaim, Name: "orders"},
 			Target: pluginsv1alpha1.TargetRef{
 				Kind: "CamundaCluster", Name: "orders", ServiceAccountName: "orders-camunda",

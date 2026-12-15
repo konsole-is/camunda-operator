@@ -87,7 +87,6 @@ var eckPackages = []string{
 var eckPackagesOfTheOldKind = []string{
 	"pkg/components/elasticsearchcluster",
 	"internal/controller/elasticsearchcluster",
-	"internal/controller/plugins/builtin/elasticsearch",
 }
 
 // eckImportPrefixes are the import path prefixes that name a type of ECK.

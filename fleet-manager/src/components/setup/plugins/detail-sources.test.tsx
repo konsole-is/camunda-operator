@@ -43,9 +43,9 @@ afterEach(() => {
 });
 
 const withUid = (uid: string) => {
-  const data = detailData("elasticsearch");
+  const data = detailData("search-server");
   data.sources.registrations = data.sources.registrations.map((r) =>
-    r.metadata.name === "elasticsearch"
+    r.metadata.name === "search-server"
       ? { ...r, metadata: { ...r.metadata, uid } }
       : r,
   );
@@ -53,7 +53,7 @@ const withUid = (uid: string) => {
 };
 
 const eventOf = (uid: string): Resource<"Event"> => {
-  const event = registrationEvent("elasticsearch", "Normal", "Accepted", uid);
+  const event = registrationEvent("search-server", "Normal", "Accepted", uid);
   return {
     ...event,
     metadata: { ...event.metadata, uid: `event-${uid}` },
@@ -67,7 +67,7 @@ describe("useRegistrationDetail", () => {
       "team-orders",
       "orders-access",
       {},
-      { "plugins.camunda.io/registration": "elasticsearch" },
+      { "plugins.camunda.io/registration": "search-server" },
     );
     const event = eventOf("uid-es");
     watch.waiting = ["Grant", "Event"];
@@ -93,7 +93,7 @@ describe("useRegistrationDetail", () => {
     ];
     watch.waiting = ["Grant", "Event"];
     const { result } = renderHook(() =>
-      useRegistrationDetail(detailData("elasticsearch")),
+      useRegistrationDetail(detailData("search-server")),
     );
     expect(result.current.stale).toEqual([]);
   });
@@ -107,7 +107,7 @@ describe("useRegistrationDetail", () => {
       "Environment",
     ];
     const { result } = renderHook(() =>
-      useRegistrationDetail(detailData("elasticsearch")),
+      useRegistrationDetail(detailData("search-server")),
     );
     expect(result.current.stale).toEqual(["Grant", "Event"]);
   });
@@ -118,17 +118,17 @@ describe("useRegistrationDetail", () => {
       "orders-access",
       {},
       {
-        "plugins.camunda.io/registration": "elasticsearch",
+        "plugins.camunda.io/registration": "search-server",
       },
     );
     const { result } = renderHook(() =>
       useRegistrationDetail({
-        ...detailData("elasticsearch"),
+        ...detailData("search-server"),
         grants: [grant],
       }),
     );
     expect(watch.opts.Grant).toEqual({
-      labelSelector: "plugins.camunda.io/registration=elasticsearch",
+      labelSelector: "plugins.camunda.io/registration=search-server",
     });
     expect(result.current.grants).toEqual([grant]);
   });
@@ -152,7 +152,7 @@ describe("useRegistrationDetail", () => {
       "Environment",
     ];
     const { result, rerender } = renderHook(() =>
-      useRegistrationDetail(detailData("elasticsearch")),
+      useRegistrationDetail(detailData("search-server")),
     );
     expect(result.current.stale).toEqual(["Grant", "Event"]);
     watch.fresh.push("Grant", "Event");
@@ -163,7 +163,7 @@ describe("useRegistrationDetail", () => {
   it("gives the error of a failed watch of Grant or Event with its kind", () => {
     watch.failed = { Grant: "forbidden", Event: "gone" };
     const { result } = renderHook(() =>
-      useRegistrationDetail(detailData("elasticsearch")),
+      useRegistrationDetail(detailData("search-server")),
     );
     expect(result.current.errors).toEqual([
       { kind: "Grant", message: "forbidden" },

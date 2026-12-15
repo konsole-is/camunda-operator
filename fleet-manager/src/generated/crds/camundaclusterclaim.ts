@@ -10,7 +10,7 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
  * the namespace sets which presets, releases, and registrations the claim can
  * use. The name is a DNS-1035 label of at most 40 characters. The claim adds
  * a suffix to it in the names of the resources that it writes, such as
- * <claim>-es-es-http.
+ * <claim>-search-es-http.
  */
 export interface CamundaClusterClaim {
   apiVersion: "fleet.camunda.io/v1alpha1";

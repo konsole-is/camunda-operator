@@ -22,7 +22,7 @@ describe("releaseRows", () => {
   it("shows only the four facts", () => {
     for (const row of releaseRows(releaseFixtures())) {
       expect(usedByText(row.usage)).toMatch(
-        /^(Unused|\d+ (cluster|Elasticsearch cluster|search server|database server|claim)s?(, \d+ (cluster|Elasticsearch cluster|search server|database server)s?)*)$/,
+        /^(Unused|\d+ (cluster|search server|database server|claim)s?(, \d+ (cluster|search server|database server)s?)*)$/,
       );
       const defaults = defaultInText(row);
       if (defaults !== undefined) expect(defaults).toMatch(/^Default in /);
@@ -128,7 +128,6 @@ describe("usedByText", () => {
     expect(
       usedByText({
         clusters: ["a/one", "b/two"],
-        elasticsearchClusters: [],
         searchServers: [],
         databaseServers: ["a/db"],
         claims: ["a/one"],
@@ -140,18 +139,14 @@ describe("usedByText", () => {
     expect(
       usedByText({
         clusters: ["a/one"],
-        elasticsearchClusters: ["a/es"],
         searchServers: ["a/search", "b/search"],
         databaseServers: ["a/db"],
         claims: [],
       }),
-    ).toBe(
-      "1 cluster, 1 Elasticsearch cluster, 2 search servers, 1 database server",
-    );
+    ).toBe("1 cluster, 2 search servers, 1 database server");
     expect(
       usedByText({
         clusters: [],
-        elasticsearchClusters: [],
         searchServers: ["a/search"],
         databaseServers: [],
         claims: ["a/one"],

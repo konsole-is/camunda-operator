@@ -163,7 +163,6 @@ describe("loadClusterPage", () => {
       "BackupSchedule",
       "CamundaOptimize",
       "Grant",
-      "ElasticsearchCluster",
     ]) {
       expect(listOf(kind)).toEqual({ namespace: "team-a" });
     }
@@ -235,14 +234,14 @@ describe("loadClusterPage", () => {
     expect(data?.backupStorage.schedules).toEqual([]);
   });
 
-  it("gives empty lists of grants and Elasticsearch clusters when their reads fail", async () => {
+  it("gives empty lists of grants and search servers when their reads fail", async () => {
     named("orders");
     k8s.failing = "Grant";
     expect((await loadClusterPage("team-a", "orders"))?.grants).toEqual([]);
-    k8s.failing = "ElasticsearchCluster";
-    expect(
-      (await loadClusterPage("team-a", "orders"))?.elasticsearchClusters,
-    ).toEqual([]);
+    k8s.failing = "SearchServer";
+    expect((await loadClusterPage("team-a", "orders"))?.searchServers).toEqual(
+      [],
+    );
   });
 
   it("names the kind and the error of each read that fails, so the page never shows its empty list as read", async () => {

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
@@ -96,13 +95,6 @@ const REGISTRATIONS = [
       },
     },
   }),
-  registration("elasticsearch", "New Elasticsearch cluster", {
-    controller: { name: "camunda-operator", version: "0.0.0" },
-    parameters: {
-      type: "object",
-      properties: { preset: { type: "string", title: "Preset" } },
-    },
-  }),
   registration("search-server", "New search server", {
     controller: { name: "camunda-operator", version: "0.0.0" },
     parameters: {
@@ -128,7 +120,6 @@ function environment(c: Case): Environment {
         },
         "management-database": { allowed: ["server"] },
       },
-      presets: { elasticsearchCluster: c.presets ?? ["small", "large"] },
       ...(c.classes && { searchServerClasses: c.classes }),
       parameters: (c.parameters ?? {}) as Environment["spec"]["parameters"],
     },
@@ -149,28 +140,18 @@ function config(name: string): SearchConfig {
 }
 
 // picks are the picks of the secondary storage section. allowed, required,
-// presets, classes, and parameters set the Environment.
+// classes, and parameters set the Environment.
 type Case = {
   name: string;
   picks: Omit<PluginSelection, "section">[];
   allowed?: string[];
   required?: boolean;
-  presets?: string[];
   classes?: string[];
   parameters?: Record<string, unknown>;
   sections?: PluginSection[];
   objects?: BuiltinObjects;
   refusal: unknown[];
 };
-
-function preset(name: string): ElasticsearchClusterPreset {
-  return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
-    metadata: { name },
-    spec: { cluster: { replicas: 1 } },
-  } as ElasticsearchClusterPreset;
-}
 
 function searchServerClass(name: string): SearchServerClass {
   return {
@@ -192,7 +173,7 @@ const FAST_CLASS = {
 const NAMED = {
   "existing-search": { name: { claimEditable: true } },
 };
-const EDITABLE_PRESET = { elasticsearch: { preset: { claimEditable: true } } };
+const EDITABLE_CLASS = { "search-server": { class: { claimEditable: true } } };
 const ORDERS_LEFT = { SearchConfig: [config("orders")] };
 const ORDERS_GONE = { SearchConfig: [config("other")] };
 
@@ -251,23 +232,6 @@ const CASES: Case[] = [
     objects: ORDERS_GONE,
     refusal: [
       "The SearchConfig orders that the policy gives Name is not in team-a. Ask your admin to change the policy of the Environment.",
-    ],
-  },
-  {
-    name: "a preset behind an Environment alias that was deleted",
-    picks: [{ registration: "elasticsearch", parameters: { preset: "fast" } }],
-    allowed: ["elasticsearch"],
-    parameters: {
-      elasticsearch: {
-        preset: {
-          claimEditable: true,
-          allowed: [{ name: "fast", label: "Fast", value: "small" }],
-        },
-      },
-    },
-    objects: { ElasticsearchClusterPreset: [preset("large")] },
-    refusal: [
-      "Pick another ElasticsearchClusterPreset for Preset. small does not exist.",
     ],
   },
   {
@@ -374,24 +338,30 @@ const CASES: Case[] = [
     refusal: ["Choose one option for Secondary storage."],
   },
   {
-    name: "a preset that the Environment list dropped",
-    picks: [{ registration: "elasticsearch", parameters: { preset: "large" } }],
-    allowed: ["elasticsearch"],
-    presets: ["small"],
-    parameters: EDITABLE_PRESET,
-    objects: { ElasticsearchClusterPreset: [preset("small"), preset("large")] },
+    name: "a search server class that the Environment list dropped",
+    picks: [{ registration: "search-server", parameters: { class: "large" } }],
+    allowed: ["search-server"],
+    classes: ["small"],
+    parameters: EDITABLE_CLASS,
+    objects: {
+      SearchServerClass: [
+        searchServerClass("small"),
+        searchServerClass("large"),
+      ],
+    },
     refusal: [
-      "large is not available for Preset of New Elasticsearch cluster. Choose another.",
+      "large is not available for Class of New search server. Choose another.",
     ],
   },
   {
-    name: "a picked preset that was deleted",
-    picks: [{ registration: "elasticsearch", parameters: { preset: "large" } }],
-    allowed: ["elasticsearch"],
-    parameters: EDITABLE_PRESET,
-    objects: { ElasticsearchClusterPreset: [preset("small")] },
+    name: "a picked search server class that was deleted",
+    picks: [{ registration: "search-server", parameters: { class: "large" } }],
+    allowed: ["search-server"],
+    classes: ["small", "large"],
+    parameters: EDITABLE_CLASS,
+    objects: { SearchServerClass: [searchServerClass("small")] },
     refusal: [
-      "large is not available for Preset of New Elasticsearch cluster. Choose another.",
+      "large is not available for Class of New search server. Choose another.",
     ],
   },
   {

@@ -45,7 +45,7 @@ const request = (
     spec: {
       claimRef: { kind: "CamundaClusterClaim", name: "orders" },
       deletionPolicy: "Delete",
-      registration: "elasticsearch",
+      registration: "search-server",
       section: "secondary-storage",
       target: { kind: "CamundaCluster", name: "orders" },
     },
@@ -218,7 +218,7 @@ describe("sectionComponents", () => {
       claim: claimOf([
         sel("access", "load-balancer"),
         sel("access", "gateway-api"),
-        sel("secondary-storage", "elasticsearch"),
+        sel("secondary-storage", "search-server"),
       ]),
       sections: [
         section("access", "Access", 60, "Many"),

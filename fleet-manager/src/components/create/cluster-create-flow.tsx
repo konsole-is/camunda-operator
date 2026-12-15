@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
@@ -111,7 +110,6 @@ export type ClusterCreateData = {
   sections: Resource<"PluginSection">[];
   registrations: Resource<"PluginRegistration">[];
   accessRequests: Resource<"PluginRequest">[];
-  elasticsearchPresets: Resource<"ElasticsearchClusterPreset">[];
   searchServerClasses: Resource<"SearchServerClass">[];
   databaseServerClasses: Resource<"DatabaseServerClass">[];
   searchConfigs: Resource<"SearchConfig">[];
@@ -227,12 +225,6 @@ export function ClusterCreateFlow({
     ),
   };
   const sources = {
-    ElasticsearchClusterPreset: useLive(
-      "ElasticsearchClusterPreset",
-      EVERYWHERE,
-      initial.elasticsearchPresets,
-      readErrors,
-    ),
     SearchServerClass: useLive(
       "SearchServerClass",
       EVERYWHERE,
@@ -293,9 +285,6 @@ export function ClusterCreateFlow({
       : []),
   ];
   const objects = {
-    ElasticsearchClusterPreset: models<ElasticsearchClusterPreset>(
-      sources.ElasticsearchClusterPreset.items,
-    ),
     SearchServerClass: models<SearchServerClass>(
       sources.SearchServerClass.items,
     ),
@@ -683,7 +672,6 @@ export function ClusterCreateFlow({
             views={views}
             registrations={registrations}
             sections={sections}
-            context={{ environment, objects }}
             hosts={hosts}
             conflicts={conflicts}
             onSection={onSection}

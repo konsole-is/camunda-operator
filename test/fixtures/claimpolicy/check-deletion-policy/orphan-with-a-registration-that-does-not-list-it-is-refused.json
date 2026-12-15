@@ -10,7 +10,7 @@
       },
       {
         "section": "secondary-storage",
-        "registration": "elasticsearch"
+        "registration": "search-server"
       },
       {
         "section": "encryption-key",
@@ -39,17 +39,17 @@
       },
       {
         "metadata": {
-          "name": "elasticsearch"
+          "name": "search-server"
         },
         "spec": {
-          "label": "elasticsearch",
+          "label": "search-server",
           "sections": [
             "secondary-storage"
           ],
           "mode": "Optional",
           "serviceAccount": {
             "namespace": "camunda-plugins",
-            "name": "elasticsearch"
+            "name": "search-server"
           },
           "deletionPolicies": [
             "Delete",

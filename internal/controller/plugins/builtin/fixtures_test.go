@@ -46,6 +46,21 @@ func newRequest(
 	return createRequest(registration, registration, parameters, policy, edits...)
 }
 
+// newClaimRequest creates a request of claim for registration, with params
+// and policy. Each edit changes the request before it is created.
+func newClaimRequest(
+	registration, claim, params string,
+	policy pluginsv1alpha1.DeletionPolicy,
+	edits ...func(*pluginsv1alpha1.PluginRequest),
+) *pluginsv1alpha1.PluginRequest {
+	GinkgoHelper()
+	claimEdit := func(r *pluginsv1alpha1.PluginRequest) {
+		r.Spec.ClaimRef.Name = claim
+		r.Labels[fleetv1alpha1.LabelClaim] = claim
+	}
+	return newRequest(registration, params, policy, append(edits, claimEdit)...)
+}
+
 // createRequest creates a request in default whose registration label is
 // label and whose spec.registration is registration, and registers its
 // deletion. Each edit changes the request before it is created.

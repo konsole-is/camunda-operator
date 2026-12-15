@@ -8,8 +8,8 @@ import { pluginRegistration, registrationSources } from "./fixtures";
 afterEach(cleanup);
 
 const sources = registrationSources();
-const es = sources.registrations.find(
-  (r) => r.metadata.name === "elasticsearch",
+const server = sources.registrations.find(
+  (r) => r.metadata.name === "search-server",
 )!;
 
 describe("ContractTab", () => {
@@ -30,7 +30,7 @@ describe("ContractTab", () => {
   });
 
   it("shows the sections and the fields they fill", () => {
-    render(<ContractTab contract={contractOf(es, sources.sections, [])} />);
+    render(<ContractTab contract={contractOf(server, sources.sections, [])} />);
     const sections = screen.getByRole("region", { name: "Sections" });
     expect(within(sections).getByText("Secondary storage")).toBeTruthy();
     expect(
@@ -105,7 +105,7 @@ describe("ContractTab", () => {
   });
 
   it("shows the outputs with their description and format", () => {
-    render(<ContractTab contract={contractOf(es, sources.sections, [])} />);
+    render(<ContractTab contract={contractOf(server, sources.sections, [])} />);
     const outputs = screen.getByRole("region", { name: "Outputs" });
     expect(within(outputs).getByText("storage")).toBeTruthy();
     expect(

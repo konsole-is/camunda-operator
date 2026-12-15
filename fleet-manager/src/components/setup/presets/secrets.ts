@@ -1,6 +1,5 @@
 import type { V1Namespace } from "@kubernetes/client-node";
 import type { Environment } from "@/generated/crds/environment";
-import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { ReadError } from "@/lib/k8s/unread";
 import { byCodeUnit, environmentOf, isObject } from "@/lib/policy";
 import type { KindName } from "@/lib/k8s/kinds";
@@ -23,11 +22,10 @@ export function secretsUnread(
   kind: PresetKind,
   errors: readonly ReadError[],
 ): KindName[] {
-  const guard = PRESET_DELETE_KINDS[kind];
   const kinds: readonly KindName[] = [
     kind,
-    ...guard,
-    ...(guard.includes("Namespace") ? [] : ["Namespace" as const]),
+    ...PRESET_DELETE_KINDS[kind],
+    "Namespace",
   ];
   return kinds.filter((k) => errors.some((e) => e.kind === k));
 }
@@ -50,12 +48,9 @@ export function secretNamespaces(
   // timestamps, which presetUsers and allowedIn do not read.
   const environments = sources.environments as unknown as Environment[];
   const namespaces = sources.namespaces as unknown as V1Namespace[];
-  let names = presetUsers(preset.kind, name, {
-    ...sources,
-    environments,
-    namespaces,
-    registrations: sources.registrations as unknown as PluginRegistration[],
-  }).map((user) => user.namespace);
+  let names = presetUsers(preset.kind, name, sources).map(
+    (user) => user.namespace,
+  );
   if (names.length === 0) {
     const allowing = new Set(allowedIn(environments, preset.kind, name));
     names = namespaces

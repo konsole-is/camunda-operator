@@ -56,18 +56,14 @@ func BackupScheduleName(claim string) string {
 }
 
 // AdditionalServiceAccounts returns the ServiceAccounts of the built-in
-// storage that selections run for claim: the Elasticsearch account, the
-// search server account, then the PostgreSQL account. It returns nil when the
-// claim selects none of them.
+// storage that selections run for claim: the search server account, then the
+// PostgreSQL account. It returns nil when the claim selects none of them.
 func AdditionalServiceAccounts(
 	claim string,
 	selections []fleetv1alpha1.PluginSelection,
 	storage BuiltinStorage,
 ) []string {
 	var accounts []string
-	if slices.ContainsFunc(selections, registered(storage.ElasticsearchRegistration)) {
-		accounts = append(accounts, claim+storage.ElasticsearchSuffix+storage.ElasticsearchAccountSuffix)
-	}
 	if slices.ContainsFunc(selections, registered(storage.SearchServerRegistration)) {
 		accounts = append(accounts, claim+storage.SearchServerSuffix+storage.SearchServerAccountSuffix)
 	}

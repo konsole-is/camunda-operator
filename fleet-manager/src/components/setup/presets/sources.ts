@@ -42,20 +42,10 @@ export function usePresetSources(initial: PresetSnapshot): PresetSources & {
 } {
   const lists = {
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
-    elasticsearchPresets: useLive(
-      "ElasticsearchClusterPreset",
-      initial.elasticsearchPresets,
-    ),
     environments: useLive("Environment", initial.environments),
     namespaces: useLive("Namespace", initial.namespaces),
     clusters: useLive("CamundaCluster", initial.clusters),
-    elasticsearchClusters: useLive(
-      "ElasticsearchCluster",
-      initial.elasticsearchClusters,
-    ),
     clusterClaims: useLive("CamundaClusterClaim", initial.clusterClaims),
-    planeClaims: useLive("CamundaManagementClusterClaim", initial.planeClaims),
-    requests: useLive("PluginRequest", initial.requests),
     sections: useLive("PluginSection", initial.sections),
     registrations: useLive("PluginRegistration", initial.registrations),
     releases: useLive("CamundaRelease", initial.releases),

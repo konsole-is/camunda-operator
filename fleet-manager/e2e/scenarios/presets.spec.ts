@@ -1,6 +1,5 @@
-import type { ElasticsearchClusterPreset } from "../../src/generated/crds/elasticsearchclusterpreset";
+import type { CamundaClusterPreset } from "../../src/generated/crds/camundaclusterpreset";
 import { kubeRequest } from "../../test/scenarios/kube";
-import { docShot } from "./docs-shot";
 import { expect, test } from "./fixture";
 import { checkPage } from "./themes";
 
@@ -13,7 +12,6 @@ test("the Presets page shows the preset of a claim as used and offers no delete"
 }) => {
   await page.goto("/setup/presets");
   const row = page.getByRole("row", { name: /medium/ });
-  await expect(row.getByText("Cluster", { exact: true })).toBeVisible();
   await expect(row.getByText("1 cluster, 1 claim")).toBeVisible();
   await expect(row.getByText("production", { exact: true })).toBeVisible();
   await expect(row.getByRole("checkbox")).toBeDisabled();
@@ -39,7 +37,7 @@ test("a preset page names the preset and lists the cluster that inherits it", as
   await expect(inheriting.getByText("Ready", { exact: true })).toBeVisible();
   await expect(
     page.getByText(
-      "Delete is possible when no resource, claim, or request uses the preset.",
+      "Delete is possible when no cluster or claim uses the preset.",
     ),
   ).toBeVisible();
   await checkPage(page, "presets-detail");
@@ -73,7 +71,7 @@ test("an edit of the preset of a claim previews a roll of its cluster", async ({
   await checkPage(page, "presets-edit-review");
 });
 
-test("New preset creates an Elasticsearch preset with one field", async ({
+test("New preset creates a cluster preset with one field", async ({
   page,
   scenario,
 }) => {
@@ -83,13 +81,9 @@ test("New preset creates an Elasticsearch preset with one field", async ({
   await expect(
     page.getByRole("heading", { level: 1, name: "New preset" }),
   ).toBeVisible();
-  await page.getByRole("radio", { name: "Elasticsearch" }).check();
-  await page.getByLabel("Name", { exact: true }).fill("search-lab");
-  await docShot(page, "preset-create-elasticsearch", {
-    ready: page.getByLabel("Name", { exact: true }),
-  });
+  await page.getByLabel("Name", { exact: true }).fill("lab");
   await page
-    .getByRole("region", { name: "Elasticsearch settings" })
+    .getByRole("region", { name: "Brokers settings" })
     .getByRole("group", { name: "replicas" })
     .getByRole("spinbutton")
     .fill("2");
@@ -99,12 +93,12 @@ test("New preset creates an Elasticsearch preset with one field", async ({
   await expect(create).toBeEnabled();
   await checkPage(page, "presets-create-review");
   await create.click();
-  await expect(page).toHaveURL(/\/setup\/presets\/elasticsearch\/search-lab$/);
+  await expect(page).toHaveURL(/\/setup\/presets\/cluster\/lab$/);
 
-  const created = await kubeRequest<ElasticsearchClusterPreset>(
+  const created = await kubeRequest<CamundaClusterPreset>(
     scenario.admin,
     "GET",
-    "/apis/providers.camunda.io/v1/elasticsearchclusterpresets/search-lab",
+    "/apis/core.camunda.io/v1/camundaclusterpresets/lab",
   );
-  expect(created.spec).toEqual({ cluster: { replicas: 2 } });
+  expect(created.spec).toEqual({ cluster: { zeebe: { replicas: 2 } } });
 });

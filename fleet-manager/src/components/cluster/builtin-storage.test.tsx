@@ -7,16 +7,6 @@ import { fixtureCondition, requestNow } from "./request-fixtures";
 
 afterEach(cleanup);
 
-function elasticsearch(status?: object): Resource<"ElasticsearchCluster"> {
-  return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchCluster",
-    metadata: { namespace: "team-a", name: "orders-es" },
-    spec: {},
-    ...(status && { status }),
-  } as unknown as Resource<"ElasticsearchCluster">;
-}
-
 function databaseServer(status?: object): Resource<"DatabaseServer"> {
   return {
     apiVersion: "core.camunda.io/v1",
@@ -86,36 +76,6 @@ const term = (box: HTMLElement, label: string) =>
     ?.textContent;
 
 describe("BuiltinStorage", () => {
-  it("shows the version, volumes, snapshot repository, and conditions of an ElasticsearchCluster", () => {
-    render(
-      <BuiltinStorage
-        storage={{
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          object: elasticsearch({
-            version: "8.19.2",
-            snapshotRepository: "camunda",
-            volumes: [{ name: "data-orders-es-0", capacity: "32Gi" }],
-            conditions: [fixtureCondition("Ready", "True", "Healthy")],
-          }),
-        }}
-        unread={[]}
-        now={requestNow}
-      />,
-    );
-    const box = screen.getByRole("region", { name: "ElasticsearchCluster" });
-    expect(within(box).getByText("orders-es")).toBeTruthy();
-    expect(term(box, "Version")).toBe("8.19.2");
-    expect(term(box, "Snapshot repository")).toBe("camunda");
-    expect(
-      within(box).getByRole("row", { name: "data-orders-es-0 32Gi" }),
-    ).toBeTruthy();
-    expect(
-      within(box).getByRole("list", { name: "orders-es conditions" })
-        .textContent,
-    ).toContain("Healthy");
-  });
-
   it("shows the class, version, earliest restore point, recovery, and conditions of a DatabaseServer", () => {
     render(
       <BuiltinStorage
@@ -437,16 +397,16 @@ describe("BuiltinStorage", () => {
     render(
       <BuiltinStorage
         storage={{
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          object: elasticsearch({ version: "8.19.2" }),
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer({ version: "8.19.2" }),
         }}
         unread={[]}
         now={requestNow}
       />,
     );
     const text = screen.getByRole("region", {
-      name: "ElasticsearchCluster",
+      name: "SearchServer",
     }).textContent;
     expect(text).not.toMatch(/health|nodes|disk|connections|instances/i);
   });
@@ -455,15 +415,15 @@ describe("BuiltinStorage", () => {
     render(
       <BuiltinStorage
         storage={{
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          object: elasticsearch({ version: 8, volumes: "data-0" }),
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer({ version: 8, volumes: "data-0" }),
         }}
         unread={[]}
         now={requestNow}
       />,
     );
-    const box = screen.getByRole("region", { name: "ElasticsearchCluster" });
+    const box = screen.getByRole("region", { name: "SearchServer" });
     expect(within(box).getByText("The version is not a text.")).toBeTruthy();
     expect(within(box).getByText("The volumes are not a list.")).toBeTruthy();
   });
@@ -472,20 +432,20 @@ describe("BuiltinStorage", () => {
     render(
       <BuiltinStorage
         storage={{
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          object: elasticsearch({
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer({
             conditions: [fixtureCondition("Ready", "True", "Healthy")],
           }),
         }}
-        unread={["ElasticsearchCluster"]}
+        unread={["SearchServer"]}
         now={requestNow}
       />,
     );
-    const box = screen.getByRole("region", { name: "ElasticsearchCluster" });
+    const box = screen.getByRole("region", { name: "SearchServer" });
     expect(
       within(box).getByText(
-        "Not known: the fleet manager has no current list of ElasticsearchCluster.",
+        "Not known: the fleet manager has no current list of SearchServer.",
       ),
     ).toBeTruthy();
     expect(within(box).getByText("Ready: Not known")).toBeTruthy();
@@ -496,15 +456,15 @@ describe("BuiltinStorage", () => {
     render(
       <BuiltinStorage
         storage={{
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
-          object: elasticsearch({}),
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer({}),
         }}
-        unread={["ElasticsearchCluster"]}
+        unread={["SearchServer"]}
         now={requestNow}
       />,
     );
-    const box = screen.getByRole("region", { name: "ElasticsearchCluster" });
+    const box = screen.getByRole("region", { name: "SearchServer" });
     expect(term(box, "Version")).toBe("Not known");
     expect(within(box).queryByText("Not reported yet")).toBeNull();
     expect(within(box).queryByText("No volumes reported yet")).toBeNull();
@@ -512,24 +472,22 @@ describe("BuiltinStorage", () => {
 
   it("names the kind of an object that is not read yet, and shows nothing for one that is not in the namespace", () => {
     const storage = {
-      kind: "ElasticsearchCluster" as const,
-      name: "orders-es",
+      kind: "SearchServer" as const,
+      name: "orders-search",
     };
     const { rerender } = render(
       <BuiltinStorage
         storage={storage}
-        unread={["ElasticsearchCluster"]}
+        unread={["SearchServer"]}
         now={requestNow}
       />,
     );
     expect(
       screen.getByText(
-        "Not known: the fleet manager has no current list of ElasticsearchCluster.",
+        "Not known: the fleet manager has no current list of SearchServer.",
       ),
     ).toBeTruthy();
     rerender(<BuiltinStorage storage={storage} unread={[]} now={requestNow} />);
-    expect(
-      screen.queryByRole("region", { name: "ElasticsearchCluster" }),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: "SearchServer" })).toBeNull();
   });
 });

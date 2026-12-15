@@ -26,31 +26,9 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/serversize"
 )
 
-// The parameter schemas of the built-in registrations, in OpenAPI v3. The
-// resources and the scheduling of elasticsearch keep unknown fields, because
-// the adapter applies them to a kind whose own schema validates them.
+// The parameter schemas of the registrations of existing resources, in
+// OpenAPI v3.
 const (
-	elasticsearchParameters = `{
-  "type": "object",
-  "required": ["preset", "releaseRef"],
-  "properties": {
-    "preset": {"type": "string", "minLength": 1, "title": "Preset", "description": "The name of the ElasticsearchClusterPreset that the Elasticsearch cluster starts from."},
-    "releaseRef": {"type": "string", "minLength": 1, "title": "Release", "description": "The name of the CamundaRelease that gives the Elasticsearch version. The claim controller sets it to the release of the claim."},
-    "overrides": {
-      "type": "object",
-      "title": "Overrides",
-      "description": "The values that replace the values of the preset.",
-      "properties": {
-        "replicas": {"type": "integer", "format": "int32", "minimum": 1, "description": "The number of Elasticsearch nodes."},
-        "resources": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "The CPU and memory of each node, as spec.resources of an ElasticsearchCluster."},
-        "storageSize": {"type": "string", "description": "The volume size of each node, for example 50Gi. An override never lowers the live storage size."},
-        "scheduling": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "Where the nodes run, as spec.scheduling of an ElasticsearchCluster."},
-        "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The labels to add to the Elasticsearch pods."}
-      }
-    }
-  }
-}`
-
 	existingSearchParameters = `{
   "type": "object",
   "required": ["name"],
