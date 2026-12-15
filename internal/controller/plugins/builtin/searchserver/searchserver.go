@@ -249,9 +249,31 @@ func searchServer(
 		server.Spec.Class, server.Spec.Storage, warnings = adapter.KeepLiveServer(
 			server.Spec.Class, server.Spec.Storage, current.Spec.Class, current.Spec.Storage,
 		)
+
+		var kept *pluginsv1alpha1.SummaryItem
+		server.Spec.Engine, kept = keepLiveEngine(server.Spec.Engine, current.Spec.Engine)
+		if kept != nil {
+			warnings = append(warnings, *kept)
+		}
 	}
 
 	return server, warnings, nil
+}
+
+// keepLiveEngine returns live and the summary item that says why asked is not
+// used, because the engine of a server cannot change. An empty live, or an
+// asked engine equal to it, returns asked and no item.
+func keepLiveEngine(asked, live v1.SearchEngine) (v1.SearchEngine, *pluginsv1alpha1.SummaryItem) {
+	if live == "" || asked == live {
+		return asked, nil
+	}
+
+	return live, &pluginsv1alpha1.SummaryItem{
+		Label: "Engine",
+		Value: "engine " + string(asked) + " is not used: the server keeps the engine " + string(live) +
+			", which cannot change",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
 }
 
 func searchServerName(request *pluginsv1alpha1.PluginRequest) string {
