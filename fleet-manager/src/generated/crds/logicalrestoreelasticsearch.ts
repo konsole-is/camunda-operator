@@ -7,7 +7,7 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
  * LogicalRestoreElasticsearch restores one completed
  * LogicalBackupElasticsearch into one suspended CamundaCluster. It deletes
  * the Camunda indices of the target and restores every snapshot of the backup
- * into its Elasticsearch. Then it gives the brokers empty data volumes and
+ * into its search engine. Then it gives the brokers empty data volumes and
  * runs the Camunda restore application one time for each broker.
  *
  * The restore prepares the target itself. It suspends the target, waits for
@@ -68,7 +68,7 @@ export interface LogicalRestoreElasticsearchSpec {
  */
 export interface LogicalRestoreElasticsearchStatus {
   /**
-   * Backend is the Elasticsearch that the restore writes, as the scheme,
+   * Backend is the search engine that the restore writes, as the scheme,
    * the host, and the port. The operator records it when the restore
    * starts. From then until the final phase, and after it while
    * recoveryHeld is true, no other CamundaCluster starts on this backend.
@@ -182,7 +182,7 @@ export interface LogicalRestoreElasticsearchStatus {
   primaryJobNames?: string[];
   /**
    * RecoveryHeld is true while a failed or deleted restore keeps the
-   * backend, because Elasticsearch can still recover snapshots that the
+   * backend, because the search engine can still recover snapshots that the
    * restore asked for. While it is true, no other CamundaCluster starts on
    * the backend, and the target stays suspended. No other backup or restore
    * of the target starts. A deleted restore stays while it is true. It is
@@ -191,7 +191,7 @@ export interface LogicalRestoreElasticsearchStatus {
   recoveryHeld?: boolean;
   /**
    * RecoveryUnknownSince is the start of the current period in which a held
-   * restore cannot read the recovery from Elasticsearch. If the recovery stays unknown for ten
+   * restore cannot read the recovery from the search engine. If the recovery stays unknown for ten
    * minutes, the restore releases the backend.
    */
   recoveryUnknownSince?: string;
@@ -201,13 +201,13 @@ export interface LogicalRestoreElasticsearchStatus {
    */
   recreatedClaims?: string[];
   /**
-   * Repository is the Elasticsearch snapshot repository that the restore
-   * reads from, on the Elasticsearch of the target.
+   * Repository is the snapshot repository that the restore reads from, on
+   * the search engine of the target.
    */
   repository?: string;
   /**
    * RestoredSnapshots names every snapshot that the restore asked
-   * Elasticsearch to restore. After the operator records the names, the
+   * the search engine to restore. After the operator records the names, the
    * restore does not delete the indices again when it continues after an
    * interruption.
    */

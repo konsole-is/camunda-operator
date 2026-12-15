@@ -3811,7 +3811,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearch"
       },
       "spec.clusterRef": {
-        "description": "ClusterRef references the CamundaCluster to back up, in the namespace\nof this backup. Its secondary storage must be Elasticsearch.",
+        "description": "ClusterRef references the CamundaCluster to back up, in the namespace\nof this backup. Its secondary storage must be a search engine.",
         "anchor": "#logicalbackupelasticsearchspec"
       },
       "spec.clusterRef.name": {
@@ -3863,7 +3863,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.historySnapshots": {
-        "description": "HistorySnapshots names the Elasticsearch snapshots of the\nweb-application indices. The operator records the names as soon as the\nmanagement API gives them. Thus the deletion of the backup and a\nrestore can find the snapshots after the cluster is gone.",
+        "description": "HistorySnapshots names the snapshots of the\nweb-application indices. The operator records the names as soon as the\nmanagement API gives them. Thus the deletion of the backup and a\nrestore can find the snapshots after the cluster is gone.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.lastResumeAttemptTime": {
@@ -3935,7 +3935,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.storage": {
-        "description": "Storage records the Elasticsearch destination of the set: the storage\ncontract and its endpoint when the backup started. The repository name\nalone does not identify a cluster. If the storage contract or the\nendpoint changes during the backup, the step fails. The deletion never\nruns against another cluster.",
+        "description": "Storage records the search engine destination of the set: the storage\ncontract and its endpoint when the backup started. The repository name\nalone does not identify a cluster. If the storage contract or the\nendpoint changes during the backup, the step fails. The deletion never\nruns against another cluster.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.storage.bucketLocation": {
@@ -3947,7 +3947,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#pinnedstorage"
       },
       "status.storage.endpoint": {
-        "description": "Endpoint is the Elasticsearch endpoint that the SearchConfig named.",
+        "description": "Endpoint is the search engine endpoint that the SearchConfig named.",
         "anchor": "#pinnedstorage"
       },
       "status.storage.searchConfig": {
@@ -3971,15 +3971,15 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.unreachableSince": {
-        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or Elasticsearch. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
+        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or the search engine. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.version": {
-        "description": "Version is the Camunda version of the cluster when the backup started,\nas the management binding reported it. A restore compares it with the\nversion of its target. An Elasticsearch backup restores only to the\nsame version. A restore can read the version only here, because a\nsuspended cluster has no management binding. The backup starts only\nwhen Zeebe runs this version. If a step finds Zeebe on another version\nbefore the runtime backup is final, the step fails at once with both\nversions in the message.",
+        "description": "Version is the Camunda version of the cluster when the backup started,\nas the management binding reported it. A restore compares it with the\nversion of its target. A search backup restores only to the\nsame version. A restore can read the version only here, because a\nsuspended cluster has no management binding. The backup starts only\nwhen Zeebe runs this version. If a step finds Zeebe on another version\nbefore the runtime backup is final, the step fails at once with both\nversions in the message.",
         "anchor": "#logicalbackupelasticsearchstatus"
       },
       "status.workloadConfigHash": {
-        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after the cluster runs its current spec. Zeebe must also\nrun the Elasticsearch endpoint, the snapshot repository, and the bucket\nthat the contracts of the cluster declare. Until the runtime backup is final, each step compares\nthe current hash with this value, after it reads the state of its part.\nIf the hash differs, the step fails at once. The generation of the cluster is not sufficient, because\na change of a referenced object changes the hash but not the generation.",
+        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after the cluster runs its current spec. Zeebe must also\nrun the search engine endpoint, the snapshot repository, and the bucket\nthat the contracts of the cluster declare. Until the runtime backup is final, each step compares\nthe current hash with this value, after it reads the state of its part.\nIf the hash differs, the step fails at once. The generation of the cluster is not sufficient, because\na change of a referenced object changes the hash but not the generation.",
         "anchor": "#logicalbackupelasticsearchstatus"
       }
     },
@@ -4167,7 +4167,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestoreelasticsearch"
       },
       "status.backend": {
-        "description": "Backend is the Elasticsearch that the restore writes, as the scheme,\nthe host, and the port. The operator records it when the restore\nstarts. From then until the final phase, and after it while\nrecoveryHeld is true, no other CamundaCluster starts on this backend.\nThe restore waits while its target does not hold the backend.",
+        "description": "Backend is the search engine that the restore writes, as the scheme,\nthe host, and the port. The operator records it when the restore\nstarts. From then until the final phase, and after it while\nrecoveryHeld is true, no other CamundaCluster starts on this backend.\nThe restore waits while its target does not hold the backend.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.backupId": {
@@ -4215,11 +4215,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.recoveryHeld": {
-        "description": "RecoveryHeld is true while a failed or deleted restore keeps the\nbackend, because Elasticsearch can still recover snapshots that the\nrestore asked for. While it is true, no other CamundaCluster starts on\nthe backend, and the target stays suspended. No other backup or restore\nof the target starts. A deleted restore stays while it is true. It is\nunset on a restore that was never held, and false when the hold ends.",
+        "description": "RecoveryHeld is true while a failed or deleted restore keeps the\nbackend, because the search engine can still recover snapshots that the\nrestore asked for. While it is true, no other CamundaCluster starts on\nthe backend, and the target stays suspended. No other backup or restore\nof the target starts. A deleted restore stays while it is true. It is\nunset on a restore that was never held, and false when the hold ends.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.recoveryUnknownSince": {
-        "description": "RecoveryUnknownSince is the start of the current period in which a held\nrestore cannot read the recovery from Elasticsearch. If the recovery stays unknown for ten\nminutes, the restore releases the backend.",
+        "description": "RecoveryUnknownSince is the start of the current period in which a held\nrestore cannot read the recovery from the search engine. If the recovery stays unknown for ten\nminutes, the restore releases the backend.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.recreatedClaims": {
@@ -4227,11 +4227,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.repository": {
-        "description": "Repository is the Elasticsearch snapshot repository that the restore\nreads from, on the Elasticsearch of the target.",
+        "description": "Repository is the snapshot repository that the restore reads from, on\nthe search engine of the target.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.restoredSnapshots": {
-        "description": "RestoredSnapshots names every snapshot that the restore asked\nElasticsearch to restore. After the operator records the names, the\nrestore does not delete the indices again when it continues after an\ninterruption.",
+        "description": "RestoredSnapshots names every snapshot that the restore asked\nthe search engine to restore. After the operator records the names, the\nrestore does not delete the indices again when it continues after an\ninterruption.",
         "anchor": "#logicalrestoreelasticsearchstatus"
       },
       "status.targetClusterUID": {

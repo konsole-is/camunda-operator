@@ -70,7 +70,7 @@ func TestCheck(t *testing.T) {
 			}(),
 			want: []string{
 				"CamundaCluster apps/my-cluster names the DatabaseConfig orders-db in spec.storage.database, " +
-					"and an Elasticsearch restore needs a search engine",
+					"and a search restore needs a search engine",
 			},
 		},
 		{

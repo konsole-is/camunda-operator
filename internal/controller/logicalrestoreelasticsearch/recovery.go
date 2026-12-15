@@ -91,7 +91,7 @@ func (r *Reconciler) holdForRecovery(lres *v1.LogicalRestoreElasticsearch) {
 		corev1.EventTypeNormal,
 		eventReasonRecoveryHeld,
 		restore.EventActionRestore,
-		"The restore keeps its backend until Elasticsearch finishes the recovery of the restored indices",
+		"The restore keeps its backend until the search engine finishes the recovery of the restored indices",
 	)
 }
 
@@ -128,7 +128,7 @@ func (r *Reconciler) holdRecovery(ctx context.Context, lres *v1.LogicalRestoreEl
 			corev1.EventTypeWarning,
 			eventReasonRecoveryUnknown,
 			restore.EventActionRestore,
-			"The restore gives its backend back, but Elasticsearch can still recover the restored indices. "+
+			"The restore gives its backend back, but the search engine can still recover the restored indices. "+
 				"It did not read the recovery for %s: %s",
 			r.opts.MidRunGrace,
 			failure.Message,
@@ -144,7 +144,7 @@ func (r *Reconciler) holdRecovery(ctx context.Context, lres *v1.LogicalRestoreEl
 			corev1.EventTypeNormal,
 			eventReasonRecoveryEnded,
 			restore.EventActionRestore,
-			"Elasticsearch recovers no more of the restored indices, and the restore gives its backend back. "+
+			"The search engine recovers no more of the restored indices, and the restore gives its backend back. "+
 				"A restored primary shard gets no node, so its index stays red",
 		)
 	default:
@@ -154,7 +154,7 @@ func (r *Reconciler) holdRecovery(ctx context.Context, lres *v1.LogicalRestoreEl
 			corev1.EventTypeNormal,
 			eventReasonRecoveryEnded,
 			restore.EventActionRestore,
-			"Elasticsearch finished the recovery of the restored indices, and the restore gives its backend back",
+			"The search engine finished the recovery of the restored indices, and the restore gives its backend back",
 		)
 	}
 

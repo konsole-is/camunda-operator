@@ -77,7 +77,7 @@ import (
 // It labels its events and every metrics series it records.
 const controllerName = "logicalrestoreelasticsearch"
 
-const consumer = "an Elasticsearch restore"
+const consumer = "a search restore"
 
 const (
 	// clusterRefField indexes restores by the namespace and name of their

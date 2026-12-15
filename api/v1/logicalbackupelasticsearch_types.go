@@ -23,7 +23,7 @@ import (
 // ReasonResumeFailed means that exporting did not resume before the deadline
 // after a backup. The cluster cannot compact its log while exporting is
 // paused, so a person must act. Only LogicalBackupElasticsearch reports it,
-// because only the Elasticsearch backup pauses exporting.
+// because only the search backup pauses exporting.
 const ReasonResumeFailed = "ResumeFailed"
 
 // LogicalBackupElasticsearchStep is the current step of the backup. After a
@@ -32,7 +32,7 @@ const ReasonResumeFailed = "ResumeFailed"
 // +kubebuilder:validation:Enum=PauseExporting;BackupHistory;SnapshotRecords;BackupRuntime;ResumeExporting
 type LogicalBackupElasticsearchStep string
 
-// The steps of the Elasticsearch backup procedure, in order. After a failure
+// The steps of the search backup procedure, in order. After a failure
 // in a step, the backup goes to StepResumeExporting. A cluster with paused
 // exporting cannot compact its log, so the resume always runs before a final
 // phase.
@@ -69,7 +69,7 @@ type BackupPart struct {
 }
 
 // PinnedStorage is the destination of a backup set, recorded when the backup
-// starts. It names the SearchConfig and the Elasticsearch endpoint that hold
+// starts. It names the SearchConfig and the search engine endpoint that hold
 // the snapshots, and the backup bucket that holds the runtime backup.
 // status.repository records the name of the snapshot repository. Every step
 // checks the destination before it writes, and the operator checks it before
@@ -79,7 +79,7 @@ type PinnedStorage struct {
 	// SearchConfig is the name of the SearchConfig, in the namespace of the
 	// backup.
 	SearchConfig string `json:"searchConfig"`
-	// Endpoint is the Elasticsearch endpoint that the SearchConfig named.
+	// Endpoint is the search engine endpoint that the SearchConfig named.
 	Endpoint string `json:"endpoint"`
 	// BucketRef is the ObjectStorageConfig that the cluster used for backups
 	// when the backup started: its spec.backupStorageRef at that time. The
@@ -96,7 +96,7 @@ type PinnedStorage struct {
 // resource.
 type LogicalBackupElasticsearchSpec struct {
 	// ClusterRef references the CamundaCluster to back up, in the namespace
-	// of this backup. Its secondary storage must be Elasticsearch.
+	// of this backup. Its secondary storage must be a search engine.
 	// +required
 	ClusterRef ClusterRef `json:"clusterRef"`
 }
@@ -136,7 +136,7 @@ type LogicalBackupElasticsearchStatus struct {
 	// Runtime is the backup of the Zeebe partitions.
 	// +optional
 	Runtime BackupPart `json:"runtime,omitempty"`
-	// HistorySnapshots names the Elasticsearch snapshots of the
+	// HistorySnapshots names the snapshots of the
 	// web-application indices. The operator records the names as soon as the
 	// management API gives them. Thus the deletion of the backup and a
 	// restore can find the snapshots after the cluster is gone.
@@ -149,7 +149,7 @@ type LogicalBackupElasticsearchStatus struct {
 	// during the backup. The deletion also goes to the correct repository.
 	// +optional
 	Repository string `json:"repository,omitempty"`
-	// Storage records the Elasticsearch destination of the set: the storage
+	// Storage records the search engine destination of the set: the storage
 	// contract and its endpoint when the backup started. The repository name
 	// alone does not identify a cluster. If the storage contract or the
 	// endpoint changes during the backup, the step fails. The deletion never
@@ -159,7 +159,7 @@ type LogicalBackupElasticsearchStatus struct {
 	// WorkloadConfigHash records the configuration of Zeebe when the backup
 	// started. It is the config hash of the Zeebe pod template. The backup
 	// starts only after the cluster runs its current spec. Zeebe must also
-	// run the Elasticsearch endpoint, the snapshot repository, and the bucket
+	// run the search engine endpoint, the snapshot repository, and the bucket
 	// that the contracts of the cluster declare. Until the runtime backup is final, each step compares
 	// the current hash with this value, after it reads the state of its part.
 	// If the hash differs, the step fails at once. The generation of the cluster is not sufficient, because
@@ -176,7 +176,7 @@ type LogicalBackupElasticsearchStatus struct {
 	ClusterUID string `json:"clusterUID,omitempty"`
 	// Version is the Camunda version of the cluster when the backup started,
 	// as the management binding reported it. A restore compares it with the
-	// version of its target. An Elasticsearch backup restores only to the
+	// version of its target. A search backup restores only to the
 	// same version. A restore can read the version only here, because a
 	// suspended cluster has no management binding. The backup starts only
 	// when Zeebe runs this version. If a step finds Zeebe on another version
@@ -233,7 +233,7 @@ type LogicalBackupElasticsearchStatus struct {
 	// +optional
 	RuntimeUnavailableSince *metav1.Time `json:"runtimeUnavailableSince,omitempty"`
 	// UnreachableSince is when a step first failed to reach its endpoint,
-	// the management API or Elasticsearch. A first answer of the management
+	// the management API or the search engine. A first answer of the management
 	// API that it cannot take the call now also sets it. Exporting can be
 	// paused during every step, so the retries have a time limit. After the
 	// limit, the step fails, and the backup resumes exporting. The field
@@ -291,7 +291,7 @@ type LogicalBackupElasticsearchStatus struct {
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // LogicalBackupElasticsearch is one backup of a CamundaCluster with
-// Elasticsearch secondary storage. The backup is one set under one backup ID:
+// search engine secondary storage. The backup is one set under one backup ID:
 // the web-application indices, the exported Zeebe record indices, and the
 // Zeebe partitions. The cluster continues to run during the backup, with
 // exporting soft-paused. A restore reads a completed backup by its backup ID

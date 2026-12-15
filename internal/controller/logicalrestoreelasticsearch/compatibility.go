@@ -35,7 +35,7 @@ import (
 // the management binding of a suspended cluster is unset.
 type compatibility struct {
 	// WrongStorage is what clusterstorage.Require reports when the target is
-	// not on a search engine, and nil when it is. An Elasticsearch backup
+	// not on a search engine, and nil when it is. A search backup
 	// restores into a search engine alone.
 	WrongStorage *clusterstorage.Failure
 	// BackupCluster is the cluster that the backup was taken from.
@@ -144,7 +144,7 @@ func check(in compatibility) *conditions.PreCheckFailure {
 	return checkVersions(in)
 }
 
-// checkVersions applies the version rule of an Elasticsearch backup. Such a
+// checkVersions applies the version rule of a search backup. Such a
 // backup restores only with the exact version it was taken with, because that
 // version is part of every snapshot name. A backup that recorded no version
 // fails closed.
@@ -166,7 +166,7 @@ func checkVersions(in compatibility) *conditions.PreCheckFailure {
 
 	if in.BackupVersion != in.TargetVersion {
 		return incompatible(
-			"the backup was taken with Camunda %s and the target cluster runs %s. An Elasticsearch "+
+			"the backup was taken with Camunda %s and the target cluster runs %s. A search "+
 				"backup restores only with the exact version it was taken with, because that version "+
 				"is part of every snapshot name",
 			in.BackupVersion, in.TargetVersion,
