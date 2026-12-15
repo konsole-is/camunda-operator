@@ -62,9 +62,9 @@ func expectUntouched(obj, fresh client.Object) {
 }
 
 // Two owners can name one object: two servers can name one SearchConfig, a
-// person can write the SearchConfig that a server names, and an
-// ElasticsearchCluster uses the name of a server for its ECK resource. The
-// server reports the holder and writes nothing until the holder lets go.
+// person can write the SearchConfig that a server names, and an ECK
+// Elasticsearch of the name of a server can have another owner. The server
+// reports the holder and writes nothing until the holder lets go.
 var _ = Describe("SearchServer objects of another owner", func() {
 	It("writes no SearchConfig that another owner controls, and takes the name once it is free", func() {
 		namespace := newNamespace()
@@ -232,7 +232,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 	It("writes nothing that the cluster of another owner reads", func() {
 		namespace := newNamespace()
 		settings := newSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		bucket := createBucket(namespace, s3BucketSpec(nil))
 		occupant := &esv1.Elasticsearch{
@@ -308,13 +308,12 @@ var _ = Describe("SearchServer objects of another owner", func() {
 	})
 
 	// The ECK resource of a running server can go and come back under another
-	// owner, for example an ElasticsearchCluster of the same name. The server
-	// then withdraws what points at that cluster and writes nothing that the
-	// cluster reads.
+	// owner. The server then withdraws what points at that cluster and writes
+	// nothing that the cluster reads.
 	It("withdraws from its ECK name once another owner takes it", func() {
 		namespace := newNamespace()
 		settings := newSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		server := newServer(namespace, "search", classOf(settings.Name).Name)
 		createECKSecrets(server)

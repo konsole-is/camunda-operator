@@ -65,10 +65,10 @@ export interface SearchConfigSpec {
    */
   engine: "elasticsearch";
   /**
-   * NodeCount is the number of data nodes of the Elasticsearch cluster. An
-   * ElasticsearchCluster sets it in the SearchConfig that it publishes. For
-   * an Elasticsearch cluster that this operator does not manage, set it
-   * yourself.
+   * NodeCount is the number of data nodes of the Elasticsearch cluster. A
+   * SearchServer of the class eck sets it in the SearchConfig that it
+   * publishes. For an Elasticsearch cluster that this operator does not
+   * manage, set it yourself.
    * A consumer that sets no index replica count of its own gets 0 replicas
    * on one node and 1 replica on two or more nodes. Without a node count,
    * the consumer keeps the default of the Camunda application.
@@ -76,8 +76,8 @@ export interface SearchConfigSpec {
   nodeCount?: number;
   /**
    * SnapshotRepository names the snapshot repository in this Elasticsearch
-   * cluster that backups write to. An ElasticsearchCluster with a
-   * snapshotStorageRef registers the repository and sets this field in the
+   * cluster that backups write to. A SearchServer of the class eck with a
+   * backupStorage registers the repository and sets this field in the
    * SearchConfig that it publishes. For an Elasticsearch cluster that this
    * operator does not manage, register the repository yourself and then
    * set this field. A cluster that takes backups needs it, and reports

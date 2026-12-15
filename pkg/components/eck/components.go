@@ -24,7 +24,6 @@ import (
 	commonv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/common/v1"
 	esv1 "github.com/elastic/cloud-on-k8s/v3/pkg/apis/elasticsearch/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
-	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
@@ -36,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
@@ -126,7 +126,7 @@ func ElasticsearchComponent(
 		accountTaken = clusterTaken
 	}
 	account, err := serviceaccount.NewBuilder(serviceAccount(server, values, storage)).
-		WithGuard(takenGuard[corev1.ServiceAccount](accountTaken)).
+		WithGuard(ownedchild.TakenGuard[corev1.ServiceAccount](accountTaken)).
 		Build()
 	if err != nil {
 		return nil, err
@@ -137,7 +137,7 @@ func ElasticsearchComponent(
 
 	elasticsearch, err := eckelasticsearch.NewBuilder(baseline).
 		WithMutation(elasticsearchMutations(server, values, storage)...).
-		WithGuard(takenGuard[esv1.Elasticsearch](clusterTaken)).
+		WithGuard(ownedchild.TakenGuard[esv1.Elasticsearch](clusterTaken)).
 		Build()
 	if err != nil {
 		return nil, err
@@ -445,7 +445,7 @@ func StorageContractComponent(
 			SnapshotRepository: storage.PublishedRepositoryName(server, registered, values.Suspend),
 			NodeCount:          new(values.Instances),
 		},
-	}).WithGuard(takenGuard[v1.SearchConfig](contractTaken)).Build()
+	}).WithGuard(ownedchild.TakenGuard[v1.SearchConfig](contractTaken)).Build()
 	if err != nil {
 		return nil, err
 	}
@@ -457,27 +457,6 @@ func StorageContractComponent(
 		WithResource(userSecret, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
 		WithResource(contract, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		Build()
-}
-
-// takenGuard blocks a resource while the object of the name the server
-// publishes is not this component's to apply, or while the cluster that reads
-// it is not the server's. reason says why, and it is empty when the name is
-// the component's.
-//
-// component.BlockOnForeignController covers an object that another owner
-// controls. This covers the one it does not: an object that nothing controls
-// at all, which the apply would otherwise rewrite and adopt.
-func takenGuard[T any](reason string) func(T) (concepts.GuardStatusWithReason, error) {
-	return func(T) (concepts.GuardStatusWithReason, error) {
-		if reason == "" {
-			return concepts.GuardStatusWithReason{Status: concepts.GuardStatusUnblocked}, nil
-		}
-
-		return concepts.GuardStatusWithReason{
-			Status: concepts.GuardStatusBlocked,
-			Reason: reason,
-		}, nil
-	}
 }
 
 // ContractTakenMessage says that a SearchConfig of the name that the resolved

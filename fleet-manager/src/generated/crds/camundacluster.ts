@@ -2498,10 +2498,9 @@ export interface CamundaClusterSpec {
        * Create makes the operator create and own the ServiceAccount. Defaults
        * to true. False names a ServiceAccount that already exists. The operator
        * then does not create, annotate, or own it. If it does not exist, Ready
-       * reports InvalidReference. Ready does not report it on a suspended
-       * ElasticsearchCluster or for connectors that are not enabled. It also
-       * does not report it for a component of a CamundaManagementCluster that
-       * does not run.
+       * reports InvalidReference. Ready does not report it for connectors that
+       * are not enabled. It also does not report it for a component of a
+       * CamundaManagementCluster that does not run.
        * While create is false, the operator never takes ownership of the
        * ServiceAccount, because it deletes an owned one with the resource. A
        * switch to false removes the owner reference from the account that the
@@ -3520,9 +3519,8 @@ export interface CamundaClusterSpec {
         [k: string]: string;
       };
       /**
-       * Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
-       * or a SearchServer of the class eck, the exporter) when true. Defaults
-       * to false.
+       * Enabled creates the ServiceMonitors (and, for a SearchServer of the
+       * class eck, the exporter) when true. Defaults to false.
        */
       enabled?: boolean;
       /**
@@ -4964,10 +4962,9 @@ export interface CamundaClusterSpec {
      * Create makes the operator create and own the ServiceAccount. Defaults
      * to true. False names a ServiceAccount that already exists. The operator
      * then does not create, annotate, or own it. If it does not exist, Ready
-     * reports InvalidReference. Ready does not report it on a suspended
-     * ElasticsearchCluster or for connectors that are not enabled. It also
-     * does not report it for a component of a CamundaManagementCluster that
-     * does not run.
+     * reports InvalidReference. Ready does not report it for connectors that
+     * are not enabled. It also does not report it for a component of a
+     * CamundaManagementCluster that does not run.
      * While create is false, the operator never takes ownership of the
      * ServiceAccount, because it deletes an owned one with the resource. A
      * switch to false removes the owner reference from the account that the

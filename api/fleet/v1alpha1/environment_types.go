@@ -115,12 +115,6 @@ type EnvironmentPresets struct {
 	// +kubebuilder:validation:items:MinLength=1
 	// +optional
 	CamundaCluster []string `json:"camundaCluster,omitempty"`
-	// ElasticsearchCluster are names of ElasticsearchClusterPresets. The
-	// operator checks no claim against this list.
-	// +listType=set
-	// +kubebuilder:validation:items:MinLength=1
-	// +optional
-	ElasticsearchCluster []string `json:"elasticsearchCluster,omitempty"`
 }
 
 // EnvironmentReleases lists the releases that the claims of an environment

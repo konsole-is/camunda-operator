@@ -44,7 +44,6 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseserverconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/eckclass"
 	"github.com/konsole-is/camunda-operator/internal/controller/eckserver"
-	"github.com/konsole-is/camunda-operator/internal/controller/elasticsearchcluster"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundamanagementclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/environment"
@@ -123,14 +122,6 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Client:    c,
 				APIReader: reader,
 				Scheme:    scheme,
-			}).SetupWithManager(mgr)
-		}},
-		{"ElasticsearchCluster", func() error {
-			return (&elasticsearchcluster.ElasticsearchClusterReconciler{
-				Client:       c,
-				APIReader:    reader,
-				Scheme:       scheme,
-				GracePeriods: opts.GracePeriods,
 			}).SetupWithManager(mgr)
 		}},
 		{"LogicalBackupRDBMS", func() error {

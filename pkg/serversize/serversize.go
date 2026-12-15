@@ -121,8 +121,9 @@ func limitBelowRequest(name string, request, limit *resource.Quantity) string {
 	return "the " + name + " limit " + limit.String() + " is less than the " + name + " request " + request.String()
 }
 
-// Requirements maps size.resources to the resources of a container. It
-// keeps only cpu and memory, and leaves out a list that sets neither.
+// Requirements maps the resources of a server size to the resources of a
+// container. size must not be nil. It keeps only cpu and memory, and leaves
+// out a list that sets neither.
 func Requirements(size *v1.ServerResources) *corev1.ResourceRequirements {
 	return &corev1.ResourceRequirements{
 		Requests: resourceList(size.Requests),

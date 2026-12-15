@@ -40,7 +40,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -50,6 +49,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -805,7 +805,8 @@ func (r *Reconciler) removeAnnotation(
 // watches. It refuses a reconciler without a namespace for the realm claim
 // Leases. It also sets EventRecorder and Metrics when they are nil, builds
 // the uncached component client, and probes once whether the Kubernetes
-// cluster serves the Keycloak kind.
+// cluster serves the Keycloak kind. A discovery failure that does not say the
+// kind is absent fails the setup.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.ClaimNamespace == "" {
 		return errors.New("the namespace of the realm claim Leases is required")
@@ -835,7 +836,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// resource, whose CRD schema refuses what the typed struct serializes.
 		r.componentClient = keycloak.NewApplyClient(credentials.NewApplyClient(componentClient))
 	}
-	r.keycloakServed = keycloakKindServed(mgr.GetRESTMapper())
+	served, err := keycloakKindServed(mgr.GetRESTMapper())
+	if err != nil {
+		return err
+	}
+	r.keycloakServed = served
 
 	return r.setupWatches(mgr)
 }
@@ -843,11 +848,6 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 // keycloakKindServed reports whether the Kubernetes cluster serves the
 // Keycloak kind. On a cluster without the Keycloak Operator the pre-check
 // reports KeycloakOperatorNotInstalled instead of failing every reconcile.
-func keycloakKindServed(mapper meta.RESTMapper) bool {
-	_, err := mapper.RESTMapping(
-		schema.GroupKind{Group: keycloak.GroupVersion.Group, Kind: keycloakKind},
-		keycloak.GroupVersion.Version,
-	)
-
-	return err == nil
+func keycloakKindServed(mapper meta.RESTMapper) (bool, error) {
+	return apikind.Served(mapper, keycloak.GroupVersion.WithKind(keycloakKind))
 }

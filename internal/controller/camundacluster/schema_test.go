@@ -801,17 +801,14 @@ var _ = Describe("CamundaRelease schema", func() {
 		Entry(
 			"accepts the storage versions",
 			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{Version: "9.2.8"}
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{Version: "17"}
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+					},
+				}
 			},
 			"",
-		),
-		Entry(
-			"rejects an elasticsearch version that is not x.y.z",
-			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{Version: "9.2"}
-			},
-			"spec.elasticsearch.version",
 		),
 		Entry(
 			"rejects a databaseServer version that is not a bare major",
@@ -875,7 +872,6 @@ var _ = Describe("CamundaRelease schema", func() {
 		Entry(
 			"accepts empty storage blocks",
 			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{}
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{}
 				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{}
 			},

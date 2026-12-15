@@ -92,6 +92,11 @@ func (r *Reconciler) attachmentHolder(
 // The objects carry an owner reference, so deleting the CamundaOptimize
 // collects them. This path is for the CamundaOptimize that stays.
 func (r *Reconciler) releaseWorkloads(ctx context.Context, optimize *v1.CamundaOptimize) error {
+	served, err := r.serviceMonitorSupported()
+	if err != nil {
+		return err
+	}
+
 	for _, comp := range []string{components.ComponentWebapp, components.ComponentImporter} {
 		key := client.ObjectKey{
 			Namespace: optimize.Namespace,
@@ -99,7 +104,7 @@ func (r *Reconciler) releaseWorkloads(ctx context.Context, optimize *v1.CamundaO
 		}
 
 		owned := []client.Object{&appsv1.Deployment{}, &corev1.Service{}}
-		if r.serviceMonitorSupported() {
+		if served {
 			owned = append(owned, &monitoringv1.ServiceMonitor{})
 		}
 

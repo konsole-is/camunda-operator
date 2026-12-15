@@ -39,10 +39,6 @@ const schemaVersion = 1
 // the merge rules.
 const mergeRulesHeading = "## Merge rules"
 
-// releaseKinds are the kinds whose cases can carry a release. The format
-// that the fleet manager reads allows a release for these kinds only.
-var releaseKinds = map[string]bool{"camundacluster": true}
-
 // fixture is one case under <kind>/: the layers of a merge and the spec that
 // the merge function of the kind returns for them. The field order is the
 // order that writeFixture writes.
@@ -85,14 +81,12 @@ func loadFixtures(dir string) ([]fixture, error) {
 	return fixtures, nil
 }
 
-func checkFixture(f fixture, kind string) error {
+func checkFixture(f fixture) error {
 	switch {
 	case f.SchemaVersion != schemaVersion:
 		return fmt.Errorf("schemaVersion is %d, not %d", f.SchemaVersion, schemaVersion)
 	case f.Name == "" || f.Rule == "":
 		return errors.New("a case needs a name and a rule")
-	case len(f.Release) > 0 && !releaseKinds[kind]:
-		return fmt.Errorf("a %s case must not have a release", kind)
 	}
 
 	return nil

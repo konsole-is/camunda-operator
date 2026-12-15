@@ -32,10 +32,10 @@ func TestManagedCarriesOwnerComponentAndManager(t *testing.T) {
 
 	assert.Equal(
 		t, map[string]string{
-			"camunda.io/elasticsearch-cluster": "my-cluster",
-			"camunda.io/component":             "elasticsearch",
-			"app.kubernetes.io/managed-by":     "camunda-operator",
-		}, Managed(ElasticsearchCluster("my-cluster"), "elasticsearch"),
+			"camunda.io/search-server":     "my-cluster",
+			"camunda.io/component":         "elasticsearch",
+			"app.kubernetes.io/managed-by": "camunda-operator",
+		}, Managed(SearchServer("my-cluster"), "elasticsearch"),
 	)
 }
 
@@ -53,12 +53,12 @@ func TestDiscoveryOmitsTheManager(t *testing.T) {
 func TestMergeLetsOperatorLabelsWin(t *testing.T) {
 	t.Parallel()
 
-	user := map[string]string{"camunda.io/elasticsearch-cluster": "someone-else", "team": "platform"}
-	merged := Merge(user, Managed(ElasticsearchCluster("my-cluster"), "elasticsearch"))
+	user := map[string]string{"camunda.io/search-server": "someone-else", "team": "platform"}
+	merged := Merge(user, Managed(SearchServer("my-cluster"), "elasticsearch"))
 
-	assert.Equal(t, "my-cluster", merged["camunda.io/elasticsearch-cluster"])
+	assert.Equal(t, "my-cluster", merged["camunda.io/search-server"])
 	assert.Equal(t, "platform", merged["team"])
-	assert.Equal(t, "someone-else", user["camunda.io/elasticsearch-cluster"], "the input is not mutated")
+	assert.Equal(t, "someone-else", user["camunda.io/search-server"], "the input is not mutated")
 }
 
 func TestMergeLetsALaterMapWin(t *testing.T) {
@@ -138,7 +138,6 @@ func TestALongOwnerNameFitsALabelValue(t *testing.T) {
 
 	owners := []Owner{
 		Cluster(strings.Repeat("c", 253)),
-		ElasticsearchCluster(strings.Repeat("e", 253)),
 		Database(strings.Repeat("d", 253)),
 		LogicalBackupElasticsearch(strings.Repeat("l", 253)),
 		LogicalBackupRDBMS(strings.Repeat("r", 253)),
@@ -219,7 +218,6 @@ func TestDiscoveryKeysAreStable(t *testing.T) {
 
 	assert.Equal(t, "camunda.io/cluster", ClusterKey)
 	assert.Equal(t, "camunda.io/component", ComponentKey)
-	assert.Equal(t, "camunda.io/elasticsearch-cluster", ElasticsearchClusterKey)
 	assert.Equal(t, "camunda.io/database-server", DatabaseServerKey)
 	assert.Equal(t, "camunda.io/search-server", SearchServerKey)
 	assert.Equal(t, "camunda.io/database", DatabaseKey)

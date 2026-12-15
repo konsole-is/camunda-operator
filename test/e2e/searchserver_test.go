@@ -132,7 +132,7 @@ var _ = Describe("SearchServer", Ordered, Label(utils.LabelSearchServer), func()
 		By("creating the class and its settings, with the exporter on")
 		// The class runs the exporter only when its settings turn the
 		// ServiceMonitor on.
-		settings.Spec.Monitoring = &providersv1.MonitoringSpec{
+		settings.Spec.Monitoring = &providersv1.ECKMonitoring{
 			ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
 		}
 		Expect(apply(settings)).To(Succeed())

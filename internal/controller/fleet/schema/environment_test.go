@@ -163,11 +163,6 @@ var _ = Describe("Environment schema", func() {
 			}, "spec.presets.camundaCluster[0]",
 		),
 		Entry(
-			"refuses an empty Elasticsearch preset name", func(e *fleetv1alpha1.Environment) {
-				e.Spec.Presets.ElasticsearchCluster = []string{""}
-			}, "spec.presets.elasticsearchCluster[0]",
-		),
-		Entry(
 			"refuses an empty database server class name", func(e *fleetv1alpha1.Environment) {
 				e.Spec.DatabaseServerClasses = []string{""}
 			}, "spec.databaseServerClasses[0]",

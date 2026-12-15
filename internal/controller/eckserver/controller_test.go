@@ -186,7 +186,7 @@ var _ = Describe("SearchServer controller", func() {
 	// once at its start.
 	It("rolls the exporter when the password of the user Secret rotates", func() {
 		server, _ := serverOnSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		exporterKey := client.ObjectKey{Namespace: server.Namespace, Name: server.Name + "-es-exporter"}
 		secretKey := client.ObjectKey{Namespace: server.Namespace, Name: eck.UserSecretName(server)}
@@ -225,7 +225,7 @@ var _ = Describe("SearchServer controller", func() {
 
 	It("deploys the exporter while serviceMonitor.enabled is true in the settings and removes it when false", func() {
 		server, settings := serverOnSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		exporterKey := client.ObjectKey{Namespace: server.Namespace, Name: server.Name + "-es-exporter"}
 		metricsKey := client.ObjectKey{Namespace: server.Namespace, Name: server.Name + "-es-metrics"}

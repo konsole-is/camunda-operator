@@ -102,7 +102,7 @@ func TestMetricsGracePeriod(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := goldenMinimal()
-			f.settings.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
+			f.settings.Monitoring = &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
 			comp, err := MetricsComponent(f.server, f.resolve(t), goldenCredentials, false, "", gracePeriod)
 			require.NoError(t, err)
 

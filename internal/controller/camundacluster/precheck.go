@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -32,6 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/apiutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -79,25 +81,25 @@ type resolver struct {
 	mirrors        mirroredSecrets
 }
 
-// preCheck resolves every reference of cluster into the render input, in
-// the documented order: the preset, the release and the merged spec, the
-// platform config and its Secrets, the storage and its chain, the Secrets of
-// the file secret store, the object storage references, the claim on the
-// backend of the storage. Every Secret is checked for its keys through the
-// uncached reader. A Secret outside the cluster namespace is copied into the
-// returned mirrors, and the input references the copy, so the renderer only
-// ever names Secrets of the cluster namespace. HashInputs carry a digest of
-// the keys that the workloads read from each Secret, except the Secrets of
-// the file secret store, and the generation of every CR read, the fingerprint
-// for the preset, sorted, so a change to any of them rolls the pods. The
-// inputs of the buckets go to BucketHashInputs instead. A failed check
-// returns a *conditions.PreCheckFailure: InvalidReference for a dangling
-// reference, an invalid effective spec, or a key in two Secrets of the file
-// secret store, ServerVersionUnknown for a database server whose version is
-// not known yet, UnsupportedVersion for a version that the operator does not
-// support, for spec.secrets below Camunda 8.10, or for a server below the
-// floor of the minor, MissingSecret for a missing Secret or key. Any other
-// error is a transient API failure.
+// preCheck resolves every reference of cluster into the render input, in the
+// documented order: the preset, the release and the merged spec, the platform
+// config and its Secrets, the storage and its chain, the Secrets of the file
+// secret store, the object storage references, whether the cluster serves the
+// ServiceMonitor kind, the claim on the backend of the storage. Every Secret is
+// checked for its keys through the uncached reader. A Secret outside the
+// cluster namespace is copied into the returned mirrors, and the input
+// references the copy, so the renderer only ever names Secrets of the cluster
+// namespace. HashInputs carry a digest of the keys that the workloads read from
+// each Secret, except the Secrets of the file secret store, and the generation
+// of every CR read, the fingerprint for the preset, sorted, so a change to any
+// of them rolls the pods. The inputs of the buckets go to BucketHashInputs
+// instead. A failed check returns a *conditions.PreCheckFailure:
+// InvalidReference for a dangling reference, an invalid effective spec, or a
+// key in two Secrets of the file secret store, ServerVersionUnknown for a
+// database server whose version is not known yet, UnsupportedVersion for a
+// version that the operator does not support, for spec.secrets below Camunda
+// 8.10, or for a server below the floor of the minor, MissingSecret for a
+// missing Secret or key. Any other error is a transient API failure.
 func (r *CamundaClusterReconciler) preCheck(
 	ctx context.Context,
 	cluster *v1.CamundaCluster,
@@ -121,6 +123,7 @@ func (r *CamundaClusterReconciler) preCheck(
 		res.resolveSecrets,
 		res.warnReferencedJavaToolOptions,
 		res.resolveObjectStorage,
+		r.resolveServiceMonitor,
 		// The claim comes last: a cluster takes a backend only on a pass
 		// whose every other input resolved, so a repoint whose later check
 		// fails keeps the old backend and takes nothing it cannot render on.
@@ -537,4 +540,17 @@ func (res *resolver) objectKind(obj client.Object) string {
 		return fmt.Sprintf("%T", obj)
 	}
 	return gvk.Kind
+}
+
+// resolveServiceMonitor sets in.ServiceMonitorSupported to whether the
+// Kubernetes cluster serves the ServiceMonitor kind. On a cluster without the
+// prometheus-operator CRDs the components then omit the resource instead of
+// failing every reconcile.
+func (r *CamundaClusterReconciler) resolveServiceMonitor(_ context.Context, in *components.Input) error {
+	served, err := apikind.Served(
+		r.restMapper, monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.ServiceMonitorsKind),
+	)
+	in.ServiceMonitorSupported = served
+
+	return err
 }

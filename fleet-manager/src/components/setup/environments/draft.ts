@@ -63,7 +63,6 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
   }
   const compactPresets = compact({
     camundaCluster: presets?.camundaCluster,
-    elasticsearchCluster: presets?.elasticsearchCluster,
   });
   if (compactPresets) spec.presets = compactPresets;
   if (databaseServerClasses?.length)

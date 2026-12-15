@@ -65,8 +65,8 @@ func TestTrustStoreIsAbsentOnRDBMS(t *testing.T) {
 }
 
 // The gate is the caSecretRef of the SearchConfig, so a hand-written contract that
-// points at any private-CA Elasticsearch gets the same trust store as one an
-// ElasticsearchCluster publishes.
+// points at any private-CA Elasticsearch gets the same trust store as one a
+// SearchServer publishes.
 func TestTrustStoreFollowsTheCASecretRef(t *testing.T) {
 	t.Parallel()
 

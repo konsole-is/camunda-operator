@@ -82,18 +82,10 @@ var eckPackages = []string{
 	"test/utils",
 }
 
-// eckPackagesOfTheOldKind import an ECK type until the ElasticsearchCluster
-// kind is removed. They are removed with the old kind.
-var eckPackagesOfTheOldKind = []string{
-	"pkg/components/elasticsearchcluster",
-	"internal/controller/elasticsearchcluster",
-}
-
 // eckImportPrefixes are the import path prefixes that name a type of ECK.
 var eckImportPrefixes = []string{
 	"github.com/elastic/cloud-on-k8s/",
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch",
-	"github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster",
 }
 
 // eckComponentsImport is the pure package of ECK. It is matched exactly,
@@ -106,8 +98,7 @@ const eckComponentsImport = "github.com/konsole-is/camunda-operator/pkg/componen
 func TestOnlyTheECKPackagesImportItsTypes(t *testing.T) {
 	t.Parallel()
 
-	allowed := slices.Concat(eckPackages, eckPackagesOfTheOldKind)
-	offenders := importOffenders(t, allowed, func(imported string) bool {
+	offenders := importOffenders(t, eckPackages, func(imported string) bool {
 		return imported == eckComponentsImport ||
 			slices.ContainsFunc(eckImportPrefixes, func(p string) bool { return strings.HasPrefix(imported, p) })
 	})

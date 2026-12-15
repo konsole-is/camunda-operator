@@ -267,19 +267,3 @@ export const providersECKSettingsConditionTypes = [
   "Ready",
 ] as const;
 export type ProvidersECKSettingsConditionType = (typeof providersECKSettingsConditionTypes)[number];
-
-export const providersElasticsearchClusterConditionTypes = [
-  "CredentialsReady",
-  "ElasticsearchReady",
-  "KeystoreReady",
-  "MetricsReady",
-  "Ready",
-  "SnapshotRepositoryReady",
-  "StorageContractReady",
-] as const;
-export type ProvidersElasticsearchClusterConditionType = (typeof providersElasticsearchClusterConditionTypes)[number];
-
-export const providersElasticsearchClusterPresetConditionTypes = [
-  "Ready",
-] as const;
-export type ProvidersElasticsearchClusterPresetConditionType = (typeof providersElasticsearchClusterPresetConditionTypes)[number];

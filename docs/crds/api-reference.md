@@ -773,11 +773,10 @@ _Appears in:_
 CamundaRelease is a cluster-scoped description of what a platform runs: the
 versions, the pinned images, and the environment that a version needs. It
 has no controller, creates nothing, and reports no status. A
-CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
-DatabaseServer each read it through their releaseRef. A CamundaCluster and
-an ElasticsearchCluster merge it over their preset and under their own
-spec. A SearchServer and a DatabaseServer take their version from it, and
-their own version wins.
+CamundaCluster, a SearchServer, and a DatabaseServer each read it through
+their releaseRef. A CamundaCluster merges it over its preset and under its
+own spec. A SearchServer and a DatabaseServer take their version from it,
+and their own version wins.
 
 
 
@@ -809,7 +808,6 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `version` _string_ | Version is the Camunda version of the orchestration cluster processes,<br />as a full semantic version. A cluster that references the release<br />refuses an effective version whose minor the operator does not support.<br />Its own spec.version wins over this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
 | `connectors` _[ReleaseConnectorsSpec](#releaseconnectorsspec)_ | Connectors holds the version and the environment of the connectors<br />runtime. |  | Optional: \{\} <br /> |
-| `elasticsearch` _[ReleaseElasticsearchSpec](#releaseelasticsearchspec)_ | Elasticsearch holds the version of the Elasticsearch clusters of this<br />release. An ElasticsearchCluster takes it through its releaseRef. |  | Optional: \{\} <br /> |
 | `searchServer` _[ReleaseSearchServerSpec](#releasesearchserverspec)_ | SearchServer holds the versions of the search servers of this release,<br />one for each search engine. A SearchServer takes the version of its<br />engine through its releaseRef. |  | Optional: \{\} <br /> |
 | `databaseServer` _[ReleaseDatabaseServerSpec](#releasedatabaseserverspec)_ | DatabaseServer holds the version of the PostgreSQL servers of this<br />release. A DatabaseServer takes it through its releaseRef. |  | Optional: \{\} <br /> |
 | `images` _[ReleaseImagesSpec](#releaseimagesspec)_ | Images replaces the image reference of a process. The operator uses an<br />entry as it is, with its tag or digest. It changes only the image that<br />the operator pulls. The operator still uses the version above for the<br />version rules, the downgrade rule, and the environment that it<br />computes. |  | Optional: \{\} <br /> |
@@ -3157,7 +3155,6 @@ a scale down.
 
 _Appears in:_
 - [ECKSettingsSpec](#ecksettingsspec)
-- [ElasticsearchClusterSpec](#elasticsearchclusterspec)
 - [ZeebeSpec](#zeebespec)
 
 | Field | Description | Default | Validation |
@@ -3170,7 +3167,7 @@ _Appears in:_
 _Underlying type:_ _string_
 
 PersistentVolumeClaimRetentionPolicyType is what happens to the data
-volumes of a resource (an ElasticsearchCluster, the brokers of a
+volumes of a resource (a SearchServer of the class eck, the brokers of a
 CamundaCluster) when the resource is deleted.
 
 _Validation:_
@@ -3181,8 +3178,8 @@ _Appears in:_
 
 | Field | Description |
 | --- | --- |
-| `Retain` | RetainPersistentVolumeClaimRetentionPolicyType keeps the data volumes.<br />You remove the data manually. For an ElasticsearchCluster, the ECK<br />resource has the volume claim delete policy DeleteOnScaledownOnly. For<br />a CamundaCluster, the broker StatefulSet has whenDeleted Retain.<br /> |
-| `Delete` | DeletePersistentVolumeClaimRetentionPolicyType deletes the data volumes<br />with the resource. For an ElasticsearchCluster, the ECK resource has<br />the volume claim delete policy DeleteOnScaledownAndClusterDeletion, the<br />ECK default. For a CamundaCluster, the broker StatefulSet has<br />whenDeleted Delete.<br /> |
+| `Retain` | RetainPersistentVolumeClaimRetentionPolicyType keeps the data volumes.<br />You remove the data manually. For a SearchServer of the class eck, the<br />ECK resource has the volume claim delete policy DeleteOnScaledownOnly.<br />For a CamundaCluster, the broker StatefulSet has whenDeleted Retain.<br /> |
+| `Delete` | DeletePersistentVolumeClaimRetentionPolicyType deletes the data volumes<br />with the resource. For a SearchServer of the class eck, the ECK<br />resource has the volume claim delete policy<br />DeleteOnScaledownAndClusterDeletion, the ECK default. For a<br />CamundaCluster, the broker StatefulSet has whenDeleted Delete.<br /> |
 
 
 #### PinnedStorage
@@ -3587,22 +3584,6 @@ _Appears in:_
 | `version` _string_ | Version is the PostgreSQL major version of the servers of this release,<br />as a number such as "17". A server that references the release refuses<br />an effective version below 14. Its own spec.version wins over this<br />value. A server that already runs another major version refuses the<br />change and keeps its major version. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
 
 
-#### ReleaseElasticsearchSpec
-
-
-
-ReleaseElasticsearchSpec is the Elasticsearch of a release.
-
-
-
-_Appears in:_
-- [CamundaReleaseSpec](#camundareleasespec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `version` _string_ | Version is the Elasticsearch version of the clusters of this release,<br />as a full semantic version. Elasticsearch has its own patch line, so it<br />does not follow the Camunda version. A cluster that references the<br />release refuses an effective version below 8.19 in the 8 line or below<br />9.2 in the 9 line. Its own spec.version wins over this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
-
-
 #### ReleaseEnvSpec
 
 
@@ -3836,7 +3817,6 @@ _Appears in:_
 - [ConsoleSpec](#consolespec)
 - [DumpPodSpec](#dumppodspec)
 - [ECKSettingsSpec](#ecksettingsspec)
-- [ElasticsearchClusterSpec](#elasticsearchclusterspec)
 - [GatewaySpec](#gatewayspec)
 - [IdentityOverrides](#identityoverrides)
 - [IdentitySpec](#identityspec)
@@ -3912,8 +3892,8 @@ _Appears in:_
 | `endpoint` _string_ | Endpoint is the HTTP(S) endpoint of the search engine. |  |  |
 | `credentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | CredentialsSecretRef names a basic-auth user with read and write<br />access to the Camunda indices. |  |  |
 | `caSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CASecretRef names the CA bundle that consumers use to verify the TLS<br />certificate of the endpoint. Set it when a well-known CA did not sign<br />the certificate of the endpoint. An example is the self-signed<br />certificate of a cluster that ECK runs. Omit it for an endpoint with a<br />publicly trusted certificate. It is valid only with an https endpoint. |  | Optional: \{\} <br /> |
-| `snapshotRepository` _string_ | SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. An ElasticsearchCluster with a<br />snapshotStorageRef registers the repository and sets this field in the<br />SearchConfig that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it, and reports<br />Ready reason InvalidReference without it. The name is part of a URL<br />path of the Elasticsearch API, so it permits only a small set of<br />characters. |  | MaxLength: 253 <br />Pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` <br />Optional: \{\} <br /> |
-| `nodeCount` _integer_ | NodeCount is the number of data nodes of the Elasticsearch cluster. An<br />ElasticsearchCluster sets it in the SearchConfig that it publishes. For<br />an Elasticsearch cluster that this operator does not manage, set it<br />yourself.<br />A consumer that sets no index replica count of its own gets 0 replicas<br />on one node and 1 replica on two or more nodes. Without a node count,<br />the consumer keeps the default of the Camunda application. |  | Minimum: 1 <br />Optional: \{\} <br /> |
+| `snapshotRepository` _string_ | SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. A SearchServer of the class eck with a<br />backupStorage registers the repository and sets this field in the<br />SearchConfig that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it, and reports<br />Ready reason InvalidReference without it. The name is part of a URL<br />path of the Elasticsearch API, so it permits only a small set of<br />characters. |  | MaxLength: 253 <br />Pattern: `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` <br />Optional: \{\} <br /> |
+| `nodeCount` _integer_ | NodeCount is the number of data nodes of the Elasticsearch cluster. A<br />SearchServer of the class eck sets it in the SearchConfig that it<br />publishes. For an Elasticsearch cluster that this operator does not<br />manage, set it yourself.<br />A consumer that sets no index replica count of its own gets 0 replicas<br />on one node and 1 replica on two or more nodes. Without a node count,<br />the consumer keeps the default of the Camunda application. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### SearchConfigStatus
@@ -4326,7 +4306,6 @@ _Appears in:_
 - [CamundaManagementClusterSpec](#camundamanagementclusterspec)
 - [ConnectorsSpec](#connectorsspec)
 - [ConsoleSpec](#consolespec)
-- [ElasticsearchClusterSpec](#elasticsearchclusterspec)
 - [HubSpec](#hubspec)
 - [IdentitySpec](#identityspec)
 - [ManagedKeycloakSpec](#managedkeycloakspec)
@@ -4335,7 +4314,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the ServiceAccount. When empty, the operator<br />derives the name from the name of the resource, as the doc of each kind<br />states. The cloud provider uses this name. A workload identity that<br />needs no annotation, such as EKS Pod Identity, binds the principal<br />system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `create` _boolean_ | Create makes the operator create and own the ServiceAccount. Defaults<br />to true. False names a ServiceAccount that already exists. The operator<br />then does not create, annotate, or own it. If it does not exist, Ready<br />reports InvalidReference. Ready does not report it on a suspended<br />ElasticsearchCluster or for connectors that are not enabled. It also<br />does not report it for a component of a CamundaManagementCluster that<br />does not run.<br />While create is false, the operator never takes ownership of the<br />ServiceAccount, because it deletes an owned one with the resource. A<br />switch to false removes the owner reference from the account that the<br />operator created. The account then stays when the resource is deleted.<br />With create true, the operator owns and annotates the account of that<br />name, also one that it did not create. An account that another<br />resource controls is not taken over, and the apply fails. |  | Optional: \{\} <br /> |
+| `create` _boolean_ | Create makes the operator create and own the ServiceAccount. Defaults<br />to true. False names a ServiceAccount that already exists. The operator<br />then does not create, annotate, or own it. If it does not exist, Ready<br />reports InvalidReference. Ready does not report it for connectors that<br />are not enabled. It also does not report it for a component of a<br />CamundaManagementCluster that does not run.<br />While create is false, the operator never takes ownership of the<br />ServiceAccount, because it deletes an owned one with the resource. A<br />switch to false removes the owner reference from the account that the<br />operator created. The account then stays when the resource is deleted.<br />With create true, the operator owns and annotates the account of that<br />name, also one that it did not create. An account that another<br />resource controls is not taken over, and the apply fails. |  | Optional: \{\} <br /> |
 | `annotations` _object (keys:string, values:string)_ | Annotations to set on the ServiceAccount that the operator creates.<br />Usually these are workload-identity annotations (IRSA, GCP Workload<br />Identity, and more) that give the pods access to cloud resources, such<br />as the snapshot bucket for backups. Except on connectors.serviceAccount<br />of a CamundaCluster, the operator also adds the identity annotation of<br />each referenced bucket that names an identity. An annotation set here<br />wins over it. With create false, the operator sets no annotation. Add them<br />to the existing ServiceAccount yourself. |  | Optional: \{\} <br /> |
 
 
@@ -4345,22 +4324,21 @@ _Appears in:_
 
 ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
 that runs workloads. The kind of the resource sets what Prometheus scrapes.
-Elasticsearch serves no Prometheus endpoint, so an ElasticsearchCluster or
-a SearchServer of the class eck deploys the prometheus-community
-elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
-/actuator/prometheus of every process. The operator creates the
-ServiceMonitor only when the Kubernetes cluster serves the kind.
+Elasticsearch serves no Prometheus endpoint, so a SearchServer of the class
+eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A
+CamundaCluster scrapes /actuator/prometheus of every process. The operator
+creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
 
 
 
 _Appears in:_
 - [ClusterMonitoringSpec](#clustermonitoringspec)
-- [MonitoringSpec](#monitoringspec)
+- [ECKMonitoring](#eckmonitoring)
 - [OptimizeMonitoringSpec](#optimizemonitoringspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `enabled` _boolean_ | Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster<br />or a SearchServer of the class eck, the exporter) when true. Defaults<br />to false. |  | Optional: \{\} <br /> |
+| `enabled` _boolean_ | Enabled creates the ServiceMonitors (and, for a SearchServer of the<br />class eck, the exporter) when true. Defaults to false. |  | Optional: \{\} <br /> |
 | `labels` _object (keys:string, values:string)_ | Labels are extra labels applied to the ServiceMonitor. |  | Optional: \{\} <br /> |
 | `annotations` _object (keys:string, values:string)_ | Annotations are extra annotations applied to the ServiceMonitor. |  | Optional: \{\} <br /> |
 
@@ -4380,7 +4358,6 @@ an auto-resize controller.
 
 _Appears in:_
 - [CamundaClusterStatus](#camundaclusterstatus)
-- [ElasticsearchClusterStatus](#elasticsearchclusterstatus)
 - [SearchServerStatus](#searchserverstatus)
 
 | Field | Description | Default | Validation |
@@ -4810,7 +4787,6 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `camundaCluster` _string array_ | CamundaCluster are the names of the CamundaClusterPresets that a<br />cluster claim can use. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
-| `elasticsearchCluster` _string array_ | ElasticsearchCluster are names of ElasticsearchClusterPresets. The<br />operator checks no claim against this list. |  | items:MinLength: 1 <br />Optional: \{\} <br /> |
 
 
 #### EnvironmentReleases
@@ -5933,8 +5909,6 @@ the core group imports a type of this package.
 ### Resource Types
 - [CloudNativePGSettings](#cloudnativepgsettings)
 - [ECKSettings](#ecksettings)
-- [ElasticsearchCluster](#elasticsearchcluster)
-- [ElasticsearchClusterPreset](#elasticsearchclusterpreset)
 
 
 
@@ -6019,6 +5993,41 @@ _Appears in:_
 | `parameters` _object (keys:string, values:string)_ | Parameters are the default PostgreSQL parameters of each server, by<br />name. A server that sets a parameter of the same name in spec.parameters<br />uses its own value. The API server refuses the same names as on a<br />DatabaseServer.<br />Each server also refuses the names and values that a DatabaseServer<br />describes, and CloudNativePG refuses some more. ParametersReady on each<br />server reports them, and the other parameters still apply. A change of<br />some parameters restarts the instances of each server. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 
 
+#### ECKExporter
+
+
+
+ECKExporter tunes the elasticsearch_exporter Deployment that
+ServiceMonitorSpec.Enabled deploys.
+
+
+
+_Appears in:_
+- [ECKMonitoring](#eckmonitoring)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `image` _string_ | Image overrides the exporter image. Defaults to the pinned<br />quay.io/prometheuscommunity/elasticsearch-exporter release of the<br />operator. |  | Optional: \{\} <br /> |
+| `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the exporter container. |  | Optional: \{\} <br /> |
+
+
+#### ECKMonitoring
+
+
+
+ECKMonitoring groups the Prometheus scraping integration of a server.
+
+
+
+_Appears in:_
+- [ECKSettingsSpec](#ecksettingsspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `serviceMonitor` _[ServiceMonitorSpec](#servicemonitorspec)_ | ServiceMonitor configures the exporter and the Prometheus<br />ServiceMonitor. |  | Optional: \{\} <br /> |
+| `exporter` _[ECKExporter](#eckexporter)_ | Exporter tunes the exporter Deployment. |  | Optional: \{\} <br /> |
+
+
 #### ECKSettings
 
 
@@ -6061,167 +6070,11 @@ _Appears in:_
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the Elasticsearch pods. |  | Optional: \{\} <br /> |
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the Elasticsearch pods. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the Elasticsearch pods.<br />The key camunda.io/service-account-hash belongs to the operator, and a<br />value for it does not reach the pods. |  | Optional: \{\} <br /> |
-| `monitoring` _[MonitoringSpec](#monitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
+| `monitoring` _[ECKMonitoring](#eckmonitoring)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
 | `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables for every Elasticsearch node.<br />Each ConfigMap and Secret that a variable reads must exist in the<br />namespace of every server of each class that points to these settings.<br />A reference with optional set to true can be missing. |  | Optional: \{\} <br /> |
 | `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for<br />every Elasticsearch node. Each source without optional set to true must<br />exist in the namespace of every server of each class that points to<br />these settings. |  | Optional: \{\} <br /> |
 | `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. Each Secret must exist in the namespace of every server of each<br />class that points to these settings. The operator adds the credentials<br />of the backupStorage of a server to the keystore itself. Use this field<br />for all other keystore entries. |  | Optional: \{\} <br /> |
 | `persistentVolumeClaimRetentionPolicy` _[PersistentVolumeClaimRetentionPolicy](#persistentvolumeclaimretentionpolicy)_ | PersistentVolumeClaimRetentionPolicy says what happens to the data<br />volumes when a SearchServer is deleted. Suspension always keeps them. |  | Optional: \{\} <br /> |
-
-
-#### ElasticsearchCluster
-
-
-
-ElasticsearchCluster runs an Elasticsearch cluster for secondary storage,
-through the external ECK operator. It publishes the connection details and
-generated credentials as a SearchConfig.
-
-
-
-
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `apiVersion` _string_ | `providers.camunda.io/v1` | | |
-| `kind` _string_ | `ElasticsearchCluster` | | |
-| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[ElasticsearchClusterSpec](#elasticsearchclusterspec)_ | spec defines the desired state of ElasticsearchCluster |  | Required: \{\} <br /> |
-| `status` _[ElasticsearchClusterStatus](#elasticsearchclusterstatus)_ | status defines the observed state of ElasticsearchCluster |  | Optional: \{\} <br /> |
-
-
-#### ElasticsearchClusterPreset
-
-
-
-ElasticsearchClusterPreset is a cluster-scoped baseline configuration for
-ElasticsearchCluster resources. It has no controller, creates nothing, and
-reports no status. A cluster reads it through its presetRef. A field set on
-the cluster replaces the value of the preset for that field completely.
-
-
-
-
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `apiVersion` _string_ | `providers.camunda.io/v1` | | |
-| `kind` _string_ | `ElasticsearchClusterPreset` | | |
-| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[ElasticsearchClusterPresetSpec](#elasticsearchclusterpresetspec)_ | spec defines the desired state of ElasticsearchClusterPreset |  | Required: \{\} <br /> |
-
-
-#### ElasticsearchClusterPresetSpec
-
-
-
-ElasticsearchClusterPresetSpec defines the desired state of
-ElasticsearchClusterPreset.
-
-
-
-_Appears in:_
-- [ElasticsearchClusterPreset](#elasticsearchclusterpreset)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `cluster` _[ElasticsearchClusterSpec](#elasticsearchclusterspec)_ | Cluster is the complete configuration baseline that the clusters that<br />reference the preset get. It uses the ElasticsearchCluster spec type. A<br />preset must not set the fields that belong to one cluster only:<br />presetRef, releaseRef, searchConfig, and suspend. It must<br />also not set the version, which belongs to a CamundaRelease. An explicit<br />zero value, such as an empty presetRef or suspend: false, counts as<br />unset. Templated YAML often renders unset fields in this way. A preset<br />can set monitoring like any other field. Thus it can enable scraping<br />and set the exporter image and resources for every cluster that<br />references it. |  | Required: \{\} <br /> |
-
-
-#### ElasticsearchClusterSpec
-
-
-
-ElasticsearchClusterSpec defines the desired state of ElasticsearchCluster.
-
-An ElasticsearchClusterPreset uses the same type as its baseline. For this
-reason, the schema marks searchConfig as optional, and the
-ElasticsearchCluster requires it. A preset refuses the fields that belong
-to one cluster only. A preset also refuses the version, which belongs to a
-CamundaRelease.
-
-
-
-_Appears in:_
-- [ElasticsearchCluster](#elasticsearchcluster)
-- [ElasticsearchClusterPresetSpec](#elasticsearchclusterpresetspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `presetRef` _string_ | PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as<br />the configuration baseline. A field set on the cluster replaces the<br />value of the preset for that field completely. |  | Optional: \{\} <br /> |
-| `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />Elasticsearch version. It merges over the preset and under this spec.<br />Forbidden in a preset. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the Elasticsearch version to deploy, as a full semantic<br />version. The operator refuses a version below 8.19, and 9.0 and 9.1,<br />also when it comes from the release, with Ready reason UnsupportedVersion.<br />These are the lowest floors of the Camunda minors that the operator<br />supports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the<br />resolved release provides it. Forbidden in a preset. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
-| `replicas` _integer_ | Replicas is the number of Elasticsearch nodes. Required unless the<br />resolved preset provides it. |  | Minimum: 1 <br />Optional: \{\} <br /> |
-| `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory for each Elasticsearch node. |  | Optional: \{\} <br /> |
-| `storageSize` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | StorageSize is the size of the data volume of each node. Required<br />unless the resolved preset provides it. It cannot shrink, because an<br />Elasticsearch data volume cannot become smaller in place. The API<br />server refuses a change of this field in an ElasticsearchCluster to a<br />smaller value. A smaller value is accepted when the field was not set<br />before, or when a preset lowers the size. A cluster whose volumes are<br />already larger then keeps that size and records a StorageShrinkIgnored<br />event. |  | Optional: \{\} <br /> |
-| `storageClassName` _string_ | StorageClassName is the StorageClass of the data volumes. Defaults to<br />the default StorageClass of the Kubernetes cluster. The class cannot<br />change after the ECK Elasticsearch resource exists. A cluster whose ECK<br />resource exists keeps its class and records a<br />StorageClassChangeIgnored event. A cluster without an ECK resource<br />takes the new class, also a suspended cluster when it resumes. Volumes<br />that a suspension or whenDeleted Retain kept keep their class. |  | Optional: \{\} <br /> |
-| `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount configures the ServiceAccount of the Elasticsearch pods.<br />When name is unset, the account is &lt;name&gt;-es. The pods need no account<br />while neither the cluster nor its preset sets this block and the<br />snapshot bucket uses no workload identity. The operator then deletes the<br />account only when the cluster owns it, because the operator created it<br />or took it over. An account of that name that you created stays. |  | Optional: \{\} <br /> |
-| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables for every Elasticsearch node. |  | Optional: \{\} <br /> |
-| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for<br />every Elasticsearch node. |  | Optional: \{\} <br /> |
-| `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels applied to the Elasticsearch pods. |  | Optional: \{\} <br /> |
-| `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations applied to the Elasticsearch pods.<br />The key camunda.io/service-account-hash belongs to the operator, and a<br />value for it does not reach the pods. |  | Optional: \{\} <br /> |
-| `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the Elasticsearch pods.<br />When set, it replaces the scheduling block of the preset, with no merge. |  | Optional: \{\} <br /> |
-| `snapshotStorageRef` _string_ | SnapshotStorageRef names an ObjectStorageConfig, in the namespace of<br />this cluster, for the bucket of the snapshot repository of this<br />cluster. When it is set, the operator does all the Elasticsearch work<br />for that bucket. It gives the nodes their credentials, registers the<br />repository, and publishes the repository name in the<br />SearchConfig. A CamundaCluster on this storage needs it for<br />backups. The CamundaCluster must reference the same bucket. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `secureSettings` _[SecureSettingsSource](#securesettingssource) array_ | SecureSettings are Secrets that ECK loads into the keystore of every<br />node. The operator adds the credentials of snapshotStorageRef to the<br />keystore itself. Use this field for all other keystore entries. |  | Optional: \{\} <br /> |
-| `searchConfig` _string_ | SearchConfig names the SearchConfig that the operator creates in the<br />namespace of this cluster. It holds the connection details and the<br />generated credentials. A CamundaCluster names it in<br />spec.storage.search. Required on an ElasticsearchCluster, forbidden in<br />a preset. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `monitoring` _[MonitoringSpec](#monitoringspec)_ | Monitoring configures the Prometheus scraping integration. |  | Optional: \{\} <br /> |
-| `persistentVolumeClaimRetentionPolicy` _[PersistentVolumeClaimRetentionPolicy](#persistentvolumeclaimretentionpolicy)_ | PersistentVolumeClaimRetentionPolicy says what happens to the data<br />volumes when the ElasticsearchCluster is deleted. Suspension always<br />keeps them. |  | Optional: \{\} <br /> |
-| `suspend` _boolean_ | Suspend stops the Elasticsearch cluster and keeps its data volumes.<br />Defaults to false. The operator deletes the ECK Elasticsearch resource<br />and keeps the volumes. When you set the field back to false, the<br />operator creates the resource again, and ECK attaches the volumes<br />again. |  | Optional: \{\} <br /> |
-
-
-#### ElasticsearchClusterStatus
-
-
-
-ElasticsearchClusterStatus is the observed state of an ElasticsearchCluster.
-
-
-
-_Appears in:_
-- [ElasticsearchCluster](#elasticsearchcluster)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the effective Elasticsearch version of the cluster, as a<br />full semantic version. It comes from the merged spec, so it is correct<br />when the release or the cluster gives the version. During<br />an upgrade, or when the operator cannot apply the change, the old<br />version can still run. It is empty<br />until the operator resolves the references of the cluster for the first<br />time. |  | Optional: \{\} <br /> |
-| `volumes` _[VolumeStatus](#volumestatus) array_ | Volumes lists the bound data PersistentVolumeClaims of the cluster and<br />the capacity that each one reports, sorted by name. |  | Optional: \{\} <br /> |
-| `snapshotRepository` _string_ | SnapshotRepository is the snapshot repository that the operator<br />registered in Elasticsearch for this cluster. The published<br />SearchConfig holds the same name. It is empty until the first<br />registration succeeds. It shows the last registration that succeeded,<br />not a new check that the repository still exists. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,<br />ECKNotInstalled).<br />Otherwise it follows the component conditions and, when the cluster or<br />its preset sets snapshotStorageRef and the cluster is not suspended,<br />SnapshotRepositoryReady. The per-component conditions (CredentialsReady,<br />KeystoreReady, ElasticsearchReady, StorageContractReady) also appear<br />here.<br />MetricsReady reports the exporter and never affects Ready. |  | Optional: \{\} <br /> |
-
-
-#### ExporterSpec
-
-
-
-ExporterSpec tunes the elasticsearch_exporter Deployment that
-ServiceMonitorSpec.Enabled deploys.
-
-
-
-_Appears in:_
-- [MonitoringSpec](#monitoringspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `image` _string_ | Image overrides the exporter image. Defaults to the pinned<br />quay.io/prometheuscommunity/elasticsearch-exporter release of the<br />operator. |  | Optional: \{\} <br /> |
-| `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the exporter container. |  | Optional: \{\} <br /> |
-
-
-#### MonitoringSpec
-
-
-
-MonitoringSpec groups the Prometheus scraping integration of a server.
-
-
-
-_Appears in:_
-- [ECKSettingsSpec](#ecksettingsspec)
-- [ElasticsearchClusterSpec](#elasticsearchclusterspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `serviceMonitor` _[ServiceMonitorSpec](#servicemonitorspec)_ | ServiceMonitor configures the exporter and the Prometheus<br />ServiceMonitor. |  | Optional: \{\} <br /> |
-| `exporter` _[ExporterSpec](#exporterspec)_ | Exporter tunes the exporter Deployment. |  | Optional: \{\} <br /> |
 
 
 #### SecureSettingEntry
@@ -6254,7 +6107,6 @@ keystore, never from the settings of a snapshot repository.
 
 _Appears in:_
 - [ECKSettingsSpec](#ecksettingsspec)
-- [ElasticsearchClusterSpec](#elasticsearchclusterspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |

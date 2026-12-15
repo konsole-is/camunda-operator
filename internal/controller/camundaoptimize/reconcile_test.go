@@ -28,6 +28,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -47,6 +48,32 @@ func TestReconcileHarnessRenders(t *testing.T) {
 	ready := meta.FindStatusCondition(h.latest(t).Status.Conditions, v1.ConditionReady)
 	require.NotNil(t, ready)
 	assert.Equal(t, metav1.ConditionFalse, ready.Status, "no workload reports a ready pod yet")
+}
+
+// discoveryFailingMapper fails every mapping with err.
+type discoveryFailingMapper struct {
+	meta.RESTMapper
+	err error
+}
+
+func (m discoveryFailingMapper) RESTMapping(schema.GroupKind, ...string) (*meta.RESTMapping, error) {
+	return nil, m.err
+}
+
+// A failed discovery is not an absent ServiceMonitor kind. Read as one, it
+// renders the workloads without their ServiceMonitors for one reconcile.
+func TestReconcileReturnsADiscoveryErrorAndRendersNothing(t *testing.T) {
+	h := newReconcileHarness(t)
+	discovery := errors.New("discovery failed")
+	h.reconciler.restMapper = discoveryFailingMapper{err: discovery}
+
+	assert.ErrorIs(t, h.reconcile(t), discovery)
+
+	for _, key := range h.workloadKeys() {
+		var deployment appsv1.Deployment
+		err := h.client.Get(t.Context(), key, &deployment)
+		assert.True(t, apierrors.IsNotFound(err), "%s: %v", key.Name, err)
+	}
 }
 
 // TestReconcileReportsTheDrainOfASuspension covers a suspension that reports

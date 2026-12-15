@@ -29,9 +29,8 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// The names are the names of the old ElasticsearchCluster kind, so the
-// manifests and the e2e suites that read them keep working.
-func TestDerivedNamesKeepTheNamesOfTheOldKind(t *testing.T) {
+// The manifests and the e2e suites read these names.
+func TestDerivedNamesFollowTheServerName(t *testing.T) {
 	t.Parallel()
 
 	server := resolveServer()

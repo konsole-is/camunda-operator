@@ -194,9 +194,7 @@ describe("ReleaseSettings", () => {
   });
 
   it("the Elasticsearch version writes spec.searchServer.versions", async () => {
-    const sources = releaseFixtures();
-    sources.releases[0].spec.elasticsearch = { version: "9.1.0" };
-    const { actions } = setup({ sources });
+    const { actions } = setup();
     expect(field("Elasticsearch version").value).toBe("9.2.4");
     fireEvent.change(field("Elasticsearch version"), {
       target: { value: "9.2.8" },
@@ -211,7 +209,6 @@ describe("ReleaseSettings", () => {
     expect(spec.searchServer).toEqual({
       versions: [{ engine: "elasticsearch", version: "9.2.8" }],
     });
-    expect(spec.elasticsearch).toEqual({ version: "9.1.0" });
   });
 
   it("refuses an Elasticsearch version that is no version", () => {

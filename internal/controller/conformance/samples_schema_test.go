@@ -36,8 +36,6 @@ var implementedKindSamples = []string{
 	"core_v1_searchconfig.yaml",
 	"core_v1_objectstorageconfig.yaml",
 	"core_v1_managementauthconfig.yaml",
-	"providers_v1_elasticsearchcluster.yaml",
-	"providers_v1_elasticsearchclusterpreset.yaml",
 	"core_v1_databaseserver.yaml",
 	"core_v1_databaseserverclass.yaml",
 	"providers_v1_cloudnativepgsettings.yaml",

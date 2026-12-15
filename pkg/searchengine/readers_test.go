@@ -44,10 +44,8 @@ const engineEnvName = "OPTIMIZE_ELASTICSEARCH"
 var mayNameAnEngine = []string{
 	"pkg/searchengine/",
 	"pkg/camundaconfig/",
-	"pkg/components/elasticsearchcluster/",
 	"pkg/components/eck/",
 	"pkg/wrappers/eckelasticsearch/",
-	"internal/controller/elasticsearchcluster/",
 	"internal/controller/eckserver/",
 	"internal/controller/eckclass/",
 }
@@ -133,7 +131,7 @@ func TestEngineNames(t *testing.T) {
 			src: "package p\n// KeyElasticsearchURL and OPTIMIZE_ELASTICSEARCH are words here.\n",
 		},
 		"a kind name": {
-			src: "package p\nvar c v1.ElasticsearchCluster\n",
+			src: "package p\nvar c esv1.Elasticsearch\n",
 		},
 		"a key of no engine": {
 			src: "package p\nvar k = camundaconfig.KeyClusterName\n",

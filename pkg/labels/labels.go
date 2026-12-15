@@ -20,19 +20,18 @@ limitations under the License.
 // workload by them.
 //
 // Each owning kind has its own key: camunda.io/cluster names a
-// CamundaCluster, camunda.io/elasticsearch-cluster an ElasticsearchCluster,
-// camunda.io/database-server a DatabaseServer, camunda.io/search-server a
-// SearchServer, camunda.io/database a Database. One key per kind keeps two
-// owners of different kinds with the same name apart, and lets an extension
-// select the resources of one kind without knowing the component vocabulary
-// of the other.
+// CamundaCluster, camunda.io/database-server a DatabaseServer,
+// camunda.io/search-server a SearchServer, camunda.io/database a Database.
+// One key per kind keeps two owners of different kinds with the same name
+// apart, and lets an extension select the resources of one kind without
+// knowing the component vocabulary of the other.
 //
-// ClusterKey, ElasticsearchClusterKey, DatabaseServerKey, SearchServerKey,
-// DatabaseKey, and ComponentKey are a stable promise to extensions and the
-// fleet manager. The section "Discovery labels" of docs/architecture.md lists
-// their values and the objects that carry them. The section after it lists
-// the other keys that the user docs tell users to select on. A change to a
-// listed key is a breaking change.
+// ClusterKey, DatabaseServerKey, SearchServerKey, DatabaseKey, and
+// ComponentKey are a stable promise to extensions and the fleet manager. The
+// section "Discovery labels" of docs/architecture.md lists their values and
+// the objects that carry them. The section after it lists the other keys
+// that the user docs tell users to select on. A change to a listed key is a
+// breaking change.
 package labels
 
 import (
@@ -78,8 +77,6 @@ const (
 	// StorageContractKey names, as a hash, the contract that holds the address
 	// of the backend a writer Lease registers on. See storagewriter.Writer.
 	StorageContractKey = "camunda.io/storage-contract"
-	// ElasticsearchClusterKey names the owning ElasticsearchCluster.
-	ElasticsearchClusterKey = "camunda.io/elasticsearch-cluster"
 	// DatabaseServerKey names the owning DatabaseServer.
 	DatabaseServerKey = "camunda.io/database-server"
 	// SearchServerKey names the owning SearchServer.
@@ -145,12 +142,6 @@ type Owner struct {
 // Cluster returns the Owner of resources that a CamundaCluster with the given
 // name renders.
 func Cluster(name string) Owner { return Owner{Key: ClusterKey, Name: OwnerName(name)} }
-
-// ElasticsearchCluster returns the Owner of resources that an
-// ElasticsearchCluster with the given name renders.
-func ElasticsearchCluster(name string) Owner {
-	return Owner{Key: ElasticsearchClusterKey, Name: OwnerName(name)}
-}
 
 // DatabaseServer returns the Owner of resources that a DatabaseServer with the
 // given name renders.

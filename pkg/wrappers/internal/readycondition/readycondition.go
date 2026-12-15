@@ -31,7 +31,7 @@ import (
 )
 
 // Object is the part of an operator-owned resource that the handlers read.
-// Kind names the resource in every reason, for example "ElasticsearchCluster".
+// Kind names the resource in every reason, for example "SearchServer".
 type Object struct {
 	Kind               string
 	Generation         int64

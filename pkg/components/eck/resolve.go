@@ -59,7 +59,7 @@ type Resolved struct {
 	// PodLabels and PodAnnotations are set on the Elasticsearch pods.
 	PodLabels, PodAnnotations map[string]string
 	// Monitoring configures the exporter and its ServiceMonitor.
-	Monitoring *providersv1.MonitoringSpec
+	Monitoring *providersv1.ECKMonitoring
 	// ExtraEnv and ExtraEnvFrom are added to every Elasticsearch node.
 	ExtraEnv     []corev1.EnvVar
 	ExtraEnvFrom []corev1.EnvFromSource

@@ -34,6 +34,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/esadmin"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 )
@@ -428,7 +429,7 @@ func KeystoreComponent(
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: storage.KeystoreEntries(),
-	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
+	}).WithGuard(ownedchild.TakenGuard[corev1.Secret](clusterTaken)).Build()
 	if err != nil {
 		return nil, err
 	}

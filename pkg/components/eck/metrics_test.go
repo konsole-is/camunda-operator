@@ -32,18 +32,18 @@ func TestMonitoringFollowsTheServiceMonitorSwitch(t *testing.T) {
 
 	tests := []struct {
 		name       string
-		monitoring *providersv1.MonitoringSpec
+		monitoring *providersv1.ECKMonitoring
 		want       bool
 	}{
 		{name: "no monitoring"},
-		{name: "no ServiceMonitor", monitoring: &providersv1.MonitoringSpec{}},
+		{name: "no ServiceMonitor", monitoring: &providersv1.ECKMonitoring{}},
 		{
 			name:       "a disabled ServiceMonitor",
-			monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{}},
+			monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{}},
 		},
 		{
 			name:       "an enabled ServiceMonitor",
-			monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 			want:       true,
 		},
 	}

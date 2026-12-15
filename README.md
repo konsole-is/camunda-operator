@@ -26,7 +26,7 @@ The documentation is at **[konsole-is.github.io/camunda-operator](https://konsol
 | Backup and restore | Backups to a bucket, on demand or on a schedule, restores into a suspended cluster, and point-in-time restore of PostgreSQL | `LogicalBackup*`, `BackupSchedule`, `LogicalRestore*`, `PointInTimeRestore` |
 | Operations | Version upgrades that refuse a downgrade, suspend and resume, storage growth, and password rotation | The [operations guide](https://konsole-is.github.io/camunda-operator/dev/guides/operations/) |
 | Authentication and license | Basic authentication or OIDC, and the license key, shared by many clusters | `CamundaPlatformConfig` |
-| Fleet management | Presets for the sizing, and releases for the versions and the images | `*Preset`, `CamundaRelease` |
+| Fleet management | Presets for the sizing, and releases for the versions and the images | `CamundaClusterPreset`, `CamundaRelease` |
 
 The [CRD reference](https://konsole-is.github.io/camunda-operator/dev/crds/) lists every kind with every field.
 
