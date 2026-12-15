@@ -1,0 +1,135 @@
+{
+  "components": {
+    "cluster-claimtab": {
+      "id": "cluster-claimtab",
+      "path": "./src/components/cluster/claim-tab.stories.tsx",
+      "name": "ClaimTab",
+      "description": "ClaimTab shows the claim of a cluster. view is claimView of stored, and\nstored is the claim as the API server returns it, for Show YAML. now is\nthe time that the condition ages count to. Without edit, the tab is read\nonly. Conditions, Requests, and the YAML have no edit panel.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClaimTab",
+        "exportName": "ClaimTab",
+        "filePath": "src/components/cluster/claim-tab.tsx",
+        "props": {
+          "view": {
+            "name": "view",
+            "required": true,
+            "type": {
+              "name": "ClaimView"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/claim-tab.tsx"
+              }
+            ]
+          },
+          "stored": {
+            "name": "stored",
+            "required": true,
+            "type": {
+              "name": "{ apiVersion: \"fleet.camunda.io/v1alpha1\"; kind: \"CamundaClusterClaim\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/claim-tab.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/claim-tab.tsx"
+              }
+            ]
+          },
+          "edit": {
+            "name": "edit",
+            "required": false,
+            "type": {
+              "name": "ClaimTabEdit"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/claim-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "view": {
+          "name": "view",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClaimView"
+          },
+          "table": {
+            "type": {
+              "summary": "ClaimView"
+            }
+          }
+        },
+        "stored": {
+          "name": "stored",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ apiVersion: \"fleet.camunda.io/v1alpha1\"; kind: \"CamundaClusterClaim\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ apiVersion: \"fleet.camunda.io/v1alpha1\"; kind: \"CamundaClusterClaim\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; status?: { ...; } | undefined; }"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "edit": {
+          "name": "edit",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ClaimTabEdit"
+          },
+          "table": {
+            "type": {
+              "summary": "ClaimTabEdit"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,323 @@
+{
+  "components": {
+    "fleet-wizardstepper": {
+      "id": "fleet-wizardstepper",
+      "name": "WizardStepper",
+      "path": "./src/components/fleet/wizard-stepper.stories.tsx",
+      "import": "import { WizardStepper } from './wizard-stepper';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-wizardstepper--step-without-errors": {
+          "id": "fleet-wizardstepper--step-without-errors",
+          "name": "Step without errors",
+          "snippet": "const StepWithoutErrors = () => (\n  <WizardStepper\n    steps={steps()}\n    current=\"storage\"\n    onNext={fn()}\n    onBack={fn()}\n    onStep={fn()}\n  >\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>\n  </WizardStepper>\n);",
+          "template": [
+            "const StepWithoutErrors = () => (\n  <WizardStepper",
+            {
+              "kind": "attr",
+              "arg": "steps",
+              "text": "\n    steps={steps()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onNext",
+              "text": "\n    onNext={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onBack",
+              "text": "\n    onBack={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStep",
+              "text": "\n    onStep={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "steps",
+                "current",
+                "onNext",
+                "onBack",
+                "onStep",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </WizardStepper>\n);"
+          ],
+          "warning": "Incomplete snippet: `steps` could not be resolved statically."
+        },
+        "fleet-wizardstepper--step-with-errors": {
+          "id": "fleet-wizardstepper--step-with-errors",
+          "name": "Step with errors",
+          "snippet": "const StepWithErrors = () => (\n  <WizardStepper\n    steps={steps([\"Choose a secondary storage option\"])}\n    current=\"storage\"\n    onNext={fn()}\n    onBack={fn()}\n    onStep={fn()}\n  >\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>\n  </WizardStepper>\n);",
+          "template": [
+            "const StepWithErrors = () => (\n  <WizardStepper",
+            {
+              "kind": "attr",
+              "arg": "steps",
+              "text": "\n    steps={steps([\"Choose a secondary storage option\"])}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onNext",
+              "text": "\n    onNext={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onBack",
+              "text": "\n    onBack={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStep",
+              "text": "\n    onStep={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "steps",
+                "current",
+                "onNext",
+                "onBack",
+                "onStep",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </WizardStepper>\n);"
+          ],
+          "warning": "Incomplete snippet: `steps` could not be resolved statically."
+        },
+        "fleet-wizardstepper--first-step": {
+          "id": "fleet-wizardstepper--first-step",
+          "name": "First step",
+          "snippet": "const FirstStep = () => (\n  <WizardStepper\n    steps={steps()}\n    current=\"namespace\"\n    onNext={fn()}\n    onBack={fn()}\n    onStep={fn()}\n  >\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>\n  </WizardStepper>\n);",
+          "template": [
+            "const FirstStep = () => (\n  <WizardStepper",
+            {
+              "kind": "attr",
+              "arg": "steps",
+              "text": "\n    steps={steps()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"namespace\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onNext",
+              "text": "\n    onNext={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onBack",
+              "text": "\n    onBack={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStep",
+              "text": "\n    onStep={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "steps",
+                "current",
+                "onNext",
+                "onBack",
+                "onStep",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </WizardStepper>\n);"
+          ],
+          "warning": "Incomplete snippet: `steps` could not be resolved statically."
+        },
+        "fleet-wizardstepper--done-step-with-errors": {
+          "id": "fleet-wizardstepper--done-step-with-errors",
+          "name": "Done step with errors",
+          "snippet": "const DoneStepWithErrors = () => (\n  <WizardStepper\n    steps={steps(undefined, [\"The namespace team-a is gone\"])}\n    current=\"settings\"\n    onNext={fn()}\n    onBack={fn()}\n    onStep={fn()}\n  >\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>\n  </WizardStepper>\n);",
+          "template": [
+            "const DoneStepWithErrors = () => (\n  <WizardStepper",
+            {
+              "kind": "attr",
+              "arg": "steps",
+              "text": "\n    steps={steps(undefined, [\"The namespace team-a is gone\"])}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onNext",
+              "text": "\n    onNext={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onBack",
+              "text": "\n    onBack={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStep",
+              "text": "\n    onStep={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "steps",
+                "current",
+                "onNext",
+                "onBack",
+                "onStep",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-text-2\">\n      The section cards of the step go here.\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </WizardStepper>\n);"
+          ],
+          "warning": "Incomplete snippet: `steps` could not be resolved statically."
+        },
+        "fleet-wizardstepper--last-step": {
+          "id": "fleet-wizardstepper--last-step",
+          "name": "Last step",
+          "snippet": "const LastStep = () => (\n  <WizardStepper\n    steps={steps()}\n    current=\"review\"\n    onNext={fn()}\n    onBack={fn()}\n    onStep={fn()}\n  >\n    <p className=\"text-sm text-text-2\">The review goes here.</p>\n  </WizardStepper>\n);",
+          "template": [
+            "const LastStep = () => (\n  <WizardStepper",
+            {
+              "kind": "attr",
+              "arg": "steps",
+              "text": "\n    steps={steps()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "current",
+              "text": "\n    current=\"review\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onNext",
+              "text": "\n    onNext={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onBack",
+              "text": "\n    onBack={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onStep",
+              "text": "\n    onStep={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "steps",
+                "current",
+                "onNext",
+                "onBack",
+                "onStep",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-text-2\">The review goes here.</p>",
+              "space": "\n    "
+            },
+            "\n  </WizardStepper>\n);"
+          ],
+          "warning": "Incomplete snippet: `steps` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
