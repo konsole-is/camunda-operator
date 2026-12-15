@@ -1,0 +1,118 @@
+{
+  "components": {
+    "fleet-postgresparameterseditor": {
+      "id": "fleet-postgresparameterseditor",
+      "path": "./src/components/fleet/postgres-parameters-editor.stories.tsx",
+      "name": "PostgresParametersEditor",
+      "description": "PostgresParametersEditor edits PostgreSQL parameters as rows of name and\nvalue. It shows the error of parameterRowError under each row and the\nerror of parametersError under the rows, with the rules of the api\nmodule, and does not hold a row back: onChange gets every row after each\nedit, also a row with an error. The caller keeps the rows.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PostgresParametersEditor",
+        "exportName": "PostgresParametersEditor",
+        "filePath": "src/components/fleet/postgres-parameters-editor.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"PostgreSQL parameters\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/postgres-parameters-editor.tsx"
+              }
+            ]
+          },
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "readonly ParameterRow[]",
+              "element": {
+                "name": "ParameterRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/postgres-parameters-editor.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": true,
+            "type": {
+              "name": "(rows: ParameterRow[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/postgres-parameters-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"PostgreSQL parameters\""
+            }
+          }
+        },
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly ParameterRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ParameterRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly ParameterRow[]"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(rows: ParameterRow[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(rows: ParameterRow[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
