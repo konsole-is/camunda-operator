@@ -187,7 +187,7 @@ status:
       message: snapshot repository "my-cluster-ns.my-cluster-es" is registered
 ```
 
-A bucket that does not exist, or whose settings Elasticsearch cannot use, gives `Ready` `False` with reason `InvalidReference`. An `AzureBlob` bucket whose `endpoint` does not have the form `https://<account>.blob.<suffix>`, with no port and no path, gives `InvalidReference` too. A credentials Secret of the bucket that is missing, or that lacks a key, gives `MissingSecret`.
+A bucket that does not exist, or whose settings Elasticsearch cannot use, gives `Ready` `False` with reason `InvalidReference`. A credentials Secret of the bucket that is missing, or that lacks a key, gives `MissingSecret`.
 
 ## ServiceAccount
 
