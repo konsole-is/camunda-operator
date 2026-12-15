@@ -1,0 +1,18 @@
+{
+  "components": {
+    "fleet-logo": {
+      "id": "fleet-logo",
+      "path": "./src/components/fleet/logo.stories.tsx",
+      "name": "Logo",
+      "description": "Logo is the orange squared [C] mark and the name of the app.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Logo",
+        "exportName": "Logo",
+        "filePath": "src/components/fleet/logo.tsx",
+        "props": {}
+      },
+      "argTypes": {}
+    }
+  }
+}
