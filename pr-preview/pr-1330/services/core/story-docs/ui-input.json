@@ -1,0 +1,114 @@
+{
+  "components": {
+    "ui-input": {
+      "id": "ui-input",
+      "name": "Input",
+      "path": "./src/components/ui/input.stories.tsx",
+      "import": "import { Input } from './input';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "ui-input--enabled": {
+          "id": "ui-input--enabled",
+          "name": "Enabled",
+          "snippet": "const Enabled = () => <>\n  <label htmlFor=\"story-name\" className=\"text-sm font-medium text-muted\">\n    Name\n  </label>\n  <Input onChange={fn()} id=\"story-name\" defaultValue=\"orders\" />\n</>;",
+          "template": [
+            "const Enabled = () => <>\n  <label",
+            {
+              "kind": "attr",
+              "arg": "id",
+              "name": "htmlFor",
+              "text": " htmlFor=\"story-name\"",
+              "space": " "
+            },
+            " className=\"text-sm font-medium text-muted\">\n    Name\n  </label>\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"story-name\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onChange",
+                "id",
+                "defaultValue"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n</>;"
+          ]
+        },
+        "ui-input--disabled": {
+          "id": "ui-input--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => <>\n  <label htmlFor=\"story-ns\" className=\"text-sm font-medium text-muted\">\n    Namespace\n  </label>\n  <Input onChange={fn()} id=\"story-ns\" defaultValue=\"team-orders\" disabled />\n</>;",
+          "template": [
+            "const Disabled = () => <>\n  <label",
+            {
+              "kind": "attr",
+              "arg": "id",
+              "name": "htmlFor",
+              "text": " htmlFor=\"story-ns\"",
+              "space": " "
+            },
+            " className=\"text-sm font-medium text-muted\">\n    Namespace\n  </label>\n  <Input",
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "id",
+              "text": " id=\"story-ns\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": " defaultValue=\"team-orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "disabled",
+              "text": " disabled",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onChange",
+                "id",
+                "defaultValue",
+                "disabled"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n</>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

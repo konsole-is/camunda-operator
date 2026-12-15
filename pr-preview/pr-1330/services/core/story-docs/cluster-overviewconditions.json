@@ -1,0 +1,60 @@
+{
+  "components": {
+    "cluster-overviewconditions": {
+      "id": "cluster-overviewconditions",
+      "name": "OverviewConditions",
+      "path": "./src/components/cluster/overview-conditions.stories.tsx",
+      "import": "import { OverviewConditions } from './overview-conditions';",
+      "stories": {
+        "cluster-overviewconditions--with-optimize-and-claim": {
+          "id": "cluster-overviewconditions--with-optimize-and-claim",
+          "name": "With Optimize and claim",
+          "snippet": "const WithOptimizeAndClaim = () => (\n  <OverviewConditions\n    cluster={[\n      healthy(\"Ready\"),\n      {\n        type: \"AdminSecretReady\",\n        status: \"False\",\n        reason: \"MissingSecret\",\n        message: \"Secret team-a/orders-admin does not exist\",\n        lastTransitionTime: \"2026-10-18T11:40:00Z\",\n      },\n      healthy(\"MirroredSecretsReady\", \"2026-10-17T09:00:00Z\"),\n    ]}\n    optimize={[healthy(\"MirroredSecretsReady\")]}\n    claim={[\n      {\n        type: \"RequestsReady\",\n        status: \"False\",\n        reason: \"Blocked\",\n        message: \"The access request waits for its plugin\",\n        lastTransitionTime: \"2026-10-18T11:55:00Z\",\n      },\n      healthy(\"ClusterReady\"),\n      healthy(\"AttachmentsReady\"),\n    ]}\n    now=\"2026-10-18T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const WithOptimizeAndClaim = () => (\n  <OverviewConditions",
+            {
+              "kind": "attr",
+              "arg": "cluster",
+              "text": "\n    cluster={[\n      healthy(\"Ready\"),\n      {\n        type: \"AdminSecretReady\",\n        status: \"False\",\n        reason: \"MissingSecret\",\n        message: \"Secret team-a/orders-admin does not exist\",\n        lastTransitionTime: \"2026-10-18T11:40:00Z\",\n      },\n      healthy(\"MirroredSecretsReady\", \"2026-10-17T09:00:00Z\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "optimize",
+              "text": "\n    optimize={[healthy(\"MirroredSecretsReady\")]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "claim",
+              "text": "\n    claim={[\n      {\n        type: \"RequestsReady\",\n        status: \"False\",\n        reason: \"Blocked\",\n        message: \"The access request waits for its plugin\",\n        lastTransitionTime: \"2026-10-18T11:55:00Z\",\n      },\n      healthy(\"ClusterReady\"),\n      healthy(\"AttachmentsReady\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-10-18T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "cluster",
+                "optimize",
+                "claim",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `healthy` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,194 @@
+{
+  "components": {
+    "cluster-attachmentfields": {
+      "id": "cluster-attachmentfields",
+      "name": "AttachmentFields",
+      "path": "./src/components/cluster/attachment-fields.stories.tsx",
+      "import": "import { AttachmentFields } from './attachment-fields';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-attachmentfields--both-on": {
+          "id": "cluster-attachmentfields--both-on",
+          "name": "Both on",
+          "snippet": "const BothOn = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}\n/>;",
+          "template": [
+            "const BothOn = (args) => <AttachmentFieldsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "value",
+              "text": "\n  value={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "value",
+                "set",
+                "reset",
+                "invalid",
+                "context"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "cluster-attachmentfields--locked-url": {
+          "id": "cluster-attachmentfields--locked-url",
+          "name": "Locked URL",
+          "snippet": "const LockedUrl = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{ optimize: { managementAuthConfigRef: \"central\" } }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}\n/>;",
+          "template": [
+            "const LockedUrl = (args) => <AttachmentFieldsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "value",
+              "text": "\n  value={{ optimize: { managementAuthConfigRef: \"central\" } }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "value",
+                "set",
+                "reset",
+                "invalid",
+                "context"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `urlLock` could not be resolved statically."
+        },
+        "cluster-attachmentfields--cannot-attach": {
+          "id": "cluster-attachmentfields--cannot-attach",
+          "name": "Cannot attach",
+          "snippet": "const CannotAttach = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={undefined}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"rdbms\",\n    backupStorage: false,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}\n/>;",
+          "template": [
+            "const CannotAttach = (args) => <AttachmentFieldsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "value",
+              "text": "\n  value={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": "\n  set={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": "\n  reset={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "invalid",
+              "text": "\n  invalid={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n  context={{\n    secondaryStorage: \"rdbms\",\n    backupStorage: false,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "value",
+                "set",
+                "reset",
+                "invalid",
+                "context"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

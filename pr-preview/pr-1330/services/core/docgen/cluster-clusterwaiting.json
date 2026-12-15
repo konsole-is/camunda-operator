@@ -1,0 +1,124 @@
+{
+  "components": {
+    "cluster-clusterwaiting": {
+      "id": "cluster-clusterwaiting",
+      "path": "./src/components/cluster/cluster-waiting.stories.tsx",
+      "name": "ClusterWaiting",
+      "description": "ClusterWaiting is the box of a cluster page whose claim has no cluster.\nIt says that the cluster does not exist yet and names each of waits, or,\nwhile unread is not empty, the kinds that it could not read. With\ndeleting, it says only that the claim is being deleted. While unread\nnames CamundaCluster, it says neither.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClusterWaiting",
+        "exportName": "ClusterWaiting",
+        "filePath": "src/components/cluster/cluster-waiting.tsx",
+        "props": {
+          "waits": {
+            "name": "waits",
+            "required": false,
+            "type": {
+              "name": "readonly WaitedRequest[]",
+              "element": {
+                "name": "WaitedRequest"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/cluster-waiting.tsx"
+              }
+            ]
+          },
+          "deleting": {
+            "name": "deleting",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/cluster-waiting.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/cluster-waiting.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "waits": {
+          "name": "waits",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly WaitedRequest[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "WaitedRequest"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly WaitedRequest[]"
+            }
+          }
+        },
+        "deleting": {
+          "name": "deleting",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}
