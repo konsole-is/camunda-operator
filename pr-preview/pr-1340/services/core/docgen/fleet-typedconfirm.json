@@ -1,0 +1,167 @@
+{
+  "components": {
+    "fleet-typedconfirm": {
+      "id": "fleet-typedconfirm",
+      "path": "./src/components/fleet/typed-confirm.stories.tsx",
+      "name": "TypedConfirm",
+      "description": "TypedConfirm is the confirm of a write that cannot be undone. Its button\nstays disabled until the typed text is exactly name: same case, no extra\nspaces. pending blocks the button while the write runs.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "TypedConfirm",
+        "exportName": "TypedConfirm",
+        "filePath": "src/components/fleet/typed-confirm.tsx",
+        "props": {
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/typed-confirm.tsx"
+              }
+            ]
+          },
+          "confirmLabel": {
+            "name": "confirmLabel",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/typed-confirm.tsx"
+              }
+            ]
+          },
+          "children": {
+            "name": "children",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/typed-confirm.tsx"
+              }
+            ]
+          },
+          "pending": {
+            "name": "pending",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/typed-confirm.tsx"
+              }
+            ]
+          },
+          "onConfirm": {
+            "name": "onConfirm",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/typed-confirm.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "confirmLabel": {
+          "name": "confirmLabel",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "children": {
+          "name": "children",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "pending": {
+          "name": "pending",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onConfirm": {
+          "name": "onConfirm",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

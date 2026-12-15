@@ -1,0 +1,224 @@
+{
+  "components": {
+    "setup-database-classes-cloudnativepgsettingseditor": {
+      "id": "setup-database-classes-cloudnativepgsettingseditor",
+      "path": "./src/components/setup/database-classes/cloudnativepg-settings-editor.stories.tsx",
+      "name": "CloudNativePGSettingsEditor",
+      "description": "CloudNativePGSettingsEditor edits the CloudNativePGSettings called name,\nwith the form state of useSetupEditor and a review with a dry run before\nthe save. It edits an existing object only. errors holds the error of\neach failed watch, and stale the kind of each list that is not current\n(staleKinds). While CloudNativePGSettings is not read, the page says that\nthe settings can be old when the list has them, and shows no form and\nsays that it has no current list of CloudNativePGSettings when the page\nhas no copy of them. The classes that use the settings, and\nthe number of their servers, show only while their lists are read.\nWithout mode the form is disabled.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "CloudNativePGSettingsEditor",
+        "exportName": "CloudNativePGSettingsEditor",
+        "filePath": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx",
+        "props": {
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          },
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "ClassSources"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "SettingsActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/cloudnativepg-settings-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClassSources"
+          },
+          "table": {
+            "type": {
+              "summary": "ClassSources"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "SettingsActions"
+          },
+          "table": {
+            "type": {
+              "summary": "SettingsActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

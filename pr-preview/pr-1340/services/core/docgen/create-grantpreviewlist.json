@@ -1,0 +1,96 @@
+{
+  "components": {
+    "create-grantpreviewlist": {
+      "id": "create-grantpreviewlist",
+      "path": "./src/components/create/grant-preview.stories.tsx",
+      "name": "GrantPreviewList",
+      "description": "GrantPreviewList shows the grant templates of the chosen options as they\nrender for a new claim: each with its section and option, its name and\ndescription, and the rendered statement as YAML, or the error of the\ntemplate with its path. While unread names a kind that could not be\nread, it names that kind and shows no previews, because the list can be\nincomplete. Without previews and unread kinds, it renders nothing.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "GrantPreviewList",
+        "exportName": "GrantPreviewList",
+        "filePath": "src/components/create/grant-preview.tsx",
+        "props": {
+          "previews": {
+            "name": "previews",
+            "required": true,
+            "type": {
+              "name": "readonly GrantPreview[]",
+              "element": {
+                "name": "GrantPreview"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/grant-preview.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/grant-preview.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "previews": {
+          "name": "previews",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly GrantPreview[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "GrantPreview"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly GrantPreview[]"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

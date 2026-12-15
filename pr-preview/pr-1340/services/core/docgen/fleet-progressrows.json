@@ -1,0 +1,114 @@
+{
+  "components": {
+    "fleet-progressrows": {
+      "id": "fleet-progressrows",
+      "path": "./src/components/fleet/progress-rows.stories.tsx",
+      "name": "ProgressRows",
+      "description": "ProgressRows shows the progress after a create: on top the Ready\ncondition of the claim with its message, then one row for each request\nand component, with the state of each of its checks and its summary\nheadline. done, when given, shows under the rows, for example a link to\nthe new cluster.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ProgressRows",
+        "exportName": "ProgressRows",
+        "filePath": "src/components/fleet/progress-rows.tsx",
+        "props": {
+          "ready": {
+            "name": "ready",
+            "required": false,
+            "type": {
+              "name": "ConditionLike"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/progress-rows.tsx"
+              }
+            ]
+          },
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "ProgressRow[]",
+              "element": {
+                "name": "ProgressRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/progress-rows.tsx"
+              }
+            ]
+          },
+          "done": {
+            "name": "done",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/progress-rows.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "ready": {
+          "name": "ready",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ConditionLike"
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionLike"
+            }
+          }
+        },
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ProgressRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ProgressRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ProgressRow[]"
+            }
+          }
+        },
+        "done": {
+          "name": "done",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        }
+      }
+    }
+  }
+}

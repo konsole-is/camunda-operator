@@ -1,0 +1,443 @@
+{
+  "components": {
+    "fleet-takeoverchoice": {
+      "id": "fleet-takeoverchoice",
+      "name": "TakeOverChoice",
+      "path": "./src/components/fleet/take-over-choice.stories.tsx",
+      "import": "import { TakeOverChoice } from './take-over-choice';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-takeoverchoice--changed": {
+          "id": "fleet-takeoverchoice--changed",
+          "name": "Changed field",
+          "snippet": "const Changed = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: environment,\n      changed: [field(\"spec.displayName\", kubectl)],\n      cleared: [],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const Changed = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: environment,\n      changed: [field(\"spec.displayName\", kubectl)],\n      cleared: [],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `environment`, `field`, `kubectl` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--cleared": {
+          "id": "fleet-takeoverchoice--cleared",
+          "name": "Cleared fields",
+          "snippet": "const Cleared = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: environment,\n      changed: [],\n      cleared: [\n        field(\"spec.color\", kubectl),\n        field(\"spec.sections.backup-storage.required\", kubectl),\n      ],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const Cleared = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: environment,\n      changed: [],\n      cleared: [\n        field(\"spec.color\", kubectl),\n        field(\"spec.sections.backup-storage.required\", kubectl),\n      ],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `environment`, `field`, `kubectl` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--git-ops": {
+          "id": "fleet-takeoverchoice--git-ops",
+          "name": "GitOps tool",
+          "snippet": "const GitOps = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: environment,\n      changed: [field(\"spec.displayName\", argo)],\n      cleared: [field(\"spec.color\", argo)],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const GitOps = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: environment,\n      changed: [field(\"spec.displayName\", argo)],\n      cleared: [field(\"spec.color\", argo)],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `environment`, `field`, `argo` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--operator": {
+          "id": "fleet-takeoverchoice--operator",
+          "name": "Operator field",
+          "snippet": "const Operator = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [field(\"spec.releaseRef\", controller)],\n      cleared: [],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const Operator = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [field(\"spec.releaseRef\", controller)],\n      cleared: [],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `claim`, `field`, `controller` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--operator-cleared": {
+          "id": "fleet-takeoverchoice--operator-cleared",
+          "name": "Cleared fields of the operator",
+          "snippet": "const OperatorCleared = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: {\n        apiVersion: \"fleet.camunda.io/v1alpha1\",\n        kind: \"DatabaseServerConfig\",\n        name: \"main\",\n      },\n      changed: [],\n      cleared: [\n        field(\"spec.pitr.lastRecovery\", server),\n        field(\"spec.recovery\", restore),\n      ],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const OperatorCleared = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: {\n        apiVersion: \"fleet.camunda.io/v1alpha1\",\n        kind: \"DatabaseServerConfig\",\n        name: \"main\",\n      },\n      changed: [],\n      cleared: [\n        field(\"spec.pitr.lastRecovery\", server),\n        field(\"spec.recovery\", restore),\n      ],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `field`, `server`, `restore` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--batch": {
+          "id": "fleet-takeoverchoice--batch",
+          "name": "A batch of two claims",
+          "snippet": "const Batch = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [field(\"spec.releaseRef\", kubectl)],\n      cleared: [],\n    },\n    {\n      ref: claim(\"billing\"),\n      changed: [\n        field(\"spec.releaseRef\", {\n          name: \"my-script\",\n          operation: \"Apply\",\n          kind: \"other\",\n          known: false,\n        }),\n      ],\n      cleared: [],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const Batch = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [field(\"spec.releaseRef\", kubectl)],\n      cleared: [],\n    },\n    {\n      ref: claim(\"billing\"),\n      changed: [\n        field(\"spec.releaseRef\", {\n          name: \"my-script\",\n          operation: \"Apply\",\n          kind: \"other\",\n          known: false,\n        }),\n      ],\n      cleared: [],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `claim`, `field`, `kubectl` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--several-managers": {
+          "id": "fleet-takeoverchoice--several-managers",
+          "name": "Several managers on one field",
+          "snippet": "const SeveralManagers = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: environment,\n      changed: [\n        field(\"spec.displayName\", kubectl, {\n          name: \"kubectl-edit\",\n          operation: \"Update\",\n          kind: \"other\",\n          known: true,\n        }),\n      ],\n      cleared: [],\n    },\n  ]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const SeveralManagers = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: environment,\n      changed: [\n        field(\"spec.displayName\", kubectl, {\n          name: \"kubectl-edit\",\n          operation: \"Update\",\n          kind: \"other\",\n          known: true,\n        }),\n      ],\n      cleared: [],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `environment`, `field`, `kubectl` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--ambiguous-path": {
+          "id": "fleet-takeoverchoice--ambiguous-path",
+          "name": "A path that names two fields",
+          "snippet": "const AmbiguousPath = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[{\n    ref: environment,\n    changed: [field(\"spec.a.b\", kubectl)],\n    cleared: [{\n      ...field(\"spec.a.b\", kubectl),\n      steps: [{ field: \"spec\" }, { field: \"a.b\" }],\n    }],\n  }]}\n  chosen={false}\n  onChoose={fn()}\n/>;",
+          "template": [
+            "const AmbiguousPath = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[{\n    ref: environment,\n    changed: [field(\"spec.a.b\", kubectl)],\n    cleared: [{\n      ...field(\"spec.a.b\", kubectl),\n      steps: [{ field: \"spec\" }, { field: \"a.b\" }],\n    }],\n  }]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen={false}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...field(\"spec.a.b\", kubectl)`, `environment`, `field`, `kubectl` could not be resolved statically."
+        },
+        "fleet-takeoverchoice--cleared-taken": {
+          "id": "fleet-takeoverchoice--cleared-taken",
+          "name": "Cleared fields after the choice",
+          "snippet": "const ClearedTaken = (args) => <Harness\n  key={JSON.stringify(args)}\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [],\n      cleared: [\n        field(\"spec.attachments.backupSchedule.retained.completed\", kubectl),\n        field(\"spec.platformConfigRef\", kubectl),\n      ],\n    },\n  ]}\n  chosen\n  onChoose={fn()}\n  taken={{\n    objects: [\n      {\n        ref: claim(\"orders\"),\n        after: {\n          apiVersion: \"fleet.camunda.io/v1alpha1\",\n          kind: \"CamundaClusterClaim\",\n          metadata: { name: \"orders\", namespace: \"team-a\" },\n          spec: {\n            attachments: { backupSchedule: { retained: { completed: 7 } } },\n          },\n        },\n        diff: [],\n      },\n    ],\n    errors: [],\n  }}\n/>;",
+          "template": [
+            "const ClearedTaken = (args) => <Harness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "ownership",
+              "text": "\n  ownership={[\n    {\n      ref: claim(\"orders\"),\n      changed: [],\n      cleared: [\n        field(\"spec.attachments.backupSchedule.retained.completed\", kubectl),\n        field(\"spec.platformConfigRef\", kubectl),\n      ],\n    },\n  ]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "chosen",
+              "text": "\n  chosen",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChoose",
+              "text": "\n  onChoose={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "taken",
+              "text": "\n  taken={{\n    objects: [\n      {\n        ref: claim(\"orders\"),\n        after: {\n          apiVersion: \"fleet.camunda.io/v1alpha1\",\n          kind: \"CamundaClusterClaim\",\n          metadata: { name: \"orders\", namespace: \"team-a\" },\n          spec: {\n            attachments: { backupSchedule: { retained: { completed: 7 } } },\n          },\n        },\n        diff: [],\n      },\n    ],\n    errors: [],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "ownership",
+                "chosen",
+                "onChoose",
+                "taken"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `claim`, `field`, `kubectl` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

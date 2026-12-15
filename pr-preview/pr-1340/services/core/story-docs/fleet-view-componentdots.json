@@ -1,0 +1,110 @@
+{
+  "components": {
+    "fleet-view-componentdots": {
+      "id": "fleet-view-componentdots",
+      "name": "ComponentDots",
+      "path": "./src/components/fleet-view/component-dots.stories.tsx",
+      "import": "import { ComponentDots } from './component-dots';\nimport { clusterRows } from './model';\nimport { fleet, NOW } from './fixtures';",
+      "stories": {
+        "fleet-view-componentdots--closed": {
+          "id": "fleet-view-componentdots--closed",
+          "name": "Closed",
+          "snippet": "const Closed = () => (\n  <ComponentDots\n    dots={clusterRows(fleet, NOW).find((r) => r.name === \"returns\")!.components}\n    name=\"returns\"\n  />\n);",
+          "template": [
+            "const Closed = () => (\n  <ComponentDots",
+            {
+              "kind": "attr",
+              "arg": "dots",
+              "text": "\n    dots={clusterRows(fleet, NOW).find((r) => r.name === \"returns\")!.components}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"returns\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "dots",
+                "name"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-view-componentdots--open": {
+          "id": "fleet-view-componentdots--open",
+          "name": "Open",
+          "snippet": "const Open = () => (\n  <ComponentDots\n    dots={clusterRows(fleet, NOW).find((r) => r.name === \"returns\")!.components}\n    name=\"returns\"\n  />\n);",
+          "template": [
+            "const Open = () => (\n  <ComponentDots",
+            {
+              "kind": "attr",
+              "arg": "dots",
+              "text": "\n    dots={clusterRows(fleet, NOW).find((r) => r.name === \"returns\")!.components}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"returns\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "dots",
+                "name"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-view-componentdots--long-unbroken-values": {
+          "id": "fleet-view-componentdots--long-unbroken-values",
+          "name": "Long unbroken values",
+          "snippet": "const LongUnbrokenValues = () => (\n  <ComponentDots\n    dots={[\n      {\n        id: \"long\",\n        label: LONG,\n        used: true,\n        condition: { status: \"False\", reason: LONG, message: LONG },\n      },\n    ]}\n    name=\"returns\"\n  />\n);",
+          "template": [
+            "const LongUnbrokenValues = () => (\n  <ComponentDots",
+            {
+              "kind": "attr",
+              "arg": "dots",
+              "text": "\n    dots={[\n      {\n        id: \"long\",\n        label: LONG,\n        used: true,\n        condition: { status: \"False\", reason: LONG, message: LONG },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"returns\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "dots",
+                "name"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `LONG` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
