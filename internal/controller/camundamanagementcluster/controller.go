@@ -805,7 +805,8 @@ func (r *Reconciler) removeAnnotation(
 // watches. It refuses a reconciler without a namespace for the realm claim
 // Leases. It also sets EventRecorder and Metrics when they are nil, builds
 // the uncached component client, and probes once whether the Kubernetes
-// cluster serves the Keycloak kind. A failed probe is an error.
+// cluster serves the Keycloak kind. A discovery failure that does not say the
+// kind is absent fails the setup.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 	if r.ClaimNamespace == "" {
 		return errors.New("the namespace of the realm claim Leases is required")

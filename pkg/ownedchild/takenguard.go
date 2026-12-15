@@ -18,9 +18,8 @@ package ownedchild
 
 import "github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 
-// TakenGuard returns a guard that blocks a resource while its name is not the
-// component's to apply. reason says why, and it is empty when the name is the
-// component's.
+// TakenGuard returns a guard that blocks a resource while reason is not empty.
+// reason says why the resource is not the component's to apply.
 //
 // component.BlockOnForeignController covers an object that another owner
 // controls. This guard covers the cases it does not, such as an object that
