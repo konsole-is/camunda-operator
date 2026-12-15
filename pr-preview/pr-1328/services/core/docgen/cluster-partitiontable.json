@@ -1,0 +1,49 @@
+{
+  "components": {
+    "cluster-partitiontable": {
+      "id": "cluster-partitiontable",
+      "path": "./src/components/cluster/partition-table.stories.tsx",
+      "name": "PartitionTable",
+      "description": "PartitionTable lists the partitions of the brokers with their leader,\nfollowers, processor phase, and health, in its own titled section.\nundefined means that the first answer is not in yet.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PartitionTable",
+        "exportName": "PartitionTable",
+        "filePath": "src/components/cluster/partition-table.tsx",
+        "props": {
+          "partitions": {
+            "name": "partitions",
+            "required": true,
+            "type": {
+              "name": "\"unavailable\" | PartitionHealth[] | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/partition-table.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "partitions": {
+          "name": "partitions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"unavailable\" | PartitionHealth[] | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "\"unavailable\" | PartitionHealth[] | undefined"
+            }
+          }
+        }
+      }
+    }
+  }
+}
