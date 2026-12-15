@@ -50,7 +50,7 @@ type ECKSettingsSpec struct {
 	PodAnnotations map[string]string `json:"podAnnotations,omitempty"`
 	// Monitoring configures the Prometheus scraping integration.
 	// +optional
-	Monitoring *MonitoringSpec `json:"monitoring,omitempty"`
+	Monitoring *ECKMonitoring `json:"monitoring,omitempty"`
 	// ExtraEnv are extra environment variables for every Elasticsearch node.
 	// Each ConfigMap and Secret that a variable reads must exist in the
 	// namespace of every server of each class that points to these settings.
@@ -102,9 +102,9 @@ type SecureSettingsSource struct {
 	Entries []SecureSettingEntry `json:"entries,omitempty"`
 }
 
-// ExporterSpec tunes the elasticsearch_exporter Deployment that
+// ECKExporter tunes the elasticsearch_exporter Deployment that
 // ServiceMonitorSpec.Enabled deploys.
-type ExporterSpec struct {
+type ECKExporter struct {
 	// Image overrides the exporter image. Defaults to the pinned
 	// quay.io/prometheuscommunity/elasticsearch-exporter release of the
 	// operator.
@@ -115,15 +115,15 @@ type ExporterSpec struct {
 	Resources *corev1.ResourceRequirements `json:"resources,omitempty"`
 }
 
-// MonitoringSpec groups the Prometheus scraping integration of a server.
-type MonitoringSpec struct {
+// ECKMonitoring groups the Prometheus scraping integration of a server.
+type ECKMonitoring struct {
 	// ServiceMonitor configures the exporter and the Prometheus
 	// ServiceMonitor.
 	// +optional
 	ServiceMonitor *camundav1.ServiceMonitorSpec `json:"serviceMonitor,omitempty"`
 	// Exporter tunes the exporter Deployment.
 	// +optional
-	Exporter *ExporterSpec `json:"exporter,omitempty"`
+	Exporter *ECKExporter `json:"exporter,omitempty"`
 }
 
 // +kubebuilder:object:root=true

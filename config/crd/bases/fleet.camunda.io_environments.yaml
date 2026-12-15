@@ -249,15 +249,6 @@ spec:
                       type: string
                     type: array
                     x-kubernetes-list-type: set
-                  elasticsearchCluster:
-                    description: |-
-                      ElasticsearchCluster are names of ElasticsearchClusterPresets. The
-                      operator checks no claim against this list.
-                    items:
-                      minLength: 1
-                      type: string
-                    type: array
-                    x-kubernetes-list-type: set
                 type: object
               releases:
                 description: |-

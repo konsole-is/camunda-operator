@@ -371,7 +371,7 @@ func dumpDiagnostics(testNamespace string) {
 		"events": {"get", "events", "-n", testNamespace, "--sort-by=.lastTimestamp"},
 		"resources": {
 			"get",
-			"all,pvc,secrets,elasticsearchclusters,searchservers,databaseservers,databaseserverconfigs," +
+			"all,pvc,secrets,searchservers,databaseservers,databaseserverconfigs," +
 				"databases,databaseconfigs,searchconfigs," +
 				"camundaclusters,camundamanagementclusters,camundaoptimizes," +
 				"logicalbackupelasticsearches,logicalbackuprdbmses,backupschedules," +
@@ -578,7 +578,6 @@ var customResourceKinds = []string{
 	"camundaclusterclaims",
 	"camundamanagementclusterclaims",
 	"pluginrequests",
-	"elasticsearchclusters",
 	"searchservers",
 	"databaseservers",
 	"databaseserverconfigs",

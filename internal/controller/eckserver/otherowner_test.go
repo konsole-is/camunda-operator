@@ -232,7 +232,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 	It("writes nothing that the cluster of another owner reads", func() {
 		namespace := newNamespace()
 		settings := newSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		bucket := createBucket(namespace, s3BucketSpec(nil))
 		occupant := &esv1.Elasticsearch{
@@ -314,7 +314,7 @@ var _ = Describe("SearchServer objects of another owner", func() {
 	It("withdraws from its ECK name once another owner takes it", func() {
 		namespace := newNamespace()
 		settings := newSettings(providersv1.ECKSettingsSpec{
-			Monitoring: &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+			Monitoring: &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		})
 		server := newServer(namespace, "search", classOf(settings.Name).Name)
 		createECKSecrets(server)

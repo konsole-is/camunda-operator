@@ -211,7 +211,7 @@ func TestStageTakenNamesNamesTheClusterOnEveryComponentThatItStops(t *testing.T)
 
 	cluster := eck.ClusterTakenMessage("search", nil)
 	contract := eck.ContractTakenMessage("search-config", nil)
-	monitoring := eck.Resolved{Monitoring: &providersv1.MonitoringSpec{
+	monitoring := eck.Resolved{Monitoring: &providersv1.ECKMonitoring{
 		ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true},
 	}}
 	keystore := &eck.SnapshotStorage{

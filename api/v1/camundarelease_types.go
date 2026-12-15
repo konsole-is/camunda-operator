@@ -37,10 +37,6 @@ type CamundaReleaseSpec struct {
 	// runtime.
 	// +optional
 	Connectors *ReleaseConnectorsSpec `json:"connectors,omitempty"`
-	// Elasticsearch holds the version of the Elasticsearch clusters of this
-	// release. An ElasticsearchCluster takes it through its releaseRef.
-	// +optional
-	Elasticsearch *ReleaseElasticsearchSpec `json:"elasticsearch,omitempty"`
 	// SearchServer holds the versions of the search servers of this release,
 	// one for each search engine. A SearchServer takes the version of its
 	// engine through its releaseRef.
@@ -114,18 +110,6 @@ type ReleaseConnectorsSpec struct {
 	ReleaseEnvSpec `       json:",inline"`
 }
 
-// ReleaseElasticsearchSpec is the Elasticsearch of a release.
-type ReleaseElasticsearchSpec struct {
-	// Version is the Elasticsearch version of the clusters of this release,
-	// as a full semantic version. Elasticsearch has its own patch line, so it
-	// does not follow the Camunda version. A cluster that references the
-	// release refuses an effective version below 8.19 in the 8 line or below
-	// 9.2 in the 9 line. Its own spec.version wins over this value.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	// +optional
-	Version string `json:"version,omitempty"`
-}
-
 // ReleaseSearchServerSpec is the search server of a release.
 type ReleaseSearchServerSpec struct {
 	// Versions holds one version for each search engine, at most one entry
@@ -186,7 +170,6 @@ type ReleaseImagesSpec struct {
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.spec.version`
 // +kubebuilder:printcolumn:name="Connectors",type=string,JSONPath=`.spec.connectors.version`,priority=1
-// +kubebuilder:printcolumn:name="Elasticsearch",type=string,JSONPath=`.spec.elasticsearch.version`,priority=1
 // +kubebuilder:printcolumn:name="Search",type=string,JSONPath=`.spec.searchServer.versions[0].version`,priority=1
 // +kubebuilder:printcolumn:name="PostgreSQL",type=string,JSONPath=`.spec.databaseServer.version`,priority=1
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
@@ -194,11 +177,10 @@ type ReleaseImagesSpec struct {
 // CamundaRelease is a cluster-scoped description of what a platform runs: the
 // versions, the pinned images, and the environment that a version needs. It
 // has no controller, creates nothing, and reports no status. A
-// CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
-// DatabaseServer each read it through their releaseRef. A CamundaCluster and
-// an ElasticsearchCluster merge it over their preset and under their own
-// spec. A SearchServer and a DatabaseServer take their version from it, and
-// their own version wins.
+// CamundaCluster, a SearchServer, and a DatabaseServer each read it through
+// their releaseRef. A CamundaCluster merges it over its preset and under its
+// own spec. A SearchServer and a DatabaseServer take their version from it,
+// and their own version wins.
 type CamundaRelease struct {
 	metav1.TypeMeta `json:",inline"`
 

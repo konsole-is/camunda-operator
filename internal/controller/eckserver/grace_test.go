@@ -61,7 +61,7 @@ var _ = Describe("SearchServer grace periods", func() {
 
 		By("waiting on the workload period once the exporter is not ready either")
 		updateSettings(settings, func(s *providersv1.ECKSettings) {
-			s.Spec.Monitoring = &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
+			s.Spec.Monitoring = &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}}
 		})
 		expectConditionFalse(server, v1.ConditionMetricsReady)
 		expectRequeueNear(server, suiteGracePeriods.Workload)

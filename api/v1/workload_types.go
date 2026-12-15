@@ -34,10 +34,9 @@ type ServiceAccountSpec struct {
 	// Create makes the operator create and own the ServiceAccount. Defaults
 	// to true. False names a ServiceAccount that already exists. The operator
 	// then does not create, annotate, or own it. If it does not exist, Ready
-	// reports InvalidReference. Ready does not report it on a suspended
-	// ElasticsearchCluster or for connectors that are not enabled. It also
-	// does not report it for a component of a CamundaManagementCluster that
-	// does not run.
+	// reports InvalidReference. Ready does not report it for connectors that
+	// are not enabled. It also does not report it for a component of a
+	// CamundaManagementCluster that does not run.
 	// While create is false, the operator never takes ownership of the
 	// ServiceAccount, because it deletes an owned one with the resource. A
 	// switch to false removes the owner reference from the account that the
@@ -82,15 +81,13 @@ type SchedulingSpec struct {
 
 // ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
 // that runs workloads. The kind of the resource sets what Prometheus scrapes.
-// Elasticsearch serves no Prometheus endpoint, so an ElasticsearchCluster or
-// a SearchServer of the class eck deploys the prometheus-community
-// elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
+// Elasticsearch serves no Prometheus endpoint, so a SearchServer of the class
+// eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
 // /actuator/prometheus of every process. The operator creates the
 // ServiceMonitor only when the Kubernetes cluster serves the kind.
 type ServiceMonitorSpec struct {
-	// Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster
-	// or a SearchServer of the class eck, the exporter) when true. Defaults
-	// to false.
+	// Enabled creates the ServiceMonitors (and, for a SearchServer of the
+	// class eck, the exporter) when true. Defaults to false.
 	// +optional
 	Enabled bool `json:"enabled,omitempty"`
 	// Labels are extra labels applied to the ServiceMonitor.
@@ -124,22 +121,22 @@ type PodMonitorSpec struct {
 }
 
 // PersistentVolumeClaimRetentionPolicyType is what happens to the data
-// volumes of a resource (an ElasticsearchCluster, the brokers of a
+// volumes of a resource (a SearchServer of the class eck, the brokers of a
 // CamundaCluster) when the resource is deleted.
 // +kubebuilder:validation:Enum=Retain;Delete
 type PersistentVolumeClaimRetentionPolicyType string
 
 const (
 	// RetainPersistentVolumeClaimRetentionPolicyType keeps the data volumes.
-	// You remove the data manually. For an ElasticsearchCluster, the ECK
-	// resource has the volume claim delete policy DeleteOnScaledownOnly. For
-	// a CamundaCluster, the broker StatefulSet has whenDeleted Retain.
+	// You remove the data manually. For a SearchServer of the class eck, the
+	// ECK resource has the volume claim delete policy DeleteOnScaledownOnly.
+	// For a CamundaCluster, the broker StatefulSet has whenDeleted Retain.
 	RetainPersistentVolumeClaimRetentionPolicyType PersistentVolumeClaimRetentionPolicyType = "Retain"
 	// DeletePersistentVolumeClaimRetentionPolicyType deletes the data volumes
-	// with the resource. For an ElasticsearchCluster, the ECK resource has
-	// the volume claim delete policy DeleteOnScaledownAndClusterDeletion, the
-	// ECK default. For a CamundaCluster, the broker StatefulSet has
-	// whenDeleted Delete.
+	// with the resource. For a SearchServer of the class eck, the ECK
+	// resource has the volume claim delete policy
+	// DeleteOnScaledownAndClusterDeletion, the ECK default. For a
+	// CamundaCluster, the broker StatefulSet has whenDeleted Delete.
 	DeletePersistentVolumeClaimRetentionPolicyType PersistentVolumeClaimRetentionPolicyType = "Delete"
 )
 

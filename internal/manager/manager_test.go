@@ -60,8 +60,6 @@ func TestSchemeRecognizesEveryKindTheManagerReconciles(t *testing.T) {
 		fleetv1alpha1.GroupVersion.WithKind("Environment"),
 		fleetv1alpha1.GroupVersion.WithKind("CamundaClusterClaim"),
 		fleetv1alpha1.GroupVersion.WithKind("CamundaManagementClusterClaim"),
-		providersv1.GroupVersion.WithKind("ElasticsearchCluster"),
-		providersv1.GroupVersion.WithKind("ElasticsearchClusterPreset"),
 		providersv1.GroupVersion.WithKind("CloudNativePGSettings"),
 		providersv1.GroupVersion.WithKind("ECKSettings"),
 		esv1.GroupVersion.WithKind("Elasticsearch"),

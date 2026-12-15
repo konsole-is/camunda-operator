@@ -178,7 +178,7 @@ func goldenRealistic() goldenFixture {
 					Effect:   corev1.TaintEffectNoSchedule,
 				}},
 			},
-			Monitoring: &providersv1.MonitoringSpec{
+			Monitoring: &providersv1.ECKMonitoring{
 				ServiceMonitor: &v1.ServiceMonitorSpec{
 					Enabled: true,
 					Labels:  map[string]string{"release": "prometheus"},

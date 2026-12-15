@@ -332,7 +332,7 @@ func fullSettings() *providersv1.ECKSettingsSpec {
 		},
 		PodLabels:      map[string]string{"team": "orders"},
 		PodAnnotations: map[string]string{"owner": "orders"},
-		Monitoring:     &providersv1.MonitoringSpec{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
+		Monitoring:     &providersv1.ECKMonitoring{ServiceMonitor: &v1.ServiceMonitorSpec{Enabled: true}},
 		ExtraEnv:       []corev1.EnvVar{{Name: "ES_JAVA_OPTS", Value: "-Xms1g"}},
 		ExtraEnvFrom: []corev1.EnvFromSource{{
 			ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "env"}},

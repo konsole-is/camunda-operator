@@ -177,14 +177,13 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 // holds no ServiceMonitor, so the render leaves that kind out.
 func harnessRESTMapper(scheme *runtime.Scheme) meta.RESTMapper {
 	clusterScoped := map[string]bool{
-		"Namespace":                  true,
-		"CamundaPlatformConfig":      true,
-		"CamundaRelease":             true,
-		"CamundaClusterPreset":       true,
-		"ManagementAuthConfig":       true,
-		"DatabaseServerClass":        true,
-		"CloudNativePGSettings":      true,
-		"ElasticsearchClusterPreset": true,
+		"Namespace":             true,
+		"CamundaPlatformConfig": true,
+		"CamundaRelease":        true,
+		"CamundaClusterPreset":  true,
+		"ManagementAuthConfig":  true,
+		"DatabaseServerClass":   true,
+		"CloudNativePGSettings": true,
 	}
 
 	mapper := meta.NewDefaultRESTMapper(nil)
