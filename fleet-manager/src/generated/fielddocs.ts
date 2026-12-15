@@ -3421,7 +3421,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. A\nserver of the class eck whose Elasticsearch name is taken creates no\naccount and takes none over. When unset, the class chooses the name. It\ncannot be added, changed, or removed after the server is created.",
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
         "anchor": "#serveridentity"
       },
       "spec.instances": {
@@ -4811,7 +4811,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. A\nserver of the class eck whose Elasticsearch name is taken creates no\naccount and takes none over. When unset, the class chooses the name. It\ncannot be added, changed, or removed after the server is created.",
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
         "anchor": "#serveridentity"
       },
       "spec.instances": {
