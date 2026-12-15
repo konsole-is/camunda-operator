@@ -187,8 +187,8 @@ func (r *Reconciler) ensureRepository(
 	}
 
 	// The settings carry no credentials. Elasticsearch reads them from the
-	// node keystore, which the ElasticsearchCluster controller of the target
-	// fills for the same bucket.
+	// node keystore, which the SearchServer of the target fills for the same
+	// bucket.
 	if err := admin.EnsureSnapshotRepository(ctx, repository, repo.At(basePath)); err != nil {
 		return "", elasticsearchFailure(
 			fmt.Sprintf("registering the snapshot repository %s", repository), err,

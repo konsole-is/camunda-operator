@@ -32,8 +32,7 @@ import (
 )
 
 // The names of the mutations that layer the override surfaces of the spec
-// onto the base workload of a process. They match the mutation names of the
-// ElasticsearchCluster component.
+// onto the base workload of a process.
 const (
 	// MutationResources sets the container resources of the process
 	// (resources of its component block).

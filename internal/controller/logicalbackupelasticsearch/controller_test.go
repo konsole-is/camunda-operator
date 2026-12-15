@@ -159,8 +159,8 @@ func newRigOn(version string) *rig {
 	Expect(k8sClient.Create(ctx, r.cluster)).To(Succeed())
 
 	r.repository = r.cluster.Name
-	// In production the ElasticsearchCluster controller registers the
-	// repository before any backup runs. The rig plays that part.
+	// In production the SearchServer registers the repository before any
+	// backup runs. The rig plays that part.
 	admin, err := esadmin.New(r.search.URL(), "elastic", "elastic-password", r.search.CertificatePEM())
 	Expect(err).NotTo(HaveOccurred())
 	Expect(admin.EnsureSnapshotRepository(ctx, r.repository, esadmin.RepositoryConfig{

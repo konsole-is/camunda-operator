@@ -148,8 +148,7 @@ type serverComponents struct {
 	// keeps its own MonitoringReady condition, and an archive the spec does
 	// not ask for keeps ArchiveReady, so Ready never reports Disabled.
 	// Monitoring stays out whether or not it is enabled, because a PodMonitor
-	// observes the server rather than runs it. ElasticsearchCluster keeps its
-	// metrics exporter out of Ready for the same reason.
+	// observes the server rather than runs it.
 	ready []*component.Component
 	// clusterData holds what the cluster component read off the cluster that
 	// it applied: the PostgreSQL system identifier, which the reconcile

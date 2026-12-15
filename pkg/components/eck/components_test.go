@@ -102,9 +102,8 @@ func goldenRelease(version string) *v1.CamundaRelease {
 	}
 }
 
-// goldenMinimal is the twin of the minimal ElasticsearchCluster golden: three
-// instances of 64Gi that take the version of the release camunda-8-9, under
-// the settings default with nothing set.
+// goldenMinimal is a server of three instances of 64Gi that take the version
+// of the release camunda-8-9, under the settings default with nothing set.
 func goldenMinimal() goldenFixture {
 	return goldenFixture{
 		server: &v1.SearchServer{
@@ -129,9 +128,8 @@ func goldenMinimal() goldenFixture {
 	}
 }
 
-// goldenRealistic is the twin of the realistic ElasticsearchCluster golden.
-// It sets every optional rendering input on the server and the settings, so
-// the goldens pin all of them.
+// goldenRealistic sets every optional rendering input on the server and the
+// settings, so the goldens pin all of them.
 func goldenRealistic() goldenFixture {
 	return goldenFixture{
 		server: &v1.SearchServer{

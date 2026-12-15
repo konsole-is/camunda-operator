@@ -802,6 +802,11 @@ var _ = Describe("CamundaRelease schema", func() {
 			"accepts the storage versions",
 			func(o *v1.CamundaRelease) {
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{Version: "17"}
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+					},
+				}
 			},
 			"",
 		),
