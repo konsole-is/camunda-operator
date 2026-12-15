@@ -36,7 +36,7 @@ spec:
 
 The [ObjectStorageConfig reference](../crds/objectstorageconfig.md) has examples for GCS, Azure Blob, and static credentials (MinIO, Ceph).
 
-`basePath` is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and Elasticsearch backups of a cluster land under `<basePath>/<namespace>/<cluster>/`, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under `<basePath>/<namespace>/_databases/<databaseConfig>/`. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one `ObjectStorageConfig` per cluster there.
+`basePath` is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and search backups of a cluster land under `<basePath>/<namespace>/<cluster>/`, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under `<basePath>/<namespace>/_databases/<databaseConfig>/`. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one `ObjectStorageConfig` per cluster there.
 
 ### Point the cluster at it
 
@@ -363,7 +363,7 @@ On a bucket with workload identity, the `DatabaseBackup` runs a cleanup Job name
 
 ## When a backup fails
 
-The `Ready` condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in `Pending`, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. An Elasticsearch backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails an Elasticsearch backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, an Elasticsearch backup waits in its step.
+The `Ready` condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in `Pending`, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. A search backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails a search backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, a search backup waits in its step.
 
 A `Failed` backup does not run again. Read `status.failureMessage` and the events on the resource. On the PostgreSQL path, also read the logs of the dump Job. Correct the cause, then create a new backup with a new name. A `Failed` backup holds nothing that a restore can use. Delete it to remove what it wrote.
 
