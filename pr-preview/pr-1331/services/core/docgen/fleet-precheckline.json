@@ -1,0 +1,77 @@
+{
+  "components": {
+    "fleet-precheckline": {
+      "id": "fleet-precheckline",
+      "path": "./src/components/fleet/precheck-line.stories.tsx",
+      "name": "PrecheckLine",
+      "description": "PrecheckLine shows why the claim controller refused the values of a\nclaim: the precheck reason of its Ready condition and the message. It\nshows nothing when precheckOf finds no such condition. A flow without a\nClaim tab, such as the create progress, shows it after a write. With\nhref, the line ends with the link \"Open the Claim tab\" to href.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PrecheckLine",
+        "exportName": "PrecheckLine",
+        "filePath": "src/components/fleet/precheck-line.tsx",
+        "props": {
+          "claim": {
+            "name": "claim",
+            "required": true,
+            "type": {
+              "name": "{ metadata?: { generation?: number | undefined; } | undefined; status?: { conditions?: readonly ClaimCondition[] | undefined; } | undefined; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/precheck-line.tsx"
+              }
+            ]
+          },
+          "href": {
+            "name": "href",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/precheck-line.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "claim": {
+          "name": "claim",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ metadata?: { generation?: number | undefined; } | undefined; status?: { conditions?: readonly ClaimCondition[] | undefined; } | undefined; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ metadata?: { generation?: number | undefined; } | undefined; status?: { conditions?: readonly ClaimCondition[] | undefined; } | undefined; }"
+            }
+          }
+        },
+        "href": {
+          "name": "href",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

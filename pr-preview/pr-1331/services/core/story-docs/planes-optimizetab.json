@@ -1,0 +1,173 @@
+{
+  "components": {
+    "planes-optimizetab": {
+      "id": "planes-optimizetab",
+      "name": "OptimizeTab",
+      "path": "./src/components/planes/optimize-tab.stories.tsx",
+      "import": "import { OptimizeTab } from './optimize-tab';",
+      "stories": {
+        "planes-optimizetab--keycloak-mode-registered": {
+          "id": "planes-optimizetab--keycloak-mode-registered",
+          "name": "Keycloak mode, registered",
+          "snippet": "const KeycloakModeRegistered = () => (\n  <OptimizeTab\n    rows={[\n      row(\"team-orders\", \"orders-optimize\", \"orders.example.com\"),\n      row(\"team-billing\", \"billing-optimize\", \"billing.example.com\"),\n    ]}\n    callbacks={callbacks(\"True\", \"Healthy\")}\n    oidc={false}\n  />\n);",
+          "template": [
+            "const KeycloakModeRegistered = () => (\n  <OptimizeTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={[\n      row(\"team-orders\", \"orders-optimize\", \"orders.example.com\"),\n      row(\"team-billing\", \"billing-optimize\", \"billing.example.com\"),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "callbacks",
+              "text": "\n    callbacks={callbacks(\"True\", \"Healthy\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "oidc",
+              "text": "\n    oidc={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "callbacks",
+                "oidc"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `row`, `callbacks` could not be resolved statically."
+        },
+        "planes-optimizetab--keycloak-mode-failed": {
+          "id": "planes-optimizetab--keycloak-mode-failed",
+          "name": "Keycloak mode, failed",
+          "snippet": "const KeycloakModeFailed = () => (\n  <OptimizeTab\n    rows={[row(\"team-orders\", \"orders-optimize\", \"orders.example.com\")]}\n    callbacks={callbacks(\n      \"False\",\n      \"ConnectionFailed\",\n      \"The operator could not reach Keycloak at http://production-keycloak.platform:80/auth to register the login callbacks of Optimize\",\n    )}\n    oidc={false}\n  />\n);",
+          "template": [
+            "const KeycloakModeFailed = () => (\n  <OptimizeTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={[row(\"team-orders\", \"orders-optimize\", \"orders.example.com\")]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "callbacks",
+              "text": "\n    callbacks={callbacks(\n      \"False\",\n      \"ConnectionFailed\",\n      \"The operator could not reach Keycloak at http://production-keycloak.platform:80/auth to register the login callbacks of Optimize\",\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "oidc",
+              "text": "\n    oidc={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "callbacks",
+                "oidc"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `row`, `callbacks` could not be resolved statically."
+        },
+        "planes-optimizetab--oidc-mode": {
+          "id": "planes-optimizetab--oidc-mode",
+          "name": "OIDC mode",
+          "snippet": "const OidcMode = () => (\n  <OptimizeTab\n    rows={[row(\"team-orders\", \"orders-optimize\", \"orders.example.com\")]}\n    callbacks={callbacks(\n      \"True\",\n      \"Disabled\",\n      \"The identity provider of the platform config holds the callback URLs of Optimize\",\n    )}\n    oidc\n  />\n);",
+          "template": [
+            "const OidcMode = () => (\n  <OptimizeTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={[row(\"team-orders\", \"orders-optimize\", \"orders.example.com\")]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "callbacks",
+              "text": "\n    callbacks={callbacks(\n      \"True\",\n      \"Disabled\",\n      \"The identity provider of the platform config holds the callback URLs of Optimize\",\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "oidc",
+              "text": "\n    oidc",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "callbacks",
+                "oidc"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `row`, `callbacks` could not be resolved statically."
+        },
+        "planes-optimizetab--no-optimize": {
+          "id": "planes-optimizetab--no-optimize",
+          "name": "No Optimize",
+          "snippet": "const NoOptimize = () => (\n  <OptimizeTab\n    rows={[]}\n    callbacks={callbacks(\"True\", \"NoCallbacks\")}\n    oidc={false}\n  />\n);",
+          "template": [
+            "const NoOptimize = () => (\n  <OptimizeTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "callbacks",
+              "text": "\n    callbacks={callbacks(\"True\", \"NoCallbacks\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "oidc",
+              "text": "\n    oidc={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "callbacks",
+                "oidc"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `callbacks` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

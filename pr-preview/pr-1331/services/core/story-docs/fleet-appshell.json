@@ -1,0 +1,167 @@
+{
+  "components": {
+    "fleet-appshell": {
+      "id": "fleet-appshell",
+      "name": "AppShell",
+      "path": "./src/components/fleet/app-shell.stories.tsx",
+      "import": "import { AppShell } from './app-shell';\nimport { GitBannerView } from './git-banner';\nimport { GitWaitingLine } from './git-waiting-line';\nimport { SetupBreadcrumb } from './setup-breadcrumb';\nimport { SetupNav } from './setup-nav';\nimport { heading, claimPush, now, namespacePush } from './fixtures';",
+      "stories": {
+        "fleet-appshell--fleet-page": {
+          "id": "fleet-appshell--fleet-page",
+          "name": "Fleet page",
+          "snippet": "const FleetPage = () => (\n  <AppShell pathname=\"/fleet\">\n    {heading(\"Fleet\")}\n  </AppShell>\n);",
+          "template": [
+            "const FleetPage = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/fleet\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {heading(\"Fleet\")}",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        },
+        "fleet-appshell--setup-detail-page": {
+          "id": "fleet-appshell--setup-detail-page",
+          "name": "Setup detail page",
+          "snippet": "const SetupDetailPage = () => (\n  <AppShell\n    pathname=\"/setup/presets/gold\"\n    sideNav={<SetupNav pathname=\"/setup/presets/gold\" />}\n  >\n    <>\n      <SetupBreadcrumb pathname=\"/setup/presets/gold\" />\n      {heading(\"gold\")}\n    </>\n  </AppShell>\n);",
+          "template": [
+            "const SetupDetailPage = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": "\n    pathname=\"/setup/presets/gold\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sideNav",
+              "text": "\n    sideNav={<SetupNav pathname=\"/setup/presets/gold\" />}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "sideNav",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <SetupBreadcrumb pathname=\"/setup/presets/gold\" />\n      {heading(\"gold\")}\n    </>",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        },
+        "fleet-appshell--setup-detail-with-a-long-name": {
+          "id": "fleet-appshell--setup-detail-with-a-long-name",
+          "name": "Setup detail with a long name",
+          "snippet": "const SetupDetailWithALongName = () => (\n  <AppShell\n    pathname=\"/setup/releases/x\"\n    sideNav={<SetupNav pathname=\"/setup/releases/x\" />}\n  >\n    <>\n      <SetupBreadcrumb pathname={longRelease} />\n      {heading(\"Release\")}\n    </>\n  </AppShell>\n);",
+          "template": [
+            "const SetupDetailWithALongName = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": "\n    pathname=\"/setup/releases/x\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sideNav",
+              "text": "\n    sideNav={<SetupNav pathname=\"/setup/releases/x\" />}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "sideNav",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <>\n      <SetupBreadcrumb pathname={longRelease} />\n      {heading(\"Release\")}\n    </>",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ],
+          "warning": "Incomplete snippet: `longRelease` could not be resolved statically."
+        },
+        "fleet-appshell--with-git-waiting-banner": {
+          "id": "fleet-appshell--with-git-waiting-banner",
+          "name": "With Git waiting banner",
+          "snippet": "const WithGitWaitingBanner = () => (\n  <AppShell\n    pathname=\"/fleet\"\n    banner={<GitBannerView count={2}>\n      <GitWaitingLine pushed={claimPush} now={now} />\n      <GitWaitingLine pushed={namespacePush} now={now} />\n    </GitBannerView>}\n  >\n    {heading(\"Fleet\")}\n  </AppShell>\n);",
+          "template": [
+            "const WithGitWaitingBanner = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": "\n    pathname=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "banner",
+              "text": "\n    banner={<GitBannerView count={2}>\n      <GitWaitingLine pushed={claimPush} now={now} />\n      <GitWaitingLine pushed={namespacePush} now={now} />\n    </GitBannerView>}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "banner",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {heading(\"Fleet\")}",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
