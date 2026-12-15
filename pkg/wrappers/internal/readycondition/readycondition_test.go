@@ -30,7 +30,7 @@ import (
 // objectWith returns an Object at generation 2 that the operator observed,
 // with the given Ready condition, or none when status is empty.
 func objectWith(status metav1.ConditionStatus, reason, message string) Object {
-	o := Object{Kind: "ElasticsearchCluster", Generation: 2, ObservedGeneration: 2}
+	o := Object{Kind: "SearchServer", Generation: 2, ObservedGeneration: 2}
 	if status != "" {
 		o.Conditions = []metav1.Condition{{
 			Type: apiv1.ConditionReady, Status: status, Reason: reason, Message: message, ObservedGeneration: 2,
@@ -67,7 +67,7 @@ func TestConverging(t *testing.T) {
 			op:             concepts.ConvergingOperationUpdated,
 			object:         objectWith(metav1.ConditionTrue, string(component.Healthy), ""),
 			want:           concepts.AliveConvergingStatusHealthy,
-			reasonContains: "ElasticsearchCluster is ready",
+			reasonContains: "SearchServer is ready",
 		},
 		{
 			name:           "missing Ready is Creating on the first apply",
@@ -147,14 +147,14 @@ func TestConverging(t *testing.T) {
 			op:             concepts.ConvergingOperationUpdated,
 			object:         stale,
 			want:           concepts.AliveConvergingStatusUpdating,
-			reasonContains: "has not observed generation 2 of the ElasticsearchCluster",
+			reasonContains: "has not observed generation 2 of the SearchServer",
 		},
 		{
 			name:           "Ready=True of an older generation beside a current status is Updating",
 			op:             concepts.ConvergingOperationUpdated,
 			object:         olderReady(string(component.Healthy)),
 			want:           concepts.AliveConvergingStatusUpdating,
-			reasonContains: "has not observed generation 2 of the ElasticsearchCluster",
+			reasonContains: "has not observed generation 2 of the SearchServer",
 		},
 	}
 

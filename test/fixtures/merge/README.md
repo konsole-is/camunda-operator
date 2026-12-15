@@ -1,6 +1,6 @@
 # Merge fixtures
 
-The cases in this directory show how the operator merges a preset, a release, and a resource spec. The tests in this directory run each case against the merge function of the operator. The fleet manager runs its own merge, in `fleet-manager/src/lib/merge`, against the same cases. Its test is `fleet-manager/test/merge/fixtures.test.ts`, and it reads the cases in this directory. Its merge of the `elasticsearchcluster` kind takes no release.
+The cases in this directory show how the operator merges a preset, a release, and a resource spec. The tests in this directory run each case against the merge function of the operator. The fleet manager runs its own merge, in `fleet-manager/src/lib/merge`, against the same cases. Its test is `fleet-manager/test/merge/fixtures.test.ts`, and it reads the cases in this directory.
 
 ## Layout
 
@@ -9,7 +9,6 @@ There is one directory for each kind:
 | Directory | Merge function | Rules table |
 | --- | --- | --- |
 | `camundacluster/` | `MergeSpec` in `pkg/components/camundacluster` | "Merge rules" in `docs/crds/camundaclusterpreset.md` |
-| `elasticsearchcluster/` | `MergeSpec` in `pkg/components/elasticsearchcluster` | "Merge rules" in `docs/crds/elasticsearchclusterpreset.md` |
 
 The Go files in this directory are tests only. They are not part of the operator.
 
@@ -38,8 +37,6 @@ Each `<case>.json` file holds one case:
 - `merged` is the spec that the merge function returns. Do not write it by hand.
 
 The field names are the field names of the API. A wrong name or a wrong case makes the test fail.
-
-The `elasticsearchcluster` merge also takes the version from the release. Its cases have no `release`, so these cases do not show that rule yet. Its `version` cases show only a version that the resource sets.
 
 ## Add a case
 

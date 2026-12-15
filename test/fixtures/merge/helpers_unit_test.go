@@ -147,22 +147,20 @@ func TestCheckFixture(t *testing.T) {
 	withRelease.Release = json.RawMessage(`{"version": "8.9.4"}`)
 	tests := []struct {
 		name    string
-		kind    string
 		f       fixture
 		wantErr bool
 	}{
-		{"a valid case", "elasticsearchcluster", valid, false},
-		{"a camundacluster case with a release", "camundacluster", withRelease, false},
-		{"an elasticsearchcluster case with a release", "elasticsearchcluster", withRelease, true},
-		{"another schema version", "camundacluster", fixture{SchemaVersion: 2, Name: "n", Rule: "r"}, true},
-		{"no name", "camundacluster", fixture{SchemaVersion: schemaVersion, Rule: "r"}, true},
-		{"no rule", "camundacluster", fixture{SchemaVersion: schemaVersion, Name: "n"}, true},
+		{"a valid case", valid, false},
+		{"a case with a release", withRelease, false},
+		{"another schema version", fixture{SchemaVersion: 2, Name: "n", Rule: "r"}, true},
+		{"no name", fixture{SchemaVersion: schemaVersion, Rule: "r"}, true},
+		{"no rule", fixture{SchemaVersion: schemaVersion, Name: "n"}, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := checkFixture(tt.f, tt.kind)
+			err := checkFixture(tt.f)
 			if tt.wantErr {
 				assert.Error(t, err)
 				return

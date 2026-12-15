@@ -102,14 +102,14 @@ func TestVerbatimConverging(t *testing.T) {
 			op:     concepts.ConvergingOperationCreated,
 			object: objectWith("", "", ""),
 			want:   concepts.AliveConvergingStatusCreating,
-			reason: "ElasticsearchCluster has not reported Ready yet",
+			reason: "SearchServer has not reported Ready yet",
 		},
 		{
 			name:   "Ready=True of an older generation is not Healthy",
 			op:     concepts.ConvergingOperationUpdated,
 			object: staleTrue,
 			want:   concepts.AliveConvergingStatusUpdating,
-			reason: "The operator has not observed generation 2 of the ElasticsearchCluster yet. " +
+			reason: "The operator has not observed generation 2 of the SearchServer yet. " +
 				"Its last Ready condition was Healthy",
 		},
 		{
@@ -117,7 +117,7 @@ func TestVerbatimConverging(t *testing.T) {
 			op:     concepts.ConvergingOperationUpdated,
 			object: staleCondition,
 			want:   concepts.AliveConvergingStatusUpdating,
-			reason: "The operator has not observed generation 2 of the ElasticsearchCluster yet. " +
+			reason: "The operator has not observed generation 2 of the SearchServer yet. " +
 				"Its last Ready condition was Healthy",
 		},
 		{
@@ -125,7 +125,7 @@ func TestVerbatimConverging(t *testing.T) {
 			op:     concepts.ConvergingOperationUpdated,
 			object: staleFalse,
 			want:   concepts.AliveConvergingStatusUpdating,
-			reason: "The operator has not observed generation 2 of the ElasticsearchCluster yet. " +
+			reason: "The operator has not observed generation 2 of the SearchServer yet. " +
 				"Its last Ready condition was InvalidReference: CamundaRelease 8-9 does not exist",
 		},
 		{
@@ -133,7 +133,7 @@ func TestVerbatimConverging(t *testing.T) {
 			op:     concepts.ConvergingOperationCreated,
 			object: staleTrue,
 			want:   concepts.AliveConvergingStatusCreating,
-			reason: "The operator has not observed generation 2 of the ElasticsearchCluster yet. " +
+			reason: "The operator has not observed generation 2 of the SearchServer yet. " +
 				"Its last Ready condition was Healthy",
 		},
 	}
@@ -186,7 +186,7 @@ func TestVerbatimGrace(t *testing.T) {
 			name:   "missing Ready is Down",
 			object: objectWith("", "", ""),
 			want:   concepts.GraceStatusDown,
-			reason: "ElasticsearchCluster has not reported Ready yet",
+			reason: "SearchServer has not reported Ready yet",
 		},
 		{
 			name:   "Ready=True of an older generation is Down",
