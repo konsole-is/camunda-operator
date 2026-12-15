@@ -13,9 +13,6 @@ The contract lives in the namespace of the consuming cluster. A `CamundaCluster`
 
 A cluster on a relational database names a [DatabaseConfig](databaseconfig.md) in `spec.storage.database` instead. [Secondary storage](../guides/secondary-storage.md) shows both forms.
 
-!!! note "SecondaryStorageConfig is removed"
-    Earlier releases had a `SecondaryStorageConfig` kind. It is gone, with no migration. For Elasticsearch, copy the fields of its `spec.elasticsearch` block into a `SearchConfig` with `engine: elasticsearch`. For a relational database, name its `DatabaseConfig` directly. Then set `spec.storage` on the cluster.
-
 The smallest contract names the endpoint and the credentials:
 
 ```yaml

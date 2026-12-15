@@ -173,7 +173,7 @@ spec:
   # ... the rest of your server
 ```
 
-The class `eck` registers the snapshot repository `my-cluster-ns.my-cluster-es` in Elasticsearch. The snapshots go under a path of the bucket that only this server uses, so one bucket can hold the snapshots of many servers. If the bucket holds static credentials, the operator copies them into the keystore of each node. If the bucket uses workload identity, the nodes authenticate as their ServiceAccount. See [ServiceAccount](#serviceaccount). The [Elastic S3 repository docs](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/s3-repository#iam-kubernetes-service-accounts) mark EKS Pod Identity as planned for self-managed Elasticsearch. So for an `S3` bucket, use static credentials or IRSA, through the `roleArn` of the bucket or `identity.serviceAccountAnnotations`.
+The class `eck` registers the snapshot repository `my-cluster-ns.my-cluster-es` in Elasticsearch. The snapshots go under a path of the bucket that only this server uses, so one bucket can hold the snapshots of many servers. If the bucket holds static credentials, the operator copies them into the keystore of each node. If the bucket uses workload identity, the nodes authenticate as their ServiceAccount. See [ServiceAccount](#serviceaccount). The [Elastic S3 repository docs](https://www.elastic.co/docs/deploy-manage/tools/snapshot-and-restore/s3-repository#iam-kubernetes-service-accounts) mark EKS Pod Identity as planned for self-managed Elasticsearch. So for an `S3` bucket, use static credentials or IRSA, through the `roleArn` of the bucket or `identity.serviceAccountAnnotations`. With IRSA, the operator puts the token where Elasticsearch reads it, so you add no symlink for the token.
 
 `SnapshotRepositoryReady` reports the registration. After it succeeds, `status.snapshotRepository` and the `snapshotRepository` field of the `SearchConfig` carry the name. Until then, both are empty, and the `CamundaCluster` cannot take backups. While the registration fails, `Ready` is `False` with the reason of `SnapshotRepositoryReady`.
 
@@ -187,7 +187,7 @@ status:
       message: snapshot repository "my-cluster-ns.my-cluster-es" is registered
 ```
 
-A bucket that does not exist, or whose settings Elasticsearch cannot use, gives `Ready` `False` with reason `InvalidReference`. A credentials Secret of the bucket that is missing, or that lacks a key, gives `MissingSecret`.
+A bucket that does not exist, or whose settings Elasticsearch cannot use, gives `Ready` `False` with reason `InvalidReference`. An `AzureBlob` bucket whose `endpoint` does not have the form `https://<account>.blob.<suffix>`, with no port and no path, gives `InvalidReference` too. A credentials Secret of the bucket that is missing, or that lacks a key, gives `MissingSecret`.
 
 ## ServiceAccount
 
