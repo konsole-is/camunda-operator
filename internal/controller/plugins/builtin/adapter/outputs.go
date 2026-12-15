@@ -128,9 +128,9 @@ func SummaryItem(label, name string, cell *concepts.Data[metav1.Condition]) plug
 	return item
 }
 
-// ServerItem says whether the DatabaseServer server is there and Ready, with
-// its PostgreSQL version once the server reports it.
-func ServerItem(server string, cell *concepts.Data[v1.DatabaseServer]) pluginsv1alpha1.SummaryItem {
+// DatabaseServerItem says whether the DatabaseServer server is there and
+// Ready, with its PostgreSQL version once the server reports it.
+func DatabaseServerItem(server string, cell *concepts.Data[v1.DatabaseServer]) pluginsv1alpha1.SummaryItem {
 	ready := concepts.NewData[metav1.Condition](server)
 	live, ok := cell.Get()
 	if ok {

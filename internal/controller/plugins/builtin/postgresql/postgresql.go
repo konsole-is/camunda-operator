@@ -120,7 +120,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		Backing: backing,
 		Report: func() adapter.Report {
 			summary := []pluginsv1alpha1.SummaryItem{
-				adapter.ServerItem(server.Name, serverCell),
+				adapter.DatabaseServerItem(server.Name, serverCell),
 				adapter.SummaryItem(adapter.KindDatabase, database.Name, databaseCell),
 			}
 			return adapter.Report{
