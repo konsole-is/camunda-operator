@@ -30,11 +30,11 @@ import (
 	"fmt"
 	"time"
 
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -43,6 +43,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
@@ -262,7 +263,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, err
 	}
 
-	res.Input.ServiceMonitorSupported = r.serviceMonitorSupported()
+	res.Input.ServiceMonitorSupported, err = r.serviceMonitorSupported()
+	if err != nil {
+		return ctrl.Result{}, err
+	}
 	res.Input.GracePeriod = r.GracePeriods.Workload
 
 	if err := r.patchExporter(ctx, res); err != nil {
@@ -378,14 +382,6 @@ func reconcileComponents(
 // serviceMonitorSupported reports whether the Kubernetes cluster serves the
 // ServiceMonitor kind. On a cluster without the prometheus-operator CRDs the
 // components then omit the resource instead of failing every reconcile.
-func (r *Reconciler) serviceMonitorSupported() bool {
-	if r.restMapper == nil {
-		return false
-	}
-
-	_, err := r.restMapper.RESTMapping(
-		schema.GroupKind{Group: "monitoring.coreos.com", Kind: "ServiceMonitor"}, "v1",
-	)
-
-	return err == nil
+func (r *Reconciler) serviceMonitorSupported() (bool, error) {
+	return apikind.Served(r.restMapper, monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.ServiceMonitorsKind))
 }

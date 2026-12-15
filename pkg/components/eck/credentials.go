@@ -24,6 +24,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 )
 
 // The file-realm user and the role that Camunda holds, and the keys of the
@@ -111,7 +112,7 @@ func CredentialsComponent(
 	clusterTaken string,
 ) (*component.Component, error) {
 	user, err := secret.NewBuilder(userSecret(server, password)).
-		WithGuard(takenGuard[corev1.Secret](clusterTaken)).
+		WithGuard(ownedchild.TakenGuard[corev1.Secret](clusterTaken)).
 		Build()
 	if err != nil {
 		return nil, err
@@ -125,7 +126,7 @@ func CredentialsComponent(
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{RolesFileKey: []byte(CamundaRole)},
-	}).WithGuard(takenGuard[corev1.Secret](clusterTaken)).Build()
+	}).WithGuard(ownedchild.TakenGuard[corev1.Secret](clusterTaken)).Build()
 	if err != nil {
 		return nil, err
 	}

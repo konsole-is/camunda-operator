@@ -33,7 +33,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -235,8 +234,6 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if claimSuspends(in.Storage) {
 		in.Effective.Suspend = true
 	}
-
-	in.ServiceMonitorSupported = r.serviceMonitorSupported()
 
 	storage, err := r.readBrokerStorage(ctx, &cluster)
 	if err != nil {
@@ -514,20 +511,6 @@ func (r *CamundaClusterReconciler) retryInterval() time.Duration {
 	}
 
 	return defaultRetryInterval
-}
-
-// serviceMonitorSupported reports whether the cluster serves the
-// ServiceMonitor kind. On a cluster without the prometheus-operator CRDs the
-// components then omit the resource instead of failing every reconcile.
-func (r *CamundaClusterReconciler) serviceMonitorSupported() bool {
-	if r.restMapper == nil {
-		return false
-	}
-
-	_, err := r.restMapper.RESTMapping(
-		schema.GroupKind{Group: "monitoring.coreos.com", Kind: "ServiceMonitor"}, "v1",
-	)
-	return err == nil
 }
 
 // clusterComponents are the components of one cluster: all of them are

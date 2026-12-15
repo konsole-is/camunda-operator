@@ -39,6 +39,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
@@ -574,14 +575,14 @@ func TestClusterRunsUnderTheResolvedAccountAndName(t *testing.T) {
 func TestClusterGuardBlocksAHeldName(t *testing.T) {
 	t.Parallel()
 
-	free, err := takenGuard[cnpgv1.Cluster]("")(cnpgv1.Cluster{})
+	free, err := ownedchild.TakenGuard[cnpgv1.Cluster]("")(cnpgv1.Cluster{})
 	require.NoError(t, err)
 	assert.Equal(t, concepts.GuardStatusUnblocked, free.Status)
 
 	held := ClusterTakenMessage("camunda", &metav1.OwnerReference{
 		Kind: "DatabaseServer", Name: "other",
 	})
-	taken, err := takenGuard[cnpgv1.Cluster](held)(cnpgv1.Cluster{})
+	taken, err := ownedchild.TakenGuard[cnpgv1.Cluster](held)(cnpgv1.Cluster{})
 	require.NoError(t, err)
 	assert.Equal(t, concepts.GuardStatusBlocked, taken.Status)
 	assert.Contains(t, taken.Reason, `CloudNativePG cluster "camunda"`)

@@ -25,6 +25,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseserverconfig"
 )
 
@@ -97,7 +98,7 @@ func ContractComponent(
 			},
 			PITR: pitrCapability(values, archiveTaken),
 		},
-	}).WithGuard(takenGuard[v1.DatabaseServerConfig](contractTaken)).Build()
+	}).WithGuard(ownedchild.TakenGuard[v1.DatabaseServerConfig](contractTaken)).Build()
 	if err != nil {
 		return nil, err
 	}
