@@ -1,0 +1,114 @@
+{
+  "components": {
+    "cluster-topologyview": {
+      "id": "cluster-topologyview",
+      "path": "./src/components/cluster/topology-view.stories.tsx",
+      "name": "TopologyView",
+      "description": "TopologyView draws the boxes of a cluster with their embedded processes\nand the name and state of each pod. actions is the content of the\ncluster.topology.actions slot. conditions gives the condition of each\nprocess. A box with one shows its dot.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "TopologyView",
+        "exportName": "TopologyView",
+        "filePath": "src/components/cluster/topology-view.tsx",
+        "props": {
+          "boxes": {
+            "name": "boxes",
+            "required": true,
+            "type": {
+              "name": "TopologyBox[]",
+              "element": {
+                "name": "TopologyBox"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/topology-view.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/topology-view.tsx"
+              }
+            ]
+          },
+          "conditions": {
+            "name": "conditions",
+            "required": false,
+            "type": {
+              "name": "Partial<Record<CoreComponent, ConditionLike>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/topology-view.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "boxes": {
+          "name": "boxes",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "TopologyBox[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "TopologyBox"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "TopologyBox[]"
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "conditions": {
+          "name": "conditions",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Partial<Record<CoreComponent, ConditionLike>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Partial<Record<CoreComponent, ConditionLike>>"
+            }
+          }
+        }
+      }
+    }
+  }
+}

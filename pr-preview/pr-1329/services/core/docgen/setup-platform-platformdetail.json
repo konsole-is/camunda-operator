@@ -1,0 +1,177 @@
+{
+  "components": {
+    "setup-platform-platformdetail": {
+      "id": "setup-platform-platformdetail",
+      "path": "./src/components/setup/platform/platform-detail.stories.tsx",
+      "name": "PlatformDetail",
+      "description": "PlatformDetail edits the platform config name of sources with the form\nstate of useSetupEditor. A save and a delete each show a review with a dry\nrun before the write. The delete is offered only while nothing uses the\nconfig and no list of a kind that can use it failed, is stale, or waits\nfor its first snapshot (deleteWaits). Without mode the form is disabled.\nWhile CamundaPlatformConfig is not read, the page says that the config can\nbe old when the list has it, and shows no form and says that it has no\ncurrent list of CamundaPlatformConfig when the page has no copy of it.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlatformDetail",
+        "exportName": "PlatformDetail",
+        "filePath": "src/components/setup/platform/platform-detail.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-detail.tsx"
+              }
+            ]
+          },
+          "imagesTable": {
+            "name": "imagesTable",
+            "required": true,
+            "type": {
+              "name": "ImagesTable"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-detail.tsx"
+              }
+            ]
+          },
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-detail.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-detail.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "PlatformActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-detail.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+          },
+          "table": {
+            "type": {
+              "summary": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+            }
+          }
+        },
+        "imagesTable": {
+          "name": "imagesTable",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ImagesTable"
+          },
+          "table": {
+            "type": {
+              "summary": "ImagesTable"
+            }
+          }
+        },
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PlatformActions"
+          },
+          "table": {
+            "type": {
+              "summary": "PlatformActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

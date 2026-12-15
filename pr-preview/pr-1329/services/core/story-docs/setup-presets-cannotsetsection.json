@@ -1,0 +1,63 @@
+{
+  "components": {
+    "setup-presets-cannotsetsection": {
+      "id": "setup-presets-cannotsetsection",
+      "name": "CannotSetSection",
+      "path": "./src/components/setup/presets/cannot-set-section.stories.tsx",
+      "import": "import { CannotSetSection } from './cannot-set-section';",
+      "stories": {
+        "setup-presets-cannotsetsection--cluster-preset": {
+          "id": "setup-presets-cannotsetsection--cluster-preset",
+          "name": "Cluster preset",
+          "snippet": "const ClusterPreset = () => <CannotSetSection kind=\"CamundaClusterPreset\" />;",
+          "template": [
+            "const ClusterPreset = () => <CannotSetSection",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind=\"CamundaClusterPreset\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "setup-presets-cannotsetsection--elasticsearch-preset": {
+          "id": "setup-presets-cannotsetsection--elasticsearch-preset",
+          "name": "Elasticsearch preset",
+          "snippet": "const ElasticsearchPreset = () => (\n  <CannotSetSection kind=\"ElasticsearchClusterPreset\" />\n);",
+          "template": [
+            "const ElasticsearchPreset = () => (\n  <CannotSetSection",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind=\"ElasticsearchClusterPreset\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
