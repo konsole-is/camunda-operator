@@ -160,8 +160,6 @@ A successful verification prints the certificate subject and the matched claims.
 
 ## Upgrade
 
-If you use a `DatabaseServer` with `spec.pitr`, [upgrade the Barman Cloud plugin first](#upgrade-the-barman-cloud-plugin-first).
-
 ```bash
 helm upgrade camunda-operator \
   oci://ghcr.io/konsole-is/charts/camunda-operator \
@@ -174,43 +172,6 @@ Without `--set` or `-f`, Helm keeps the values of the last release. If you pass 
 With the default `crd.keep: true`, the CRDs carry the annotation `helm.sh/resource-policy: keep`. Helm updates them in place and never deletes them. With `crd.keep: false`, Helm deletes a CRD that the new chart no longer has, and Kubernetes deletes every resource of that CRD.
 
 To upgrade a manifest install, apply the `install.yaml` of the new release with `--server-side`, as in [Install without Helm](#install-without-helm). Make the same mirror edits again before you apply.
-
-### Upgrade the Barman Cloud plugin first
-
-From this release, a `DatabaseServer` with an archive needs the Barman Cloud plugin 0.16 or later. Upgrade the plugin before you upgrade the operator:
-
-```bash
-kubectl apply --server-side -f https://github.com/cloudnative-pg/plugin-barman-cloud/releases/download/v0.16.0/manifest.yaml
-kubectl rollout status deployment/barman-cloud -n cnpg-system
-```
-
-With an earlier plugin, a new server and the cluster that a [rollback](crds/databaseserver.md#recovery) creates cannot read the archive settings, and they write no archive. A server that archived before the upgrade continues to archive. If you upgraded the operator first, upgrade the plugin now. The servers then start to archive.
-
-### Connectors no longer use the cluster ServiceAccount
-
-From this release, the connectors of a `CamundaCluster` run under the default ServiceAccount of the namespace. Before, they ran under the ServiceAccount of the cluster and got its cloud role. If a connector of yours uses that role, set `spec.connectors.serviceAccount` right after you upgrade the operator. An AWS connector with the default credentials chain is an example. Give the connectors a role of their own, not the role of the cluster:
-
-```yaml
-apiVersion: core.camunda.io/v1
-kind: CamundaCluster
-metadata:
-  name: my-cluster
-  namespace: my-cluster-ns
-spec:
-  connectors:
-    serviceAccount:
-      annotations:
-        eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/my-cluster-connectors"
-  # ... the rest of your cluster
-```
-
-The connectors pods restart once after the upgrade, and again when you set the block. If `spec.serviceAccount.name` is `default` and connectors are enabled, the cluster reports `InvalidReference`, and the connectors keep the cluster account until you set `spec.connectors.serviceAccount`. For an identity without an annotation, such as EKS Pod Identity, bind the new principal `system:serviceaccount:my-cluster-ns:my-cluster-connectors` on the cloud side.
-
-If you pull images from a mirror, the connectors need the pull Secret on their new ServiceAccount: `default`, or the account of `spec.connectors.serviceAccount`. The operator sets no pull Secret on any ServiceAccount. Add it to the `imagePullSecrets` of that account. The operator keeps a pull Secret that you add to an account that it creates. See [Workload identity](crds/camundacluster.md#workload-identity).
-
-### Pods under an annotated ServiceAccount restart once
-
-From this release, a change to the annotations that the operator puts on a ServiceAccount restarts the `CamundaCluster` pods that run under it. When the operator puts annotations on the ServiceAccount of `CamundaCluster` pods, these pods restart once after you upgrade to this release.
 
 ## Uninstall
 
