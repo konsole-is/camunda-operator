@@ -45,7 +45,7 @@ Select **Delete** on the row of the backup, then **Delete backup**.
 
 | Backup | What goes | What stays |
 | --- | --- | --- |
-| Elasticsearch | The backup, with its Elasticsearch snapshots and its Zeebe backup in the bucket | Nothing |
+| Search | The backup, with its snapshots and its Zeebe backup in the bucket | Nothing |
 | PostgreSQL | The backup, with its database dump in the bucket | The Zeebe backups. Zeebe removes them after the retention window of the cluster. |
 
 A backup of a schedule shows **Scheduled** in the column **Origin**. The schedule deletes its oldest backups beyond the counts that it keeps. **Delete** is off while a restore reads the backup.
@@ -60,7 +60,7 @@ A backup of a schedule shows **Scheduled** in the column **Origin**. The schedul
 The confirm lists what the restore does:
 
 - It sets the Camunda version of the cluster to the version of the backup.
-- It replaces the data in Elasticsearch or in the database, and the broker volumes, with the data of the backup.
+- It replaces the data in the search engine or in the database, and the broker volumes, with the data of the backup.
 - It suspends a running cluster while it runs, and starts it again when it completes. A cluster that you suspended yourself stays suspended.
 
 !!! warning "A failed restore"

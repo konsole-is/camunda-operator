@@ -79,7 +79,7 @@ A new namespace holds no Secret yet, so reset the field.
 
 ## Attachments
 
-- **Attach Optimize** adds Optimize to the cluster. Optimize needs Elasticsearch as secondary storage and a `ManagementAuthConfig`.
+- **Attach Optimize** adds Optimize to the cluster. Optimize needs a search engine as secondary storage and a `ManagementAuthConfig`.
 - **Back up on a schedule** adds a backup schedule. It needs a backup storage option.
 
 A checkbox that is off says what is missing. [The Claim tab](change-a-cluster.md#change-the-claim-in-the-claim-tab) describes the fields of both.
