@@ -32,7 +32,6 @@ The tables list the objects and the values that the promise covers. Other object
 | Label | Value | Objects that carry it |
 | --- | --- | --- |
 | `camunda.io/cluster` | The name of the `CamundaCluster`. | The pods, workloads, Services, Secrets, ServiceMonitors, and broker volume claims of the cluster. The pods, Deployments, Services, and Secrets of a `CamundaOptimize`, with the name in its `clusterRef`. |
-| `camunda.io/elasticsearch-cluster` | The name of the `ElasticsearchCluster`. | The ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database-server` | The name of the `DatabaseServer`. | For a server of the class `cloudnative-pg`: the CloudNativePG `Cluster` resource, the PostgreSQL instance pods, their volume claims, and their Services. |
 | `camunda.io/search-server` | The name of the `SearchServer`. | For a server of the class `eck`: the ECK `Elasticsearch` resource, the Elasticsearch pods, and their data volume claims. The Deployment, pods, and Service of the metrics exporter. |
 | `camunda.io/database` | The name of the `Database`. | The Secrets and the `DatabaseConfig` that the `Database` publishes. A `Database` runs no pods. |
@@ -42,7 +41,6 @@ The tables list the objects and the values that the promise covers. Other object
 | --- | --- |
 | `CamundaCluster` | `zeebe`, `gateway`, `operate`, `tasklist`, `admin`, `connectors`. On its Secrets: `admin-secret`, `mirrored-secrets` |
 | `CamundaOptimize` | `optimize-webapp`, `optimize-importer`. On its Secrets: `optimize-secrets` |
-| `ElasticsearchCluster` | `elasticsearch`, `elasticsearch-exporter` |
 | `DatabaseServer` | `postgres` |
 | `SearchServer` | For a server of the class `eck`: `elasticsearch`, `elasticsearch-exporter` |
 | `Database` | `database` |
@@ -104,7 +102,7 @@ A `SearchServer` writes a `SearchConfig`. A `Database` writes a `DatabaseConfig`
 
 You can also write a contract by hand, or let another tool write it. An Elasticsearch cluster that the operator does not manage, or a bucket that another tool provisions, looks the same to the consumer.
 
-The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ECKSettings` and `CloudNativePGSettings`, the settings of the servers that run on ECK and on CloudNativePG, and `ElasticsearchCluster` with its preset. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
+The group `providers.camunda.io` holds the kinds of a backend that runs through an operator that this operator does not install. Today these are `ECKSettings` and `CloudNativePGSettings`, the settings of the servers that run on ECK and on CloudNativePG. The backend publishes a contract of the core group `core.camunda.io`. A core kind never reads a kind of the providers group. It reads the contract. A core field that must point at an object of the providers group names the group, the kind, and the name of that object.
 
 The operator validates every contract and reports the result on `Ready`. It checks that the referenced Secrets and resources exist. For a `DatabaseServerConfig` and a `SearchConfig`, it also connects to the server and reads its version. It provisions nothing from a contract.
 
@@ -189,7 +187,7 @@ The fields that a claim writes have a field manager that starts with `CamundaClu
 
 ## Plugins
 
-A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and eight [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
+A plugin is a Helm chart that installs a plugin controller and one or more [PluginRegistrations](crds/pluginregistration.md). Each registration is an option of one or more [PluginSections](crds/pluginsection.md), for example "New S3 bucket" in the section `backup-storage`. The operator brings the core sections and seven [built-in registrations](crds/pluginregistration.md#built-in-registrations), and it serves the built-in registrations itself.
 
 A claim selects at most one option in a section, or more than one in a section with `selection: Many`. For each option that it selects, the claim writes one [PluginRequest](crds/pluginrequest.md). The plugin controller of the registration answers the request with outputs in `status.outputs`. The claim fills fields of the `CamundaCluster` from these outputs, or of the `CamundaManagementCluster` for a management plane claim. It also gives the outputs of one section to the requests of other sections as inputs.
 

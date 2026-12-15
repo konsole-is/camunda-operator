@@ -319,7 +319,7 @@ The test: can a different caller use this function and get the correct result? C
 
 Every rendered resource gets its labels from `pkg/labels`, never from a literal in a component. `labels.Managed(owner, component)` for objects the operator applies; `labels.Discovery(owner, component)` for pod templates and volume claims that another operator runs from our template, and for selectors; `labels.Merge(user, operator)` when a spec field lets users add labels, so an operator label always wins.
 
-Two kinds of key: a standard `app.kubernetes.io/*` key for a generic fact that nothing selects on (`managed-by`), and a `camunda.io/*` key for anything an extension selects on — the owner (one key per owning kind: `camunda.io/cluster`, `camunda.io/elasticsearch-cluster`, `camunda.io/database`) and `camunda.io/component`. Do not use `app.kubernetes.io/component` or `instance` for selection: other tools write those keys with their own values on adjacent objects, and one owner key for every kind would let two owners of different kinds with the same name collide.
+Two kinds of key: a standard `app.kubernetes.io/*` key for a generic fact that nothing selects on (`managed-by`), and a `camunda.io/*` key for anything an extension selects on — the owner (one key per owning kind: `camunda.io/cluster`, `camunda.io/search-server`, `camunda.io/database`) and `camunda.io/component`. Do not use `app.kubernetes.io/component` or `instance` for selection: other tools write those keys with their own values on adjacent objects, and one owner key for every kind would let two owners of different kinds with the same name collide.
 
 ## Typed string constants
 
@@ -594,9 +594,10 @@ The named returns let the deferred flush set the result and the error, even when
 **Do not reimplement the ocf status model.** ocf already classifies every component: alive, operational, completable, suspendable, graceful (`Degraded`, `Down`), and it ranks them with `component.Status.Priority()`. A controller that runs components sets `Ready` in two steps only. A failed pre-check (a dangling reference, a missing Secret, an unreachable server) becomes `conditions.Failed(owner, failure)`. Otherwise `conditions.Aggregate(owner, comps...)` derives `Ready` from the component conditions: `True` only when every one of them is `True`, with the reason of the governing component and a message that names it. Either way the condition goes through `conditions.Stage(owner, cond)`, which also records the observed generation. Never set `status.observedGeneration` or call `meta.SetStatusCondition` for `Ready` by hand; every CRD implements `conditions.Owner` for this. `Suspended` is a `Ready=True` per ocf: the resource is in its desired state. Never map component statuses onto a second vocabulary such as `Progressing`.
 
 ```go
-// api/v1/elasticsearchcluster_types.go
-// ConditionSuspended reports whether the node set is scaled to zero by spec.suspend.
-const ConditionSuspended = "Suspended"
+// api/v1/searchserver_types.go
+// ConditionSnapshotRepositoryReady reports whether the snapshot
+// repository of the server is registered in Elasticsearch.
+const ConditionSnapshotRepositoryReady = "SnapshotRepositoryReady"
 ```
 
 Always set `ObservedGeneration` to `obj.Generation` — it lets consumers know whether the condition reflects the current spec revision.
@@ -670,7 +671,7 @@ Put the following in `pkg/components/<crd>/`:
 
 ```
 pkg/components/database/             ← ResolveBindings, BackupUserName, BindingsComponent, collision rule
-pkg/components/elasticsearchcluster/ ← MergeSpec, ValidateMerged, the three components
+pkg/components/eck/                  ← Resolve, the names, the five components
 pkg/pgbootstrap/                     ← SQL layer
 pkg/credentials/, pkg/conditions/    ← shared primitives
 ```
