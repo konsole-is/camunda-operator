@@ -1,0 +1,182 @@
+{
+  "components": {
+    "setup-database-classes-classdetail": {
+      "id": "setup-database-classes-classdetail",
+      "path": "./src/components/setup/database-classes/class-detail.stories.tsx",
+      "name": "ClassDetailPage",
+      "description": "ClassDetailPage is the read-only page of the database class called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While DatabaseServerClass is not read and the page has a\ncopy of the class, the page shows that copy and says that the copy can\nbe old. Once a read of DatabaseServerClass has no class of the name, the\npage says that it no longer exists.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClassDetailPage",
+        "exportName": "ClassDetailPage",
+        "filePath": "src/components/setup/database-classes/class-detail.tsx",
+        "props": {
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+              }
+            ]
+          },
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "ClassSources"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+              }
+            ]
+          },
+          "read": {
+            "name": "read",
+            "required": false,
+            "type": {
+              "name": "SettingsRead | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClassSources"
+          },
+          "table": {
+            "type": {
+              "summary": "ClassSources"
+            }
+          }
+        },
+        "read": {
+          "name": "read",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "SettingsRead | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "SettingsRead | undefined"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

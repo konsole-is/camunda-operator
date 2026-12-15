@@ -1,0 +1,158 @@
+{
+  "components": {
+    "cluster-topologychangepanel": {
+      "id": "cluster-topologychangepanel",
+      "name": "TopologyChangePanelHarness",
+      "path": "./src/components/cluster/topology-change-panel.stories.tsx",
+      "import": "import { TopologyChangePanel } from './topology-editor';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-topologychangepanel--gateway-becomes-embedded": {
+          "id": "cluster-topologychangepanel--gateway-becomes-embedded",
+          "name": "Gateway becomes embedded",
+          "snippet": "const GatewayBecomesEmbedded = (args) => <TopologyChangePanelHarness\n  key={JSON.stringify([args.spec, args.picks])}\n  onPick={fn()} spec={{}} picks={[[\"gateway\", \"Embedded\"]]}\n/>;",
+          "template": [
+            "const GatewayBecomesEmbedded = (args) => <TopologyChangePanelHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.spec, args.picks])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n  onPick={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "spec",
+              "text": " spec={{}}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "picks",
+              "text": " picks={[[\"gateway\", \"Embedded\"]]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "onPick",
+                "spec",
+                "picks"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "cluster-topologychangepanel--operate-becomes-standalone-with-prepared-settings": {
+          "id": "cluster-topologychangepanel--operate-becomes-standalone-with-prepared-settings",
+          "name": "Operate becomes standalone with prepared settings",
+          "snippet": "const OperateBecomesStandaloneWithPreparedSettings = (args) => <TopologyChangePanelHarness\n  key={JSON.stringify([args.spec, args.picks])}\n  onPick={fn()} spec={{\n    operate: { replicas: 2, resources: { requests: { cpu: \"1\" } } },\n  }} picks={[[\"operate\", \"Standalone\"]]}\n/>;",
+          "template": [
+            "const OperateBecomesStandaloneWithPreparedSettings = (args) => <TopologyChangePanelHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.spec, args.picks])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n  onPick={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "spec",
+              "text": " spec={{\n    operate: { replicas: 2, resources: { requests: { cpu: \"1\" } } },\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "picks",
+              "text": " picks={[[\"operate\", \"Standalone\"]]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "onPick",
+                "spec",
+                "picks"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "cluster-topologychangepanel--locked-mode": {
+          "id": "cluster-topologychangepanel--locked-mode",
+          "name": "Locked mode",
+          "snippet": "const LockedMode = (args) => <TopologyChangePanelHarness\n  key={JSON.stringify([args.spec, args.picks])}\n  onPick={fn()} spec={{ connectors: { enabled: true } }} picks={[[\"tasklist\", \"Standalone\"]]} locks={(path) =>\n    path === \"spec.cluster.gateway.mode\" ? { reason: \"admin\" } : undefined}\n/>;",
+          "template": [
+            "const LockedMode = (args) => <TopologyChangePanelHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.spec, args.picks])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onPick",
+              "text": "\n  onPick={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "spec",
+              "text": " spec={{ connectors: { enabled: true } }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "picks",
+              "text": " picks={[[\"tasklist\", \"Standalone\"]]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "locks",
+              "text": " locks={(path) =>\n    path === \"spec.cluster.gateway.mode\" ? { reason: \"admin\" } : undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "onPick",
+                "spec",
+                "picks",
+                "locks"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

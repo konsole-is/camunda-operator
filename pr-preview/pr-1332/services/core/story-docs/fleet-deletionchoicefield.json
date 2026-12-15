@@ -1,0 +1,105 @@
+{
+  "components": {
+    "fleet-deletionchoicefield": {
+      "id": "fleet-deletionchoicefield",
+      "name": "DeletionChoiceField",
+      "path": "./src/components/fleet/deletion-choice-field.stories.tsx",
+      "import": "import { DeletionChoiceField } from './deletion-choice';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-deletionchoicefield--deletion-choice-with-keep-refused": {
+          "id": "fleet-deletionchoicefield--deletion-choice-with-keep-refused",
+          "name": "Deletion choice with Keep refused",
+          "snippet": "const DeletionChoiceWithKeepRefused = (args) => <DeletionChoiceFieldHarness\n  key={JSON.stringify(args.choice)}\n  subject=\"cluster\"\n  onChange={fn()}\n  choice={{\n    defaultPolicy: \"Orphan\",\n    keepAllowed: false,\n    alwaysDeleted: [\n      {\n        section: \"backup-storage\",\n        label: \"Archive bucket (Backup storage)\",\n      },\n      { section: \"access\", label: \"Gateway (Access)\" },\n    ],\n    policy: \"Delete\",\n  }}\n/>;",
+          "template": [
+            "const DeletionChoiceWithKeepRefused = (args) => <DeletionChoiceFieldHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.choice)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "subject",
+              "text": "\n  subject=\"cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n  onChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "choice",
+              "text": "\n  choice={{\n    defaultPolicy: \"Orphan\",\n    keepAllowed: false,\n    alwaysDeleted: [\n      {\n        section: \"backup-storage\",\n        label: \"Archive bucket (Backup storage)\",\n      },\n      { section: \"access\", label: \"Gateway (Access)\" },\n    ],\n    policy: \"Delete\",\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "subject",
+                "onChange",
+                "choice"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "fleet-deletionchoicefield--deletion-choice-with-missing-registration": {
+          "id": "fleet-deletionchoicefield--deletion-choice-with-missing-registration",
+          "name": "Deletion choice with a missing registration",
+          "snippet": "const DeletionChoiceWithMissingRegistration = (args) => <DeletionChoiceFieldHarness\n  key={JSON.stringify(args.choice)}\n  subject=\"cluster\"\n  onChange={fn()}\n  choice={{\n    defaultPolicy: \"Delete\",\n    keepAllowed: false,\n    alwaysDeleted: [],\n    missing: [{ section: \"access\", label: \"gateway-access (Access)\" }],\n    policy: \"Delete\",\n  }}\n/>;",
+          "template": [
+            "const DeletionChoiceWithMissingRegistration = (args) => <DeletionChoiceFieldHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.choice)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "subject",
+              "text": "\n  subject=\"cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n  onChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "choice",
+              "text": "\n  choice={{\n    defaultPolicy: \"Delete\",\n    keepAllowed: false,\n    alwaysDeleted: [],\n    missing: [{ section: \"access\", label: \"gateway-access (Access)\" }],\n    policy: \"Delete\",\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "subject",
+                "onChange",
+                "choice"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,211 @@
+{
+  "components": {
+    "fleet-view-warningsummary": {
+      "id": "fleet-view-warningsummary",
+      "name": "WarningSummary",
+      "path": "./src/components/fleet-view/warning-summary.stories.tsx",
+      "import": "import { WarningSummary } from './warning-summary';",
+      "stories": {
+        "fleet-view-warningsummary--one-warning": {
+          "id": "fleet-view-warningsummary--one-warning",
+          "name": "One warning",
+          "snippet": "const OneWarning = () => (\n  <WarningSummary\n    warnings={warnings.slice(0, 1)}\n    name=\"orders\"\n    now=\"2026-11-10T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const OneWarning = () => (\n  <WarningSummary",
+            {
+              "kind": "attr",
+              "arg": "warnings",
+              "text": "\n    warnings={warnings.slice(0, 1)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-10T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "warnings",
+                "name",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `warnings` could not be resolved statically."
+        },
+        "fleet-view-warningsummary--one-warning-open": {
+          "id": "fleet-view-warningsummary--one-warning-open",
+          "name": "One warning, open",
+          "snippet": "const OneWarningOpen = () => (\n  <WarningSummary\n    warnings={warnings.slice(0, 1)}\n    name=\"orders\"\n    now=\"2026-11-10T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const OneWarningOpen = () => (\n  <WarningSummary",
+            {
+              "kind": "attr",
+              "arg": "warnings",
+              "text": "\n    warnings={warnings.slice(0, 1)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-10T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "warnings",
+                "name",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `warnings` could not be resolved statically."
+        },
+        "fleet-view-warningsummary--several-warnings": {
+          "id": "fleet-view-warningsummary--several-warnings",
+          "name": "Several warnings",
+          "snippet": "const SeveralWarnings = () => (\n  <WarningSummary\n    warnings={[\n      {\n        kind: \"restarts\",\n        severity: \"Warning\",\n        label: \"Restarts\",\n        detail: \"Container zeebe of pod orders-zeebe-1 restarted 5 times\",\n        since: \"2026-11-10T11:55:00Z\",\n      },\n      {\n        kind: \"memory\",\n        severity: \"Error\",\n        label: \"Near memory limit\",\n        detail: \"Pod orders-zeebe-0 uses 93 % of its memory limit\",\n      },\n      {\n        kind: \"backpressure\",\n        severity: \"Warning\",\n        label: \"Backpressure\",\n        detail: \"The brokers dropped 4 % of the requests in the last 5 minutes\",\n      },\n    ]}\n    name=\"orders\"\n    now=\"2026-11-10T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const SeveralWarnings = () => (\n  <WarningSummary",
+            {
+              "kind": "attr",
+              "arg": "warnings",
+              "text": "\n    warnings={[\n      {\n        kind: \"restarts\",\n        severity: \"Warning\",\n        label: \"Restarts\",\n        detail: \"Container zeebe of pod orders-zeebe-1 restarted 5 times\",\n        since: \"2026-11-10T11:55:00Z\",\n      },\n      {\n        kind: \"memory\",\n        severity: \"Error\",\n        label: \"Near memory limit\",\n        detail: \"Pod orders-zeebe-0 uses 93 % of its memory limit\",\n      },\n      {\n        kind: \"backpressure\",\n        severity: \"Warning\",\n        label: \"Backpressure\",\n        detail: \"The brokers dropped 4 % of the requests in the last 5 minutes\",\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-10T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "warnings",
+                "name",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-view-warningsummary--several-warnings-open": {
+          "id": "fleet-view-warningsummary--several-warnings-open",
+          "name": "Several warnings, open",
+          "snippet": "const SeveralWarningsOpen = () => (\n  <WarningSummary\n    warnings={[\n      {\n        kind: \"restarts\",\n        severity: \"Warning\",\n        label: \"Restarts\",\n        detail: \"Container zeebe of pod orders-zeebe-1 restarted 5 times\",\n        since: \"2026-11-10T11:55:00Z\",\n      },\n      {\n        kind: \"memory\",\n        severity: \"Error\",\n        label: \"Near memory limit\",\n        detail: \"Pod orders-zeebe-0 uses 93 % of its memory limit\",\n      },\n      {\n        kind: \"backpressure\",\n        severity: \"Warning\",\n        label: \"Backpressure\",\n        detail: \"The brokers dropped 4 % of the requests in the last 5 minutes\",\n      },\n    ]}\n    name=\"orders\"\n    now=\"2026-11-10T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const SeveralWarningsOpen = () => (\n  <WarningSummary",
+            {
+              "kind": "attr",
+              "arg": "warnings",
+              "text": "\n    warnings={[\n      {\n        kind: \"restarts\",\n        severity: \"Warning\",\n        label: \"Restarts\",\n        detail: \"Container zeebe of pod orders-zeebe-1 restarted 5 times\",\n        since: \"2026-11-10T11:55:00Z\",\n      },\n      {\n        kind: \"memory\",\n        severity: \"Error\",\n        label: \"Near memory limit\",\n        detail: \"Pod orders-zeebe-0 uses 93 % of its memory limit\",\n      },\n      {\n        kind: \"backpressure\",\n        severity: \"Warning\",\n        label: \"Backpressure\",\n        detail: \"The brokers dropped 4 % of the requests in the last 5 minutes\",\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-10T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "warnings",
+                "name",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-view-warningsummary--long-unbroken-values": {
+          "id": "fleet-view-warningsummary--long-unbroken-values",
+          "name": "Long unbroken values",
+          "snippet": "const LongUnbrokenValues = () => (\n  <WarningSummary\n    warnings={[\n      { kind: \"request\", severity: \"Error\", label: LONG, detail: LONG },\n      { kind: \"request\", severity: \"Warning\", label: \"Restarts\", detail: LONG },\n    ]}\n    name=\"orders\"\n    now=\"2026-11-10T12:00:00Z\"\n  />\n);",
+          "template": [
+            "const LongUnbrokenValues = () => (\n  <WarningSummary",
+            {
+              "kind": "attr",
+              "arg": "warnings",
+              "text": "\n    warnings={[\n      { kind: \"request\", severity: \"Error\", label: LONG, detail: LONG },\n      { kind: \"request\", severity: \"Warning\", label: \"Restarts\", detail: LONG },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-11-10T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "warnings",
+                "name",
+                "now"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `LONG` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
