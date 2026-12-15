@@ -4594,7 +4594,7 @@ PluginRequest for each selection, and the attachments. The Environment of
 the namespace sets which presets, releases, and registrations the claim can
 use. The name is a DNS-1035 label of at most 40 characters. The claim adds
 a suffix to it in the names of the resources that it writes, such as
-&lt;claim&gt;-es-es-http.
+&lt;claim&gt;-search-es-http.
 
 
 
@@ -6210,8 +6210,7 @@ _Appears in:_
 
 
 
-MonitoringSpec groups the Prometheus scraping integration of the servers
-of the settings.
+MonitoringSpec groups the Prometheus scraping integration of a server.
 
 
 
@@ -6259,7 +6258,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `secretName` _string_ | SecretName is the Secret, in the namespace of the SearchServer that<br />loads it. |  | MinLength: 1 <br /> |
+| `secretName` _string_ | SecretName is the Secret, in the namespace of the server that loads<br />it. |  | MinLength: 1 <br /> |
 | `entries` _[SecureSettingEntry](#securesettingentry) array_ | Entries maps single keys to keystore entries. An empty list loads<br />every key of the Secret under its own name. |  | Optional: \{\} <br /> |
 
 

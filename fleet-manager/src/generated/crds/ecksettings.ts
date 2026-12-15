@@ -824,8 +824,8 @@ export interface ECKSettingsSpec {
       path: string;
     }[];
     /**
-     * SecretName is the Secret, in the namespace of the SearchServer that
-     * loads it.
+     * SecretName is the Secret, in the namespace of the server that loads
+     * it.
      */
     secretName: string;
   }[];

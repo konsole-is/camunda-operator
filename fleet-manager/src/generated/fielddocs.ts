@@ -7285,7 +7285,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the SearchServer that\nloads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.storageClassName": {
@@ -7407,7 +7407,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the SearchServer that\nloads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.serviceAccount": {
@@ -7597,7 +7597,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.cluster.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the SearchServer that\nloads it.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
       },
       "spec.cluster.serviceAccount": {
