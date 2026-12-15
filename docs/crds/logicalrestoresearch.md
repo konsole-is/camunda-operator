@@ -1,8 +1,8 @@
-# LogicalRestoreElasticsearch
+# LogicalRestoreSearch
 
-`LogicalRestoreElasticsearch` restores one completed [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) into the `CamundaCluster` that the backup was taken from. It puts the Camunda indices back into the Elasticsearch of the cluster. It also gives the brokers new data volumes, which the Camunda restore application fills from the partition backup.
+`LogicalRestoreSearch` restores one completed [LogicalBackupSearch](logicalbackupsearch.md) into the `CamundaCluster` that the backup was taken from. It puts the Camunda indices back into the Elasticsearch of the cluster. It also gives the brokers new data volumes, which the Camunda restore application fills from the partition backup.
 
-One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. `kubectl get lres` lists the restores with their phase, backup, and target.
+One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. `kubectl get lrsearch` lists the restores with their phase, backup, and target.
 
 Before you create the resource, make sure that the backup reports `status.phase: Completed`. You do not suspend the target, and you do not change its Camunda version. The restore does both, as [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster) describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.
 
@@ -10,9 +10,9 @@ The smallest restore names the backup and the target:
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalRestoreElasticsearch
+kind: LogicalRestoreSearch
 metadata:
-  name: my-cluster-lres
+  name: my-cluster-lrsearch
   namespace: my-cluster-ns
 spec:
   backupRef:
@@ -23,7 +23,7 @@ spec:
 
 ```mermaid
 graph LR
-    LR[LogicalRestoreElasticsearch] -.->|backupRef| LB[LogicalBackupElasticsearch]
+    LR[LogicalRestoreSearch] -.->|backupRef| LB[LogicalBackupSearch]
     LR -.->|targetClusterRef| CC[CamundaCluster]
     CC -.->|storage.search| SC[SearchConfig]
     CC -.->|backupStorageRef| OSC[ObjectStorageConfig]
@@ -162,7 +162,7 @@ The operator deletes the data volume of every broker, creates it again, and runs
 
 The volumes belong to the broker StatefulSet, not to the restore. Deleting the restore leaves them in place.
 
-Every Job carries the labels `camunda.io/component: restore`, `camunda.io/logical-restore-elasticsearch: <restore name>`, and `camunda.io/cluster: <target name>`. Its name is `<restore name>-lres-<broker>`, for example `my-cluster-lres-lres-0`. A failed restore keeps its Jobs, see [A failed restore holds the broker volumes](../guides/operations.md#a-failed-restore-holds-the-broker-volumes).
+Every Job carries the labels `camunda.io/component: restore`, `camunda.io/logical-restore-search: <restore name>`, and `camunda.io/cluster: <target name>`. Its name is `<restore name>-lrsearch-<broker>`, for example `my-cluster-lrsearch-lrsearch-0`. A failed restore keeps its Jobs, see [A failed restore holds the broker volumes](../guides/operations.md#a-failed-restore-holds-the-broker-volumes).
 
 ## Deletion
 
@@ -207,7 +207,7 @@ Other status fields:
 
 ## Fields
 
-The [API reference](api-reference.md#logicalrestoreelasticsearch) lists every field of `LogicalRestoreElasticsearch`, with its type, whether it is required, its default, and its validation.
+The [API reference](api-reference.md#logicalrestoresearch) lists every field of `LogicalRestoreSearch`, with its type, whether it is required, its default, and its validation.
 
 ## Validation rules
 
@@ -219,7 +219,7 @@ The [API reference](api-reference.md#logicalrestoreelasticsearch) lists every fi
 ## Related
 
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup that this restore reads.
+- [LogicalBackupSearch](logicalbackupsearch.md): the backup that this restore reads.
 - [CamundaCluster](camundacluster.md): referenced through `targetClusterRef`. The restore suspends it and sets its version.
 - [SearchConfig](searchconfig.md): named by `spec.storage.search` of the target. The target must name a `SearchConfig`.
 - [ObjectStorageConfig](objectstorageconfig.md): resolved through the `backupStorageRef` of the target. It holds the snapshots and the partition backup.

@@ -159,7 +159,7 @@ Set a variable of Optimize in `extraEnv` of the webapp and the importer, as in [
 Camunda does not support a downgrade of a running cluster. See [Version compatibility checks](https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/). To go back, restore the backups that you took on 8.9. Each cluster then holds the data of its backup, and the data that it wrote on 8.10 is gone:
 
 1. On each cluster, remove `spec.secrets`, because the operator refuses it below Camunda 8.10.
-2. Restore each cluster from its backup with a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md). The restore sets `spec.version` to the version of the backup, and it changes no other field. To give the versions back to a release of 8.9, see [The version after a logical restore](operations.md#the-version-after-a-logical-restore).
+2. Restore each cluster from its backup with a [LogicalRestoreSearch](../crds/logicalrestoresearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md). The restore sets `spec.version` to the version of the backup, and it changes no other field. To give the versions back to a release of 8.9, see [The version after a logical restore](operations.md#the-version-after-a-logical-restore).
 3. If the cluster runs connectors, set `spec.connectors.version` to the connectors version that the cluster ran on 8.9:
 
     ```yaml

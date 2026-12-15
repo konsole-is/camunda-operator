@@ -13,11 +13,11 @@ Backups and restores go straight to the Kubernetes API, also in Git mode. They a
 2. Keep the **Name**, or type another one. The default is the cluster name and the time in UTC, such as `my-cluster-manual-20261110-143005`.
 3. Select **Start backup**.
 
-The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md), and a cluster on PostgreSQL a [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md):
+The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a [LogicalBackupSearch](../crds/logicalbackupsearch.md), and a cluster on PostgreSQL a [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md):
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalBackupElasticsearch
+kind: LogicalBackupSearch
 metadata:
   name: my-cluster-manual-20261110-143005
   namespace: my-cluster-ns
@@ -66,7 +66,7 @@ The confirm lists what the restore does:
 !!! warning "A failed restore"
     A failed restore can leave the data and the broker volumes empty or half written. The cluster then stays suspended. Do not resume it. Correct the cause and create a new restore, as [When the cluster starts again](../guides/operations.md#when-the-cluster-starts-again) shows.
 
-The fleet manager creates a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md):
+The fleet manager creates a [LogicalRestoreSearch](../crds/logicalrestoresearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md):
 
 ```yaml
 apiVersion: core.camunda.io/v1

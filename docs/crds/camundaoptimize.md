@@ -211,7 +211,7 @@ The Optimize workloads stop with the cluster. The importer reads Elasticsearch d
 - The cluster does not hold its backend yet: the Elasticsearch that its storage contract points at. See [Secondary storage](camundacluster.md#secondary-storage).
 - Another writer still writes that backend: pods of another cluster, the importer pods of a previous `CamundaOptimize`, or a restore into another cluster.
 
-A [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md) suspends the cluster, so the import stops for the restore without a step from you.
+A [LogicalRestoreSearch](logicalrestoresearch.md) suspends the cluster, so the import stops for the restore without a step from you.
 
 While the workloads are at zero, `Ready` reads `True` with reason `Suspended`. `status.suspendedBy` says which case holds them:
 
@@ -450,5 +450,5 @@ spec:
 - [ManagementAuthConfig](managementauthconfig.md): referenced through `managementAuthRef`.
 - [SearchConfig](searchconfig.md): the storage contract of the cluster. It carries the Elasticsearch endpoint and credentials.
 - [CamundaManagementCluster](camundamanagementcluster.md): writes the `ManagementAuthConfig` and registers the login callbacks in the Keycloak modes.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): backs up the cluster, with the `zeebe-record` indices. It does not back up the Optimize analytics indices.
+- [LogicalBackupSearch](logicalbackupsearch.md): backs up the cluster, with the `zeebe-record` indices. It does not back up the Optimize analytics indices.
 - [SearchServer](searchserver.md): a search server that the operator runs for the storage contract.

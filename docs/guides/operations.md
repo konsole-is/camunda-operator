@@ -248,7 +248,7 @@ Three kinds restore a cluster. Each resource is one restore. Its spec is immutab
 
 | Kind | Short name | Restores from | Secondary storage of the cluster |
 | --- | --- | --- | --- |
-| [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) | `lres` | A completed `LogicalBackupElasticsearch` of the same cluster | Elasticsearch |
+| [LogicalRestoreSearch](../crds/logicalrestoresearch.md) | `lrsearch` | A completed `LogicalBackupSearch` of the same cluster | Elasticsearch |
 | [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md) | `lrrdbms` | A completed `LogicalBackupRDBMS` of the same cluster | PostgreSQL |
 | [PointInTimeRestore](../crds/pointintimerestore.md) | `pitr` | The continuous backups of the cluster, at a timestamp | PostgreSQL |
 
@@ -265,7 +265,7 @@ A [PointInTimeRestore](../crds/pointintimerestore.md#who-rolls-the-database-back
 
 The restore waits in `Pending` until the brokers are stopped and the cluster carries that version. It erases nothing in `Pending`. Then it rebuilds the secondary storage (logical kinds only) and gives every broker a new data volume.
 
-A logical restore fails at once when the backup is more than one minor newer than the brokers. It leaves the cluster as it was. The [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md#a-backup-more-than-one-minor-newer-than-the-brokers) and [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md#a-backup-more-than-one-minor-newer-than-the-brokers) pages say what to do.
+A logical restore fails at once when the backup is more than one minor newer than the brokers. It leaves the cluster as it was. The [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md#a-backup-more-than-one-minor-newer-than-the-brokers) and [LogicalRestoreSearch](../crds/logicalrestoresearch.md#a-backup-more-than-one-minor-newer-than-the-brokers) pages say what to do.
 
 Each write carries a field manager of its own. A GitOps tool shows these names in a conflict message:
 
@@ -286,7 +286,7 @@ Each write carries a field manager of its own. A GitOps tool shows these names i
 Do this before you set `suspend: false` on a suspended cluster. The restores say whether one of them suspended it, and in which phase it stopped:
 
 ```bash
-kubectl get pitr,lres,lrrdbms -n my-cluster-ns \
+kubectl get pitr,lrsearch,lrrdbms -n my-cluster-ns \
   -o custom-columns='NAME:.metadata.name,PHASE:.status.phase,SUSPENDED:.status.clusterSuspended'
 ```
 
@@ -325,7 +325,7 @@ status:
         no longer holds the cluster
 ```
 
-Nothing limits this wait, and usually you do not act. If the message names a Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreElasticsearch` also keeps the cluster while its `status.recoveryHeld` is `true`. After a `LogicalBackupRDBMS` or a `LogicalRestoreRDBMS` ends, the next operation starts only when the Job of its `DatabaseBackup` or `DatabaseRestore` has stopped. Its `Ready` message says so while it waits.
+Nothing limits this wait, and usually you do not act. If the message names a Lease to delete, no backup or restore of the operator holds it. Delete that Lease, and the restore starts. A failed `LogicalRestoreSearch` also keeps the cluster while its `status.recoveryHeld` is `true`. After a `LogicalBackupRDBMS` or a `LogicalRestoreRDBMS` ends, the next operation starts only when the Job of its `DatabaseBackup` or `DatabaseRestore` has stopped. Its `Ready` message says so while it waits.
 
 ### A failed restore holds the broker volumes
 
@@ -338,13 +338,13 @@ kubectl get job -n my-cluster-ns -l camunda.io/logical-restore-rdbms=my-cluster-
 kubectl logs -n my-cluster-ns job/my-cluster-restore-lrrdbms-0
 ```
 
-The label key is `camunda.io/logical-restore-elasticsearch`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. The `pg_restore` Job of a `LogicalRestoreRDBMS` belongs to its `DatabaseRestore` and carries `camunda.io/database-restore` instead. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
+The label key is `camunda.io/logical-restore-search`, `camunda.io/logical-restore-rdbms`, or `camunda.io/point-in-time-restore`. The `pg_restore` Job of a `LogicalRestoreRDBMS` belongs to its `DatabaseRestore` and carries `camunda.io/database-restore` instead. Until you delete the restore, a second restore of the cluster and the deletion of the cluster both wait on the volumes.
 
 ### Delete a restore
 
 Deleting a restore removes its Jobs and their pods. The broker volumes stay, because they belong to the cluster, and so does the data that the restore wrote. The restore removes its hold from the cluster when its work has stopped, and `spec.suspend` stays as it is. Some kinds wait longer before they go:
 
-- A `LogicalRestoreElasticsearch` waits while Elasticsearch still recovers its snapshots. See [After a failure or a delete](../crds/logicalrestoreelasticsearch.md#after-a-failure-or-a-delete).
+- A `LogicalRestoreSearch` waits while Elasticsearch still recovers its snapshots. See [After a failure or a delete](../crds/logicalrestoresearch.md#after-a-failure-or-a-delete).
 - A `PointInTimeRestore` waits while its database server rolls back. See [Who rolls the database back](../crds/pointintimerestore.md#who-rolls-the-database-back).
 
 ### The version after a logical restore

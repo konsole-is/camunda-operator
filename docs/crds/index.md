@@ -58,7 +58,7 @@ A contract is a resource that carries connection details and credential referenc
 
 | Kind | Scope | What it is |
 | --- | --- | --- |
-| [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) | Namespaced | One backup of a cluster on Elasticsearch. |
+| [LogicalBackupSearch](logicalbackupsearch.md) | Namespaced | One backup of a cluster on Elasticsearch. |
 | [LogicalBackupRDBMS](logicalbackuprdbms.md) | Namespaced | One backup of a cluster on a relational database. |
 | [BackupSchedule](backupschedule.md) | Namespaced | Create logical backups of a cluster on a cron schedule and prune the ones it created. |
 | [DatabaseBackup](databasebackup.md) | Namespaced | One dump of one logical database, with no cluster. |
@@ -67,7 +67,7 @@ A contract is a resource that carries connection details and credential referenc
 
 | Kind | Scope | What it is |
 | --- | --- | --- |
-| [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md) | Namespaced | Restore one Elasticsearch backup into one suspended cluster. |
+| [LogicalRestoreSearch](logicalrestoresearch.md) | Namespaced | Restore one search backup into one suspended cluster. |
 | [LogicalRestoreRDBMS](logicalrestorerdbms.md) | Namespaced | Restore one relational logical backup into a suspended cluster. |
 | [PointInTimeRestore](pointintimerestore.md) | Namespaced | Align the Zeebe primary storage of a PostgreSQL cluster with a database restored to a timestamp. |
 | [DatabaseRestore](databaserestore.md) | Namespaced | Write one dump back into one logical database, with no cluster. |
@@ -186,7 +186,7 @@ Each backup references the `CamundaCluster` that it backs up. A `BackupSchedule`
 ```mermaid
 graph LR
     BS[BackupSchedule]
-    LBE[LogicalBackupElasticsearch]
+    LBE[LogicalBackupSearch]
     LBR[LogicalBackupRDBMS]
     CC[CamundaCluster]
 
@@ -215,10 +215,10 @@ A logical restore reads one backup and restores it into a target `CamundaCluster
 
 ```mermaid
 graph LR
-    LRE[LogicalRestoreElasticsearch]
+    LRE[LogicalRestoreSearch]
     PITR[PointInTimeRestore]
     LRR[LogicalRestoreRDBMS]
-    LBE[LogicalBackupElasticsearch]
+    LBE[LogicalBackupSearch]
     CC[CamundaCluster]
     LBR[LogicalBackupRDBMS]
 

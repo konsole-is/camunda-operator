@@ -1,10 +1,10 @@
-# LogicalBackupElasticsearch
+# LogicalBackupSearch
 
-`LogicalBackupElasticsearch` is one backup of a `CamundaCluster` that stores its data in Elasticsearch. You create it, or another tool creates it for you.
+`LogicalBackupSearch` is one backup of a `CamundaCluster` that stores its data in Elasticsearch. You create it, or another tool creates it for you.
 
-An orchestration cluster on Elasticsearch holds its data in three places: the web-application indices, the exported Zeebe record indices, and the Zeebe partitions. One `LogicalBackupElasticsearch` captures all three under one backup ID. The operator takes the backup while the cluster runs. A completed backup is one restore point for a [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md).
+An orchestration cluster on Elasticsearch holds its data in three places: the web-application indices, the exported Zeebe record indices, and the Zeebe partitions. One `LogicalBackupSearch` captures all three under one backup ID. The operator takes the backup while the cluster runs. A completed backup is one restore point for a [LogicalRestoreSearch](logicalrestoresearch.md).
 
-One resource is one backup. The spec is immutable, and the backup runs once. To take another backup, or to retry a failed one, create a new resource. `kubectl get lbes` lists the backups with their phase, step, and backup ID.
+One resource is one backup. The spec is immutable, and the backup runs once. To take another backup, or to retry a failed one, create a new resource. `kubectl get lbsearch` lists the backups with their phase, step, and backup ID.
 
 Before you create a backup, make sure that:
 
@@ -18,7 +18,7 @@ The smallest backup names the cluster:
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalBackupElasticsearch
+kind: LogicalBackupSearch
 metadata:
   name: my-cluster-backup
   namespace: my-cluster-ns
@@ -29,7 +29,7 @@ spec:
 
 ```mermaid
 graph LR
-    LB[LogicalBackupElasticsearch] -.->|clusterRef| CC[CamundaCluster]
+    LB[LogicalBackupSearch] -.->|clusterRef| CC[CamundaCluster]
     CC -.->|storage.search| SC[SearchConfig]
     CC -.->|backupStorageRef| OSC[ObjectStorageConfig]
     SC -.->|snapshotRepository| ES["Elasticsearch (external)"]
@@ -90,13 +90,13 @@ A restore needs these fields:
 - `status.repository` names the snapshot repository.
 - `status.partitionsCount` is the partition count of the cluster. A restore must match it.
 - `status.version` is the Camunda version of the cluster when the backup started. A restore of this backup runs only with the exact same version.
-- `status.storageSizes` holds the recorded volume sizes of Elasticsearch and Zeebe, when the operator can compute them.
+- `status.storageSizes.search` and `status.storageSizes.zeebe` hold the recorded volume sizes of the search engine and of Zeebe, when the operator can compute them.
 
 `status.history`, `status.records`, and `status.runtime` report the state of each part: `Pending`, `InProgress`, `Completed`, or `Failed`. `status.workloadConfigHash` is the config hash of Zeebe when the backup started. `status.failureMessage` names the step that failed. `status.resumeFailureMessage` says why exporting did not resume. `status.completionTime` is when the backup ended. `status.observedGeneration` is the last generation that the operator reconciled.
 
 ## Fields
 
-The [API reference](api-reference.md#logicalbackupelasticsearch) lists every field of `LogicalBackupElasticsearch`, with its type, whether it is required, its default, and its validation.
+The [API reference](api-reference.md#logicalbackupsearch) lists every field of `LogicalBackupSearch`, with its type, whether it is required, its default, and its validation.
 
 ## Validation rules
 
@@ -109,7 +109,7 @@ A backup with a name that carries the date:
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalBackupElasticsearch
+kind: LogicalBackupSearch
 metadata:
   name: my-cluster-backup-20260819
   namespace: my-cluster-ns
@@ -120,7 +120,7 @@ spec:
     name: my-cluster
 ```
 
-After the backup completes, `kubectl get lbes -n my-cluster-ns` shows the phase `Completed` and the backup ID.
+After the backup completes, `kubectl get lbsearch -n my-cluster-ns` shows the phase `Completed` and the backup ID.
 
 ## Related
 
@@ -130,6 +130,6 @@ After the backup completes, `kubectl get lbes -n my-cluster-ns` shows the phase 
 - [ObjectStorageConfig](objectstorageconfig.md): the bucket that holds the snapshots and the partition backup.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup kind for a relational cluster.
 - [BackupSchedule](backupschedule.md): creates backups of this kind on a cron schedule.
-- [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md): restores a cluster from a completed backup of this kind.
+- [LogicalRestoreSearch](logicalrestoresearch.md): restores a cluster from a completed backup of this kind.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.
 - [Secondary storage guide](../guides/secondary-storage.md): how to choose and connect the secondary storage.
