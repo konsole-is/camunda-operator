@@ -203,7 +203,7 @@ func TestManagementDatabasesReportTheServer(t *testing.T) {
 				Status:     tt.status,
 			})
 
-			assert.Equal(t, tt.want, adapter.ServerItem("ops-db", cell))
+			assert.Equal(t, tt.want, adapter.DatabaseServerItem("ops-db", cell))
 		})
 	}
 }

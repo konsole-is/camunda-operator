@@ -246,47 +246,34 @@ func searchServer(
 
 	var warnings []pluginsv1alpha1.SummaryItem
 	if current, ok := adapter.LiveAs[*v1.SearchServer](live, adapter.KindSearchServer, name); ok {
-		warnings = keepLive(server, current)
+		server.Spec.Class, server.Spec.Storage, warnings = adapter.KeepLiveServer(
+			server.Spec.Class, server.Spec.Storage, current.Spec.Class, current.Spec.Storage,
+		)
+
+		var kept *pluginsv1alpha1.SummaryItem
+		server.Spec.Engine, kept = keepLiveEngine(server.Spec.Engine, current.Spec.Engine)
+		if kept != nil {
+			warnings = append(warnings, *kept)
+		}
 	}
 
 	return server, warnings, nil
 }
 
-// keepLive sets on server each value of the live server current that the API
-// server does not let change: the class, the storage class once set, and a
-// storage size that is larger or that the request does not set. It returns a
-// summary item for each value that it kept over the one that the request asks
-// for.
-func keepLive(server, current *v1.SearchServer) []pluginsv1alpha1.SummaryItem {
-	var warnings []pluginsv1alpha1.SummaryItem
-
-	var kept *pluginsv1alpha1.SummaryItem
-	server.Spec.Class, kept = adapter.KeepLiveClass(server.Spec.Class, current.Spec.Class)
-	if kept != nil {
-		warnings = append(warnings, *kept)
+// keepLiveEngine returns live and the summary item that says why asked is not
+// used, because the engine of a server cannot change. An empty live, or an
+// asked engine equal to it, returns asked and no item.
+func keepLiveEngine(asked, live v1.SearchEngine) (v1.SearchEngine, *pluginsv1alpha1.SummaryItem) {
+	if live == "" || asked == live {
+		return asked, nil
 	}
 
-	storage := &v1.ServerStorage{}
-	if server.Spec.Storage != nil {
-		storage = server.Spec.Storage
+	return live, &pluginsv1alpha1.SummaryItem{
+		Label: "Engine",
+		Value: "engine " + string(asked) + " is not used: the server keeps the engine " + string(live) +
+			", which cannot change",
+		Severity: pluginsv1alpha1.SeverityWarning,
 	}
-	live := adapter.LiveStorage(current.Spec.Storage)
-
-	storage.ClassName, kept = adapter.KeepLiveStorageClass(storage.ClassName, live.ClassName)
-	if kept != nil {
-		warnings = append(warnings, *kept)
-	}
-
-	storage.Size, kept = adapter.KeepLiveServerStorageSize(storage.Size, live.Size)
-	if kept != nil {
-		warnings = append(warnings, *kept)
-	}
-
-	if storage.ClassName != nil || storage.Size != nil {
-		server.Spec.Storage = storage
-	}
-
-	return warnings
 }
 
 func searchServerName(request *pluginsv1alpha1.PluginRequest) string {

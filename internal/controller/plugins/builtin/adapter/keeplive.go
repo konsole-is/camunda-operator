@@ -23,6 +23,46 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
+// KeepLiveServer returns the class and the storage to apply for a server
+// whose live class and storage are liveClass and liveStorage. It keeps each
+// live value that the API server does not let change: the class, the storage
+// class once set, and a storage size that is larger or that storage does not
+// set. It returns a summary item for each value that it kept over the asked
+// one. The storage is nil when storage is nil and nothing of liveStorage is
+// kept.
+func KeepLiveServer(
+	class string,
+	storage *v1.ServerStorage,
+	liveClass string,
+	liveStorage *v1.ServerStorage,
+) (string, *v1.ServerStorage, []pluginsv1alpha1.SummaryItem) {
+	var warnings []pluginsv1alpha1.SummaryItem
+
+	class, kept := KeepLiveClass(class, liveClass)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	asked := LiveStorage(storage)
+	live := LiveStorage(liveStorage)
+
+	asked.ClassName, kept = KeepLiveStorageClass(asked.ClassName, live.ClassName)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	asked.Size, kept = KeepLiveServerStorageSize(asked.Size, live.Size)
+	if kept != nil {
+		warnings = append(warnings, *kept)
+	}
+
+	if storage == nil && asked.ClassName == nil && asked.Size == nil {
+		return class, nil, warnings
+	}
+
+	return class, &asked, warnings
+}
+
 // LiveStorage returns the storage of a live server, or empty storage when
 // storage is nil. The result shares memory with storage.
 func LiveStorage(storage *v1.ServerStorage) v1.ServerStorage {

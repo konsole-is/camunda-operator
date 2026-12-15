@@ -120,7 +120,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		Backing: backing,
 		Report: func() adapter.Report {
 			summary := []pluginsv1alpha1.SummaryItem{
-				adapter.ServerItem(server.Name, serverCell),
+				adapter.DatabaseServerItem(server.Name, serverCell),
 				adapter.SummaryItem(adapter.KindDatabase, database.Name, databaseCell),
 			}
 			return adapter.Report{
@@ -229,7 +229,9 @@ func postgresServer(
 
 	var warnings []pluginsv1alpha1.SummaryItem
 	if current, ok := adapter.LiveAs[*v1.DatabaseServer](live, adapter.KindDatabaseServer, name); ok {
-		warnings = keepLive(server, current)
+		server.Spec.Class, server.Spec.Storage, warnings = adapter.KeepLiveServer(
+			server.Spec.Class, server.Spec.Storage, current.Spec.Class, current.Spec.Storage,
+		)
 	}
 
 	var skipped *pluginsv1alpha1.SummaryItem
@@ -241,43 +243,6 @@ func postgresServer(
 	}
 
 	return server, warnings, nil
-}
-
-// keepLive sets on server each value of the live server current that the API
-// server does not let change: the class, the storage class once set, and a
-// storage size that is larger or that the request does not set. It returns a
-// summary item for each value that it kept over the one that the request asks
-// for.
-func keepLive(server, current *v1.DatabaseServer) []pluginsv1alpha1.SummaryItem {
-	var warnings []pluginsv1alpha1.SummaryItem
-
-	var kept *pluginsv1alpha1.SummaryItem
-	server.Spec.Class, kept = adapter.KeepLiveClass(server.Spec.Class, current.Spec.Class)
-	if kept != nil {
-		warnings = append(warnings, *kept)
-	}
-
-	storage := &v1.ServerStorage{}
-	if server.Spec.Storage != nil {
-		storage = server.Spec.Storage
-	}
-	live := adapter.LiveStorage(current.Spec.Storage)
-
-	storage.ClassName, kept = adapter.KeepLiveStorageClass(storage.ClassName, live.ClassName)
-	if kept != nil {
-		warnings = append(warnings, *kept)
-	}
-
-	storage.Size, kept = adapter.KeepLiveServerStorageSize(storage.Size, live.Size)
-	if kept != nil {
-		warnings = append(warnings, *kept)
-	}
-
-	if storage.ClassName != nil || storage.Size != nil {
-		server.Spec.Storage = storage
-	}
-
-	return warnings
 }
 
 func postgresServerName(request *pluginsv1alpha1.PluginRequest) string {

@@ -69,7 +69,7 @@ func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveOb
 		Report: func() adapter.Report {
 			rep := adapter.Report{
 				Outputs: map[string]string{},
-				Summary: []pluginsv1alpha1.SummaryItem{adapter.ServerItem(v.Server, backing.Server)},
+				Summary: []pluginsv1alpha1.SummaryItem{adapter.DatabaseServerItem(v.Server, backing.Server)},
 				Resources: []pluginsv1alpha1.ResourceRef{{
 					Kind: adapter.KindDatabaseServer, Name: v.Server, OnOrphan: pluginsv1alpha1.OnOrphanKept,
 				}},

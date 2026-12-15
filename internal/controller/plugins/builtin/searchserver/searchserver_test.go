@@ -226,6 +226,22 @@ func TestSearchServerKeepsTheLiveClass(t *testing.T) {
 	)
 }
 
+func TestSearchServerKeepsTheLiveEngine(t *testing.T) {
+	live := liveOrders(nil, "20Gi")
+	server := live[adapter.LiveKey{Kind: adapter.KindSearchServer, Name: "orders-search"}].(*v1.SearchServer)
+	server.Spec.Engine = "opensearch"
+
+	s, err := Handler{}.Build(searchRequest(baseParameters, nil), live)
+	require.NoError(t, err)
+
+	assert.Equal(t, v1.SearchEngine("opensearch"), renderedServer(t, s).Spec.Engine)
+	assert.Equal(
+		t,
+		"engine elasticsearch is not used: the server keeps the engine opensearch, which cannot change",
+		warningOf(s, "Engine"),
+	)
+}
+
 func TestSearchServerKeepsTheLiveStorageClass(t *testing.T) {
 	request := searchRequest(baseParameters, map[string]string{"storageClassName": "standard"})
 

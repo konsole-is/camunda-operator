@@ -33,7 +33,7 @@ import (
 // cloudNativePGPackages are the packages of the root module that may import
 // a type of CloudNativePG: the server and class controllers of CloudNativePG,
 // their pure package, the CloudNativePG wrappers, the scheme of
-// the manager, and the e2e suites with their helpers.
+// the manager, and the e2e helpers.
 var cloudNativePGPackages = []string{
 	"internal/controller/cloudnativepgserver",
 	"internal/controller/cloudnativepgclass",
@@ -42,7 +42,6 @@ var cloudNativePGPackages = []string{
 	"pkg/wrappers/barmanobjectstore",
 	"pkg/wrappers/cnpgscheduledbackup",
 	"internal/manager",
-	"test/e2e",
 	"test/utils",
 }
 
@@ -71,14 +70,13 @@ func TestOnlyTheCloudNativePGPackagesImportItsTypes(t *testing.T) {
 
 // eckPackages are the packages of the root module that can import a type of
 // ECK: the server and class controllers of ECK, their pure package, the ECK
-// wrapper, the scheme of the manager, and the e2e suites with their helpers.
+// wrapper, the scheme of the manager, and the e2e helpers.
 var eckPackages = []string{
 	"pkg/components/eck",
 	"pkg/wrappers/eckelasticsearch",
 	"internal/controller/eckserver",
 	"internal/controller/eckclass",
 	"internal/manager",
-	"test/e2e",
 	"test/utils",
 }
 
