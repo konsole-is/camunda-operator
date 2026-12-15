@@ -46,7 +46,7 @@ export type ParameterSetting = {
   template: boolean;
   /** hostPattern is set for a host pattern of an access registration. */
   hostPattern: boolean;
-  /** choiceKind is set for the parameter that names a preset or a class, which the environment lists. */
+  /** choiceKind is set for the parameter that names a class, which the environment lists. */
   choiceKind?: StorageChoiceKind;
   /** needsValue tells whether the schema requires the parameter and a claim that picks the option gets no value for it (unsetRequired). */
   needsValue: boolean;
@@ -173,7 +173,7 @@ function settingsOf(
         hostPattern:
           access &&
           (HOST_PATTERN_PARAMETERS as readonly string[]).includes(parameter),
-        ...((choiceKind === "ElasticsearchClusterPreset" ||
+        ...((choiceKind === "SearchServerClass" ||
           choiceKind === "DatabaseServerClass") && { choiceKind }),
         needsValue: missing !== undefined,
         ...(missing &&
@@ -246,7 +246,7 @@ export function allowedErrors(
 
 /**
  * settingErrors returns an error for each value of settings that its schema,
- * its template check, or the preset or class list of spec refuses, at
+ * its template check, or the class list of spec refuses, at
  * spec.parameters.<registration>.<parameter>.value or .allowed.<row>.value.
  * An allowed value of an array parameter that is not a list is one item.
  */
@@ -302,9 +302,12 @@ export function settingErrors(
 
 /** choiceMessage is the error of a parameter that names the object name of kind, which the environment does not list. */
 export function choiceMessage(kind: StorageChoiceKind, name: string): string {
-  return kind === "DatabaseServerClass"
-    ? `The environment does not allow the class ${name}. Check it under Database server classes, or pick another.`
-    : `The environment does not allow the preset ${name}. Check it under Presets, or pick another.`;
+  switch (kind) {
+    case "DatabaseServerClass":
+      return `The environment does not allow the class ${name}. Check it under Database server classes, or pick another.`;
+    case "SearchServerClass":
+      return `The environment does not allow the class ${name}. Check it under Search server classes, or pick another.`;
+  }
 }
 
 /** unknownOptions returns the names of spec.parameters that no registration has, sorted. */

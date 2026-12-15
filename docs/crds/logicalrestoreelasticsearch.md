@@ -88,7 +88,7 @@ The restore can set a version below the one the brokers run. Camunda does not su
 
 ## The backend
 
-The backend is the Elasticsearch that the `SearchConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `elasticsearch|<scheme>://<host>:<port>`.
+The backend is the Elasticsearch that the `SearchConfig` of the target names. When the restore leaves `Pending`, it records the backend in `status.backend`, in the form `search|<scheme>://<host>:<port>`.
 
 From then until `Completed` or `Failed`, no other `CamundaCluster` starts on that backend. The hold is on the `SearchConfig` of the target, so it stays when you move the endpoint of that `SearchConfig`. The next cluster reports `WaitingForHandover`, and the message names this restore. [CamundaCluster: Secondary storage](camundacluster.md#secondary-storage) describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see [After a failure or a delete](#after-a-failure-or-a-delete).
 
@@ -125,7 +125,7 @@ The event `RecoveryHeld` marks the start of the hold. The event `RecoveryEnded` 
 The restore reads the snapshots from the repository that the backup recorded in `status.repository`, on the Elasticsearch of the target.
 
 - If the repository is registered, the operator uses it as it is. It never points an existing registration at another bucket or prefix. A registration that points elsewhere fails the restore on a missing snapshot, and the message names the repository.
-- If the repository is absent and has the name that an [ElasticsearchCluster](elasticsearchcluster.md) gives it, `<namespace>.<name>`, the operator registers it. It uses the bucket that the backup recorded, under the prefix that the repository name gives.
+- If the repository is absent and has the name that a [SearchServer](searchserver.md#snapshot-repository) gives it, `<namespace>.<name>`, the operator registers it. It uses the bucket that the backup recorded, under the prefix that the repository name gives.
 - If the repository is absent and has another name, `Ready` reports `InvalidReference`, and the message names the repository and the bucket. Register the repository on the Elasticsearch of the target, over the prefix that holds the snapshots. The restore then continues.
 
 The operator reads that prefix under the `basePath` that the `ObjectStorageConfig` carries now. Keep `basePath` unchanged for as long as you keep backups.

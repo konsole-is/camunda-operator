@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "name": "A registration that the snapshot does not allow is refused before its class is checked",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "registration \"search-server\" is not allowed in section \"secondary-storage\""
+    }
+  }
+}

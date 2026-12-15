@@ -245,7 +245,7 @@ describe("clusterFields on the merge fixtures", () => {
           platformConfigRef: "my-platform-config",
         },
         [
-          ["secondary-storage", "elasticsearch"],
+          ["secondary-storage", "search-store"],
           ["access", "gateway-access"],
         ],
       ),

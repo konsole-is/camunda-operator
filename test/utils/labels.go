@@ -30,7 +30,7 @@ const (
 	LabelCamundaClusterRDBMS       = "camundacluster-rdbms"
 	LabelCamundaClusterOIDC        = "camundacluster-oidc"
 	LabelCamundaOptimize           = "camundaoptimize"
-	LabelElasticsearchCluster      = "elasticsearchcluster"
+	LabelSearchServer              = "searchserver"
 	LabelDatabase                  = "database"
 	LabelDatabaseServer            = "databaseserver"
 	LabelManagementKeycloak        = "management-keycloak"
@@ -51,7 +51,7 @@ var AllLabels = []string{
 	LabelCamundaClusterRDBMS,
 	LabelCamundaClusterOIDC,
 	LabelCamundaOptimize,
-	LabelElasticsearchCluster,
+	LabelSearchServer,
 	LabelDatabase,
 	LabelDatabaseServer,
 	LabelManagementKeycloak,

@@ -40,24 +40,28 @@ test("New environment opens the create page beside the lists", async ({
   ).toHaveAttribute("aria-current", "page");
 });
 
-test("an allowed built-in option warns at its required preset", async ({
+test("an allowed built-in option warns at its required class", async ({
   page,
 }) => {
   await page.goto("/setup/environments/new");
   await page
     .getByRole("region", { name: "Clusters" })
     .getByRole("group", { name: "Secondary storage" })
-    .getByRole("checkbox", { name: "New Elasticsearch cluster" })
+    .getByRole("checkbox", { name: "New search server" })
     .click();
   const option = page.getByRole("region", {
-    name: "New Elasticsearch cluster",
+    name: "New search server",
   });
+  const parameter = option.getByRole("group", { name: "Class" });
   await expect(
-    option
-      .getByRole("group", { name: "Preset" })
-      .getByText(
-        "This parameter needs a value. A new claim that picks this option is refused until you give it a value or let a claim change it.",
-      ),
+    parameter.getByText(
+      "This parameter needs a value. A new claim that picks this option is refused until you give it a value or let a claim change it.",
+    ),
+  ).toBeVisible();
+  await expect(
+    parameter.getByText(
+      "No search server class is allowed. A new claim that picks this option is refused until you check one under Search server classes.",
+    ),
   ).toBeVisible();
   await checkPage(page, "environment-required-parameter");
 });

@@ -337,7 +337,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.connectors.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.connectors.serviceAccount.name": {
@@ -429,7 +429,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -613,7 +613,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.serviceAccount.name": {
@@ -1155,7 +1155,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.connectors.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.connectors.serviceAccount.name": {
@@ -1247,7 +1247,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.labels": {
@@ -1431,7 +1431,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.serviceAccount.name": {
@@ -1641,7 +1641,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.console.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.console.serviceAccount.name": {
@@ -1757,7 +1757,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.hub.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.hub.serviceAccount.name": {
@@ -1909,7 +1909,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identity.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.identity.serviceAccount.name": {
@@ -2009,7 +2009,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identityProvider.keycloak.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.identityProvider.keycloak.serviceAccount.name": {
@@ -2045,7 +2045,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.serviceAccount.name": {
@@ -2161,7 +2161,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.webModeler.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.webModeler.serviceAccount.name": {
@@ -2451,7 +2451,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -2862,14 +2862,6 @@ export const fieldDocs: FieldDocs = {
         "description": "Version is the PostgreSQL major version of the servers of this release,\nas a number such as \"17\". A server that references the release refuses\nan effective version below 14. Its own spec.version wins over this\nvalue. A server that already runs another major version refuses the\nchange and keeps its major version.",
         "anchor": "#releasedatabaseserverspec"
       },
-      "spec.elasticsearch": {
-        "description": "Elasticsearch holds the version of the Elasticsearch clusters of this\nrelease. An ElasticsearchCluster takes it through its releaseRef.",
-        "anchor": "#camundareleasespec"
-      },
-      "spec.elasticsearch.version": {
-        "description": "Version is the Elasticsearch version of the clusters of this release,\nas a full semantic version. Elasticsearch has its own patch line, so it\ndoes not follow the Camunda version. A cluster that references the\nrelease refuses an effective version below 8.19 in the 8 line or below\n9.2 in the 9 line. Its own spec.version wins over this value.",
-        "anchor": "#releaseelasticsearchspec"
-      },
       "spec.extraEnv": {
         "description": "ExtraEnv are extra environment variables of every workload. The entries\nmerge by name over the preset entries and under the cluster entries.",
         "anchor": "#camundareleasespec"
@@ -2913,6 +2905,22 @@ export const fieldDocs: FieldDocs = {
       "spec.operate.extraEnvFrom": {
         "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
         "anchor": "#releaseenvspec"
+      },
+      "spec.searchServer": {
+        "description": "SearchServer holds the versions of the search servers of this release,\none for each search engine. A SearchServer takes the version of its\nengine through its releaseRef.",
+        "anchor": "#camundareleasespec"
+      },
+      "spec.searchServer.versions": {
+        "description": "Versions holds one version for each search engine, at most one entry\nfor an engine. A server that references the release reads the entry of\nits engine. Its own spec.version wins over this value.",
+        "anchor": "#releasesearchserverspec"
+      },
+      "spec.searchServer.versions.engine": {
+        "description": "Engine is the search engine of this entry. The only value is\nelasticsearch.",
+        "anchor": "#releasesearchserverversion"
+      },
+      "spec.searchServer.versions.version": {
+        "description": "Version is the version of the search engine, as a full semantic\nversion. It has its own patch line, so it does not follow the Camunda\nversion. A server refuses an effective version below the floor of its\nengine.",
+        "anchor": "#releasesearchserverversion"
       },
       "spec.tasklist": {
         "description": "Tasklist holds the environment of Tasklist.",
@@ -3394,7 +3402,7 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.backupStorage.objectStorageRef": {
         "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of the\nserver. The server writes under a prefix of that bucket that only this\nserver uses.",
-        "anchor": "#databaseserverbackupstorage"
+        "anchor": "#serverbackupstorage"
       },
       "spec.class": {
         "description": "Class names the cluster-scoped DatabaseServerClass of the server. The\ncontroller that the class names provides the server. Class cannot\nchange after the server is created.",
@@ -3410,11 +3418,11 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.identity.serviceAccountAnnotations": {
         "description": "ServiceAccountAnnotations are set on that ServiceAccount. Usually these\nare workload-identity annotations (IRSA, GCP Workload Identity, and\nmore) that give the workloads access to cloud resources. An annotation\nset here wins over an annotation that the server adds with the same key.",
-        "anchor": "#databaseserveridentity"
+        "anchor": "#serveridentity"
       },
       "spec.identity.serviceAccountName": {
-        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. When\nunset, the class cloudnative-pg uses <server name>-postgres. It cannot\nbe added, changed, or removed after the server is created.",
-        "anchor": "#databaseserveridentity"
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
+        "anchor": "#serveridentity"
       },
       "spec.instances": {
         "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
@@ -3478,19 +3486,19 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.storage.className": {
         "description": "ClassName is the StorageClass of the data volumes. When unset, the class\nof the server chooses the StorageClass. ClassName cannot change once\nset.",
-        "anchor": "#databaseserverstorage"
+        "anchor": "#serverstorage"
       },
       "spec.storage.encryption": {
         "description": "Encryption is the key that encrypts the data at rest, for a class that\ncan use a key of its own. Encryption cannot change once set.",
-        "anchor": "#databaseserverstorage"
+        "anchor": "#serverstorage"
       },
       "spec.storage.encryption.keyRef": {
         "description": "KeyRef names the key, as the class of the server reads it, for example\nthe ARN of a key in AWS KMS.",
-        "anchor": "#databaseserverencryption"
+        "anchor": "#serverstorageencryption"
       },
       "spec.storage.size": {
-        "description": "Size is the size of the data volume of each instance. A class that runs\nthe database in pods needs it. A server of the class cloudnative-pg\nwithout it is not Ready, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume of PostgreSQL cannot become smaller in\nplace.",
-        "anchor": "#databaseserverstorage"
+        "description": "Size is the size of the data volume of each instance. A class that runs\nthe server in pods needs it. A server of such a class without it is not\nReady, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume cannot become smaller in place.",
+        "anchor": "#serverstorage"
       },
       "spec.suspend": {
         "description": "Suspend stops the database instances and keeps their data. Defaults to\nfalse. When you set the field back to false, the instances start again\non the same data.",
@@ -4741,11 +4749,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfigspec"
       },
       "spec.nodeCount": {
-        "description": "NodeCount is the number of data nodes of the Elasticsearch cluster. An\nElasticsearchCluster sets it in the SearchConfig that it publishes. For\nan Elasticsearch cluster that this operator does not manage, set it\nyourself.\nA consumer that sets no index replica count of its own gets 0 replicas\non one node and 1 replica on two or more nodes. Without a node count,\nthe consumer keeps the default of the Camunda application.",
+        "description": "NodeCount is the number of data nodes of the Elasticsearch cluster. A\nSearchServer of the class eck sets it in the SearchConfig that it\npublishes. For an Elasticsearch cluster that this operator does not\nmanage, set it yourself.\nA consumer that sets no index replica count of its own gets 0 replicas\non one node and 1 replica on two or more nodes. Without a node count,\nthe consumer keeps the default of the Camunda application.",
         "anchor": "#searchconfigspec"
       },
       "spec.snapshotRepository": {
-        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. An ElasticsearchCluster with a\nsnapshotStorageRef registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
+        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. A SearchServer of the class eck with a\nbackupStorage registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
         "anchor": "#searchconfigspec"
       },
       "status": {
@@ -4771,6 +4779,242 @@ export const fieldDocs: FieldDocs = {
       "status.serverVersion": {
         "description": "ServerVersion is the version that the Elasticsearch server reported the\nlast time that the operator reached it, for example \"9.4.10\". A\nCamundaCluster on this contract compares it with the Elasticsearch\nfloor of its Camunda minor. The cluster waits until the version\ndescribes the server at the current endpoint.",
         "anchor": "#searchconfigstatus"
+      }
+    },
+    "SearchServer": {
+      "spec": {
+        "description": "spec defines the desired state of SearchServer",
+        "anchor": "#searchserver"
+      },
+      "spec.backupStorage": {
+        "description": "BackupStorage names the bucket for the backups of the server. The class\nregisters a snapshot repository in that bucket and publishes its name\nin the SearchConfig. A CamundaCluster on this server needs it for\nbackups. The CamundaCluster must reference the same bucket. A class\nthat keeps its own backups lists this field in status.ignoredFields.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.backupStorage.objectStorageRef": {
+        "description": "ObjectStorageRef names an ObjectStorageConfig in the namespace of the\nserver. The server writes under a prefix of that bucket that only this\nserver uses.",
+        "anchor": "#serverbackupstorage"
+      },
+      "spec.class": {
+        "description": "Class names the cluster-scoped SearchServerClass of the server. The\ncontroller that the class names provides the server. Class cannot\nchange after the server is created.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.engine": {
+        "description": "Engine is the search engine that the server runs. The only value is\nelasticsearch. A server whose class does not serve its engine is not\nReady, with the reason EngineNotServed. Engine cannot change after the\nserver is created. To move to another engine, create a new server.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.identity": {
+        "description": "Identity is the identity of the workloads of the server.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.identity.serviceAccountAnnotations": {
+        "description": "ServiceAccountAnnotations are set on that ServiceAccount. Usually these\nare workload-identity annotations (IRSA, GCP Workload Identity, and\nmore) that give the workloads access to cloud resources. An annotation\nset here wins over an annotation that the server adds with the same key.",
+        "anchor": "#serveridentity"
+      },
+      "spec.identity.serviceAccountName": {
+        "description": "ServiceAccountName is the ServiceAccount of the workloads of the server.\nA class that runs pods creates it and runs each pod under it. The\nserver takes over an existing ServiceAccount of that name that no other\nowner controls, and Kubernetes deletes the account with the server. When\nunset, the class chooses the name. It cannot be added, changed, or\nremoved after the server is created.",
+        "anchor": "#serveridentity"
+      },
+      "spec.instances": {
+        "description": "Instances is the number of instances of the server. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.releaseRef": {
+        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nversion of the engine. A version on the server wins over the release.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.searchConfig": {
+        "description": "SearchConfig names the SearchConfig that the server publishes in its\nnamespace. It holds the endpoint and the generated credentials of the\nserver. A CamundaCluster names it in spec.storage.search.\nWhen a SearchConfig of that name exists and the server does not control\nit, the server does not change it, and StorageContractReady reports\nContractTaken. Set another name in spec.searchConfig, or delete that\nSearchConfig.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.size": {
+        "description": "Size is the size of each instance of the server. A class reads one form\nof it. A class that runs the search engine in pods reads\nsize.resources. A class that orders a managed search service reads\nsize.instanceClass. A server that lacks the form of its class is not\nReady, with the reason SizeFormMissing. An amount must not be negative,\nand a limit must not be less than its request.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.size.instanceClass": {
+        "description": "InstanceClass is the instance type of a managed service, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "anchor": "#serversize"
+      },
+      "spec.size.resources": {
+        "description": "Resources are the CPU and memory of each instance of the server.",
+        "anchor": "#serversize"
+      },
+      "spec.size.resources.limits": {
+        "description": "Limits are the most CPU and memory that each instance can use.",
+        "anchor": "#serverresources"
+      },
+      "spec.size.resources.limits.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.limits.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.requests": {
+        "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
+        "anchor": "#serverresources"
+      },
+      "spec.size.resources.requests.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.size.resources.requests.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.storage": {
+        "description": "Storage is the storage of each instance of the server. A managed search\nservice can run without it. Storage cannot be removed once set.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.storage.className": {
+        "description": "ClassName is the StorageClass of the data volumes. When unset, the class\nof the server chooses the StorageClass. ClassName cannot change once\nset.",
+        "anchor": "#serverstorage"
+      },
+      "spec.storage.encryption": {
+        "description": "Encryption is the key that encrypts the data at rest, for a class that\ncan use a key of its own. Encryption cannot change once set.",
+        "anchor": "#serverstorage"
+      },
+      "spec.storage.encryption.keyRef": {
+        "description": "KeyRef names the key, as the class of the server reads it, for example\nthe ARN of a key in AWS KMS.",
+        "anchor": "#serverstorageencryption"
+      },
+      "spec.storage.size": {
+        "description": "Size is the size of the data volume of each instance. A class that runs\nthe server in pods needs it. A server of such a class without it is not\nReady, with the reason StorageSizeMissing.\n\nSize can be added later. Once set, it cannot decrease and cannot be\nremoved, because a data volume cannot become smaller in place.",
+        "anchor": "#serverstorage"
+      },
+      "spec.suspend": {
+        "description": "Suspend stops the instances of the server and keeps their data.\nDefaults to false. When you set the field back to false, the instances\nstart again on the same data.",
+        "anchor": "#searchserverspec"
+      },
+      "spec.version": {
+        "description": "Version is the version of the engine to run, as a full semantic\nversion. For elasticsearch, the server refuses a version below 8.19,\nand 9.0 and 9.1, also from the release, with Ready reason\nUnsupportedVersion. Camunda 8.10 needs Elasticsearch 8.19 or later, or\n9.4 or later. Required unless the release provides it.",
+        "anchor": "#searchserverspec"
+      },
+      "status": {
+        "description": "status defines the observed state of SearchServer",
+        "anchor": "#searchserver"
+      },
+      "status.conditions": {
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed check (ClassNotAccepted, SizeFormMissing, StorageSizeMissing,\nEngineNotServed, InvalidReference, UnsupportedVersion, MissingSecret,\nand more), or the state of the server. A class controller can report\nmore condition types. The class eck reports CredentialsReady,\nElasticsearchReady, StorageContractReady, KeystoreReady,\nSnapshotRepositoryReady, and MetricsReady.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.ignoredFields": {
+        "description": "IgnoredFields lists each field of the spec that is set and that the\nclass of the server does not use. Each entry is a path from spec, for\nexample size.instanceClass.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.provider": {
+        "description": "Provider is the state that the controller of the class keeps for the\nserver. Only that controller writes and reads it. Its keys are not part\nof the API, and no other reader can depend on them.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.snapshotRepository": {
+        "description": "SnapshotRepository is the snapshot repository that the controller of\nthe class registered in the search engine for this server. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.version": {
+        "description": "Version is the version of the engine that the server runs, as a full\nsemantic version. It comes from the server or from its release. During an\nupgrade, or when the class cannot apply the change, the old version can\nstill run. It is empty until the controller of the class resolves the\nreferences of the server for the first time.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.volumes": {
+        "description": "Volumes lists the bound data PersistentVolumeClaims of the server and\nthe capacity that each one reports, sorted by name.",
+        "anchor": "#searchserverstatus"
+      },
+      "status.volumes.capacity": {
+        "description": "Capacity is the storage capacity that the bound claim reports.",
+        "anchor": "#volumestatus"
+      },
+      "status.volumes.name": {
+        "description": "Name is the name of the PersistentVolumeClaim.",
+        "anchor": "#volumestatus"
+      }
+    },
+    "SearchServerClass": {
+      "spec": {
+        "description": "spec defines the desired state of SearchServerClass",
+        "anchor": "#searchserverclass"
+      },
+      "spec.controller": {
+        "description": "Controller names the controller that serves the search servers of this\nclass, as a name with a domain prefix, for example camunda.io/eck. The\noperator serves the class camunda.io/eck. A class that no controller\nserves gets no status. Controller cannot change after the class is\ncreated.",
+        "anchor": "#searchserverclassspec"
+      },
+      "spec.parametersRef": {
+        "description": "ParametersRef names a cluster-scoped object that holds the settings of\nthe controller for this class. Its kind depends on the controller. The\nclass camunda.io/eck reads an ECKSettings of providers.camunda.io. When\nthe object is missing, or is of a kind that the controller does not\nread, Accepted is False with the reason InvalidParameters.",
+        "anchor": "#searchserverclassspec"
+      },
+      "spec.parametersRef.group": {
+        "description": "Group is the API group of the settings object, for example\nproviders.camunda.io.",
+        "anchor": "#classparametersref"
+      },
+      "spec.parametersRef.kind": {
+        "description": "Kind is the kind of the settings object, for example\nCloudNativePGSettings.",
+        "anchor": "#classparametersref"
+      },
+      "spec.parametersRef.name": {
+        "description": "Name is the name of the settings object.",
+        "anchor": "#classparametersref"
+      },
+      "spec.sizes": {
+        "description": "Sizes are the sizes that the class offers. Each entry has a name, a\ndescription, and a size. A tool such as the fleet manager copies the\nvalues of an offer into a new server. A server does not keep the name\nof the offer, so a change to an offer changes no server. A class\nwithout sizes offers free input. A class offers at most 32 sizes.\n\nAn amount of an offer must not be negative, and a limit must not be\nless than its request. When an offer breaks one of these rules,\nAccepted is False with the reason InvalidSizes. The message names the\noffer, the resource, and the amount. The servers of the class do not\nread the offers, so they keep running.",
+        "anchor": "#searchserverclassspec"
+      },
+      "spec.sizes.description": {
+        "description": "Description tells a person what the offer is for, for example \"For\ndevelopment\".",
+        "anchor": "#serversizeoffer"
+      },
+      "spec.sizes.name": {
+        "description": "Name identifies the offer in the class, for example small.",
+        "anchor": "#serversizeoffer"
+      },
+      "spec.sizes.size": {
+        "description": "Size is the size that the offer gives a server.",
+        "anchor": "#serversizeoffer"
+      },
+      "spec.sizes.size.instanceClass": {
+        "description": "InstanceClass is the instance type of a managed service, as the cloud\nprovider names it, for example db.t4g.medium.",
+        "anchor": "#serversize"
+      },
+      "spec.sizes.size.resources": {
+        "description": "Resources are the CPU and memory of each instance of the server.",
+        "anchor": "#serversize"
+      },
+      "spec.sizes.size.resources.limits": {
+        "description": "Limits are the most CPU and memory that each instance can use.",
+        "anchor": "#serverresources"
+      },
+      "spec.sizes.size.resources.limits.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.limits.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.requests": {
+        "description": "Requests are the CPU and memory that the scheduler keeps free for each\ninstance.",
+        "anchor": "#serverresources"
+      },
+      "spec.sizes.size.resources.requests.cpu": {
+        "description": "CPU is an amount of CPU, for example 500m or 2.",
+        "anchor": "#cpuandmemory"
+      },
+      "spec.sizes.size.resources.requests.memory": {
+        "description": "Memory is an amount of memory, for example 2Gi.",
+        "anchor": "#cpuandmemory"
+      },
+      "status": {
+        "description": "status defines the observed state of SearchServerClass",
+        "anchor": "#searchserverclass"
+      },
+      "status.conditions": {
+        "description": "Conditions represent the current state of the class. The Accepted\ncondition has the reasons Accepted, InvalidParameters, and InvalidSizes.",
+        "anchor": "#searchserverclassstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the controller of the\nclass processed.",
+        "anchor": "#searchserverclassstatus"
       }
     }
   },
@@ -4881,7 +5125,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.attachments.optimize.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.attachments.optimize.monitoring.serviceMonitor.labels": {
@@ -5201,7 +5445,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.connectors.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.connectors.serviceAccount.name": {
@@ -5293,7 +5537,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.cluster.monitoring.serviceMonitor.labels": {
@@ -5477,7 +5721,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
+        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it for connectors that\nare not enabled. It also does not report it for a component of a\nCamundaManagementCluster that does not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
         "anchor": "#serviceaccountspec"
       },
       "spec.cluster.serviceAccount.name": {
@@ -6400,10 +6644,6 @@ export const fieldDocs: FieldDocs = {
         "description": "CamundaCluster are the names of the CamundaClusterPresets that a\ncluster claim can use.",
         "anchor": "#environmentpresets"
       },
-      "spec.presets.elasticsearchCluster": {
-        "description": "ElasticsearchCluster are the names of the ElasticsearchClusterPresets\nthat the built-in Elasticsearch of a claim can use: the parameter\npreset of the registration elasticsearch.",
-        "anchor": "#environmentpresets"
-      },
       "spec.releases": {
         "description": "Releases lists the CamundaReleases that a claim of the environment can\nuse. The claim controller checks a new claim, and a release change of\nan existing claim, against the current list.",
         "anchor": "#environmentspec"
@@ -6415,6 +6655,10 @@ export const fieldDocs: FieldDocs = {
       "spec.releases.default": {
         "description": "Default is the release of a claim that names none. It is one of\nallowed.",
         "anchor": "#environmentreleases"
+      },
+      "spec.searchServerClasses": {
+        "description": "SearchServerClasses are the names of the SearchServerClasses that the\nbuilt-in search server of a claim can use: the parameter class of the\nregistration search-server. The claim controller checks a new claim,\nand a class change of an existing claim, against the current list. A\nlist that is empty or not set allows no class. A class that an existing\nclaim already uses stays allowed when the list drops it.",
+        "anchor": "#environmentspec"
       },
       "spec.sections": {
         "description": "Sections holds the policy of each PluginSection, by section name. A\nclaim of the environment can select only a registration that the\npolicy of its section allows. A section that is not listed offers\nonly the empty option. A change applies to new claims only.",
@@ -6935,45 +7179,45 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#cloudnativepgsettingsspec"
       }
     },
-    "ElasticsearchCluster": {
+    "ECKSettings": {
       "spec": {
-        "description": "spec defines the desired state of ElasticsearchCluster",
-        "anchor": "#elasticsearchcluster"
+        "description": "spec defines the settings of ECKSettings",
+        "anchor": "#ecksettings"
       },
       "spec.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.\nEach ConfigMap and Secret that a variable reads must exist in the\nnamespace of every server of each class that points to these settings.\nA reference with optional set to true can be missing.",
+        "anchor": "#ecksettingsspec"
       },
       "spec.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node. Each source without optional set to true must\nexist in the namespace of every server of each class that points to\nthese settings.",
+        "anchor": "#ecksettingsspec"
       },
       "spec.monitoring": {
         "description": "Monitoring configures the Prometheus scraping integration.",
-        "anchor": "#elasticsearchclusterspec"
+        "anchor": "#ecksettingsspec"
       },
       "spec.monitoring.exporter": {
         "description": "Exporter tunes the exporter Deployment.",
-        "anchor": "#monitoringspec"
+        "anchor": "#eckmonitoring"
       },
       "spec.monitoring.exporter.image": {
         "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
-        "anchor": "#exporterspec"
+        "anchor": "#eckexporter"
       },
       "spec.monitoring.exporter.resources": {
         "description": "Resources are the CPU and memory of the exporter container.",
-        "anchor": "#exporterspec"
+        "anchor": "#eckexporter"
       },
       "spec.monitoring.serviceMonitor": {
         "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
-        "anchor": "#monitoringspec"
+        "anchor": "#eckmonitoring"
       },
       "spec.monitoring.serviceMonitor.annotations": {
         "description": "Annotations are extra annotations applied to the ServiceMonitor.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
+        "description": "Enabled creates the ServiceMonitors (and, for a SearchServer of the\nclass eck, the exporter) when true. Defaults to false.",
         "anchor": "#servicemonitorspec"
       },
       "spec.monitoring.serviceMonitor.labels": {
@@ -6981,8 +7225,8 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#servicemonitorspec"
       },
       "spec.persistentVolumeClaimRetentionPolicy": {
-        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when a SearchServer is deleted. Suspension always keeps them.",
+        "anchor": "#ecksettingsspec"
       },
       "spec.persistentVolumeClaimRetentionPolicy.whenDeleted": {
         "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
@@ -6990,31 +7234,15 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.podAnnotations": {
         "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
-        "anchor": "#elasticsearchclusterspec"
+        "anchor": "#ecksettingsspec"
       },
       "spec.podLabels": {
         "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.presetRef": {
-        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.replicas": {
-        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.resources": {
-        "description": "Resources are the CPU and memory for each Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
+        "anchor": "#ecksettingsspec"
       },
       "spec.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.",
+        "anchor": "#ecksettingsspec"
       },
       "spec.scheduling.nodeAffinity": {
         "description": "NodeAffinity rules for the pods.",
@@ -7028,13 +7256,9 @@ export const fieldDocs: FieldDocs = {
         "description": "Tolerations for the pods.",
         "anchor": "#schedulingspec"
       },
-      "spec.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
       "spec.secureSettings": {
-        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. Each Secret must exist in the namespace of every server of each\nclass that points to these settings. The operator adds the credentials\nof the backupStorage of a server to the keystore itself. Use this field\nfor all other keystore entries.",
+        "anchor": "#ecksettingsspec"
       },
       "spec.secureSettings.entries": {
         "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
@@ -7049,234 +7273,12 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#securesettingentry"
       },
       "spec.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
+        "description": "SecretName is the Secret, in the namespace of the server that loads\nit.",
         "anchor": "#securesettingssource"
-      },
-      "spec.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.serviceAccount.name": {
-        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
-        "anchor": "#elasticsearchclusterspec"
       },
       "spec.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.storageSize": {
-        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.suspend": {
-        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "status": {
-        "description": "status defines the observed state of ElasticsearchCluster",
-        "anchor": "#elasticsearchcluster"
-      },
-      "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check (InvalidReference, UnsupportedVersion, MissingSecret,\nECKNotInstalled).\nOtherwise it follows the component conditions and, when the cluster or\nits preset sets snapshotStorageRef and the cluster is not suspended,\nSnapshotRepositoryReady. The per-component conditions (CredentialsReady,\nKeystoreReady, ElasticsearchReady, StorageContractReady) also appear\nhere.\nMetricsReady reports the exporter and never affects Ready.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.observedGeneration": {
-        "description": "ObservedGeneration is the last generation that the operator processed.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.snapshotRepository": {
-        "description": "SnapshotRepository is the snapshot repository that the operator\nregistered in Elasticsearch for this cluster. The published\nSearchConfig holds the same name. It is empty until the first\nregistration succeeds. It shows the last registration that succeeded,\nnot a new check that the repository still exists.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.version": {
-        "description": "Version is the effective Elasticsearch version of the cluster, as a\nfull semantic version. It comes from the merged spec, so it is correct\nwhen the release or the cluster gives the version. During\nan upgrade, or when the operator cannot apply the change, the old\nversion can still run. It is empty\nuntil the operator resolves the references of the cluster for the first\ntime.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.volumes": {
-        "description": "Volumes lists the bound data PersistentVolumeClaims of the cluster and\nthe capacity that each one reports, sorted by name.",
-        "anchor": "#elasticsearchclusterstatus"
-      },
-      "status.volumes.capacity": {
-        "description": "Capacity is the storage capacity that the bound claim reports.",
-        "anchor": "#volumestatus"
-      },
-      "status.volumes.name": {
-        "description": "Name is the name of the PersistentVolumeClaim.",
-        "anchor": "#volumestatus"
-      }
-    },
-    "ElasticsearchClusterPreset": {
-      "spec": {
-        "description": "spec defines the desired state of ElasticsearchClusterPreset",
-        "anchor": "#elasticsearchclusterpreset"
-      },
-      "spec.cluster": {
-        "description": "Cluster is the complete configuration baseline that the clusters that\nreference the preset get. It uses the ElasticsearchCluster spec type. A\npreset must not set the fields that belong to one cluster only:\npresetRef, releaseRef, searchConfig, and suspend. It must\nalso not set the version, which belongs to a CamundaRelease. An explicit\nzero value, such as an empty presetRef or suspend: false, counts as\nunset. Templated YAML often renders unset fields in this way. A preset\ncan set monitoring like any other field. Thus it can enable scraping\nand set the exporter image and resources for every cluster that\nreferences it.",
-        "anchor": "#elasticsearchclusterpresetspec"
-      },
-      "spec.cluster.extraEnv": {
-        "description": "ExtraEnv are extra environment variables for every Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.extraEnvFrom": {
-        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) for\nevery Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.monitoring": {
-        "description": "Monitoring configures the Prometheus scraping integration.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.monitoring.exporter": {
-        "description": "Exporter tunes the exporter Deployment.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.cluster.monitoring.exporter.image": {
-        "description": "Image overrides the exporter image. Defaults to the pinned\nquay.io/prometheuscommunity/elasticsearch-exporter release of the\noperator.",
-        "anchor": "#exporterspec"
-      },
-      "spec.cluster.monitoring.exporter.resources": {
-        "description": "Resources are the CPU and memory of the exporter container.",
-        "anchor": "#exporterspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor": {
-        "description": "ServiceMonitor configures the exporter and the Prometheus\nServiceMonitor.",
-        "anchor": "#monitoringspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.annotations": {
-        "description": "Annotations are extra annotations applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.enabled": {
-        "description": "Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,\nthe exporter) when true. Defaults to false.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.monitoring.serviceMonitor.labels": {
-        "description": "Labels are extra labels applied to the ServiceMonitor.",
-        "anchor": "#servicemonitorspec"
-      },
-      "spec.cluster.persistentVolumeClaimRetentionPolicy": {
-        "description": "PersistentVolumeClaimRetentionPolicy says what happens to the data\nvolumes when the ElasticsearchCluster is deleted. Suspension always\nkeeps them.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.persistentVolumeClaimRetentionPolicy.whenDeleted": {
-        "description": "WhenDeleted is what happens to the data volumes when the resource is\ndeleted. Defaults to Delete. Delete removes them with the resource.\nRetain keeps them, and a later resource with the same name attaches\nthem again.",
-        "anchor": "#persistentvolumeclaimretentionpolicy"
-      },
-      "spec.cluster.podAnnotations": {
-        "description": "PodAnnotations are extra annotations applied to the Elasticsearch pods.\nThe key camunda.io/service-account-hash belongs to the operator, and a\nvalue for it does not reach the pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.podLabels": {
-        "description": "PodLabels are extra labels applied to the Elasticsearch pods.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.presetRef": {
-        "description": "PresetRef names a cluster-scoped ElasticsearchClusterPreset to use as\nthe configuration baseline. A field set on the cluster replaces the\nvalue of the preset for that field completely.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nElasticsearch version. It merges over the preset and under this spec.\nForbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.replicas": {
-        "description": "Replicas is the number of Elasticsearch nodes. Required unless the\nresolved preset provides it.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.resources": {
-        "description": "Resources are the CPU and memory for each Elasticsearch node.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.scheduling": {
-        "description": "Scheduling holds the scheduling constraints of the Elasticsearch pods.\nWhen set, it replaces the scheduling block of the preset, with no merge.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.scheduling.nodeAffinity": {
-        "description": "NodeAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.scheduling.podAffinity": {
-        "description": "PodAffinity rules for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.scheduling.tolerations": {
-        "description": "Tolerations for the pods.",
-        "anchor": "#schedulingspec"
-      },
-      "spec.cluster.searchConfig": {
-        "description": "SearchConfig names the SearchConfig that the operator creates in the\nnamespace of this cluster. It holds the connection details and the\ngenerated credentials. A CamundaCluster names it in\nspec.storage.search. Required on an ElasticsearchCluster, forbidden in\na preset.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.secureSettings": {
-        "description": "SecureSettings are Secrets that ECK loads into the keystore of every\nnode. The operator adds the credentials of snapshotStorageRef to the\nkeystore itself. Use this field for all other keystore entries.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.secureSettings.entries": {
-        "description": "Entries maps single keys to keystore entries. An empty list loads\nevery key of the Secret under its own name.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.cluster.secureSettings.entries.key": {
-        "description": "Key in the Secret.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.cluster.secureSettings.entries.path": {
-        "description": "Path is the keystore entry that the key becomes, for example\ns3.client.default.access_key.",
-        "anchor": "#securesettingentry"
-      },
-      "spec.cluster.secureSettings.secretName": {
-        "description": "SecretName is the Secret, in the namespace of the ElasticsearchCluster.",
-        "anchor": "#securesettingssource"
-      },
-      "spec.cluster.serviceAccount": {
-        "description": "ServiceAccount configures the ServiceAccount of the Elasticsearch pods.\nWhen name is unset, the account is <name>-es. The pods need no account\nwhile neither the cluster nor its preset sets this block and the\nsnapshot bucket uses no workload identity. The operator then deletes the\naccount only when the cluster owns it, because the operator created it\nor took it over. An account of that name that you created stays.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.serviceAccount.annotations": {
-        "description": "Annotations to set on the ServiceAccount that the operator creates.\nUsually these are workload-identity annotations (IRSA, GCP Workload\nIdentity, and more) that give the pods access to cloud resources, such\nas the snapshot bucket for backups. Except on connectors.serviceAccount\nof a CamundaCluster, the operator also adds the identity annotation of\neach referenced bucket that names an identity. An annotation set here\nwins over it. With create false, the operator sets no annotation. Add them\nto the existing ServiceAccount yourself.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.serviceAccount.create": {
-        "description": "Create makes the operator create and own the ServiceAccount. Defaults\nto true. False names a ServiceAccount that already exists. The operator\nthen does not create, annotate, or own it. If it does not exist, Ready\nreports InvalidReference. Ready does not report it on a suspended\nElasticsearchCluster or for connectors that are not enabled. It also\ndoes not report it for a component of a CamundaManagementCluster that\ndoes not run.\nWhile create is false, the operator never takes ownership of the\nServiceAccount, because it deletes an owned one with the resource. A\nswitch to false removes the owner reference from the account that the\noperator created. The account then stays when the resource is deleted.\nWith create true, the operator owns and annotates the account of that\nname, also one that it did not create. An account that another\nresource controls is not taken over, and the apply fails.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.serviceAccount.name": {
-        "description": "Name is the name of the ServiceAccount. When empty, the operator\nderives the name from the name of the resource, as the doc of each kind\nstates. The cloud provider uses this name. A workload identity that\nneeds no annotation, such as EKS Pod Identity, binds the principal\nsystem:serviceaccount:<namespace>:<name>.",
-        "anchor": "#serviceaccountspec"
-      },
-      "spec.cluster.snapshotStorageRef": {
-        "description": "SnapshotStorageRef names an ObjectStorageConfig, in the namespace of\nthis cluster, for the bucket of the snapshot repository of this\ncluster. When it is set, the operator does all the Elasticsearch work\nfor that bucket. It gives the nodes their credentials, registers the\nrepository, and publishes the repository name in the\nSearchConfig. A CamundaCluster on this storage needs it for\nbackups. The CamundaCluster must reference the same bucket.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.storageClassName": {
-        "description": "StorageClassName is the StorageClass of the data volumes. Defaults to\nthe default StorageClass of the Kubernetes cluster. The class cannot\nchange after the ECK Elasticsearch resource exists. A cluster whose ECK\nresource exists keeps its class and records a\nStorageClassChangeIgnored event. A cluster without an ECK resource\ntakes the new class, also a suspended cluster when it resumes. Volumes\nthat a suspension or whenDeleted Retain kept keep their class.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.storageSize": {
-        "description": "StorageSize is the size of the data volume of each node. Required\nunless the resolved preset provides it. It cannot shrink, because an\nElasticsearch data volume cannot become smaller in place. The API\nserver refuses a change of this field in an ElasticsearchCluster to a\nsmaller value. A smaller value is accepted when the field was not set\nbefore, or when a preset lowers the size. A cluster whose volumes are\nalready larger then keeps that size and records a StorageShrinkIgnored\nevent.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.suspend": {
-        "description": "Suspend stops the Elasticsearch cluster and keeps its data volumes.\nDefaults to false. The operator deletes the ECK Elasticsearch resource\nand keeps the volumes. When you set the field back to false, the\noperator creates the resource again, and ECK attaches the volumes\nagain.",
-        "anchor": "#elasticsearchclusterspec"
-      },
-      "spec.cluster.version": {
-        "description": "Version is the Elasticsearch version to deploy, as a full semantic\nversion. The operator refuses a version below 8.19, and 9.0 and 9.1,\nalso when it comes from the release, with Ready reason UnsupportedVersion.\nThese are the lowest floors of the Camunda minors that the operator\nsupports. Camunda 8.10 needs 8.19 or later, or 9.4 or later. Required unless the\nresolved release provides it. Forbidden in a preset.",
-        "anchor": "#elasticsearchclusterspec"
+        "description": "StorageClassName is the StorageClass of the data volumes. A server that\nnames a StorageClass of its own uses that one. When both are unset, the\nvolumes use the default StorageClass of the Kubernetes cluster. The\nStorageClass of a server cannot change after its ECK Elasticsearch\nresource exists. A server whose ECK resource exists keeps its\nStorageClass and records a StorageClassChangeIgnored event. A server\nwithout an ECK resource takes the new StorageClass, also a suspended\nserver when it resumes. Volumes that a suspension or whenDeleted Retain\nkept keep their StorageClass.",
+        "anchor": "#ecksettingsspec"
       }
     }
   }

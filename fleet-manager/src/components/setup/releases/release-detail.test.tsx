@@ -173,7 +173,7 @@ describe("ReleaseDetail", () => {
         environments: data.environments,
         namespaces: data.namespaces,
         clusters: data.clusters,
-        elasticsearchClusters: [],
+        searchServers: [],
         databaseServers: data.databaseServers,
         claims: data.claims,
       } as unknown as ReleasesData,

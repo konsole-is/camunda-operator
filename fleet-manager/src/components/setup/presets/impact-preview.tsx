@@ -5,7 +5,6 @@ import type { PresetImpact, RollMark } from "./impact";
 const WARN: ReadonlySet<RollMark> = new Set([
   "Pods roll",
   "Connectors restart",
-  "Pods may roll",
 ]);
 
 /**

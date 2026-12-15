@@ -29,13 +29,13 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
-// requestWithOutputs returns a PluginRequest of section elasticsearch at
+// requestWithOutputs returns a PluginRequest of section search-server at
 // generation 2, with an OutputsReady condition of the given status for the
 // given generation, or none when status is empty.
 func requestWithOutputs(status metav1.ConditionStatus, generation int64) *pluginsv1alpha1.PluginRequest {
 	request := &pluginsv1alpha1.PluginRequest{
-		ObjectMeta: metav1.ObjectMeta{Name: "orders-elasticsearch", Namespace: "team-a", Generation: 2},
-		Spec:       pluginsv1alpha1.PluginRequestSpec{Section: "elasticsearch"},
+		ObjectMeta: metav1.ObjectMeta{Name: "orders-search-server", Namespace: "team-a", Generation: 2},
+		Spec:       pluginsv1alpha1.PluginRequestSpec{Section: "search-server"},
 	}
 	if status != "" {
 		request.Status.Conditions = []metav1.Condition{{
@@ -63,7 +63,7 @@ func TestDefaultOperationalStatusHandler(t *testing.T) {
 			name:           "OutputsReady=True of the current generation is Operational",
 			request:        requestWithOutputs(metav1.ConditionTrue, 2),
 			want:           concepts.OperationalStatusOperational,
-			reasonContains: "The outputs of section elasticsearch are ready",
+			reasonContains: "The outputs of section search-server are ready",
 		},
 		{
 			name:           "OutputsReady=False is pending with the reason of the plugin",
@@ -81,7 +81,7 @@ func TestDefaultOperationalStatusHandler(t *testing.T) {
 			name:           "no OutputsReady is pending",
 			request:        requestWithOutputs("", 0),
 			want:           concepts.OperationalStatusPending,
-			reasonContains: "has not reported the outputs of section elasticsearch",
+			reasonContains: "has not reported the outputs of section search-server",
 		},
 	}
 
@@ -112,7 +112,7 @@ func TestDefaultOperationalStatusHandlerBoundsALongMessage(t *testing.T) {
 
 	assert.Equal(t, concepts.OperationalStatusPending, got.Status)
 	assert.LessOrEqual(t, len(got.Reason), conditions.MaxMessageLength)
-	assert.True(t, strings.HasPrefix(got.Reason, "The outputs of section elasticsearch are not ready (Provisioning)"))
+	assert.True(t, strings.HasPrefix(got.Reason, "The outputs of section search-server are not ready (Provisioning)"))
 }
 
 // Grace never reports Healthy where the operational handler is pending.

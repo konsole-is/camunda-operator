@@ -114,15 +114,14 @@ function withClaimEditable(
   return { ...r, spec: { ...r.spec, claimEditable } };
 }
 
-// The schema of the built-in elasticsearch registration in
-// internal/pluginstartup/schemas.go.
-const builtinElasticsearch = registration("elasticsearch", {
+// The required parameters of the built-in search-server registration.
+const builtinSearchServer = registration("search-server", {
   controller: { name: BUILTIN_CONTROLLER },
   parameters: {
     type: "object",
-    required: ["preset", "releaseRef"],
+    required: ["class", "releaseRef"],
     properties: {
-      preset: { type: "string", minLength: 1 },
+      class: { type: "string", minLength: 1 },
       releaseRef: { type: "string", minLength: 1 },
     },
   },
@@ -241,7 +240,7 @@ describe("unsetRequired", () => {
     expect(
       unsetNames(pluginWithRelease("object"), environmentWith({})),
     ).toEqual(["releaseRef"]);
-    expect(unsetNames(builtinElasticsearch, undefined)).toEqual(["preset"]);
+    expect(unsetNames(builtinSearchServer, undefined)).toEqual(["class"]);
   });
 
   it("gives releaseRef for a management plane claim", () => {

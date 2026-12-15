@@ -90,7 +90,8 @@ function data(managed = true): ClusterPageData {
     platformConfigs: [],
     managementAuthConfigs: [],
     grants: [],
-    elasticsearchClusters: [],
+    searchServers: [],
+    searchServerClasses: [],
     fieldDocs: {},
   };
 }

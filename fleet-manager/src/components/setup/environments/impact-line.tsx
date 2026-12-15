@@ -82,7 +82,7 @@ export function warningLine(warning: ReferenceWarning): string {
 const REMOVED_WORDS = {
   CamundaRelease: ["release", "release"],
   CamundaClusterPreset: ["cluster preset", "preset"],
-  ElasticsearchClusterPreset: ["Elasticsearch preset", "preset"],
+  SearchServerClass: ["search server class", "class"],
   DatabaseServerClass: ["database server class", "class"],
 } as const;
 

@@ -7,7 +7,7 @@ resources already made.
 
 | Inventory | What it stands up | Shape |
 | --- | --- | --- |
-| [`presets`](presets) | The two preset kinds, shared by the inventories below. | Applied once |
+| [`presets`](presets) | The preset of the orchestration clusters, shared by the inventories below. | Applied once |
 | [`releases`](releases) | One `CamundaRelease`, named by the clusters and the storage of the three inventories below it. | Applied once |
 | [`camunda-cluster/elasticsearch`](camunda-cluster/elasticsearch) | One orchestration cluster with Elasticsearch as its secondary storage. | Every field inline |
 | [`camunda-cluster/rdbms`](camunda-cluster/rdbms) | One orchestration cluster with PostgreSQL as its secondary storage, run by CloudNativePG. | Presets and release |
@@ -60,7 +60,7 @@ so a reader sees both and can compare its `CamundaCluster` with the one in
   inventory that uses a shared kind lists its directory first, `../../presets`
   or `../../releases`, so one command is still enough.
 - A resource that the operator publishes has no file. The
-  `SearchConfig` of an `ElasticsearchCluster`, the
+  `SearchConfig` of a `SearchServer`, the
   `DatabaseServerConfig` of a `DatabaseServer`, the `DatabaseConfig` of a
   `Database`, and the `ManagementAuthConfig` of a `CamundaManagementCluster`
   are all written by the operator. A file of the same name makes the producer
@@ -100,10 +100,10 @@ matrix entry differ, marker or no marker.
 
 The Camunda, Elasticsearch, and PostgreSQL versions are in the shared release
 [`releases/camunda-release.yaml`](releases/camunda-release.yaml). Every
-`CamundaCluster`, `ElasticsearchCluster`, and `DatabaseServer` that names it
+`CamundaCluster`, `SearchServer`, and `DatabaseServer` that names it
 takes them, and one edit to that file rolls all of them. An instance that must
 move before the fleet does sets `spec.version`, which wins over the release.
-The `ElasticsearchCluster` and the `CamundaCluster` of
+The `SearchServer` and the `CamundaCluster` of
 `camunda-cluster/elasticsearch` name no release and pin their versions inline.
 
 The other versions stay on the instance. `CamundaOptimize` pins its own.

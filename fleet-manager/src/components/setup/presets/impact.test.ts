@@ -274,64 +274,6 @@ describe("presetImpact of a cluster preset", () => {
   });
 });
 
-describe("presetImpact of an Elasticsearch preset", () => {
-  const es = fixtures.elasticsearchPresets[0];
-  const esUser = (
-    name: string,
-    spec: object,
-  ): Resource<"ElasticsearchCluster"> =>
-    ({
-      apiVersion: "providers.camunda.io/v1",
-      kind: "ElasticsearchCluster",
-      metadata: { namespace: "search", name },
-      spec: { presetRef: "standard", ...spec },
-    }) as Resource<"ElasticsearchCluster">;
-  const esSources: PresetSources = {
-    ...fixtures,
-    elasticsearchClusters: [
-      esUser("logs", {}),
-      esUser("pinned", { storageSize: "64Gi" }),
-    ],
-  };
-
-  it("marks Pods may roll for an Elasticsearch user whose merged spec changes, else Unchanged", () => {
-    const impact = presetImpact({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
-      before: es.spec,
-      after: { cluster: { ...es.spec.cluster, storageSize: "80Gi" } },
-      sources: esSources,
-    });
-    expect(
-      impact.rows.map((r) => [r.name, r.mark, r.connectorsRestart]),
-    ).toEqual([
-      ["logs", "Pods may roll", false],
-      ["pinned", "Unchanged", false],
-    ]);
-    expect(impact.notes).toEqual([]);
-  });
-
-  it("names the Elasticsearch storage rules", () => {
-    const impact = presetImpact({
-      kind: "ElasticsearchClusterPreset",
-      name: "standard",
-      before: es.spec,
-      after: {
-        cluster: {
-          ...es.spec.cluster,
-          storageSize: "32Gi",
-          storageClassName: "gp3",
-        },
-      },
-      sources: esSources,
-    });
-    expect(impact.notes).toEqual([
-      STORAGE_NOTES.ElasticsearchClusterPreset.shrink,
-      STORAGE_NOTES.ElasticsearchClusterPreset.storageClass,
-    ]);
-  });
-});
-
 describe("presetImpact while a list cannot be read", () => {
   it("lists no resource and no restart while the clusters cannot be read", () => {
     const impact = presetImpact({
@@ -363,25 +305,8 @@ describe("impactUnread", () => {
           { kind: "CamundaRelease", message: "forbidden" },
           { kind: "PluginRequest", message: "forbidden" },
         ],
-        ["CamundaCluster", "ElasticsearchCluster", "CamundaPlatformConfig"],
+        ["CamundaCluster", "SearchServer", "CamundaPlatformConfig"],
       ),
     ).toEqual(["CamundaCluster", "CamundaRelease", "CamundaPlatformConfig"]);
-  });
-
-  it("names only the users of an Elasticsearch preset", () => {
-    expect(
-      impactUnread(
-        "ElasticsearchClusterPreset",
-        [],
-        ["CamundaRelease", "ElasticsearchCluster"],
-      ),
-    ).toEqual(["ElasticsearchCluster"]);
-    expect(
-      impactUnread(
-        "ElasticsearchClusterPreset",
-        [{ kind: "CamundaCluster", message: "gone" }],
-        [],
-      ),
-    ).toEqual([]);
   });
 });

@@ -22,10 +22,19 @@ describe("saveEffects", () => {
     ]);
   });
 
+  it("says what a SearchServer does on a change of its bucket", () => {
+    expect(
+      saveEffects("ObjectStorageConfig", [
+        user("SearchServer", "orders-search"),
+      ]),
+    ).toEqual([
+      "SearchServer team-a/orders-search registers its snapshot repository again when the bucket, base path, region, or endpoint changes. A change of the workload identity restarts its pods.",
+    ]);
+  });
+
   it.each<[ContractKind, string]>([
     ["ObjectStorageConfig", "CamundaCluster"],
     ["ObjectStorageConfig", "CamundaClusterClaim"],
-    ["ObjectStorageConfig", "ElasticsearchCluster"],
     ["ObjectStorageConfig", "PluginRequest"],
     ["SearchConfig", "CamundaCluster"],
     ["SearchConfig", "CamundaClusterClaim"],

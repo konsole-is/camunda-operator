@@ -113,7 +113,7 @@ func resolveBackend(t *testing.T, c client.Client, cluster *v1.CamundaCluster) s
 
 func TestCheckBackend(t *testing.T) {
 	target := backendTarget(onSearch)
-	const key = "elasticsearch|https://es.ns.svc:9200"
+	const key = "search|https://es.ns.svc:9200"
 	claim := clustercomponents.StorageClaimSchema().LeaseName(key)
 	other := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "apps", UID: "uid-other"}}
 	lease := func(holder *v1.CamundaCluster) client.Object {
@@ -230,10 +230,10 @@ func TestDatabaseClaimKeyIsTheKeyThatTheRestorePins(t *testing.T) {
 func TestMovedBackendNamesBothBackends(t *testing.T) {
 	pinned := resolveBackend(t, backendClient(t, backendObjects()...), backendTarget(onSearch))
 
-	failure := MovedBackend(backendTarget(onSearch), "elasticsearch|https://old.ns.svc:9200", pinned)
+	failure := MovedBackend(backendTarget(onSearch), "search|https://old.ns.svc:9200", pinned)
 
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
-	assert.Contains(t, failure.Message, `now resolves to the backend "elasticsearch|https://old.ns.svc:9200"`)
-	assert.Contains(t, failure.Message, `started against "elasticsearch|https://es.ns.svc:9200"`)
+	assert.Contains(t, failure.Message, `now resolves to the backend "search|https://old.ns.svc:9200"`)
+	assert.Contains(t, failure.Message, `started against "search|https://es.ns.svc:9200"`)
 }

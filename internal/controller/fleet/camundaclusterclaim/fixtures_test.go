@@ -160,7 +160,7 @@ func createFixtures() {
 	plugin.serve(pluginstartup.RegistrationExistingSearch, map[string]string{
 		pluginstartup.OutputStorage: `{"search":"` + existingStorageName + `"}`,
 	})
-	plugin.serve(pluginstartup.RegistrationElasticsearch, map[string]string{
+	plugin.serve(pluginstartup.RegistrationSearchServer, map[string]string{
 		pluginstartup.OutputStorage: `{"search":"orders-es"}`,
 	})
 	plugin.serve(registrationTwoContracts, map[string]string{
@@ -250,25 +250,25 @@ func allowingEnvironment(sections map[string][]string) *fleetv1alpha1.Environmen
 	}
 }
 
-// elasticsearchEnvironment returns allowingEnvironment with elasticsearch
-// in secondary-storage, a claim-editable preset, and listed as the
-// Elasticsearch preset list.
-func elasticsearchEnvironment(listed ...string) *fleetv1alpha1.Environment {
+// searchServerEnvironment returns allowingEnvironment with search-server in
+// secondary-storage, a claim-editable class, and listed as the search server
+// class list.
+func searchServerEnvironment(listed ...string) *fleetv1alpha1.Environment {
 	environment := allowingEnvironment(map[string][]string{
-		pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationElasticsearch},
+		pluginstartup.SectionSecondaryStorage: {pluginstartup.RegistrationSearchServer},
 	})
-	environment.Spec.Presets.ElasticsearchCluster = listed
+	environment.Spec.SearchServerClasses = listed
 	environment.Spec.Parameters = map[string]fleetv1alpha1.ParameterPolicies{
-		pluginstartup.RegistrationElasticsearch: {"preset": {ClaimEditable: true}},
+		pluginstartup.RegistrationSearchServer: {"class": {ClaimEditable: true}},
 	}
 	return environment
 }
 
-// elasticsearchSelection selects elasticsearch in secondary-storage with
-// preset.
-func elasticsearchSelection(preset string) fleetv1alpha1.PluginSelection {
-	s := selection(pluginstartup.SectionSecondaryStorage, pluginstartup.RegistrationElasticsearch)
-	s.Parameters = &apiextensionsv1.JSON{Raw: []byte(`{"preset":"` + preset + `"}`)}
+// searchServerSelection selects search-server in secondary-storage with
+// class.
+func searchServerSelection(class string) fleetv1alpha1.PluginSelection {
+	s := selection(pluginstartup.SectionSecondaryStorage, pluginstartup.RegistrationSearchServer)
+	s.Parameters = &apiextensionsv1.JSON{Raw: []byte(`{"class":"` + class + `"}`)}
 	return s
 }
 

@@ -215,33 +215,52 @@ const STORAGE_OUTPUT = {
     "The storage contract of the cluster, as a JSON object with one key. The key search names a SearchConfig, and the key database names a DatabaseConfig.",
 };
 
-// The parameter schema of the built-in elasticsearch registration, as the
-// scenario claim-ready holds it, without the fields of overrides.
-const ELASTICSEARCH_PARAMETERS = {
+// The parameter schema of the built-in search-server registration, as the
+// scenario cluster-create holds it, without instances, size, storageSize,
+// and the fields of overrides.
+const SEARCH_SERVER_PARAMETERS = {
   type: "object",
-  required: ["preset", "releaseRef"],
+  required: ["class", "releaseRef"],
   properties: {
-    preset: {
+    class: {
       type: "string",
-      title: "Preset",
+      title: "Class",
       minLength: 1,
       description:
-        "The name of the ElasticsearchClusterPreset that the Elasticsearch cluster starts from.",
+        "The name of the SearchServerClass of the server. The class cannot change once the server exists.",
+    },
+    engine: {
+      type: "string",
+      title: "Engine",
+      enum: ["elasticsearch"],
+      default: "elasticsearch",
+      description:
+        "The search engine of the server. It cannot change once the server exists.",
     },
     overrides: {
       type: "object",
       title: "Overrides",
-      description: "The values that replace the values of the preset.",
+      description:
+        "The values of the claim that replace the values of the registration.",
     },
     releaseRef: {
       type: "string",
       title: "Release",
       minLength: 1,
       description:
-        "The name of the CamundaRelease that gives the Elasticsearch version. The claim controller sets it to the release of the claim.",
+        "The name of the CamundaRelease that gives the version of the search engine. The claim controller sets it to the release of the claim.",
     },
   },
 };
+
+const STORAGE_INPUTS = [
+  { name: "storageClassName", from: "volume-encryption/storageClassName" },
+  { name: "objectStorageConfig", from: "backup-storage/objectStorageConfig" },
+  {
+    name: "serviceAccountAnnotations",
+    from: "cloud-identity/serviceAccountAnnotations",
+  },
+];
 
 const DATABASE_OUTPUTS = [
   {
@@ -344,31 +363,13 @@ export function registrationSources(
   return {
     sections: CORE_SECTIONS.map((s) => structuredClone(s)),
     registrations: [
-      builtin(
-        "elasticsearch",
-        "New Elasticsearch cluster",
-        "secondary-storage",
-        {
-          mode: "Default",
-          claimEditable: ["overrides"],
-          inputs: [
-            {
-              name: "storageClassName",
-              from: "volume-encryption/storageClassName",
-            },
-            {
-              name: "objectStorageConfig",
-              from: "backup-storage/objectStorageConfig",
-            },
-            {
-              name: "serviceAccountAnnotations",
-              from: "cloud-identity/serviceAccountAnnotations",
-            },
-          ],
-          outputs: [STORAGE_OUTPUT],
-          parameters: ELASTICSEARCH_PARAMETERS,
-        },
-      ),
+      builtin("search-server", "New search server", "secondary-storage", {
+        mode: "Default",
+        claimEditable: ["class", "overrides"],
+        inputs: STORAGE_INPUTS,
+        outputs: [STORAGE_OUTPUT],
+        parameters: SEARCH_SERVER_PARAMETERS,
+      }),
       builtin("database-server", "New PostgreSQL server", "secondary-storage", {
         claimEditable: ["overrides"],
         outputs: [STORAGE_OUTPUT],

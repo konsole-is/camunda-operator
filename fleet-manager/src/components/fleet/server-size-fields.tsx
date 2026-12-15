@@ -35,7 +35,7 @@ type Parts = Record<SizeAmountField, string>;
 
 /**
  * ServerSizeFields edits value, the size values that a claim gives a
- * built-in database server. serverClass is the class that the server gets,
+ * built-in server. serverClass is the class that the server gets,
  * and serverSize.environment holds the values that apply without value.
  *
  * With size offers of the class, it offers the size of the environment and
@@ -267,8 +267,9 @@ export function ServerSizeFields({
         {offers.length > 0
           ? "The size of the environment applies until you pick an offer."
           : "The size fields start at the size that applies. A change sends the whole size with your change."}{" "}
-        An empty storage size, number of instances, or retention takes the value
-        of the environment.
+        {serverSize.retention
+          ? "An empty storage size, number of instances, or retention takes the value of the environment."
+          : "An empty storage size or number of instances takes the value of the environment."}
       </p>
     </fieldset>
   );
@@ -308,7 +309,7 @@ function SizeCard({
   return (
     <label
       className={cn(
-        "flex gap-2 rounded-md border p-2 text-sm",
+        "flex min-w-0 gap-2 rounded-md border p-2 text-sm",
         checked ? "border-accent" : "border-border",
         disabledReason ? "cursor-not-allowed" : "cursor-pointer",
       )}
@@ -323,7 +324,7 @@ function SizeCard({
       <span className="flex min-w-0 flex-col gap-1">
         <span
           className={cn(
-            "font-medium",
+            "break-words font-medium",
             disabledReason ? "text-muted" : "text-text",
           )}
         >

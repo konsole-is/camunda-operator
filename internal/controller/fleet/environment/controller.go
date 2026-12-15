@@ -38,7 +38,6 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
@@ -54,8 +53,8 @@ const controllerName = "environment"
 var lookupObjects = map[string]func() client.Object{
 	kindPlatformConfig:      func() client.Object { return &v1.CamundaPlatformConfig{} },
 	kindClusterPreset:       func() client.Object { return &v1.CamundaClusterPreset{} },
-	kindElasticsearchPreset: func() client.Object { return &providersv1.ElasticsearchClusterPreset{} },
 	kindDatabaseServerClass: func() client.Object { return &v1.DatabaseServerClass{} },
+	kindSearchServerClass:   func() client.Object { return &v1.SearchServerClass{} },
 	kindRelease:             func() client.Object { return &v1.CamundaRelease{} },
 	kindSection:             func() client.Object { return &pluginsv1alpha1.PluginSection{} },
 	kindRegistration:        func() client.Object { return &pluginsv1alpha1.PluginRegistration{} },
@@ -72,8 +71,7 @@ type Reconciler struct {
 
 // +kubebuilder:rbac:groups=fleet.camunda.io,resources=environments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=fleet.camunda.io,resources=environments/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases;camundaclusterpresets;databaseserverclasses;camundaplatformconfigs,verbs=get;list;watch
-// +kubebuilder:rbac:groups=providers.camunda.io,resources=elasticsearchclusterpresets,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases;camundaclusterpresets;databaseserverclasses;searchserverclasses;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginsections;pluginregistrations,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 
@@ -169,8 +167,8 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&corev1.Namespace{}, all, builder.OnlyMetadata).
 		Watches(&v1.CamundaPlatformConfig{}, all).
 		Watches(&v1.CamundaClusterPreset{}, all).
-		Watches(&providersv1.ElasticsearchClusterPreset{}, all).
 		Watches(&v1.DatabaseServerClass{}, all).
+		Watches(&v1.SearchServerClass{}, all).
 		Watches(&v1.CamundaRelease{}, all).
 		Watches(&pluginsv1alpha1.PluginSection{}, all).
 		Watches(&pluginsv1alpha1.PluginRegistration{}, all).

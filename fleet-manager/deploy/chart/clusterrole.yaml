@@ -27,9 +27,6 @@ rules:
       - pointintimerestores
       - backupschedules
     verbs: [get, list, watch, create, update, patch, delete]
-  - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusterpresets]
-    verbs: [get, list, watch, create, update, patch, delete]
   # The operator creates the settings default, and the app edits settings
   # that exist.
   - apiGroups: [providers.camunda.io]
@@ -51,12 +48,14 @@ rules:
       - camundaoptimizes
       - databaseservers
       - databaseserverclasses
+      - searchservers
+      - searchserverclasses
       - databases
       - databasebackups
       - databaserestores
     verbs: [get, list, watch]
   - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters]
+    resources: [ecksettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]

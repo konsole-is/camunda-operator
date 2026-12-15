@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "name": "A storage selection whose request gets no class passes, and the parameter schema decides",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server"
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

@@ -1,6 +1,6 @@
 # SearchConfig
 
-`SearchConfig` is a namespaced [contract](index.md#contracts) kind that tells an orchestration cluster where its search engine is and how to authenticate. An `ElasticsearchCluster` creates it, or you create it by hand. The only engine is `elasticsearch`.
+`SearchConfig` is a namespaced [contract](index.md#contracts) kind that tells an orchestration cluster where its search engine is and how to authenticate. A [SearchServer](searchserver.md) creates it, or you create it by hand. The only engine is `elasticsearch`.
 
 The orchestration cluster needs the connection details and the credentials of its search engine. This kind carries them, so the producer of the search engine and the cluster that uses it do not need to know each other. The operator provisions nothing from it. It checks the references, reads the version of the server, and reports the result on `Ready`.
 
@@ -8,13 +8,10 @@ The contract lives in the namespace of the consuming cluster. A `CamundaCluster`
 
 | Role | Who |
 | --- | --- |
-| Producers | [ElasticsearchCluster](elasticsearchcluster.md) (named by its `searchConfig` field), or you, by hand |
+| Producers | [SearchServer](searchserver.md) (named by its `searchConfig` field), or you, by hand |
 | Consumers | [CamundaCluster](camundacluster.md) through `spec.storage.search`. It reads `status.serverVersion` to check the Elasticsearch version of its minor. [CamundaOptimize](camundaoptimize.md), and the backup and restore kinds, read the contract of their cluster. |
 
 A cluster on a relational database names a [DatabaseConfig](databaseconfig.md) in `spec.storage.database` instead. [Secondary storage](../guides/secondary-storage.md) shows both forms.
-
-!!! note "SecondaryStorageConfig is removed"
-    Earlier releases had a `SecondaryStorageConfig` kind. It is gone, with no migration. For Elasticsearch, copy the fields of its `spec.elasticsearch` block into a `SearchConfig` with `engine: elasticsearch`. For a relational database, name its `DatabaseConfig` directly. Then set `spec.storage` on the cluster.
 
 The smallest contract names the endpoint and the credentials:
 
@@ -51,7 +48,7 @@ spec:
 
 ```mermaid
 graph LR
-    ESC[ElasticsearchCluster] -->|searchConfig| SC[SearchConfig]
+    SS[SearchServer] -->|searchConfig| SC[SearchConfig]
     SC -.->|credentialsSecretRef, caSecretRef| SEC[Secret]
     SC -.->|reads the version| ES["Elasticsearch server"]
     CC[CamundaCluster] -.->|storage.search| SC
@@ -66,7 +63,7 @@ One `CamundaCluster` writes one search engine. The operator claims the address o
 
 `nodeCount` is the number of data nodes of the Elasticsearch cluster. A consumer that sets no index replica count of its own takes its count from it. One node gives 0 replicas. Two or more nodes give 1 replica. A one-node Elasticsearch then keeps green health while Camunda writes to it.
 
-An [ElasticsearchCluster](elasticsearchcluster.md) fills `nodeCount` from its `replicas`. For an Elasticsearch that you run yourself, set it by hand:
+A [SearchServer](searchserver.md) fills `nodeCount` from its `instances`. For an Elasticsearch that you run yourself, set it by hand:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -106,7 +103,7 @@ status:
       message: Reached the server. It runs Elasticsearch 9.4.10
 ```
 
-The user needs the `monitor` cluster privilege to read the version. Without it, the contract reports `ConnectionFailed`. The user that an `ElasticsearchCluster` creates has it. Camunda documents a setup [without cluster privileges](https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/). The user of the contract still needs `monitor` there.
+The user needs the `monitor` cluster privilege to read the version. Without it, the contract reports `ConnectionFailed`. The user that a `SearchServer` creates has it. Camunda documents a setup [without cluster privileges](https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/). The user of the contract still needs `monitor` there.
 
 `Ready` is `True` only when the server answered. If the server does not answer, `Ready` is `False` with reason `ConnectionFailed`, and the message names the endpoint and the error.
 
@@ -164,9 +161,9 @@ The [API reference](api-reference.md#searchconfig) lists every field of `SearchC
 - `spec.snapshotRepository` must match `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and must be at most 253 characters.
 - The other fields can change.
 
-## An ECK cluster with a self-signed certificate
+## A search server on ECK with a self-signed certificate
 
-A manifest for an ECK cluster with a self-signed certificate and a registered snapshot repository. The names are the ones that an `ElasticsearchCluster` named `my-cluster-es` publishes:
+A manifest for a search server on ECK with a self-signed certificate and a registered snapshot repository. The names are the ones that a `SearchServer` named `my-cluster-es` publishes:
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -189,7 +186,7 @@ spec:
 
 ## Related
 
-- [ElasticsearchCluster](elasticsearchcluster.md): creates and refreshes this contract, named by its `searchConfig` field.
+- [SearchServer](searchserver.md): creates and refreshes this contract, named by its `searchConfig` field.
 - [CamundaCluster](camundacluster.md): uses this contract through `spec.storage.search`, and reads `status.serverVersion` to check the Elasticsearch version of its minor.
 - [DatabaseConfig](databaseconfig.md): the contract that a cluster on a relational database names in `spec.storage.database`.
 - [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): finds this contract through the storage of the cluster that it backs up.

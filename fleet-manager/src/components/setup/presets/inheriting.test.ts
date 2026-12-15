@@ -67,42 +67,15 @@ describe("inheritingRows", () => {
     expect(paths).toEqual(["zeebe.replicas", "zeebe.storageClassName"]);
   });
 
-  it("gives an Elasticsearch user the fields it sets over the preset, with no link", () => {
-    const fixtures = presetFixtures();
-    fixtures.elasticsearchClusters = [
-      {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchCluster",
-        metadata: { namespace: "team-orders", name: "search" },
-        spec: {
-          presetRef: "standard",
-          version: "8.19.0",
-          replicas: 1,
-        },
-      } as Resource<"ElasticsearchCluster">,
-    ];
-    expect(inheritingRows(fixtures.elasticsearchPresets[0], fixtures)).toEqual([
-      {
-        kind: "ElasticsearchCluster",
-        namespace: "team-orders",
-        name: "search",
-        environment: "Production",
-        ownFields: [{ path: "replicas" }],
-      },
-    ]);
-  });
-
   it("has no environment for a namespace without one", () => {
     const fixtures = presetFixtures();
-    fixtures.elasticsearchClusters = [
-      {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchCluster",
-        metadata: { namespace: "platform", name: "search" },
-        spec: { presetRef: "standard" },
-      } as Resource<"ElasticsearchCluster">,
-    ];
-    const [row] = inheritingRows(fixtures.elasticsearchPresets[0], fixtures);
+    fixtures.clusters.push({
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaCluster",
+      metadata: { namespace: "platform", name: "lab" },
+      spec: { presetRef: "spare" },
+    } as Resource<"CamundaCluster">);
+    const [row] = inheritingRows(fixtures.clusterPresets[1], fixtures);
     expect(row.environment).toBeUndefined();
     expect(row.ownFields).toEqual([]);
   });
@@ -116,9 +89,9 @@ describe("inheritingRows", () => {
 
 describe("inheritingUnread", () => {
   it("names the kind of the inheriting resources while it is not read", () => {
-    const errors = [{ kind: "ElasticsearchCluster", message: "forbidden" }];
-    expect(inheritingUnread("ElasticsearchClusterPreset", errors, [])).toEqual([
-      "ElasticsearchCluster",
+    const errors = [{ kind: "CamundaCluster", message: "forbidden" }];
+    expect(inheritingUnread("CamundaClusterPreset", errors, [])).toEqual([
+      "CamundaCluster",
     ]);
   });
 
@@ -129,9 +102,9 @@ describe("inheritingUnread", () => {
   });
 
   it("names nothing when only other kinds are not read", () => {
-    const errors = [{ kind: "CamundaCluster", message: "forbidden" }];
+    const errors = [{ kind: "CamundaRelease", message: "forbidden" }];
     expect(
-      inheritingUnread("ElasticsearchClusterPreset", errors, ["Environment"]),
+      inheritingUnread("CamundaClusterPreset", errors, ["Environment"]),
     ).toEqual([]);
   });
 });

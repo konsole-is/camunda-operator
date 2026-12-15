@@ -53,6 +53,7 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
     releases,
     namespaceCreation,
     databaseServerClasses,
+    searchServerClasses,
     ...rest
   } = structuredClone(draft.spec);
   const spec: Environment["spec"] = {};
@@ -62,11 +63,12 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
   }
   const compactPresets = compact({
     camundaCluster: presets?.camundaCluster,
-    elasticsearchCluster: presets?.elasticsearchCluster,
   });
   if (compactPresets) spec.presets = compactPresets;
   if (databaseServerClasses?.length)
     spec.databaseServerClasses = databaseServerClasses;
+  if (searchServerClasses?.length)
+    spec.searchServerClasses = searchServerClasses;
   const compactReleases = compact({
     allowed: releases?.allowed,
     default: releases?.default,

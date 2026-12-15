@@ -85,7 +85,7 @@ func TestCheckNamesPassesDistinctNames(t *testing.T) {
 
 func TestCheckNamesRefusesTwoOptionsOfAOneSection(t *testing.T) {
 	selections := []fleetv1alpha1.PluginSelection{
-		{Section: "secondary-storage", Registration: "elasticsearch"},
+		{Section: "secondary-storage", Registration: "search-server"},
 		{Section: "secondary-storage", Registration: "database-server"},
 	}
 
@@ -94,7 +94,7 @@ func TestCheckNamesRefusesTwoOptionsOfAOneSection(t *testing.T) {
 	assert.Equal(t, fleetv1alpha1.ReasonNotAllowed, failure.Reason)
 	assert.Equal(
 		t,
-		`section "secondary-storage" takes one option, and the claim selects "elasticsearch" and "database-server"`,
+		`section "secondary-storage" takes one option, and the claim selects "search-server" and "database-server"`,
 		failure.Message,
 	)
 }

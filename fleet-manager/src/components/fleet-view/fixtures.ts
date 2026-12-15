@@ -59,7 +59,7 @@ function claim(namespace: string, name: string, conditions?: Condition[]) {
     spec: {
       presetRef: "medium",
       plugins: [
-        { section: "secondary-storage", registration: "elasticsearch" },
+        { section: "secondary-storage", registration: "search-server" },
       ],
     },
     status: { conditions },
@@ -133,8 +133,8 @@ const shared: Partial<FleetSources> = {
   registrations: [
     {
       kind: "PluginRegistration",
-      metadata: { name: "elasticsearch" },
-      spec: { label: "New Elasticsearch cluster" },
+      metadata: { name: "search-server" },
+      spec: { label: "New search server" },
     } as unknown as Resource<"PluginRegistration">,
   ],
 };

@@ -79,22 +79,23 @@ This reference has three results:
 
 ### Elasticsearch: the snapshot repository
 
-Camunda writes the Elasticsearch part of a backup into a snapshot repository. The `ElasticsearchCluster` registers it. Set `spec.snapshotStorageRef` to the same `ObjectStorageConfig` that the cluster references:
+Camunda writes the Elasticsearch part of a backup into a snapshot repository. The `SearchServer` registers it. Set `spec.backupStorage.objectStorageRef` to the same `ObjectStorageConfig` that the cluster references:
 
 ```yaml
-apiVersion: providers.camunda.io/v1
-kind: ElasticsearchCluster
+apiVersion: core.camunda.io/v1
+kind: SearchServer
 metadata:
   name: my-cluster-es
   namespace: my-cluster-ns
 spec:
-  # ... version, replicas, storageSize, searchConfig
-  snapshotStorageRef: my-backup-bucket
+  backupStorage:
+    objectStorageRef: my-backup-bucket
+  # ... the rest of your server
 ```
 
-The operator registers the repository `my-cluster-ns.my-cluster-es` in Elasticsearch and publishes its name in the `SearchConfig` as `snapshotRepository`. The `CamundaCluster` points Camunda at it.
+The server registers the repository `my-cluster-ns.my-cluster-es` in Elasticsearch and publishes its name in the `SearchConfig` as `snapshotRepository`. The `CamundaCluster` points Camunda at it.
 
-Make sure that the repository is ready before you take a backup. The `ElasticsearchCluster` reports it:
+Make sure that the repository is ready before you take a backup. The `SearchServer` reports it:
 
 ```yaml
 status:
@@ -372,12 +373,12 @@ The Status section of [LogicalBackupElasticsearch](../crds/logicalbackupelastics
 
 ## Related
 
-- [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup kind of an Elasticsearch cluster, with every status field.
+- [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup of a `CamundaCluster` on Elasticsearch, with every status field.
 - [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md): the backup kind of a PostgreSQL cluster, with `spec.dump` and every status field.
 - [BackupSchedule](../crds/backupschedule.md): backups on a cron schedule, with retention.
 - [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one database, with no cluster.
 - [ObjectStorageConfig](../crds/objectstorageconfig.md): the bucket, with examples for S3, GCS, Azure Blob, and static credentials.
-- [ElasticsearchCluster](../crds/elasticsearchcluster.md): `spec.snapshotStorageRef` and the snapshot repository.
+- [SearchServer](../crds/searchserver.md#snapshot-repository): `spec.backupStorage` and the snapshot repository.
 - [CamundaCluster](../crds/camundacluster.md): `spec.backupStorageRef`, `spec.backup`, and `status.management`.
 - [Secondary storage](./secondary-storage.md): how a cluster gets its Elasticsearch or PostgreSQL backend.
 - [DatabaseServer](../crds/databaseserver.md): the continuous archive of a PostgreSQL server, which is separate from the backups on this page.

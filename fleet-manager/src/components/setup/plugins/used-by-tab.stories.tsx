@@ -13,15 +13,15 @@ const healthy = [
   condition("Ready", "True", "Healthy"),
 ] as never;
 
-const esRows = usedByRows(
-  "elasticsearch",
+const searchRows = usedByRows(
+  "search-server",
   registrationSources({
     requests: [
       pluginRequest(
         "team-orders",
         "orders-secondary-storage",
         {
-          registration: "elasticsearch",
+          registration: "search-server",
           section: "secondary-storage",
           claimRef: { kind: "CamundaClusterClaim", name: "orders" },
           target: { kind: "CamundaCluster", name: "orders" },
@@ -30,21 +30,15 @@ const esRows = usedByRows(
         {
           conditions: healthy,
           summary: [
-            { label: "Health", value: "green", severity: "Info" },
-            { label: "Nodes", value: "3" },
+            {
+              label: "SearchServer",
+              value: "orders-search, Elasticsearch 9.2.4, Ready",
+              severity: "Info",
+            },
+            { label: "Disk", value: "50Gi per node", severity: "Info" },
           ],
           resources: [
-            {
-              kind: "ElasticsearchCluster",
-              name: "orders-es",
-              role: "Search and secondary storage",
-              onOrphan: "Kept",
-            },
-            {
-              kind: "SearchConfig",
-              name: "orders-es",
-              onOrphan: "Kept",
-            },
+            { kind: "SearchServer", name: "orders-search", onOrphan: "Kept" },
           ],
         },
       ),
@@ -129,13 +123,13 @@ const planeRows = usedByRows(
 const meta = {
   title: "setup/plugins/UsedByTab",
   component: UsedByTab,
-  args: { rows: esRows, unread: [] },
+  args: { rows: searchRows, unread: [] },
 } satisfies Meta<typeof UsedByTab>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const BuiltInElasticsearch: Story = {
-  name: "Built-in elasticsearch with its resources",
+export const BuiltInSearchServer: Story = {
+  name: "Built-in search server with its resources",
 };
 
 export const RefusedGrant: Story = {

@@ -801,17 +801,14 @@ var _ = Describe("CamundaRelease schema", func() {
 		Entry(
 			"accepts the storage versions",
 			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{Version: "9.2.8"}
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{Version: "17"}
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+					},
+				}
 			},
 			"",
-		),
-		Entry(
-			"rejects an elasticsearch version that is not x.y.z",
-			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{Version: "9.2"}
-			},
-			"spec.elasticsearch.version",
 		),
 		Entry(
 			"rejects a databaseServer version that is not a bare major",
@@ -821,10 +818,62 @@ var _ = Describe("CamundaRelease schema", func() {
 			"spec.databaseServer.version",
 		),
 		Entry(
+			"accepts a search server version for each engine",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+					},
+				}
+			},
+			"",
+		),
+		Entry(
+			"rejects two search server versions for one engine",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.1"},
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4.2"},
+					},
+				}
+			},
+			"Duplicate value",
+		),
+		Entry(
+			"rejects a search server entry with an empty version",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{Engine: v1.SearchEngineElasticsearch, Version: ""}},
+				}
+			},
+			"spec.searchServer.versions[0].version in body should match",
+		),
+		Entry(
+			"rejects a search server version that is not x.y.z",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{
+						{Engine: v1.SearchEngineElasticsearch, Version: "9.4"},
+					},
+				}
+			},
+			"spec.searchServer.versions[0].version",
+		),
+		Entry(
+			"rejects a search server engine outside the enum",
+			func(o *v1.CamundaRelease) {
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{Engine: "opensearch", Version: "3.1.0"}},
+				}
+			},
+			"spec.searchServer.versions[0].engine",
+		),
+		Entry(
 			"accepts empty storage blocks",
 			func(o *v1.CamundaRelease) {
-				o.Spec.Elasticsearch = &v1.ReleaseElasticsearchSpec{}
 				o.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{}
+				o.Spec.SearchServer = &v1.ReleaseSearchServerSpec{}
 			},
 			"",
 		),
@@ -840,6 +889,27 @@ var _ = Describe("CamundaRelease schema", func() {
 			"value or valueFrom",
 		),
 	)
+
+	// A typed client always sends the version key, so this spec sends the
+	// object raw.
+	It("rejects a searchServer.versions entry without the version key", func() {
+		obj := &unstructured.Unstructured{Object: map[string]any{
+			"apiVersion": v1.GroupVersion.String(),
+			"kind":       "CamundaRelease",
+			"metadata":   map[string]any{"name": "cr-" + utilrand.String(8)},
+			"spec": map[string]any{
+				"version": "8.9.4",
+				"searchServer": map[string]any{
+					"versions": []any{map[string]any{"engine": "elasticsearch"}},
+				},
+			},
+		}}
+
+		Expect(k8sClient.Create(ctx, obj)).To(MatchError(SatisfyAll(
+			ContainSubstring("spec.searchServer.versions[0].version"),
+			ContainSubstring("Required value"),
+		)))
+	})
 })
 
 var _ = Describe("CamundaClusterPreset schema", func() {

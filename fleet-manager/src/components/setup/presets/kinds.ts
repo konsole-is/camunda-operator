@@ -2,23 +2,15 @@ import type { Resource } from "@/lib/k8s/kinds";
 import type { PresetKind } from "@/lib/usage";
 import type { PresetSources } from "./sources";
 
-/** PresetObject is a preset of either kind. */
-export type PresetObject =
-  Resource<"CamundaClusterPreset"> | Resource<"ElasticsearchClusterPreset">;
+/** PresetObject is a preset of a kind of PRESET_KINDS. */
+export type PresetObject = Resource<"CamundaClusterPreset">;
 
 /** PRESET_KINDS holds each preset kind with its URL slug and its label, in the order of the pages. */
 export const PRESET_KINDS: readonly {
   kind: PresetKind;
   slug: string;
   label: string;
-}[] = [
-  { kind: "CamundaClusterPreset", slug: "cluster", label: "Cluster" },
-  {
-    kind: "ElasticsearchClusterPreset",
-    slug: "elasticsearch",
-    label: "Elasticsearch",
-  },
-];
+}[] = [{ kind: "CamundaClusterPreset", slug: "cluster", label: "Cluster" }];
 
 /** PRESETS_HREF is the path of the Presets page. */
 export const PRESETS_HREF = "/setup/presets";
@@ -54,7 +46,5 @@ export function presetsOf(
   switch (kind) {
     case "CamundaClusterPreset":
       return sources.clusterPresets;
-    case "ElasticsearchClusterPreset":
-      return sources.elasticsearchPresets;
   }
 }

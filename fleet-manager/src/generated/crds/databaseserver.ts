@@ -70,9 +70,11 @@ export interface DatabaseServerSpec {
     };
     /**
      * ServiceAccountName is the ServiceAccount of the workloads of the server.
-     * A class that runs pods creates it and runs each pod under it. When
-     * unset, the class cloudnative-pg uses <server name>-postgres. It cannot
-     * be added, changed, or removed after the server is created.
+     * A class that runs pods creates it and runs each pod under it. The
+     * server takes over an existing ServiceAccount of that name that no other
+     * owner controls, and Kubernetes deletes the account with the server. When
+     * unset, the class chooses the name. It cannot be added, changed, or
+     * removed after the server is created.
      */
     serviceAccountName?: string;
   };
@@ -199,12 +201,11 @@ export interface DatabaseServerSpec {
     };
     /**
      * Size is the size of the data volume of each instance. A class that runs
-     * the database in pods needs it. A server of the class cloudnative-pg
-     * without it is not Ready, with the reason StorageSizeMissing.
+     * the server in pods needs it. A server of such a class without it is not
+     * Ready, with the reason StorageSizeMissing.
      *
      * Size can be added later. Once set, it cannot decrease and cannot be
-     * removed, because a data volume of PostgreSQL cannot become smaller in
-     * place.
+     * removed, because a data volume cannot become smaller in place.
      */
     size?: number | string;
   };

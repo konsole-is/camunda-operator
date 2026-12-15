@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, within } from "storybook/test";
+import { fn } from "storybook/test";
 import { presetDraftOf } from "./draft";
 import { presetFixtures } from "./fixtures";
 import { PresetEditor } from "./preset-editor";
 
 const sources = presetFixtures();
 const medium = sources.clusterPresets[0];
-const es = sources.elasticsearchPresets[0];
 
 const meta = {
   title: "setup/presets/PresetEditor",
@@ -26,42 +25,16 @@ type Story = StoryObj<typeof meta>;
 
 export const ClusterPreset: Story = { name: "Cluster preset" };
 
-export const ElasticsearchPreset: Story = {
-  name: "Elasticsearch preset",
-  args: {
-    kind: "ElasticsearchClusterPreset",
-    draft: presetDraftOf(es),
-    live: es.spec.cluster,
-  },
-  play: async ({ canvas }) => {
-    const settings = canvas.getByRole("region", {
-      name: "Elasticsearch settings",
-    });
-    await expect(
-      within(settings).getByRole("group", { name: "replicas" }),
-    ).toBeVisible();
-    await expect(
-      canvas.getByRole("list", { name: "Merge rules of Elasticsearch" }),
-    ).toBeVisible();
-  },
-};
-
 export const AMissingSecretKey: Story = {
   name: "A missing Secret key",
   args: {
-    kind: "ElasticsearchClusterPreset",
     draft: {
       description: "",
       body: {
-        ...es.spec.cluster,
-        extraEnv: [
-          {
-            name: "S3_SECRET",
-            valueFrom: {
-              secretKeyRef: { name: "snapshot-credentials", key: "secret" },
-            },
-          },
-        ],
+        ...medium.spec.cluster,
+        auth: {
+          clientSecretRef: { name: "snapshot-credentials", key: "secret" },
+        },
       },
     },
     secrets: {
@@ -73,10 +46,5 @@ export const AMissingSecretKey: Story = {
 
 export const SecretsNotKnown: Story = {
   name: "Secrets not known",
-  args: {
-    kind: "ElasticsearchClusterPreset",
-    draft: presetDraftOf(es),
-    live: es.spec.cluster,
-    secretsUnread: ["ElasticsearchCluster"],
-  },
+  args: { secretsUnread: ["CamundaCluster"] },
 };

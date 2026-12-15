@@ -28,11 +28,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/adapter"
-	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/elasticsearch"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/postgresql"
+	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin/searchserver"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
@@ -105,32 +104,32 @@ func TestContractsOfUnparsableParametersAreEmpty(t *testing.T) {
 	}
 }
 
-func TestElasticsearchRefusesParameterNamesInAnotherCase(t *testing.T) {
-	schema, err := newParameterSchema(schemaOf(t, pluginstartup.RegistrationElasticsearch))
+func TestSearchServerRefusesParameterNamesInAnotherCase(t *testing.T) {
+	schema, err := newParameterSchema(schemaOf(t, pluginstartup.RegistrationSearchServer))
 	require.NoError(t, err)
 	r := &Reconciler{
 		APIReader: fakeReader(t),
-		schemas:   map[string]*parameterSchema{pluginstartup.RegistrationElasticsearch: schema},
+		schemas:   map[string]*parameterSchema{pluginstartup.RegistrationSearchServer: schema},
 	}
 	tests := []struct{ params, field string }{
-		{`{"preset":"small","releaseRef":"approved","releaseref":"other"}`, "releaseref"},
-		{`{"preset":"small","releaseRef":"approved","Overrides":{"replicas":0}}`, "Overrides"},
-		{`{"preset":"small","releaseRef":"approved","overrides":{"Replicas":0}}`, "Replicas"},
+		{`{"class":"eck","releaseRef":"approved","releaseref":"other"}`, "releaseref"},
+		{`{"class":"eck","releaseRef":"approved","Overrides":{"instances":0}}`, "Overrides"},
+		{`{"class":"eck","releaseRef":"approved","overrides":{"Instances":0}}`, "Instances"},
 		{
-			`{"preset":"small","releaseRef":"approved","overrides":{"resources":` +
-				`{"limits":{"memory":"1Gi"},"Limits":{"memory":"4Gi"}}}}`,
-			"Limits",
+			`{"class":"eck","releaseRef":"approved","overrides":{"size":` +
+				`{"resources":{"limits":{"memory":"1Gi"}},"Resources":{"limits":{"memory":"4Gi"}}}}}`,
+			"Resources",
 		},
 		{
-			`{"preset":"small","releaseRef":"approved","overrides":{"scheduling":` +
-				`{"tolerations":[{"Key":"pool","value":"es"}]}}}`,
-			"Key",
+			`{"class":"eck","releaseRef":"approved","overrides":{"size":` +
+				`{"instanceClass":"m6g.large.search","InstanceClass":"r6g.large.search"}}}`,
+			"InstanceClass",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.field, func(t *testing.T) {
-			_, err := r.build(t.Context(), elasticsearchRequest(tt.params, nil), elasticsearch.Handler{})
+			_, err := r.build(t.Context(), searchServerRequest(tt.params, nil), searchserver.Handler{})
 
 			var failure *conditions.PreCheckFailure
 			require.ErrorAs(t, err, &failure)
@@ -140,20 +139,20 @@ func TestElasticsearchRefusesParameterNamesInAnotherCase(t *testing.T) {
 	}
 }
 
-func TestElasticsearchOrphanReadsTheClusterWithoutTheCache(t *testing.T) {
-	stored := elasticsearchRequest(`{"preset":"small"}`, nil)
-	stored.UID = "request-uid"
+func TestSearchServerOrphanReadsTheServerWithoutTheCache(t *testing.T) {
+	stored := searchServerRequest(`{"class":"eck","releaseRef":"approved"}`, nil)
+	stored.UID = requestUID
 	stored.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan
 	stored.Finalizers = []string{pluginsv1alpha1.FinalizerCleanup}
-	cluster := &providersv1.ElasticsearchCluster{ObjectMeta: metav1.ObjectMeta{
-		Name: "orders-es", Namespace: stored.Namespace,
+	server := &v1.SearchServer{ObjectMeta: metav1.ObjectMeta{
+		Name: "orders-search", Namespace: stored.Namespace,
 		OwnerReferences: []metav1.OwnerReference{{
 			APIVersion: pluginsv1alpha1.GroupVersion.String(), Kind: "PluginRequest",
 			Name: stored.Name, UID: stored.UID, Controller: new(true),
 		}},
 	}}
-	apiServer := fakeReader(t, stored, cluster)
-	// The cache has not seen the cluster yet. Writes reach the API server.
+	apiServer := fakeReader(t, stored, server)
+	// The cache has not seen the server yet. Writes reach the API server.
 	cached := uncachedReads{Client: apiServer, reader: fakeReader(t)}
 	request := &pluginsv1alpha1.PluginRequest{}
 	require.NoError(t, apiServer.Get(t.Context(), client.ObjectKeyFromObject(stored), request))
@@ -163,11 +162,11 @@ func TestElasticsearchOrphanReadsTheClusterWithoutTheCache(t *testing.T) {
 		APIReader: apiServer, Owner: request,
 	}
 
-	_, err := r.finalize(t.Context(), rec, request, elasticsearch.Handler{})
+	_, err := r.finalize(t.Context(), rec, request, searchserver.Handler{})
 	require.NoError(t, err)
 
-	var got providersv1.ElasticsearchCluster
-	require.NoError(t, apiServer.Get(t.Context(), client.ObjectKeyFromObject(cluster), &got))
+	var got v1.SearchServer
+	require.NoError(t, apiServer.Get(t.Context(), client.ObjectKeyFromObject(server), &got))
 	assert.Empty(t, got.OwnerReferences)
 }
 
@@ -206,10 +205,10 @@ func TestPostgreSQLDeleteKeepsTheFinalizerWhileTheDatabaseRemains(t *testing.T) 
 	assert.False(t, live.DeletionTimestamp.IsZero())
 }
 
-// elasticsearchRequest returns an elasticsearch request of the claim orders
-// with params and inputs.
-func elasticsearchRequest(params string, inputs map[string]string) *pluginsv1alpha1.PluginRequest {
-	request := requestFor(pluginstartup.RegistrationElasticsearch, params)
+// searchServerRequest returns a search-server request of the claim orders with
+// params and inputs.
+func searchServerRequest(params string, inputs map[string]string) *pluginsv1alpha1.PluginRequest {
+	request := requestFor(pluginstartup.RegistrationSearchServer, params)
 	request.Spec.ClaimRef.Name = "orders"
 	request.Spec.Inputs = inputs
 

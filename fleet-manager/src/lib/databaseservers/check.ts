@@ -21,7 +21,7 @@ export const MAX_RETENTION_DAYS = 36500;
 export const MAX_INSTANCES = 2147483647;
 
 /**
- * SizeProblem is one value of the size values of a database server that the
+ * SizeProblem is one value of the size values of a server that the
  * operator refuses. field names the input that holds the value, and is
  * "size" for a size without resources and without an instance class.
  */
@@ -103,8 +103,8 @@ export function sizeProblems(size: SizeOffer["size"]): SizeProblem[] {
 
 /**
  * overridesProblems returns the problems of overrides, the size values that
- * a claim gives a built-in database server, by the rules of the
- * DatabaseServer schema and of the built-in: the problems of
+ * a claim gives a built-in server, by the rules of the schema of the
+ * server and of the built-in: the problems of
  * overrides.size, instances that are not a whole number from 1 to
  * MAX_INSTANCES, a storage size that is not a Kubernetes quantity, and
  * retentionDays outside 1 to MAX_RETENTION_DAYS. A value that is not of the

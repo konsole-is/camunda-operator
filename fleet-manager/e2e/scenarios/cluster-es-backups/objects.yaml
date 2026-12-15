@@ -178,7 +178,7 @@ spec:
         camunda.io/cluster: camundacluster-sample
         camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
         camunda.io/component: connectors
-        camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+        camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
         company.com/team: automation-ops
     spec:
       containers:
@@ -262,7 +262,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "camundacluster-sample-connectors-303ea9c3b5" has successfully
+    message: ReplicaSet "camundacluster-sample-connectors-9365f0ffd3" has successfully
       progressed.
     reason: NewReplicaSetAvailable
     status: "True"
@@ -518,7 +518,7 @@ spec:
         camunda.io/cluster: camundacluster-sample
         camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
         camunda.io/component: gateway
-        camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+        camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
         company.com/team: automation-ops
     spec:
       containers:
@@ -543,7 +543,7 @@ spec:
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
           value: elasticsearch
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-          value: https://elasticsearchcluster-sample-es-http:9200
+          value: https://searchserver-sample-es-http:9200
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
           valueFrom:
             secretKeyRef:
@@ -650,7 +650,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "camundacluster-sample-gateway-dcbe41063b" has successfully
+    message: ReplicaSet "camundacluster-sample-gateway-eb34f1db85" has successfully
       progressed.
     reason: NewReplicaSetAvailable
     status: "True"
@@ -669,9 +669,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: connectors
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    pod-template-hash: 303ea9c3b5
+    pod-template-hash: 9365f0ffd3
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -823,7 +823,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample-connectors-303ea9c3b5
+  name: camundacluster-sample-connectors-9365f0ffd3
   namespace: team-a
   ownerReferences:
   - apiVersion: apps/v1
@@ -832,14 +832,14 @@ metadata:
     kind: Deployment
     name: camundacluster-sample-connectors
     uid: b5c7cee5-4bd2-5e20-90c7-2e7f87096b68
-  uid: 1fe25f82-ae88-5750-9501-bc6a30715527
+  uid: bc20ce0a-6836-5de1-83e0-5c2c73adff19
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: camundacluster-sample
       camunda.io/component: connectors
-      pod-template-hash: 303ea9c3b5
+      pod-template-hash: 9365f0ffd3
   template:
     metadata:
       annotations:
@@ -849,9 +849,9 @@ spec:
         camunda.io/cluster: camundacluster-sample
         camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
         camunda.io/component: connectors
-        camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+        camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
         company.com/team: automation-ops
-        pod-template-hash: 303ea9c3b5
+        pod-template-hash: 9365f0ffd3
     spec:
       containers:
       - env:
@@ -939,9 +939,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: gateway
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    pod-template-hash: dcbe41063b
+    pod-template-hash: eb34f1db85
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -1169,7 +1169,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample-gateway-dcbe41063b
+  name: camundacluster-sample-gateway-eb34f1db85
   namespace: team-a
   ownerReferences:
   - apiVersion: apps/v1
@@ -1178,14 +1178,14 @@ metadata:
     kind: Deployment
     name: camundacluster-sample-gateway
     uid: e2f417f8-daed-5651-8469-347f4fa73180
-  uid: 089919ae-2389-50c4-be54-1a12372869d8
+  uid: e1669cb1-0412-5fb2-abcb-7527937a301a
 spec:
   replicas: 2
   selector:
     matchLabels:
       camunda.io/cluster: camundacluster-sample
       camunda.io/component: gateway
-      pod-template-hash: dcbe41063b
+      pod-template-hash: eb34f1db85
   template:
     metadata:
       annotations:
@@ -1196,9 +1196,9 @@ spec:
         camunda.io/cluster: camundacluster-sample
         camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
         camunda.io/component: gateway
-        camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+        camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
         company.com/team: automation-ops
-        pod-template-hash: dcbe41063b
+        pod-template-hash: eb34f1db85
     spec:
       containers:
       - env:
@@ -1222,7 +1222,7 @@ spec:
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
           value: elasticsearch
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-          value: https://elasticsearchcluster-sample-es-http:9200
+          value: https://searchserver-sample-es-http:9200
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
           valueFrom:
             secretKeyRef:
@@ -1593,7 +1593,7 @@ spec:
         camunda.io/cluster: camundacluster-sample
         camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
         camunda.io/component: zeebe
-        camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+        camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
         company.com/team: automation-ops
     spec:
       containers:
@@ -1617,7 +1617,7 @@ spec:
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
           value: elasticsearch
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-          value: https://elasticsearchcluster-sample-es-http:9200
+          value: https://searchserver-sample-es-http:9200
         - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
           valueFrom:
             secretKeyRef:
@@ -1752,11 +1752,11 @@ spec:
 status:
   availableReplicas: 5
   currentReplicas: 5
-  currentRevision: camundacluster-sample-zeebe-135d3c0924
+  currentRevision: camundacluster-sample-zeebe-7e8cb9f80d
   observedGeneration: 1
   readyReplicas: 5
   replicas: 5
-  updateRevision: camundacluster-sample-zeebe-135d3c0924
+  updateRevision: camundacluster-sample-zeebe-7e8cb9f80d
   updatedReplicas: 5
 ---
 apiVersion: coordination.k8s.io/v1
@@ -1766,7 +1766,7 @@ metadata:
     camunda.io/storage-claim-holder-name: camundacluster-sample
     camunda.io/storage-claim-holder-namespace: team-a
     camunda.io/storage-claim-holder-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
-    camunda.io/storage-claim-key: elasticsearch|https://elasticsearchcluster-sample-es-http.team-a.svc:9200
+    camunda.io/storage-claim-key: search|https://searchserver-sample-es-http.team-a.svc:9200
   creationTimestamp: "2026-01-01T00:00:00Z"
   labels:
     app.kubernetes.io/managed-by: camunda-operator
@@ -1794,9 +1794,9 @@ metadata:
     manager: manager
     operation: Update
     time: "2026-01-01T00:00:00Z"
-  name: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+  name: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
   namespace: camunda-system
-  uid: fd336bb0-d02c-5064-b2c3-b28160fe5fa4
+  uid: 4905693a-2a27-5e7d-8352-360b0be0912a
 spec:
   acquireTime: "2026-01-01T00:00:00.000000Z"
   holderIdentity: team-a/camundacluster-sample
@@ -2388,13 +2388,17 @@ metadata:
           f:version: {}
         f:databaseServer:
           f:version: {}
-        f:elasticsearch:
-          f:version: {}
         f:extraEnv:
           k:{"name":"CAMUNDA_FEATURE_FLAG"}:
             .: {}
             f:name: {}
             f:value: {}
+        f:searchServer:
+          f:versions:
+            k:{"engine":"elasticsearch"}:
+              .: {}
+              f:engine: {}
+              f:version: {}
         f:version: {}
     manager: kubectl
     operation: Apply
@@ -2406,11 +2410,13 @@ spec:
     version: 8.9.7
   databaseServer:
     version: "17"
-  elasticsearch:
-    version: 9.2.4
   extraEnv:
   - name: CAMUNDA_FEATURE_FLAG
     value: "true"
+  searchServer:
+    versions:
+    - engine: elasticsearch
+      version: 9.2.4
   version: 8.9.0
 ---
 apiVersion: core.camunda.io/v1
@@ -2612,7 +2618,7 @@ spec:
     name: camundacluster-sample-storage-credentials
     passwordKey: password
     usernameKey: username
-  endpoint: https://elasticsearchcluster-sample-es-http:9200
+  endpoint: https://searchserver-sample-es-http:9200
   engine: elasticsearch
   snapshotRepository: camunda-backups
 status:
@@ -2625,8 +2631,118 @@ status:
     type: Ready
   observedGeneration: 1
   probedAt: "2026-01-01T00:00:00Z"
-  probedEndpoint: https://elasticsearchcluster-sample-es-http:9200
+  probedEndpoint: https://searchserver-sample-es-http:9200
   serverVersion: 9.4.10
+---
+apiVersion: core.camunda.io/v1
+kind: SearchServerClass
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  finalizers:
+  - camunda.io/eck
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        .: {}
+        f:controller: {}
+        f:parametersRef:
+          .: {}
+          f:group: {}
+          f:kind: {}
+          f:name: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:finalizers:
+          .: {}
+          v:"camunda.io/eck": {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: eck
+  uid: a3e5e430-0d3e-5e63-8912-2b11fe5de922
+spec:
+  controller: camunda.io/eck
+  parametersRef:
+    group: providers.camunda.io
+    kind: ECKSettings
+    name: default
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The controller camunda.io/eck serves the class
+    observedGeneration: 1
+    reason: Accepted
+    status: "True"
+    type: Accepted
+  observedGeneration: 1
+---
+action: Reconcile
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: camundacluster-sample.206362604101fc47
+  namespace: team-a
+  uid: 76a3e78c-cdc8-56f2-8e5a-c5e1746057af
+note: Claimed the backend "search|https://searchserver-sample-es-http.team-a.svc:9200"
+  through SearchConfig "camundacluster-sample-storage"
+reason: StorageClaimed
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: camundacluster-sample
+  namespace: team-a
+  uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
 ---
 action: Create
 apiVersion: events.k8s.io/v1
@@ -3038,46 +3154,6 @@ related:
   name: camundacluster-sample-gateway
   namespace: team-a
   uid: 93d073b3-1c45-531d-b3f7-e261df65870c
-reportingController: camundacluster
-reportingInstance: camundacluster-scenario-node
-type: Normal
----
-action: Reconcile
-apiVersion: events.k8s.io/v1
-deprecatedFirstTimestamp: null
-deprecatedLastTimestamp: null
-deprecatedSource: {}
-eventTime: "2026-01-01T00:00:00.000000Z"
-kind: Event
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  managedFields:
-  - apiVersion: events.k8s.io/v1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:action: {}
-      f:eventTime: {}
-      f:note: {}
-      f:reason: {}
-      f:regarding: {}
-      f:reportingController: {}
-      f:reportingInstance: {}
-      f:type: {}
-    manager: manager
-    operation: Update
-    time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample.fd5b0e35376efbc4
-  namespace: team-a
-  uid: edb39b2b-a7c6-52d9-b7ed-499b36d8ce17
-note: Claimed the backend "elasticsearch|https://elasticsearchcluster-sample-es-http.team-a.svc:9200"
-  through SearchConfig "camundacluster-sample-storage"
-reason: StorageClaimed
-regarding:
-  apiVersion: core.camunda.io/v1
-  kind: CamundaCluster
-  name: camundacluster-sample
-  namespace: team-a
-  uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -3553,223 +3629,6 @@ spec:
         type: string
     required:
     - class
-    - releaseRef
-    type: object
-  sections:
-  - secondary-storage
-  serviceAccount:
-    name: camunda-operator-controller-manager
-    namespace: camunda-system
-status:
-  conditions:
-  - lastTransitionTime: "2026-01-01T00:00:00Z"
-    message: All checks passed
-    observedGeneration: 1
-    reason: Healthy
-    status: "True"
-    type: Accepted
-  - lastTransitionTime: "2026-01-01T00:00:00Z"
-    message: The operator serves the requests of this registration
-    observedGeneration: 1
-    reason: Healthy
-    status: "True"
-    type: Ready
-  observedGeneration: 1
----
-apiVersion: plugins.camunda.io/v1alpha1
-kind: PluginRegistration
-metadata:
-  creationTimestamp: "2026-01-01T00:00:00Z"
-  generation: 1
-  managedFields:
-  - apiVersion: plugins.camunda.io/v1alpha1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:spec:
-        f:claimEditable: {}
-        f:controller:
-          f:name: {}
-          f:version: {}
-        f:deletionPolicies:
-          v:"Delete": {}
-          v:"Orphan": {}
-        f:description: {}
-        f:inputs:
-          k:{"name":"objectStorageConfig"}:
-            .: {}
-            f:from: {}
-            f:name: {}
-          k:{"name":"serviceAccountAnnotations"}:
-            .: {}
-            f:from: {}
-            f:name: {}
-          k:{"name":"storageClassName"}:
-            .: {}
-            f:from: {}
-            f:name: {}
-        f:label: {}
-        f:mode: {}
-        f:outputs:
-          k:{"key":"storage"}:
-            .: {}
-            f:description: {}
-            f:key: {}
-        f:parameters:
-          f:properties:
-            .: {}
-            f:overrides:
-              .: {}
-              f:description: {}
-              f:properties:
-                .: {}
-                f:podLabels:
-                  .: {}
-                  f:additionalProperties:
-                    .: {}
-                    f:type: {}
-                  f:description: {}
-                  f:type: {}
-                f:replicas:
-                  .: {}
-                  f:description: {}
-                  f:format: {}
-                  f:minimum: {}
-                  f:type: {}
-                f:resources:
-                  .: {}
-                  f:description: {}
-                  f:type: {}
-                  f:x-kubernetes-preserve-unknown-fields: {}
-                f:scheduling:
-                  .: {}
-                  f:description: {}
-                  f:type: {}
-                  f:x-kubernetes-preserve-unknown-fields: {}
-                f:storageSize:
-                  .: {}
-                  f:description: {}
-                  f:type: {}
-              f:title: {}
-              f:type: {}
-            f:preset:
-              .: {}
-              f:description: {}
-              f:minLength: {}
-              f:title: {}
-              f:type: {}
-            f:releaseRef:
-              .: {}
-              f:description: {}
-              f:minLength: {}
-              f:title: {}
-              f:type: {}
-          f:required: {}
-          f:type: {}
-        f:sections: {}
-        f:serviceAccount:
-          f:name: {}
-          f:namespace: {}
-    manager: camunda-operator-builtins
-    operation: Apply
-    time: "2026-01-01T00:00:00Z"
-  - apiVersion: plugins.camunda.io/v1alpha1
-    fieldsType: FieldsV1
-    fieldsV1:
-      f:status:
-        .: {}
-        f:conditions:
-          .: {}
-          k:{"type":"Accepted"}:
-            .: {}
-            f:lastTransitionTime: {}
-            f:message: {}
-            f:observedGeneration: {}
-            f:reason: {}
-            f:status: {}
-            f:type: {}
-          k:{"type":"Ready"}:
-            .: {}
-            f:lastTransitionTime: {}
-            f:message: {}
-            f:observedGeneration: {}
-            f:reason: {}
-            f:status: {}
-            f:type: {}
-        f:observedGeneration: {}
-    manager: manager
-    operation: Update
-    subresource: status
-    time: "2026-01-01T00:00:00Z"
-  name: elasticsearch
-  uid: 0600f29f-3e87-51e1-a016-357f6ba2ccda
-spec:
-  claimEditable:
-  - overrides
-  controller:
-    name: camunda-operator
-    version: 0.0.0-dev
-  deletionPolicies:
-  - Delete
-  - Orphan
-  description: Runs an Elasticsearch cluster for the cluster, from an Elasticsearch
-    cluster preset.
-  inputs:
-  - from: volume-encryption/storageClassName
-    name: storageClassName
-  - from: backup-storage/objectStorageConfig
-    name: objectStorageConfig
-  - from: cloud-identity/serviceAccountAnnotations
-    name: serviceAccountAnnotations
-  label: New Elasticsearch cluster
-  mode: Default
-  outputs:
-  - description: The storage contract of the cluster, as a JSON object with one key.
-      The key search names a SearchConfig, and the key database names a DatabaseConfig.
-    key: storage
-  parameters:
-    properties:
-      overrides:
-        description: The values that replace the values of the preset.
-        properties:
-          podLabels:
-            additionalProperties:
-              type: string
-            description: The labels to add to the Elasticsearch pods.
-            type: object
-          replicas:
-            description: The number of Elasticsearch nodes.
-            format: int32
-            minimum: 1
-            type: integer
-          resources:
-            description: The CPU and memory of each node, as spec.resources of an
-              ElasticsearchCluster.
-            type: object
-            x-kubernetes-preserve-unknown-fields: true
-          scheduling:
-            description: Where the nodes run, as spec.scheduling of an ElasticsearchCluster.
-            type: object
-            x-kubernetes-preserve-unknown-fields: true
-          storageSize:
-            description: The volume size of each node, for example 50Gi. An override
-              never lowers the live storage size.
-            type: string
-        title: Overrides
-        type: object
-      preset:
-        description: The name of the ElasticsearchClusterPreset that the Elasticsearch
-          cluster starts from.
-        minLength: 1
-        title: Preset
-        type: string
-      releaseRef:
-        description: The name of the CamundaRelease that gives the Elasticsearch version.
-          The claim controller sets it to the release of the claim.
-        minLength: 1
-        title: Release
-        type: string
-    required:
-    - preset
     - releaseRef
     type: object
   sections:
@@ -4774,6 +4633,395 @@ status:
   observedGeneration: 1
 ---
 apiVersion: plugins.camunda.io/v1alpha1
+kind: PluginRegistration
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:claimEditable: {}
+        f:controller:
+          f:name: {}
+          f:version: {}
+        f:deletionPolicies:
+          v:"Delete": {}
+          v:"Orphan": {}
+        f:description: {}
+        f:inputs:
+          k:{"name":"objectStorageConfig"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+          k:{"name":"serviceAccountAnnotations"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+          k:{"name":"storageClassName"}:
+            .: {}
+            f:from: {}
+            f:name: {}
+        f:label: {}
+        f:mode: {}
+        f:outputs:
+          k:{"key":"storage"}:
+            .: {}
+            f:description: {}
+            f:key: {}
+        f:parameters:
+          f:properties:
+            .: {}
+            f:class:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:engine:
+              .: {}
+              f:default: {}
+              f:description: {}
+              f:enum: {}
+              f:title: {}
+              f:type: {}
+            f:instances:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
+            f:overrides:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instances:
+                  .: {}
+                  f:description: {}
+                  f:format: {}
+                  f:minimum: {}
+                  f:title: {}
+                  f:type: {}
+                f:size:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:instanceClass:
+                      .: {}
+                      f:description: {}
+                      f:maxLength: {}
+                      f:pattern: {}
+                      f:type: {}
+                    f:resources:
+                      .: {}
+                      f:description: {}
+                      f:properties:
+                        .: {}
+                        f:limits:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                        f:requests:
+                          .: {}
+                          f:properties:
+                            .: {}
+                            f:cpu:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                            f:memory:
+                              .: {}
+                              f:description: {}
+                              f:type: {}
+                          f:type: {}
+                      f:type: {}
+                  f:title: {}
+                  f:type: {}
+                f:storageSize:
+                  .: {}
+                  f:description: {}
+                  f:title: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:releaseRef:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
+            f:size:
+              .: {}
+              f:description: {}
+              f:properties:
+                .: {}
+                f:instanceClass:
+                  .: {}
+                  f:description: {}
+                  f:maxLength: {}
+                  f:pattern: {}
+                  f:type: {}
+                f:resources:
+                  .: {}
+                  f:description: {}
+                  f:properties:
+                    .: {}
+                    f:limits:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                    f:requests:
+                      .: {}
+                      f:properties:
+                        .: {}
+                        f:cpu:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                        f:memory:
+                          .: {}
+                          f:description: {}
+                          f:type: {}
+                      f:type: {}
+                  f:type: {}
+              f:title: {}
+              f:type: {}
+            f:storageSize:
+              .: {}
+              f:description: {}
+              f:title: {}
+              f:type: {}
+          f:required: {}
+          f:type: {}
+        f:sections: {}
+        f:serviceAccount:
+          f:name: {}
+          f:namespace: {}
+    manager: camunda-operator-builtins
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: plugins.camunda.io/v1alpha1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:status:
+        .: {}
+        f:conditions:
+          .: {}
+          k:{"type":"Accepted"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+          k:{"type":"Ready"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+        f:observedGeneration: {}
+    manager: manager
+    operation: Update
+    subresource: status
+    time: "2026-01-01T00:00:00Z"
+  name: search-server
+  uid: a9b11016-679d-5b95-8d54-7064c5ab5b97
+spec:
+  claimEditable:
+  - class
+  - overrides
+  controller:
+    name: camunda-operator
+    version: 0.0.0-dev
+  deletionPolicies:
+  - Delete
+  - Orphan
+  description: Runs a search server of a search server class for the cluster.
+  inputs:
+  - from: volume-encryption/storageClassName
+    name: storageClassName
+  - from: backup-storage/objectStorageConfig
+    name: objectStorageConfig
+  - from: cloud-identity/serviceAccountAnnotations
+    name: serviceAccountAnnotations
+  label: New search server
+  mode: Default
+  outputs:
+  - description: The storage contract of the cluster, as a JSON object with one key.
+      The key search names a SearchConfig, and the key database names a DatabaseConfig.
+    key: storage
+  parameters:
+    properties:
+      class:
+        description: The name of the SearchServerClass of the server. The class cannot
+          change once the server exists.
+        minLength: 1
+        title: Class
+        type: string
+      engine:
+        default: elasticsearch
+        description: The search engine of the server. It cannot change once the server
+          exists.
+        enum:
+        - elasticsearch
+        title: Engine
+        type: string
+      instances:
+        description: The number of search engine nodes.
+        format: int32
+        minimum: 1
+        title: Instances
+        type: integer
+      overrides:
+        description: The values of the claim that replace the values of the registration.
+        properties:
+          instances:
+            description: The number of search engine nodes.
+            format: int32
+            minimum: 1
+            title: Instances
+            type: integer
+          size:
+            description: The size of each node, as spec.size of a SearchServer. A
+              class that runs pods reads resources, and a class of a managed service
+              reads instanceClass.
+            properties:
+              instanceClass:
+                description: The instance type of a managed search service, for example
+                  m6g.large.search.
+                maxLength: 63
+                pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+                type: string
+              resources:
+                description: The CPU and memory of each instance.
+                properties:
+                  limits:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                  requests:
+                    properties:
+                      cpu:
+                        description: An amount of CPU, for example 500m or 2.
+                        type: string
+                      memory:
+                        description: An amount of memory, for example 2Gi.
+                        type: string
+                    type: object
+                type: object
+            title: Size
+            type: object
+          storageSize:
+            description: The volume size of each node, for example 50Gi. A class that
+              runs pods needs it. The size only grows, and it is not removed once
+              the server has one.
+            title: Storage size
+            type: string
+        title: Overrides
+        type: object
+      releaseRef:
+        description: The name of the CamundaRelease that gives the version of the
+          search engine. The claim controller sets it to the release of the claim.
+        minLength: 1
+        title: Release
+        type: string
+      size:
+        description: The size of each node, as spec.size of a SearchServer. A class
+          that runs pods reads resources, and a class of a managed service reads instanceClass.
+        properties:
+          instanceClass:
+            description: The instance type of a managed search service, for example
+              m6g.large.search.
+            maxLength: 63
+            pattern: ^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$
+            type: string
+          resources:
+            description: The CPU and memory of each instance.
+            properties:
+              limits:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+              requests:
+                properties:
+                  cpu:
+                    description: An amount of CPU, for example 500m or 2.
+                    type: string
+                  memory:
+                    description: An amount of memory, for example 2Gi.
+                    type: string
+                type: object
+            type: object
+        title: Size
+        type: object
+      storageSize:
+        description: The volume size of each node, for example 50Gi. A class that
+          runs pods needs it. The size only grows, and it is not removed once the
+          server has one.
+        title: Storage size
+        type: string
+    required:
+    - class
+    - releaseRef
+    type: object
+  sections:
+  - secondary-storage
+  serviceAccount:
+    name: camunda-operator-controller-manager
+    namespace: camunda-system
+status:
+  conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: All checks passed
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Accepted
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: The operator serves the requests of this registration
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: Ready
+  observedGeneration: 1
+---
+apiVersion: plugins.camunda.io/v1alpha1
 kind: PluginSection
 metadata:
   creationTimestamp: "2026-01-01T00:00:00Z"
@@ -5166,6 +5414,23 @@ spec:
   archive:
     baseBackupSchedule: 0 0 2 * * *
   imageRepository: ghcr.io/cloudnative-pg/postgresql
+---
+apiVersion: providers.camunda.io/v1
+kind: ECKSettings
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: providers.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec: {}
+    manager: fleetscenarios
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: default
+  uid: 1d3e51a8-4f3d-5230-bca0-ba9d5b96f624
+spec: {}
 ---
 apiVersion: v1
 kind: Namespace
@@ -5627,9 +5892,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: connectors
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    pod-template-hash: 303ea9c3b5
+    pod-template-hash: 9365f0ffd3
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -5649,7 +5914,7 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"1fe25f82-ae88-5750-9501-bc6a30715527"}: {}
+          k:{"uid":"bc20ce0a-6836-5de1-83e0-5c2c73adff19"}: {}
       f:spec:
         f:containers:
           k:{"name":"connectors"}:
@@ -5794,16 +6059,16 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample-connectors-303ea9c3b5-kdnkp
+  name: camundacluster-sample-connectors-9365f0ffd3-2442z
   namespace: team-a
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: camundacluster-sample-connectors-303ea9c3b5
-    uid: 1fe25f82-ae88-5750-9501-bc6a30715527
-  uid: c72d92f0-0486-5d67-8f67-cee7c601ae7c
+    name: camundacluster-sample-connectors-9365f0ffd3
+    uid: bc20ce0a-6836-5de1-83e0-5c2c73adff19
+  uid: 3e5da8ea-2203-52f6-bdb8-5eb5e9f643c4
 spec:
   containers:
   - env:
@@ -5934,9 +6199,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: gateway
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    pod-template-hash: dcbe41063b
+    pod-template-hash: eb34f1db85
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -5957,7 +6222,7 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"089919ae-2389-50c4-be54-1a12372869d8"}: {}
+          k:{"uid":"e1669cb1-0412-5fb2-abcb-7527937a301a"}: {}
       f:spec:
         f:containers:
           k:{"name":"camunda"}:
@@ -6177,16 +6442,16 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample-gateway-dcbe41063b-bmrvm
+  name: camundacluster-sample-gateway-eb34f1db85-6d925
   namespace: team-a
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: camundacluster-sample-gateway-dcbe41063b
-    uid: 089919ae-2389-50c4-be54-1a12372869d8
-  uid: 16030101-411a-558d-ba11-e29e90dafd36
+    name: camundacluster-sample-gateway-eb34f1db85
+    uid: e1669cb1-0412-5fb2-abcb-7527937a301a
+  uid: b9c19442-33f0-5fa6-bde8-a1ca631dcf19
 spec:
   containers:
   - env:
@@ -6210,7 +6475,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -6365,9 +6630,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: gateway
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    pod-template-hash: dcbe41063b
+    pod-template-hash: eb34f1db85
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -6388,7 +6653,7 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"089919ae-2389-50c4-be54-1a12372869d8"}: {}
+          k:{"uid":"e1669cb1-0412-5fb2-abcb-7527937a301a"}: {}
       f:spec:
         f:containers:
           k:{"name":"camunda"}:
@@ -6608,16 +6873,16 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: camundacluster-sample-gateway-dcbe41063b-hlgvh
+  name: camundacluster-sample-gateway-eb34f1db85-fxv9d
   namespace: team-a
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: camundacluster-sample-gateway-dcbe41063b
-    uid: 089919ae-2389-50c4-be54-1a12372869d8
-  uid: 07768f88-bd53-5ac9-84c9-cf825cc479f5
+    name: camundacluster-sample-gateway-eb34f1db85
+    uid: e1669cb1-0412-5fb2-abcb-7527937a301a
+  uid: 9f425771-5ef3-564a-9e42-dd041d3f20f4
 spec:
   containers:
   - env:
@@ -6641,7 +6906,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -6797,9 +7062,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    controller-revision-hash: camundacluster-sample-zeebe-135d3c0924
+    controller-revision-hash: camundacluster-sample-zeebe-7e8cb9f80d
     statefulset.kubernetes.io/pod-name: camundacluster-sample-zeebe-0
   managedFields:
   - apiVersion: v1
@@ -7108,7 +7373,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -7284,9 +7549,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    controller-revision-hash: camundacluster-sample-zeebe-135d3c0924
+    controller-revision-hash: camundacluster-sample-zeebe-7e8cb9f80d
     statefulset.kubernetes.io/pod-name: camundacluster-sample-zeebe-1
   managedFields:
   - apiVersion: v1
@@ -7595,7 +7860,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -7771,9 +8036,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    controller-revision-hash: camundacluster-sample-zeebe-135d3c0924
+    controller-revision-hash: camundacluster-sample-zeebe-7e8cb9f80d
     statefulset.kubernetes.io/pod-name: camundacluster-sample-zeebe-2
   managedFields:
   - apiVersion: v1
@@ -8082,7 +8347,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -8258,9 +8523,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    controller-revision-hash: camundacluster-sample-zeebe-135d3c0924
+    controller-revision-hash: camundacluster-sample-zeebe-7e8cb9f80d
     statefulset.kubernetes.io/pod-name: camundacluster-sample-zeebe-3
   managedFields:
   - apiVersion: v1
@@ -8569,7 +8834,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:
@@ -8745,9 +9010,9 @@ metadata:
     camunda.io/cluster: camundacluster-sample
     camunda.io/cluster-uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     camunda.io/component: zeebe
-    camunda.io/storage-claim: camunda-storage-6e48a0c4bf164646b5709e4ecdceaccd96b5efcc
+    camunda.io/storage-claim: camunda-storage-e94218727048ed473514bb627086641deb27fe3c
     company.com/team: automation-ops
-    controller-revision-hash: camundacluster-sample-zeebe-135d3c0924
+    controller-revision-hash: camundacluster-sample-zeebe-7e8cb9f80d
     statefulset.kubernetes.io/pod-name: camundacluster-sample-zeebe-4
   managedFields:
   - apiVersion: v1
@@ -9056,7 +9321,7 @@ spec:
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_TYPE
       value: elasticsearch
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_URL
-      value: https://elasticsearchcluster-sample-es-http:9200
+      value: https://searchserver-sample-es-http:9200
     - name: CAMUNDA_DATA_SECONDARYSTORAGE_ELASTICSEARCH_USERNAME
       valueFrom:
         secretKeyRef:

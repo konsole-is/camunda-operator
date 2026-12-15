@@ -2,7 +2,7 @@
 
 `Database` creates a logical database and its users on an existing PostgreSQL server, and publishes the connection details. You create it, or another tool creates it for you.
 
-An orchestration cluster can use an RDBMS as secondary storage. A `Database` creates the logical database on a PostgreSQL server that you already run, cloud-managed, self-hosted, or run by a [DatabaseServer](databaseserver.md). It connects with the admin credentials of a `DatabaseServerConfig` and runs plain SQL. It needs network access to the server and calls no cloud API. A `Database` can create any logical database, not only secondary storage. For Elasticsearch as secondary storage, use [ElasticsearchCluster](elasticsearchcluster.md) instead.
+An orchestration cluster can use an RDBMS as secondary storage. A `Database` creates the logical database on a PostgreSQL server that you already run, cloud-managed, self-hosted, or run by a [DatabaseServer](databaseserver.md). It connects with the admin credentials of a `DatabaseServerConfig` and runs plain SQL. It needs network access to the server and calls no cloud API. A `Database` can create any logical database, not only secondary storage. For Elasticsearch as secondary storage, use a [SearchServer](searchserver.md) instead.
 
 A `Database` resolves `spec.serverRef` in its own namespace, and everything it publishes lands in that namespace too. Create it in the namespace of the cluster that uses it.
 
@@ -144,7 +144,7 @@ spec:
 - [DatabaseServerConfig](databaseserverconfig.md): the server that `spec.serverRef` names, with its admin credentials.
 - [DatabaseConfig](databaseconfig.md): the [contract](index.md#contracts) that this kind creates under `spec.databaseConfig`.
 - [CamundaCluster](camundacluster.md): names the `DatabaseConfig` in `spec.storage.database`.
-- [ElasticsearchCluster](elasticsearchcluster.md): the other secondary storage kind. An orchestration cluster uses one or the other.
+- [SearchServer](searchserver.md): the other secondary storage kind. An orchestration cluster uses one or the other.
 - [Secondary storage guide](../guides/secondary-storage.md): how to choose and connect secondary storage.
 - [Backup guide](../guides/backup.md): how the backup role takes part in database dumps.
 - [Operations guide](../guides/operations.md): rotate credentials and other day-two tasks.

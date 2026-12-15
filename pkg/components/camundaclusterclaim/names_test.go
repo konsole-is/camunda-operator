@@ -54,9 +54,11 @@ func TestAdditionalServiceAccounts(t *testing.T) {
 		want       []string
 	}{
 		{
-			name:       "Elasticsearch",
-			selections: []fleetv1alpha1.PluginSelection{{Section: "secondary-storage", Registration: "elasticsearch"}},
-			want:       []string{"orders-es-es"},
+			name: "a search server",
+			selections: []fleetv1alpha1.PluginSelection{
+				{Section: "secondary-storage", Registration: "search-server"},
+			},
+			want: []string{"orders-search-es"},
 		},
 		{
 			name: "a database server",
@@ -64,6 +66,14 @@ func TestAdditionalServiceAccounts(t *testing.T) {
 				{Section: "secondary-storage", Registration: "database-server"},
 			},
 			want: []string{"orders-pg-postgres"},
+		},
+		{
+			name: "a search server and a database server",
+			selections: []fleetv1alpha1.PluginSelection{
+				{Section: "search", Registration: "search-server"},
+				{Section: "database", Registration: "database-server"},
+			},
+			want: []string{"orders-search-es", "orders-pg-postgres"},
 		},
 		{
 			name: "an existing search engine",

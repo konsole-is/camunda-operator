@@ -64,14 +64,7 @@ export function useConnectionSources(
   const environments = useLive("Environment", initial.environments);
   const clusters = useLive("CamundaCluster", initial.clusters);
   const clusterClaims = useLive("CamundaClusterClaim", initial.clusterClaims);
-  const elasticsearchClusters = useLive(
-    "ElasticsearchCluster",
-    initial.elasticsearchClusters,
-  );
-  const elasticsearchPresets = useLive(
-    "ElasticsearchClusterPreset",
-    initial.elasticsearchPresets,
-  );
+  const searchServers = useLive("SearchServer", initial.searchServers);
   const databaseServers = useLive("DatabaseServer", initial.databaseServers);
   const databases = useLive("Database", initial.databases);
   const databaseConfigs = useLive("DatabaseConfig", initial.databaseConfigs);
@@ -113,8 +106,7 @@ export function useConnectionSources(
     environments,
     clusters,
     clusterClaims,
-    elasticsearchClusters,
-    elasticsearchPresets,
+    searchServers,
     databaseServers,
     databases,
     databaseConfigs,
@@ -153,8 +145,7 @@ export function useConnectionSources(
     environments: environments.items,
     clusters: clusters.items,
     clusterClaims: clusterClaims.items,
-    elasticsearchClusters: elasticsearchClusters.items,
-    elasticsearchPresets: elasticsearchPresets.items,
+    searchServers: searchServers.items,
     databaseServers: databaseServers.items,
     databases: databases.items,
     databaseConfigs: databaseConfigs.items,

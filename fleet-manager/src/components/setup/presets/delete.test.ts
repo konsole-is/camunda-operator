@@ -3,12 +3,11 @@ import { presetDeleteChange } from "./delete";
 import { presetFixtures } from "./fixtures";
 
 const sources = presetFixtures();
-const spare = sources.clusterPresets[1];
-const esStandard = sources.elasticsearchPresets[0];
+const [medium, spare] = sources.clusterPresets;
 
 describe("presetDeleteChange", () => {
   it("deletes each preset with its resourceVersion and UID", () => {
-    expect(presetDeleteChange([spare, esStandard])).toEqual({
+    expect(presetDeleteChange([spare, medium])).toEqual({
       intent: "Delete 2 presets",
       apply: [],
       delete: [
@@ -18,35 +17,23 @@ describe("presetDeleteChange", () => {
           name: "spare",
         },
         {
-          apiVersion: "providers.camunda.io/v1",
-          kind: "ElasticsearchClusterPreset",
-          name: "standard",
+          apiVersion: "core.camunda.io/v1",
+          kind: "CamundaClusterPreset",
+          name: "medium",
         },
       ],
       preconditions: {
         "CamundaClusterPreset//spare": "11",
-        "ElasticsearchClusterPreset//standard": "12",
+        "CamundaClusterPreset//medium": "10",
       },
       uids: {
         "CamundaClusterPreset//spare": "uid-spare",
-        "ElasticsearchClusterPreset//standard": "uid-es",
+        "CamundaClusterPreset//medium": "uid-medium",
       },
     });
   });
 
   it("names one preset in the intent", () => {
     expect(presetDeleteChange([spare]).intent).toBe("Delete the preset spare");
-  });
-
-  it("keeps two presets of one name and two kinds apart", () => {
-    const esMedium = {
-      ...esStandard,
-      metadata: { ...esStandard.metadata, name: "medium" },
-    };
-    const change = presetDeleteChange([sources.clusterPresets[0], esMedium]);
-    expect(Object.keys(change.preconditions ?? {})).toEqual([
-      "CamundaClusterPreset//medium",
-      "ElasticsearchClusterPreset//medium",
-    ]);
   });
 });

@@ -37,10 +37,11 @@ type CamundaReleaseSpec struct {
 	// runtime.
 	// +optional
 	Connectors *ReleaseConnectorsSpec `json:"connectors,omitempty"`
-	// Elasticsearch holds the version of the Elasticsearch clusters of this
-	// release. An ElasticsearchCluster takes it through its releaseRef.
+	// SearchServer holds the versions of the search servers of this release,
+	// one for each search engine. A SearchServer takes the version of its
+	// engine through its releaseRef.
 	// +optional
-	Elasticsearch *ReleaseElasticsearchSpec `json:"elasticsearch,omitempty"`
+	SearchServer *ReleaseSearchServerSpec `json:"searchServer,omitempty"`
 	// DatabaseServer holds the version of the PostgreSQL servers of this
 	// release. A DatabaseServer takes it through its releaseRef.
 	// +optional
@@ -109,16 +110,32 @@ type ReleaseConnectorsSpec struct {
 	ReleaseEnvSpec `       json:",inline"`
 }
 
-// ReleaseElasticsearchSpec is the Elasticsearch of a release.
-type ReleaseElasticsearchSpec struct {
-	// Version is the Elasticsearch version of the clusters of this release,
-	// as a full semantic version. Elasticsearch has its own patch line, so it
-	// does not follow the Camunda version. A cluster that references the
-	// release refuses an effective version below 8.19 in the 8 line or below
-	// 9.2 in the 9 line. Its own spec.version wins over this value.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
+// ReleaseSearchServerSpec is the search server of a release.
+type ReleaseSearchServerSpec struct {
+	// Versions holds one version for each search engine, at most one entry
+	// for an engine. A server that references the release reads the entry of
+	// its engine. Its own spec.version wins over this value.
+	// +listType=map
+	// +listMapKey=engine
+	// +kubebuilder:validation:MaxItems=8
 	// +optional
-	Version string `json:"version,omitempty"`
+	Versions []ReleaseSearchServerVersion `json:"versions,omitempty"`
+}
+
+// ReleaseSearchServerVersion is the version of one search engine in a
+// release.
+type ReleaseSearchServerVersion struct {
+	// Engine is the search engine of this entry. The only value is
+	// elasticsearch.
+	// +required
+	Engine SearchEngine `json:"engine"`
+	// Version is the version of the search engine, as a full semantic
+	// version. It has its own patch line, so it does not follow the Camunda
+	// version. A server refuses an effective version below the floor of its
+	// engine.
+	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
+	// +required
+	Version string `json:"version"`
 }
 
 // ReleaseDatabaseServerSpec is the PostgreSQL server of a release.
@@ -153,16 +170,17 @@ type ReleaseImagesSpec struct {
 // +kubebuilder:resource:scope=Cluster
 // +kubebuilder:printcolumn:name="Version",type=string,JSONPath=`.spec.version`
 // +kubebuilder:printcolumn:name="Connectors",type=string,JSONPath=`.spec.connectors.version`,priority=1
-// +kubebuilder:printcolumn:name="Elasticsearch",type=string,JSONPath=`.spec.elasticsearch.version`,priority=1
+// +kubebuilder:printcolumn:name="Search",type=string,JSONPath=`.spec.searchServer.versions[0].version`,priority=1
 // +kubebuilder:printcolumn:name="PostgreSQL",type=string,JSONPath=`.spec.databaseServer.version`,priority=1
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // CamundaRelease is a cluster-scoped description of what a platform runs: the
 // versions, the pinned images, and the environment that a version needs. It
 // has no controller, creates nothing, and reports no status. A
-// CamundaCluster, an ElasticsearchCluster, and a DatabaseServer each read it
-// through their releaseRef. They merge it over their preset and under their
-// own spec.
+// CamundaCluster, a SearchServer, and a DatabaseServer each read it through
+// their releaseRef. A CamundaCluster merges it over its preset and under its
+// own spec. A SearchServer and a DatabaseServer take their version from it,
+// and their own version wins.
 type CamundaRelease struct {
 	metav1.TypeMeta `json:",inline"`
 
@@ -173,6 +191,23 @@ type CamundaRelease struct {
 	// spec defines the desired state of CamundaRelease
 	// +required
 	Spec CamundaReleaseSpec `json:"spec"`
+}
+
+// SearchServerVersion returns the version that the release holds for the
+// search engine called engine. It returns "" for a nil release, and when
+// the release has no entry for the engine.
+func (in *CamundaRelease) SearchServerVersion(engine SearchEngine) string {
+	if in == nil || in.Spec.SearchServer == nil {
+		return ""
+	}
+
+	for _, entry := range in.Spec.SearchServer.Versions {
+		if entry.Engine == engine {
+			return entry.Version
+		}
+	}
+
+	return ""
 }
 
 // +kubebuilder:object:root=true

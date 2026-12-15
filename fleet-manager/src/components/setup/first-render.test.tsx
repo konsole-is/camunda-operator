@@ -56,12 +56,12 @@ describe("the first render of a Setup detail page", () => {
   it("says of no list of the registration page that it is not current", () => {
     const html = serverRender(
       <RegistrationDetailLive
-        initial={detailData("elasticsearch")}
+        initial={detailData("search-server")}
         tab="about"
         now="2026-11-13T09:00:00Z"
       />,
     );
-    expect(html).toContain("elasticsearch");
+    expect(html).toContain("search-server");
     for (const text of NOT_CURRENT) expect(html).not.toContain(text);
   });
 

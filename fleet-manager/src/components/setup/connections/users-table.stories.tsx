@@ -40,21 +40,15 @@ export const UsersWithARefusedCluster: Story = {
   name: "Users with a refused cluster",
 };
 
-export const AReferenceFromAPreset: Story = {
-  name: "A reference from a preset",
+export const ServerUsers: Story = {
+  name: "Server users",
   args: {
     users: [
       {
-        kind: "ElasticsearchCluster",
+        kind: "SearchServer",
         namespace: "team-a",
-        name: "orders-es",
-        fields: ["spec.snapshotStorageRef"],
-        preset: "es-small",
-        ready: {
-          status: "True",
-          reason: "Healthy",
-          message: "All checks passed",
-        },
+        name: "orders-search",
+        fields: ["spec.backupStorage.objectStorageRef"],
       },
       {
         kind: "DatabaseServer",

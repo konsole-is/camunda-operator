@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimNameErrors, namesIn } from "./names";
+import { claimNameErrors, namesIn, searchServerNameErrors } from "./names";
 
 describe("claimNameErrors", () => {
   it.each(["orders", "a", "a-1", "a".repeat(40)])("accepts %s", (name) => {
@@ -53,5 +53,30 @@ describe("namesIn", () => {
         [o("team-a", "orders"), o("team-a", "search")],
       ),
     ).toEqual(["orders", "search"]);
+  });
+});
+
+describe("searchServerNameErrors", () => {
+  const picked = (registration: string) => [
+    { section: "secondary-storage", registration },
+  ];
+
+  it("searchServerNameErrors refuses a name over 29 characters with search-server", () => {
+    const claim = "a".repeat(30);
+    expect(searchServerNameErrors(claim, picked("search-server"))).toEqual([
+      `The claim name "${claim}" has 30 characters, and search-server allows at most 29, because the SearchServer "${claim}-search" has a limit of 36 characters.`,
+    ]);
+  });
+
+  it("searchServerNameErrors accepts 29 characters", () => {
+    expect(
+      searchServerNameErrors("a".repeat(29), picked("search-server")),
+    ).toEqual([]);
+  });
+
+  it("searchServerNameErrors ignores other registrations", () => {
+    expect(
+      searchServerNameErrors("a".repeat(30), picked("database-server")),
+    ).toEqual([]);
   });
 });

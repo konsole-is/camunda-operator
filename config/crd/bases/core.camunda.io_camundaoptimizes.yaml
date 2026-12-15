@@ -1090,8 +1090,8 @@ spec:
                         type: object
                       enabled:
                         description: |-
-                          Enabled creates the ServiceMonitors (and, for an ElasticsearchCluster,
-                          the exporter) when true. Defaults to false.
+                          Enabled creates the ServiceMonitors (and, for a SearchServer of the
+                          class eck, the exporter) when true. Defaults to false.
                         type: boolean
                       labels:
                         additionalProperties:

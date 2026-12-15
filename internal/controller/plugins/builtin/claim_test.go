@@ -29,7 +29,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -44,16 +43,16 @@ const (
 )
 
 var _ = Describe("Claims on the built-in storage", func() {
-	It("creates a cluster with spec.storage.search for a claim on elasticsearch", func() {
-		namespace := newClaimNamespace("small")
-		claim := createStorageClaim(namespace, pluginstartup.RegistrationElasticsearch, `{"preset":"small"}`)
-		name := claim.Name + pluginstartup.BackingSuffixElasticsearch
+	It("creates a cluster with spec.storage.search for a claim on search-server", func() {
+		namespace := newClaimNamespace("eck")
+		claim := createStorageClaim(namespace, pluginstartup.RegistrationSearchServer, `{"class":"eck"}`)
+		server := claim.Name + pluginstartup.BackingSuffixSearchServer
 
-		eventuallyExists(&providersv1.ElasticsearchCluster{}, namespace, name)
-		createContract(searchConfigIn(namespace, name))
-		setReadyIn(&providersv1.ElasticsearchCluster{}, namespace, name)
+		eventuallyExists(&v1.SearchServer{}, namespace, server)
+		createContract(searchConfigIn(namespace, server))
+		setReadyIn(&v1.SearchServer{}, namespace, server)
 
-		expectClaimStorage(claim, &v1.ClusterStorage{Search: name})
+		expectClaimStorage(claim, &v1.ClusterStorage{Search: server})
 	})
 
 	It("creates a cluster with spec.storage.database for a claim on database-server", func() {
@@ -120,13 +119,12 @@ func createClaimFixtures() {
 }
 
 // newClaimNamespace creates an Environment that allows the four built-in
-// storage registrations, with the claim-editable preset, class, or name, and
-// a namespace of it. It lists choice as the one Elasticsearch preset and the
-// one database server class. It deletes the Environment after the spec,
-// because an Environment refuses each claim in a namespace without its label.
+// storage registrations, with the claim-editable class or name, and a
+// namespace of it. It lists choice as the one database server class and the
+// one search server class. It deletes the Environment after the spec, because
+// an Environment refuses each claim in a namespace without its label.
 func newClaimNamespace(choice string) string {
 	GinkgoHelper()
-	editable := fleetv1alpha1.ParameterPolicies{"preset": {ClaimEditable: true}}
 	editableClass := fleetv1alpha1.ParameterPolicies{
 		"class":       {ClaimEditable: true},
 		"storageSize": {Value: &apiextensionsv1.JSON{Raw: []byte(`"10Gi"`)}},
@@ -137,24 +135,24 @@ func newClaimNamespace(choice string) string {
 		Spec: fleetv1alpha1.EnvironmentSpec{
 			PlatformConfigRef: claimPlatformName,
 			Presets: fleetv1alpha1.EnvironmentPresets{
-				CamundaCluster:       []string{claimPresetName},
-				ElasticsearchCluster: []string{choice},
+				CamundaCluster: []string{claimPresetName},
 			},
 			DatabaseServerClasses: []string{choice},
+			SearchServerClasses:   []string{choice},
 			Releases: &fleetv1alpha1.EnvironmentReleases{
 				Allowed: []string{claimReleaseName},
 				Default: claimReleaseName,
 			},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionSecondaryStorage: {Allowed: []string{
-					pluginstartup.RegistrationElasticsearch,
+					pluginstartup.RegistrationSearchServer,
 					pluginstartup.RegistrationDatabaseServer,
 					pluginstartup.RegistrationExistingSearch,
 					pluginstartup.RegistrationExistingDatabase,
 				}},
 			},
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
-				pluginstartup.RegistrationElasticsearch:    editable,
+				pluginstartup.RegistrationSearchServer:     editableClass,
 				pluginstartup.RegistrationDatabaseServer:   editableClass,
 				pluginstartup.RegistrationExistingSearch:   editableName,
 				pluginstartup.RegistrationExistingDatabase: editableName,

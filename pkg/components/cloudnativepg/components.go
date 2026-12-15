@@ -40,6 +40,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
@@ -177,7 +178,7 @@ func ClusterComponent(
 	}
 
 	builder := clusterBuilder(server, values, requested, archive, archiveTaken).
-		WithGuard(takenGuard[cnpgv1.Cluster](blocked))
+		WithGuard(ownedchild.TakenGuard[cnpgv1.Cluster](blocked))
 	cnpgcluster.ExtractInto(builder, data.SystemIdentifier, func(c cnpgv1.Cluster) (string, error) {
 		return c.Status.SystemID, nil
 	})
@@ -490,27 +491,6 @@ func clusterMutations(
 				return nil
 			},
 		},
-	}
-}
-
-// takenGuard blocks a resource while the object of the name the server derives
-// is not this component's to apply. reason says why, and it is empty when the
-// name is the component's.
-//
-// component.BlockOnForeignController covers an object that another owner
-// controls. This covers the ones it does not: an object that nothing controls
-// at all, which the apply would otherwise rewrite and adopt, and a cluster
-// that a running rollback has cut over to and that is no longer there.
-func takenGuard[T any](reason string) func(T) (concepts.GuardStatusWithReason, error) {
-	return func(T) (concepts.GuardStatusWithReason, error) {
-		if reason == "" {
-			return concepts.GuardStatusWithReason{Status: concepts.GuardStatusUnblocked}, nil
-		}
-
-		return concepts.GuardStatusWithReason{
-			Status: concepts.GuardStatusBlocked,
-			Reason: reason,
-		}, nil
 	}
 }
 

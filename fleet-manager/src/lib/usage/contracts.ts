@@ -9,8 +9,6 @@ import type { DatabaseBackup } from "@/generated/crds/databasebackup";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
@@ -20,6 +18,7 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import {
   storageContractOf,
   storageOutputNames,
@@ -33,7 +32,6 @@ import {
 } from "@/lib/labels";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import { ownerName } from "@/lib/labels/owner-name";
-import { mergeElasticsearch } from "@/lib/merge";
 import {
   BUILTIN_OPTIONS,
   byCodeUnit,
@@ -173,8 +171,6 @@ export type ContractUser = {
   namespace: string;
   name: string;
   fields: string[];
-  /** preset names the preset whose layer sets every spec field of fields. */
-  preset?: string;
   ready?: {
     status: "True" | "False" | "Unknown";
     reason?: string;
@@ -185,8 +181,8 @@ export type ContractUser = {
 
 /**
  * ContractUserSources holds every list that can name a contract, in all
- * namespaces, with the lists that give a user its preset and its
- * environment, and the lists that resolve the parameters of a claim.
+ * namespaces, with the lists that give a user its environment, and the
+ * lists that resolve the parameters of a claim.
  */
 export type ContractUserSources = {
   namespaces: readonly {
@@ -195,8 +191,7 @@ export type ContractUserSources = {
   environments: readonly Environment[];
   clusters: readonly CamundaCluster[];
   clusterClaims: readonly CamundaClusterClaim[];
-  elasticsearchClusters: readonly ElasticsearchCluster[];
-  elasticsearchPresets: readonly ElasticsearchClusterPreset[];
+  searchServers: readonly SearchServer[];
   databaseServers: readonly DatabaseServer[];
   databases: readonly Database[];
   databaseConfigs: readonly DatabaseConfig[];
@@ -240,13 +235,11 @@ export function contractKey(ref: ContractRef): string {
   return `${ref.kind}/${ref.namespace ?? ""}/${ref.name}`;
 }
 
-// A reference is one field of a user that names a contract. fromPreset is
-// set on a spec field whose value the preset layer gives.
+// A reference is one field of a user that names a contract.
 type Reference = {
   kind: ContractKind;
   name: string | undefined;
   field: string;
-  fromPreset?: boolean;
 };
 
 type User = {
@@ -277,16 +270,8 @@ type Condition = {
 export function contractUsage(
   sources: ContractUserSources,
 ): Map<string, ContractUser[]> {
-  // presetFields holds, for each user of a contract, whether the preset
-  // layer gives each of its spec fields.
-  type Found = { user: ContractUser; presetFields: boolean[] };
-  const found = new Map<string, Map<string, Found>>();
-  const add = (
-    kind: string,
-    user: User,
-    references: readonly Reference[],
-    preset?: string,
-  ) => {
+  const found = new Map<string, Map<string, ContractUser>>();
+  const add = (kind: string, user: User, references: readonly Reference[]) => {
     const namespace = user.metadata.namespace ?? "";
     const name = user.metadata.name ?? "";
     for (const reference of references) {
@@ -297,7 +282,7 @@ export function contractUsage(
           reference.kind === "ManagementAuthConfig" ? undefined : namespace,
         name: reference.name,
       });
-      const users = found.get(key) ?? new Map<string, Found>();
+      const users = found.get(key) ?? new Map<string, ContractUser>();
       found.set(key, users);
       const userKey = `${kind}/${namespace}/${name}`;
       let entry = users.get(userKey);
@@ -305,23 +290,16 @@ export function contractUsage(
         const ready = readyOf(user);
         const environment = environmentOfNamespace(namespace);
         entry = {
-          user: {
-            kind,
-            namespace,
-            name,
-            fields: [],
-            ...(preset && { preset }),
-            ...(ready && { ready }),
-            ...(environment && { environment }),
-          },
-          presetFields: [],
+          kind,
+          namespace,
+          name,
+          fields: [],
+          ...(ready && { ready }),
+          ...(environment && { environment }),
         };
         users.set(userKey, entry);
       }
-      entry.user.fields.push(reference.field);
-      if (reference.fromPreset !== undefined) {
-        entry.presetFields.push(reference.fromPreset);
-      }
+      entry.fields.push(reference.field);
     }
   };
 
@@ -377,24 +355,14 @@ export function contractUsage(
       },
     ]);
   }
-  for (const es of sources.elasticsearchClusters) {
-    const preset = sources.elasticsearchPresets.find(
-      (p) => p.metadata.name === es.spec.presetRef,
-    );
-    const merged = mergeElasticsearch(preset?.spec, es.spec);
-    add(
-      "ElasticsearchCluster",
-      es,
-      [
-        {
-          kind: "ObjectStorageConfig",
-          name: merged.spec.snapshotStorageRef,
-          field: "spec.snapshotStorageRef",
-          fromPreset: merged.source["spec.snapshotStorageRef"] === "preset",
-        },
-      ],
-      preset?.metadata.name,
-    );
+  for (const server of sources.searchServers) {
+    add("SearchServer", server, [
+      {
+        kind: "ObjectStorageConfig",
+        name: server.spec.backupStorage?.objectStorageRef,
+        field: "spec.backupStorage.objectStorageRef",
+      },
+    ]);
   }
   for (const server of sources.databaseServers) {
     add("DatabaseServer", server, [
@@ -568,16 +536,10 @@ export function contractUsage(
     usage.set(
       key,
       [...users.values()]
-        .map(({ user, presetFields }) => {
-          const { preset, ...rest } = user;
-          const byPreset =
-            presetFields.length > 0 && presetFields.every(Boolean);
-          return {
-            ...rest,
-            fields: [...new Set(user.fields)].sort(byCodeUnit),
-            ...(byPreset && preset && { preset }),
-          };
-        })
+        .map((user) => ({
+          ...user,
+          fields: [...new Set(user.fields)].sort(byCodeUnit),
+        }))
         .sort(
           (a, b) =>
             byCodeUnit(a.kind, b.kind) ||
@@ -804,8 +766,8 @@ function isContractKind(kind: string): kind is ContractKind {
 }
 
 // USER_KINDS holds, for each contract kind, the kinds whose objects
-// contractUsage reads for its users, the presets of those objects included,
-// and the lists that resolve the parameters of a claim.
+// contractUsage reads for its users, and the lists that resolve the
+// parameters of a claim.
 // SELECTION_KINDS are the lists that give the contracts that a claim
 // selects through a registration, and that a request names in its outputs.
 const SELECTION_KINDS = [
@@ -823,10 +785,9 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "DatabaseBackup",
     "DatabaseRestore",
     "DatabaseServer",
-    "ElasticsearchCluster",
-    "ElasticsearchClusterPreset",
     "LogicalBackupElasticsearch",
     "LogicalBackupRDBMS",
+    "SearchServer",
     ...SELECTION_KINDS,
   ],
   SearchConfig: [

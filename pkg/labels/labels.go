@@ -20,17 +20,17 @@ limitations under the License.
 // workload by them.
 //
 // Each owning kind has its own key: camunda.io/cluster names a
-// CamundaCluster, camunda.io/elasticsearch-cluster an ElasticsearchCluster,
-// camunda.io/database-server a DatabaseServer, camunda.io/database a
-// Database. One key per kind keeps two owners of different kinds with the same
-// name apart, and lets an extension select the resources of one kind without
+// CamundaCluster, camunda.io/database-server a DatabaseServer,
+// camunda.io/search-server a SearchServer, camunda.io/database a Database.
+// One key per kind keeps two owners of different kinds with the same name
+// apart, and lets an extension select the resources of one kind without
 // knowing the component vocabulary of the other.
 //
-// ClusterKey, ElasticsearchClusterKey, DatabaseServerKey, DatabaseKey, and
+// ClusterKey, DatabaseServerKey, SearchServerKey, DatabaseKey, and
 // ComponentKey are a stable promise to extensions and the fleet manager. The
 // section "Discovery labels" of docs/architecture.md lists their values and
-// the objects that carry them. The section after it lists the other keys that
-// the user docs tell users to select on. A change to a listed key is a
+// the objects that carry them. The section after it lists the other keys
+// that the user docs tell users to select on. A change to a listed key is a
 // breaking change.
 package labels
 
@@ -77,10 +77,10 @@ const (
 	// StorageContractKey names, as a hash, the contract that holds the address
 	// of the backend a writer Lease registers on. See storagewriter.Writer.
 	StorageContractKey = "camunda.io/storage-contract"
-	// ElasticsearchClusterKey names the owning ElasticsearchCluster.
-	ElasticsearchClusterKey = "camunda.io/elasticsearch-cluster"
 	// DatabaseServerKey names the owning DatabaseServer.
 	DatabaseServerKey = "camunda.io/database-server"
+	// SearchServerKey names the owning SearchServer.
+	SearchServerKey = "camunda.io/search-server"
 	// DatabaseKey names the owning Database.
 	DatabaseKey = "camunda.io/database"
 	// LogicalBackupElasticsearchKey names the owning
@@ -143,16 +143,16 @@ type Owner struct {
 // name renders.
 func Cluster(name string) Owner { return Owner{Key: ClusterKey, Name: OwnerName(name)} }
 
-// ElasticsearchCluster returns the Owner of resources that an
-// ElasticsearchCluster with the given name renders.
-func ElasticsearchCluster(name string) Owner {
-	return Owner{Key: ElasticsearchClusterKey, Name: OwnerName(name)}
-}
-
 // DatabaseServer returns the Owner of resources that a DatabaseServer with the
 // given name renders.
 func DatabaseServer(name string) Owner {
 	return Owner{Key: DatabaseServerKey, Name: OwnerName(name)}
+}
+
+// SearchServer returns the Owner of resources that a SearchServer with the
+// given name renders.
+func SearchServer(name string) Owner {
+	return Owner{Key: SearchServerKey, Name: OwnerName(name)}
 }
 
 // Database returns the Owner of resources that a Database with the given name

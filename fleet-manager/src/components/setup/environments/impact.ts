@@ -299,7 +299,7 @@ function warningsOf(
   return warnings;
 }
 
-// A live request keeps its preset or class.
+// A live request keeps its class.
 function storageChoiceWarnings(
   ref: ClaimRef,
   claim: Claim,

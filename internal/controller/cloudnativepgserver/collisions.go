@@ -239,6 +239,30 @@ func stageTakenNames(server *components.Server, resolved resolvedSpec) {
 	}
 }
 
+// takenFailure returns the Ready failure of a derived name of the server that
+// somebody else holds, or nil when every name is the server's. A taken
+// cluster wins over a taken contract, and both win over a taken archive.
+func takenFailure(resolved resolvedSpec) *conditions.PreCheckFailure {
+	switch {
+	case resolved.clusterTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: resolved.clusterTaken}
+	case resolved.contractTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+	case resolved.archiveTaken != "":
+		return &conditions.PreCheckFailure{Reason: v1.ReasonArchiveTaken, Message: resolved.archiveTaken}
+	default:
+		return nil
+	}
+}
+
+// stageReadyFailure stages failure on Ready, over whatever the components
+// report, and does nothing when failure is nil.
+func stageReadyFailure(server *components.Server, failure *conditions.PreCheckFailure) {
+	if failure != nil {
+		conditions.Stage(server, conditions.Failed(server, failure))
+	}
+}
+
 // stageFailure puts a reason and a remedy on the condition of one component,
 // over whatever ocf reported there. ocf answers a blocked apply with Blocked
 // and the object it stopped at, which carries no remedy and reads the same as

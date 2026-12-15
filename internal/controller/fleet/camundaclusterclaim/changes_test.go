@@ -98,16 +98,16 @@ var _ = Describe("Changing a cluster claim", func() {
 		}, consistently, interval).Should(Succeed())
 	})
 
-	It("keeps an Elasticsearch preset that the Environment drops, and refuses a change to another one", func() {
-		environment := elasticsearchEnvironment("small")
+	It("keeps a search server class that the Environment drops, and refuses a change to another one", func() {
+		environment := searchServerEnvironment("small")
 		createEnvironment(environment)
 		claim := newClaim(newNamespace(map[string]string{fleetv1alpha1.LabelEnvironment: environment.Name}))
-		claim.Spec.Plugins[0] = elasticsearchSelection("small")
+		claim.Spec.Plugins[0] = searchServerSelection("small")
 		create(claim)
 		eventuallyCluster(claim)
 
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(environment), environment)).To(Succeed())
-		environment.Spec.Presets.ElasticsearchCluster = []string{"medium"}
+		environment.Spec.SearchServerClasses = []string{"medium"}
 		Expect(k8sClient.Update(ctx, environment)).To(Succeed())
 		updateClaim(claim, func(c *fleetv1alpha1.CamundaClusterClaim) { c.Spec.Suspend = true })
 
@@ -122,19 +122,19 @@ var _ = Describe("Changing a cluster claim", func() {
 			g.Expect(ready.Reason).NotTo(Equal(fleetv1alpha1.ReasonNotAllowed))
 		}, consistently, interval).Should(Succeed())
 
-		By("changing the preset to one that the Environment does not list")
+		By("changing the class to one that the Environment does not list")
 		updateClaim(claim, func(c *fleetv1alpha1.CamundaClusterClaim) {
-			c.Spec.Plugins[0] = elasticsearchSelection("large")
+			c.Spec.Plugins[0] = searchServerSelection("large")
 		})
 		expectFalse(
 			claim,
 			v1.ConditionReady,
 			fleetv1alpha1.ReasonNotAllowed,
-			ContainSubstring(`ElasticsearchClusterPreset "large" is not in spec.presets.elasticsearchCluster`),
+			ContainSubstring(`SearchServerClass "large" is not in spec.searchServerClasses`),
 		)
 		request, err := requestOf(claim, pluginstartup.SectionSecondaryStorage)
 		Expect(err).NotTo(HaveOccurred())
-		Expect(string(request.Spec.Parameters.Raw)).To(ContainSubstring(`"preset":"small"`))
+		Expect(string(request.Spec.Parameters.Raw)).To(ContainSubstring(`"class":"small"`))
 	})
 
 	It("passes a claim-editable parameter to the request and refuses another key", func() {

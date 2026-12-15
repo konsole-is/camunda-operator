@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "name": "A class name that is no choice is refused as a choice before the class list is checked",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true,
+            "allowed": [
+              {
+                "name": "small",
+                "label": "Small",
+                "value": "small"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "parameter \"class\" of registration \"search-server\" has the name \"large\", which is not one of small"
+    }
+  }
+}

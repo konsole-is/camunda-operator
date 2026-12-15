@@ -51,12 +51,12 @@ describe("EnvironmentsPage", () => {
       "CamundaPlatformConfig",
       "CamundaRelease",
       "DatabaseServerClass",
-      "ElasticsearchClusterPreset",
       "Environment",
       "Namespace",
       "PluginRegistration",
       "PluginRequest",
       "PluginSection",
+      "SearchServerClass",
     ]);
     expect(dynamic).toBe("force-dynamic");
   });

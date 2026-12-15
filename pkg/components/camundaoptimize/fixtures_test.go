@@ -38,7 +38,7 @@ const (
 	fixtureClusterUID = "my-cluster-uid"
 	fixtureVersion    = "8.9.4"
 	fixtureVersion810 = "8.10.13"
-	fixtureBackend    = "elasticsearch|http://elasticsearch.camunda.svc:9200"
+	fixtureBackend    = "search|http://elasticsearch.camunda.svc:9200"
 	fixturePathURL    = "https://camunda.example.com/optimize"
 )
 

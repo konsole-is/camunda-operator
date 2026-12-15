@@ -354,9 +354,9 @@ func TestClassConformance(t *testing.T) {
 		Server: v1.DatabaseServerSpec{
 			Version: "17",
 			Size:    &v1.ServerSize{InstanceClass: "db.t4g.medium"},
-			Storage: &v1.DatabaseServerStorage{Size: &storage},
+			Storage: &v1.ServerStorage{Size: &storage},
 			PITR:    &v1.DatabaseServerPITR{RetentionDays: 1},
-			BackupStorage: &v1.DatabaseServerBackupStorage{
+			BackupStorage: &v1.ServerBackupStorage{
 				ObjectStorageRef: "conformance-bucket",
 			},
 		},

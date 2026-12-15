@@ -17,6 +17,7 @@ limitations under the License.
 package conformance
 
 import (
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -26,26 +27,10 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
-// builtinShapedSchema is a copy of the Elasticsearch parameter schema of the
-// built-in registrations of the operator, which this module cannot import.
-const builtinShapedSchema = `{
-  "type": "object",
-  "required": ["preset"],
-  "properties": {
-    "preset": {"type": "string", "minLength": 1, "description": "The name of the ElasticsearchClusterPreset."},
-    "overrides": {
-      "type": "object",
-      "description": "The values that replace the values of the preset.",
-      "properties": {
-        "replicas": {"type": "integer", "format": "int32", "minimum": 1, "description": "The number of nodes."},
-        "resources": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "CPU and memory."},
-        "storageSize": {"type": "string", "description": "The volume size of each node."},
-        "scheduling": {"type": "object", "x-kubernetes-preserve-unknown-fields": true, "description": "Where."},
-        "podLabels": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The pod labels."}
-      }
-    }
-  }
-}`
+// builtinSearchServerSchemaFile holds a copy of the parameter schema of the
+// built-in registration search-server of the operator, which this module
+// cannot import. A test of the operator keeps the copy equal to the original.
+const builtinSearchServerSchemaFile = "testdata/builtin-search-server-schema.json"
 
 // schemaSuite returns the suite of a run with cases on a fake cluster that
 // holds validRegistration with the parameter schema schema. An empty schema
@@ -71,8 +56,11 @@ func parameters(raw string) *apiextensionsv1.JSON {
 	return &apiextensionsv1.JSON{Raw: []byte(raw)}
 }
 
-func TestSchemaAcceptsABuiltinShapedSchema(t *testing.T) {
-	_, err := parseSchema(t.Context(), []byte(builtinShapedSchema))
+func TestSchemaAcceptsTheSchemaOfTheBuiltinSearchServer(t *testing.T) {
+	schema, err := os.ReadFile(builtinSearchServerSchemaFile)
+	require.NoError(t, err)
+
+	_, err = parseSchema(t.Context(), schema)
 
 	assert.NoError(t, err)
 }

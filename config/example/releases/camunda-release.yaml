@@ -15,11 +15,12 @@
 # bundle uses the same minor as spec.version, with a patch of its own. No
 # inventory here enables connectors.
 #
-# elasticsearch.version and databaseServer.version are what the storage of
-# these inventories runs. Every ElasticsearchCluster and every DatabaseServer
-# that names this release in spec.releaseRef takes them. Neither follows
-# spec.version: Elasticsearch moves on a line of its own, and
-# databaseServer.version is a bare PostgreSQL major such as 17.
+# searchServer.versions and databaseServer.version are what the storage of
+# these inventories runs. searchServer.versions holds one version for each
+# search engine. Every SearchServer and every DatabaseServer that names this
+# release in spec.releaseRef takes them. Neither follows spec.version:
+# Elasticsearch moves on a line of its own, and databaseServer.version is a
+# bare PostgreSQL major such as 17.
 #
 # A release also carries pinned images and the environment that a version
 # needs. Neither is set here, because no inventory needs one. The
@@ -34,8 +35,10 @@ spec:
   connectors:
     # renovate: datasource=docker depName=camunda/connectors-bundle
     version: "8.10.11"
-  elasticsearch:
-    # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
-    version: "9.4.10"
+  searchServer:
+    versions:
+      - engine: elasticsearch
+        # renovate: datasource=docker depName=docker.elastic.co/elasticsearch/elasticsearch
+        version: "9.4.10"
   databaseServer:
     version: "17"

@@ -68,7 +68,7 @@ func TestStartDoesNotApplyTheResponseOfOneRegistrationToAnother(t *testing.T) {
 
 			// The client decodes the response into obj. Another manager
 			// set a format on the output of the first registration.
-			if registration.Name == RegistrationElasticsearch {
+			if registration.Name == RegistrationSearchServer {
 				registration.Spec.Outputs[0].Format = "set-by-another-manager"
 			}
 			return nil

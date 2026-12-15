@@ -34,7 +34,7 @@ The operator writes seven built-in registrations:
 
 | Name | Section | Mode | Parameters | Claim-editable | Inputs | Outputs |
 | --- | --- | --- | --- | --- | --- | --- |
-| `elasticsearch` | `secondary-storage` | `Default` | `preset` (required), `releaseRef` (required, the claim sets it), `overrides`: `replicas`, `resources`, `storageSize`, `scheduling`, `podLabels` | `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `search` |
+| `search-server` | `secondary-storage` | `Default` | `class` (required), `releaseRef` (required, the claim sets it), `engine` (default `elasticsearch`), `size`, `instances`, `storageSize`, `overrides`: `size`, `instances`, `storageSize` | `class`, `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `search` |
 | `database-server` | `secondary-storage` | `Optional` | `class` (required), `releaseRef` (required, the claim sets it), `size`, `instances`, `storageSize`, `retentionDays`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `retentionDays`, `parameters` | `class`, `overrides` | `volume-encryption/storageClassName`, `backup-storage/objectStorageConfig`, `cloud-identity/serviceAccountAnnotations` | `storage`, with `database` |
 | `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
 | `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
@@ -44,13 +44,13 @@ The operator writes seven built-in registrations:
 
 In `database-server` and `management-database-server`, `parameters` holds PostgreSQL parameters of the server. `overrides.parameters` merges with it one name at a time, while each other field of `overrides` replaces its field as a whole. See [PostgreSQL parameters of a built-in server](pluginrequest.md#postgresql-parameters-of-a-built-in-server).
 
-Without an `Environment`, a new cluster claim selects `elasticsearch` for its secondary storage, and a new management plane claim selects `management-database-server` for its databases. A claim selects the other options only when you pick them.
+Without an `Environment`, a new cluster claim selects `search-server` for its secondary storage, and a new management plane claim selects `management-database-server` for its databases. A claim selects the other options only when you pick them.
 
-In a namespace of an `Environment`, the `preset` of `elasticsearch` must be in `spec.presets.elasticsearchCluster`. The `class` of `database-server` and of `management-database-server` must be in `spec.databaseServerClasses`. Otherwise the claim is refused with `NotAllowed`. See [Environment](environment.md#policy).
+In a namespace of an `Environment`, the `class` of `search-server` must be in `spec.searchServerClasses`. The `class` of `database-server` and of `management-database-server` must be in `spec.databaseServerClasses`. Otherwise the claim is refused with `NotAllowed`. See [Environment](environment.md#policy).
 
 Every input of a built-in registration is optional. Every built-in registration supports the deletion policies `Delete` and `Orphan`. The registrations of existing resources write nothing, so both policies keep everything in place.
 
-On `elasticsearch`, the input `backup-storage/objectStorageConfig` or `cloud-identity/serviceAccountAnnotations` fixes the ServiceAccount of the Elasticsearch pods to `<claim>-es-es`, which the cloud identity trusts. It then replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount.
+On `search-server`, the ServiceAccount of the pods is always `<claim>-search-es`.
 
 The operator serves the requests of all seven built-in registrations. See [Built-in requests](pluginrequest.md#built-in-requests).
 
@@ -104,7 +104,7 @@ With `required: true`, a claim that selects this option must also select an opti
 
 `parameters` is the OpenAPI v3 schema of the parameters of a request for the option. `parameterValues` are the values that the admin set in the plugin chart. `claimEditable` lists the parameters that a claim can change. An `Environment` can override `parameterValues` and `claimEditable`. Without one, these two fields apply.
 
-A claim fills the parameter `releaseRef` with the name of its `CamundaRelease` when the schema has a top-level string property `releaseRef`. The built-ins `elasticsearch` and `database-server` use it.
+A claim fills the parameter `releaseRef` with the name of its `CamundaRelease` when the schema has a top-level string property `releaseRef`. The built-ins `search-server` and `database-server` use it.
 
 A parameter whose schema has `x-fleet-template: true` holds a template. The request gets the template from `parameterValues`, and the plugin fills it in. It can use the placeholders of [Grant templates](#grant-templates), except `{{ .outputs.<key> }}`, because the outputs do not exist yet at that time.
 

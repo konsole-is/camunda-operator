@@ -12,7 +12,12 @@ import {
   fixtureRequests,
   fixtureSelections,
 } from "./request-fixtures";
-import { builtinStorageOf, requestDetail, storageFacts } from "./requests";
+import {
+  type BuiltinStorageObjects,
+  builtinStorageOf,
+  requestDetail,
+  storageFacts,
+} from "./requests";
 
 type Over = {
   deletionPolicy?: "Delete" | "Orphan";
@@ -530,22 +535,6 @@ describe("requestDetail", () => {
   });
 });
 
-const esRequest = fixtureRequest("secondary-storage", {
-  resources: [
-    { kind: "Secret", name: "orders-es-credentials", onOrphan: "Deleted" },
-    { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Deleted" },
-  ],
-});
-
-function elasticsearch(name: string, namespace = "team-a") {
-  return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchCluster",
-    metadata: { namespace, name },
-    spec: {},
-  } as unknown as Resource<"ElasticsearchCluster">;
-}
-
 function databaseServer(name: string) {
   return {
     apiVersion: "core.camunda.io/v1",
@@ -562,14 +551,45 @@ const cloudnativePG = {
   spec: { controller: "camunda.io/cloudnative-pg" },
 } as Resource<"DatabaseServerClass">;
 
-describe("builtinStorageOf", () => {
-  it("finds the ElasticsearchCluster by the resource row of the request", () => {
-    const es = elasticsearch("orders-es");
-    expect(
-      builtinStorageOf(esRequest, [elasticsearch("other-es"), es], [], []),
-    ).toEqual({ kind: "ElasticsearchCluster", name: "orders-es", object: es });
-  });
+function searchServer(name: string, namespace = "team-a") {
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServer",
+    metadata: { namespace, name },
+    spec: { class: "eck", engine: "elasticsearch" },
+  } as unknown as Resource<"SearchServer">;
+}
 
+const eck = {
+  apiVersion: "core.camunda.io/v1",
+  kind: "SearchServerClass",
+  metadata: { name: "eck" },
+  spec: { controller: "camunda.io/eck" },
+  status: {
+    conditions: [fixtureCondition("Accepted", "True", "Accepted")],
+  },
+} as unknown as Resource<"SearchServerClass">;
+
+const searchRequest = fixtureRequest("secondary-storage", {
+  resources: [
+    { kind: "SearchServer", name: "orders-search", onOrphan: "Deleted" },
+  ],
+});
+
+// objects gives the objects of builtinStorageOf, empty but for over.
+function objects(
+  over: Partial<BuiltinStorageObjects> = {},
+): BuiltinStorageObjects {
+  return {
+    searchServers: [],
+    searchServerClasses: [],
+    databaseServers: [],
+    databaseServerClasses: [],
+    ...over,
+  };
+}
+
+describe("builtinStorageOf", () => {
   it("finds the DatabaseServer by the resource row of the request, with its class", () => {
     const db = databaseServer("orders-db");
     const request = fixtureRequest("secondary-storage", {
@@ -577,52 +597,108 @@ describe("builtinStorageOf", () => {
         { kind: "DatabaseServer", name: "orders-db", onOrphan: "Deleted" },
       ],
     });
-    expect(builtinStorageOf(request, [], [db], [cloudnativePG])).toEqual({
+    expect(
+      builtinStorageOf(
+        request,
+        objects({
+          databaseServers: [db],
+          databaseServerClasses: [cloudnativePG],
+        }),
+      ),
+    ).toEqual({
       kind: "DatabaseServer",
       name: "orders-db",
       object: db,
       serverClass: cloudnativePG,
     });
-    expect(builtinStorageOf(request, [], [db], [])).toEqual({
+    expect(
+      builtinStorageOf(request, objects({ databaseServers: [db] })),
+    ).toEqual({
       kind: "DatabaseServer",
       name: "orders-db",
       object: db,
     });
   });
 
-  it("names the object that the row names when it is not in the namespace", () => {
+  it("finds the SearchServer of a request row", () => {
+    const server = searchServer("orders-search");
     expect(
       builtinStorageOf(
-        esRequest,
-        [elasticsearch("orders-es", "team-b")],
-        [],
-        [],
+        searchRequest,
+        objects({
+          searchServers: [searchServer("other-search"), server],
+          searchServerClasses: [eck],
+          databaseServerClasses: [
+            { ...cloudnativePG, metadata: { name: "eck" } },
+          ],
+        }),
       ),
-    ).toEqual({ kind: "ElasticsearchCluster", name: "orders-es" });
+    ).toEqual({
+      kind: "SearchServer",
+      name: "orders-search",
+      object: server,
+      serverClass: eck,
+    });
+  });
+
+  it("leaves out a SearchServer of another namespace", () => {
+    expect(
+      builtinStorageOf(
+        searchRequest,
+        objects({
+          searchServers: [searchServer("orders-search", "team-b")],
+          searchServerClasses: [eck],
+        }),
+      ),
+    ).toEqual({ kind: "SearchServer", name: "orders-search" });
   });
 
   it("gives nothing for a request without a storage row", () => {
     expect(
-      builtinStorageOf(fixtureRequest("backup-storage", {}), [], [], []),
+      builtinStorageOf(fixtureRequest("backup-storage", {}), objects()),
     ).toBeUndefined();
   });
 });
 
 describe("storageFacts", () => {
-  it("gives the version, snapshot repository, volumes, and conditions of an ElasticsearchCluster", () => {
-    const object = elasticsearch("orders-es");
+  it("of a SearchServer gives the class, version, snapshot repository, ignored fields, volumes, and conditions", () => {
+    const object = searchServer("orders-search");
     object.status = {
-      version: "8.19.2",
-      snapshotRepository: "camunda",
-      volumes: [{ name: "data-orders-es-0", capacity: "32Gi" }],
+      version: "9.4.1",
+      snapshotRepository: "orders-search",
+      ignoredFields: ["size.instanceClass"],
+      volumes: [
+        {
+          name: "elasticsearch-data-orders-search-es-default-0",
+          capacity: "50Gi",
+        },
+      ],
       conditions: [fixtureCondition("Ready", "True", "Healthy")],
     };
+    // A DatabaseServer status field on a SearchServer is never a fact of it.
+    Object.assign(object.status, {
+      reachableFrom: "2026-11-10T09:58:00Z",
+      parameters: { work_mem: "8MB" },
+      recovery: { requestID: "3f2b1c4d" },
+    });
     expect(
-      storageFacts({ kind: "ElasticsearchCluster", name: "orders-es", object }),
+      storageFacts({
+        kind: "SearchServer",
+        name: "orders-search",
+        object,
+        serverClass: eck,
+      }),
     ).toEqual({
-      version: "8.19.2",
-      snapshotRepository: "camunda",
-      volumes: [{ name: "data-orders-es-0", capacity: "32Gi" }],
+      version: "9.4.1",
+      serverClass: { name: "eck", state: { accepted: true, text: "Accepted" } },
+      snapshotRepository: "orders-search",
+      ignoredFields: ["size.instanceClass"],
+      volumes: [
+        {
+          name: "elasticsearch-data-orders-search-es-default-0",
+          capacity: "50Gi",
+        },
+      ],
       conditions: [fixtureCondition("Ready", "True", "Healthy")],
       errors: [],
     });
@@ -695,15 +771,21 @@ describe("storageFacts", () => {
   });
 
   it("names each value of the wrong type", () => {
-    const object = elasticsearch("orders-es");
+    const object = searchServer("orders-search");
     object.status = {
       version: 8,
       volumes: [{ name: "data-0" }],
       conditions: "Ready",
     } as never;
     expect(
-      storageFacts({ kind: "ElasticsearchCluster", name: "orders-es", object }),
+      storageFacts({
+        kind: "SearchServer",
+        name: "orders-search",
+        object,
+        serverClass: eck,
+      }),
     ).toEqual({
+      serverClass: { name: "eck", state: { accepted: true, text: "Accepted" } },
       volumes: [{ error: "Volume 1 is not a valid volume." }],
       conditions: [],
       errors: ["The version is not a text.", "The conditions are not a list."],

@@ -82,7 +82,7 @@ describe("specOf", () => {
     expect(
       specOf(
         draft({
-          presets: { camundaCluster: ["small"], elasticsearchCluster: [] },
+          presets: { camundaCluster: ["small"] },
           databaseServerClasses: [],
           releases: { allowed: ["8.9.1"], default: "" },
           namespaceCreation: { allowed: false, labels: { team: "a" } },
@@ -97,6 +97,16 @@ describe("specOf", () => {
       namespaceCreation: { labels: { team: "a" } },
       sections,
       parameters,
+    });
+  });
+
+  it("specOf drops an empty searchServerClasses and keeps a list", () => {
+    expect(specOf(draft({ searchServerClasses: [] }))).toEqual({
+      deletionPolicy: "Delete",
+    });
+    expect(specOf(draft({ searchServerClasses: ["eck"] }))).toEqual({
+      deletionPolicy: "Delete",
+      searchServerClasses: ["eck"],
     });
   });
 });

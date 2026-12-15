@@ -102,7 +102,7 @@ describe("ConnectionList", () => {
   it("shows the owner of a search engine contract", () => {
     show("search");
     expect(
-      within(rowOf("orders-es")).getByText("ElasticsearchCluster orders-es"),
+      within(rowOf("orders-search")).getByText("SearchServer orders-search"),
     ).toBeTruthy();
   });
 

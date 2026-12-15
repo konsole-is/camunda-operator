@@ -15,7 +15,7 @@
     "registrations": [
       {
         "metadata": {
-          "name": "elasticsearch"
+          "name": "search-server"
         },
         "spec": {
           "sections": [

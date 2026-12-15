@@ -17,7 +17,6 @@ import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import { controlledBy, requestPolicy } from "@/lib/claims/deletion";
 import { resourceFate, type ResourceRow } from "@/lib/claims/resources";
 import type { SectionComponent } from "@/lib/claims/sections";
-import { type ClassState, classState } from "@/lib/databaseservers/classes";
 import type { ParameterRow } from "@/lib/databaseservers/parameters";
 import { SLOT_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
@@ -32,6 +31,7 @@ import {
   splitFrom,
 } from "@/lib/policy";
 import { REGISTRATION_LABEL } from "@/lib/labels";
+import { type ClassState, classState } from "@/lib/serverclass/state";
 
 /** SummaryRow is one summary item of a request. A missing severity is Info. */
 export type SummaryRow = {
@@ -134,14 +134,15 @@ export type RequestDetail = {
 /**
  * BuiltinStorage is the object that the request of built-in storage made.
  * object is absent when it is not in the namespace. serverClass is the
- * DatabaseServerClass that a DatabaseServer names, absent when it does not
- * exist.
+ * SearchServerClass that a SearchServer names, or the DatabaseServerClass
+ * that a DatabaseServer names, absent when it does not exist.
  */
 export type BuiltinStorage =
   | {
-      kind: "ElasticsearchCluster";
+      kind: "SearchServer";
       name: string;
-      object?: Resource<"ElasticsearchCluster">;
+      object?: Resource<"SearchServer">;
+      serverClass?: Resource<"SearchServerClass">;
     }
   | {
       kind: "DatabaseServer";
@@ -149,6 +150,19 @@ export type BuiltinStorage =
       object?: Resource<"DatabaseServer">;
       serverClass?: Resource<"DatabaseServerClass">;
     };
+
+/**
+ * BuiltinStorageObjects are the objects that builtinStorageOf looks in. The
+ * servers can come from any namespace, and the classes are cluster-scoped.
+ */
+export type BuiltinStorageObjects = {
+  searchServers: readonly Resource<"SearchServer">[];
+  searchServerClasses: readonly Resource<"SearchServerClass">[];
+  databaseServers: readonly Resource<"DatabaseServer">[];
+  databaseServerClasses: readonly Resource<"DatabaseServerClass">[];
+};
+
+const STORAGE_KINDS: readonly string[] = ["SearchServer", "DatabaseServer"];
 
 // CONNECTING are the built-in options that connect contracts that exist
 // already, in place of making resources.
@@ -275,16 +289,15 @@ export function requestDetail(input: {
 }
 
 /**
- * builtinStorageOf returns the ElasticsearchCluster or DatabaseServer that
- * the first such row of status.resources of request names, looked up in
- * the namespace of request, with the class of a DatabaseServer from
- * classes. It returns undefined for a request without such a row.
+ * builtinStorageOf returns the SearchServer or DatabaseServer that the first
+ * such row of status.resources of request names, looked up in the namespace
+ * of request. A SearchServer gets its class from the SearchServerClasses of
+ * objects, and a DatabaseServer from the DatabaseServerClasses. It returns
+ * undefined for a request without such a row.
  */
 export function builtinStorageOf(
   request: Resource<"PluginRequest">,
-  elasticsearchClusters: readonly Resource<"ElasticsearchCluster">[],
-  databaseServers: readonly Resource<"DatabaseServer">[],
-  classes: readonly Resource<"DatabaseServerClass">[],
+  objects: BuiltinStorageObjects,
 ): BuiltinStorage | undefined {
   const rows = itemsOf(
     request.status?.resources,
@@ -293,9 +306,7 @@ export function builtinStorageOf(
     "resources",
   );
   const row = rows.find(
-    (r): r is ResourceRow =>
-      !("error" in r) &&
-      (r.kind === "ElasticsearchCluster" || r.kind === "DatabaseServer"),
+    (r): r is ResourceRow => !("error" in r) && STORAGE_KINDS.includes(r.kind),
   );
   if (!row) return undefined;
   const namespace = request.metadata?.namespace;
@@ -308,13 +319,22 @@ export function builtinStorageOf(
       (o) =>
         o.metadata?.namespace === namespace && o.metadata?.name === row.name,
     );
-  if (row.kind === "ElasticsearchCluster") {
-    const object = named(elasticsearchClusters);
-    return { kind: row.kind, name: row.name, ...(object && { object }) };
+  const classOf = <C extends { metadata?: { name?: string } }>(
+    classes: readonly C[],
+    object: { spec: { class: string } } | undefined,
+  ) => object && classes.find((c) => c.metadata?.name === object.spec.class);
+  if (row.kind === "SearchServer") {
+    const object = named(objects.searchServers);
+    const serverClass = classOf(objects.searchServerClasses, object);
+    return {
+      kind: "SearchServer",
+      name: row.name,
+      ...(object && { object }),
+      ...(serverClass && { serverClass }),
+    };
   }
-  const object = named(databaseServers);
-  const serverClass =
-    object && classes.find((c) => c.metadata?.name === object.spec.class);
+  const object = named(objects.databaseServers);
+  const serverClass = classOf(objects.databaseServerClasses, object);
   return {
     kind: "DatabaseServer",
     name: row.name,
@@ -327,14 +347,14 @@ export function builtinStorageOf(
 export type VolumeRow = { name: string; capacity: string };
 
 /**
- * StorageFacts is what the status of built-in storage holds: a field that
- * the status does not hold is absent. The snapshot repository and the
- * volumes are set only for an ElasticsearchCluster. The class, its state,
- * the earliest restore point (status.reachableFrom), the fields that the
- * class does not use (status.ignoredFields), the PostgreSQL parameters
- * (status.parameters, sorted by name, absent when empty), and the recovery
- * are set only for a DatabaseServer. errors name each value of the wrong
- * type, and that value is absent.
+ * StorageFacts is what the status of built-in storage holds: a field that the
+ * status does not hold is absent. The snapshot repository and the volumes are
+ * set only for a SearchServer. The class, its state, and the fields that the
+ * class does not use (status.ignoredFields, absent when empty) are set for
+ * both kinds. The earliest restore point (status.reachableFrom), the
+ * PostgreSQL parameters (status.parameters, sorted by name, absent when
+ * empty), and the recovery are set only for a DatabaseServer. errors name
+ * each value of the wrong type, and that value is absent.
  */
 export type StorageFacts = {
   version?: string;
@@ -372,7 +392,7 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
     conditions: [],
     errors,
   };
-  if (storage.kind === "ElasticsearchCluster") {
+  if (storage.kind === "SearchServer") {
     const repository = text(read, "snapshotRepository", "snapshot repository");
     if (repository !== undefined) facts.snapshotRepository = repository;
     facts.volumes = itemsOf(read.volumes, isVolume, "Volume", "volumes").map(
@@ -381,21 +401,22 @@ export function storageFacts(storage: BuiltinStorage): StorageFacts {
           ? item
           : { name: item.name, capacity: String(item.capacity) },
     );
-  } else {
-    const name = storage.object?.spec.class;
-    if (name)
-      facts.serverClass = { name, state: classState(storage.serverClass) };
+  }
+  const name = storage.object?.spec.class;
+  if (name)
+    facts.serverClass = { name, state: classState(storage.serverClass) };
+  const ignored = read.ignoredFields;
+  if (
+    Array.isArray(ignored) &&
+    ignored.every((f): f is string => typeof f === "string")
+  ) {
+    if (ignored.length > 0) facts.ignoredFields = ignored;
+  } else if (ignored !== undefined) {
+    errors.push("The ignored fields are not a list of texts.");
+  }
+  if (storage.kind === "DatabaseServer") {
     const reachableFrom = text(read, "reachableFrom", "earliest restore point");
     if (reachableFrom !== undefined) facts.reachableFrom = reachableFrom;
-    const ignored = read.ignoredFields;
-    if (
-      Array.isArray(ignored) &&
-      ignored.every((f): f is string => typeof f === "string")
-    ) {
-      if (ignored.length > 0) facts.ignoredFields = ignored;
-    } else if (ignored !== undefined) {
-      errors.push("The ignored fields are not a list of texts.");
-    }
     const parameters = read.parameters;
     if (isTextMap(parameters)) {
       const names = Object.keys(parameters).sort(byCodeUnit);

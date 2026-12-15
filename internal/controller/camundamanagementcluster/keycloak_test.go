@@ -17,6 +17,8 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"errors"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -301,7 +303,27 @@ var _ = Describe("the Keycloak kind probe", func() {
 		served.Add(keycloak.GroupVersion.WithKind(keycloakKind), meta.RESTScopeNamespace)
 		Expect(keycloakKindServed(served)).To(BeTrue())
 	})
+
+	// A failed discovery is not an absent kind: read as one, it reports
+	// KeycloakOperatorNotInstalled on a cluster that runs the operator.
+	It("returns a discovery error of the RESTMapper", func() {
+		discovery := errors.New("discovery failed")
+
+		_, err := keycloakKindServed(discoveryFailingMapper{err: discovery})
+
+		Expect(err).To(MatchError(discovery))
+	})
 })
+
+// discoveryFailingMapper fails every mapping with err.
+type discoveryFailingMapper struct {
+	meta.RESTMapper
+	err error
+}
+
+func (m discoveryFailingMapper) RESTMapping(schema.GroupKind, ...string) (*meta.RESTMapping, error) {
+	return nil, m.err
+}
 
 // keycloakExternalURL is the address that browsers reach the Keycloak of a
 // scenario at.

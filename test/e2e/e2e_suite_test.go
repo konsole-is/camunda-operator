@@ -93,13 +93,13 @@ func TestE2E(t *testing.T) {
 
 // The suite deploys the manager once, after CloudNativePG, ECK, and the
 // Keycloak CRDs. Each controller attaches its watch on the kind it finds at
-// startup: the CloudNativePG server controller on the CloudNativePG Cluster and the
-// ObjectStore kinds, the ElasticsearchCluster controller on the ECK
-// Elasticsearch kind, and the CamundaManagementCluster controller on the
-// Keycloak kind. A run that skips one of these installs runs no flow of that
-// kind, and the controller reports the kind as not installed. The Keycloak
-// Operator itself is installed by the flow that creates a Keycloak, because
-// it reserves CPU for as long as it runs.
+// startup: the CloudNativePG server controller on the CloudNativePG Cluster and
+// the ObjectStore kinds, the SearchServer controller on the ECK Elasticsearch
+// kind, and the CamundaManagementCluster controller on the Keycloak kind. A run
+// that skips one of these installs runs no flow of that kind, and the
+// controller reports the kind as not installed. The Keycloak Operator itself is
+// installed by the flow that creates a Keycloak, because it reserves CPU for as
+// long as it runs.
 var _ = BeforeSuite(func() {
 	By("checking the image versions of the run")
 	minor := os.Getenv(envCamundaMinor)
@@ -436,7 +436,7 @@ func teardownCNPG() {
 	utils.UninstallCNPG()
 }
 
-// setupECK installs the ECK operator that the ElasticsearchCluster flow
+// setupECK installs the ECK operator that the SearchServer flow
 // drives. Skips installation if ECK_INSTALL_SKIP=true or if already present.
 func setupECK() {
 	if os.Getenv("ECK_INSTALL_SKIP") == "true" {

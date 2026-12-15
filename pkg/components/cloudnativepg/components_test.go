@@ -39,6 +39,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
@@ -104,7 +105,7 @@ func goldenMinimalDatabaseServer() goldenFixture {
 					},
 				}},
 				Instances:            new(int32(2)),
-				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("64Gi"))},
+				Storage:              &v1.ServerStorage{Size: new(resource.MustParse("64Gi"))},
 				DatabaseServerConfig: "my-database-server",
 			},
 		},
@@ -138,11 +139,11 @@ func goldenRealisticDatabaseServer() goldenFixture {
 					Limits: &v1.CPUAndMemory{Memory: new(resource.MustParse("4Gi"))},
 				}},
 				Instances: new(int32(3)),
-				Storage: &v1.DatabaseServerStorage{
+				Storage: &v1.ServerStorage{
 					Size:      new(resource.MustParse("128Gi")),
 					ClassName: new("ssd"),
 				},
-				Identity: &v1.DatabaseServerIdentity{
+				Identity: &v1.ServerIdentity{
 					ServiceAccountAnnotations: map[string]string{
 						"eks.amazonaws.com/role-arn": "arn:aws:iam::123456789012:role/my-archive-role",
 					},
@@ -291,7 +292,7 @@ func archiveBucket(auth v1.S3StorageAuth) *v1.ObjectStorageConfig {
 // archive golden case uses, and returns f.
 func withArchive(f goldenFixture) goldenFixture {
 	f.server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 30}
-	f.server.Spec.BackupStorage = &v1.DatabaseServerBackupStorage{ObjectStorageRef: goldenBucketName}
+	f.server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: goldenBucketName}
 
 	return f
 }
@@ -555,7 +556,7 @@ func TestClusterRunsUnderTheResolvedAccountAndName(t *testing.T) {
 	t.Parallel()
 
 	f := goldenMinimalDatabaseServer()
-	f.server.Spec.Identity = &v1.DatabaseServerIdentity{ServiceAccountName: "orders-pg"}
+	f.server.Spec.Identity = &v1.ServerIdentity{ServiceAccountName: "orders-pg"}
 	server, values := f.resolve(t)
 	server.Cluster = "my-cluster-db-r1"
 
@@ -574,14 +575,14 @@ func TestClusterRunsUnderTheResolvedAccountAndName(t *testing.T) {
 func TestClusterGuardBlocksAHeldName(t *testing.T) {
 	t.Parallel()
 
-	free, err := takenGuard[cnpgv1.Cluster]("")(cnpgv1.Cluster{})
+	free, err := ownedchild.TakenGuard[cnpgv1.Cluster]("")(cnpgv1.Cluster{})
 	require.NoError(t, err)
 	assert.Equal(t, concepts.GuardStatusUnblocked, free.Status)
 
 	held := ClusterTakenMessage("camunda", &metav1.OwnerReference{
 		Kind: "DatabaseServer", Name: "other",
 	})
-	taken, err := takenGuard[cnpgv1.Cluster](held)(cnpgv1.Cluster{})
+	taken, err := ownedchild.TakenGuard[cnpgv1.Cluster](held)(cnpgv1.Cluster{})
 	require.NoError(t, err)
 	assert.Equal(t, concepts.GuardStatusBlocked, taken.Status)
 	assert.Contains(t, taken.Reason, `CloudNativePG cluster "camunda"`)

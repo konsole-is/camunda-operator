@@ -163,7 +163,6 @@ describe("loadClusterPage", () => {
       "BackupSchedule",
       "CamundaOptimize",
       "Grant",
-      "ElasticsearchCluster",
     ]) {
       expect(listOf(kind)).toEqual({ namespace: "team-a" });
     }
@@ -179,6 +178,25 @@ describe("loadClusterPage", () => {
     ]) {
       expect(listOf(kind)).toEqual({});
     }
+  });
+
+  it("reads SearchServer in the namespace and SearchServerClass cluster-wide", async () => {
+    named("orders");
+    const data = await loadClusterPage("team-a", "orders");
+    expect(listOf("SearchServer")).toEqual({ namespace: "team-a" });
+    expect(listOf("SearchServerClass")).toEqual({});
+    expect(data?.searchServers).toEqual([]);
+    expect(data?.searchServerClasses).toEqual([]);
+  });
+
+  it("gives no SearchServerClass objects and a read error when their list fails", async () => {
+    named("orders");
+    k8s.failing = "SearchServerClass";
+    const data = await loadClusterPage("team-a", "orders");
+    expect(data?.searchServerClasses).toEqual([]);
+    expect(data?.readErrors).toEqual([
+      { kind: "SearchServerClass", message: "SearchServerClass is forbidden" },
+    ]);
   });
 
   it("selects the pods of a name longer than 63 characters by the hashed owner name", async () => {
@@ -216,14 +234,14 @@ describe("loadClusterPage", () => {
     expect(data?.backupStorage.schedules).toEqual([]);
   });
 
-  it("gives empty lists of grants and Elasticsearch clusters when their reads fail", async () => {
+  it("gives empty lists of grants and search servers when their reads fail", async () => {
     named("orders");
     k8s.failing = "Grant";
     expect((await loadClusterPage("team-a", "orders"))?.grants).toEqual([]);
-    k8s.failing = "ElasticsearchCluster";
-    expect(
-      (await loadClusterPage("team-a", "orders"))?.elasticsearchClusters,
-    ).toEqual([]);
+    k8s.failing = "SearchServer";
+    expect((await loadClusterPage("team-a", "orders"))?.searchServers).toEqual(
+      [],
+    );
   });
 
   it("names the kind and the error of each read that fails, so the page never shows its empty list as read", async () => {

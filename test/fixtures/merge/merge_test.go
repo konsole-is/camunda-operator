@@ -28,7 +28,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/components/elasticsearchcluster"
 )
 
 // make merge-fixtures sets update.
@@ -40,12 +39,6 @@ func TestCamundaClusterFixtures(t *testing.T) {
 	runFixtures(t, "camundacluster", camundacluster.MergeSpec)
 }
 
-func TestElasticsearchClusterFixtures(t *testing.T) {
-	t.Parallel()
-
-	runFixtures(t, "elasticsearchcluster", elasticsearchcluster.MergeSpec)
-}
-
 // Not parallel: with -update, the fixture tests rewrite the files that this
 // test reads, and Go runs them only after every sequential test ends.
 func TestFixturesCoverEveryMergeRule(t *testing.T) {
@@ -54,7 +47,6 @@ func TestFixturesCoverEveryMergeRule(t *testing.T) {
 		page string
 	}{
 		{"camundacluster", "camundaclusterpreset.md"},
-		{"elasticsearchcluster", "elasticsearchclusterpreset.md"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.kind, func(t *testing.T) {
@@ -92,7 +84,7 @@ func runFixtures[S, P, R any](t *testing.T, kind string, merge func(S, *P, *R) S
 		t.Run(filepath.Base(f.Path), func(t *testing.T) {
 			t.Parallel()
 
-			require.NoError(t, checkFixture(f, kind), f.Path)
+			require.NoError(t, checkFixture(f), f.Path)
 
 			spec, err := decodeLayer[S](f.Spec)
 			require.NoError(t, err, "decoding spec")

@@ -74,7 +74,8 @@ export async function loadClusterPage(
     platformConfigs,
     managementAuthConfigs,
     grants,
-    elasticsearchClusters,
+    searchServers,
+    searchServerClasses,
   ] = await Promise.all([
     get("Namespace", undefined, namespace).catch((err: unknown) => {
       failed("Namespace")(err);
@@ -108,7 +109,8 @@ export async function loadClusterPage(
     listRecorded("CamundaPlatformConfig", {}),
     listRecorded("ManagementAuthConfig", {}),
     listRecorded("Grant", inNamespace),
-    listRecorded("ElasticsearchCluster", inNamespace),
+    listRecorded("SearchServer", inNamespace),
+    listRecorded("SearchServerClass", {}),
   ]);
   const claim = claims.find((c) => c.metadata?.name === claimName);
   const unread = (kind: KindName) => readErrors.some((e) => e.kind === kind);
@@ -184,7 +186,8 @@ export async function loadClusterPage(
     platformConfigs,
     managementAuthConfigs,
     grants,
-    elasticsearchClusters,
+    searchServers,
+    searchServerClasses,
     fieldDocs: fieldDocsOf(fields),
     readErrors,
   };

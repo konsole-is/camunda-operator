@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "name": "A class that the request of another registration carries is checked",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ],
+        "databaseServerClasses": [
+          "large"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ],
+    "requests": [
+      {
+        "metadata": {
+          "name": "orders-secondary-storage"
+        },
+        "spec": {
+          "section": "secondary-storage",
+          "registration": "database-server",
+          "parameters": {
+            "class": "large"
+          }
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "SearchServerClass \"large\" is not in spec.searchServerClasses of Environment \"dev\""
+    }
+  }
+}

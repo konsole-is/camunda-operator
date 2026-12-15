@@ -109,8 +109,7 @@ export function nameErrors(
   if (name === "") return error("Give the preset a name.");
   const invalid = referenceNameError(name);
   if (invalid) return error(invalid);
-  if (taken.includes(name))
-    return error("A preset of this kind with this name exists.");
+  if (taken.includes(name)) return error("A preset with this name exists.");
   return [];
 }
 

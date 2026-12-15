@@ -216,10 +216,9 @@ func (res *resolver) checkBucketCredentials(ctx context.Context, bucket *v1.Obje
 }
 
 // requireSnapshotRepository rejects a cluster on search storage that takes
-// backups whose storage contract carries no snapshot repository. The
-// ElasticsearchCluster controller fills the field when it manages the
-// cluster; a hand-written contract needs it set by hand, after the repository
-// is registered.
+// backups whose storage contract carries no snapshot repository. A
+// SearchServer fills the field in the contract it publishes. A hand-written
+// contract needs it set by hand, after the repository is registered.
 func (res *resolver) requireSnapshotRepository(in *components.Input) error {
 	es := in.Storage.SearchSpec()
 	if es == nil || es.SnapshotRepository != "" {

@@ -7,13 +7,13 @@ import { allowedIn } from "./environments";
 /** ReleaseUser is an object that names a release in spec.releaseRef. */
 export type ReleaseUser = {
   metadata: { namespace?: string; name?: string };
-  spec?: { releaseRef?: string };
+  spec?: { releaseRef?: string; version?: string };
 };
 
 /** ReleaseUsageSources holds the objects of each kind that can use a release. */
 export type ReleaseUsageSources = {
   clusters: readonly ReleaseUser[];
-  elasticsearchClusters: readonly ReleaseUser[];
+  searchServers: readonly ReleaseUser[];
   databaseServers: readonly ReleaseUser[];
   claims: readonly ReleaseUser[];
 };
@@ -21,7 +21,7 @@ export type ReleaseUsageSources = {
 /** ReleaseUsage holds the <namespace>/<name> of each user of one release, by kind, sorted by code unit. */
 export type ReleaseUsage = {
   clusters: string[];
-  elasticsearchClusters: string[];
+  searchServers: string[];
   databaseServers: string[];
   claims: string[];
 };
@@ -35,29 +35,58 @@ export function releaseUsage(
   release: string,
   sources: ReleaseUsageSources,
 ): ReleaseUsage {
-  const users = (objects: readonly ReleaseUser[]) =>
-    release === ""
-      ? []
-      : objects
-          .filter((object) => object.spec?.releaseRef === release)
-          .map(
-            (object) =>
-              `${object.metadata.namespace ?? ""}/${object.metadata.name ?? ""}`,
-          )
-          .sort(byCodeUnit);
   return {
-    clusters: users(sources.clusters),
-    elasticsearchClusters: users(sources.elasticsearchClusters),
-    databaseServers: users(sources.databaseServers),
-    claims: users(sources.claims),
+    clusters: usersOf(release, sources.clusters),
+    searchServers: usersOf(release, sources.searchServers),
+    databaseServers: usersOf(release, sources.databaseServers),
+    claims: usersOf(release, sources.claims),
   };
+}
+
+/** OwnVersionServers holds the <namespace>/<name> of each search server and database server of one release that sets its own version. */
+export type OwnVersionServers = Pick<
+  ReleaseUsage,
+  "searchServers" | "databaseServers"
+>;
+
+/**
+ * ownVersionServers returns the servers of release whose spec.version is
+ * set. Their own version wins over the release.
+ */
+export function ownVersionServers(
+  release: string,
+  sources: Pick<ReleaseUsageSources, "searchServers" | "databaseServers">,
+): OwnVersionServers {
+  const pinned = (servers: readonly ReleaseUser[]) =>
+    usersOf(
+      release,
+      servers.filter((server) => (server.spec?.version ?? "") !== ""),
+    );
+  return {
+    searchServers: pinned(sources.searchServers),
+    databaseServers: pinned(sources.databaseServers),
+  };
+}
+
+function usersOf(release: string, objects: readonly ReleaseUser[]): string[] {
+  return release === ""
+    ? []
+    : objects
+        .filter((object) => object.spec?.releaseRef === release)
+        .map(
+          (object) =>
+            `${object.metadata.namespace ?? ""}/${object.metadata.name ?? ""}`,
+        )
+        .sort(byCodeUnit);
 }
 
 /**
  * releaseSecretNamespaces returns the namespaces whose Secrets an env entry
  * of release can name, distinct and sorted. They are the namespaces of its
- * users. A release without a user gives the namespaces of the Environments
- * that allow it, which is empty when none allows it.
+ * clusters and claims. Search servers and database servers read no env entry,
+ * so their namespaces do not count. A release without such a user gives the
+ * namespaces of the Environments that allow it, which is empty when none
+ * allows it.
  */
 export function releaseSecretNamespaces(
   release: string,
@@ -67,12 +96,9 @@ export function releaseSecretNamespaces(
   },
 ): string[] {
   const usage = releaseUsage(release, sources);
-  let names = [
-    ...usage.clusters,
-    ...usage.elasticsearchClusters,
-    ...usage.databaseServers,
-    ...usage.claims,
-  ].map((ref) => ref.slice(0, ref.indexOf("/")));
+  let names = [...usage.clusters, ...usage.claims].map((ref) =>
+    ref.slice(0, ref.indexOf("/")),
+  );
   if (names.length === 0) {
     const allowing = new Set(
       allowedIn(sources.environments, "CamundaRelease", release),

@@ -156,8 +156,9 @@ func trustStoreMutation(in Input, p Process) workloadMutation {
 // secondary storage is a search engine that names a certificate authority.
 //
 // The gate is the caSecretRef of the binding, not the kind of resource that
-// published it. An ElasticsearchCluster always names one, and a hand-written
-// contract that points at any private-CA endpoint gets the same trust store.
+// published it. A SearchServer of the class eck always names one, and a
+// hand-written contract that points at any private-CA endpoint gets the same
+// trust store.
 //
 // Connectors are left out. They talk to the gateway alone, they never read
 // the secondary storage, and render gives them no CA mount to read.

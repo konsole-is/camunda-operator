@@ -314,7 +314,7 @@ export function resolvedErrors(
 // The kinds of BUILTIN_OPTIONS that are cluster-scoped. Any other kind lives
 // in the namespace of the claim.
 const CLUSTER_KINDS: readonly string[] = [
-  "ElasticsearchClusterPreset",
+  "SearchServerClass",
   "DatabaseServerClass",
 ];
 

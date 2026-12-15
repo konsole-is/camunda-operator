@@ -1,7 +1,7 @@
 "use client";
 
-import { classState } from "@/lib/databaseservers/classes";
 import type { ValidationError } from "@/lib/schema";
+import { classState, type ServerClass } from "@/lib/serverclass/state";
 import type { EnvironmentDraft } from "./draft";
 import {
   EditorSection,
@@ -16,8 +16,9 @@ const namesOf = (objects: readonly { metadata?: { name?: string } }[]) =>
   objects.map((o) => o.metadata?.name ?? "");
 
 /**
- * ReferencesSection edits the platform config, the two preset lists, the
- * database server classes, the allowed releases, and the default release.
+ * ReferencesSection edits the platform config, the cluster preset list, the
+ * database server classes, the search server classes, the allowed releases,
+ * and the default release.
  * A name of the spec that no object has shows "Not found", and a class that
  * no controller accepted shows its state. The default release offers the checked
  * releases, and keeps a default that is no longer checked so that its error
@@ -76,14 +77,6 @@ export function ReferencesSection({
           noneText="No cluster preset is allowed, so a cluster claim can use none."
           onChange={(list) => presets("camundaCluster", list)}
         />
-        <NameChecklist
-          legend="Elasticsearch presets"
-          available={namesOf(sources.elasticsearchPresets)}
-          selected={spec.presets?.elasticsearchCluster ?? []}
-          empty="No Elasticsearch preset exists."
-          noneText="No Elasticsearch preset is allowed, so the built-in Elasticsearch of a new claim can use none."
-          onChange={(list) => presets("elasticsearchCluster", list)}
-        />
       </EditorSection>
       <EditorSection title="Database server classes">
         <NameChecklist
@@ -94,6 +87,17 @@ export function ReferencesSection({
           noneText="No class is allowed, so the built-in PostgreSQL of a new claim can use none."
           notes={classNotes(sources.databaseServerClasses)}
           onChange={(list) => onSpec({ ...spec, databaseServerClasses: list })}
+        />
+      </EditorSection>
+      <EditorSection title="Search server classes">
+        <NameChecklist
+          legend="Search server classes"
+          available={namesOf(sources.searchServerClasses)}
+          selected={spec.searchServerClasses ?? []}
+          empty="No search server class exists."
+          noneText="No class is allowed, so the built-in search server of a new claim can use none."
+          notes={classNotes(sources.searchServerClasses)}
+          onChange={(list) => onSpec({ ...spec, searchServerClasses: list })}
         />
       </EditorSection>
       <EditorSection title="Releases">
@@ -134,9 +138,7 @@ export function ReferencesSection({
 }
 
 // classNotes gives each class that is not accepted its state.
-function classNotes(
-  classes: EnvironmentSources["databaseServerClasses"],
-): Record<string, string> {
+function classNotes(classes: readonly ServerClass[]): Record<string, string> {
   return Object.fromEntries(
     classes.flatMap((cls) => {
       const state = classState(cls);

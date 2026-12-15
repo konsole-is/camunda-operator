@@ -23,10 +23,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/serverclass"
 )
 
@@ -108,6 +112,86 @@ func TestSettingsNameRefusesAnotherKind(t *testing.T) {
 			"The controller example.com/server reads only ServerSettings of group providers.example.com",
 		failure.Message,
 	)
+}
+
+func TestReadSettingsOfAClassWithoutARef(t *testing.T) {
+	t.Parallel()
+
+	class := pointing()
+	class.ParametersRef = nil
+
+	found, err := testController.ReadSettings(
+		t.Context(), settingsReader(t), class, &corev1.ConfigMap{},
+	)
+	require.NoError(t, err)
+	assert.False(t, found)
+}
+
+func TestReadSettingsReadsTheNamedObject(t *testing.T) {
+	t.Parallel()
+
+	stored := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: "default"},
+		Data:       map[string]string{"size": "small"},
+	}
+
+	var settings corev1.ConfigMap
+	found, err := testController.ReadSettings(t.Context(), settingsReader(t, stored), pointing(), &settings)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, stored.Data, settings.Data)
+}
+
+func TestReadSettingsRefusesAnotherKind(t *testing.T) {
+	t.Parallel()
+
+	class := pointing()
+	class.ParametersRef.Group = "other.example.com"
+	class.ParametersRef.Kind = "OtherSettings"
+
+	found, err := testController.ReadSettings(
+		t.Context(), settingsReader(t), class, &corev1.ConfigMap{},
+	)
+	assert.False(t, found)
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonInvalidParameters, failure.Reason)
+	assert.Equal(
+		t,
+		"parametersRef names kind OtherSettings of group other.example.com. "+
+			"The controller example.com/server reads only ServerSettings of group providers.example.com",
+		failure.Message,
+	)
+}
+
+func TestReadSettingsOfMissingSettings(t *testing.T) {
+	t.Parallel()
+
+	found, err := testController.ReadSettings(
+		t.Context(), settingsReader(t), pointing(), &corev1.ConfigMap{},
+	)
+	assert.False(t, found)
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, err, &failure)
+	assert.Equal(t, v1.ReasonInvalidParameters, failure.Reason)
+	assert.Equal(t, `ServerSettings "default" not found`, failure.Message)
+}
+
+func TestReadSettingsReturnsAFailedRead(t *testing.T) {
+	t.Parallel()
+
+	failed := errors.New("connection refused")
+	r := fake.NewClientBuilder().WithInterceptorFuncs(interceptor.Funcs{
+		Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
+			return failed
+		},
+	}).Build()
+
+	found, err := testController.ReadSettings(t.Context(), r, pointing(), &corev1.ConfigMap{})
+	assert.False(t, found)
+	require.ErrorIs(t, err, failed)
+	var failure *conditions.PreCheckFailure
+	assert.NotErrorAs(t, err, &failure)
 }
 
 func TestServedIgnoresAMissingClass(t *testing.T) {

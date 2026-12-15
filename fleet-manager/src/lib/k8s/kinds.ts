@@ -23,8 +23,7 @@ import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig";
-import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
+import type { ECKSettings } from "@/generated/crds/ecksettings";
 import type { Environment } from "@/generated/crds/environment";
 import type { Grant } from "@/generated/crds/grant";
 import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
@@ -38,6 +37,8 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServer } from "@/generated/crds/searchserver";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import type { SecretSummary } from "./strip-secret";
 
 export type Scope = "Namespaced" | "Cluster";
@@ -71,8 +72,9 @@ export interface KindTypes {
   DatabaseServerConfig: DatabaseServerConfig;
   DatabaseServerClass: DatabaseServerClass;
   CloudNativePGSettings: CloudNativePGSettings;
-  ElasticsearchCluster: ElasticsearchCluster;
-  ElasticsearchClusterPreset: ElasticsearchClusterPreset;
+  SearchServer: SearchServer;
+  SearchServerClass: SearchServerClass;
+  ECKSettings: ECKSettings;
   LogicalBackupElasticsearch: LogicalBackupElasticsearch;
   LogicalBackupRDBMS: LogicalBackupRDBMS;
   LogicalRestoreElasticsearch: LogicalRestoreElasticsearch;
@@ -219,16 +221,22 @@ export const KindMap = {
     plural: "cloudnativepgsettings",
     scope: "Cluster",
   },
-  ElasticsearchCluster: {
-    group: providers,
+  SearchServer: {
+    group: core,
     version: "v1",
-    plural: "elasticsearchclusters",
+    plural: "searchservers",
     scope: "Namespaced",
   },
-  ElasticsearchClusterPreset: {
+  SearchServerClass: {
+    group: core,
+    version: "v1",
+    plural: "searchserverclasses",
+    scope: "Cluster",
+  },
+  ECKSettings: {
     group: providers,
     version: "v1",
-    plural: "elasticsearchclusterpresets",
+    plural: "ecksettings",
     scope: "Cluster",
   },
   LogicalBackupElasticsearch: {

@@ -14,8 +14,7 @@ afterEach(cleanup);
 
 const SHRINK = "Volumes cannot shrink. The operator keeps the current size.";
 
-// The parameters of the elasticsearch registration, as
-// internal/pluginstartup/schemas.go writes them.
+// The parameters of a storage registration with a preset and overrides.
 const SCHEMA: OpenAPISchema = {
   type: "object",
   required: ["preset", "releaseRef"],
@@ -48,12 +47,12 @@ const SCHEMA: OpenAPISchema = {
 const overridesSteps = [
   { field: "spec" },
   { field: "plugins" },
-  { item: { section: "secondary-storage", registration: "elasticsearch" } },
+  { item: { section: "secondary-storage", registration: "search-store" } },
   { field: "parameters" },
   { field: "overrides" },
 ];
 
-// fieldsOf returns the parameter fields of the elasticsearch selection of
+// fieldsOf returns the parameter fields of the search-store selection of
 // a managed claim that sets overrides.replicas to 3. presetEditable makes
 // the preset claim-editable.
 function fieldsOf(presetEditable = false) {
@@ -72,7 +71,7 @@ function fieldsOf(presetEditable = false) {
         plugins: [
           {
             section: "secondary-storage",
-            registration: "elasticsearch",
+            registration: "search-store",
             parameters: { overrides: { replicas: 3, storageSize: "50Gi" } },
           },
         ],
@@ -80,7 +79,7 @@ function fieldsOf(presetEditable = false) {
     } as unknown as Resource<"CamundaClusterClaim">,
     policy: {
       parameters: {
-        elasticsearch: {
+        "search-store": {
           preset: { claimEditable: presetEditable, value: "small" },
           overrides: {
             claimEditable: true,
@@ -93,7 +92,7 @@ function fieldsOf(presetEditable = false) {
     registrations: [
       {
         kind: "PluginRegistration",
-        metadata: { name: "elasticsearch" },
+        metadata: { name: "search-store" },
         spec: { parameters: SCHEMA },
       } as unknown as Resource<"PluginRegistration">,
     ],

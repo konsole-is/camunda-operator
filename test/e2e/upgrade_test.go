@@ -30,7 +30,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaversion"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -42,9 +41,11 @@ const (
 	upgradeNamespace = "camunda-upgrade-e2e"
 	// upgradePlatform is the cluster-scoped platform config of the flow.
 	upgradePlatform = "camunda-upgrade-e2e"
-	// upgradeStorageConfig is the SearchConfig that the ElasticsearchCluster
-	// of the flow publishes.
+	// upgradeStorageConfig is the SearchConfig that the search server of the
+	// flow publishes. upgradeSearchClass names the SearchServerClass of that
+	// server and the ECKSettings that the class reads.
 	upgradeStorageConfig = "camunda-upgrade-storage"
+	upgradeSearchClass   = "camunda-upgrade-e2e-es"
 )
 
 // The upgrade flow runs in the job of each minor that has a supported minor
@@ -55,17 +56,19 @@ const (
 // the floor of the earlier minor.
 var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaCluster), func() {
 	var (
-		elasticsearch = &providersv1.ElasticsearchCluster{
-			TypeMeta:   metav1.TypeMeta{APIVersion: providersv1.GroupVersion.String(), Kind: "ElasticsearchCluster"},
+		settings, class = eckClass(upgradeSearchClass)
+		server          = &v1.SearchServer{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "SearchServer"},
 			ObjectMeta: metav1.ObjectMeta{Name: esName, Namespace: upgradeNamespace},
-			Spec: providersv1.ElasticsearchClusterSpec{
-				Version:            os.Getenv(envElasticsearchVersion),
-				Replicas:           new(int32(1)),
-				StorageSize:        new(resource.MustParse(esStorageSize)),
-				Resources:          capped("500m", "1Gi", "1536Mi"),
-				ExtraEnv:           esHeapEnv(),
-				SearchConfig:       upgradeStorageConfig,
-				SnapshotStorageRef: backupStorage,
+			Spec: v1.SearchServerSpec{
+				Class:         upgradeSearchClass,
+				Engine:        v1.SearchEngineElasticsearch,
+				Version:       os.Getenv(envElasticsearchVersion),
+				Instances:     new(int32(1)),
+				Storage:       &v1.ServerStorage{Size: new(resource.MustParse(esStorageSize))},
+				Size:          cappedSize("500m", "1Gi", "1536Mi"),
+				BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: backupStorage},
+				SearchConfig:  upgradeStorageConfig,
 			},
 		}
 		// cluster is the cluster at the versions of the matrix entry of the
@@ -105,10 +108,14 @@ var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaClus
 
 		createBackupStorage(upgradeNamespace)
 
-		By("creating the ElasticsearchCluster and waiting for Ready Healthy")
-		Expect(apply(elasticsearch)).To(Succeed())
+		By("creating the class and its settings")
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
+
+		By("creating the SearchServer and waiting for Ready Healthy")
+		Expect(apply(server)).To(Succeed())
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, esName, upgradeNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, esName, upgradeNamespace, v1.ReasonHealthy)
 			expectReady(g, searchResource, upgradeStorageConfig, upgradeNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 
@@ -117,13 +124,22 @@ var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaClus
 	})
 
 	AfterAll(func() {
-		By("removing the backup, the cluster, the platform config, and the test namespace")
+		By("removing the backup, the cluster, the server, the platform config, the test namespace, the class, " +
+			"and its settings")
 		_, _ = utils.Kubectl(
 			"delete", lbesResource, esBackupName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", ccResource, ccName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false")
+		_, _ = utils.Kubectl(
+			"delete", searchServerResource, esName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false",
+		)
 		_, _ = utils.Kubectl("delete", ccPlatformResource, upgradePlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", "ns", upgradeNamespace, "--ignore-not-found", "--wait=false")
+		// The class keeps its finalizer while a server names it.
+		_, _ = utils.Kubectl(
+			"delete", searchServerClassResource, upgradeSearchClass, "--ignore-not-found", "--wait=false",
+		)
+		_, _ = utils.Kubectl("delete", eckSettingsResource, upgradeSearchClass, "--ignore-not-found", "--wait=false")
 	})
 
 	AfterEach(func() {

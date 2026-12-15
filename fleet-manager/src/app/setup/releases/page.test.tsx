@@ -71,9 +71,9 @@ describe("ReleasesPage", () => {
       "CamundaClusterClaim",
       "CamundaRelease",
       "DatabaseServer",
-      "ElasticsearchCluster",
       "Environment",
       "Namespace",
+      "SearchServer",
     ]);
     expect(dynamic).toBe("force-dynamic");
   });

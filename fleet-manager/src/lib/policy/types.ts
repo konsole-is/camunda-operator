@@ -45,7 +45,7 @@ export type OptionView = {
 };
 
 /**
- * ServerSize marks the parameter of a built-in database server option that
+ * ServerSize marks the parameter of a built-in server option that
  * holds the size values of a claim. parameter names that parameter (an
  * object of size, instances, storageSize, and with retention also
  * retentionDays), and classParameter names the class parameter. lockedClass
@@ -53,8 +53,8 @@ export type OptionView = {
  * environment holds the values that the policy gives size, instances,
  * storageSize, and retentionDays, and covers names each of those parameters
  * that the option has, which the size inputs show in place of their own
- * rows. offers holds the size offers of each DatabaseServerClass by class
- * name.
+ * rows. offers holds the size offers of each class of the kind of the class
+ * parameter, by the value that a claim gives the class parameter.
  */
 export type ServerSize = {
   parameter: string;
@@ -71,7 +71,7 @@ export type ServerSize = {
   offers: Record<string, SizeOffer[]>;
 };
 
-/** SizeOffer is one entry of spec.sizes of a DatabaseServerClass. */
+/** SizeOffer is one entry of spec.sizes of a DatabaseServerClass or a SearchServerClass. */
 export type SizeOffer = {
   name: string;
   description?: string;

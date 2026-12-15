@@ -925,8 +925,8 @@ describe("SectionCards", () => {
         required: true,
         options: [
           {
-            registration: "elasticsearch",
-            label: "New Elasticsearch",
+            registration: "search-store",
+            label: "New search store",
             isDefault: true,
             parameters: [
               {
@@ -953,7 +953,7 @@ describe("SectionCards", () => {
     rerender(<SectionCards section={storage(["small"])} onChange={onChange} />);
     expect(onChange.mock.lastCall![1]).toEqual([
       {
-        path: "elasticsearch/preset",
+        path: "search-store/preset",
         message: "large is not an available choice",
       },
     ]);
@@ -975,8 +975,8 @@ describe("SectionCards", () => {
           required: true,
           options: [
             {
-              registration: "elasticsearch",
-              label: "New Elasticsearch",
+              registration: "search-store",
+              label: "New search store",
               isDefault: true,
               parameters: [
                 {
@@ -1030,8 +1030,8 @@ describe("SectionCards", () => {
           required: true,
           options: [
             {
-              registration: "elasticsearch",
-              label: "New Elasticsearch",
+              registration: "search-store",
+              label: "New search store",
               isDefault: true,
               parameters: [
                 {
@@ -1065,7 +1065,7 @@ describe("SectionCards", () => {
       [
         {
           section: "secondary-storage",
-          registration: "elasticsearch",
+          registration: "search-store",
           parameters: { preset: "large" },
         },
       ],
@@ -1443,8 +1443,8 @@ describe("SectionCards", () => {
 
     it("shows the rule of a parameter that the choice cards set under the cards", () => {
       const withCards: OptionView = {
-        registration: "elasticsearch",
-        label: "New Elasticsearch",
+        registration: "search-store",
+        label: "New search store",
         isDefault: true,
         parameters: [
           {
@@ -1859,6 +1859,34 @@ describe("SectionCards of a built-in database server", () => {
         },
       },
     ]);
+  });
+
+  it("names the retention in the note of the empty fields when the option has it", async () => {
+    render(<SectionCards section={storage()} />);
+    await pickClass("cloudnative-pg");
+    expect(
+      screen.getByText(
+        /An empty storage size, number of instances, or retention takes the value of the environment\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("names only the fields that the option shows in the note of the empty fields", async () => {
+    render(
+      <SectionCards
+        section={storage({
+          ...server,
+          serverSize: { ...server.serverSize!, retention: false },
+        })}
+      />,
+    );
+    await pickClass("cloudnative-pg");
+    expect(
+      screen.getByText(
+        /An empty storage size or number of instances takes the value of the environment\./,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/retention/)).toBeNull();
   });
 
   it("shows the facts of the size of the environment on its card", async () => {

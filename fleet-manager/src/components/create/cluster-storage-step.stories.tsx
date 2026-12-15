@@ -2,13 +2,13 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { type ComponentProps, useState } from "react";
 import { fn } from "storybook/test";
 import { WizardStepper } from "@/components/fleet/wizard-stepper";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type {
   PluginRegistration,
   PluginRegistrationSpec,
 } from "@/generated/crds/pluginregistration";
 import type { PluginSection } from "@/generated/crds/pluginsection";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { CLUSTER_STEPS, type ClusterDraft } from "@/lib/clusters/draft";
 import {
   type StorageData,
@@ -151,18 +151,27 @@ const storageRegistrations = [
     description: "An Elasticsearch cluster that runs outside Kubernetes.",
     sections: ["secondary-storage"],
   }),
-  storageRegistration("elasticsearch", {
-    label: "New Elasticsearch cluster",
+  storageRegistration("search-server", {
+    label: "New search server",
     description:
-      "Runs an Elasticsearch cluster for the cluster, from an Elasticsearch cluster preset.",
+      "Runs a search server of a search server class for the cluster.",
     sections: ["secondary-storage"],
     controller: BUILTIN,
     parameters: {
       type: "object",
+      required: ["class", "releaseRef"],
       properties: {
-        preset: { type: "string", title: "Preset" },
+        class: { type: "string", title: "Class", minLength: 1 },
         releaseRef: { type: "string", title: "Release" },
-        overrides: { type: "object", title: "Overrides" },
+        overrides: {
+          type: "object",
+          title: "Overrides",
+          properties: {
+            size: { type: "object", title: "Size" },
+            instances: { type: "integer", title: "Instances", minimum: 1 },
+            storageSize: { type: "string", title: "Storage size" },
+          },
+        },
       },
     },
     inputs: [
@@ -180,15 +189,26 @@ const storageRegistrations = [
   }),
 ];
 
-function searchPreset(
+function searchServerClass(
   name: string,
-  cluster: ElasticsearchClusterPreset["spec"]["cluster"],
-): ElasticsearchClusterPreset {
+  sizes: NonNullable<SearchServerClass["spec"]["sizes"]>,
+): SearchServerClass {
   return {
-    apiVersion: "providers.camunda.io/v1",
-    kind: "ElasticsearchClusterPreset",
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
     metadata: { name },
-    spec: { cluster },
+    spec: { controller: "camunda.io/eck", sizes },
+    status: {
+      conditions: [
+        {
+          type: "Accepted",
+          status: "True",
+          reason: "Accepted",
+          message: "",
+          lastTransitionTime: "2026-11-10T00:00:00Z",
+        },
+      ],
+    },
   };
 }
 
@@ -236,7 +256,6 @@ function ClusterStorageStepHarness({
         views={storageViews(flow.draft, data)}
         registrations={registrations}
         sections={sections}
-        context={{ environment, objects }}
         hosts={[]}
         conflicts={[]}
         onSection={(name, selections, errors) => {
@@ -301,41 +320,67 @@ export const OptionsWithAnUnavailableOneAndARequiredSection: Story = {
   },
 };
 
-export const BuiltInStorageWithPresetCards: Story = {
-  name: "Built-in storage with preset cards",
+const searchServerEnvironment: Environment = {
+  ...production,
+  spec: {
+    ...production.spec,
+    sections: {
+      "backup-storage": { allowed: ["bucket"] },
+      "secondary-storage": {
+        allowed: ["search-server"],
+        default: "search-server",
+        required: true,
+      },
+    },
+    parameters: {
+      "search-server": {
+        class: { claimEditable: true },
+        overrides: { claimEditable: true },
+      },
+    },
+    searchServerClasses: ["eck"],
+  },
+};
+
+const eck = searchServerClass("eck", [
+  {
+    name: "small",
+    description: "For development.",
+    size: { resources: { requests: { cpu: "1", memory: "4Gi" } } },
+  },
+  {
+    name: "large",
+    description: "For production.",
+    size: { resources: { requests: { cpu: "4", memory: "16Gi" } } },
+  },
+]);
+
+export const SearchServerWithSizeOffers: Story = {
+  name: "Search server with size offers",
   args: {
     sections: storageSections.filter((s) =>
       ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
     ),
-    environment: {
-      ...production,
-      spec: {
-        ...production.spec,
-        sections: {
-          "backup-storage": { allowed: ["bucket"] },
-          "secondary-storage": {
-            allowed: ["elasticsearch"],
-            default: "elasticsearch",
-            required: true,
-          },
-        },
-        presets: { elasticsearchCluster: ["search-small", "search-ha"] },
-        parameters: { elasticsearch: { preset: { claimEditable: true } } },
+    environment: searchServerEnvironment,
+    objects: { SearchServerClass: [eck] },
+  },
+};
+
+export const SearchServerLongClaimName: Story = {
+  name: "Search server with a claim name that is too long",
+  args: {
+    sections: storageSections.filter((s) =>
+      ["backup-storage", "secondary-storage"].includes(s.metadata.name ?? ""),
+    ),
+    environment: searchServerEnvironment,
+    objects: { SearchServerClass: [eck] },
+    initial: {
+      environment: "prod",
+      namespace: { kind: "existing", name: "team-orders" },
+      claim: {
+        metadata: { name: "orders-search-for-the-eu-team-1" },
+        spec: { presetRef: "medium" },
       },
-    },
-    objects: {
-      ElasticsearchClusterPreset: [
-        searchPreset("search-small", {
-          replicas: 1,
-          resources: { requests: { cpu: "1", memory: "4Gi" } },
-          storageSize: "50Gi",
-        }),
-        searchPreset("search-ha", {
-          replicas: 3,
-          resources: { requests: { cpu: "2", memory: "8Gi" } },
-          storageSize: "200Gi",
-        }),
-      ],
     },
   },
 };

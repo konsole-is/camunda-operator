@@ -36,7 +36,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/clusterclaim"
@@ -104,8 +103,8 @@ type world struct {
 
 	// search is the fake Elasticsearch of the target.
 	search *esadmintest.Server
-	// esNamespace and esCluster name the ElasticsearchCluster that registered
-	// the repository of the backup. They are deliberately not the namespace
+	// esNamespace and esCluster name the SearchServer that registered the
+	// repository of the backup. They are deliberately not the namespace
 	// of the restore: a cluster reads through the Elasticsearch of any
 	// namespace, and the snapshots lie under the prefix of that
 	// Elasticsearch.
@@ -164,7 +163,7 @@ func newWorld(mutate ...func(*v1.CamundaCluster)) *world {
 	w.finish(mutate...)
 	w.esNamespace = "es-ns-" + utilrand.String(6)
 	w.esCluster = "es-" + utilrand.String(6)
-	w.repository = snapshotrepository.RepositoryName(&providersv1.ElasticsearchCluster{
+	w.repository = snapshotrepository.RepositoryName(&v1.SearchServer{
 		ObjectMeta: metav1.ObjectMeta{Name: w.esCluster, Namespace: w.esNamespace},
 	})
 

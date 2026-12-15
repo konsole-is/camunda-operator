@@ -1,10 +1,10 @@
 // This module runs in the browser and on the server.
 import type { SizeOffer } from "@/lib/policy/types";
 
-/** ServerSizeSpec is the size of a database server: resources, an instance class, or both. */
+/** ServerSizeSpec is the size of a server: resources, an instance class, or both. */
 export type ServerSizeSpec = SizeOffer["size"];
 
-/** SizeField is one input of the size values that a claim gives a database server. */
+/** SizeField is one input of the size values that a claim gives a server. */
 export type SizeField =
   | "cpuRequest"
   | "memoryRequest"

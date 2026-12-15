@@ -30,13 +30,15 @@ describe("usePresetSources", () => {
     );
     expect(result.current.stale).toEqual([]);
     expect(result.current.unfresh).toContain("CamundaCluster");
-    expect(result.current.unfresh).toHaveLength(13);
+    expect(result.current.unfresh).toHaveLength(9);
   });
 
   it("does not show a failed server read again after its watch answered and the connection dropped", async () => {
     const initial = {
       ...presetFixtures(),
-      readErrors: [{ kind: "PluginRequest", message: "forbidden at load" }],
+      readErrors: [
+        { kind: "CamundaClusterClaim", message: "forbidden at load" },
+      ],
     };
     const { result } = renderHook(() => usePresetSources(initial), {
       wrapper,
@@ -44,7 +46,7 @@ describe("usePresetSources", () => {
     expect(result.current.errors).toEqual(initial.readErrors);
 
     await waitFor(() =>
-      expect(FakeEventSource.instances.at(-1)?.ids()).toHaveLength(13),
+      expect(FakeEventSource.instances.at(-1)?.ids()).toHaveLength(9),
     );
     const source = FakeEventSource.instances.at(-1)!;
     for (const watch of source.ids()) {
@@ -56,7 +58,7 @@ describe("usePresetSources", () => {
 
     source.fail(0);
     await waitFor(() =>
-      expect(result.current.stale).toContain("PluginRequest"),
+      expect(result.current.stale).toContain("CamundaClusterClaim"),
     );
     expect(result.current.errors).toEqual([]);
   });

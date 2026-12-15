@@ -9,11 +9,11 @@ import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamana
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
+import type { SearchServerClass } from "@/generated/crds/searchserverclass";
 import { useAnswered } from "@/lib/k8s/answered";
 import { useWatchesFresh, useWatchesOverdue } from "@/lib/k8s/hooks";
 import { useLive } from "@/lib/k8s/live";
@@ -36,8 +36,8 @@ export type EnvironmentSources = {
   registrations: PluginRegistration[];
   requests: PluginRequest[];
   clusterPresets: CamundaClusterPreset[];
-  elasticsearchPresets: ElasticsearchClusterPreset[];
   databaseServerClasses: DatabaseServerClass[];
+  searchServerClasses: SearchServerClass[];
   releases: CamundaRelease[];
   platformConfigs: CamundaPlatformConfig[];
 };
@@ -80,13 +80,13 @@ export function useEnvironmentSources(
     "CamundaClusterPreset",
     initial.clusterPresets,
   );
-  const elasticsearchPresets = useLive(
-    "ElasticsearchClusterPreset",
-    initial.elasticsearchPresets,
-  );
   const databaseServerClasses = useLive(
     "DatabaseServerClass",
     initial.databaseServerClasses,
+  );
+  const searchServerClasses = useLive(
+    "SearchServerClass",
+    initial.searchServerClasses,
   );
   const releases = useLive("CamundaRelease", initial.releases);
   const platformConfigs = useLive(
@@ -104,8 +104,8 @@ export function useEnvironmentSources(
     registrations,
     requests,
     clusterPresets,
-    elasticsearchPresets,
     databaseServerClasses,
+    searchServerClasses,
     releases,
     platformConfigs,
   };
@@ -132,8 +132,8 @@ export function useEnvironmentSources(
     registrations: registrations.items,
     requests: requests.items,
     clusterPresets: clusterPresets.items,
-    elasticsearchPresets: elasticsearchPresets.items,
     databaseServerClasses: databaseServerClasses.items,
+    searchServerClasses: searchServerClasses.items,
     releases: releases.items,
     platformConfigs: platformConfigs.items,
     errors,

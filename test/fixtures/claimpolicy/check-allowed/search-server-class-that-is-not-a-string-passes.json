@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "name": "A class that is not a string is left to the parameter schema",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": 5
+        }
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

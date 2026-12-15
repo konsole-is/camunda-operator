@@ -41,7 +41,7 @@ var _ = Describe("LogicalRestoreElasticsearch hold on its contract", func() {
 			g.Expect(current.Status.Contract).To(Equal(contract))
 			backend = current.Status.Backend
 		}, timeout, interval).Should(Succeed())
-		elsewhere := "elasticsearch|https://elsewhere.example.svc:9200"
+		elsewhere := "search|https://elsewhere.example.svc:9200"
 		Expect(writersSeenByAnotherCluster(elsewhere, contract)).To(HaveLen(1))
 
 		By("stripping the contract from its Lease")

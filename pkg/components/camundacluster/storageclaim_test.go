@@ -53,7 +53,7 @@ func TestStorageClaimSchemaNamesTheLeaseOfClusterStorage(t *testing.T) {
 
 	for _, key := range []string{
 		"rdbms|pg.ns.svc:5432/camunda",
-		"elasticsearch|https://es.ns.svc:9200",
+		"search|https://es.ns.svc:9200",
 		"",
 	} {
 		assert.Equal(t, clusterstorage.ClaimLeaseName(key), StorageClaimSchema().LeaseName(key), key)
@@ -351,7 +351,7 @@ func TestNewStorageClaimLeaseMatchesTheGolden(t *testing.T) {
 	}{
 		"storageclaimlease": {
 			file: "storageclaimlease.yaml",
-			key:  "elasticsearch|https://es.data.svc:9200",
+			key:  "search|https://es.data.svc:9200",
 			cluster: &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{
 				Namespace: "apps", Name: "orders", UID: "uid-1",
 			}},

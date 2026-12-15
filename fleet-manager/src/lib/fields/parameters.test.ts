@@ -8,7 +8,7 @@ import { parameterFields } from "./parameters";
 import { pathFrom } from "./walk";
 
 const SECTION = "secondary-storage";
-const REGISTRATION = "elasticsearch";
+const REGISTRATION = "search-store";
 
 function fieldsOf({
   policy,
@@ -89,7 +89,7 @@ describe("parameterFields", () => {
     expect(stateLabel(field.state)).toBe("From environment");
     expect(field.lock).toBeUndefined();
     expect(field.claimPath).toBe(
-      "spec.plugins[section=secondary-storage,registration=elasticsearch].parameters.overrides",
+      "spec.plugins[section=secondary-storage,registration=search-store].parameters.overrides",
     );
   });
 

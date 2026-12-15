@@ -46,6 +46,7 @@ var phaseFirstKinds = map[string]bool{
 // as their state. That condition and its reason lead the row.
 var conditionFirstKinds = map[string]string{
 	"DatabaseServerClass": "Accepted",
+	"SearchServerClass":   "Accepted",
 }
 
 // crdBase is the part of a generated CRD that carries the printer columns.

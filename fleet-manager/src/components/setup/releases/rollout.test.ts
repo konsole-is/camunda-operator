@@ -325,7 +325,7 @@ describe("rolloutRows", () => {
   it("keeps the checks for a list that the move does not read", () => {
     const read = rolloutRows(targetRelease, {
       ...rolloutData(),
-      stale: ["ElasticsearchCluster"],
+      stale: ["SearchServer"],
     });
     expect(read.find((r) => r.name === "orders")?.status.kind).toBe("canMove");
   });
@@ -511,7 +511,7 @@ describe("planMove", () => {
         cluster: "team-orders/orders",
         lines: expect.arrayContaining([
           "The brokers restart one at a time. The other processes restart.",
-          "Elasticsearch moves to the release too.",
+          "New search server moves to the release too.",
           "Optimize moves to the version of the release.",
         ]),
       },

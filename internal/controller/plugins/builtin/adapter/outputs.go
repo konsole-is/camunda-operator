@@ -26,6 +26,7 @@ import (
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/searchengine"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseconfig"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/objectstorageconfig"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
@@ -127,20 +128,15 @@ func SummaryItem(label, name string, cell *concepts.Data[metav1.Condition]) plug
 	return item
 }
 
-// ServerItem says whether the DatabaseServer server is there and Ready, with
-// its PostgreSQL version once the server reports it.
-func ServerItem(server string, cell *concepts.Data[v1.DatabaseServer]) pluginsv1alpha1.SummaryItem {
+// DatabaseServerItem says whether the DatabaseServer server is there and
+// Ready, with its PostgreSQL version once the server reports it.
+func DatabaseServerItem(server string, cell *concepts.Data[v1.DatabaseServer]) pluginsv1alpha1.SummaryItem {
 	ready := concepts.NewData[metav1.Condition](server)
 	live, ok := cell.Get()
 	if ok {
 		cond := ReadyOf(live.Status.Conditions)
-		if live.Status.ObservedGeneration != live.Generation ||
-			cond.Type != "" && cond.ObservedGeneration != live.Generation {
-			return pluginsv1alpha1.SummaryItem{
-				Label:    KindDatabaseServer,
-				Value:    server + ", updating",
-				Severity: pluginsv1alpha1.SeverityWarning,
-			}
+		if updating(live.Generation, live.Status.ObservedGeneration, cond) {
+			return updatingItem(KindDatabaseServer, server)
 		}
 		ready.Set(cond)
 	}
@@ -151,4 +147,45 @@ func ServerItem(server string, cell *concepts.Data[v1.DatabaseServer]) pluginsv1
 	}
 
 	return item
+}
+
+// SearchServerItem says whether the SearchServer server is there and Ready,
+// with the name of its search engine and its version once the server reports
+// the version.
+func SearchServerItem(server string, cell *concepts.Data[v1.SearchServer]) pluginsv1alpha1.SummaryItem {
+	ready := concepts.NewData[metav1.Condition](server)
+	live, ok := cell.Get()
+	if ok {
+		cond := ReadyOf(live.Status.Conditions)
+		if updating(live.Generation, live.Status.ObservedGeneration, cond) {
+			return updatingItem(KindSearchServer, server)
+		}
+		ready.Set(cond)
+	}
+
+	item := SummaryItem(KindSearchServer, server, ready)
+	if item.Severity != pluginsv1alpha1.SeverityInfo || live.Status.Version == "" {
+		return item
+	}
+	if engine, err := searchengine.For(live.Spec.Engine); err == nil {
+		item.Value = server + ", " + engine.DisplayName + " " + live.Status.Version + ", Ready"
+	}
+
+	return item
+}
+
+// updating reports whether the status of a server at generation, or its Ready
+// condition ready, is from an older generation.
+func updating(generation, observedGeneration int64, ready metav1.Condition) bool {
+	return observedGeneration != generation || ready.Type != "" && ready.ObservedGeneration != generation
+}
+
+// updatingItem returns the summary item that says that the object name of
+// kind is updating.
+func updatingItem(kind, name string) pluginsv1alpha1.SummaryItem {
+	return pluginsv1alpha1.SummaryItem{
+		Label:    kind,
+		Value:    name + ", updating",
+		Severity: pluginsv1alpha1.SeverityWarning,
+	}
 }

@@ -48,25 +48,6 @@ func TestRegistrationsCarryTheControllerAndServiceAccount(t *testing.T) {
 	}
 }
 
-func TestEachSectionHasAtMostOneDefaultBuiltIn(t *testing.T) {
-	defaults := map[string][]string{}
-	for _, r := range Registrations("0.3.0", testServiceAccount) {
-		if r.Spec.Mode != pluginsv1alpha1.ModeDefault {
-			continue
-		}
-		for _, s := range r.Spec.Sections {
-			defaults[s] = append(defaults[s], r.Name)
-		}
-	}
-
-	assert.Equal(
-		t, map[string][]string{
-			"secondary-storage":   {"elasticsearch"},
-			"management-database": {"management-database-server"},
-		}, defaults,
-	)
-}
-
 func TestRegistrationsServeCoreSectionsAndListTheirOutputs(t *testing.T) {
 	sections := map[string]pluginsv1alpha1.PluginSection{}
 	for _, s := range Sections() {
@@ -107,7 +88,7 @@ func TestRegistrationsDeclareTheSectionOutputs(t *testing.T) {
 	assert.ElementsMatch(
 		t,
 		[]string{
-			RegistrationElasticsearch,
+			RegistrationSearchServer,
 			RegistrationDatabaseServer,
 			RegistrationExistingSearch,
 			RegistrationExistingDatabase,

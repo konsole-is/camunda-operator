@@ -167,7 +167,7 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 			objects = append(objects, clustercomponents.StorageClaimSchema().NewLease(claimSpace, key, cluster))
 
 			c := storageClaimPodClient(t, scheme, objects...)
-			old := "elasticsearch|https://old-es." + gateNamespace + ".svc:9200"
+			old := "search|https://old-es." + gateNamespace + ".svc:9200"
 			writer := storagewriter.Writer{
 				Kind:       "LogicalRestoreElasticsearch",
 				Namespace:  gateNamespace,

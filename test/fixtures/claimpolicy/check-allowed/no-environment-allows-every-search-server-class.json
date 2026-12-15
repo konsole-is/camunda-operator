@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "name": "Without an Environment every search server class passes",
+  "input": {
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ]
+  },
+  "result": {
+    "value": {}
+  }
+}

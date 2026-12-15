@@ -17,7 +17,7 @@ const esRequest = pluginRequest(
   "team-orders",
   "orders-secondary-storage",
   {
-    registration: "elasticsearch",
+    registration: "search-server",
     claimRef: { kind: "CamundaClusterClaim", name: "orders" },
     target: { kind: "CamundaCluster", name: "orders" },
     deletionPolicy: "Orphan",
@@ -32,7 +32,7 @@ const esRequest = pluginRequest(
       { label: "Nodes", value: "3" },
     ],
     resources: [
-      { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Kept" },
+      { kind: "SearchServer", name: "orders-search", onOrphan: "Kept" },
       { kind: "SearchConfig", name: "orders-es", onOrphan: "Kept" },
     ],
   },
@@ -56,7 +56,7 @@ const refusedGrant = (namespace: string, name: string) =>
 describe("usedByRows", () => {
   it("gives the claim, the environment, the headline, the resources, and the deletion policy", () => {
     const sources = registrationSources({ requests: [esRequest] });
-    expect(usedByRows("elasticsearch", sources, [])).toEqual([
+    expect(usedByRows("search-server", sources, [])).toEqual([
       expect.objectContaining({
         namespace: "team-orders",
         name: "orders-secondary-storage",
@@ -67,7 +67,7 @@ describe("usedByRows", () => {
         ready: expect.objectContaining({ status: "True" }),
         headline: { label: "Health", value: "green", severity: "Info" },
         resources: [
-          { kind: "ElasticsearchCluster", name: "orders-es", onOrphan: "Kept" },
+          { kind: "SearchServer", name: "orders-search", onOrphan: "Kept" },
           {
             kind: "SearchConfig",
             name: "orders-es",
@@ -120,7 +120,7 @@ describe("usedByRows", () => {
         }),
       ],
     });
-    expect(usedByRows("elasticsearch", sources, [])).toEqual([]);
+    expect(usedByRows("search-server", sources, [])).toEqual([]);
   });
 
   it("sorts the rows by namespace and name", () => {
@@ -149,7 +149,7 @@ describe("usedByRows", () => {
   it("makes no health claim while PluginRequest is not read", () => {
     const sources = registrationSources({ requests: [esRequest] });
     const [row] = usedByRows(
-      "elasticsearch",
+      "search-server",
       { ...sources, stale: ["PluginRequest"] },
       [],
     );
@@ -162,7 +162,7 @@ describe("usedByRows", () => {
     const sources = registrationSources({ requests: [esRequest] });
     for (const kind of ["Namespace", "Environment"]) {
       const [row] = usedByRows(
-        "elasticsearch",
+        "search-server",
         { ...sources, stale: [kind] },
         [],
       );

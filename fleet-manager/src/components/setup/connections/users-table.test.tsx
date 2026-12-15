@@ -28,12 +28,12 @@ describe("UsersTable", () => {
     render(
       <UsersTable
         users={[refused]}
-        unread={["CamundaCluster", "ElasticsearchClusterPreset"]}
+        unread={["CamundaCluster", "SearchServer"]}
       />,
     );
     expect(
       screen.getByText(
-        "The users are not known while the fleet manager cannot read CamundaCluster, ElasticsearchClusterPreset.",
+        "The users are not known while the fleet manager cannot read CamundaCluster, SearchServer.",
       ),
     ).toBeTruthy();
     expect(rowOf("team-a/billing")).toBeTruthy();
@@ -78,25 +78,6 @@ describe("UsersTable", () => {
       />,
     );
     expect(screen.queryByText("All checks passed")).toBeNull();
-  });
-
-  it("names the preset that sets the reference", () => {
-    render(
-      <UsersTable
-        users={[
-          {
-            kind: "ElasticsearchCluster",
-            namespace: "team-a",
-            name: "orders-es",
-            fields: ["spec.snapshotStorageRef"],
-            preset: "es-small",
-          },
-        ]}
-      />,
-    );
-    const row = rowOf("team-a/orders-es");
-    expect(within(row).getByText("spec.snapshotStorageRef")).toBeTruthy();
-    expect(within(row).getByText("from preset es-small")).toBeTruthy();
   });
 
   it("links a cluster to its page", () => {

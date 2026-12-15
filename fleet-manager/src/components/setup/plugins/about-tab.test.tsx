@@ -13,8 +13,8 @@ const termOf = (label: string) =>
   within(screen.getByRole("region", { name: "Details" })).getByText(label, {
     selector: "dt",
   }).nextElementSibling as HTMLElement;
-const es = sources.registrations.find(
-  (r) => r.metadata.name === "elasticsearch",
+const server = sources.registrations.find(
+  (r) => r.metadata.name === "search-server",
 )!;
 
 describe("AboutTab", () => {
@@ -40,7 +40,7 @@ describe("AboutTab", () => {
   });
 
   it("says when the option sets no limits at install", () => {
-    render(<AboutTab registration={es} registrations={[]} unread={[]} />);
+    render(<AboutTab registration={server} registrations={[]} unread={[]} />);
     const limits = screen.getByRole("region", {
       name: "Limits set at install",
     });
@@ -81,7 +81,7 @@ describe("AboutTab", () => {
   it("links the other options of the same controller", () => {
     render(
       <AboutTab
-        registration={es}
+        registration={server}
         registrations={sources.registrations}
         unread={[]}
       />,
@@ -91,7 +91,7 @@ describe("AboutTab", () => {
         .getByRole("link", { name: "database-server" })
         .getAttribute("href"),
     ).toBe("/setup/plugins/database-server");
-    expect(screen.queryByRole("link", { name: "elasticsearch" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "search-server" })).toBeNull();
   });
 
   it("says None when no other option has the controller", () => {
@@ -99,7 +99,7 @@ describe("AboutTab", () => {
       controller: { name: "aws-kms", version: "0.4.1" },
     });
     render(
-      <AboutTab registration={own} registrations={[own, es]} unread={[]} />,
+      <AboutTab registration={own} registrations={[own, server]} unread={[]} />,
     );
     expect(termOf("Other options of this controller").textContent).toBe("None");
   });

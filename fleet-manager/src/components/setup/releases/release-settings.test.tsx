@@ -109,9 +109,7 @@ describe("ReleaseSettings", () => {
       screen.getByRole("region", { name: "Review the release" }),
     );
     expect(
-      review.getByText(
-        "1 cluster, 1 Elasticsearch cluster use this release. Their pods roll.",
-      ),
+      review.getByText("1 cluster uses this release. Their pods roll."),
     ).toBeTruthy();
     expect(
       review.getByText(
@@ -195,7 +193,41 @@ describe("ReleaseSettings", () => {
     expect(actions.applyChange.mock.calls[0][0].force).toBeUndefined();
   });
 
-  it("shows the notice that a change reaches every user", () => {
+  it("the Elasticsearch version writes spec.searchServer.versions", async () => {
+    const { actions } = setup();
+    expect(field("Elasticsearch version").value).toBe("9.2.4");
+    fireEvent.change(field("Elasticsearch version"), {
+      target: { value: "9.2.8" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    await confirm("Save");
+    await waitFor(() => expect(actions.applyChange).toHaveBeenCalledTimes(1));
+    const spec = actions.applyChange.mock.calls[0][0].apply[0].spec as Record<
+      string,
+      unknown
+    >;
+    expect(spec.searchServer).toEqual({
+      versions: [{ engine: "elasticsearch", version: "9.2.8" }],
+    });
+  });
+
+  it("refuses an Elasticsearch version that is no version", () => {
+    setup();
+    fireEvent.change(field("Elasticsearch version"), {
+      target: { value: "v9" },
+    });
+    expect(
+      screen.getAllByText(
+        "The Elasticsearch version is a version such as 9.2.4.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Review" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("shows the notice that a change reaches the users that read the changed field", () => {
     setup();
     expect(screen.getByRole("note").textContent).toBe(RELEASE_CHANGE_NOTICE);
   });
@@ -278,7 +310,7 @@ describe("ReleaseSettings", () => {
     setup();
     expect(
       screen.getByText(
-        "Delete is possible when no cluster, Elasticsearch cluster, database server, or claim names this release and no environment allows it.",
+        "Delete is possible when no cluster, search server, database server, or claim names this release and no environment allows it.",
       ),
     ).toBeTruthy();
     expect(

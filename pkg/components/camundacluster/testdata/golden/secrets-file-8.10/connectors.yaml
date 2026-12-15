@@ -44,7 +44,7 @@ spec:
         camunda.io/cluster: my-cluster
         camunda.io/cluster-uid: my-cluster-uid
         camunda.io/component: connectors
-        camunda.io/storage-claim: camunda-storage-8bd62d6c1f48cf988b142a51c9e7010d105e168c
+        camunda.io/storage-claim: camunda-storage-80453ab6cb75a501d29caa39301c01f47f6acacd
     spec:
       containers:
       - env:

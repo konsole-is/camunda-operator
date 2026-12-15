@@ -81,7 +81,7 @@ function remove(...names: string[]): Change {
 }
 
 const IN_USE =
-  "Delete is possible when no cluster, Elasticsearch cluster, database server, or claim names this release and no environment allows it.";
+  "Delete is possible when no cluster, search server, database server, or claim names this release and no environment allows it.";
 
 describe("the delete guard of applyReleaseChange", () => {
   it("deletes an unused release that no environment allows, with the precondition and the UID of the page", async () => {
@@ -98,7 +98,7 @@ describe("the delete guard of applyReleaseChange", () => {
     expect(!result.ok && result.errors).toEqual([
       {
         code: "Forbidden",
-        message: `${IN_USE} Used by CamundaCluster team-orders/orders, ElasticsearchCluster team-orders/orders-search, CamundaClusterClaim team-orders/orders, Environment production, Environment staging.`,
+        message: `${IN_USE} Used by CamundaCluster team-orders/orders, SearchServer team-orders/orders-search, CamundaClusterClaim team-orders/orders, Environment production, Environment staging.`,
         ref: {
           apiVersion: "core.camunda.io/v1",
           kind: "CamundaRelease",

@@ -99,7 +99,7 @@ The column **Writer** says who wrote the contract:
 | --- | --- |
 | `Registration <registration>` | A storage or access option of a cluster or plane wrote it. |
 | `Management plane <namespace>/<plane>` | A management plane wrote it. |
-| `<Kind> <name>` | The object that owns it, for example `ElasticsearchCluster orders-es`. |
+| `<Kind> <name>` | The object that owns it, for example `SearchServer orders-search`. |
 | `Kept from <registration>` | An option wrote it, and its cluster was deleted with **Keep the resources**. |
 | `Created by hand` | You created it on this page, or you or a tool applied it. |
 
@@ -107,7 +107,7 @@ You can change and delete only a contract that is `Created by hand` or `Kept fro
 
 ### Who uses a contract
 
-**Used by** lists each object that uses the contract, with its own status. These are clusters, Optimize, management planes, database servers, Elasticsearch clusters, and backups and restores that still need the contract. A backup counts, because a restore reads from its bucket.
+**Used by** lists each object that uses the contract, with its own status. These are clusters, Optimize, management planes, database servers, search servers, and backups and restores that still need the contract. A backup counts, because a restore reads from its bucket.
 
 ### Create a contract
 

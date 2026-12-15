@@ -31,6 +31,7 @@ import {
 import { minorOf } from "@/lib/merge";
 import type { ValidationError } from "@/lib/schema";
 import {
+  ownVersionServers,
   pendingDeleteBlock,
   releaseDeleteBlock,
   releaseUsage,
@@ -45,7 +46,7 @@ import {
   draftErrors,
   draftOf,
   RELEASE_CHANGE_NOTICE,
-  saveEffects,
+  saveReview,
   updateChange,
 } from "./draft";
 import { namedSecretRefs } from "./env";
@@ -53,6 +54,10 @@ import { EnvScopes, OTHER_SOURCE_REASON } from "./env-scopes";
 import { releaseImages } from "./images";
 import { ImagesPanel } from "./images-panel";
 import type { ReleaseActions } from "./release-detail";
+import {
+  searchServerVersion,
+  withSearchServerVersion,
+} from "./search-server-versions";
 import type { ReleasesData } from "./sources";
 
 const LIST_HREF = "/setup/releases";
@@ -115,6 +120,7 @@ export function ReleaseSettings({
   const errors = [...draftErrors(draft, { isNew, taken: names }), ...envErrors];
   const count = changeCount(base, draft, isNew);
   const usage = releaseUsage(name ?? "", sources);
+  const ownVersions = ownVersionServers(name ?? "", sources);
   const unread = unreadKinds(sources);
   const deleteBlock =
     releaseDeleteBlock(name ?? "", sources, unread) ??
@@ -127,7 +133,7 @@ export function ReleaseSettings({
   const setSpec = (update: (spec: CamundaReleaseSpec) => CamundaReleaseSpec) =>
     editor.setDraft((d) => ({ ...d, spec: update(d.spec) }));
   const setVersion = (
-    block: "connectors" | "elasticsearch" | "databaseServer",
+    block: "connectors" | "databaseServer",
     version: string,
   ) => setSpec((spec) => ({ ...spec, [block]: { ...spec[block], version } }));
 
@@ -213,10 +219,14 @@ export function ReleaseSettings({
           />
           <TextField
             label="Elasticsearch version"
-            value={draft.spec.elasticsearch?.version ?? ""}
+            value={searchServerVersion(draft.spec, "elasticsearch") ?? ""}
             mono
-            error={errorAt("spec.elasticsearch.version")}
-            onChange={(v) => setVersion("elasticsearch", v)}
+            error={errorAt("spec.searchServer.versions.elasticsearch")}
+            onChange={(v) =>
+              setSpec((spec) =>
+                withSearchServerVersion(spec, "elasticsearch", v),
+              )
+            }
           />
           <TextField
             label="PostgreSQL version"
@@ -301,10 +311,7 @@ export function ReleaseSettings({
                         ]
                       : []),
                   ]
-                : [
-                    ...saveEffects(base, draft, usage),
-                    ...(isNew ? [] : [RELEASE_CHANGE_NOTICE]),
-                  ]
+                : saveReview(base, draft, usage, ownVersions)
             }
             confirm={
               deleting

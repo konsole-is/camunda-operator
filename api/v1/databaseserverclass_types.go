@@ -20,24 +20,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// The condition vocabulary of a DatabaseServerClass. A class controller
-// outside this operator reports the same type and reasons.
-const (
-	// ConditionAccepted reports whether the controller that the class names
-	// can serve the class.
-	ConditionAccepted = "Accepted"
-	// ReasonAccepted is the Accepted reason when the controller serves the
-	// class.
-	ReasonAccepted = "Accepted"
-	// ReasonInvalidParameters is the Accepted reason when parametersRef names
-	// a settings object that is missing, of a kind that the controller does
-	// not read, or that holds a value the controller cannot use.
-	ReasonInvalidParameters = "InvalidParameters"
-	// ReasonInvalidSizes is the Accepted reason when a size offer of the
-	// class has a negative amount, or a limit that is less than its request.
-	ReasonInvalidSizes = "InvalidSizes"
-)
-
 // DatabaseServerClassSpec defines the desired state of DatabaseServerClass.
 type DatabaseServerClassSpec struct {
 	// Controller names the controller that serves the database servers of
@@ -74,45 +56,6 @@ type DatabaseServerClassSpec struct {
 	// +kubebuilder:validation:MaxItems=32
 	// +optional
 	Sizes []ServerSizeOffer `json:"sizes,omitempty"`
-}
-
-// ClassParametersRef names the cluster-scoped settings object of
-// a class.
-type ClassParametersRef struct {
-	// Group is the API group of the settings object, for example
-	// providers.camunda.io.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=253
-	// +required
-	Group string `json:"group"`
-	// Kind is the kind of the settings object, for example
-	// CloudNativePGSettings.
-	// +kubebuilder:validation:MinLength=1
-	// +kubebuilder:validation:MaxLength=63
-	// +required
-	Kind string `json:"kind"`
-	// Name is the name of the settings object.
-	// +kubebuilder:validation:MaxLength=253
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
-	// +required
-	Name string `json:"name"`
-}
-
-// ServerSizeOffer is one size that a class offers.
-type ServerSizeOffer struct {
-	// Name identifies the offer in the class, for example small.
-	// +kubebuilder:validation:MaxLength=63
-	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
-	// +required
-	Name string `json:"name"`
-	// Description tells a person what the offer is for, for example "For
-	// development".
-	// +kubebuilder:validation:MaxLength=256
-	// +optional
-	Description string `json:"description,omitempty"`
-	// Size is the size that the offer gives a server.
-	// +required
-	Size ServerSize `json:"size"`
 }
 
 // DatabaseServerClassStatus is the observed state of a DatabaseServerClass.

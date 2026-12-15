@@ -661,7 +661,7 @@ describe("managerKind", () => {
     ["camunda-operator/camundamanagementcluster", "operator"],
     ["camunda-operator-builtins", "operator"],
     [`CamundaClusterClaim/cluster/${uid}`, "operator"],
-    [`ElasticsearchCluster/statefulset/${uid}`, "operator"],
+    [`SearchServer/statefulset/${uid}`, "operator"],
     ["argocd-controller", "gitops"],
     ["kustomize-controller", "gitops"],
     ["helm-controller", "gitops"],
@@ -671,7 +671,7 @@ describe("managerKind", () => {
     ["kubectl-edit", "other"],
     ["fleet-manager", "other"],
     ["my-script", "other"],
-    ["ElasticsearchCluster/statefulset/not-a-uid", "other"],
+    ["SearchServer/statefulset/not-a-uid", "other"],
   ])("%s is %s", (name, kind) => {
     expect(managerKind(name)).toBe(kind);
   });

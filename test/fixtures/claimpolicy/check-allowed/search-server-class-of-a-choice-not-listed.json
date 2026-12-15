@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "name": "The class of a choice is checked, not the name of the choice",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "small"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server",
+            "database-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true,
+            "allowed": [
+              {
+                "name": "big",
+                "label": "Big",
+                "value": "large"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "big"
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "SearchServerClass \"large\" is not in spec.searchServerClasses of Environment \"dev\""
+    }
+  }
+}

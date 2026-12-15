@@ -28,8 +28,8 @@ type Spec = Environment["spec"];
 
 // The note of a parameter whose environment list allows no object.
 const NO_CHOICE = {
-  ElasticsearchClusterPreset:
-    "No Elasticsearch preset is allowed. A new claim that picks this option is refused until you check one under Presets.",
+  SearchServerClass:
+    "No search server class is allowed. A new claim that picks this option is refused until you check one under Search server classes.",
   DatabaseServerClass:
     "No database server class is allowed. A new claim that picks this option is refused until you check one under Database server classes.",
 } as const;

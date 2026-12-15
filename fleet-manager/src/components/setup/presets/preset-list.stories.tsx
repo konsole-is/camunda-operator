@@ -23,8 +23,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const BothKindsUsedAndUnused: Story = {
-  name: "Both kinds, used and unused",
+export const UsedAndUnused: Story = {
+  name: "Used and unused",
 };
 
 export const NoPreset: Story = {
@@ -32,7 +32,7 @@ export const NoPreset: Story = {
   args: { rows: [] },
 };
 
-const unreadable = [{ kind: "ElasticsearchCluster", message: "forbidden" }];
+const unreadable = [{ kind: "CamundaClusterClaim", message: "forbidden" }];
 
 export const AListThatCannotBeRead: Story = {
   name: "A list that cannot be read",

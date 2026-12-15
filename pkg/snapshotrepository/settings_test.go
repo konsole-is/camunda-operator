@@ -211,3 +211,27 @@ func TestResolveOnAzureEndpoints(t *testing.T) {
 		})
 	}
 }
+
+// A fingerprint stays the same while the server and its settings stay the
+// same, and changes with each input that makes Elasticsearch hold a different
+// registration.
+func TestFingerprintChangesWithEachInputOfTheRegistration(t *testing.T) {
+	t.Parallel()
+
+	server := &metav1.ObjectMeta{Name: "search", Namespace: "first", UID: "uid-1"}
+	config := RepositoryConfig(server, s3Bucket(v1.S3StorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}))
+	fingerprint := Fingerprint(server, config)
+
+	assert.Equal(t, fingerprint, Fingerprint(server.DeepCopy(), config), "same server, same settings")
+
+	recreated := server.DeepCopy()
+	recreated.UID = "uid-2"
+	assert.NotEqual(t, fingerprint, Fingerprint(recreated, config), "a server created again under the same name")
+
+	moved := server.DeepCopy()
+	moved.Namespace = "second"
+	assert.NotEqual(t, fingerprint, Fingerprint(moved, config), "a server of the same name in another namespace")
+
+	changed := RepositoryConfig(server, gcsBucket(v1.GCSStorageAuth{Type: v1.ObjectStorageAuthTypeWorkloadIdentity}))
+	assert.NotEqual(t, fingerprint, Fingerprint(server, changed), "other settings")
+}

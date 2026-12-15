@@ -95,9 +95,9 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 					},
 				}},
 				Instances:            new(int32(1)),
-				Storage:              &v1.DatabaseServerStorage{Size: new(resource.MustParse("2Gi"))},
+				Storage:              &v1.ServerStorage{Size: new(resource.MustParse("2Gi"))},
 				PITR:                 &v1.DatabaseServerPITR{RetentionDays: dsRetentionDays},
-				BackupStorage:        &v1.DatabaseServerBackupStorage{ObjectStorageRef: backupStorage},
+				BackupStorage:        &v1.ServerBackupStorage{ObjectStorageRef: backupStorage},
 				DatabaseServerConfig: dsServer,
 			},
 		}

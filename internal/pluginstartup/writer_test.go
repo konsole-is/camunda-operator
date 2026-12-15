@@ -74,7 +74,7 @@ var _ = Describe("Writer", Ordered, func() {
 			"secondary-storage", "access", "connectors-permissions", "management-database",
 		))
 		Eventually(registrationNames, envtest.Timeout, envtest.Interval).Should(ConsistOf(
-			"elasticsearch", "database-server", "management-database-server",
+			"search-server", "database-server", "management-database-server",
 			"existing-search", "existing-database", "existing-object-storage", "existing-database-configs",
 		))
 	})
@@ -163,10 +163,11 @@ var _ = Describe("Writer", Ordered, func() {
 				Expect(schema.Properties).To(HaveKey(p))
 			}
 		},
-		Entry("elasticsearch", "elasticsearch", wantRegistration{
+		Entry("search-server", "search-server", wantRegistration{
 			sections: []string{"secondary-storage"}, mode: pluginsv1alpha1.ModeDefault,
-			required: []string{"preset", "releaseRef"}, properties: []string{"preset", "releaseRef", "overrides"},
-			claimEditable: []string{"overrides"}, inputs: storageIn,
+			required:      []string{"class", "releaseRef"},
+			properties:    []string{"class", "releaseRef", "engine", "size", "instances", "storageSize", "overrides"},
+			claimEditable: []string{"class", "overrides"}, inputs: storageIn,
 			outputs: []string{"storage"}, deletionPolicies: bothPolicies,
 		}),
 		Entry("database-server", "database-server", wantRegistration{
@@ -212,9 +213,9 @@ var _ = Describe("Writer", Ordered, func() {
 
 	It("updates controller.version on the next start and keeps a field that another manager wrote", func() {
 		var r pluginsv1alpha1.PluginRegistration
-		Expect(env.Client.Get(env.Ctx, client.ObjectKey{Name: "elasticsearch"}, &r)).To(Succeed())
+		Expect(env.Client.Get(env.Ctx, client.ObjectKey{Name: "search-server"}, &r)).To(Succeed())
 		before := r.DeepCopy()
-		r.Spec.DocsURL = "https://example.com/docs/elasticsearch"
+		r.Spec.DocsURL = "https://example.com/docs/search-server"
 		r.Labels = map[string]string{"team": "data"}
 		Expect(
 			env.Client.Patch(env.Ctx, &r, client.MergeFrom(before), client.FieldOwner("fleet-manager")),
@@ -222,9 +223,9 @@ var _ = Describe("Writer", Ordered, func() {
 
 		Expect(pluginstartup.New(env.Client, "0.4.0", serviceAccount).Start(env.Ctx)).To(Succeed())
 
-		Expect(env.Client.Get(env.Ctx, client.ObjectKey{Name: "elasticsearch"}, &r)).To(Succeed())
+		Expect(env.Client.Get(env.Ctx, client.ObjectKey{Name: "search-server"}, &r)).To(Succeed())
 		Expect(r.Spec.Controller.Version).To(Equal("0.4.0"))
-		Expect(r.Spec.DocsURL).To(Equal("https://example.com/docs/elasticsearch"))
+		Expect(r.Spec.DocsURL).To(Equal("https://example.com/docs/search-server"))
 		Expect(r.Labels).To(HaveKeyWithValue("team", "data"))
 	})
 

@@ -30,11 +30,9 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
-	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/conformance"
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
@@ -48,7 +46,7 @@ const (
 	echoNamespace    = "builtin-registrations-echo"
 	echoManifest     = "test/e2e/testdata/echo-plugin.yaml"
 	fakePluginImage  = "example.com/camunda-operator-fakeplugin:v0.0.1"
-	builtinPreset    = "builtin-registrations-es"
+	builtinClass     = "builtin-registrations-es"
 	builtinRelease   = "builtin-registrations-release"
 	// The namespaces of the runs. Each run needs its own (conformance.Config).
 	esRunNamespace     = "builtin-es"
@@ -57,7 +55,6 @@ const (
 	orderRunNamespace  = "builtin-order"
 
 	pluginRegistrationResource = "pluginregistrations.plugins.camunda.io"
-	esPresetResource           = "elasticsearchclusterpresets.providers.camunda.io"
 )
 
 // builtinSkips are the config skips of a built-in run in the elasticsearch job.
@@ -83,32 +80,23 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 	var runNamespace string
 
 	BeforeAll(func() {
-		By("creating the release and the Elasticsearch preset of the elasticsearch run")
+		By("creating the release and the search server class of the search run")
 		Expect(apply(&v1.CamundaRelease{
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaRelease"},
 			ObjectMeta: metav1.ObjectMeta{Name: builtinRelease},
 			Spec: v1.CamundaReleaseSpec{
 				Version: os.Getenv(envCamundaVersion),
-				Elasticsearch: &v1.ReleaseElasticsearchSpec{
-					Version: os.Getenv(envElasticsearchVersion),
+				SearchServer: &v1.ReleaseSearchServerSpec{
+					Versions: []v1.ReleaseSearchServerVersion{{
+						Engine:  v1.SearchEngineElasticsearch,
+						Version: os.Getenv(envElasticsearchVersion),
+					}},
 				},
 			},
 		})).To(Succeed())
-		Expect(apply(&providersv1.ElasticsearchClusterPreset{
-			TypeMeta: metav1.TypeMeta{
-				APIVersion: providersv1.GroupVersion.String(),
-				Kind:       "ElasticsearchClusterPreset",
-			},
-			ObjectMeta: metav1.ObjectMeta{Name: builtinPreset},
-			Spec: providersv1.ElasticsearchClusterPresetSpec{
-				Cluster: providersv1.ElasticsearchClusterSpec{
-					Replicas:    new(int32(1)),
-					StorageSize: new(resource.MustParse(esStorageSize)),
-					Resources:   capped("500m", "1Gi", "1Gi"),
-					ExtraEnv:    esHeapEnv(),
-				},
-			},
-		})).To(Succeed())
+		settings, class := eckClass(builtinClass)
+		Expect(apply(settings)).To(Succeed())
+		Expect(apply(class)).To(Succeed())
 
 		By("building the fake plugin image and loading it on Kind")
 		_, err := utils.Run(exec.Command("make", "docker-build-fakeplugin", "FAKEPLUGIN_IMG="+fakePluginImage))
@@ -136,10 +124,13 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 	})
 
 	AfterAll(func() {
-		By("removing the echo plugin, its registration, the preset, and the release")
+		By("removing the echo plugin, its registration, the search servers, the class, the settings, and the release")
 		_, _ = utils.Kubectl("delete", "-f", echoManifest, "--ignore-not-found", "--wait=false")
 		_, _ = utils.Kubectl("delete", pluginRegistrationResource, echoRegistration, "--ignore-not-found")
-		_, _ = utils.Kubectl("delete", esPresetResource, builtinPreset, "--ignore-not-found")
+		// The class keeps its finalizer while a SearchServer names it.
+		_, _ = utils.Kubectl("delete", searchServerResource, "--all", "-n", esRunNamespace, "--ignore-not-found")
+		_, _ = utils.Kubectl("delete", searchServerClassResource, builtinClass, "--ignore-not-found")
+		_, _ = utils.Kubectl("delete", eckSettingsResource, builtinClass, "--ignore-not-found")
 		_, _ = utils.Kubectl("delete", ccReleaseResource, builtinRelease, "--ignore-not-found")
 	})
 
@@ -164,18 +155,20 @@ var _ = Describe("Built-in registrations", Ordered, Label(utils.LabelBuiltinRegi
 	})
 
 	It(
-		"keeps the plugin contract with the elasticsearch registration",
+		"keeps the plugin contract with the search-server registration",
 		SpecTimeout(50*time.Minute),
 		func(ctx SpecContext) {
 			runNamespace = esRunNamespace
 			prepareRunNamespace(runNamespace)
 			cfg := conformance.Config{
-				Registration: pluginstartup.RegistrationElasticsearch,
+				Registration: pluginstartup.RegistrationSearchServer,
 				Namespace:    runNamespace,
 				Cases: []conformance.Case{{
-					Name: "elasticsearch",
+					Name: "search",
 					Parameters: &apiextensionsv1.JSON{Raw: []byte(
-						`{"preset":"` + builtinPreset + `","releaseRef":"` + builtinRelease + `"}`,
+						`{"class":"` + builtinClass + `","releaseRef":"` + builtinRelease + `",` +
+							`"size":{"resources":{"requests":{"cpu":"500m","memory":"1Gi"},"limits":{"memory":"1Gi"}}},` +
+							`"instances":1,"storageSize":"` + esStorageSize + `"}`,
 					)},
 					Target: pluginsv1alpha1.TargetRef{Kind: "CamundaCluster", Name: "builtin-target"},
 				}},

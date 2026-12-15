@@ -22,6 +22,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -146,4 +147,30 @@ func TestCheckNamesEachWrongAmount(t *testing.T) {
 			assert.Equal(t, c.want, err.Error())
 		})
 	}
+}
+
+func TestRequirementsKeepsCPUAndMemory(t *testing.T) {
+	t.Parallel()
+
+	got := serversize.Requirements(&v1.ServerResources{
+		Requests: &v1.CPUAndMemory{CPU: amount("1"), Memory: amount("2Gi")},
+		Limits:   &v1.CPUAndMemory{Memory: amount("4Gi")},
+	})
+
+	want := &corev1.ResourceRequirements{
+		Requests: corev1.ResourceList{
+			corev1.ResourceCPU:    resource.MustParse("1"),
+			corev1.ResourceMemory: resource.MustParse("2Gi"),
+		},
+		Limits: corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("4Gi")},
+	}
+	assert.Equal(t, want, got)
+}
+
+func TestRequirementsLeavesOutAnEmptyList(t *testing.T) {
+	t.Parallel()
+
+	got := serversize.Requirements(&v1.ServerResources{Requests: &v1.CPUAndMemory{}})
+
+	assert.Equal(t, &corev1.ResourceRequirements{}, got)
 }

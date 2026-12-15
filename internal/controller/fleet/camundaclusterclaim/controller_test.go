@@ -82,15 +82,15 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	It("lets the cloud identity trust the Elasticsearch ServiceAccount", func() {
+	It("lets the cloud identity trust the search server ServiceAccount", func() {
 		claim := newClaim(newNamespace(nil), selection(pluginstartup.SectionCloudIdentity, registrationIdentity))
-		claim.Spec.Plugins[0].Registration = pluginstartup.RegistrationElasticsearch
+		claim.Spec.Plugins[0].Registration = pluginstartup.RegistrationSearchServer
 		create(claim)
 
 		Eventually(func(g Gomega) {
 			request, err := requestOf(claim, pluginstartup.SectionCloudIdentity)
 			g.Expect(err).NotTo(HaveOccurred())
-			g.Expect(request.Spec.Target.AdditionalServiceAccounts).To(Equal([]string{"orders-es-es"}))
+			g.Expect(request.Spec.Target.AdditionalServiceAccounts).To(Equal([]string{"orders-search-es"}))
 		}, timeout, interval).Should(Succeed())
 	})
 
@@ -270,7 +270,7 @@ var _ = Describe("CamundaClusterClaim controller", func() {
 		environment.Spec.DeletionPolicy = pluginsv1alpha1.DeletionPolicyOrphan
 		environment.Spec.Sections[pluginstartup.SectionSecondaryStorage] = fleetv1alpha1.SectionPolicy{
 			Allowed: []string{
-				pluginstartup.RegistrationElasticsearch, pluginstartup.RegistrationExistingSearch,
+				pluginstartup.RegistrationSearchServer, pluginstartup.RegistrationExistingSearch,
 			},
 		}
 		Expect(k8sClient.Update(ctx, environment)).To(Succeed())

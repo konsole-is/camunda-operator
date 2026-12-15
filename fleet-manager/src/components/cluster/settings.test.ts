@@ -203,20 +203,20 @@ describe("settingsGroupsOf", () => {
 describe("sectionSettings", () => {
   it("gives one block of the parameters of a selection, named by its section and option", () => {
     const parameters = [
-      { key: "secondary-storage/elasticsearch:spec.parameters.preset" },
+      { key: "secondary-storage/search-server:spec.parameters.class" },
     ] as unknown as ClusterField[];
     expect(
       sectionSettings({
         id: "section:secondary-storage",
         section: "secondary-storage",
         sectionLabel: "Secondary storage",
-        registration: "elasticsearch",
-        optionLabel: "Elasticsearch",
+        registration: "search-server",
+        optionLabel: "New search server",
         parameters,
       }),
     ).toEqual([
       {
-        label: "Secondary storage: Elasticsearch",
+        label: "Secondary storage: New search server",
         embedded: false,
         fields: parameters,
       },

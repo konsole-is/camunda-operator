@@ -62,7 +62,7 @@ func validClusterClaim() *fleetv1alpha1.CamundaClusterClaim {
 			},
 			Plugins: []fleetv1alpha1.PluginSelection{
 				clusterClaimSelection("backup-storage", "s3-backups"),
-				clusterClaimSelection("secondary-storage", "elasticsearch"),
+				clusterClaimSelection("secondary-storage", "search-server"),
 			},
 			Attachments: &fleetv1alpha1.ClusterAttachments{
 				Optimize: &fleetv1alpha1.OptimizeAttachment{

@@ -203,7 +203,7 @@ func TestManagementDatabasesReportTheServer(t *testing.T) {
 				Status:     tt.status,
 			})
 
-			assert.Equal(t, tt.want, adapter.ServerItem("ops-db", cell))
+			assert.Equal(t, tt.want, adapter.DatabaseServerItem("ops-db", cell))
 		})
 	}
 }
@@ -546,7 +546,7 @@ func liveServer(class, storageClass, size string) adapter.LiveObjects {
 		ObjectMeta: metav1.ObjectMeta{Name: "ops-db", Namespace: "my-cluster-ns"},
 		Spec: v1.DatabaseServerSpec{
 			Class:   class,
-			Storage: &v1.DatabaseServerStorage{Size: new(resource.MustParse(size)), ClassName: &storageClass},
+			Storage: &v1.ServerStorage{Size: new(resource.MustParse(size)), ClassName: &storageClass},
 		},
 	}}
 }

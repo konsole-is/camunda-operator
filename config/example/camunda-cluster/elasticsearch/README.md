@@ -18,6 +18,8 @@ the one in [`camunda-cluster/rdbms`](../rdbms) to see the difference.
 
 - Install the ECK operator and the Camunda operator. See
   [Installation](https://konsole-is.github.io/camunda-operator/dev/installation/).
+  The Camunda operator creates the `SearchServerClass` `eck` when it starts,
+  and the search server names that class.
 - Give the cluster about 4 GB of free memory.
 - Give the cluster a default StorageClass that can bind two volumes of
   16Gi each, 32Gi in total.
@@ -35,11 +37,11 @@ kubectl apply -k config/example/camunda-cluster/elasticsearch
 To see each resource become ready, apply the files in their number order:
 
 1. `01-namespace.yaml` creates the namespace `my-cluster-ns`.
-2. `02-elasticsearch-cluster.yaml` creates the `ElasticsearchCluster`
-   `my-cluster-es`. Wait for it:
+2. `02-search-server.yaml` creates the `SearchServer` `my-cluster-es` of the
+   class `eck`. Wait for it:
 
     ```sh
-    kubectl wait elasticsearchcluster/my-cluster-es -n my-cluster-ns \
+    kubectl wait searchserver/my-cluster-es -n my-cluster-ns \
       --for=condition=Ready --timeout=15m
     ```
 
@@ -69,7 +71,7 @@ Delete in the reverse order, so that the cluster stops before its storage:
 
 ```sh
 kubectl delete camundacluster/my-cluster -n my-cluster-ns
-kubectl delete elasticsearchcluster/my-cluster-es -n my-cluster-ns
+kubectl delete searchserver/my-cluster-es -n my-cluster-ns
 kubectl delete camundaplatformconfig/my-platform-config
 kubectl delete namespace my-cluster-ns
 ```
@@ -79,4 +81,4 @@ kubectl delete namespace my-cluster-ns
 - [Getting started](https://konsole-is.github.io/camunda-operator/dev/getting-started/)
 - [Secondary storage](https://konsole-is.github.io/camunda-operator/dev/guides/secondary-storage/#elasticsearch)
 - [CamundaCluster](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/)
-- [ElasticsearchCluster](https://konsole-is.github.io/camunda-operator/dev/crds/elasticsearchcluster/)
+- [SearchServer](https://konsole-is.github.io/camunda-operator/dev/crds/searchserver/)

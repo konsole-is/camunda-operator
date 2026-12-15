@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Package serversize checks the size of a server of any class by the rules that
-// its schema states.
+// its schema states, and maps its resources to the resources of a container.
 package serversize
 
 import (
@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strings"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -118,4 +119,30 @@ func limitBelowRequest(name string, request, limit *resource.Quantity) string {
 	}
 
 	return "the " + name + " limit " + limit.String() + " is less than the " + name + " request " + request.String()
+}
+
+// Requirements maps the resources of a server size to the resources of a
+// container. size must not be nil. It keeps only cpu and memory, and leaves
+// out a list that sets neither.
+func Requirements(size *v1.ServerResources) *corev1.ResourceRequirements {
+	return &corev1.ResourceRequirements{
+		Requests: resourceList(size.Requests),
+		Limits:   resourceList(size.Limits),
+	}
+}
+
+func resourceList(amounts *v1.CPUAndMemory) corev1.ResourceList {
+	if amounts == nil || (amounts.CPU == nil && amounts.Memory == nil) {
+		return nil
+	}
+
+	list := corev1.ResourceList{}
+	if amounts.CPU != nil {
+		list[corev1.ResourceCPU] = amounts.CPU.DeepCopy()
+	}
+	if amounts.Memory != nil {
+		list[corev1.ResourceMemory] = amounts.Memory.DeepCopy()
+	}
+
+	return list
 }

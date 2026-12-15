@@ -9,8 +9,6 @@ import type { DatabaseBackup } from "@/generated/crds/databasebackup";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { ElasticsearchCluster } from "@/generated/crds/elasticsearchcluster";
-import type { ElasticsearchClusterPreset } from "@/generated/crds/elasticsearchclusterpreset";
 import type { Environment } from "@/generated/crds/environment";
 import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
@@ -19,6 +17,7 @@ import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import type { PointInTimeRestore } from "@/generated/crds/pointintimerestore";
 import type { SearchConfig } from "@/generated/crds/searchconfig";
+import type { SearchServer } from "@/generated/crds/searchserver";
 import {
   ENVIRONMENT_LABEL,
   MANAGEMENT_CLUSTER_LABEL,
@@ -168,13 +167,13 @@ describe("contractWriter", () => {
     expect(
       contractWriter(
         owned({
-          kind: "ElasticsearchCluster",
-          name: "orders-es",
+          kind: "SearchServer",
+          name: "orders-search",
           controller: true,
         }),
         [],
       ),
-    ).toEqual({ by: "owner", kind: "ElasticsearchCluster", name: "orders-es" });
+    ).toEqual({ by: "owner", kind: "SearchServer", name: "orders-search" });
   });
 
   it("ignores an owner reference that is not the controller", () => {
@@ -208,15 +207,19 @@ describe("contractWriter", () => {
           metadata: {
             namespace: "team-a",
             labels: {
-              [REGISTRATION_LABEL]: "elasticsearch",
-              [REQUEST_LABEL]: "orders-es",
+              [REGISTRATION_LABEL]: "search-server",
+              [REQUEST_LABEL]: "orders-search",
             },
             ownerReferences: [
-              { kind: "PluginRequest", name: "orders-es", controller: true },
+              {
+                kind: "PluginRequest",
+                name: "orders-search",
+                controller: true,
+              },
             ],
           },
         },
-        [request("team-a", "orders-es")],
+        [request("team-a", "orders-search")],
       ).by,
     ).toBe("registration");
   });
@@ -264,8 +267,8 @@ describe("writerLabel", () => {
       "Management plane platform/plane-a",
     ],
     [
-      { by: "owner", kind: "ElasticsearchCluster", name: "orders-es" },
-      "ElasticsearchCluster orders-es",
+      { by: "owner", kind: "SearchServer", name: "orders-search" },
+      "SearchServer orders-search",
     ],
     [{ by: "hand" }, "Created by hand"],
   ])("names %j as %j", (writer, label) => {
@@ -279,7 +282,7 @@ describe("writerEditable", () => {
     [{ by: "kept", registration: "aws-s3" }, true],
     [{ by: "registration", registration: "aws-s3" }, false],
     [{ by: "plane", namespace: "platform", name: "plane-a" }, false],
-    [{ by: "owner", kind: "ElasticsearchCluster", name: "orders-es" }, false],
+    [{ by: "owner", kind: "SearchServer", name: "orders-search" }, false],
   ])("is %j for %j", (writer, editable) => {
     expect(writerEditable(writer)).toBe(editable);
   });
@@ -310,8 +313,7 @@ function sourcesWith(
     environments: [],
     clusters: [],
     clusterClaims: [],
-    elasticsearchClusters: [],
-    elasticsearchPresets: [],
+    searchServers: [],
     databaseServers: [],
     databases: [],
     databaseConfigs: [],
@@ -455,37 +457,6 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("takes the snapshot reference that a preset sets", () => {
-    const sources = sourcesWith({
-      elasticsearchPresets: [
-        {
-          kind: "ElasticsearchClusterPreset",
-          metadata: { name: "es-small" },
-          spec: { cluster: { snapshotStorageRef: "snapshots" } },
-        } as ElasticsearchClusterPreset,
-      ],
-      elasticsearchClusters: [
-        object<ElasticsearchCluster>(
-          "ElasticsearchCluster",
-          "team-a",
-          "orders-es",
-          {
-            presetRef: "es-small",
-          },
-        ),
-      ],
-    });
-    expect(usersOf(sources, objectStorage("team-a", "snapshots"))).toEqual([
-      {
-        kind: "ElasticsearchCluster",
-        namespace: "team-a",
-        name: "orders-es",
-        fields: ["spec.snapshotStorageRef"],
-        preset: "es-small",
-      },
-    ]);
-  });
-
   it("counts the bucket of spec.backupStorage of a database server", () => {
     const sources = sourcesWith({
       databaseServers: [
@@ -504,55 +475,34 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("names no preset when the user sets the reference itself", () => {
+  it("a SearchServer uses the ObjectStorageConfig of spec.backupStorage.objectStorageRef", () => {
     const sources = sourcesWith({
-      elasticsearchPresets: [
-        {
-          kind: "ElasticsearchClusterPreset",
-          metadata: { name: "es-small" },
-          spec: { cluster: { snapshotStorageRef: "snapshots" } },
-        } as ElasticsearchClusterPreset,
-      ],
-      elasticsearchClusters: [
-        object<ElasticsearchCluster>(
-          "ElasticsearchCluster",
-          "team-a",
-          "orders-es",
-          {
-            presetRef: "es-small",
-            snapshotStorageRef: "own",
-          },
-        ),
+      searchServers: [
+        object<SearchServer>("SearchServer", "team-a", "orders-search", {
+          class: "eck",
+          backupStorage: { objectStorageRef: "snapshots" },
+        }),
       ],
     });
-    expect(usersOf(sources, objectStorage("team-a", "snapshots"))).toEqual([]);
-    expect(usersOf(sources, objectStorage("team-a", "own"))[0].preset).toBe(
-      undefined,
-    );
-  });
-
-  it("merges a missing preset as no preset", () => {
-    const sources = sourcesWith({
-      elasticsearchClusters: [
-        object<ElasticsearchCluster>(
-          "ElasticsearchCluster",
-          "team-a",
-          "orders-es",
-          {
-            presetRef: "gone",
-            snapshotStorageRef: "own",
-          },
-        ),
-      ],
-    });
-    expect(usersOf(sources, objectStorage("team-a", "own"))).toEqual([
+    expect(usersOf(sources, objectStorage("team-a", "snapshots"))).toEqual([
       {
-        kind: "ElasticsearchCluster",
+        kind: "SearchServer",
         namespace: "team-a",
-        name: "orders-es",
-        fields: ["spec.snapshotStorageRef"],
+        name: "orders-search",
+        fields: ["spec.backupStorage.objectStorageRef"],
       },
     ]);
+  });
+
+  it("counts no bucket for a SearchServer without spec.backupStorage", () => {
+    const sources = sourcesWith({
+      searchServers: [
+        object<SearchServer>("SearchServer", "team-a", "orders-search", {
+          class: "eck",
+        }),
+      ],
+    });
+    expect(contractUsage(sources).size).toBe(0);
   });
 
   it("counts each bucket in status.objectStorageRefs as in use by the server", () => {
@@ -1231,9 +1181,7 @@ describe("contractUsage", () => {
 
     it("ignores a parameter that names no contract", () => {
       const sources = sourcesWith({
-        clusterClaims: [
-          claim("team-a", "elasticsearch", { preset: "backups" }),
-        ],
+        clusterClaims: [claim("team-a", "search-server", { class: "backups" })],
       });
       expect(contractUsage(sources).size).toBe(0);
     });
@@ -1383,9 +1331,10 @@ describe("contractUsage", () => {
       });
     const sources = sourcesWith({
       clusters: [cluster("team-a", "z"), cluster("team-a", "a")],
-      elasticsearchClusters: [
-        object<ElasticsearchCluster>("ElasticsearchCluster", "team-a", "es", {
-          snapshotStorageRef: "b",
+      searchServers: [
+        object<SearchServer>("SearchServer", "team-a", "es", {
+          class: "eck",
+          backupStorage: { objectStorageRef: "b" },
         }),
       ],
       rdbmsBackups: [
@@ -1407,8 +1356,8 @@ describe("contractUsage", () => {
     ).toEqual([
       "CamundaCluster a",
       "CamundaCluster z",
-      "ElasticsearchCluster es",
       "LogicalBackupRDBMS bk",
+      "SearchServer es",
     ]);
   });
 });
@@ -1588,14 +1537,10 @@ describe("unreadUserKinds", () => {
     expect(
       unreadUserKinds("ObjectStorageConfig", [
         "PluginRequest",
-        "ElasticsearchClusterPreset",
+        "SearchServer",
         "CamundaCluster",
       ]),
-    ).toEqual([
-      "CamundaCluster",
-      "ElasticsearchClusterPreset",
-      "PluginRequest",
-    ]);
+    ).toEqual(["CamundaCluster", "PluginRequest", "SearchServer"]);
   });
 
   it("names the lists that resolve a claim selection for a kind that a claim can select", () => {
@@ -1631,6 +1576,13 @@ describe("unreadUserKinds", () => {
     expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
   });
 
+  it("names an unread SearchServer only for a bucket", () => {
+    const unread = ["SearchServer"];
+    expect(unreadUserKinds("ObjectStorageConfig", unread)).toEqual(unread);
+    expect(unreadUserKinds("SearchConfig", unread)).toEqual([]);
+    expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual([]);
+  });
+
   it("names an unread point-in-time restore only for a database server contract", () => {
     const unread = ["PointInTimeRestore"];
     expect(unreadUserKinds("DatabaseServerConfig", unread)).toEqual(unread);
@@ -1658,9 +1610,10 @@ describe("unreadUserKinds", () => {
           attachments: { optimize: { managementAuthConfigRef: "m" } },
         }),
       ],
-      elasticsearchClusters: [
-        object<ElasticsearchCluster>("ElasticsearchCluster", "ns", "es", {
-          snapshotStorageRef: "o",
+      searchServers: [
+        object<SearchServer>("SearchServer", "ns", "search", {
+          class: "eck",
+          backupStorage: { objectStorageRef: "o" },
         }),
       ],
       databaseServers: [

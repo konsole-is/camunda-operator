@@ -13,8 +13,8 @@ export const SOURCE_KINDS = {
   registrations: "PluginRegistration",
   requests: "PluginRequest",
   clusterPresets: "CamundaClusterPreset",
-  elasticsearchPresets: "ElasticsearchClusterPreset",
   databaseServerClasses: "DatabaseServerClass",
+  searchServerClasses: "SearchServerClass",
   releases: "CamundaRelease",
   platformConfigs: "CamundaPlatformConfig",
 } as const satisfies Record<keyof EnvironmentSources, KindName>;

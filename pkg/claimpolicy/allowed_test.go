@@ -35,8 +35,8 @@ func TestCheckAllowedFixtures(t *testing.T) {
 	runFixtures(t, "check-allowed", func(in AllowedInput) (any, error) { return struct{}{}, CheckAllowed(in) })
 }
 
-// Each built-in parameter that names a preset or a database server class is
-// one that an Environment lists, so no such parameter escapes the check.
+// Each built-in parameter that names a server class is one that an
+// Environment lists, so no such parameter escapes the check.
 func TestEveryBuiltinChoiceParameterHasAList(t *testing.T) {
 	t.Parallel()
 
@@ -46,9 +46,7 @@ func TestEveryBuiltinChoiceParameterHasAList(t *testing.T) {
 			Properties map[string]json.RawMessage `json:"properties"`
 		}
 		require.NoError(t, json.Unmarshal(r.Spec.Parameters.Raw, &schema), r.Name)
-		_, preset := schema.Properties[elasticsearchPresets.parameter]
-		_, class := schema.Properties[databaseServerClasses.parameter]
-		if preset || class {
+		if _, class := schema.Properties[databaseServerClasses.parameter]; class {
 			withChoice = append(withChoice, r.Name)
 		}
 	}

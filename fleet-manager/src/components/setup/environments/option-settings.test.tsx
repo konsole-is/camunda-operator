@@ -109,7 +109,7 @@ function withRequiredBucket(values?: Record<string, unknown>) {
   return sources;
 }
 
-function withElasticsearch(listed: string[]) {
+function withSearchServer(listed: string[]) {
   const sources = sectionFixtures();
   sources.sections.push({
     apiVersion: "plugins.camunda.io/v1alpha1",
@@ -123,40 +123,40 @@ function withElasticsearch(listed: string[]) {
   });
   sources.registrations.push({
     ...sources.registrations[0],
-    metadata: { name: "elasticsearch" },
+    metadata: { name: "search-server" },
     spec: {
       ...sources.registrations[0].spec,
-      label: "Elasticsearch in the cluster",
+      label: "Search server in the cluster",
       sections: ["secondary-storage"],
       controller: { name: "camunda-operator" },
       parameters: {
         type: "object",
         properties: {
-          preset: { type: "string", title: "Preset" },
+          class: { type: "string", title: "Class" },
           releaseRef: { type: "string" },
         },
       },
     },
   } as (typeof sources.registrations)[number]);
-  sources.elasticsearchPresets = ["es-small", "es-large"].map(
-    (name) =>
-      ({
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchClusterPreset",
-        metadata: { name },
-        spec: { cluster: {} },
-      }) as unknown as (typeof sources.elasticsearchPresets)[number],
-  );
   const spec = sources.environments[0].spec;
   spec.sections = {
     ...spec.sections,
-    "secondary-storage": { allowed: ["elasticsearch"] },
+    "secondary-storage": { allowed: ["search-server"] },
   };
-  spec.presets = { ...spec.presets, elasticsearchCluster: listed };
+  spec.searchServerClasses = listed;
   return sources;
 }
 
 describe("OptionSettings", () => {
+  it("search-server shows its note while spec.searchServerClasses is empty", () => {
+    renderEditor("production", withSearchServer([]));
+    expect(
+      within(group("Search server in the cluster", "Class")).getByText(
+        "No search server class is allowed. A new claim that picks this option is refused until you check one under Search server classes.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("shows a number parameter with its range and an enum parameter as a select", () => {
     renderEditor("production", withRustfsSchema());
     const replicas = within(group("RustFS", "Replicas")).getByLabelText(
@@ -445,31 +445,22 @@ describe("OptionSettings", () => {
     ).toBeTruthy();
   });
 
-  it("offers the presets that the environment allows for a preset parameter", () => {
-    renderEditor("production", withElasticsearch(["es-small"]));
-    const preset = within(
-      group("Elasticsearch in the cluster", "Preset"),
-    ).getByLabelText("Preset") as HTMLSelectElement;
-    expect(Array.from(preset.options).map((o) => o.text)).toEqual([
+  it("offers the classes that the environment allows for a class parameter", () => {
+    renderEditor("production", withSearchServer(["eck"]));
+    const select = within(
+      group("Search server in the cluster", "Class"),
+    ).getByLabelText("Class") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.text)).toEqual([
       "Choose one",
-      "es-small",
+      "eck",
     ]);
   });
 
-  it("says that an empty preset list allows no preset", () => {
-    renderEditor("production", withElasticsearch([]));
-    expect(
-      within(group("Elasticsearch in the cluster", "Preset")).getByText(
-        "No Elasticsearch preset is allowed. A new claim that picks this option is refused until you check one under Presets.",
-      ),
-    ).toBeTruthy();
-  });
-
   it("hides the parameters that the built-in table hides", () => {
-    renderEditor("production", withElasticsearch(["es-small"]));
+    renderEditor("production", withSearchServer(["eck"]));
     expect(
       within(
-        screen.getByRole("region", { name: "Elasticsearch in the cluster" }),
+        screen.getByRole("region", { name: "Search server in the cluster" }),
       ).queryByRole("group", { name: "releaseRef" }),
     ).toBeNull();
   });
@@ -587,22 +578,26 @@ describe("OptionSettings", () => {
     });
   });
 
-  it("shows a preset value that the environment no longer allows, and blocks Review", () => {
-    const sources = withElasticsearch(["es-small", "es-large"]);
+  it("shows a class value that the environment no longer allows, and blocks Review", () => {
+    const sources = withSearchServer(["eck", "large"]);
+    sources.searchServerClasses.push({
+      ...sources.searchServerClasses[0],
+      metadata: { name: "large" },
+    });
     sources.environments[0].spec.parameters = {
-      elasticsearch: { preset: { value: "es-small" } },
+      "search-server": { class: { value: "eck" } },
     };
     const { previewChange } = renderEditor("production", sources);
     fireEvent.click(
       within(
-        screen.getByRole("group", { name: "Elasticsearch presets" }),
-      ).getByRole("checkbox", { name: "es-small" }),
+        screen.getByRole("group", { name: "Search server classes" }),
+      ).getByRole("checkbox", { name: "eck" }),
     );
-    const preset = within(
-      group("Elasticsearch in the cluster", "Preset"),
-    ).getByLabelText("Preset") as HTMLSelectElement;
-    expect(preset.selectedOptions[0].text).toBe("es-small (not allowed)");
-    expect(preset.getAttribute("aria-invalid")).toBe("true");
+    const select = within(
+      group("Search server in the cluster", "Class"),
+    ).getByLabelText("Class") as HTMLSelectElement;
+    expect(select.selectedOptions[0].text).toBe("eck (not allowed)");
+    expect(select.getAttribute("aria-invalid")).toBe("true");
     const review = screen.getByRole("button", { name: "Review" });
     expect(review).toHaveProperty("disabled", true);
     fireEvent.click(review);

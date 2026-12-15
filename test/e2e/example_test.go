@@ -48,7 +48,7 @@ const (
 
 	// The resources of the inventories that this flow waits on.
 	exCluster        = "my-cluster"
-	exElasticsearch  = "my-cluster-es"
+	exSearchServer   = "my-cluster-es"
 	exDatabaseServer = "my-db"
 	exDatabase       = "my-camunda-db"
 
@@ -169,9 +169,9 @@ var _ = Describe("Example inventories", Ordered, Label(utils.LabelExample), func
 		}, ccReadyTimeout, 5*time.Second).Should(Succeed())
 
 		// One node stays Ready only when the indices of the cluster carry no replica.
-		By("waiting for the ElasticsearchCluster after the cluster wrote to it")
+		By("waiting for the SearchServer after the cluster wrote to it")
 		Eventually(func(g Gomega) {
-			expectReady(g, esResource, exElasticsearch, exNamespace, v1.ReasonHealthy)
+			expectReady(g, searchServerResource, exSearchServer, exNamespace, v1.ReasonHealthy)
 		}, esReadyTimeout, 5*time.Second).Should(Succeed())
 	})
 

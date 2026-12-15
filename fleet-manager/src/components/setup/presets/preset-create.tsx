@@ -11,7 +11,6 @@ import {
   TextField,
 } from "@/components/setup/form-parts";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
-import { Radio } from "@/components/ui/radio";
 import type { Environment } from "@/generated/crds/environment";
 import type { ReadError } from "@/lib/k8s/unread";
 import { allowedIn, type PresetKind } from "@/lib/usage";
@@ -26,7 +25,6 @@ import {
   presetDraftOf,
 } from "./draft";
 import {
-  PRESET_KINDS,
   type PresetObject,
   PRESETS_HREF,
   presetHref,
@@ -40,12 +38,13 @@ import {
   usePresetSources,
 } from "./sources";
 
+const kind: PresetKind = "CamundaClusterPreset";
+
 /**
- * PresetCreate is the create page of a preset on sources. The admin picks
- * the kind, then starts empty or as a copy of the body of a preset of that
- * kind. A new kind starts empty again. The create shows a review with a dry
- * run before the write, and the page moves to the new preset once its list
- * shows it. Without mode the form is disabled.
+ * PresetCreate is the create page of a cluster preset on sources. The
+ * admin starts empty or as a copy of the body of a preset. The create shows
+ * a review with a dry run before the write, and the page moves to the new
+ * preset once its list shows it. Without mode the form is disabled.
  */
 export function PresetCreate({
   sources,
@@ -56,7 +55,6 @@ export function PresetCreate({
   mode?: WriteMode;
   actions: PresetActions;
 }): ReactNode {
-  const [kind, setKind] = useState<PresetKind>("CamundaClusterPreset");
   const [copy, setCopy] = useState("");
   const [editorErrors, setEditorErrors] = useState<string[]>([]);
   const list = presetsOf(kind, sources);
@@ -111,27 +109,6 @@ export function PresetCreate({
         className="flex min-w-0 flex-col gap-4"
       >
         <EditorSection title="Basics">
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-1 text-sm font-medium text-text">Kind</legend>
-            {PRESET_KINDS.map((k) => (
-              <label
-                key={k.kind}
-                className="flex min-h-6 items-center gap-2 text-sm"
-              >
-                <Radio
-                  name="preset-kind"
-                  checked={kind === k.kind}
-                  onChange={() => {
-                    setKind(k.kind);
-                    setCopy("");
-                    setEditorErrors([]);
-                    setBody({});
-                  }}
-                />
-                {k.label}
-              </label>
-            ))}
-          </fieldset>
           <SelectField
             label="Copy from"
             value={copy}
@@ -155,7 +132,7 @@ export function PresetCreate({
           />
         </EditorSection>
         <PresetEditor
-          key={`${editor.generation}-${kind}-${copy}`}
+          key={`${editor.generation}-${copy}`}
           kind={kind}
           draft={draft.preset}
           secrets={{}}

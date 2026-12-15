@@ -8,7 +8,7 @@ export const RELEASE_SOURCE_KINDS = {
   environments: "Environment",
   namespaces: "Namespace",
   clusters: "CamundaCluster",
-  elasticsearchClusters: "ElasticsearchCluster",
+  searchServers: "SearchServer",
   databaseServers: "DatabaseServer",
   claims: "CamundaClusterClaim",
 } as const satisfies Record<keyof ReleasesData, KindName>;

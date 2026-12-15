@@ -129,7 +129,7 @@ export const fixtureRegistrations: Resource<"PluginRegistration">[] = [
     ["secondary-storage"],
     { controller: { name: BUILTIN_CONTROLLER } },
   ),
-  registration("elasticsearch", "Elasticsearch", ["secondary-storage"], {
+  registration("search-server", "New search server", ["secondary-storage"], {
     controller: { name: BUILTIN_CONTROLLER },
   }),
   registration("gateway-access", "Gateway access", ["access"]),

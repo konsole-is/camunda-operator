@@ -127,6 +127,7 @@ rules:
   - managementauthconfigs
   - pointintimerestores
   - searchconfigs
+  - searchservers
   verbs:
   - create
   - delete
@@ -158,6 +159,8 @@ rules:
   - objectstorageconfigs/status
   - pointintimerestores/status
   - searchconfigs/status
+  - searchserverclasses/status
+  - searchservers/status
   verbs:
   - get
   - patch
@@ -189,12 +192,15 @@ rules:
   - logicalrestoreelasticsearches/finalizers
   - logicalrestorerdbmses/finalizers
   - pointintimerestores/finalizers
+  - searchserverclasses/finalizers
+  - searchservers/finalizers
   verbs:
   - update
 - apiGroups:
   - core.camunda.io
   resources:
   - databaseserverclasses
+  - searchserverclasses
   verbs:
   - create
   - get
@@ -285,12 +291,12 @@ rules:
   - plugins.camunda.io
   resourceNames:
   - database-server
-  - elasticsearch
   - existing-database
   - existing-database-configs
   - existing-object-storage
   - existing-search
   - management-database-server
+  - search-server
   resources:
   - pluginregistrations
   verbs:
@@ -358,42 +364,9 @@ rules:
   - providers.camunda.io
   resources:
   - cloudnativepgsettings
+  - ecksettings
   verbs:
   - create
   - get
   - list
   - watch
-- apiGroups:
-  - providers.camunda.io
-  resources:
-  - elasticsearchclusterpresets
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - providers.camunda.io
-  resources:
-  - elasticsearchclusters
-  verbs:
-  - create
-  - delete
-  - get
-  - list
-  - patch
-  - update
-  - watch
-- apiGroups:
-  - providers.camunda.io
-  resources:
-  - elasticsearchclusters/finalizers
-  verbs:
-  - update
-- apiGroups:
-  - providers.camunda.io
-  resources:
-  - elasticsearchclusters/status
-  verbs:
-  - get
-  - patch
-  - update

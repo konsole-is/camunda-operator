@@ -17,11 +17,10 @@ export interface FieldSchema {
 }
 
 /**
- * SchemaRoot is the part of an object that holds a field: spec.cluster or
- * spec.attachments.optimize of a CamundaClusterClaim, or spec.cluster of an
- * ElasticsearchClusterPreset.
+ * SchemaRoot is the part of a CamundaClusterClaim that holds a field:
+ * spec.cluster or spec.attachments.optimize.
  */
-export type SchemaRoot = "cluster" | "optimize" | "elasticsearch";
+export type SchemaRoot = "cluster" | "optimize";
 
 /**
  * FieldSchemas holds the FieldSchema of each field path under each root. A
@@ -670,125 +669,6 @@ export const fieldSchemas: FieldSchemas = {
     },
     "zeebe.storageSize": {
       "intOrString": true
-    }
-  },
-  "elasticsearch": {
-    "extraEnv": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "extraEnvFrom": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "monitoring": {
-      "type": "object"
-    },
-    "monitoring.exporter": {
-      "type": "object"
-    },
-    "monitoring.exporter.image": {
-      "type": "string"
-    },
-    "monitoring.exporter.resources": {
-      "type": "object"
-    },
-    "monitoring.serviceMonitor": {
-      "type": "object"
-    },
-    "monitoring.serviceMonitor.annotations": {
-      "type": "object"
-    },
-    "monitoring.serviceMonitor.enabled": {
-      "type": "boolean"
-    },
-    "monitoring.serviceMonitor.labels": {
-      "type": "object"
-    },
-    "persistentVolumeClaimRetentionPolicy": {
-      "type": "object"
-    },
-    "persistentVolumeClaimRetentionPolicy.whenDeleted": {
-      "type": "string",
-      "enum": [
-        "Retain",
-        "Delete"
-      ]
-    },
-    "podAnnotations": {
-      "type": "object"
-    },
-    "podLabels": {
-      "type": "object"
-    },
-    "presetRef": {
-      "type": "string"
-    },
-    "releaseRef": {
-      "type": "string"
-    },
-    "replicas": {
-      "type": "integer",
-      "minimum": 1,
-      "format": "int32"
-    },
-    "resources": {
-      "type": "object"
-    },
-    "scheduling": {
-      "type": "object"
-    },
-    "scheduling.nodeAffinity": {
-      "type": "object"
-    },
-    "scheduling.podAffinity": {
-      "type": "object"
-    },
-    "scheduling.tolerations": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "searchConfig": {
-      "type": "string"
-    },
-    "secureSettings": {
-      "type": "array",
-      "items": {
-        "type": "object"
-      }
-    },
-    "serviceAccount": {
-      "type": "object"
-    },
-    "serviceAccount.annotations": {
-      "type": "object"
-    },
-    "serviceAccount.create": {
-      "type": "boolean"
-    },
-    "serviceAccount.name": {
-      "type": "string"
-    },
-    "snapshotStorageRef": {
-      "type": "string"
-    },
-    "storageClassName": {
-      "type": "string"
-    },
-    "storageSize": {
-      "intOrString": true
-    },
-    "suspend": {
-      "type": "boolean"
-    },
-    "version": {
-      "type": "string"
     }
   },
   "optimize": {

@@ -159,12 +159,6 @@ export interface EnvironmentSpec {
      * cluster claim can use.
      */
     camundaCluster?: string[];
-    /**
-     * ElasticsearchCluster are the names of the ElasticsearchClusterPresets
-     * that the built-in Elasticsearch of a claim can use: the parameter
-     * preset of the registration elasticsearch.
-     */
-    elasticsearchCluster?: string[];
   };
   /**
    * Releases lists the CamundaReleases that a claim of the environment can
@@ -184,6 +178,17 @@ export interface EnvironmentSpec {
      */
     default?: string;
   };
+  /**
+   * SearchServerClasses are the names of the SearchServerClasses that the
+   * built-in search server of a claim can use: the parameter class of the
+   * registration search-server. The claim controller checks a new claim,
+   * and a class change of an existing claim, against the current list. A
+   * list that is empty or not set allows no class. A class that an existing
+   * claim already uses stays allowed when the list drops it.
+   *
+   * @maxItems 64
+   */
+  searchServerClasses?: string[];
   /**
    * Sections holds the policy of each PluginSection, by section name. A
    * claim of the environment can select only a registration that the

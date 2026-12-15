@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "name": "A search server class that the claim sets and the Environment does not list is refused",
+  "input": {
+    "environment": {
+      "metadata": {
+        "name": "production"
+      },
+      "spec": {
+        "searchServerClasses": [
+          "eck"
+        ]
+      }
+    },
+    "policy": {
+      "sections": {
+        "secondary-storage": {
+          "allowed": [
+            "search-server"
+          ]
+        }
+      },
+      "parameters": {
+        "search-server": {
+          "class": {
+            "claimEditable": true
+          }
+        }
+      }
+    },
+    "selections": [
+      {
+        "section": "secondary-storage",
+        "registration": "search-server",
+        "parameters": {
+          "class": "large"
+        }
+      }
+    ]
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "SearchServerClass \"large\" is not in spec.searchServerClasses of Environment \"production\""
+    }
+  }
+}

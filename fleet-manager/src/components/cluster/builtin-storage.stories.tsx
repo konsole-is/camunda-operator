@@ -11,30 +11,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const ElasticsearchCluster: Story = {
-  name: "ElasticsearchCluster",
-  args: {
-    storage: {
-      kind: "ElasticsearchCluster",
-      name: "orders-es",
-      object: {
-        apiVersion: "providers.camunda.io/v1",
-        kind: "ElasticsearchCluster",
-        metadata: { namespace: "team-a", name: "orders-es" },
-        status: {
-          version: "8.19.2",
-          snapshotRepository: "camunda",
-          volumes: [
-            { name: "data-orders-es-0", capacity: "32Gi" },
-            { name: "data-orders-es-1", capacity: "32Gi" },
-          ],
-          conditions: [fixtureCondition("Ready", "True", "Healthy")],
-        },
-      } as unknown as Resource<"ElasticsearchCluster">,
-    },
-  },
-};
-
 const serverClass = (accepted: boolean) =>
   ({
     apiVersion: "core.camunda.io/v1",
@@ -140,10 +116,83 @@ export const DatabaseServerOfAClassThatNoControllerServes: Story = {
   },
 };
 
-export const NotReadYet: Story = {
-  name: "ElasticsearchCluster not read",
+const searchServerClass = (accepted: "True" | "False") =>
+  ({
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServerClass",
+    metadata: { name: "eck" },
+    spec: { controller: "camunda.io/eck" },
+    status: {
+      conditions: [
+        fixtureCondition(
+          "Accepted",
+          accepted,
+          accepted === "True" ? "Accepted" : "ECKNotInstalled",
+        ),
+      ],
+    },
+  }) as unknown as Resource<"SearchServerClass">;
+
+const searchServer = (status?: object) =>
+  ({
+    apiVersion: "core.camunda.io/v1",
+    kind: "SearchServer",
+    metadata: { namespace: "team-a", name: "orders-search" },
+    spec: { class: "eck", engine: "elasticsearch" },
+    ...(status && { status }),
+  }) as unknown as Resource<"SearchServer">;
+
+export const SearchServerReady: Story = {
+  name: "SearchServer ready",
   args: {
-    storage: { kind: "ElasticsearchCluster", name: "orders-es" },
-    unread: ["ElasticsearchCluster"],
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      serverClass: searchServerClass("True"),
+      object: searchServer({
+        version: "9.4.1",
+        snapshotRepository: "orders-search",
+        ignoredFields: ["size.instanceClass"],
+        volumes: [
+          {
+            name: "elasticsearch-data-orders-search-es-default-0",
+            capacity: "50Gi",
+          },
+        ],
+        conditions: [fixtureCondition("Ready", "True", "Healthy")],
+      }),
+    },
+  },
+};
+
+export const SearchServerClassNotAccepted: Story = {
+  name: "SearchServer of a class that no controller accepted",
+  args: {
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      serverClass: searchServerClass("False"),
+      object: searchServer(),
+    },
+  },
+};
+
+export const SearchServerClassUnread: Story = {
+  name: "SearchServer while its classes are not read",
+  args: {
+    storage: {
+      kind: "SearchServer",
+      name: "orders-search",
+      object: searchServer(),
+    },
+    unread: ["SearchServerClass"],
+  },
+};
+
+export const NotReadYet: Story = {
+  name: "SearchServer not read",
+  args: {
+    storage: { kind: "SearchServer", name: "orders-search" },
+    unread: ["SearchServer"],
   },
 };

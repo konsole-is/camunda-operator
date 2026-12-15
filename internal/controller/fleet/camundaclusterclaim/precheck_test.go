@@ -84,14 +84,14 @@ var _ = Describe("CamundaClusterClaim precheck", func() {
 			}, fleetv1alpha1.ReasonNotAllowed, presetName,
 		),
 		Entry(
-			"an Elasticsearch preset that the Environment does not list", func() *fleetv1alpha1.CamundaClusterClaim {
-				environment := elasticsearchEnvironment("small")
+			"a search server class that the Environment does not list", func() *fleetv1alpha1.CamundaClusterClaim {
+				environment := searchServerEnvironment("small")
 				createEnvironment(environment)
 				claim := newClaim(newNamespace(map[string]string{fleetv1alpha1.LabelEnvironment: environment.Name}))
-				claim.Spec.Plugins[0] = elasticsearchSelection("large")
+				claim.Spec.Plugins[0] = searchServerSelection("large")
 				return claim
 			}, fleetv1alpha1.ReasonNotAllowed,
-			`ElasticsearchClusterPreset "large" is not in spec.presets.elasticsearchCluster`,
+			`SearchServerClass "large" is not in spec.searchServerClasses`,
 		),
 		Entry(
 			"parameters that are not a JSON object", func() *fleetv1alpha1.CamundaClusterClaim {
