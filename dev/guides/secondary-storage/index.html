@@ -1698,6 +1698,8 @@
       
         
       
+        
+      
     
     
     
@@ -1745,14 +1747,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1773,14 +1775,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3185,12 +3215,12 @@
 <tbody>
 <tr>
 <td>Who runs the backend</td>
-<td>The ECK operator, in your Kubernetes cluster. You install ECK first.</td>
+<td>The controller of a search server class. The class <code>eck</code> runs Elasticsearch with the ECK operator. Or you.</td>
 <td>The controller of a database server class, such as CloudNativePG, or you. See <a href="#postgresql">PostgreSQL</a>.</td>
 </tr>
 <tr>
 <td>What you create</td>
-<td>One <code>ElasticsearchCluster</code>.</td>
+<td>One <code>SearchServer</code>, or a <code>SearchConfig</code> for your own server.</td>
 <td>One <code>DatabaseServer</code> and one <code>Database</code>, or a <code>DatabaseServerConfig</code> for your own server and one <code>Database</code>.</td>
 </tr>
 <tr>
@@ -3217,31 +3247,37 @@
 </table>
 <p>If you need Optimize, pick Elasticsearch. If you already run PostgreSQL and do not need Optimize, you can pick PostgreSQL. Camunda compares the throughput and the sizing of the backends in <a href="https://docs.camunda.io/docs/components/best-practices/architecture/sizing-your-environment/#secondary-storage">Size your environment</a>.</p>
 <h2 id="one-cluster-per-backend">One cluster per backend<a class="headerlink" href="#one-cluster-per-backend" title="Permanent link">&para;</a></h2>
-<p>A backend belongs to one <code>CamundaCluster</code>. Camunda fixes the index names in Elasticsearch and the tables in a database, so two clusters on one backend write each other's data. Give every cluster its own <code>ElasticsearchCluster</code> or its own <code>Database</code>, each with its own contract. Two clusters can share one PostgreSQL server, each with its own database, see <a href="#one-server-per-orchestration-cluster">One server per orchestration cluster</a>.</p>
+<p>A backend belongs to one <code>CamundaCluster</code>. Camunda fixes the index names in Elasticsearch and the tables in a database, so two clusters on one backend write each other's data. Give every cluster its own <code>SearchServer</code> or its own <code>Database</code>, each with its own contract. Two clusters can share one PostgreSQL server, each with its own database, see <a href="#one-server-per-orchestration-cluster">One server per orchestration cluster</a>.</p>
 <p>If a second cluster names a backend that another cluster holds, the operator keeps the second cluster suspended. Its <code>Ready</code> condition reads <code>False</code> with reason <code>StorageAlreadyAttached</code>. The <a href="../../crds/camundacluster/#secondary-storage">CamundaCluster reference</a> has the rule in full.</p>
 <h2 id="elasticsearch">Elasticsearch<a class="headerlink" href="#elasticsearch" title="Permanent link">&para;</a></h2>
-<p>Prerequisite: the ECK operator is installed in the Kubernetes cluster, and the camunda-operator started after the ECK CRDs were installed. The operator does not run Elasticsearch nodes itself. It creates an ECK <code>Elasticsearch</code> resource, and ECK runs the nodes.</p>
+<p>Prerequisite: the ECK operator is installed in the Kubernetes cluster, and the camunda-operator started after the ECK CRDs were installed. A <code>SearchServer</code> of the class <code>eck</code> runs Elasticsearch through ECK. The operator creates that class when it starts.</p>
 <p>This chain is ready to apply in <a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/camunda-cluster/elasticsearch"><code>config/example/camunda-cluster/elasticsearch</code></a>. The link opens the main branch. For a release, open the same path under the tag of the release.</p>
 <ol>
 <li>
-<p>Create an <code>ElasticsearchCluster</code>. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. <a href="../../crds/searchconfig/#node-count">Node count</a> has the rule.</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ElasticsearchCluster</span>
+<p>Create a <code>SearchServer</code> of the class <code>eck</code>. The sizes below are for trying out. For production, use more nodes and larger volumes. On one node, the Camunda indices get no replica, so the node keeps green health. <a href="../../crds/searchconfig/#node-count">Node count</a> has the rule.</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchServer</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.2.4"</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">replicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="s">"16Gi"</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">    </span><span class="nt">requests</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt"> cpu</span><span class="p">:</span><span class="w"> </span><span class="s">"500m"</span><span class="p p-Indicator">,</span><span class="nt"> memory</span><span class="p">:</span><span class="w"> </span><span class="s">"1Gi"</span><span class="w"> </span><span class="p p-Indicator">}</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">  </span><span class="nt">searchConfig</span><span class="p">:</span><span class="w"> </span><span class="s">"my-storage-config"</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">class</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eck</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.4.10"</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">  </span><span class="nt">instances</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="w">  </span><span class="nt">size</span><span class="p">:</span>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="w">    </span><span class="nt">resources</span><span class="p">:</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="w">      </span><span class="nt">requests</span><span class="p">:</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="w">        </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500m</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">        </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1Gi</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="w">  </span><span class="nt">storage</span><span class="p">:</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a><span class="w">    </span><span class="nt">size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16Gi</span>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="w">  </span><span class="nt">searchConfig</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-storage-config</span>
 </span></code></pre></div>
 </li>
 <li>
-<p>Wait until the <code>ElasticsearchCluster</code> is <code>Ready</code> with reason <code>Healthy</code>.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>elasticsearchcluster/my-cluster-es<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>--timeout<span class="o">=</span>15m
+<p>Wait until the <code>SearchServer</code> is <code>Ready</code> with reason <code>Healthy</code>.</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>searchserver/my-cluster-es<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>--timeout<span class="o">=</span>15m
 </span></code></pre></div>
 <p>The first start takes some minutes while ECK pulls the image and forms the cluster. When it is done, the status reads:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">status</span><span class="p">:</span>
@@ -3250,14 +3286,14 @@
 </span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">      </span><span class="nt">status</span><span class="p">:</span><span class="w"> </span><span class="s">"True"</span>
 </span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
 </span></code></pre></div>
-<p>If <code>Ready</code> stays <code>False</code>, read the message of the <code>Ready</code> condition with <code>kubectl get elasticsearchcluster my-cluster-es -n my-cluster-ns -o yaml</code>.</p>
+<p>If <code>Ready</code> stays <code>False</code>, read the message of the <code>Ready</code> condition with <code>kubectl get searchserver my-cluster-es -n my-cluster-ns -o yaml</code>.</p>
 </li>
 <li>
 <p>Make sure that the <code>SearchConfig</code> <code>my-storage-config</code> exists in the same namespace and is <code>Ready</code> with reason <code>Healthy</code>. The operator created it for you. <code>VERSION</code> is the version that the Elasticsearch server reports.</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>searchconfig<span class="w"> </span>my-storage-config<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns
 </span></code></pre></div>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>NAME                READY   REASON    VERSION   AGE
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>my-storage-config   True    Healthy   9.2.4     2m
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>my-storage-config   True    Healthy   9.4.10    2m
 </span></code></pre></div>
 </li>
 <li>
@@ -3293,15 +3329,15 @@
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    ESC[ElasticsearchCluster] --&gt;|creates| ECK["Elasticsearch (ECK operator, external)"]
-    ESC --&gt;|creates| SEC["Secret my-cluster-es-es-user"]
-    ESC --&gt;|creates| SC[SearchConfig]
+    SS[SearchServer] -.-&gt;|class| CLS[SearchServerClass eck]
+    SS --&gt;|creates| ECK["Elasticsearch (ECK operator, external)"]
+    SS --&gt;|publishes| SC[SearchConfig]
     CC[CamundaCluster] -.-&gt;|storage.search| SC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
-<p>The contract carries the endpoint, the user Secret <code>my-cluster-es-es-user</code>, and the CA of the self-signed certificate. For backups, also set <code>spec.snapshotStorageRef</code>, see <a href="../backup/">Backup</a>. <a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a> has the credentials and the status, and links every field.</p>
+<p>The contract carries the endpoint, the user Secret <code>my-cluster-es-es-user</code>, and the CA of the self-signed certificate. For backups, also set <code>spec.backupStorage.objectStorageRef</code>, see <a href="../backup/">Backup</a>. <a href="../../crds/searchserver/">SearchServer</a> has the credentials and the status, and links every field.</p>
 <h2 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h2>
 <p>The chain has two halves. The first half is the server, and you get it in one of two ways. The second half is the logical database on that server, and it is the same either way.</p>
 <p><a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/camunda-cluster/rdbms"><code>config/example/camunda-cluster/rdbms</code></a> on the main branch is ready to apply. It takes the <code>DatabaseServer</code> route, and it holds the <code>Database</code>, the platform configuration, and the <code>CamundaCluster</code>.</p>
@@ -3571,7 +3607,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../../getting-started/">Getting started</a>: the full path from an empty namespace to a running orchestration cluster.</li>
 <li><a href="../backup/">Backup</a>: how backups work on each backend, and which bucket both sides must share.</li>
 <li><a href="../../crds/searchconfig/">SearchConfig</a>: the contract that a <code>CamundaCluster</code> on Elasticsearch names in <code>spec.storage.search</code>.</li>
-<li><a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a>: the kind that runs Elasticsearch through ECK and creates the contract.</li>
+<li><a href="../../crds/searchserver/">SearchServer</a>: the kind that asks for a search server of a class and creates the contract.</li>
+<li><a href="../../crds/searchserverclass/">SearchServerClass</a>: the class that names who provides the server.</li>
 <li><a href="../../crds/databaseserver/">DatabaseServer</a>: the kind that asks for a PostgreSQL server of a class and creates the contract.</li>
 <li><a href="../../crds/databaseserverclass/">DatabaseServerClass</a>: the class that names who provides the server.</li>
 <li><a href="../../crds/databaseserverconfig/">DatabaseServerConfig</a>: the contract that describes a PostgreSQL server and its admin credentials.</li>

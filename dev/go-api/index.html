@@ -1613,6 +1613,8 @@
       
         
       
+        
+      
     
     
     
@@ -1660,14 +1662,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1688,14 +1690,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3040,11 +3070,10 @@ version number: the release <code>v0.1.0</code> of the operator publishes the Go
 </span><span id="__span-1-18"><a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a><span class="p">}</span>
 </span></code></pre></div>
 <p><code>camundav1.AddToScheme</code> registers every kind of the <code>core.camunda.io/v1</code> group.
-<code>providersv1.AddToScheme</code> registers <code>ElasticsearchCluster</code> and
-<code>ElasticsearchClusterPreset</code>, the kinds of the <code>providers.camunda.io/v1</code> group.
-After that, a controller-runtime client or a typed client can read and write
-the resources. A program that does not read these two kinds needs only
-<code>camundav1</code>.</p>
+<code>providersv1.AddToScheme</code> registers <code>ECKSettings</code> and <code>CloudNativePGSettings</code>,
+the kinds of the <code>providers.camunda.io/v1</code> group. After that, a
+controller-runtime client or a typed client can read and write the resources.
+A program that does not read these kinds needs only <code>camundav1</code>.</p>
 <h2 id="the-operator-module">The operator module<a class="headerlink" href="#the-operator-module" title="Permanent link">&para;</a></h2>
 <p>The root module <code>github.com/konsole-is/camunda-operator</code> holds the controllers
 and the shared packages under <code>pkg/</code>. The release tag <code>v&lt;version&gt;</code> is also

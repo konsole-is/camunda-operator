@@ -16,7 +16,7 @@
         <link rel="prev" href="../camundaclusterpreset/">
       
       
-        <link rel="next" href="../elasticsearchcluster/">
+        <link rel="next" href="../searchserver/">
       
       
         
@@ -1694,6 +1694,8 @@
       
         
       
+        
+      
     
     
     
@@ -1741,14 +1743,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1769,14 +1771,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3161,8 +3191,8 @@
 
 
 <h1 id="camundarelease">CamundaRelease<a class="headerlink" href="#camundarelease" title="Permanent link">&para;</a></h1>
-<p><code>CamundaRelease</code> is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the Elasticsearch version, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.</p>
-<p>A release separates what runs from the shape of a resource. The shape lives in a preset: <a href="../camundaclusterpreset/">CamundaClusterPreset</a> or <a href="../elasticsearchclusterpreset/">ElasticsearchClusterPreset</a>. A <a href="../databaseserver/">DatabaseServer</a> sets its own shape and names a class. A platform team keeps a handful of presets, such as <code>small</code> and <code>medium</code>, and one release per rollout, such as <code>camunda-8-9-4</code>. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one <code>releaseRef</code>.</p>
+<p><code>CamundaRelease</code> is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the search server versions, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.</p>
+<p>A release separates what runs from the shape of a resource. The shape of a cluster lives in a <a href="../camundaclusterpreset/">CamundaClusterPreset</a>. A <a href="../databaseserver/">DatabaseServer</a> or a <a href="../searchserver/">SearchServer</a> sets its own shape and names a class. A platform team keeps a handful of presets, such as <code>small</code> and <code>medium</code>, and one release per rollout, such as <code>camunda-8-9-4</code>. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one <code>releaseRef</code>.</p>
 <p>A release creates nothing, and it reports no status. A resource that fits no release leaves <code>releaseRef</code> unset and sets <code>version</code> inline.</p>
 <p>The smallest release names one version:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3193,17 +3223,17 @@
     CC[CamundaCluster] -.-&gt;|presetRef| CCP[CamundaClusterPreset]
     CC -.-&gt;|releaseRef| CR[CamundaRelease]
     CC -.-&gt;|platformConfigRef| PFC[CamundaPlatformConfig]
-    EC[ElasticsearchCluster] -.-&gt;|releaseRef| CR
+    SS[SearchServer] -.-&gt;|releaseRef| CR
     DS[DatabaseServer] -.-&gt;|releaseRef| CR</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
 <h2 id="merge-position">Merge position<a class="headerlink" href="#merge-position" title="Permanent link">&para;</a></h2>
-<p>A <code>CamundaCluster</code> and an <code>ElasticsearchCluster</code> each merge their configuration in this order: the preset, then the release, then their own spec. A later layer wins. A <code>DatabaseServer</code> takes only the PostgreSQL version from the release, and a version on the server wins. For a cluster, a release <code>extraEnv</code> entry replaces a preset entry with the same name, and a cluster entry replaces both. <code>extraEnvFrom</code> concatenates in the same order. The <a href="../camundaclusterpreset/#merge-rules">merge rules</a> of the preset apply unchanged.</p>
+<p>A <code>CamundaCluster</code> merges its configuration in this order: the preset, then the release, then its own spec. A later layer wins. A <code>DatabaseServer</code> takes only the PostgreSQL version from the release, and a version on the server wins. A <code>SearchServer</code> takes only the version of its engine, and a version on the server wins. For a cluster, a release <code>extraEnv</code> entry replaces a preset entry with the same name, and a cluster entry replaces both. <code>extraEnvFrom</code> concatenates in the same order. The <a href="../camundaclusterpreset/#merge-rules">merge rules</a> of the preset apply unchanged.</p>
 <p>A resource that sets <code>spec.version</code> next to a <code>releaseRef</code> runs its own version. Leave <code>spec.version</code> unset to follow the release.</p>
 <h2 id="versions">Versions<a class="headerlink" href="#versions" title="Permanent link">&para;</a></h2>
-<p>Each version in the table below moves on its own. The connectors, Elasticsearch, and PostgreSQL versions do not change when <code>spec.version</code> changes. <code>spec.databaseServer.version</code> is a bare PostgreSQL major, not three segments.</p>
+<p>Each version in the table below moves on its own. The connectors, search server, and PostgreSQL versions do not change when <code>spec.version</code> changes. <code>spec.databaseServer.version</code> is a bare PostgreSQL major, not three segments.</p>
 <table>
 <thead>
 <tr>
@@ -3224,9 +3254,9 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><a href="../camundacluster/">CamundaCluster</a></td>
 </tr>
 <tr>
-<td><code>spec.elasticsearch.version</code></td>
-<td>The Elasticsearch nodes</td>
-<td><a href="../elasticsearchcluster/">ElasticsearchCluster</a></td>
+<td><code>spec.searchServer.versions</code></td>
+<td>The search servers, one version for each engine</td>
+<td><a href="../searchserver/">SearchServer</a></td>
 </tr>
 <tr>
 <td><code>spec.databaseServer.version</code></td>
@@ -3235,6 +3265,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 </tbody>
 </table>
+<p><code>spec.searchServer.versions</code> holds one entry for each search engine. The only engine is <code>elasticsearch</code>. A <code>SearchServer</code> reads the entry of its own engine. See <a href="../searchserver/#the-search-engine-version">The search engine version</a>.</p>
 <p>A cluster that runs connectors needs the bundle version from the release or from its own spec. The bundle has the same minor as Camunda, but its own patch: a release can pair Camunda 8.9.23 with connectors 8.9.14.</p>
 <p>One release names the whole set:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3245,17 +3276,19 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.4"</span>
 </span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">  </span><span class="nt">connectors</span><span class="p">:</span>
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.7"</span>
-</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">elasticsearch</span><span class="p">:</span>
-</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.2.8"</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">databaseServer</span><span class="p">:</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">searchServer</span><span class="p">:</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">versions</span><span class="p">:</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">        </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.2.8"</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">databaseServer</span><span class="p">:</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
 </span></code></pre></div>
 <p>When you edit a release, every resource that references it rolls to the new version. Each kind keeps its own rule about a version it refuses:</p>
 <ul>
 <li>A cluster whose brokers run a higher version refuses the move and reports <code>Ready: False</code> with reason <code>VersionDowngradeRefused</code>. The <a href="../camundacluster/#version">CamundaCluster page</a> states the rule and the annotation that sanctions a downgrade.</li>
 <li>A cluster whose brokers run a version two or more minors below the release refuses the move and reports <code>Ready: False</code> with reason <code>VersionSkipRefused</code>. Move the release one minor at a time. The <a href="../camundacluster/#a-skipped-minor-is-refused">CamundaCluster page</a> states the rule.</li>
 <li>A server whose data directory runs another PostgreSQL major refuses the change and reports <code>Ready: False</code> with reason <code>VersionChangeRefused</code>. It keeps the major it has. The <a href="../databaseserver/#the-postgresql-version">DatabaseServer page</a> states the rule.</li>
-<li>Camunda 8.9 needs Elasticsearch 8.19 or later on major 8, or 9.2 or later on major 9. An <code>ElasticsearchCluster</code> on an earlier version reports <code>Ready: False</code> with reason <code>UnsupportedVersion</code>.</li>
+<li>Camunda 8.9 needs Elasticsearch 8.19 or later on major 8, or 9.2 or later on major 9. A <code>SearchServer</code> of the class <code>eck</code> on an earlier version reports <code>Ready: False</code> with reason <code>UnsupportedVersion</code>.</li>
 <li>Camunda 8.10 needs Elasticsearch 9.4 or later on major 9. A cluster on 8.10 whose Elasticsearch runs 9.2 or 9.3 reports <code>Ready: False</code> with reason <code>UnsupportedVersion</code>. The <a href="../camundacluster/#secondary-storage">CamundaCluster page</a> lists the floor of each minor.</li>
 </ul>
 <h2 id="pinned-images">Pinned images<a class="headerlink" href="#pinned-images" title="Permanent link">&para;</a></h2>
@@ -3271,7 +3304,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>A pinned image changes only what is pulled. The version gates, the downgrade rule, and the computed environment still read <code>spec.version</code>, not the image. Pin an image of the same version that you name, for example a digest of it or a patched build of it.</p>
 <p>A pin belongs to the version of the release. A cluster that runs another version does not pull it. When <code>spec.version</code> on the cluster wins over the release, or a restore sets the version, the cluster pulls the normal repository at that version. The <code>connectors</code> pin follows <code>connectors.version</code> the same way.</p>
-<p>A release pins no Elasticsearch or PostgreSQL image. Those take their tag from <code>elasticsearch.version</code> and <code>databaseServer.version</code>.</p>
+<p>A release pins no search server or PostgreSQL image. Those take their tag from <code>searchServer.versions</code> and <code>databaseServer.version</code>.</p>
 <p>To pin an image for a few clusters only, create a second release with the pin. Then point the <code>releaseRef</code> of those clusters at it.</p>
 <p>To rename every image of an environment to a mirror, use <code>spec.images</code> on the <a href="../camundaplatformconfig/#images">CamundaPlatformConfig</a> instead. The PostgreSQL image of a server of the class <code>cloudnative-pg</code> comes from <code>imageRepository</code> of the <a href="../cloudnativepgsettings/#image">CloudNativePGSettings</a>. A release pins one exact reference for the clusters that use this release. A platform config renames the repository for every cluster and lets the version supply the tag.</p>
 <h2 id="environment">Environment<a class="headerlink" href="#environment" title="Permanent link">&para;</a></h2>
@@ -3293,15 +3326,16 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
 <p>A release owns nothing, so a delete removes nothing else. A resource that still names the deleted release reports <code>Ready: False</code> with reason <code>InvalidReference</code> and keeps running as it is. Move every resource to another release before you delete one.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
-<p>A release reports no status. <code>kubectl get camundarelease</code> shows the Camunda version and the age. <code>kubectl get camundarelease -o wide</code> adds the connectors, Elasticsearch, and PostgreSQL versions.</p>
+<p>A release reports no status. <code>kubectl get camundarelease</code> shows the Camunda version and the age. <code>kubectl get camundarelease -o wide</code> adds the connectors, search, and PostgreSQL versions. The column <code>Search</code> shows the version of the first entry of <code>spec.searchServer.versions</code>.</p>
 <p>Problems appear on the resource that references the release. A missing release gives <code>Ready: False</code> with reason <code>InvalidReference</code>.</p>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
 <p>The <a href="../api-reference/#camundarelease">API reference</a> lists every field of <code>CamundaRelease</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>spec.version</code> is required and must be of the form <code>x.y.z</code>. A referencing cluster refuses a merged version whose minor the operator does not support, with reason <code>UnsupportedVersion</code>.</li>
-<li><code>spec.connectors.version</code> and <code>spec.elasticsearch.version</code> must be of the form <code>x.y.z</code>.</li>
+<li><code>spec.connectors.version</code> must be of the form <code>x.y.z</code>.</li>
 <li><code>spec.databaseServer.version</code> must be a bare number.</li>
+<li>An entry of <code>spec.searchServer.versions</code> needs <code>engine</code> and <code>version</code>. <code>engine</code> is <code>elasticsearch</code>. <code>version</code> must be of the form <code>x.y.z</code>. Two entries cannot have the same <code>engine</code>.</li>
 <li>An <code>extraEnv</code> entry sets <code>value</code> or <code>valueFrom</code>, never both.</li>
 </ul>
 <h2 id="a-production-shaped-example">A production-shaped example<a class="headerlink" href="#a-production-shaped-example" title="Permanent link">&para;</a></h2>
@@ -3313,23 +3347,25 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-4-6"><a id="__codelineno-4-6" name="__codelineno-4-6" href="#__codelineno-4-6"></a><span class="w">  </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.4"</span>
 </span><span id="__span-4-7"><a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="w">  </span><span class="nt">connectors</span><span class="p">:</span>
 </span><span id="__span-4-8"><a id="__codelineno-4-8" name="__codelineno-4-8" href="#__codelineno-4-8"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"8.9.7"</span>
-</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">elasticsearch</span><span class="p">:</span>
-</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.2.8"</span>
-</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">  </span><span class="nt">databaseServer</span><span class="p">:</span>
-</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
-</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">  </span><span class="nt">extraEnv</span><span class="p">:</span>
-</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CAMUNDA_SOME_NEW_FLAG</span>
-</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
-</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">  </span><span class="nt">zeebe</span><span class="p">:</span>
-</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">    </span><span class="nt">extraEnv</span><span class="p">:</span>
-</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">JAVA_OPTS</span>
-</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"-Xmx1g"</span>
+</span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">searchServer</span><span class="p">:</span>
+</span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">    </span><span class="nt">versions</span><span class="p">:</span>
+</span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">engine</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">elasticsearch</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">        </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"9.2.8"</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">  </span><span class="nt">databaseServer</span><span class="p">:</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="s">"17"</span>
+</span><span id="__span-4-15"><a id="__codelineno-4-15" name="__codelineno-4-15" href="#__codelineno-4-15"></a><span class="w">  </span><span class="nt">extraEnv</span><span class="p">:</span>
+</span><span id="__span-4-16"><a id="__codelineno-4-16" name="__codelineno-4-16" href="#__codelineno-4-16"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CAMUNDA_SOME_NEW_FLAG</span>
+</span><span id="__span-4-17"><a id="__codelineno-4-17" name="__codelineno-4-17" href="#__codelineno-4-17"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
+</span><span id="__span-4-18"><a id="__codelineno-4-18" name="__codelineno-4-18" href="#__codelineno-4-18"></a><span class="w">  </span><span class="nt">zeebe</span><span class="p">:</span>
+</span><span id="__span-4-19"><a id="__codelineno-4-19" name="__codelineno-4-19" href="#__codelineno-4-19"></a><span class="w">    </span><span class="nt">extraEnv</span><span class="p">:</span>
+</span><span id="__span-4-20"><a id="__codelineno-4-20" name="__codelineno-4-20" href="#__codelineno-4-20"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">JAVA_OPTS</span>
+</span><span id="__span-4-21"><a id="__codelineno-4-21" name="__codelineno-4-21" href="#__codelineno-4-21"></a><span class="w">        </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"-Xmx1g"</span>
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>: a ready-to-apply release that the example inventories name.</li>
+<li><a href="https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases"><code>config/example/releases</code></a>: a ready-to-apply release. Every example inventory names it, except <code>camunda-cluster/elasticsearch</code>, which sets its versions inline.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: references this resource through <code>releaseRef</code> and runs what it names.</li>
-<li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: takes <code>elasticsearch.version</code> through <code>releaseRef</code>.</li>
+<li><a href="../searchserver/">SearchServer</a>: takes the entry of its engine in <code>searchServer.versions</code> through <code>releaseRef</code>.</li>
 <li><a href="../databaseserver/">DatabaseServer</a>: takes <code>databaseServer.version</code> through <code>releaseRef</code>.</li>
 <li><a href="../camundaclusterpreset/">CamundaClusterPreset</a>: the shape of a cluster. The release sits between the preset and the cluster in the merge.</li>
 <li><a href="../camundaplatformconfig/">CamundaPlatformConfig</a>: renames image repositories for every cluster of an environment.</li>
@@ -3389,13 +3425,13 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
         
         
           
-          <a href="../elasticsearchcluster/" class="md-footer__link md-footer__link--next" aria-label="Next: ElasticsearchCluster">
+          <a href="../searchserver/" class="md-footer__link md-footer__link--next" aria-label="Next: SearchServer">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                ElasticsearchCluster
+                SearchServer
               </div>
             </div>
             <div class="md-footer__button md-icon">

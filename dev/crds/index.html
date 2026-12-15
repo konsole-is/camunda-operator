@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="elasticsearchcluster/" class="md-nav__link">
+      <a href="searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -2994,10 +3024,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#elasticsearch-storage" class="md-nav__link">
+  <a href="#search-server" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Elasticsearch storage
+        Search server
       
     </span>
   </a>
@@ -3099,7 +3129,7 @@
 <p>The operator defines the custom resources below in the API groups <code>core.camunda.io/v1</code>, <code>providers.camunda.io/v1</code>, <code>plugins.camunda.io/v1alpha1</code>, and <code>fleet.camunda.io/v1alpha1</code>.
 Each page opens with what the kind is and a minimal manifest. Then it covers one topic per section. It ends with the status conditions, the validation rules, and examples.</p>
 <p>The <a href="api-reference/">API reference</a> lists every type and field of these API groups on one page, with its default and its validation. Each kind page links its entry there. The page is generated from the API types, so it matches the CRDs of the same release.</p>
-<p>Some kinds need an operator that this operator does not install. <code>ElasticsearchCluster</code> needs the ECK operator. A <code>DatabaseServer</code> of the class <code>cloudnative-pg</code> needs the CloudNativePG operator, and <code>spec.pitr</code> also needs the Barman Cloud plugin and cert-manager. <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code> needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See <a href="../installation/#requirements">Installation</a>.</p>
+<p>Some kinds need an operator that this operator does not install. A <code>SearchServer</code> of the class <code>eck</code> needs the ECK operator. A <code>DatabaseServer</code> of the class <code>cloudnative-pg</code> needs the CloudNativePG operator, and <code>spec.pitr</code> also needs the Barman Cloud plugin and cert-manager. <code>CamundaManagementCluster</code> with <code>spec.identityProvider.keycloak</code> needs the Keycloak Operator. Install what you use before the manager starts, or restart the manager after. See <a href="../installation/#requirements">Installation</a>.</p>
 <h2 id="cluster">Cluster<a class="headerlink" href="#cluster" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3143,14 +3173,19 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 </thead>
 <tbody>
 <tr>
-<td><a href="elasticsearchcluster/">ElasticsearchCluster</a></td>
+<td><a href="searchserver/">SearchServer</a></td>
 <td>Namespaced</td>
-<td>An Elasticsearch cluster run by ECK, published as a <code>SearchConfig</code>.</td>
+<td>A search server of a class, published as a <code>SearchConfig</code>. It can register a snapshot repository for backups.</td>
 </tr>
 <tr>
-<td><a href="elasticsearchclusterpreset/">ElasticsearchClusterPreset</a></td>
+<td><a href="searchserverclass/">SearchServerClass</a></td>
 <td>Cluster</td>
-<td>A baseline spec that Elasticsearch clusters inherit. It has no status. Other kinds read it.</td>
+<td>Names the controller that provides a search server, its settings, and the sizes it offers. The operator creates the class <code>eck</code>.</td>
+</tr>
+<tr>
+<td><a href="ecksettings/">ECKSettings</a></td>
+<td>Cluster</td>
+<td>The settings of the search servers that run on ECK. It has no status. A class reads it.</td>
 </tr>
 <tr>
 <td><a href="databaseserver/">DatabaseServer</a></td>
@@ -3174,7 +3209,7 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 </tr>
 </tbody>
 </table>
-<p><code>ElasticsearchCluster</code>, <code>ElasticsearchClusterPreset</code>, and <code>CloudNativePGSettings</code> are in the group <code>providers.camunda.io/v1</code>. The other kinds of this section are in <code>core.camunda.io/v1</code>. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a <a href="#contracts">contract</a> of the core group. An <code>ElasticsearchCluster</code> runs Elasticsearch through ECK and publishes a <code>SearchConfig</code>.</p>
+<p><code>ECKSettings</code> and <code>CloudNativePGSettings</code> are in the group <code>providers.camunda.io/v1</code>. The other kinds of this section are in <code>core.camunda.io/v1</code>. The providers group holds the kinds of a backend that runs through an operator that this operator does not install. The backend publishes a <a href="#contracts">contract</a> of the core group. For example, a <code>SearchServer</code> of the class <code>eck</code> runs Elasticsearch through ECK with the settings of an <code>ECKSettings</code>, and it publishes a <code>SearchConfig</code>.</p>
 <h2 id="contracts">Contracts<a class="headerlink" href="#contracts" title="Permanent link">&para;</a></h2>
 <p>A contract is a resource that carries connection details and credential references from the resource that provides a backend to the resources that use it. The operator validates it and reports <code>Ready</code>. It provisions nothing from it. You can write a contract by hand or let a resource above write it.</p>
 <table>
@@ -3415,9 +3450,9 @@ A kind that appears in more than one diagram, such as <code>CamundaCluster</code
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
-<p>A cluster names one of <code>SearchConfig</code> and <code>DatabaseConfig</code> in <code>spec.storage</code>. You can write either contract by hand. An <code>ElasticsearchCluster</code> creates a <code>SearchConfig</code>, and a <code>Database</code> creates a <code>DatabaseConfig</code>, as the next diagrams show.</p>
-<h3 id="elasticsearch-storage">Elasticsearch storage<a class="headerlink" href="#elasticsearch-storage" title="Permanent link">&para;</a></h3>
-<p>An <code>ElasticsearchCluster</code> creates the <code>SearchConfig</code> that a <code>CamundaCluster</code> names in <code>spec.storage.search</code>.</p>
+<p>A cluster names one of <code>SearchConfig</code> and <code>DatabaseConfig</code> in <code>spec.storage</code>. You can write either contract by hand. A <code>SearchServer</code> creates a <code>SearchConfig</code>, and a <code>Database</code> creates a <code>DatabaseConfig</code>, as the next diagrams show.</p>
+<h3 id="search-server">Search server<a class="headerlink" href="#search-server" title="Permanent link">&para;</a></h3>
+<p>A <code>SearchServer</code> creates the <code>SearchConfig</code> that a <code>CamundaCluster</code> names in <code>spec.storage.search</code>. The controller that its class names provides the server.</p>
 <div class="panzoom-box" data-key="alt" id="panzoom0" oncontextmenu="return false;">
     
     <nav class="panzoom-nav">
@@ -3436,16 +3471,18 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    ESC[ElasticsearchCluster]
-    ESCP[ElasticsearchClusterPreset]
+    SS[SearchServer]
+    CLS[SearchServerClass]
+    SET[ECKSettings]
     CR[CamundaRelease]
     OSC[ObjectStorageConfig]
     SC[SearchConfig]
 
-    ESC -.-&gt;|presetRef| ESCP
-    ESC -.-&gt;|releaseRef| CR
-    ESC -.-&gt;|snapshotStorageRef| OSC
-    ESC --&gt;|creates| SC</code></pre> 
+    SS -.-&gt;|class| CLS
+    CLS -.-&gt;|parametersRef| SET
+    SS -.-&gt;|releaseRef| CR
+    SS -.-&gt;|backupStorage.objectStorageRef| OSC
+    SS --&gt;|creates| SC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>

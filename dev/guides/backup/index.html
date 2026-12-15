@@ -1781,6 +1781,8 @@
       
         
       
+        
+      
     
     
     
@@ -1828,14 +1830,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1856,14 +1858,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3400,18 +3430,19 @@
 </li>
 </ul>
 <h3 id="elasticsearch-the-snapshot-repository">Elasticsearch: the snapshot repository<a class="headerlink" href="#elasticsearch-the-snapshot-repository" title="Permanent link">&para;</a></h3>
-<p>Camunda writes the Elasticsearch part of a backup into a snapshot repository. The <code>ElasticsearchCluster</code> registers it. Set <code>spec.snapshotStorageRef</code> to the same <code>ObjectStorageConfig</code> that the cluster references:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ElasticsearchCluster</span>
+<p>Camunda writes the Elasticsearch part of a backup into a snapshot repository. The <code>SearchServer</code> registers it. Set <code>spec.backupStorage.objectStorageRef</code> to the same <code>ObjectStorageConfig</code> that the cluster references:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchServer</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es</span>
 </span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="c1"># ... version, replicas, storageSize, searchConfig</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="nt">snapshotStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">backupStorage</span><span class="p">:</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="nt">objectStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="c1"># ... the rest of your server</span>
 </span></code></pre></div>
-<p>The operator registers the repository <code>my-cluster-ns.my-cluster-es</code> in Elasticsearch and publishes its name in the <code>SearchConfig</code> as <code>snapshotRepository</code>. The <code>CamundaCluster</code> points Camunda at it.</p>
-<p>Make sure that the repository is ready before you take a backup. The <code>ElasticsearchCluster</code> reports it:</p>
+<p>The server registers the repository <code>my-cluster-ns.my-cluster-es</code> in Elasticsearch and publishes its name in the <code>SearchConfig</code> as <code>snapshotRepository</code>. The <code>CamundaCluster</code> points Camunda at it.</p>
+<p>Make sure that the repository is ready before you take a backup. The <code>SearchServer</code> reports it:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="w">  </span><span class="nt">conditions</span><span class="p">:</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SnapshotRepositoryReady</span>
@@ -3618,12 +3649,12 @@
 <p>The Status section of <a href="../../crds/logicalbackupelasticsearch/#status">LogicalBackupElasticsearch</a> and <a href="../../crds/logicalbackuprdbms/#status">LogicalBackupRDBMS</a> lists every reason and what to do.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../crds/logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup kind of an Elasticsearch cluster, with every status field.</li>
+<li><a href="../../crds/logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup of a <code>CamundaCluster</code> on Elasticsearch, with every status field.</li>
 <li><a href="../../crds/logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind of a PostgreSQL cluster, with <code>spec.dump</code> and every status field.</li>
 <li><a href="../../crds/backupschedule/">BackupSchedule</a>: backups on a cron schedule, with retention.</li>
 <li><a href="../../crds/databasebackup/">DatabaseBackup</a> and <a href="../../crds/databaserestore/">DatabaseRestore</a>: the backup and the restore of one database, with no cluster.</li>
 <li><a href="../../crds/objectstorageconfig/">ObjectStorageConfig</a>: the bucket, with examples for S3, GCS, Azure Blob, and static credentials.</li>
-<li><a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a>: <code>spec.snapshotStorageRef</code> and the snapshot repository.</li>
+<li><a href="../../crds/searchserver/#snapshot-repository">SearchServer</a>: <code>spec.backupStorage</code> and the snapshot repository.</li>
 <li><a href="../../crds/camundacluster/">CamundaCluster</a>: <code>spec.backupStorageRef</code>, <code>spec.backup</code>, and <code>status.management</code>.</li>
 <li><a href="../secondary-storage/">Secondary storage</a>: how a cluster gets its Elasticsearch or PostgreSQL backend.</li>
 <li><a href="../../crds/databaseserver/">DatabaseServer</a>: the continuous archive of a PostgreSQL server, which is separate from the backups on this page.</li>

@@ -1808,6 +1808,8 @@
       
         
       
+        
+      
     
     
     
@@ -1855,14 +1857,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1883,14 +1885,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3391,7 +3421,7 @@
 
 
 <h1 id="operations">Operations<a class="headerlink" href="#operations" title="Permanent link">&para;</a></h1>
-<p>This guide covers the day-2 tasks of a running orchestration cluster. It shows how to read its status, change its shape, suspend it, restore it, grow its storage, rotate its passwords, and delete it. It applies to <code>CamundaCluster</code>, and where it says so, to <code>ElasticsearchCluster</code> and <code>Database</code>.</p>
+<p>This guide covers the day-2 tasks of a running orchestration cluster. It shows how to read its status, change its shape, suspend it, restore it, grow its storage, rotate its passwords, and delete it. It applies to <code>CamundaCluster</code>, and where it says so, to <code>SearchServer</code> and <code>Database</code>.</p>
 <h2 id="read-the-status">Read the status<a class="headerlink" href="#read-the-status" title="Permanent link">&para;</a></h2>
 <p><code>kubectl get</code> shows whether a cluster is ready, why, and the Camunda version it runs:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>camundacluster<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns
@@ -3555,7 +3585,7 @@
 <li><code>observedGeneration</code> is the last generation of the spec that the operator processed. If it is lower than <code>metadata.generation</code>, the operator has not processed your last edit yet.</li>
 </ul>
 <p>When you set <code>spec.serviceAccount</code>, or a bucket uses workload identity, <code>serviceAccountName</code> names the ServiceAccount that the pods run under, except the connectors. When you set <code>spec.connectors.serviceAccount</code>, <code>connectorsServiceAccountName</code> names the ServiceAccount of the connectors.</p>
-<p>An <code>ElasticsearchCluster</code> uses the same reason vocabulary. Read the <a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a> page for its condition types.</p>
+<p>A <code>SearchServer</code> uses the same reason vocabulary. Read the <a href="../../crds/searchserver/#status">SearchServer</a> page for its condition types.</p>
 <h2 id="change-the-topology">Change the topology<a class="headerlink" href="#change-the-topology" title="Permanent link">&para;</a></h2>
 <p>The gateway and each web application run <code>Standalone</code> or <code>Embedded</code>. You change the mode on the cluster, and the operator changes the workloads. A cluster with a standalone gateway and a standalone Operate:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3642,7 +3672,7 @@
 </span><span id="__span-11-9"><a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="s">"zeebe:</span><span class="nv"> </span><span class="s">All</span><span class="nv"> </span><span class="s">resources</span><span class="nv"> </span><span class="s">are</span><span class="nv"> </span><span class="s">suspended."</span>
 </span></code></pre></div>
 <p>Set <code>suspend: false</code> to start the cluster again. <code>Ready</code> reads <code>Updating</code> while the pods start, then <code>Healthy</code>. The brokers attach to the same volumes, and the process instances from before the suspension are still there.</p>
-<p>An <code>ElasticsearchCluster</code> suspends the same way. The operator deletes the ECK <code>Elasticsearch</code> resource and keeps the data volumes. <code>Ready</code> is <code>True</code> with reason <code>Suspended</code>. When monitoring is on, <code>MetricsReady</code> reports <code>Suspended</code> too. On resume the operator recreates the resource, and ECK attaches the same volumes with the data intact.</p>
+<p>A <code>SearchServer</code> suspends the same way. The Elasticsearch nodes stop, and the data volumes stay. <code>Ready</code> is <code>True</code> with reason <code>Suspended</code>. When monitoring is on, <code>MetricsReady</code> reports <code>Suspended</code> too. On resume the nodes start again on the same volumes with the data intact.</p>
 <p>A <code>DatabaseServer</code> suspends the same way. The instance pods go, the data volumes stay, and the instances come back on those volumes on resume. A suspended server refuses a rollback request, so unsuspend it before you create a point-in-time restore.</p>
 <p>A restore suspends the cluster too. Before you set <code>suspend: false</code>, read <a href="#find-out-what-suspended-the-cluster">Find out what suspended the cluster</a>.</p>
 <p><code>pause: true</code> is different:</p>
@@ -3823,7 +3853,7 @@
 </span><span id="__span-21-8"><a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a><span class="w">      </span><span class="nt">capacity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32Gi</span><span class="w">   </span><span class="c1"># not expanded yet</span>
 </span></code></pre></div>
 <p>The API server rejects a smaller inline value that replaces an inline value. A preset can still lower the size, and a first inline value can be smaller than the current size. The operator then keeps the current size and records the Warning event <code>StorageShrinkIgnored</code>. To get a smaller volume, delete and recreate the cluster. With <code>whenDeleted: Retain</code>, also delete the kept volumes before you recreate it, because a cluster with the same name reattaches them.</p>
-<p><code>storageSize</code> of an <code>ElasticsearchCluster</code> obeys the same rules. It grows in place, and a smaller value is rejected or ignored in the same way, with the same event. An <code>ElasticsearchCluster</code> records the event again after a resume.</p>
+<p><code>storage.size</code> of a <code>SearchServer</code> grows in place too. The API server refuses a smaller value and refuses to remove it. When a volume is already larger, the server keeps that size and records <code>StorageShrinkIgnored</code>. See <a href="../../crds/ecksettings/#data-volumes-on-deletion">Data volumes on deletion</a>.</p>
 <p><code>storage.size</code> of a <code>DatabaseServer</code> grows in place too. The API server refuses a smaller value and refuses to remove it. A server of the class <code>cloudnative-pg</code> takes the size of its write-ahead log volume from <code>walStorageSize</code> of the settings of its class. That volume grows in place, and a lower value records <code>StorageShrinkIgnored</code>. See <a href="../../crds/databaseserver/#size-and-storage">Size and storage</a>.</p>
 <h2 id="rotate-passwords">Rotate passwords<a class="headerlink" href="#rotate-passwords" title="Permanent link">&para;</a></h2>
 <p>The operator generates each password once and keeps it stable. To rotate one, delete its Secret. The operator then generates a new password and publishes it in a new Secret. The old password is never published again. The admin user of a basic-authentication cluster is the exception: it rotates through the spec, and a deletion does not change it on the cluster.</p>
@@ -3837,7 +3867,7 @@
 </thead>
 <tbody>
 <tr>
-<td>The Elasticsearch user of an <code>ElasticsearchCluster</code></td>
+<td>The Elasticsearch user of a <code>SearchServer</code></td>
 <td><code>&lt;name&gt;-es-user</code></td>
 <td>ECK updates the user. Every <code>CamundaCluster</code> that names the <code>SearchConfig</code> of this Elasticsearch rolls its pods.</td>
 </tr>
@@ -3912,17 +3942,16 @@
 </span><span id="__span-25-10"><a id="__codelineno-25-10" name="__codelineno-25-10" href="#__codelineno-25-10"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
 </span></code></pre></div>
 <p>The operator creates one ServiceMonitor per process, named like the workload. It scrapes <code>/actuator/prometheus</code> on port <code>9600</code> of a unified process and on port <code>8080</code> of connectors. On a Kubernetes cluster without the <code>ServiceMonitor</code> kind, the operator creates none and reports no error.</p>
-<p>An <code>ElasticsearchCluster</code> with the same block runs the Prometheus <code>elasticsearch_exporter</code> next to the cluster and a ServiceMonitor for it. The exporter reports its state in the <code>MetricsReady</code> condition. This condition is not part of <code>Ready</code>, so a broken exporter never marks the cluster not ready.</p>
+<p>For a <code>SearchServer</code> of the class <code>eck</code>, the same block goes in the <a href="../../crds/ecksettings/#monitoring">ECKSettings</a> <code>default</code> of the class. It reaches every server of the class, and the operator never overwrites your edit. Each server then runs the Prometheus <code>elasticsearch_exporter</code> and a ServiceMonitor for it. The exporter reports its state in the <code>MetricsReady</code> condition of the server. This condition is not part of <code>Ready</code>, so a broken exporter never marks the server not ready.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-26-1"><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>
-</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ElasticsearchCluster</span>
+</span><span id="__span-26-2"><a id="__codelineno-26-2" name="__codelineno-26-2" href="#__codelineno-26-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ECKSettings</span>
 </span><span id="__span-26-3"><a id="__codelineno-26-3" name="__codelineno-26-3" href="#__codelineno-26-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-es</span>
-</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">  </span><span class="c1"># ... version, replicas, storageSize, searchConfig</span>
-</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">  </span><span class="nt">monitoring</span><span class="p">:</span>
-</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="w">    </span><span class="nt">serviceMonitor</span><span class="p">:</span>
-</span><span id="__span-26-10"><a id="__codelineno-26-10" name="__codelineno-26-10" href="#__codelineno-26-10"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-26-4"><a id="__codelineno-26-4" name="__codelineno-26-4" href="#__codelineno-26-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">default</span>
+</span><span id="__span-26-5"><a id="__codelineno-26-5" name="__codelineno-26-5" href="#__codelineno-26-5"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-26-6"><a id="__codelineno-26-6" name="__codelineno-26-6" href="#__codelineno-26-6"></a><span class="w">  </span><span class="nt">monitoring</span><span class="p">:</span>
+</span><span id="__span-26-7"><a id="__codelineno-26-7" name="__codelineno-26-7" href="#__codelineno-26-7"></a><span class="w">    </span><span class="nt">serviceMonitor</span><span class="p">:</span>
+</span><span id="__span-26-8"><a id="__codelineno-26-8" name="__codelineno-26-8" href="#__codelineno-26-8"></a><span class="w">      </span><span class="nt">enabled</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</span><span id="__span-26-9"><a id="__codelineno-26-9" name="__codelineno-26-9" href="#__codelineno-26-9"></a><span class="w">  </span><span class="c1"># ... the rest of your settings</span>
 </span></code></pre></div>
 <h2 id="find-the-resources-of-a-cluster">Find the resources of a cluster<a class="headerlink" href="#find-the-resources-of-a-cluster" title="Permanent link">&para;</a></h2>
 <p>These labels name the owner and the role of an object:</p>
@@ -3939,8 +3968,8 @@
 <td>The name of the owning <code>CamundaCluster</code>.</td>
 </tr>
 <tr>
-<td><code>camunda.io/elasticsearch-cluster</code></td>
-<td>The name of the owning <code>ElasticsearchCluster</code>.</td>
+<td><code>camunda.io/search-server</code></td>
+<td>The name of the owning <code>SearchServer</code>.</td>
 </tr>
 <tr>
 <td><code>camunda.io/database</code></td>
@@ -3987,12 +4016,12 @@
 </span><span id="__span-29-10"><a id="__codelineno-29-10" name="__codelineno-29-10" href="#__codelineno-29-10"></a><span class="w">      </span><span class="nt">whenDeleted</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Retain</span>
 </span></code></pre></div>
 <p>A failed restore can hold the broker volumes, and the delete of the cluster then waits on them. Delete that restore first, as <a href="#a-failed-restore-holds-the-broker-volumes">A failed restore holds the broker volumes</a> describes.</p>
-<p>The <code>ElasticsearchCluster</code>, the <code>DatabaseServer</code>, and the <code>Database</code> are separate resources with their own lifecycle. Deleting the <code>CamundaCluster</code> leaves them in place. Deleting an <code>ElasticsearchCluster</code> removes the ECK resource, its Secrets, and its <code>SearchConfig</code>, and its data volumes follow its own <code>persistentVolumeClaimRetentionPolicy</code>. Deleting a <code>Database</code> removes its <code>DatabaseConfig</code> and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.</p>
+<p>The <code>SearchServer</code>, the <code>DatabaseServer</code>, and the <code>Database</code> are separate resources with their own lifecycle. Deleting the <code>CamundaCluster</code> leaves them in place. Deleting a <code>SearchServer</code> removes its Elasticsearch, its Secrets, and its <code>SearchConfig</code>, and its data volumes follow the <a href="../../crds/ecksettings/#data-volumes-on-deletion">settings of its class</a>. Deleting a <code>Database</code> removes its <code>DatabaseConfig</code> and its credential Secrets, but it never drops the logical database or the SQL roles. Data removal on the server is a manual act.</p>
 <p><strong>CAUTION: Deleting a <code>DatabaseServer</code> removes its PostgreSQL instances and their data volumes.</strong> The archive in the bucket stays, and nothing reads it once the server is gone. Take a <a href="../backup/">logical backup</a> before you delete a server whose data you still need.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../crds/camundacluster/">CamundaCluster</a>: every condition and validation rule of the orchestration cluster, with a link to every field.</li>
-<li><a href="../../crds/elasticsearchcluster/">ElasticsearchCluster</a>: the Elasticsearch secondary storage, its conditions, and its snapshot repository.</li>
+<li><a href="../../crds/searchserver/">SearchServer</a>: the Elasticsearch secondary storage, its conditions, and its snapshot repository.</li>
 <li><a href="../../crds/databaseserver/">DatabaseServer</a>: the PostgreSQL server, its archive, and the rollback it performs.</li>
 <li><a href="../../crds/database/">Database</a>: the logical database and its credential Secrets.</li>
 <li><a href="../../crds/camundaclusterpreset/">CamundaClusterPreset</a>: the baseline that a cluster inherits, and how a preset change reaches every cluster.</li>

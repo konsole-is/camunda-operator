@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3386,7 +3416,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h3 id="why-the-downgrade-is-safe-here">Why the downgrade is safe here<a class="headerlink" href="#why-the-downgrade-is-safe-here" title="Permanent link">&para;</a></h3>
 <p>The restore can set a version below the one the brokers run. Camunda does not support a downgrade of a running cluster, but a restore is not one. No broker runs while the version changes, and the restore erases the broker volumes before a broker of the older version starts. Outside a restore, the cluster refuses a downgrade with <code>VersionDowngradeRefused</code>, see <a href="../camundacluster/#downgrade-on-purpose">CamundaCluster: Downgrade on purpose</a>. What stays on the cluster after the restore is in <a href="../../guides/operations/#the-version-after-a-logical-restore">The version after a logical restore</a>.</p>
 <h2 id="the-backend">The backend<a class="headerlink" href="#the-backend" title="Permanent link">&para;</a></h2>
-<p>The backend is the Elasticsearch that the <code>SearchConfig</code> of the target names. When the restore leaves <code>Pending</code>, it records the backend in <code>status.backend</code>, in the form <code>elasticsearch|&lt;scheme&gt;://&lt;host&gt;:&lt;port&gt;</code>.</p>
+<p>The backend is the Elasticsearch that the <code>SearchConfig</code> of the target names. When the restore leaves <code>Pending</code>, it records the backend in <code>status.backend</code>, in the form <code>search|&lt;scheme&gt;://&lt;host&gt;:&lt;port&gt;</code>.</p>
 <p>From then until <code>Completed</code> or <code>Failed</code>, no other <code>CamundaCluster</code> starts on that backend. The hold is on the <code>SearchConfig</code> of the target, so it stays when you move the endpoint of that <code>SearchConfig</code>. The next cluster reports <code>WaitingForHandover</code>, and the message names this restore. <a href="../camundacluster/#secondary-storage">CamundaCluster: Secondary storage</a> describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see <a href="#after-a-failure-or-a-delete">After a failure or a delete</a>.</p>
 <p>The restore writes the backend only while the target holds it. Until then it waits:</p>
 <table>
@@ -3429,7 +3459,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The restore reads the snapshots from the repository that the backup recorded in <code>status.repository</code>, on the Elasticsearch of the target.</p>
 <ul>
 <li>If the repository is registered, the operator uses it as it is. It never points an existing registration at another bucket or prefix. A registration that points elsewhere fails the restore on a missing snapshot, and the message names the repository.</li>
-<li>If the repository is absent and has the name that an <a href="../elasticsearchcluster/">ElasticsearchCluster</a> gives it, <code>&lt;namespace&gt;.&lt;name&gt;</code>, the operator registers it. It uses the bucket that the backup recorded, under the prefix that the repository name gives.</li>
+<li>If the repository is absent and has the name that a <a href="../searchserver/#snapshot-repository">SearchServer</a> gives it, <code>&lt;namespace&gt;.&lt;name&gt;</code>, the operator registers it. It uses the bucket that the backup recorded, under the prefix that the repository name gives.</li>
 <li>If the repository is absent and has another name, <code>Ready</code> reports <code>InvalidReference</code>, and the message names the repository and the bucket. Register the repository on the Elasticsearch of the target, over the prefix that holds the snapshots. The restore then continues.</li>
 </ul>
 <p>The operator reads that prefix under the <code>basePath</code> that the <code>ObjectStorageConfig</code> carries now. Keep <code>basePath</code> unchanged for as long as you keep backups.</p>

@@ -1537,6 +1537,8 @@
       
         
       
+        
+      
     
     
     
@@ -1584,14 +1586,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1612,14 +1614,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3162,7 +3192,7 @@
 
 <h1 id="database">Database<a class="headerlink" href="#database" title="Permanent link">&para;</a></h1>
 <p><code>Database</code> creates a logical database and its users on an existing PostgreSQL server, and publishes the connection details. You create it, or another tool creates it for you.</p>
-<p>An orchestration cluster can use an RDBMS as secondary storage. A <code>Database</code> creates the logical database on a PostgreSQL server that you already run, cloud-managed, self-hosted, or run by a <a href="../databaseserver/">DatabaseServer</a>. It connects with the admin credentials of a <code>DatabaseServerConfig</code> and runs plain SQL. It needs network access to the server and calls no cloud API. A <code>Database</code> can create any logical database, not only secondary storage. For Elasticsearch as secondary storage, use <a href="../elasticsearchcluster/">ElasticsearchCluster</a> instead.</p>
+<p>An orchestration cluster can use an RDBMS as secondary storage. A <code>Database</code> creates the logical database on a PostgreSQL server that you already run, cloud-managed, self-hosted, or run by a <a href="../databaseserver/">DatabaseServer</a>. It connects with the admin credentials of a <code>DatabaseServerConfig</code> and runs plain SQL. It needs network access to the server and calls no cloud API. A <code>Database</code> can create any logical database, not only secondary storage. For Elasticsearch as secondary storage, use a <a href="../searchserver/">SearchServer</a> instead.</p>
 <p>A <code>Database</code> resolves <code>spec.serverRef</code> in its own namespace, and everything it publishes lands in that namespace too. Create it in the namespace of the cluster that uses it.</p>
 <p>The smallest database names the server and the logical database:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3373,7 +3403,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../databaseserverconfig/">DatabaseServerConfig</a>: the server that <code>spec.serverRef</code> names, with its admin credentials.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: the <a href="../#contracts">contract</a> that this kind creates under <code>spec.databaseConfig</code>.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: names the <code>DatabaseConfig</code> in <code>spec.storage.database</code>.</li>
-<li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: the other secondary storage kind. An orchestration cluster uses one or the other.</li>
+<li><a href="../searchserver/">SearchServer</a>: the other secondary storage kind. An orchestration cluster uses one or the other.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to choose and connect secondary storage.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how the backup role takes part in database dumps.</li>
 <li><a href="../../guides/operations/">Operations guide</a>: rotate credentials and other day-two tasks.</li>

@@ -1709,6 +1709,8 @@
       
         
       
+        
+      
     
     
     
@@ -1756,14 +1758,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1784,14 +1786,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3212,7 +3242,7 @@
 <p>Once one environment exists, the operator refuses each claim in a namespace without the label. A new cluster there is not created, and an existing cluster takes no change. The list of environments shows a banner with each such namespace. Add the namespace to an environment.</p>
 </div>
 <h2 id="platform-config-presets-classes-and-releases">Platform config, presets, classes, and releases<a class="headerlink" href="#platform-config-presets-classes-and-releases" title="Permanent link">&para;</a></h2>
-<p>The parts <strong>Platform config</strong>, <strong>Presets</strong>, <strong>Database server classes</strong>, and <strong>Releases</strong> of the editor set these fields:</p>
+<p>The parts <strong>Platform config</strong>, <strong>Presets</strong>, <strong>Database server classes</strong>, <strong>Search server classes</strong>, and <strong>Releases</strong> of the editor set these fields:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fleet.camunda.io/v1alpha1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Environment</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -3223,10 +3253,10 @@
 </span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="nt">camundaCluster</span><span class="p">:</span>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
 </span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">large</span>
-</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">    </span><span class="nt">elasticsearchCluster</span><span class="p">:</span>
-</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">es-small</span>
-</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">databaseServerClasses</span><span class="p">:</span>
-</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-1-11"><a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="w">  </span><span class="nt">databaseServerClasses</span><span class="p">:</span>
+</span><span id="__span-1-12"><a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cloudnative-pg</span>
+</span><span id="__span-1-13"><a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="w">  </span><span class="nt">searchServerClasses</span><span class="p">:</span>
+</span><span id="__span-1-14"><a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eck</span>
 </span><span id="__span-1-15"><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="w">  </span><span class="nt">releases</span><span class="p">:</span>
 </span><span id="__span-1-16"><a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="w">    </span><span class="nt">allowed</span><span class="p">:</span>
 </span><span id="__span-1-17"><a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a><span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-22</span>
@@ -3234,8 +3264,9 @@
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">    </span><span class="nt">default</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-23</span>
 </span><span id="__span-1-20"><a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a><span class="w">  </span><span class="c1"># ... the rest of your environment</span>
 </span></code></pre></div>
-<p>A cluster can use only the presets, the database server classes, and the releases that its environment allows. The Elasticsearch presets are for the built-in option <strong>New Elasticsearch cluster</strong>. The classes are for the built-in option <strong>New PostgreSQL server</strong>, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.</p>
+<p>A cluster can use only the presets, the classes, and the releases that its environment allows. The search server classes are for the built-in option <strong>New search server</strong>. The database server classes are for the built-in option <strong>New PostgreSQL server</strong>, on a cluster and on a management plane. An empty list allows none. The default release must be one of the allowed releases.</p>
 <p>A database server class says which controller runs a PostgreSQL server. The operator ships the class <code>cloudnative-pg</code>. <a href="../database-classes/">Database classes</a> shows each class with its settings, its size offers, and its servers. The list in the editor shows the state of each class that is not accepted. With <code>No controller accepted the class</code>, no controller serves the class, and its servers get no status and do not start. A class that its controller refused shows the reason of the refusal. Its servers keep running. With <code>InvalidParameters</code>, they are not Ready, with the reason <code>ClassNotAccepted</code>.</p>
+<p>A search server class says which controller runs a search server. The operator ships the class <code>eck</code>. See <a href="../../crds/searchserverclass/">SearchServerClass</a>. The list in the editor shows the state of each class that is not accepted. If <strong>Search server classes</strong> allows no class, the option <strong>New search server</strong> shows a note under <a href="#settings-of-the-options">Settings of the options</a>. A new claim that picks the option is refused until you check a class.</p>
 <p>A cluster that names no release uses the default release. A cluster that names no platform config uses the one of the environment. So a change of either default moves such clusters to the new value.</p>
 <h2 id="storage-and-access-options">Storage and access options<a class="headerlink" href="#storage-and-access-options" title="Permanent link">&para;</a></h2>
 <p>Each storage and access choice of a cluster, such as <strong>Backup storage</strong> or <strong>Access</strong>, has a row in the part <strong>Sections</strong> of the editor. The API calls such a choice a section. An option is a registration that serves the choice, for example <code>rustfs</code> for backups:</p>

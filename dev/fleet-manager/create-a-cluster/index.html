@@ -1709,6 +1709,8 @@
       
         
       
+        
+      
     
     
     
@@ -1756,14 +1758,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1784,14 +1786,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3211,16 +3241,20 @@
 <h2 id="storage-and-access">Storage and access<a class="headerlink" href="#storage-and-access" title="Permanent link">&para;</a></h2>
 <p>The step has one group for each storage and access choice that the environment allows, for example <strong>Secondary storage</strong>, <strong>Backup storage</strong>, and <strong>Access</strong>. Each option is a card. The form picks the card with the <strong>Default</strong> label for you. Under the picked card, the step shows the parameters that you can set.</p>
 <p>If another cluster already uses a host of the access option, the step says so. Go back and pick another name.</p>
-<p>The option <strong>New PostgreSQL server</strong> asks for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, <strong>Server size</strong> sets the size of the server:</p>
+<p>The default of <strong>Secondary storage</strong> is <strong>New search server</strong>, unless the environment sets another default. With this option, the name of the cluster can have at most 29 characters. A longer name stops the step with an error:</p>
+<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>The claim name "orders-production-eu-central-1" has 30 characters, and search-server allows at most 29, because the SearchServer "orders-production-eu-central-1-search" has a limit of 36 characters.
+</span></code></pre></div>
+<p>Go back and pick a shorter name.</p>
+<p>The options <strong>New search server</strong> and <strong>New PostgreSQL server</strong> ask for a class. The cards show the classes that the environment allows, each with its controller and its state. Below the classes, <strong>Server size</strong> sets the size of the server:</p>
 <ul>
 <li>If the class offers sizes, pick one, or keep <strong>The size of the environment</strong>. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.</li>
 <li>If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.</li>
-<li>Type the <strong>Storage size</strong>, for example <code>20Gi</code>, and the number of <strong>Instances</strong>. The class <code>cloudnative-pg</code> needs a storage size, from the environment or from this field.</li>
-<li><strong>Retention in days</strong> sets how far back a restore to a point in time can reach. It applies only with a bucket from <strong>Backup storage</strong>.</li>
+<li>Type the <strong>Storage size</strong>, for example <code>20Gi</code>, and the number of <strong>Instances</strong>. The classes <code>eck</code> and <code>cloudnative-pg</code> need a storage size, from the environment or from this field.</li>
+<li><strong>Retention in days</strong> shows only for <strong>New PostgreSQL server</strong>. It sets how far back a restore to a point in time can reach. It applies only with a bucket from <strong>Backup storage</strong>.</li>
 </ul>
-<p>Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. A change of the class removes the size that you picked or typed.</p>
+<p>Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. An empty CPU or memory request or limit stays unset in the size of the claim. A change of the class removes the size that you picked or typed.</p>
 <p><strong>When the cluster is deleted</strong> says what happens to the resources of these options, for example a bucket. Pick <strong>Keep the resources</strong> or <strong>Delete the resources</strong>. The default comes from the environment.</p>
-<p><img alt="The Storage and access step with a group for each choice, and New Elasticsearch cluster picked as the default." src="../images/create-cluster-storage-and-access.png" /></p>
+<p><img alt="The Storage and access step with a group for each choice, and New search server picked as the default." src="../images/create-cluster-storage-and-access.png" /></p>
 <h2 id="cluster-settings">Cluster settings<a class="headerlink" href="#cluster-settings" title="Permanent link">&para;</a></h2>
 <p>Pick the <strong>Release</strong> and the <strong>Platform config</strong>. Both start at the default of the environment.</p>
 <p>Below them, the settings of the cluster come in groups: one for the whole cluster and one for each process, such as <strong>Brokers</strong>. Select the name of a group to open it. Each setting shows where its value comes from, for example <strong>From preset</strong>. A change applies to this cluster only, and does not change the preset. The number next to a group counts the settings that you changed.</p>
@@ -3228,12 +3262,12 @@
 <p><img alt="The Cluster settings step with the release, the platform config, and a closed group of settings for each process." src="../images/create-cluster-settings.png" /></p>
 <h3 id="errors-in-the-settings">Errors in the settings<a class="headerlink" href="#errors-in-the-settings" title="Permanent link">&para;</a></h3>
 <p>A group with an error opens, and a red count next to its name says how many settings have an error. The most common error is a CPU or memory limit below its request. A request or a limit that you leave empty keeps the value of the preset, so the error can name the preset:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>The CPU limit of 1 comes from the preset and is below the CPU request of 2
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>The CPU limit of 1 comes from the preset and is below the CPU request of 2
 </span></code></pre></div>
 <p>Set a limit that is not below the request, or a lower request. If the preset itself holds a wrong value, pick another preset. You can also ask your admin to correct it.</p>
 <h3 id="a-secret-that-the-namespace-does-not-hold">A Secret that the namespace does not hold<a class="headerlink" href="#a-secret-that-the-namespace-does-not-hold" title="Permanent link">&para;</a></h3>
 <p>A setting that names a Secret, such as an OIDC client secret, lists the Secrets of the namespace of the cluster. If the Secret is not there, for example after you picked another namespace, the step shows an error:</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>auth.clientSecretRef: The namespace team-b holds no Secret orders-oidc. Pick a Secret of team-b, or reset the field.
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>auth.clientSecretRef: The namespace team-b holds no Secret orders-oidc. Pick a Secret of team-b, or reset the field.
 </span></code></pre></div>
 <p>A new namespace holds no Secret yet, so reset the field.</p>
 <h2 id="attachments">Attachments<a class="headerlink" href="#attachments" title="Permanent link">&para;</a></h2>
@@ -3244,19 +3278,19 @@
 <p>A checkbox that is off says what is missing. <a href="../change-a-cluster/#change-the-claim-in-the-claim-tab">The Claim tab</a> describes the fields of both.</p>
 <h2 id="review">Review<a class="headerlink" href="#review" title="Permanent link">&para;</a></h2>
 <p>The review shows the claim as YAML, the values of each step, and what the create makes:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fleet.camunda.io/v1alpha1</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaClusterClaim</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-2-4"><a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
-</span><span id="__span-2-5"><a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
-</span><span id="__span-2-6"><a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">presetRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
-</span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-0</span>
-</span><span id="__span-2-9"><a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="w">  </span><span class="nt">plugins</span><span class="p">:</span>
-</span><span id="__span-2-10"><a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">secondary-storage</span>
-</span><span id="__span-2-11"><a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">existing-search</span>
-</span><span id="__span-2-12"><a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a><span class="w">      </span><span class="nt">parameters</span><span class="p">:</span>
-</span><span id="__span-2-13"><a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-storage</span>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">fleet.camunda.io/v1alpha1</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaClusterClaim</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
+</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">  </span><span class="nt">presetRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">small</span>
+</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">  </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-0</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">  </span><span class="nt">plugins</span><span class="p">:</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">secondary-storage</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">existing-search</span>
+</span><span id="__span-3-12"><a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="w">      </span><span class="nt">parameters</span><span class="p">:</span>
+</span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">        </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-storage</span>
 </span></code></pre></div>
 <p>The Kubernetes API checks the claim before you create it. If it refuses the claim, the review shows the message, and <strong>Create</strong> stays off. The API cannot check a claim in a namespace that does not exist yet, so for a new namespace the check comes at <strong>Create</strong>.</p>
 <p><strong>Permissions the options ask for</strong> lists the cloud permissions of the options, for example an IAM policy for a bucket. A value that does not exist yet shows as a placeholder, such as <code>&lt;bucket ARN from Backup storage&gt;</code>.</p>

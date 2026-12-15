@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3240,11 +3270,11 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </thead>
 <tbody>
 <tr>
-<td><code>elasticsearch</code></td>
+<td><code>search-server</code></td>
 <td><code>secondary-storage</code></td>
 <td><code>Default</code></td>
-<td><code>preset</code> (required), <code>releaseRef</code> (required, the claim sets it), <code>overrides</code>: <code>replicas</code>, <code>resources</code>, <code>storageSize</code>, <code>scheduling</code>, <code>podLabels</code></td>
-<td><code>overrides</code></td>
+<td><code>class</code> (required), <code>releaseRef</code> (required, the claim sets it), <code>engine</code> (default <code>elasticsearch</code>), <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code></td>
+<td><code>class</code>, <code>overrides</code></td>
 <td><code>volume-encryption/storageClassName</code>, <code>backup-storage/objectStorageConfig</code>, <code>cloud-identity/serviceAccountAnnotations</code></td>
 <td><code>storage</code>, with <code>search</code></td>
 </tr>
@@ -3305,10 +3335,10 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tbody>
 </table>
 <p>In <code>database-server</code> and <code>management-database-server</code>, <code>parameters</code> holds PostgreSQL parameters of the server. <code>overrides.parameters</code> merges with it one name at a time, while each other field of <code>overrides</code> replaces its field as a whole. See <a href="../pluginrequest/#postgresql-parameters-of-a-built-in-server">PostgreSQL parameters of a built-in server</a>.</p>
-<p>Without an <code>Environment</code>, a new cluster claim selects <code>elasticsearch</code> for its secondary storage, and a new management plane claim selects <code>management-database-server</code> for its databases. A claim selects the other options only when you pick them.</p>
-<p>In a namespace of an <code>Environment</code>, the <code>preset</code> of <code>elasticsearch</code> must be in <code>spec.presets.elasticsearchCluster</code>. The <code>class</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.databaseServerClasses</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
+<p>Without an <code>Environment</code>, a new cluster claim selects <code>search-server</code> for its secondary storage, and a new management plane claim selects <code>management-database-server</code> for its databases. A claim selects the other options only when you pick them.</p>
+<p>In a namespace of an <code>Environment</code>, the <code>class</code> of <code>search-server</code> must be in <code>spec.searchServerClasses</code>. The <code>class</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.databaseServerClasses</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
 <p>Every input of a built-in registration is optional. Every built-in registration supports the deletion policies <code>Delete</code> and <code>Orphan</code>. The registrations of existing resources write nothing, so both policies keep everything in place.</p>
-<p>On <code>elasticsearch</code>, the input <code>backup-storage/objectStorageConfig</code> or <code>cloud-identity/serviceAccountAnnotations</code> fixes the ServiceAccount of the Elasticsearch pods to <code>&lt;claim&gt;-es-es</code>, which the cloud identity trusts. It then replaces the ServiceAccount settings of the preset. Without both inputs, the preset decides the ServiceAccount.</p>
+<p>On <code>search-server</code>, the ServiceAccount of the pods is always <code>&lt;claim&gt;-search-es</code>.</p>
 <p>The operator serves the requests of all seven built-in registrations. See <a href="../pluginrequest/#built-in-requests">Built-in requests</a>.</p>
 <p>The operator is the plugin controller of these seven registrations. It sets their <code>Ready</code> condition to <code>True</code>, as in this status of <code>existing-object-storage</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">status</span><span class="p">:</span>
@@ -3346,7 +3376,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p><code>outputs</code> lists the values that the plugin writes to the status of a request. It includes the outputs of each section that the option serves.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
 <p><code>parameters</code> is the OpenAPI v3 schema of the parameters of a request for the option. <code>parameterValues</code> are the values that the admin set in the plugin chart. <code>claimEditable</code> lists the parameters that a claim can change. An <code>Environment</code> can override <code>parameterValues</code> and <code>claimEditable</code>. Without one, these two fields apply.</p>
-<p>A claim fills the parameter <code>releaseRef</code> with the name of its <code>CamundaRelease</code> when the schema has a top-level string property <code>releaseRef</code>. The built-ins <code>elasticsearch</code> and <code>database-server</code> use it.</p>
+<p>A claim fills the parameter <code>releaseRef</code> with the name of its <code>CamundaRelease</code> when the schema has a top-level string property <code>releaseRef</code>. The built-ins <code>search-server</code> and <code>database-server</code> use it.</p>
 <p>A parameter whose schema has <code>x-fleet-template: true</code> holds a template. The request gets the template from <code>parameterValues</code>, and the plugin fills it in. It can use the placeholders of <a href="#grant-templates">Grant templates</a>, except <code>{{ .outputs.&lt;key&gt; }}</code>, because the outputs do not exist yet at that time.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins.camunda.io/v1alpha1</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PluginRegistration</span>

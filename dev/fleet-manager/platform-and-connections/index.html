@@ -1726,6 +1726,8 @@
       
         
       
+        
+      
     
     
     
@@ -1773,14 +1775,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchcluster/" class="md-nav__link">
+      <a href="../../crds/searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1801,14 +1803,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../../crds/searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3339,7 +3369,7 @@
 </tr>
 <tr>
 <td><code>&lt;Kind&gt; &lt;name&gt;</code></td>
-<td>The object that owns it, for example <code>ElasticsearchCluster orders-es</code>.</td>
+<td>The object that owns it, for example <code>SearchServer orders-search</code>.</td>
 </tr>
 <tr>
 <td><code>Kept from &lt;registration&gt;</code></td>
@@ -3353,7 +3383,7 @@
 </table>
 <p>You can change and delete only a contract that is <code>Created by hand</code> or <code>Kept from &lt;registration&gt;</code>. Any other contract shows <code>Managed by &lt;writer&gt;. Change it there.</code></p>
 <h3 id="who-uses-a-contract">Who uses a contract<a class="headerlink" href="#who-uses-a-contract" title="Permanent link">&para;</a></h3>
-<p><strong>Used by</strong> lists each object that uses the contract, with its own status. These are clusters, Optimize, management planes, database servers, Elasticsearch clusters, and backups and restores that still need the contract. A backup counts, because a restore reads from its bucket.</p>
+<p><strong>Used by</strong> lists each object that uses the contract, with its own status. These are clusters, Optimize, management planes, database servers, search servers, and backups and restores that still need the contract. A backup counts, because a restore reads from its bucket.</p>
 <h3 id="create-a-contract">Create a contract<a class="headerlink" href="#create-a-contract" title="Permanent link">&para;</a></h3>
 <p>Open the tab of the kind, and select its <strong>New</strong> button, for example <strong>New object storage contract</strong>. Type the <strong>Name</strong>. Clusters and other resources use this name to refer to the contract. You cannot change it later.</p>
 <p>Select the <strong>Namespace</strong>. Only resources in that namespace can use the contract. A Management Identity contract has no namespace. To start from a contract of the same kind, select it in <strong>Copy from</strong>. The new contract gets its settings.</p>

@@ -2049,6 +2049,8 @@
       
         
       
+        
+      
     
     
     
@@ -2096,14 +2098,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -2124,14 +2126,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -4090,7 +4120,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">StorageAlreadyAttached</span>
 </span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
 </span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="w">        </span><span class="no">CamundaCluster "my-cluster-ns/my-other-cluster" already holds the</span>
-</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">        </span><span class="no">backend "elasticsearch|https://es-http.my-cluster-ns.svc:9200". One</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">        </span><span class="no">backend "search|https://es-http.my-cluster-ns.svc:9200". One</span>
 </span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="w">        </span><span class="no">CamundaCluster holds one backend, so this cluster stays suspended</span>
 </span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a><span class="w">        </span><span class="no">until that cluster moves to another backend or is deleted</span>
 </span></code></pre></div>
@@ -4111,14 +4141,14 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
 </span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">        </span><span class="no">Pods of another cluster, or of its Optimize instance, or workloads</span>
 </span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">        </span><span class="no">that start one, still write the backend</span>
-</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">        </span><span class="no">"elasticsearch|https://es-http.my-cluster-ns.svc:9200":</span>
+</span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="w">        </span><span class="no">"search|https://es-http.my-cluster-ns.svc:9200":</span>
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">        </span><span class="no">my-cluster-ns/my-other-cluster-zeebe-0. This cluster starts when they</span>
 </span><span id="__span-10-11"><a id="__codelineno-10-11" name="__codelineno-10-11" href="#__codelineno-10-11"></a><span class="w">        </span><span class="no">are gone</span>
 </span></code></pre></div>
 <p>If the named pods never go, delete them. If a named workload keeps them coming back, scale it to zero or delete it.</p>
 <p>The pods that the operator runs on a backend carry the label <code>camunda.io/storage-claim</code>, whose value names the backend. Find every pod on one backend by that value:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-L<span class="w"> </span>camunda.io/storage-claim
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-A<span class="w"> </span>-l<span class="w"> </span>camunda.io/storage-claim<span class="o">=</span>camunda-storage-8bd62d6c1f48cf988b142a51c9e7010d105e168c
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-A<span class="w"> </span>-l<span class="w"> </span>camunda.io/storage-claim<span class="o">=</span>camunda-storage-80453ab6cb75a501d29caa39301c01f47f6acacd
 </span></code></pre></div>
 <h3 id="restores-hold-the-backend">Restores hold the backend<a class="headerlink" href="#restores-hold-the-backend" title="Permanent link">&para;</a></h3>
 <p>A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with <code>WaitingForHandover</code>, and the message names the restore, for example <code>LogicalRestoreElasticsearch my-cluster-ns/my-other-cluster-restore</code>.</p>
@@ -4148,7 +4178,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </ol>
 <p>The waiting cluster starts a short time after the last Lease is gone.</p>
 <h2 id="secondary-storage-over-tls">Secondary storage over TLS<a class="headerlink" href="#secondary-storage-over-tls" title="Permanent link">&para;</a></h2>
-<p>When the <a href="../searchconfig/">SearchConfig</a> names a certificate authority under <code>caSecretRef</code>, the brokers, the gateway, and the web applications trust that authority. A cluster on an <a href="../elasticsearchcluster/">ElasticsearchCluster</a> gets this without a step from you, because that kind fills <code>caSecretRef</code> itself. For an Elasticsearch of your own behind a private authority, set <code>caSecretRef</code> on the contract.</p>
+<p>When the <a href="../searchconfig/">SearchConfig</a> names a certificate authority under <code>caSecretRef</code>, the brokers, the gateway, and the web applications trust that authority. A cluster on a <a href="../searchserver/">SearchServer</a> of the class <code>eck</code> gets this without a step from you, because that class fills <code>caSecretRef</code>. For an Elasticsearch of your own behind a private authority, set <code>caSecretRef</code> on the contract.</p>
 <p>The Zeebe Elasticsearch exporter needs this trust. It has no TLS setting of its own (<a href="https://github.com/camunda/camunda/issues/9839">camunda/camunda#9839</a>). Without <code>caSecretRef</code> it writes no records, and <a href="../camundaoptimize/">CamundaOptimize</a> stays empty. Every TLS client in those processes then trusts the authority, not only the exporter.</p>
 <p>The trust arrives through <code>JAVA_TOOL_OPTIONS</code>. If you set that variable yourself, read <a href="#environment-and-jvm">Environment and JVM</a>.</p>
 <h2 id="index-replicas">Index replicas<a class="headerlink" href="#index-replicas" title="Permanent link">&para;</a></h2>
@@ -4162,8 +4192,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="w">  </span><span class="nt">indexReplicas</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
 </span><span id="__span-14-8"><a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="w">  </span><span class="c1"># ... the rest of your cluster</span>
 </span></code></pre></div>
-<p>When you do not set it, the node count of the <a href="../searchconfig/#node-count">SearchConfig</a> gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of an <a href="../elasticsearchcluster/">ElasticsearchCluster</a> always carries the node count. A contract without a node count leaves the count to Camunda.</p>
-<p>Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the <code>ElasticsearchCluster</code> is then not <code>Ready</code>. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event <code>IndexReplicasExceedNodes</code>.</p>
+<p>When you do not set it, the node count of the <a href="../searchconfig/#node-count">SearchConfig</a> gives the count. One node gives 0 replicas. Two or more nodes give 1 replica. The contract of a <a href="../searchserver/">SearchServer</a> of the class <code>eck</code> always carries the node count. A contract without a node count leaves the count to Camunda.</p>
+<p>Elasticsearch never puts a replica on the node that holds its primary. An index with more replicas than the other nodes can hold stays at yellow health, and the <code>SearchServer</code> is then not <code>Ready</code>. If you set a count that the nodes cannot place, the cluster runs with it and records the Warning event <code>IndexReplicasExceedNodes</code>.</p>
 <p>The cluster applies the count to its existing indices each time it starts. A change of <code>indexReplicas</code> restarts the cluster, and so does a change of the storage contract. A relational secondary storage ignores the field.</p>
 <p>If your <code>extraEnv</code> or <code>extraEnvFrom</code> sets <code>CAMUNDA_DATABASE_INDEX_NUMBEROFREPLICAS</code> or <code>ZEEBE_BROKER_EXPORTERS_CAMUNDAEXPORTER_ARGS_INDEX_NUMBEROFREPLICAS</code>, give <code>indexReplicas</code> the same value. Camunda does not start when they differ.</p>
 <h2 id="backups">Backups<a class="headerlink" href="#backups" title="Permanent link">&para;</a></h2>
@@ -4467,7 +4497,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>A change to <code>spec.suspend</code> does not remove a hold. To end the hold of a failed restore, delete the restore, or remove the annotation by hand. If the restore also set <code>spec.suspend</code>, the cluster stays suspended until you clear it.</p>
 <p>CAUTION: Do not remove the hold of a restore that still runs. If <code>spec.suspend</code> is also false, the brokers can start over storage that the restore writes. The restore then reports <code>ClusterNotSuspended</code> and fails ten minutes later. Suspend the cluster again before then.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>Deleting the cluster removes every resource that the operator created for it, and it releases the backend that the cluster held. Another cluster on that backend starts when the pods of the deleted one are gone. The broker volumes follow <code>spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted</code> (see <a href="#storage">Storage</a>). The <code>ElasticsearchCluster</code>, the <code>Database</code>, and the contracts are separate resources and stay. A ServiceAccount with <code>create: false</code> stays too, also when the operator created it before the switch.</p>
+<p>Deleting the cluster removes every resource that the operator created for it, and it releases the backend that the cluster held. Another cluster on that backend starts when the pods of the deleted one are gone. The broker volumes follow <code>spec.zeebe.persistentVolumeClaimRetentionPolicy.whenDeleted</code> (see <a href="#storage">Storage</a>). The <code>SearchServer</code>, the <code>Database</code>, and the contracts are separate resources and stay. A ServiceAccount with <code>create: false</code> stays too, also when the operator created it before the switch.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
 <p><code>kubectl get camundacluster</code> shows <code>Ready</code>, its reason, the Camunda version, and the age. A suspended cluster shows no version.</p>
 <p><code>Ready</code> is <code>True</code> only when every process that the cluster needs is <code>True</code>. Its reason and message come from the first process that is not <code>True</code>. An embedded gateway or web application, and disabled connectors, read <code>True</code> with reason <code>Disabled</code> and stay out of <code>Ready</code>.</p>

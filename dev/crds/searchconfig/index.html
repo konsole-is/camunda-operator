@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -1967,10 +1997,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#an-eck-cluster-with-a-self-signed-certificate" class="md-nav__link">
+  <a href="#a-search-server-on-eck-with-a-self-signed-certificate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        An ECK cluster with a self-signed certificate
+        A search server on ECK with a self-signed certificate
       
     </span>
   </a>
@@ -3119,10 +3149,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#an-eck-cluster-with-a-self-signed-certificate" class="md-nav__link">
+  <a href="#a-search-server-on-eck-with-a-self-signed-certificate" class="md-nav__link">
     <span class="md-ellipsis">
       
-        An ECK cluster with a self-signed certificate
+        A search server on ECK with a self-signed certificate
       
     </span>
   </a>
@@ -3161,7 +3191,7 @@
 
 
 <h1 id="searchconfig">SearchConfig<a class="headerlink" href="#searchconfig" title="Permanent link">&para;</a></h1>
-<p><code>SearchConfig</code> is a namespaced <a href="../#contracts">contract</a> kind that tells an orchestration cluster where its search engine is and how to authenticate. An <code>ElasticsearchCluster</code> creates it, or you create it by hand. The only engine is <code>elasticsearch</code>.</p>
+<p><code>SearchConfig</code> is a namespaced <a href="../#contracts">contract</a> kind that tells an orchestration cluster where its search engine is and how to authenticate. A <a href="../searchserver/">SearchServer</a> creates it, or you create it by hand. The only engine is <code>elasticsearch</code>.</p>
 <p>The orchestration cluster needs the connection details and the credentials of its search engine. This kind carries them, so the producer of the search engine and the cluster that uses it do not need to know each other. The operator provisions nothing from it. It checks the references, reads the version of the server, and reports the result on <code>Ready</code>.</p>
 <p>The contract lives in the namespace of the consuming cluster. A <code>CamundaCluster</code> finds it by name in its own namespace.</p>
 <table>
@@ -3174,7 +3204,7 @@
 <tbody>
 <tr>
 <td>Producers</td>
-<td><a href="../elasticsearchcluster/">ElasticsearchCluster</a> (named by its <code>searchConfig</code> field), or you, by hand</td>
+<td><a href="../searchserver/">SearchServer</a> (named by its <code>searchConfig</code> field), or you, by hand</td>
 </tr>
 <tr>
 <td>Consumers</td>
@@ -3183,10 +3213,6 @@
 </tbody>
 </table>
 <p>A cluster on a relational database names a <a href="../databaseconfig/">DatabaseConfig</a> in <code>spec.storage.database</code> instead. <a href="../../guides/secondary-storage/">Secondary storage</a> shows both forms.</p>
-<div class="admonition note">
-<p class="admonition-title">SecondaryStorageConfig is removed</p>
-<p>Earlier releases had a <code>SecondaryStorageConfig</code> kind. It is gone, with no migration. For Elasticsearch, copy the fields of its <code>spec.elasticsearch</code> block into a <code>SearchConfig</code> with <code>engine: elasticsearch</code>. For a relational database, name its <code>DatabaseConfig</code> directly. Then set <code>spec.storage</code> on the cluster.</p>
-</div>
 <p>The smallest contract names the endpoint and the credentials:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchConfig</span>
@@ -3231,7 +3257,7 @@
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    ESC[ElasticsearchCluster] --&gt;|searchConfig| SC[SearchConfig]
+    SS[SearchServer] --&gt;|searchConfig| SC[SearchConfig]
     SC -.-&gt;|credentialsSecretRef, caSecretRef| SEC[Secret]
     SC -.-&gt;|reads the version| ES["Elasticsearch server"]
     CC[CamundaCluster] -.-&gt;|storage.search| SC
@@ -3244,7 +3270,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>One <code>CamundaCluster</code> writes one search engine. The operator claims the address of the endpoint, not the contract. Two contracts that name one address are one backend, in any namespace. A deleted contract does not free the backend for another cluster. <a href="../camundacluster/#secondary-storage">Secondary storage</a> of the cluster reference has the rule in full, and the reasons a cluster reports on <code>Ready</code> for its backend.</p>
 <h2 id="node-count">Node count<a class="headerlink" href="#node-count" title="Permanent link">&para;</a></h2>
 <p><code>nodeCount</code> is the number of data nodes of the Elasticsearch cluster. A consumer that sets no index replica count of its own takes its count from it. One node gives 0 replicas. Two or more nodes give 1 replica. A one-node Elasticsearch then keeps green health while Camunda writes to it.</p>
-<p>An <a href="../elasticsearchcluster/">ElasticsearchCluster</a> fills <code>nodeCount</code> from its <code>replicas</code>. For an Elasticsearch that you run yourself, set it by hand:</p>
+<p>A <a href="../searchserver/">SearchServer</a> fills <code>nodeCount</code> from its <code>instances</code>. For an Elasticsearch that you run yourself, set it by hand:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchConfig</span>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -3273,7 +3299,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Healthy</span>
 </span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">      </span><span class="nt">message</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Reached the server. It runs Elasticsearch 9.4.10</span>
 </span></code></pre></div>
-<p>The user needs the <code>monitor</code> cluster privilege to read the version. Without it, the contract reports <code>ConnectionFailed</code>. The user that an <code>ElasticsearchCluster</code> creates has it. Camunda documents a setup <a href="https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/">without cluster privileges</a>. The user of the contract still needs <code>monitor</code> there.</p>
+<p>The user needs the <code>monitor</code> cluster privilege to read the version. Without it, the contract reports <code>ConnectionFailed</code>. The user that a <code>SearchServer</code> creates has it. Camunda documents a setup <a href="https://docs.camunda.io/docs/self-managed/concepts/databases/elasticsearch/elasticsearch-without-cluster-privileges/">without cluster privileges</a>. The user of the contract still needs <code>monitor</code> there.</p>
 <p><code>Ready</code> is <code>True</code> only when the server answered. If the server does not answer, <code>Ready</code> is <code>False</code> with reason <code>ConnectionFailed</code>, and the message names the endpoint and the error.</p>
 <p>The operator reads the version again every 10 minutes, so an upgrade behind the same endpoint shows in <code>status</code> without a spec change. It tries an unreachable server again every 30 seconds. A new probe also starts at once when you edit the contract or a referenced Secret.</p>
 <p>A change to <code>spec.endpoint</code> names another server. It therefore clears <code>status.serverVersion</code>, <code>status.probedAt</code>, and <code>status.probedEndpoint</code>, until the server at the new endpoint answers. Other spec changes keep them. While the server is unreachable, <code>status.serverVersion</code> keeps its last value, so a cluster on the contract keeps running.</p>
@@ -3361,8 +3387,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><code>spec.snapshotRepository</code> must match <code>^[a-zA-Z0-9][a-zA-Z0-9._-]*$</code> and must be at most 253 characters.</li>
 <li>The other fields can change.</li>
 </ul>
-<h2 id="an-eck-cluster-with-a-self-signed-certificate">An ECK cluster with a self-signed certificate<a class="headerlink" href="#an-eck-cluster-with-a-self-signed-certificate" title="Permanent link">&para;</a></h2>
-<p>A manifest for an ECK cluster with a self-signed certificate and a registered snapshot repository. The names are the ones that an <code>ElasticsearchCluster</code> named <code>my-cluster-es</code> publishes:</p>
+<h2 id="a-search-server-on-eck-with-a-self-signed-certificate">A search server on ECK with a self-signed certificate<a class="headerlink" href="#a-search-server-on-eck-with-a-self-signed-certificate" title="Permanent link">&para;</a></h2>
+<p>A manifest for a search server on ECK with a self-signed certificate and a registered snapshot repository. The names are the ones that a <code>SearchServer</code> named <code>my-cluster-es</code> publishes:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">SearchConfig</span>
 </span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -3382,7 +3408,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: creates and refreshes this contract, named by its <code>searchConfig</code> field.</li>
+<li><a href="../searchserver/">SearchServer</a>: creates and refreshes this contract, named by its <code>searchConfig</code> field.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: uses this contract through <code>spec.storage.search</code>, and reads <code>status.serverVersion</code> to check the Elasticsearch version of its minor.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: the contract that a cluster on a relational database names in <code>spec.storage.database</code>.</li>
 <li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: finds this contract through the storage of the cluster that it backs up.</li>

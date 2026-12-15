@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3311,7 +3341,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>                                  P7D of the cluster; dumps older than the window can no longer be restored
 </span></code></pre></div>
 <p>To clear the warning, lower <code>retained.completed</code>, take the backups less often, or raise the retention window of the cluster.</p>
-<p>The operator records no such warning when <code>spec.backup.primaryStorage.retention.cleanupSchedule</code> of the cluster is <code>none</code>, because Zeebe then deletes no primary-storage backup. The check does not run for an Elasticsearch cluster.</p>
+<p>The operator records no such warning when <code>spec.backup.primaryStorage.retention.cleanupSchedule</code> of the cluster is <code>none</code>, because Zeebe then deletes no primary-storage backup. The check does not run for a cluster on Elasticsearch.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
 <p>When you delete a <code>BackupSchedule</code>, its backups and their artifacts stay. No trigger fires again, and no retention applies to those backups. Delete the backups you no longer want. Or create a schedule of the same name again, and its retention applies to them again.</p>
 <p>A schedule has no suspend field. To stop the backups for a time, delete the schedule.</p>
@@ -3402,7 +3432,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <ul>
 <li><a href="../camundacluster/">CamundaCluster</a>: the cluster that the schedule backs up. Its suspension gates the triggers, and its <code>spec.backup.primaryStorage.retention.window</code> bounds how long a dump stays restorable.</li>
 <li><a href="../searchconfig/">SearchConfig</a> and <a href="../databaseconfig/">DatabaseConfig</a>: the kind that <code>spec.storage</code> of the cluster names selects the backup kind that each trigger creates.</li>
-<li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup kind for an Elasticsearch cluster.</li>
+<li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup kind for a cluster on Elasticsearch.</li>
 <li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind for a relational cluster.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how to set up backup storage and take a backup.</li>
 </ul>

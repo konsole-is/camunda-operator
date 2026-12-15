@@ -1535,6 +1535,8 @@
       
         
       
+        
+      
     
     
     
@@ -1582,14 +1584,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchcluster/" class="md-nav__link">
+      <a href="../searchserver/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchCluster
+    SearchServer
   
 
     
@@ -1610,14 +1612,42 @@
   
   
     <li class="md-nav__item">
-      <a href="../elasticsearchclusterpreset/" class="md-nav__link">
+      <a href="../searchserverclass/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    ElasticsearchClusterPreset
+    SearchServerClass
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecksettings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECKSettings
   
 
     
@@ -3167,7 +3197,7 @@
 <p>Before you create a backup, make sure that:</p>
 <ul>
 <li>The <code>CamundaCluster</code> has <code>spec.backupStorageRef</code>, is not suspended, and publishes <code>status.management</code>.</li>
-<li>The <code>SearchConfig</code> that <code>spec.storage.search</code> of the cluster names carries <code>snapshotRepository</code>. An <code>ElasticsearchCluster</code> with <code>spec.snapshotStorageRef</code> publishes it. The cluster then shows the name in <code>status.management.backupRepository</code>.</li>
+<li>The <code>SearchConfig</code> that <code>spec.storage.search</code> of the cluster names carries <code>snapshotRepository</code>. A <a href="../searchserver/#snapshot-repository">SearchServer</a> with <code>spec.backupStorage.objectStorageRef</code> publishes it. The cluster then shows the name in <code>status.management.backupRepository</code>.</li>
 <li>The backup lives in the namespace of the cluster.</li>
 </ul>
 <p>The backup writes the snapshots of the web-application indices and of the exported Zeebe record indices to the snapshot repository. It writes the Zeebe partition backup to the bucket of <code>spec.backupStorageRef</code> of the cluster. The operator creates no Kubernetes resources from this kind.</p>
@@ -3281,7 +3311,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>Ready</code></td>
 <td><code>InvalidReference</code></td>
 <td>The cluster, its <code>SearchConfig</code>, or its <code>ObjectStorageConfig</code> does not exist, or the cluster publishes no snapshot repository.</td>
-<td>Read the message. Create the resource, or set <code>snapshotStorageRef</code> on the <code>ElasticsearchCluster</code>.</td>
+<td>Read the message. Create the resource, or set <code>backupStorage.objectStorageRef</code> on the <code>SearchServer</code>.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -3332,7 +3362,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../camundacluster/">CamundaCluster</a>: the cluster that the backup references. Its <code>backupStorageRef</code> names the bucket.</li>
-<li><a href="../elasticsearchcluster/">ElasticsearchCluster</a>: registers the snapshot repository when <code>spec.snapshotStorageRef</code> is set.</li>
+<li><a href="../searchserver/">SearchServer</a>: registers the snapshot repository when <code>spec.backupStorage.objectStorageRef</code> is set.</li>
 <li><a href="../searchconfig/">SearchConfig</a>: carries the Elasticsearch endpoint and <code>snapshotRepository</code>.</li>
 <li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: the bucket that holds the snapshots and the partition backup.</li>
 <li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind for a relational cluster.</li>
