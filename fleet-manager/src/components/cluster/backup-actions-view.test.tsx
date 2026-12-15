@@ -53,7 +53,7 @@ const context = (over: Partial<BackupContext> = {}): BackupContext => ({
 });
 
 const row = (over: Partial<BackupRow> = {}): BackupRow => ({
-  kind: "LogicalBackupElasticsearch",
+  kind: "LogicalBackupSearch",
   name: "nightly-1",
   origin: "Manual",
   started: "2026-11-10 02:00 UTC",
@@ -127,12 +127,12 @@ const esBackup = {
   apply: [
     {
       apiVersion: "core.camunda.io/v1",
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       metadata: { name: NAME, namespace: "team-a" },
       spec: { clusterRef: { name: "orders" } },
     },
   ],
-  create: [`LogicalBackupElasticsearch/team-a/${NAME}`],
+  create: [`LogicalBackupSearch/team-a/${NAME}`],
   directOnly: true,
 };
 
@@ -399,7 +399,7 @@ describe("BackupRowActions", () => {
         readingRestores: [
           {
             name: "r1",
-            kind: "LogicalBackupElasticsearch",
+            kind: "LogicalBackupSearch",
             backup: "nightly-1",
           },
         ],

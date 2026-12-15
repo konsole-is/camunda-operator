@@ -254,8 +254,8 @@ func TestUpdateRetryingKeepsAControllerWhoseLastReconcileFailed(t *testing.T) {
 	assert.Equal(t, map[string]bool{"database": true}, retrying, "a requeue without a delay leaves a retry queued")
 
 	mixed := map[string]bool{}
-	updateRetrying(mixed, []string{"logicalbackupelasticsearch error", "logicalbackupelasticsearch success"})
-	assert.Equal(t, map[string]bool{"logicalbackupelasticsearch": true}, mixed, "a first tick with both results")
+	updateRetrying(mixed, []string{"logicalbackupsearch error", "logicalbackupsearch success"})
+	assert.Equal(t, map[string]bool{"logicalbackupsearch": true}, mixed, "a first tick with both results")
 }
 
 func TestSettleTimeoutIsOneMinute(t *testing.T) {

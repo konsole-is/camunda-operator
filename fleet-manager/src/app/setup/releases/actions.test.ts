@@ -342,7 +342,7 @@ describe("applyReleaseMove", () => {
   it.each([
     ["LogicalBackupRDBMS", undefined, "pending"],
     ["LogicalBackupRDBMS", "Pending", "pending"],
-    ["LogicalBackupElasticsearch", "Running", "running"],
+    ["LogicalBackupSearch", "Running", "running"],
   ])(
     "refuses a cluster with a %s backup in phase %s and names it",
     async (kind, phase, state) => {

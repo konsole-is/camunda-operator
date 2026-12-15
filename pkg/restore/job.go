@@ -153,9 +153,9 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 // jobKindInfixes are the CRD short names. Two restores of different kinds and
 // the same name can live in one namespace, so the kind is part of a Job name.
 var jobKindInfixes = map[string]string{
-	labels.LogicalRestoreElasticsearchKey: "lres",
-	labels.LogicalRestoreRDBMSKey:         "lrrdbms",
-	labels.PointInTimeRestoreKey:          "pitr",
+	labels.LogicalRestoreSearchKey: "lrsearch",
+	labels.LogicalRestoreRDBMSKey:  "lrrdbms",
+	labels.PointInTimeRestoreKey:   "pitr",
 }
 
 // JobName returns the name of the restore Job of one broker:

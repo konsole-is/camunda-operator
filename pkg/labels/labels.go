@@ -83,14 +83,14 @@ const (
 	SearchServerKey = "camunda.io/search-server"
 	// DatabaseKey names the owning Database.
 	DatabaseKey = "camunda.io/database"
-	// LogicalBackupElasticsearchKey names the owning
-	// LogicalBackupElasticsearch.
-	LogicalBackupElasticsearchKey = "camunda.io/logical-backup-elasticsearch"
+	// LogicalBackupSearchKey names the owning
+	// LogicalBackupSearch.
+	LogicalBackupSearchKey = "camunda.io/logical-backup-search"
 	// LogicalBackupRDBMSKey names the owning LogicalBackupRDBMS.
 	LogicalBackupRDBMSKey = "camunda.io/logical-backup-rdbms"
-	// LogicalRestoreElasticsearchKey names the owning
-	// LogicalRestoreElasticsearch.
-	LogicalRestoreElasticsearchKey = "camunda.io/logical-restore-elasticsearch"
+	// LogicalRestoreSearchKey names the owning
+	// LogicalRestoreSearch.
+	LogicalRestoreSearchKey = "camunda.io/logical-restore-search"
 	// BackupScheduleKey names the owning BackupSchedule.
 	BackupScheduleKey = "camunda.io/backup-schedule"
 	// LogicalRestoreRDBMSKey names the owning LogicalRestoreRDBMS.
@@ -159,10 +159,10 @@ func SearchServer(name string) Owner {
 // renders.
 func Database(name string) Owner { return Owner{Key: DatabaseKey, Name: OwnerName(name)} }
 
-// LogicalBackupElasticsearch returns the Owner of resources that a
-// LogicalBackupElasticsearch with the given name renders.
-func LogicalBackupElasticsearch(name string) Owner {
-	return Owner{Key: LogicalBackupElasticsearchKey, Name: OwnerName(name)}
+// LogicalBackupSearch returns the Owner of resources that a
+// LogicalBackupSearch with the given name renders.
+func LogicalBackupSearch(name string) Owner {
+	return Owner{Key: LogicalBackupSearchKey, Name: OwnerName(name)}
 }
 
 // LogicalBackupRDBMS returns the Owner of resources that a LogicalBackupRDBMS
@@ -171,10 +171,10 @@ func LogicalBackupRDBMS(name string) Owner {
 	return Owner{Key: LogicalBackupRDBMSKey, Name: OwnerName(name)}
 }
 
-// LogicalRestoreElasticsearch returns the Owner of resources that a
-// LogicalRestoreElasticsearch with the given name renders.
-func LogicalRestoreElasticsearch(name string) Owner {
-	return Owner{Key: LogicalRestoreElasticsearchKey, Name: OwnerName(name)}
+// LogicalRestoreSearch returns the Owner of resources that a
+// LogicalRestoreSearch with the given name renders.
+func LogicalRestoreSearch(name string) Owner {
+	return Owner{Key: LogicalRestoreSearchKey, Name: OwnerName(name)}
 }
 
 // BackupSchedule returns the Owner of resources that a BackupSchedule with

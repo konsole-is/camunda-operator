@@ -20,9 +20,9 @@ rules:
       - databaseserverconfigs
       - databaseconfigs
       - managementauthconfigs
-      - logicalbackupelasticsearches
+      - logicalbackupsearches
       - logicalbackuprdbmses
-      - logicalrestoreelasticsearches
+      - logicalrestoresearches
       - logicalrestorerdbmses
       - pointintimerestores
       - backupschedules

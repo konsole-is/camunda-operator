@@ -450,7 +450,7 @@ func TestBuildJobRejectsAnOwnerThatDisagreesWithItsLabel(t *testing.T) {
 // a Job name can reach the restore with its kubectl alias. The shortName
 // markers in api/v1 are the source of the infixes:
 //
-//	api/v1/logicalrestoreelasticsearch_types.go: +kubebuilder:resource:path=logicalrestoreelasticsearches,shortName=lres
+//	api/v1/logicalrestoresearch_types.go: +kubebuilder:resource:path=logicalrestoresearches,shortName=lrsearch
 //	api/v1/logicalrestorerdbms_types.go: +kubebuilder:resource:path=logicalrestorerdbmses,shortName=lrrdbms
 //	api/v1/pointintimerestore_types.go: +kubebuilder:resource:path=pointintimerestores,shortName=pitr
 //
@@ -460,9 +460,9 @@ func TestJobNameInfixesMatchTheCRDShortNames(t *testing.T) {
 
 	assert.Equal(
 		t, map[string]string{
-			labels.LogicalRestoreElasticsearchKey: "lres",
-			labels.LogicalRestoreRDBMSKey:         "lrrdbms",
-			labels.PointInTimeRestoreKey:          "pitr",
+			labels.LogicalRestoreSearchKey: "lrsearch",
+			labels.LogicalRestoreRDBMSKey:  "lrrdbms",
+			labels.PointInTimeRestoreKey:   "pitr",
 		}, jobKindInfixes,
 	)
 }
@@ -642,26 +642,26 @@ func TestJobGoldenBroker2(t *testing.T) {
 // A restore of another kind carries its own owner label, its own Job name,
 // and its own argument. Everything the Job copies off the broker stays the
 // same.
-func TestJobGoldenLogicalRestoreElasticsearch(t *testing.T) {
+func TestJobGoldenLogicalRestoreSearch(t *testing.T) {
 	t.Parallel()
 
 	in := restoreInput()
-	in.Owner = &v1.LogicalRestoreElasticsearch{
+	in.Owner = &v1.LogicalRestoreSearch{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "my-cluster-lres",
+			Name:      "my-cluster-lrsearch",
 			Namespace: "ns",
 			UID:       "2d8e5f70-3b4c-5d6e-9f0a-1b2c3d4e5f60",
 		},
-		Spec: v1.LogicalRestoreElasticsearchSpec{
+		Spec: v1.LogicalRestoreSearchSpec{
 			BackupRef:        v1.LogicalBackupRef{Name: "my-cluster-backup"},
 			TargetClusterRef: v1.ClusterRef{Name: "my-cluster"},
 		},
 	}
-	in.OwnerLabel = labels.LogicalRestoreElasticsearch("my-cluster-lres")
+	in.OwnerLabel = labels.LogicalRestoreSearch("my-cluster-lrsearch")
 	in.Args = []string{"--backupId=1772001869309"}
 
 	golden.AssertYAML(
-		t, "testdata/golden/lres-broker-0.yaml", jobPreview{in},
+		t, "testdata/golden/lrsearch-broker-0.yaml", jobPreview{in},
 		golden.WithScheme(testScheme(t)), golden.Update(*updateGolden),
 	)
 }

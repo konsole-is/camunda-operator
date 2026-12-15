@@ -67,9 +67,9 @@ const (
 	// back, which is the whole flow a user gets from a DatabaseServer.
 	pitrDatabaseServer = "camunda-pitr-databaseserver"
 
-	lresResource    = "logicalrestoreelasticsearches.core.camunda.io"
-	lrrdbmsResource = "logicalrestorerdbmses.core.camunda.io"
-	pitrResource    = "pointintimerestores.core.camunda.io"
+	lrsearchResource = "logicalrestoresearches.core.camunda.io"
+	lrrdbmsResource  = "logicalrestorerdbmses.core.camunda.io"
+	pitrResource     = "pointintimerestores.core.camunda.io"
 
 	// restoreTimeout bounds one restore: the snapshot recovery or the
 	// pg_restore Job, the recreated broker volumes, and the restore
@@ -169,7 +169,7 @@ END $rollback$`
 func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
 	var (
 		// backup is the completed backup that the restore reads.
-		backup v1.LogicalBackupElasticsearch
+		backup v1.LogicalBackupSearch
 		// contract is the storage contract of the target, the way this suite
 		// reaches its Elasticsearch.
 		contract v1.SearchConfig
@@ -179,26 +179,26 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 		claims map[string]corev1.PersistentVolumeClaim
 	)
 
-	It("completes the LogicalBackupElasticsearch that the restore reads", func() {
-		By("creating the LogicalBackupElasticsearch")
-		Expect(apply(&v1.LogicalBackupElasticsearch{
+	It("completes the LogicalBackupSearch that the restore reads", func() {
+		By("creating the LogicalBackupSearch")
+		Expect(apply(&v1.LogicalBackupSearch{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: v1.GroupVersion.String(),
-				Kind:       "LogicalBackupElasticsearch",
+				Kind:       "LogicalBackupSearch",
 			},
 			ObjectMeta: metav1.ObjectMeta{Name: esRestoreBackup, Namespace: cluster.Namespace},
-			Spec: v1.LogicalBackupElasticsearchSpec{
+			Spec: v1.LogicalBackupSearchSpec{
 				ClusterRef: v1.ClusterRef{Name: cluster.Name},
 			},
 		})).To(Succeed())
 
 		By("waiting for Ready Completed")
 		Eventually(func(g Gomega) {
-			expectReady(g, lbesResource, esRestoreBackup, cluster.Namespace, v1.ReasonCompleted)
+			expectReady(g, lbsearchResource, esRestoreBackup, cluster.Namespace, v1.ReasonCompleted)
 		}, backupTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading the identity of the backup set")
-		Expect(utils.Get(lbesResource, esRestoreBackup, cluster.Namespace, &backup)).To(Succeed())
+		Expect(utils.Get(lbsearchResource, esRestoreBackup, cluster.Namespace, &backup)).To(Succeed())
 		Expect(backup.Status.BackupID).NotTo(BeZero())
 		Expect(backup.Status.Repository).To(Equal(esRepository(cluster, elasticsearch)))
 		Expect(backup.Status.HistorySnapshots).NotTo(BeEmpty())
@@ -252,14 +252,14 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 	It("brings the cluster back from the backup alone", func() {
 		letTheRestoreTakeOver(cluster)
 
-		By("creating the LogicalRestoreElasticsearch")
-		Expect(apply(&v1.LogicalRestoreElasticsearch{
+		By("creating the LogicalRestoreSearch")
+		Expect(apply(&v1.LogicalRestoreSearch{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: v1.GroupVersion.String(),
-				Kind:       "LogicalRestoreElasticsearch",
+				Kind:       "LogicalRestoreSearch",
 			},
 			ObjectMeta: metav1.ObjectMeta{Name: esRestore, Namespace: cluster.Namespace},
-			Spec: v1.LogicalRestoreElasticsearchSpec{
+			Spec: v1.LogicalRestoreSearchSpec{
 				BackupRef:        v1.LogicalBackupRef{Name: esRestoreBackup},
 				TargetClusterRef: v1.ClusterRef{Name: cluster.Name},
 			},
@@ -269,16 +269,16 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 		// returns, and they carry the backup id. The watch starts here, before
 		// anything waits, so it sees them while they run.
 		jobs := watchRestoreJobs(
-			lresResource, esRestore, cluster.Namespace, labels.LogicalRestoreElasticsearch(esRestore),
+			lrsearchResource, esRestore, cluster.Namespace, labels.LogicalRestoreSearch(esRestore),
 		)
 
 		expectRestoreCompleted(
-			lresResource, esRestore, cluster.Namespace, string(v1.LogicalRestoreFailed),
+			lrsearchResource, esRestore, cluster.Namespace, string(v1.LogicalRestoreFailed),
 		)
 
 		By("reading what the restore recorded")
-		var restored v1.LogicalRestoreElasticsearch
-		Expect(utils.Get(lresResource, esRestore, cluster.Namespace, &restored)).To(Succeed())
+		var restored v1.LogicalRestoreSearch
+		Expect(utils.Get(lrsearchResource, esRestore, cluster.Namespace, &restored)).To(Succeed())
 		Expect(restored.Status.Phase).To(Equal(v1.LogicalRestoreCompleted))
 		Expect(restored.Status.BackupID).To(Equal(backup.Status.BackupID))
 		Expect(restored.Status.Repository).To(Equal(backup.Status.Repository))
@@ -310,7 +310,7 @@ func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch
 
 	It("collects its restore Jobs when it completes", func() {
 		expectRestoreCollectedItsJobs(
-			cluster.Namespace, lresResource, esRestore, labels.LogicalRestoreElasticsearch(esRestore),
+			cluster.Namespace, lrsearchResource, esRestore, labels.LogicalRestoreSearch(esRestore),
 		)
 	})
 }

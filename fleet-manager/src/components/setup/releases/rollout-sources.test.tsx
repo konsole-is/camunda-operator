@@ -105,9 +105,9 @@ describe("useRolloutSources", () => {
       useRolloutSources(rolloutListsFixture()),
     );
     expect(result.current.stale).toEqual([]);
-    watch.fresh = KINDS.filter((k) => k !== "LogicalBackupElasticsearch");
+    watch.fresh = KINDS.filter((k) => k !== "LogicalBackupSearch");
     rerender();
-    expect(result.current.stale).toEqual(["LogicalBackupElasticsearch"]);
+    expect(result.current.stale).toEqual(["LogicalBackupSearch"]);
     expect(result.current.errors).toEqual([]);
   });
 });

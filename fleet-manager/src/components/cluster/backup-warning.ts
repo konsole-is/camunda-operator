@@ -68,7 +68,7 @@ export function backupWarning(
       "The backup waits 10 minutes for the cluster to resume, then fails.",
       "A backup that starts after the change waits until the cluster resumes.",
     ]);
-  if (backup.kind === "LogicalBackupElasticsearch") {
+  if (backup.kind === "LogicalBackupSearch") {
     if (!rolls)
       return {
         kind: "note",

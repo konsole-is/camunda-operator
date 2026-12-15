@@ -222,7 +222,7 @@ func New(
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 // The cluster claim reads the resource of whichever kind holds the Lease,
 // to decide whether that holder still needs the cluster.
-// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches;logicalbackuprdbmses;logicalrestoreelasticsearches;logicalrestorerdbmses,verbs=get
+// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupsearches;logicalbackuprdbmses;logicalrestoresearches;logicalrestorerdbmses,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile advances the restore by at most one phase. The phase is the resume

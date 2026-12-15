@@ -58,9 +58,9 @@ const (
 	esBackupName    = "camunda-es-backup"
 	rdbmsBackupName = "camunda-rdbms-backup"
 
-	oscResource     = "objectstorageconfigs.core.camunda.io"
-	lbesResource    = "logicalbackupelasticsearches.core.camunda.io"
-	lbrdbmsResource = "logicalbackuprdbmses.core.camunda.io"
+	oscResource      = "objectstorageconfigs.core.camunda.io"
+	lbsearchResource = "logicalbackupsearches.core.camunda.io"
+	lbrdbmsResource  = "logicalbackuprdbmses.core.camunda.io"
 
 	// backupTimeout bounds one backup procedure: the management calls, the
 	// Elasticsearch snapshots, and on the relational path the pull of the
@@ -141,7 +141,7 @@ func backupObjectStorage(namespace string) *v1.ObjectStorageConfig {
 // can run, and the deletion spec removes what the backup spec created.
 func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
 	// backup is the completed backup, as the deletion spec observed it.
-	var backup v1.LogicalBackupElasticsearch
+	var backup v1.LogicalBackupSearch
 
 	It("registers the snapshot repository and publishes it to the cluster", func() {
 		By("waiting for SnapshotRepositoryReady on the SearchServer")
@@ -166,26 +166,26 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 		}, ccAPITimeout, 5*time.Second).Should(Succeed())
 	})
 
-	It("completes a LogicalBackupElasticsearch with its snapshots and its runtime objects", func() {
-		By("creating the LogicalBackupElasticsearch")
-		Expect(apply(&v1.LogicalBackupElasticsearch{
+	It("completes a LogicalBackupSearch with its snapshots and its runtime objects", func() {
+		By("creating the LogicalBackupSearch")
+		Expect(apply(&v1.LogicalBackupSearch{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: v1.GroupVersion.String(),
-				Kind:       "LogicalBackupElasticsearch",
+				Kind:       "LogicalBackupSearch",
 			},
 			ObjectMeta: metav1.ObjectMeta{Name: esBackupName, Namespace: cluster.Namespace},
-			Spec: v1.LogicalBackupElasticsearchSpec{
+			Spec: v1.LogicalBackupSearchSpec{
 				ClusterRef: v1.ClusterRef{Name: cluster.Name},
 			},
 		})).To(Succeed())
 
 		By("waiting for Ready Completed")
 		Eventually(func(g Gomega) {
-			expectReady(g, lbesResource, esBackupName, cluster.Namespace, v1.ReasonCompleted)
+			expectReady(g, lbsearchResource, esBackupName, cluster.Namespace, v1.ReasonCompleted)
 		}, backupTimeout, 5*time.Second).Should(Succeed())
 
 		By("reading the identity of the backup set")
-		Expect(utils.Get(lbesResource, esBackupName, cluster.Namespace, &backup)).To(Succeed())
+		Expect(utils.Get(lbsearchResource, esBackupName, cluster.Namespace, &backup)).To(Succeed())
 		Expect(backup.Status.Phase).To(Equal(v1.LogicalBackupCompleted))
 		Expect(backup.Status.BackupID).NotTo(BeZero())
 		Expect(backup.Status.Repository).To(Equal(esRepository(cluster, elasticsearch)))
@@ -218,15 +218,15 @@ func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch,
 	})
 
 	It("removes its snapshots and its runtime objects when the backup is deleted", func() {
-		By("deleting the LogicalBackupElasticsearch")
+		By("deleting the LogicalBackupSearch")
 		_, err := utils.Kubectl(
-			"delete", lbesResource, esBackupName, "-n", cluster.Namespace, "--wait=false",
+			"delete", lbsearchResource, esBackupName, "-n", cluster.Namespace, "--wait=false",
 		)
 		Expect(err).NotTo(HaveOccurred())
 
 		By("waiting for the finalizer to release the resource")
 		Eventually(func(g Gomega) {
-			expectGone(g, lbesResource, esBackupName, cluster.Namespace)
+			expectGone(g, lbsearchResource, esBackupName, cluster.Namespace)
 		}, 5*time.Minute, 5*time.Second).Should(Succeed())
 
 		By("checking that the snapshots are gone from Elasticsearch")

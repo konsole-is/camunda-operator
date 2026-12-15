@@ -10,7 +10,7 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { Environment } from "@/generated/crds/environment";
-import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
+import type { LogicalBackupSearch } from "@/generated/crds/logicalbackupsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
@@ -199,7 +199,7 @@ export type ContractUserSources = {
   objectStorageConfigs: readonly ObjectStorageConfig[];
   optimizes: readonly CamundaOptimize[];
   planes: readonly CamundaManagementCluster[];
-  elasticsearchBackups: readonly LogicalBackupElasticsearch[];
+  elasticsearchBackups: readonly LogicalBackupSearch[];
   rdbmsBackups: readonly LogicalBackupRDBMS[];
   databaseBackups: readonly DatabaseBackup[];
   databaseRestores: readonly DatabaseRestore[];
@@ -386,7 +386,7 @@ export function contractUsage(
     ]);
   }
   for (const backup of sources.elasticsearchBackups) {
-    add("LogicalBackupElasticsearch", backup, [
+    add("LogicalBackupSearch", backup, [
       {
         kind: "ObjectStorageConfig",
         name: backup.status?.storage?.bucketRef,
@@ -785,7 +785,7 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
     "DatabaseBackup",
     "DatabaseRestore",
     "DatabaseServer",
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     "LogicalBackupRDBMS",
     "SearchServer",
     ...SELECTION_KINDS,
@@ -793,7 +793,7 @@ const USER_KINDS: Record<ContractKind, readonly string[]> = {
   SearchConfig: [
     "CamundaCluster",
     "CamundaClusterClaim",
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     ...SELECTION_KINDS,
   ],
   DatabaseServerConfig: [

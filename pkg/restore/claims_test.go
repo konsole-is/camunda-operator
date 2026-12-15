@@ -393,26 +393,26 @@ func TestRecreateClaimsNamesTheRestoreThatHoldsATerminatingClaim(t *testing.T) {
 
 	job := &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "camunda-es-restore-lres-1",
+			Name:      "camunda-es-restore-lrsearch-1",
 			Namespace: "ns",
 			UID:       restoreJobUID,
 			OwnerReferences: []metav1.OwnerReference{*controllerRef(
-				v1.GroupVersion.String(), "LogicalRestoreElasticsearch", "camunda-es-restore",
+				v1.GroupVersion.String(), "LogicalRestoreSearch", "camunda-es-restore",
 				strangerUID,
 			)},
 		},
 	}
 	pod := holdingPod(
-		"camunda-es-restore-lres-1-x8k2p",
+		"camunda-es-restore-lrsearch-1-x8k2p",
 		controllerRef("batch/v1", "Job", job.Name, restoreJobUID),
 	)
 
 	message := terminatingHold(t, job, pod)
 
 	assert.Contains(t, message, "data-my-cluster-zeebe-1 is still terminating")
-	assert.Contains(t, message, "camunda-es-restore-lres-1-x8k2p")
-	assert.Contains(t, message, "LogicalRestoreElasticsearch camunda-es-restore")
-	assert.Contains(t, message, "Delete that LogicalRestoreElasticsearch")
+	assert.Contains(t, message, "camunda-es-restore-lrsearch-1-x8k2p")
+	assert.Contains(t, message, "LogicalRestoreSearch camunda-es-restore")
+	assert.Contains(t, message, "Delete that LogicalRestoreSearch")
 }
 
 // The other holder of a broker volume is a cluster that nobody suspended. Its
@@ -577,22 +577,22 @@ func TestRecreateClaimsRefusesAJobThatOnlySharesTheNameOfTheHolder(t *testing.T)
 
 	successor := &batchv1.Job{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "camunda-es-restore-lres-1",
+			Name:      "camunda-es-restore-lrsearch-1",
 			Namespace: "ns",
 			UID:       strangerUID,
 			OwnerReferences: []metav1.OwnerReference{*controllerRef(
-				v1.GroupVersion.String(), "LogicalRestoreElasticsearch", "another-restore", strangerUID,
+				v1.GroupVersion.String(), "LogicalRestoreSearch", "another-restore", strangerUID,
 			)},
 		},
 	}
 	pod := holdingPod(
-		"camunda-es-restore-lres-1-x8k2p",
+		"camunda-es-restore-lrsearch-1-x8k2p",
 		controllerRef("batch/v1", "Job", successor.Name, restoreJobUID),
 	)
 
 	message := terminatingHold(t, successor, pod)
 
-	assert.Contains(t, message, "camunda-es-restore-lres-1-x8k2p")
+	assert.Contains(t, message, "camunda-es-restore-lrsearch-1-x8k2p")
 	assert.Contains(t, message, "Remove that pod to free the volume")
 	assert.NotContains(t, message, "another-restore")
 }
@@ -603,12 +603,12 @@ func TestRecreateClaimsNamesThePodWhenItsJobIsGone(t *testing.T) {
 	t.Parallel()
 
 	pod := holdingPod(
-		"camunda-es-restore-lres-1-x8k2p",
-		controllerRef("batch/v1", "Job", "camunda-es-restore-lres-1", restoreJobUID),
+		"camunda-es-restore-lrsearch-1-x8k2p",
+		controllerRef("batch/v1", "Job", "camunda-es-restore-lrsearch-1", restoreJobUID),
 	)
 
 	message := terminatingHold(t, pod)
 
-	assert.Contains(t, message, "The Job camunda-es-restore-lres-1 that ran it is gone")
+	assert.Contains(t, message, "The Job camunda-es-restore-lrsearch-1 that ran it is gone")
 	assert.Contains(t, message, "Remove that pod to free the volume")
 }

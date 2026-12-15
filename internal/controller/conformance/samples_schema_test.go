@@ -49,7 +49,7 @@ var implementedKindSamples = []string{
 	"core_v1_camundaoptimize.yaml",
 	"core_v1_camundamanagementcluster.yaml",
 	"core_v1_pointintimerestore.yaml",
-	"core_v1_logicalrestoreelasticsearch.yaml",
+	"core_v1_logicalrestoresearch.yaml",
 	"core_v1_logicalrestorerdbms.yaml",
 	"core_v1_databasebackup.yaml",
 	"core_v1_databaserestore.yaml",

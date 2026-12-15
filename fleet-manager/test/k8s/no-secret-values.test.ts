@@ -423,7 +423,7 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
           delete: [
             {
               apiVersion: "core.camunda.io/v1",
-              kind: "LogicalBackupElasticsearch",
+              kind: "LogicalBackupSearch",
               namespace,
               name: "leak",
             },

@@ -644,7 +644,7 @@ function esBackup(
   labels?: Record<string, string>,
 ) {
   return nsObject(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     name,
     { clusterRef: { name: "orders" } },
     { phase },
@@ -798,7 +798,7 @@ describe("Backups tab", () => {
           restores: {
             elasticsearch: [
               nsObject(
-                "LogicalRestoreElasticsearch",
+                "LogicalRestoreSearch",
                 "restore-1",
                 {
                   targetClusterRef: { name: "orders" },

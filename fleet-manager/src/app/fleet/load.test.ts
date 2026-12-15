@@ -23,7 +23,7 @@ const KINDS = [
   "CamundaClusterClaim",
   "CamundaManagementCluster",
   "CamundaManagementClusterClaim",
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
   "PluginRequest",
   "PluginRegistration",
@@ -77,8 +77,8 @@ describe("loadFleetPage", () => {
   it("joins both backup kinds", async () => {
     const data = await loadFleetPage();
     expect(data.backups.map((b) => b.kind).sort()).toEqual([
-      "LogicalBackupElasticsearch",
       "LogicalBackupRDBMS",
+      "LogicalBackupSearch",
     ]);
   });
 

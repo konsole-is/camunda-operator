@@ -52,13 +52,13 @@ func ZeebeSize(volumes []v1.VolumeStatus) *resource.Quantity {
 	return quantityOf(roundUpToStep(largest))
 }
 
-// ElasticsearchSize returns the effective restore size of one Elasticsearch
-// data volume: the largest node disk, capped by the largest node usage plus
+// SearchSize returns the effective restore size of one data volume of the
+// search engine: the largest node disk, capped by the largest node usage plus
 // headroom when that is smaller, rounded up to the next 10Gi. The cap can
 // only shrink the size, never grow it, so a mostly empty disk restores into a
 // volume that fits its data instead of its former size. Unknown usage records
 // the disk size alone; an unknown disk size returns nil.
-func ElasticsearchSize(totalBytes, usedBytes int64) *resource.Quantity {
+func SearchSize(totalBytes, usedBytes int64) *resource.Quantity {
 	effective := totalBytes
 	if usedBytes > 0 {
 		if capped := usedBytes * usageHeadroomNumerator / usageHeadroomDenominator; capped < effective {
@@ -73,8 +73,8 @@ func ElasticsearchSize(totalBytes, usedBytes int64) *resource.Quantity {
 // that already holds a value is kept, so the sizes captured when the backup
 // started never move, and a field that computed leaves nil stays unset.
 func RecordStorageSizes(sizes *v1.LogicalBackupStorageSizes, computed v1.LogicalBackupStorageSizes) {
-	if sizes.Elasticsearch == nil {
-		sizes.Elasticsearch = copyQuantity(computed.Elasticsearch)
+	if sizes.Search == nil {
+		sizes.Search = copyQuantity(computed.Search)
 	}
 	if sizes.Zeebe == nil {
 		sizes.Zeebe = copyQuantity(computed.Zeebe)

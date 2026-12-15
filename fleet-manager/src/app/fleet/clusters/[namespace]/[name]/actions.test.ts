@@ -158,12 +158,12 @@ describe("applyBackupChange", () => {
     apply: [
       {
         apiVersion: "core.camunda.io/v1",
-        kind: "LogicalBackupElasticsearch",
+        kind: "LogicalBackupSearch",
         metadata: { name: "orders-manual-1", namespace: "team-a" },
         spec: { clusterRef: { name: cluster } },
       },
     ],
-    create: ["LogicalBackupElasticsearch/team-a/orders-manual-1" as const],
+    create: ["LogicalBackupSearch/team-a/orders-manual-1" as const],
     directOnly: true,
   });
 
@@ -176,7 +176,7 @@ describe("applyBackupChange", () => {
     expect(fakeWriter.applied).toEqual([backup()]);
   });
 
-  it.each(["LogicalBackupElasticsearch", "LogicalBackupRDBMS"])(
+  it.each(["LogicalBackupSearch", "LogicalBackupRDBMS"])(
     "applyBackupChange refuses a name that a %s of the namespace has, and writes nothing",
     async (kind) => {
       fakeWriter.objects = [object(kind, "orders-manual-1")];
@@ -230,7 +230,7 @@ describe("applyBackupChange", () => {
       restore("LogicalRestoreRDBMS", "done", "Completed"),
       restore("LogicalRestoreRDBMS", "failed", "Failed"),
       restore("LogicalRestoreRDBMS", "other", "Pending", "orders-manual-2"),
-      restore("LogicalRestoreElasticsearch", "es", "Pending"),
+      restore("LogicalRestoreSearch", "es", "Pending"),
       restore(
         "LogicalRestoreRDBMS",
         "elsewhere",
@@ -247,7 +247,7 @@ describe("applyBackupChange", () => {
   });
 
   it.each([
-    ["LogicalBackupElasticsearch", "LogicalRestoreElasticsearch"],
+    ["LogicalBackupSearch", "LogicalRestoreSearch"],
     ["LogicalBackupRDBMS", "LogicalRestoreRDBMS"],
   ])(
     "applyBackupChange refuses to delete a %s that a restore reads until the restore ends, and writes nothing",
@@ -358,7 +358,7 @@ describe("applyBackupChange, restores", () => {
 
   it.each([
     ["LogicalRestoreRDBMS", "LogicalBackupRDBMS"],
-    ["LogicalRestoreElasticsearch", "LogicalBackupElasticsearch"],
+    ["LogicalRestoreSearch", "LogicalBackupSearch"],
   ])(
     "applyBackupChange writes a %s of a Completed backup of the cluster straight to the cluster, also in Git mode",
     async (kind, backupKind) => {
@@ -388,7 +388,7 @@ describe("applyBackupChange, restores", () => {
   });
 
   it.each([
-    "LogicalRestoreElasticsearch",
+    "LogicalRestoreSearch",
     "LogicalRestoreRDBMS",
     "PointInTimeRestore",
   ])(
@@ -418,7 +418,7 @@ describe("applyBackupChange, restores", () => {
   );
 
   it.each([
-    "LogicalRestoreElasticsearch",
+    "LogicalRestoreSearch",
     "LogicalRestoreRDBMS",
     "PointInTimeRestore",
   ])(
@@ -451,7 +451,7 @@ describe("applyBackupChange, restores", () => {
   it.each([
     [[], "Backup orders-manual-1 does not exist."],
     [
-      [backupOf("LogicalBackupElasticsearch", "orders-manual-1", "Completed")],
+      [backupOf("LogicalBackupSearch", "orders-manual-1", "Completed")],
       "Backup orders-manual-1 does not exist.",
     ],
     [

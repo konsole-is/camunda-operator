@@ -26,7 +26,7 @@ const backup = (
   { completed, created }: { completed?: string; created?: string },
 ) =>
   ({
-    kind: "LogicalBackupElasticsearch",
+    kind: "LogicalBackupSearch",
     metadata: { namespace: "team-a", name, creationTimestamp: created },
     spec: { clusterRef: { name: "orders" } },
     status: {

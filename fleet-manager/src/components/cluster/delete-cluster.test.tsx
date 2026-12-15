@@ -297,7 +297,7 @@ async function readAll(
     [{ kind: "CamundaClusterPreset" }, initial.presets],
     [{ kind: "CamundaRelease" }, initial.releases],
     [
-      { kind: "LogicalBackupElasticsearch", namespace: "team-a" },
+      { kind: "LogicalBackupSearch", namespace: "team-a" },
       initial.backups.elasticsearch,
     ],
     [
@@ -833,7 +833,7 @@ describe("DeleteCluster", () => {
     ["CamundaClusterPreset", /Volumes not known/],
     ["Environment", /Delete is possible/],
     ["Namespace", /Delete is possible/],
-    ["LogicalBackupElasticsearch", /Delete is possible/],
+    ["LogicalBackupSearch", /Delete is possible/],
   ])(
     "a failed server read of %s names the kind and opens no review until its watch has a snapshot",
     async (kind, shown) => {

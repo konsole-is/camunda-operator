@@ -49,7 +49,7 @@ export async function loadFleetPage(): Promise<FleetPageData> {
     listOrEmpty("SearchConfig"),
     listOrEmpty("DatabaseConfig"),
     listOrEmpty("CamundaOptimize"),
-    listOrEmpty("LogicalBackupElasticsearch"),
+    listOrEmpty("LogicalBackupSearch"),
     listOrEmpty("LogicalBackupRDBMS"),
     listOrEmpty("CamundaManagementCluster"),
     listOrEmpty("CamundaManagementClusterClaim"),

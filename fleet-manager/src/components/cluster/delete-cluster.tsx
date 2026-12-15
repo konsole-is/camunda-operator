@@ -94,7 +94,7 @@ export function DeleteCluster({
   const presets = useResources("CamundaClusterPreset", all, initial.presets);
   const releases = useResources("CamundaRelease", all, initial.releases);
   const backupsES = useResources(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     inNamespace,
     initial.backups.elasticsearch,
   );
@@ -114,7 +114,7 @@ export function DeleteCluster({
     { kind: "PluginRegistration", opts: all, ...registrations },
     { kind: "CamundaClusterPreset", opts: all, ...presets },
     { kind: "CamundaRelease", opts: all, ...releases },
-    { kind: "LogicalBackupElasticsearch", opts: inNamespace, ...backupsES },
+    { kind: "LogicalBackupSearch", opts: inNamespace, ...backupsES },
     { kind: "LogicalBackupRDBMS", opts: inNamespace, ...backupsRDBMS },
   ] as const;
   const { errors, unread } = useDeleteReads(watched, initial.errors, run.reads);

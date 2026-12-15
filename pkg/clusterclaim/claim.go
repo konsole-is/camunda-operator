@@ -96,7 +96,7 @@ const KeepClaimAnnotation = "camunda.io/keep-claim"
 // with the same name.
 type Claimant struct {
 	// Kind is the kind of the resource, for example
-	// LogicalBackupElasticsearch.
+	// LogicalBackupSearch.
 	Kind string
 	// Name is the name of the resource. It lives in the namespace of the
 	// cluster, like the Lease.
@@ -372,11 +372,11 @@ type claimHolder interface {
 // the claim cannot interpret: such a holder keeps the claim, and no claimant
 // ever takes it over. Adding a claimant kind means adding it here.
 var holderKinds = map[string]func() claimHolder{
-	"LogicalBackupElasticsearch":  func() claimHolder { return &v1.LogicalBackupElasticsearch{} },
-	"LogicalBackupRDBMS":          func() claimHolder { return &v1.LogicalBackupRDBMS{} },
-	"LogicalRestoreElasticsearch": func() claimHolder { return &v1.LogicalRestoreElasticsearch{} },
-	"LogicalRestoreRDBMS":         func() claimHolder { return &v1.LogicalRestoreRDBMS{} },
-	"PointInTimeRestore":          func() claimHolder { return &v1.PointInTimeRestore{} },
+	"LogicalBackupSearch":  func() claimHolder { return &v1.LogicalBackupSearch{} },
+	"LogicalBackupRDBMS":   func() claimHolder { return &v1.LogicalBackupRDBMS{} },
+	"LogicalRestoreSearch": func() claimHolder { return &v1.LogicalRestoreSearch{} },
+	"LogicalRestoreRDBMS":  func() claimHolder { return &v1.LogicalRestoreRDBMS{} },
+	"PointInTimeRestore":   func() claimHolder { return &v1.PointInTimeRestore{} },
 }
 
 // HolderActive reports whether the resource that holder names in namespace
@@ -386,8 +386,8 @@ var holderKinds = map[string]func() claimHolder{
 // active, and blocks until a human removes its Lease.
 //
 // A terminal holder stays active while it carries KeepClaimAnnotation, and in
-// two more cases: an Elasticsearch backup that left the cluster's exporting
-// paused (see keepsClusterPaused), and an Elasticsearch restore while its
+// two more cases: a search backup that left the cluster's exporting paused
+// (see keepsClusterPaused), and a search restore while its
 // status.recoveryHeld is true.
 //
 // reader must read the API server directly, not a cache.
@@ -443,7 +443,7 @@ func holderResource(
 
 // keepsClusterPaused reports whether the holder left the cluster's exporting
 // paused. This is the one rule the claim cannot ask of a kind in general.
-// Only LogicalBackupElasticsearch pauses exporting on the cluster it holds,
+// Only LogicalBackupSearch pauses exporting on the cluster it holds,
 // so only it can end and leave the cluster paused. A backup of the RDBMS and
 // every restore kind leave the cluster the way they found it, and a terminal
 // holder of those kinds releases it.
@@ -451,7 +451,7 @@ func holderResource(
 // The recorded status.terminalReason decides first. Without the field the
 // reason of the Ready condition decides.
 func keepsClusterPaused(resource claimHolder) bool {
-	backup, ok := resource.(*v1.LogicalBackupElasticsearch)
+	backup, ok := resource.(*v1.LogicalBackupSearch)
 	if !ok {
 		return false
 	}
@@ -469,7 +469,7 @@ func keepsClusterPaused(resource claimHolder) bool {
 }
 
 func recoveryHeld(resource claimHolder) bool {
-	restore, ok := resource.(*v1.LogicalRestoreElasticsearch)
+	restore, ok := resource.(*v1.LogicalRestoreSearch)
 
 	return ok && ptr.Deref(restore.Status.RecoveryHeld, false)
 }
@@ -539,7 +539,7 @@ func Holds(ctx context.Context, reader client.Reader, namespace, cluster string,
 }
 
 // HolderKeepsClusterPaused reports whether the holder left the cluster's
-// exporting paused. Only an Elasticsearch backup can, so this reports false
+// exporting paused. Only a search backup can, so this reports false
 // for every other kind. A claimant blocked by such a holder tells the user
 // more than "another operation runs". The cluster is paused, and it needs
 // the holder's deletion or repair.

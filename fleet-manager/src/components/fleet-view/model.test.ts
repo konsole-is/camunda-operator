@@ -134,7 +134,7 @@ function backup(
   created: string,
 ) {
   return {
-    kind: "LogicalBackupElasticsearch",
+    kind: "LogicalBackupSearch",
     metadata: { namespace, name, creationTimestamp: created },
     spec: { clusterRef: { name: clusterName } },
     status: { phase: "Completed" },

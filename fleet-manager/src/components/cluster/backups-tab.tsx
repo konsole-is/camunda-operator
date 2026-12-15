@@ -210,11 +210,11 @@ function ScheduleSection({ schedules }: { schedules: ScheduleView[] }) {
 }
 
 const BACKUP_KINDS: readonly string[] = [
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
 ];
 const RESTORE_KINDS: readonly string[] = [
-  "LogicalRestoreElasticsearch",
+  "LogicalRestoreSearch",
   "LogicalRestoreRDBMS",
   "PointInTimeRestore",
 ];

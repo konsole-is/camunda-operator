@@ -39,8 +39,8 @@ func TestFieldManagersAreStable(t *testing.T) {
 
 	assert.Equal(
 		t,
-		client.FieldOwner("camunda-operator/logicalrestoreelasticsearch"),
-		FieldManagerLogicalRestoreElasticsearch,
+		client.FieldOwner("camunda-operator/logicalrestoresearch"),
+		FieldManagerLogicalRestoreSearch,
 	)
 	assert.Equal(
 		t,

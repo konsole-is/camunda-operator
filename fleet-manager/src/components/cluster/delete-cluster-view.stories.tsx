@@ -22,7 +22,7 @@ type Kind =
   | "CamundaCluster"
   | "CamundaOptimize"
   | "BackupSchedule"
-  | "LogicalBackupElasticsearch"
+  | "LogicalBackupSearch"
   | "PluginSection"
   | "PluginRegistration"
   | "PluginRequest";
@@ -190,7 +190,7 @@ const data = (over: Partial<DeleteClusterData> = {}): DeleteClusterData => ({
   ],
   backups: {
     elasticsearch: ["orders-1", "orders-2", "orders-3"].map((name) =>
-      object("LogicalBackupElasticsearch", {
+      object("LogicalBackupSearch", {
         metadata: { namespace: "team-orders", name },
         ...of("orders"),
       }),

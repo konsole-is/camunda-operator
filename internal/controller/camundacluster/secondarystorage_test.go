@@ -452,9 +452,9 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 		held    bool
 		waitsOn string
 	}{
-		"an Elasticsearch restore into another cluster": {
-			writer:  restore("LogicalRestoreElasticsearch", "uid-old"),
-			waitsOn: "LogicalRestoreElasticsearch apps/restore",
+		"a search restore into another cluster": {
+			writer:  restore("LogicalRestoreSearch", "uid-old"),
+			waitsOn: "LogicalRestoreSearch apps/restore",
 		},
 		"an RDBMS restore into another cluster": {
 			writer:  restore("LogicalRestoreRDBMS", "uid-old"),
@@ -467,10 +467,10 @@ func TestClaimStorageWaitsForALiveWriterForAnotherCluster(t *testing.T) {
 		},
 		"a writer on another backend": {
 			backend: "search|https://other:9200",
-			writer:  restore("LogicalRestoreElasticsearch", "uid-old"),
+			writer:  restore("LogicalRestoreSearch", "uid-old"),
 		},
 		"a writer for this cluster": {
-			writer: restore("LogicalRestoreElasticsearch", self.UID),
+			writer: restore("LogicalRestoreSearch", self.UID),
 		},
 	}
 
@@ -1475,7 +1475,7 @@ var _ = Describe("CamundaCluster secondary storage contract", func() {
 	// must still wait for the restore to end. No restore controller runs in
 	// this suite, so the spec registers the writer that a running restore
 	// registers.
-	for _, kind := range []string{"LogicalRestoreElasticsearch", "LogicalRestoreRDBMS"} {
+	for _, kind := range []string{"LogicalRestoreSearch", "LogicalRestoreRDBMS"} {
 		It("waits for a live "+kind+" writer for a deleted holder before it resumes", func() {
 			ns := newNamespace()
 			search := createSearchConfig(ns, true)
@@ -1796,7 +1796,7 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
 		expectClaimedBy(search, holder)
-		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(search))
+		writer := registerWriter("LogicalRestoreSearch", holder, old, elasticsearchContractOf(search))
 
 		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
@@ -1825,7 +1825,7 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 		holder := newNamedCluster("cc-a-", ns, cfg, search)
 		createCluster(holder)
 		expectClaimedBy(search, holder)
-		writer := registerWriter("LogicalRestoreElasticsearch", holder, old, elasticsearchContractOf(search))
+		writer := registerWriter("LogicalRestoreSearch", holder, old, elasticsearchContractOf(search))
 
 		parked := newNamedCluster("cc-b-", ns, createPlatformConfig(), search)
 		createCluster(parked)
@@ -1851,7 +1851,7 @@ var _ = Describe("CamundaCluster writer of a moved Elasticsearch contract", func
 		holder := newNamedCluster("cc-a-", ns, createPlatformConfig(), search)
 		createCluster(holder)
 		expectClaimedBy(search, holder)
-		registerWriter("LogicalRestoreElasticsearch", holder, storageKeyOf(search), elasticsearchContractOf(search))
+		registerWriter("LogicalRestoreSearch", holder, storageKeyOf(search), elasticsearchContractOf(search))
 
 		other := createSearchConfig(ns, true)
 		free := newNamedCluster("cc-b-", ns, createPlatformConfig(), other)

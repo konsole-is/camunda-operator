@@ -42,7 +42,7 @@ export type DeleteClusterData = {
   optimizes: Resource<"CamundaOptimize">[];
   schedules: Resource<"BackupSchedule">[];
   backups: {
-    elasticsearch: Resource<"LogicalBackupElasticsearch">[];
+    elasticsearch: Resource<"LogicalBackupSearch">[];
     rdbms: Resource<"LogicalBackupRDBMS">[];
   };
   presets: Resource<"CamundaClusterPreset">[];

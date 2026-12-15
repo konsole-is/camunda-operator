@@ -27,7 +27,7 @@ test("back up now creates a backup with the cluster reference", async ({
   }>(
     scenario.admin,
     "GET",
-    `/apis/core.camunda.io/v1/namespaces/team-a/logicalbackupelasticsearches/${name}`,
+    `/apis/core.camunda.io/v1/namespaces/team-a/logicalbackupsearches/${name}`,
   );
   expect(backup.spec).toEqual({
     clusterRef: { name: "camundacluster-sample" },

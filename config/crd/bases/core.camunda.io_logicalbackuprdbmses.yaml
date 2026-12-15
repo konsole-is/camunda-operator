@@ -1225,13 +1225,13 @@ spec:
                   recorded when the backup started. The RDBMS kind records only the Zeebe
                   size.
                 properties:
-                  elasticsearch:
+                  search:
                     anyOf:
                     - type: integer
                     - type: string
                     description: |-
-                      Elasticsearch is the effective restore size of one Elasticsearch data
-                      volume.
+                      Search is the effective restore size of one data volume of the search
+                      engine.
                     pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
                     x-kubernetes-int-or-string: true
                   zeebe:

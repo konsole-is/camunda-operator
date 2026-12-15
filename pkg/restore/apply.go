@@ -25,9 +25,9 @@ import (
 // Each restore kind writes its Jobs and its recreated volumes under a field
 // manager of its own, so the fields a restore owns are visible on the object.
 const (
-	// FieldManagerLogicalRestoreElasticsearch owns what a
-	// LogicalRestoreElasticsearch applies.
-	FieldManagerLogicalRestoreElasticsearch client.FieldOwner = "camunda-operator/logicalrestoreelasticsearch"
+	// FieldManagerLogicalRestoreSearch owns what a
+	// LogicalRestoreSearch applies.
+	FieldManagerLogicalRestoreSearch client.FieldOwner = "camunda-operator/logicalrestoresearch"
 	// FieldManagerLogicalRestoreRDBMS owns what a LogicalRestoreRDBMS applies.
 	FieldManagerLogicalRestoreRDBMS client.FieldOwner = "camunda-operator/logicalrestorerdbms"
 	// FieldManagerPointInTimeRestore owns what a PointInTimeRestore applies.

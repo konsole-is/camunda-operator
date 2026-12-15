@@ -26,10 +26,10 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [DatabaseServer](#databaseserver)
 - [DatabaseServerClass](#databaseserverclass)
 - [DatabaseServerConfig](#databaseserverconfig)
-- [LogicalBackupElasticsearch](#logicalbackupelasticsearch)
 - [LogicalBackupRDBMS](#logicalbackuprdbms)
-- [LogicalRestoreElasticsearch](#logicalrestoreelasticsearch)
+- [LogicalBackupSearch](#logicalbackupsearch)
 - [LogicalRestoreRDBMS](#logicalrestorerdbms)
+- [LogicalRestoreSearch](#logicalrestoresearch)
 - [ManagementAuthConfig](#managementauthconfig)
 - [ObjectStorageConfig](#objectstorageconfig)
 - [PointInTimeRestore](#pointintimerestore)
@@ -286,7 +286,7 @@ partitions.
 
 
 _Appears in:_
-- [LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)
+- [LogicalBackupSearchStatus](#logicalbackupsearchstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -361,7 +361,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `clusterRef` _[ClusterRef](#clusterref)_ | ClusterRef references the CamundaCluster to back up. At each trigger,<br />the operator creates the backup kind for the storage type of the<br />cluster: LogicalBackupElasticsearch or LogicalBackupRDBMS. |  | Required: \{\} <br /> |
+| `clusterRef` _[ClusterRef](#clusterref)_ | ClusterRef references the CamundaCluster to back up. At each trigger,<br />the operator creates the backup kind for the storage type of the<br />cluster: LogicalBackupSearch or LogicalBackupRDBMS. |  | Required: \{\} <br /> |
 | `schedule` _string_ | Schedule is when the backups run: a five-field cron expression<br />(minute, hour, day of month, month, day of week), evaluated in UTC. |  | Pattern: `^\s*([0-9A-Za-z*?,/-]+\s+)\{4\}[0-9A-Za-z*?,/-]+\s*$` <br />Required: \{\} <br /> |
 | `retained` _[RetainedBackups](#retainedbackups)_ | Retained limits how many backups of this schedule stay. The schedule<br />counts and deletes the backups in its namespace whose<br />camunda.io/backup-schedule label names this schedule. A backup that you<br />create with that label counts too, and the schedule can delete it. The<br />schedule never deletes a backup that is not in a final phase. | \{  \} | Optional: \{\} <br /> |
 
@@ -943,10 +943,10 @@ _Appears in:_
 - [CamundaClusterClaimStatus](#camundaclusterclaimstatus)
 - [CamundaOptimizeSpec](#camundaoptimizespec)
 - [GrantSpec](#grantspec)
-- [LogicalBackupElasticsearchSpec](#logicalbackupelasticsearchspec)
 - [LogicalBackupRDBMSSpec](#logicalbackuprdbmsspec)
-- [LogicalRestoreElasticsearchSpec](#logicalrestoreelasticsearchspec)
+- [LogicalBackupSearchSpec](#logicalbackupsearchspec)
 - [LogicalRestoreRDBMSSpec](#logicalrestorerdbmsspec)
+- [LogicalRestoreSearchSpec](#logicalrestoresearchspec)
 - [PointInTimeRestoreSpec](#pointintimerestorespec)
 
 | Field | Description | Default | Validation |
@@ -2225,123 +2225,6 @@ _Appears in:_
 | `name` _string_ | Name is the name of the Secret. |  | MinLength: 1 <br /> |
 
 
-#### LogicalBackupElasticsearch
-
-
-
-LogicalBackupElasticsearch is one backup of a CamundaCluster with
-search engine secondary storage. The backup is one set under one backup ID:
-the web-application indices, the exported Zeebe record indices, and the
-Zeebe partitions. The cluster continues to run during the backup, with
-exporting soft-paused. A restore reads a completed backup by its backup ID
-and its recorded snapshot names.
-
-When you delete the resource, the operator tries to delete the stored
-backup data. The deletion waits while the cluster publishes no management
-binding, for example while it is suspended. It also waits while the pinned
-bucket points elsewhere. The operator removes the resource and can leave
-the data when the cluster is gone or was created again. The same applies
-when the pinned bucket is gone. It also applies when the management client
-cannot be built and the backup holds no pause of exporting.
-
-
-
-
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `apiVersion` _string_ | `core.camunda.io/v1` | | |
-| `kind` _string_ | `LogicalBackupElasticsearch` | | |
-| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[LogicalBackupElasticsearchSpec](#logicalbackupelasticsearchspec)_ | spec identifies the cluster to back up. It is immutable. A backup runs<br />one time. To try again, create a new resource. |  | Required: \{\} <br /> |
-| `status` _[LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)_ | status defines the observed state of the backup |  | Optional: \{\} <br /> |
-
-
-#### LogicalBackupElasticsearchSpec
-
-
-
-LogicalBackupElasticsearchSpec identifies the cluster to back up. The whole
-spec is immutable. A backup runs one time. To try again, create a new
-resource.
-
-
-
-_Appears in:_
-- [LogicalBackupElasticsearch](#logicalbackupelasticsearch)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `clusterRef` _[ClusterRef](#clusterref)_ | ClusterRef references the CamundaCluster to back up, in the namespace<br />of this backup. Its secondary storage must be a search engine. |  | Required: \{\} <br /> |
-
-
-#### LogicalBackupElasticsearchStatus
-
-
-
-LogicalBackupElasticsearchStatus is the progress of the backup to a final
-phase.
-
-
-
-_Appears in:_
-- [LogicalBackupElasticsearch](#logicalbackupelasticsearch)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `phase` _[LogicalBackupPhase](#logicalbackupphase)_ | Phase is the phase of the backup. Completed and Failed are final. |  | Enum: [Pending Running Completed Failed] <br />Optional: \{\} <br /> |
-| `step` _[LogicalBackupElasticsearchStep](#logicalbackupelasticsearchstep)_ | Step is the current step of the backup. After an interruption, the<br />backup continues at this step. |  | Enum: [PauseExporting BackupHistory SnapshotRecords BackupRuntime ResumeExporting] <br />Optional: \{\} <br /> |
-| `backupId` _integer_ | BackupID identifies every part of the backup set: the web-application<br />snapshots, the record snapshot, and the partition backup. A restore<br />finds the set by this ID. |  | Optional: \{\} <br /> |
-| `partitionsCount` _integer_ | PartitionsCount is the partition count of the cluster when the backup<br />started. A restore must match it. |  | Optional: \{\} <br /> |
-| `storageSizes` _[LogicalBackupStorageSizes](#logicalbackupstoragesizes)_ | StorageSizes are the effective restore sizes. The operator computes<br />them when the backup starts. If a value is not available then, the<br />operator adds it later while exporting runs: before the pause, or after<br />the resume. It does not add a value while exporting is paused. Thus an<br />absent value can still appear later in the backup. |  | Optional: \{\} <br /> |
-| `history` _[BackupPart](#backuppart)_ | History is the backup of the web-application indices. |  | Optional: \{\} <br /> |
-| `records` _[BackupPart](#backuppart)_ | Records is the snapshot of the exported Zeebe record indices. |  | Optional: \{\} <br /> |
-| `runtime` _[BackupPart](#backuppart)_ | Runtime is the backup of the Zeebe partitions. |  | Optional: \{\} <br /> |
-| `historySnapshots` _string array_ | HistorySnapshots names the snapshots of the<br />web-application indices. The operator records the names as soon as the<br />management API gives them. Thus the deletion of the backup and a<br />restore can find the snapshots after the cluster is gone. |  | Optional: \{\} <br /> |
-| `repository` _string_ | Repository records the snapshot repository of every part of the set.<br />The operator records it when the backup starts, and every later step<br />and the deletion use this name. Thus the whole set goes to one<br />repository, also when the storage contract changes its repository<br />during the backup. The deletion also goes to the correct repository. |  | Optional: \{\} <br /> |
-| `storage` _[PinnedStorage](#pinnedstorage)_ | Storage records the search engine destination of the set: the storage<br />contract and its endpoint when the backup started. The repository name<br />alone does not identify a cluster. If the storage contract or the<br />endpoint changes during the backup, the step fails. The deletion never<br />runs against another cluster. |  | Optional: \{\} <br /> |
-| `workloadConfigHash` _string_ | WorkloadConfigHash records the configuration of Zeebe when the backup<br />started. It is the config hash of the Zeebe pod template. The backup<br />starts only after the cluster runs its current spec. Zeebe must also<br />run the search engine endpoint, the snapshot repository, and the bucket<br />that the contracts of the cluster declare. Until the runtime backup is final, each step compares<br />the current hash with this value, after it reads the state of its part.<br />If the hash differs, the step fails at once. The generation of the cluster is not sufficient, because<br />a change of a referenced object changes the hash but not the generation. |  | Optional: \{\} <br /> |
-| `clusterUID` _string_ | ClusterUID records the identity of the CamundaCluster of the backup. A<br />cluster that is deleted and created again with the same name is<br />another cluster. This backup never paused the exporting of the new<br />cluster. Every management call after the start compares the cluster<br />with this UID. If they differ, the backup ends and does not change the<br />new cluster. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the Camunda version of the cluster when the backup started,<br />as the management binding reported it. A restore compares it with the<br />version of its target. A search backup restores only to the<br />same version. A restore can read the version only here, because a<br />suspended cluster has no management binding. The backup starts only<br />when Zeebe runs this version. If a step finds Zeebe on another version<br />before the runtime backup is final, the step fails at once with both<br />versions in the message. |  | Optional: \{\} <br /> |
-| `historyRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryRequestedTime is when the operator decided to request the<br />backup of the web-application indices. The operator writes it before<br />it sends the request, so the decision stays after a lost response or a<br />restart. It shows that this backup intended to send the request. It<br />does not prove that a history backup with this ID belongs to this<br />backup. |  | Optional: \{\} <br /> |
-| `historyAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryAcceptedTime is when the cluster accepted the history backup<br />request of this backup. Only this field shows that the history backup<br />with this ID belongs to this backup. If such a history backup exists<br />without this field, the step fails, and the operator does not delete<br />its snapshots. A crash between the request and the write of this field<br />fails the backup. The cluster can then keep a history backup with this<br />ID, which you remove manually. |  | Optional: \{\} <br /> |
-| `runtimeRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeRequestedTime is when the operator decided to request the<br />runtime backup. The operator writes it before it sends the request, so<br />the decision stays after a lost response or a restart. It shows that<br />this backup intended to send the request. It does not prove that a<br />runtime backup with this ID belongs to this backup. |  | Optional: \{\} <br /> |
-| `runtimeAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeAcceptedTime is when the cluster accepted the runtime backup<br />request of this backup. Only this field shows that the runtime backup<br />with this ID belongs to this backup. A runtime backup can exist without<br />this field. It happens after a lost response, or a partial take that<br />the cluster answered 503 or 409, or when another client used the ID<br />first. After a partial take, the backup sends the request again, as<br />runtimeUnavailableSince describes. In each other case the step fails,<br />and the operator does not delete that runtime backup. A crash between<br />the request and the write of this field fails the backup. The cluster<br />can then keep such a runtime backup, which you remove manually.<br />The cluster registers the backup some time after it accepts it. For a<br />short grace period after this time, the operator waits for an absent<br />backup. After the grace period, an absent backup fails the step. |  | Optional: \{\} <br /> |
-| `runtimeUnavailableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeUnavailableSince is when the cluster first answered the runtime<br />backup request of this backup with 503, or with 409 while it scales.<br />Some partitions can take the backup before such an answer. While this<br />field is set, the operator sends the request again for a runtime backup<br />with this ID that it never saw accepted. The cluster accepts the request<br />when no partition holds a higher ID. |  | Optional: \{\} <br /> |
-| `unreachableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | UnreachableSince is when a step first failed to reach its endpoint,<br />the management API or the search engine. A first answer of the management<br />API that it cannot take the call now also sets it. Exporting can be<br />paused during every step, so the retries have a time limit. After the<br />limit, the step fails, and the backup resumes exporting. The field<br />clears when all calls succeed again. |  | Optional: \{\} <br /> |
-| `failureMessage` _string_ | FailureMessage names the failed step and its error. The operator<br />records it when a step fails and exporting must still resume. Thus the<br />final condition shows the reason after the resume. |  | Optional: \{\} <br /> |
-| `resumeStartedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ResumeStartedTime is the start of the resume deadline. Only the time<br />of active resume attempts counts against the deadline. A time in which<br />the backup waits, for example for a suspended cluster or an<br />unpublished binding, moves the start forward and does not count. The<br />value stays after a restart of the operator. |  | Optional: \{\} <br /> |
-| `lastResumeAttemptTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | LastResumeAttemptTime is when the last resume attempt ended. The time<br />from it to the start of the next attempt decides whether the start of<br />the deadline moves. The time inside an attempt always counts. |  | Optional: \{\} <br /> |
-| `terminalReason` _string_ | TerminalReason is the Ready reason that the operator recorded when the<br />backup reached its final phase: Completed, Failed, or ResumeFailed. |  | Optional: \{\} <br /> |
-| `resumeFailureMessage` _string_ | ResumeFailureMessage is the last error of the resume of exporting,<br />when the backup stopped the attempts. A backup that failed a step and<br />then failed to resume reports this field and FailureMessage. |  | Optional: \{\} <br /> |
-| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the backup reached a final phase. |  | Optional: \{\} <br /> |
-| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. The Ready condition shows the<br />backup with the reasons Progressing, Completed, Failed, ResumeFailed,<br />ClusterSuspended, BackupInProgress, StorageTypeMismatch,<br />InvalidReference, MissingSecret, and ConnectionFailed. |  | Optional: \{\} <br /> |
-
-
-#### LogicalBackupElasticsearchStep
-
-_Underlying type:_ _string_
-
-LogicalBackupElasticsearchStep is the current step of the backup. After a
-crash or a restart of the operator, the backup continues at this step.
-The request to pause exporting can be sent again after a restart.
-
-_Validation:_
-- Enum: [PauseExporting BackupHistory SnapshotRecords BackupRuntime ResumeExporting]
-
-_Appears in:_
-- [LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)
-
-| Field | Description |
-| --- | --- |
-| `PauseExporting` |  |
-| `BackupHistory` |  |
-| `SnapshotRecords` |  |
-| `BackupRuntime` |  |
-| `ResumeExporting` |  |
-
-
 #### LogicalBackupPhase
 
 _Underlying type:_ _string_
@@ -2353,8 +2236,8 @@ _Validation:_
 - Enum: [Pending Running Completed Failed]
 
 _Appears in:_
-- [LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)
 - [LogicalBackupRDBMSStatus](#logicalbackuprdbmsstatus)
+- [LogicalBackupSearchStatus](#logicalbackupsearchstatus)
 
 | Field | Description |
 | --- | --- |
@@ -2474,12 +2357,129 @@ restore sets the kind of the backup, so the reference holds only a name.
 
 _Appears in:_
 - [DatabaseRestoreSource](#databaserestoresource)
-- [LogicalRestoreElasticsearchSpec](#logicalrestoreelasticsearchspec)
 - [LogicalRestoreRDBMSSpec](#logicalrestorerdbmsspec)
+- [LogicalRestoreSearchSpec](#logicalrestoresearchspec)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the backup, in the namespace of this restore. |  | MinLength: 1 <br />Required: \{\} <br /> |
+
+
+#### LogicalBackupSearch
+
+
+
+LogicalBackupSearch is one backup of a CamundaCluster with
+search engine secondary storage. The backup is one set under one backup ID:
+the web-application indices, the exported Zeebe record indices, and the
+Zeebe partitions. The cluster continues to run during the backup, with
+exporting soft-paused. A restore reads a completed backup by its backup ID
+and its recorded snapshot names.
+
+When you delete the resource, the operator tries to delete the stored
+backup data. The deletion waits while the cluster publishes no management
+binding, for example while it is suspended. It also waits while the pinned
+bucket points elsewhere. The operator removes the resource and can leave
+the data when the cluster is gone or was created again. The same applies
+when the pinned bucket is gone. It also applies when the management client
+cannot be built and the backup holds no pause of exporting.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `LogicalBackupSearch` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[LogicalBackupSearchSpec](#logicalbackupsearchspec)_ | spec identifies the cluster to back up. It is immutable. A backup runs<br />one time. To try again, create a new resource. |  | Required: \{\} <br /> |
+| `status` _[LogicalBackupSearchStatus](#logicalbackupsearchstatus)_ | status defines the observed state of the backup |  | Optional: \{\} <br /> |
+
+
+#### LogicalBackupSearchSpec
+
+
+
+LogicalBackupSearchSpec identifies the cluster to back up. The whole
+spec is immutable. A backup runs one time. To try again, create a new
+resource.
+
+
+
+_Appears in:_
+- [LogicalBackupSearch](#logicalbackupsearch)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `clusterRef` _[ClusterRef](#clusterref)_ | ClusterRef references the CamundaCluster to back up, in the namespace<br />of this backup. Its secondary storage must be a search engine. |  | Required: \{\} <br /> |
+
+
+#### LogicalBackupSearchStatus
+
+
+
+LogicalBackupSearchStatus is the progress of the backup to a final
+phase.
+
+
+
+_Appears in:_
+- [LogicalBackupSearch](#logicalbackupsearch)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `phase` _[LogicalBackupPhase](#logicalbackupphase)_ | Phase is the phase of the backup. Completed and Failed are final. |  | Enum: [Pending Running Completed Failed] <br />Optional: \{\} <br /> |
+| `step` _[LogicalBackupSearchStep](#logicalbackupsearchstep)_ | Step is the current step of the backup. After an interruption, the<br />backup continues at this step. |  | Enum: [PauseExporting BackupHistory SnapshotRecords BackupRuntime ResumeExporting] <br />Optional: \{\} <br /> |
+| `backupId` _integer_ | BackupID identifies every part of the backup set: the web-application<br />snapshots, the record snapshot, and the partition backup. A restore<br />finds the set by this ID. |  | Optional: \{\} <br /> |
+| `partitionsCount` _integer_ | PartitionsCount is the partition count of the cluster when the backup<br />started. A restore must match it. |  | Optional: \{\} <br /> |
+| `storageSizes` _[LogicalBackupStorageSizes](#logicalbackupstoragesizes)_ | StorageSizes are the effective restore sizes. The operator computes<br />them when the backup starts. If a value is not available then, the<br />operator adds it later while exporting runs: before the pause, or after<br />the resume. It does not add a value while exporting is paused. Thus an<br />absent value can still appear later in the backup. |  | Optional: \{\} <br /> |
+| `history` _[BackupPart](#backuppart)_ | History is the backup of the web-application indices. |  | Optional: \{\} <br /> |
+| `records` _[BackupPart](#backuppart)_ | Records is the snapshot of the exported Zeebe record indices. |  | Optional: \{\} <br /> |
+| `runtime` _[BackupPart](#backuppart)_ | Runtime is the backup of the Zeebe partitions. |  | Optional: \{\} <br /> |
+| `historySnapshots` _string array_ | HistorySnapshots names the snapshots of the web-application indices.<br />The operator records the names as soon as the management API gives<br />them. Thus the deletion of the backup and a restore can find the<br />snapshots after the cluster is gone. |  | Optional: \{\} <br /> |
+| `repository` _string_ | Repository records the snapshot repository of every part of the set.<br />The operator records it when the backup starts, and every later step<br />and the deletion use this name. Thus the whole set goes to one<br />repository, also when the storage contract changes its repository<br />during the backup. The deletion also goes to the correct repository. |  | Optional: \{\} <br /> |
+| `storage` _[PinnedStorage](#pinnedstorage)_ | Storage records the search engine destination of the set: the storage<br />contract and its endpoint when the backup started. The repository name<br />alone does not identify a cluster. If the storage contract or the<br />endpoint changes during the backup, the step fails. The deletion never<br />runs against another cluster. |  | Optional: \{\} <br /> |
+| `workloadConfigHash` _string_ | WorkloadConfigHash records the configuration of Zeebe when the backup<br />started. It is the config hash of the Zeebe pod template. The backup<br />starts only after the cluster runs its current spec. Zeebe must also<br />run the search engine endpoint, the snapshot repository, and the bucket<br />that the contracts of the cluster declare. Until the runtime backup is final, each step compares<br />the current hash with this value, after it reads the state of its part.<br />If the hash differs, the step fails at once. The generation of the cluster is not sufficient, because<br />a change of a referenced object changes the hash but not the generation. |  | Optional: \{\} <br /> |
+| `clusterUID` _string_ | ClusterUID records the identity of the CamundaCluster of the backup. A<br />cluster that is deleted and created again with the same name is<br />another cluster. This backup never paused the exporting of the new<br />cluster. Every management call after the start compares the cluster<br />with this UID. If they differ, the backup ends and does not change the<br />new cluster. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version is the Camunda version of the cluster when the backup started,<br />as the management binding reported it. A restore compares it with the<br />version of its target. A search backup restores only to the<br />same version. A restore can read the version only here, because a<br />suspended cluster has no management binding. The backup starts only<br />when Zeebe runs this version. If a step finds Zeebe on another version<br />before the runtime backup is final, the step fails at once with both<br />versions in the message. |  | Optional: \{\} <br /> |
+| `historyRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryRequestedTime is when the operator decided to request the<br />backup of the web-application indices. The operator writes it before<br />it sends the request, so the decision stays after a lost response or a<br />restart. It shows that this backup intended to send the request. It<br />does not prove that a history backup with this ID belongs to this<br />backup. |  | Optional: \{\} <br /> |
+| `historyAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | HistoryAcceptedTime is when the cluster accepted the history backup<br />request of this backup. Only this field shows that the history backup<br />with this ID belongs to this backup. If such a history backup exists<br />without this field, the step fails, and the operator does not delete<br />its snapshots. A crash between the request and the write of this field<br />fails the backup. The cluster can then keep a history backup with this<br />ID, which you remove manually. |  | Optional: \{\} <br /> |
+| `runtimeRequestedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeRequestedTime is when the operator decided to request the<br />runtime backup. The operator writes it before it sends the request, so<br />the decision stays after a lost response or a restart. It shows that<br />this backup intended to send the request. It does not prove that a<br />runtime backup with this ID belongs to this backup. |  | Optional: \{\} <br /> |
+| `runtimeAcceptedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeAcceptedTime is when the cluster accepted the runtime backup<br />request of this backup. Only this field shows that the runtime backup<br />with this ID belongs to this backup. A runtime backup can exist without<br />this field. It happens after a lost response, or a partial take that<br />the cluster answered 503 or 409, or when another client used the ID<br />first. After a partial take, the backup sends the request again, as<br />runtimeUnavailableSince describes. In each other case the step fails,<br />and the operator does not delete that runtime backup. A crash between<br />the request and the write of this field fails the backup. The cluster<br />can then keep such a runtime backup, which you remove manually.<br />The cluster registers the backup some time after it accepts it. For a<br />short grace period after this time, the operator waits for an absent<br />backup. After the grace period, an absent backup fails the step. |  | Optional: \{\} <br /> |
+| `runtimeUnavailableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RuntimeUnavailableSince is when the cluster first answered the runtime<br />backup request of this backup with 503, or with 409 while it scales.<br />Some partitions can take the backup before such an answer. While this<br />field is set, the operator sends the request again for a runtime backup<br />with this ID that it never saw accepted. The cluster accepts the request<br />when no partition holds a higher ID. |  | Optional: \{\} <br /> |
+| `unreachableSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | UnreachableSince is when a step first failed to reach its endpoint,<br />the management API or the search engine. A first answer of the management<br />API that it cannot take the call now also sets it. Exporting can be<br />paused during every step, so the retries have a time limit. After the<br />limit, the step fails, and the backup resumes exporting. The field<br />clears when all calls succeed again. |  | Optional: \{\} <br /> |
+| `failureMessage` _string_ | FailureMessage names the failed step and its error. The operator<br />records it when a step fails and exporting must still resume. Thus the<br />final condition shows the reason after the resume. |  | Optional: \{\} <br /> |
+| `resumeStartedTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ResumeStartedTime is the start of the resume deadline. Only the time<br />of active resume attempts counts against the deadline. A time in which<br />the backup waits, for example for a suspended cluster or an<br />unpublished binding, moves the start forward and does not count. The<br />value stays after a restart of the operator. |  | Optional: \{\} <br /> |
+| `lastResumeAttemptTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | LastResumeAttemptTime is when the last resume attempt ended. The time<br />from it to the start of the next attempt decides whether the start of<br />the deadline moves. The time inside an attempt always counts. |  | Optional: \{\} <br /> |
+| `terminalReason` _string_ | TerminalReason is the Ready reason that the operator recorded when the<br />backup reached its final phase: Completed, Failed, or ResumeFailed. |  | Optional: \{\} <br /> |
+| `resumeFailureMessage` _string_ | ResumeFailureMessage is the last error of the resume of exporting,<br />when the backup stopped the attempts. A backup that failed a step and<br />then failed to resume reports this field and FailureMessage. |  | Optional: \{\} <br /> |
+| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the backup reached a final phase. |  | Optional: \{\} <br /> |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. The Ready condition shows the<br />backup with the reasons Progressing, Completed, Failed, ResumeFailed,<br />ClusterSuspended, BackupInProgress, StorageTypeMismatch,<br />InvalidReference, MissingSecret, and ConnectionFailed. |  | Optional: \{\} <br /> |
+
+
+#### LogicalBackupSearchStep
+
+_Underlying type:_ _string_
+
+LogicalBackupSearchStep is the current step of the backup. After a
+crash or a restart of the operator, the backup continues at this step.
+The request to pause exporting can be sent again after a restart.
+
+_Validation:_
+- Enum: [PauseExporting BackupHistory SnapshotRecords BackupRuntime ResumeExporting]
+
+_Appears in:_
+- [LogicalBackupSearchStatus](#logicalbackupsearchstatus)
+
+| Field | Description |
+| --- | --- |
+| `PauseExporting` |  |
+| `BackupHistory` |  |
+| `SnapshotRecords` |  |
+| `BackupRuntime` |  |
+| `ResumeExporting` |  |
 
 
 #### LogicalBackupStorageSizes
@@ -2489,113 +2489,20 @@ _Appears in:_
 LogicalBackupStorageSizes are the effective restore sizes of the
 components that hold storage. The operator records them when a backup
 starts, so that a restore can create volumes of the correct size. A value
-that the operator cannot compute stays unset. An Elasticsearch backup can
-add a missing value later, while exporting runs. The RDBMS kind never sets
-Elasticsearch, because it does not back up Elasticsearch data.
+that the operator cannot compute stays unset. A search backup can add a
+missing value later, while exporting runs. The RDBMS kind never sets
+Search, because it does not back up the data of a search engine.
 
 
 
 _Appears in:_
-- [LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)
 - [LogicalBackupRDBMSStatus](#logicalbackuprdbmsstatus)
+- [LogicalBackupSearchStatus](#logicalbackupsearchstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `elasticsearch` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Elasticsearch is the effective restore size of one Elasticsearch data<br />volume. |  | Optional: \{\} <br /> |
+| `search` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Search is the effective restore size of one data volume of the search<br />engine. |  | Optional: \{\} <br /> |
 | `zeebe` _[Quantity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#quantity-resource-api)_ | Zeebe is the effective restore size of one broker data volume. |  | Optional: \{\} <br /> |
-
-
-#### LogicalRestoreElasticsearch
-
-
-
-LogicalRestoreElasticsearch restores one completed
-LogicalBackupElasticsearch into one suspended CamundaCluster. It deletes
-the Camunda indices of the target and restores every snapshot of the backup
-into its search engine. Then it gives the brokers empty data volumes and
-runs the Camunda restore application one time for each broker.
-
-The restore prepares the target itself. It suspends the target, waits for
-its brokers to stop, and sets spec.version to the Camunda version of the
-backup. When it completes, it removes the suspension, but only a
-suspension that it applied itself. A failed restore leaves the target
-suspended. A restore that somebody deletes while it runs also leaves the
-target suspended. Empty or half-written broker volumes cause more damage
-under running brokers.
-
-The restore keeps spec.version, with the field manager
-camunda-operator/restore-version. The target runs the version of the
-backup until another manager takes over or removes that field. A manifest
-without spec.version does not change it, because server-side apply
-removes a field only for the manager that set it. This applies also to a
-target that gets its version from a release. The value of the restore wins
-over the release until somebody removes the field.
-
-
-
-
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `apiVersion` _string_ | `core.camunda.io/v1` | | |
-| `kind` _string_ | `LogicalRestoreElasticsearch` | | |
-| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
-| `spec` _[LogicalRestoreElasticsearchSpec](#logicalrestoreelasticsearchspec)_ | spec names the backup to restore and the cluster to restore into. It<br />is immutable. A restore runs one time. To try again, create a new<br />resource. |  | Required: \{\} <br /> |
-| `status` _[LogicalRestoreElasticsearchStatus](#logicalrestoreelasticsearchstatus)_ | status defines the observed state of the restore |  | Optional: \{\} <br /> |
-
-
-#### LogicalRestoreElasticsearchSpec
-
-
-
-LogicalRestoreElasticsearchSpec names the backup to restore and the cluster
-to restore into. The whole spec is immutable. A restore runs one time. To
-try again, create a new resource.
-
-
-
-_Appears in:_
-- [LogicalRestoreElasticsearch](#logicalrestoreelasticsearch)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupElasticsearch to<br />restore from, in the namespace of this restore. |  | Required: \{\} <br /> |
-| `targetClusterRef` _[ClusterRef](#clusterref)_ | TargetClusterRef references the CamundaCluster to restore into. It<br />must name the cluster of the backup, because the restore application<br />reads the primary-storage backup under the prefix of that cluster. The<br />cluster must stay suspended for the whole restore. |  | Required: \{\} <br /> |
-
-
-#### LogicalRestoreElasticsearchStatus
-
-
-
-LogicalRestoreElasticsearchStatus is the progress of the restore to a
-final phase.
-
-
-
-_Appears in:_
-- [LogicalRestoreElasticsearch](#logicalrestoreelasticsearch)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `phase` _[LogicalRestorePhase](#logicalrestorephase)_ | Phase is the phase of the restore. After an interruption, the restore<br />continues at this phase. |  | Enum: [Pending ValidatingCompatibility RestoringSecondaryStorage RestoringPrimaryStorage Completed Failed] <br />Optional: \{\} <br /> |
-| `backupId` _integer_ | BackupID is the backup that the restore reads. The operator records it<br />when the restore starts. Later phases of the restore still read the<br />backup resource, so keep it until the restore completes. |  | Optional: \{\} <br /> |
-| `backend` _string_ | Backend is the search engine that the restore writes, as the scheme,<br />the host, and the port. The operator records it when the restore<br />starts. From then until the final phase, and after it while<br />recoveryHeld is true, no other CamundaCluster starts on this backend.<br />The restore waits while its target does not hold the backend. |  | Optional: \{\} <br /> |
-| `contract` _string_ | Contract is the SearchConfig that held the endpoint of<br />Backend when the restore started. When the endpoint of that contract<br />moves, the restore still holds this contract. |  | Optional: \{\} <br /> |
-| `recoveryHeld` _boolean_ | RecoveryHeld is true while a failed or deleted restore keeps the<br />backend, because the search engine can still recover snapshots that the<br />restore asked for. While it is true, no other CamundaCluster starts on<br />the backend, and the target stays suspended. No other backup or restore<br />of the target starts. A deleted restore stays while it is true. It is<br />unset on a restore that was never held, and false when the hold ends. |  | Optional: \{\} <br /> |
-| `recoveryUnknownSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RecoveryUnknownSince is the start of the current period in which a held<br />restore cannot read the recovery from the search engine. If the recovery stays unknown for ten<br />minutes, the restore releases the backend. |  | Optional: \{\} <br /> |
-| `repository` _string_ | Repository is the snapshot repository that the restore reads from, on<br />the search engine of the target. |  | Optional: \{\} <br /> |
-| `restoredSnapshots` _string array_ | RestoredSnapshots names every snapshot that the restore asked<br />the search engine to restore. After the operator records the names, the<br />restore does not delete the indices again when it continues after an<br />interruption. |  | Optional: \{\} <br /> |
-| `targetClusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | TargetClusterUID records the identity of the target cluster. A cluster<br />that is deleted and created again with the same name is another<br />cluster, and this restore does not apply to it. |  | Optional: \{\} <br /> |
-| `brokers` _integer_ | Brokers is the broker count of the broker StatefulSet. The operator<br />records it before the restore deletes a volume. It sets how many<br />volumes the restore creates again and how many Jobs run. |  | Optional: \{\} <br /> |
-| `primaryJobNames` _string array_ | PrimaryJobNames are the restore application Jobs, one for each broker,<br />in broker order. The operator records them before it creates the Jobs.<br />A completed restore removes these Jobs. The logs of these Jobs explain<br />a failed restore. |  | Optional: \{\} <br /> |
-| `recreatedClaims` _string array_ | RecreatedClaims names the broker data claims that the restore deleted<br />and created again. Thus the restore does not delete a claim two times. |  | Optional: \{\} <br /> |
-| `firstFailedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | FirstFailedAt is when a dependency of the running restore first stopped<br />resolving. The grace period starts at this time. The field can clear if<br />the dependency recovers before the restore deletes target indices or<br />records a recreated broker volume or a broker Job. After that point, the<br />field stays set, so a dependency that fails and recovers again and<br />again does not reset the grace period. |  | Optional: \{\} <br /> |
-| `clusterSuspended` _boolean_ | ClusterSuspended records that this restore suspended its target<br />cluster. The restore removes that suspension when it reaches<br />Completed. A cluster that its owner suspended has no such record, so<br />it stays suspended. The cluster of a failed restore also stays<br />suspended. |  | Optional: \{\} <br /> |
-| `terminalReason` _string_ | TerminalReason is the Ready reason that the operator recorded when the<br />restore reached its final phase. |  | Optional: \{\} <br /> |
-| `failureMessage` _string_ | FailureMessage names the failed phase and its error. The Ready<br />condition has the same message. |  | Optional: \{\} <br /> |
-| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the restore reached a final phase. |  | Optional: \{\} <br /> |
-| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state of the restore. |  | Optional: \{\} <br /> |
 
 
 #### LogicalRestorePhase
@@ -2610,8 +2517,8 @@ _Validation:_
 - Enum: [Pending ValidatingCompatibility RestoringSecondaryStorage RestoringPrimaryStorage Completed Failed]
 
 _Appears in:_
-- [LogicalRestoreElasticsearchStatus](#logicalrestoreelasticsearchstatus)
 - [LogicalRestoreRDBMSStatus](#logicalrestorerdbmsstatus)
+- [LogicalRestoreSearchStatus](#logicalrestoresearchstatus)
 
 | Field | Description |
 | --- | --- |
@@ -2699,6 +2606,99 @@ _Appears in:_
 | `backend` _string_ | Backend is the logical database that the restore writes, as the host,<br />the port, and the database name. The operator records it when the<br />restore starts. From then until the final phase, no other<br />CamundaCluster starts on this backend. The restore waits while its<br />target does not hold the backend. |  | Optional: \{\} <br /> |
 | `contract` _string_ | Contract is the DatabaseServerConfig and the database name of Backend<br />when the restore started. When the DatabaseServerConfig moves to<br />another address, the restore still holds this contract. |  | Optional: \{\} <br /> |
 | `databaseRestore` _string_ | DatabaseRestore names the DatabaseRestore that writes the dump of the<br />backup into the logical database of the target. It has the name of this<br />restore, and this restore controls it. |  | Optional: \{\} <br /> |
+| `targetClusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | TargetClusterUID records the identity of the target cluster. A cluster<br />that is deleted and created again with the same name is another<br />cluster, and this restore does not apply to it. |  | Optional: \{\} <br /> |
+| `brokers` _integer_ | Brokers is the broker count of the broker StatefulSet. The operator<br />records it before the restore deletes a volume. It sets how many<br />volumes the restore creates again and how many Jobs run. |  | Optional: \{\} <br /> |
+| `primaryJobNames` _string array_ | PrimaryJobNames are the restore application Jobs, one for each broker,<br />in broker order. The operator records them before it creates the Jobs.<br />A completed restore removes these Jobs. The logs of these Jobs explain<br />a failed restore. |  | Optional: \{\} <br /> |
+| `recreatedClaims` _string array_ | RecreatedClaims names the broker data claims that the restore deleted<br />and created again. Thus the restore does not delete a claim two times. |  | Optional: \{\} <br /> |
+| `firstFailedAt` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | FirstFailedAt is when a dependency of the running restore first stopped<br />resolving. The grace period starts at this time. The field can clear if<br />the dependency recovers before the restore deletes target indices or<br />records a recreated broker volume or a broker Job. After that point, the<br />field stays set, so a dependency that fails and recovers again and<br />again does not reset the grace period. |  | Optional: \{\} <br /> |
+| `clusterSuspended` _boolean_ | ClusterSuspended records that this restore suspended its target<br />cluster. The restore removes that suspension when it reaches<br />Completed. A cluster that its owner suspended has no such record, so<br />it stays suspended. The cluster of a failed restore also stays<br />suspended. |  | Optional: \{\} <br /> |
+| `terminalReason` _string_ | TerminalReason is the Ready reason that the operator recorded when the<br />restore reached its final phase. |  | Optional: \{\} <br /> |
+| `failureMessage` _string_ | FailureMessage names the failed phase and its error. The Ready<br />condition has the same message. |  | Optional: \{\} <br /> |
+| `completionTime` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | CompletionTime is when the restore reached a final phase. |  | Optional: \{\} <br /> |
+| `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state of the restore. |  | Optional: \{\} <br /> |
+
+
+#### LogicalRestoreSearch
+
+
+
+LogicalRestoreSearch restores one completed
+LogicalBackupSearch into one suspended CamundaCluster. It deletes
+the Camunda indices of the target and restores every snapshot of the backup
+into its search engine. Then it gives the brokers empty data volumes and
+runs the Camunda restore application one time for each broker.
+
+The restore prepares the target itself. It suspends the target, waits for
+its brokers to stop, and sets spec.version to the Camunda version of the
+backup. When it completes, it removes the suspension, but only a
+suspension that it applied itself. A failed restore leaves the target
+suspended. A restore that somebody deletes while it runs also leaves the
+target suspended. Empty or half-written broker volumes cause more damage
+under running brokers.
+
+The restore keeps spec.version, with the field manager
+camunda-operator/restore-version. The target runs the version of the
+backup until another manager takes over or removes that field. A manifest
+without spec.version does not change it, because server-side apply
+removes a field only for the manager that set it. This applies also to a
+target that gets its version from a release. The value of the restore wins
+over the release until somebody removes the field.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `LogicalRestoreSearch` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[LogicalRestoreSearchSpec](#logicalrestoresearchspec)_ | spec names the backup to restore and the cluster to restore into. It<br />is immutable. A restore runs one time. To try again, create a new<br />resource. |  | Required: \{\} <br /> |
+| `status` _[LogicalRestoreSearchStatus](#logicalrestoresearchstatus)_ | status defines the observed state of the restore |  | Optional: \{\} <br /> |
+
+
+#### LogicalRestoreSearchSpec
+
+
+
+LogicalRestoreSearchSpec names the backup to restore and the cluster
+to restore into. The whole spec is immutable. A restore runs one time. To
+try again, create a new resource.
+
+
+
+_Appears in:_
+- [LogicalRestoreSearch](#logicalrestoresearch)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `backupRef` _[LogicalBackupRef](#logicalbackupref)_ | BackupRef references the completed LogicalBackupSearch to<br />restore from, in the namespace of this restore. |  | Required: \{\} <br /> |
+| `targetClusterRef` _[ClusterRef](#clusterref)_ | TargetClusterRef references the CamundaCluster to restore into. It<br />must name the cluster of the backup, because the restore application<br />reads the primary-storage backup under the prefix of that cluster. The<br />cluster must stay suspended for the whole restore. |  | Required: \{\} <br /> |
+
+
+#### LogicalRestoreSearchStatus
+
+
+
+LogicalRestoreSearchStatus is the progress of the restore to a
+final phase.
+
+
+
+_Appears in:_
+- [LogicalRestoreSearch](#logicalrestoresearch)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `phase` _[LogicalRestorePhase](#logicalrestorephase)_ | Phase is the phase of the restore. After an interruption, the restore<br />continues at this phase. |  | Enum: [Pending ValidatingCompatibility RestoringSecondaryStorage RestoringPrimaryStorage Completed Failed] <br />Optional: \{\} <br /> |
+| `backupId` _integer_ | BackupID is the backup that the restore reads. The operator records it<br />when the restore starts. Later phases of the restore still read the<br />backup resource, so keep it until the restore completes. |  | Optional: \{\} <br /> |
+| `backend` _string_ | Backend is the search engine that the restore writes, as the scheme,<br />the host, and the port. The operator records it when the restore<br />starts. From then until the final phase, and after it while<br />recoveryHeld is true, no other CamundaCluster starts on this backend.<br />The restore waits while its target does not hold the backend. |  | Optional: \{\} <br /> |
+| `contract` _string_ | Contract is the SearchConfig that held the endpoint of<br />Backend when the restore started. When the endpoint of that contract<br />moves, the restore still holds this contract. |  | Optional: \{\} <br /> |
+| `recoveryHeld` _boolean_ | RecoveryHeld is true while a failed or deleted restore keeps the<br />backend, because the search engine can still recover snapshots that the<br />restore asked for. While it is true, no other CamundaCluster starts on<br />the backend, and the target stays suspended. No other backup or restore<br />of the target starts. A deleted restore stays while it is true. It is<br />unset on a restore that was never held, and false when the hold ends. |  | Optional: \{\} <br /> |
+| `recoveryUnknownSince` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | RecoveryUnknownSince is the start of the current period in which a held<br />restore cannot read the recovery from the search engine. If the recovery stays unknown for ten<br />minutes, the restore releases the backend. |  | Optional: \{\} <br /> |
+| `repository` _string_ | Repository is the snapshot repository that the restore reads from, on<br />the search engine of the target. |  | Optional: \{\} <br /> |
+| `restoredSnapshots` _string array_ | RestoredSnapshots names every snapshot that the restore asked<br />the search engine to restore. After the operator records the names, the<br />restore does not delete the indices again when it continues after an<br />interruption. |  | Optional: \{\} <br /> |
 | `targetClusterUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | TargetClusterUID records the identity of the target cluster. A cluster<br />that is deleted and created again with the same name is another<br />cluster, and this restore does not apply to it. |  | Optional: \{\} <br /> |
 | `brokers` _integer_ | Brokers is the broker count of the broker StatefulSet. The operator<br />records it before the restore deletes a volume. It sets how many<br />volumes the restore creates again and how many Jobs run. |  | Optional: \{\} <br /> |
 | `primaryJobNames` _string array_ | PrimaryJobNames are the restore application Jobs, one for each broker,<br />in broker order. The operator records them before it creates the Jobs.<br />A completed restore removes these Jobs. The logs of these Jobs explain<br />a failed restore. |  | Optional: \{\} <br /> |
@@ -3197,7 +3197,7 @@ the set or send a deletion to the wrong place.
 
 
 _Appears in:_
-- [LogicalBackupElasticsearchStatus](#logicalbackupelasticsearchstatus)
+- [LogicalBackupSearchStatus](#logicalbackupsearchstatus)
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
@@ -3665,8 +3665,8 @@ in the status.
 
 
 _Appears in:_
-- [LogicalRestoreElasticsearchStatus](#logicalrestoreelasticsearchstatus)
 - [LogicalRestoreRDBMSStatus](#logicalrestorerdbmsstatus)
+- [LogicalRestoreSearchStatus](#logicalrestoresearchstatus)
 - [PointInTimeRestoreStatus](#pointintimerestorestatus)
 
 | Field | Description | Default | Validation |

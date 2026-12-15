@@ -964,10 +964,10 @@ export interface LogicalBackupRDBMSStatus {
    */
   storageSizes?: {
     /**
-     * Elasticsearch is the effective restore size of one Elasticsearch data
-     * volume.
+     * Search is the effective restore size of one data volume of the search
+     * engine.
      */
-    elasticsearch?: number | string;
+    search?: number | string;
     /**
      * Zeebe is the effective restore size of one broker data volume.
      */

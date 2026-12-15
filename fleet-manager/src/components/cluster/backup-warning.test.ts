@@ -153,7 +153,7 @@ const none: Expect = () => ({ kind: "none" });
 
 const es = (status: object): RollBackupLike =>
   ({
-    kind: "LogicalBackupElasticsearch",
+    kind: "LogicalBackupSearch",
     metadata: { namespace: "team-a", name: "nightly" },
     spec: { clusterRef: { name: "orders" } },
     status,

@@ -1,0 +1,91 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package logicalrestoresearch
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/log/zap"
+
+	"github.com/konsole-is/camunda-operator/test/envtest"
+)
+
+// timeout and interval bound the Eventually polling of every envtest
+// assertion.
+const (
+	timeout  = envtest.Timeout
+	interval = envtest.Interval
+)
+
+// midRunGrace is how long a started restore of the suite waits on a
+// dependency that stopped resolving. It is short, so the specs that prove the
+// grace runs out finish inside the test timeout, and wide enough that a spec
+// which breaks a dependency for one look can assert the hold first.
+const midRunGrace = 3 * time.Second
+
+// retryInterval paces a hold in Pending that no watch resolves. It stays under
+// the test timeout, so a spec that waits for the timer still finishes. It stays
+// above watchWindow, so watchWindow tells a watch from the timer.
+const retryInterval = 5 * time.Second
+
+// watchWindow is the budget of a wake that a watch delivers. The chain is the
+// watch event, the enqueue, one reconcile, and the status write. The window
+// stays under retryInterval, so only a watch ends a hold inside it.
+const watchWindow = 2 * time.Second
+
+// claimNamespace holds the storage claim Leases of the suite. It exists in
+// every envtest API server.
+const claimNamespace = "default"
+
+var (
+	env       *envtest.Env
+	ctx       context.Context
+	k8sClient client.Client
+)
+
+func TestLogicalRestoreSearchController(t *testing.T) {
+	RegisterFailHandler(Fail)
+
+	RunSpecs(t, "LogicalRestoreSearch Controller Suite")
+}
+
+var _ = BeforeSuite(func() {
+	logf.SetLogger(zap.New(zap.WriteTo(GinkgoWriter), zap.UseDevMode(true)))
+
+	env = envtest.Start(func(mgr ctrl.Manager) error {
+		return New(mgr.GetClient(), mgr.GetAPIReader(), mgr.GetScheme(), Options{
+			ClaimNamespace: claimNamespace,
+			PollInterval:   100 * time.Millisecond,
+			RetryInterval:  retryInterval,
+			MidRunGrace:    midRunGrace,
+		}).SetupWithManager(mgr)
+	})
+
+	ctx, k8sClient = env.Ctx, env.Client
+})
+
+var _ = AfterSuite(func() {
+	By("tearing down the test environment")
+	Eventually(env.Stop, time.Minute, time.Second).Should(Succeed())
+})

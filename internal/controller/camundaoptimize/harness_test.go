@@ -321,7 +321,7 @@ func (h *reconcileHarness) runForeignWriter() {
 func (h *reconcileHarness) runForeignRestore(t *testing.T) {
 	t.Helper()
 	writer := storagewriter.Writer{
-		Kind:       "LogicalRestoreElasticsearch",
+		Kind:       "LogicalRestoreSearch",
 		Namespace:  "team-b",
 		Name:       "restore",
 		UID:        "uid-restore",

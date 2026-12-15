@@ -222,11 +222,11 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
     elasticsearchBackups: [
       {
         apiVersion: "core.camunda.io/v1",
-        kind: "LogicalBackupElasticsearch",
+        kind: "LogicalBackupSearch",
         metadata: { namespace: "team-pay", name: "billing-nightly" },
         spec: { clusterRef: { name: "billing" } },
         status: { phase: "Pending" },
-      } as Resource<"LogicalBackupElasticsearch">,
+      } as Resource<"LogicalBackupSearch">,
     ],
     rdbmsBackups: [],
     ...over,

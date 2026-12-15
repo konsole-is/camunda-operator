@@ -27,7 +27,7 @@ describe("loadRolloutLists", () => {
         "PluginSection",
         "PluginRegistration",
         "PluginRequest",
-        "LogicalBackupElasticsearch",
+        "LogicalBackupSearch",
         "LogicalBackupRDBMS",
       ].map((kind) => ({ kind, opts: {} })),
     );

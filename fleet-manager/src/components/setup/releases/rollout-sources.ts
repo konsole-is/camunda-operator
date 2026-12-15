@@ -1,7 +1,7 @@
 "use client";
 
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
-import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
+import type { LogicalBackupSearch } from "@/generated/crds/logicalbackupsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
@@ -25,7 +25,7 @@ export type RolloutLists = {
   sections: PluginSection[];
   registrations: PluginRegistration[];
   requests: PluginRequest[];
-  elasticsearchBackups: LogicalBackupElasticsearch[];
+  elasticsearchBackups: LogicalBackupSearch[];
   rdbmsBackups: LogicalBackupRDBMS[];
 };
 
@@ -48,7 +48,7 @@ export function useRolloutSources(
     registrations: useLive("PluginRegistration", initial.registrations),
     requests: useLive("PluginRequest", initial.requests),
     elasticsearchBackups: useLive(
-      "LogicalBackupElasticsearch",
+      "LogicalBackupSearch",
       initial.elasticsearchBackups,
     ),
     rdbmsBackups: useLive("LogicalBackupRDBMS", initial.rdbmsBackups),

@@ -119,29 +119,29 @@ export const coreDatabaseServerConfigConditionTypes = [
 ] as const;
 export type CoreDatabaseServerConfigConditionType = (typeof coreDatabaseServerConfigConditionTypes)[number];
 
-export const coreLogicalBackupElasticsearchConditionTypes = [
-  "MirroredSecretsReady",
-  "Ready",
-] as const;
-export type CoreLogicalBackupElasticsearchConditionType = (typeof coreLogicalBackupElasticsearchConditionTypes)[number];
-
 export const coreLogicalBackupRDBMSConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
 ] as const;
 export type CoreLogicalBackupRDBMSConditionType = (typeof coreLogicalBackupRDBMSConditionTypes)[number];
 
-export const coreLogicalRestoreElasticsearchConditionTypes = [
+export const coreLogicalBackupSearchConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
 ] as const;
-export type CoreLogicalRestoreElasticsearchConditionType = (typeof coreLogicalRestoreElasticsearchConditionTypes)[number];
+export type CoreLogicalBackupSearchConditionType = (typeof coreLogicalBackupSearchConditionTypes)[number];
 
 export const coreLogicalRestoreRDBMSConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
 ] as const;
 export type CoreLogicalRestoreRDBMSConditionType = (typeof coreLogicalRestoreRDBMSConditionTypes)[number];
+
+export const coreLogicalRestoreSearchConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreLogicalRestoreSearchConditionType = (typeof coreLogicalRestoreSearchConditionTypes)[number];
 
 export const coreManagementAuthConfigConditionTypes = [
   "MirroredSecretsReady",

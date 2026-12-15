@@ -119,11 +119,11 @@ export type ClusterPageData = {
   pods: Resource<"Pod">[];
   podSelector: string;
   backups: {
-    elasticsearch: Resource<"LogicalBackupElasticsearch">[];
+    elasticsearch: Resource<"LogicalBackupSearch">[];
     rdbms: Resource<"LogicalBackupRDBMS">[];
   };
   restores: {
-    elasticsearch: Resource<"LogicalRestoreElasticsearch">[];
+    elasticsearch: Resource<"LogicalRestoreSearch">[];
     rdbms: Resource<"LogicalRestoreRDBMS">[];
     pointInTime: Resource<"PointInTimeRestore">[];
   };
@@ -246,7 +246,7 @@ export function ClusterView({
     initial.pods,
   );
   const backupsES = useResources(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     { namespace: ns },
     initial.backups.elasticsearch,
   );
@@ -256,7 +256,7 @@ export function ClusterView({
     initial.backups.rdbms,
   );
   const restoresES = useResources(
-    "LogicalRestoreElasticsearch",
+    "LogicalRestoreSearch",
     { namespace: ns },
     initial.restores.elasticsearch,
   );
@@ -354,9 +354,9 @@ export function ClusterView({
   ] as const;
   const followedLists = [
     ...sectionLists,
-    { kind: "LogicalBackupElasticsearch", opts: { namespace: ns } },
+    { kind: "LogicalBackupSearch", opts: { namespace: ns } },
     { kind: "LogicalBackupRDBMS", opts: { namespace: ns } },
-    { kind: "LogicalRestoreElasticsearch", opts: { namespace: ns } },
+    { kind: "LogicalRestoreSearch", opts: { namespace: ns } },
     { kind: "LogicalRestoreRDBMS", opts: { namespace: ns } },
     { kind: "PointInTimeRestore", opts: { namespace: ns } },
     { kind: "Database", opts: {} },
@@ -432,9 +432,9 @@ export function ClusterView({
       ["SearchConfig", searchConfigs],
       ["PluginRequest", requests],
       ["Pod", pods],
-      ["LogicalBackupElasticsearch", backupsES],
+      ["LogicalBackupSearch", backupsES],
       ["LogicalBackupRDBMS", backupsRDBMS],
-      ["LogicalRestoreElasticsearch", restoresES],
+      ["LogicalRestoreSearch", restoresES],
       ["LogicalRestoreRDBMS", restoresRDBMS],
       ["PointInTimeRestore", restoresPITR],
       ["ObjectStorageConfig", objectStorage],

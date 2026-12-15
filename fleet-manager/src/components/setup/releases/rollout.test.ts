@@ -361,13 +361,9 @@ describe("unreadRolloutKinds", () => {
           { kind: "CamundaClusterClaim", message: "forbidden" },
           { kind: "DatabaseServer", message: "forbidden" },
         ],
-        stale: ["CamundaClusterClaim", "LogicalBackupElasticsearch"],
+        stale: ["CamundaClusterClaim", "LogicalBackupSearch"],
       }),
-    ).toEqual([
-      "CamundaClusterClaim",
-      "DatabaseServer",
-      "LogicalBackupElasticsearch",
-    ]);
+    ).toEqual(["CamundaClusterClaim", "DatabaseServer", "LogicalBackupSearch"]);
     expect(unreadRolloutKinds({})).toEqual([]);
   });
 

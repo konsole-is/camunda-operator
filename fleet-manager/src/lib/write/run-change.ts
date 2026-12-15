@@ -575,7 +575,7 @@ const SERVER_METADATA = [
 ];
 
 const BACKUP_KINDS: readonly string[] = [
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
 ];
 const BACKUP_METADATA: readonly string[] = [
@@ -668,17 +668,17 @@ export async function runBackupChange(
 }
 
 const RESTORE_OF = {
-  LogicalBackupElasticsearch: "LogicalRestoreElasticsearch",
+  LogicalBackupSearch: "LogicalRestoreSearch",
   LogicalBackupRDBMS: "LogicalRestoreRDBMS",
 } as const;
 
 const BACKUP_OF = {
-  LogicalRestoreElasticsearch: "LogicalBackupElasticsearch",
+  LogicalRestoreSearch: "LogicalBackupSearch",
   LogicalRestoreRDBMS: "LogicalBackupRDBMS",
 } as const;
 
 const RESTORE_KINDS = [
-  "LogicalRestoreElasticsearch",
+  "LogicalRestoreSearch",
   "LogicalRestoreRDBMS",
   "PointInTimeRestore",
 ] as const;

@@ -1039,7 +1039,7 @@ describe("createChangeSchema", () => {
 describe("backupChangeSchema", () => {
   const core = "core.camunda.io/v1";
   const schema = backupChangeSchema({ namespace: "team-a", name: "orders" });
-  const backup = (kind = "LogicalBackupElasticsearch", over: object = {}) => ({
+  const backup = (kind = "LogicalBackupSearch", over: object = {}) => ({
     apiVersion: core,
     kind,
     metadata: { name: "orders-manual-1", namespace: "team-a" },
@@ -1059,7 +1059,7 @@ describe("backupChangeSchema", () => {
       ...over,
     };
   };
-  const ref = (kind = "LogicalBackupElasticsearch", over: object = {}) => ({
+  const ref = (kind = "LogicalBackupSearch", over: object = {}) => ({
     apiVersion: core,
     kind,
     namespace: "team-a",
@@ -1075,7 +1075,7 @@ describe("backupChangeSchema", () => {
   });
   const ok = (c: unknown) => schema.safeParse(c).success;
 
-  it.each(["LogicalBackupElasticsearch", "LogicalBackupRDBMS"])(
+  it.each(["LogicalBackupSearch", "LogicalBackupRDBMS"])(
     "accepts one new %s of the cluster, straight to the cluster",
     (kind) => {
       expect(ok(created(backup(kind)))).toBe(true);
@@ -1092,7 +1092,7 @@ describe("backupChangeSchema", () => {
     expect(ok(created(backup(undefined, { metadata })))).toBe(true);
   });
 
-  it.each(["LogicalBackupElasticsearch", "LogicalBackupRDBMS"])(
+  it.each(["LogicalBackupSearch", "LogicalBackupRDBMS"])(
     "accepts the delete of one %s in the namespace of the cluster",
     (kind) => {
       expect(ok(deleted(ref(kind)))).toBe(true);
@@ -1103,7 +1103,7 @@ describe("backupChangeSchema", () => {
     expect(
       ok(
         deleted(ref(), {
-          uids: { "LogicalBackupElasticsearch/team-a/orders-manual-1": "u-1" },
+          uids: { "LogicalBackupSearch/team-a/orders-manual-1": "u-1" },
         }),
       ),
     ).toBe(true);
@@ -1115,7 +1115,7 @@ describe("backupChangeSchema", () => {
     [
       "a UID on a new backup",
       created(backup(), {
-        uids: { "LogicalBackupElasticsearch/team-a/orders-manual-1": "u-1" },
+        uids: { "LogicalBackupSearch/team-a/orders-manual-1": "u-1" },
       }),
     ],
     ["directOnly false", created(backup(), { directOnly: false })],
@@ -1125,7 +1125,7 @@ describe("backupChangeSchema", () => {
       "a precondition on a delete",
       deleted(ref(), {
         preconditions: {
-          "LogicalBackupElasticsearch/team-a/orders-manual-1": "7",
+          "LogicalBackupSearch/team-a/orders-manual-1": "7",
         },
       }),
     ],
@@ -1135,8 +1135,8 @@ describe("backupChangeSchema", () => {
         ...created(backup()),
         apply: [backup(), backup(undefined, { metadata: other })],
         create: [
-          "LogicalBackupElasticsearch/team-a/orders-manual-1",
-          "LogicalBackupElasticsearch/team-a/orders-manual-2",
+          "LogicalBackupSearch/team-a/orders-manual-1",
+          "LogicalBackupSearch/team-a/orders-manual-2",
         ],
       },
     ],
@@ -1247,7 +1247,7 @@ describe("backupChangeSchema, restores", () => {
   };
   const ok = (c: unknown) => schema.safeParse(c).success;
 
-  it.each(["LogicalRestoreElasticsearch", "LogicalRestoreRDBMS"])(
+  it.each(["LogicalRestoreSearch", "LogicalRestoreRDBMS"])(
     "accepts one new %s of a backup into the cluster, straight to the cluster",
     (kind) => {
       expect(ok(created(logical(kind)))).toBe(true);
@@ -1944,13 +1944,13 @@ describe("take-over lists", () => {
       uids: { [claimKey]: "uid-1" },
       generations: { [claimKey]: 3 },
     };
-    const backupKey = "LogicalBackupElasticsearch/team-a/orders-manual-1";
+    const backupKey = "LogicalBackupSearch/team-a/orders-manual-1";
     const backup = {
       intent: "Back up orders",
       apply: [
         {
           apiVersion: "core.camunda.io/v1",
-          kind: "LogicalBackupElasticsearch",
+          kind: "LogicalBackupSearch",
           metadata: { name: "orders-manual-1", namespace: "team-a" },
           spec: { clusterRef: { name: "orders" } },
         },

@@ -1242,15 +1242,12 @@ describe("the direct writer against envtest", () => {
 
     expect(
       await firstExisting(
-        [
-          backupRef("LogicalBackupElasticsearch"),
-          backupRef("LogicalBackupRDBMS"),
-        ],
+        [backupRef("LogicalBackupSearch"), backupRef("LogicalBackupRDBMS")],
         kc,
       ),
     ).toEqual(backupRef("LogicalBackupRDBMS"));
     expect(
-      await firstExisting([backupRef("LogicalBackupElasticsearch")], kc),
+      await firstExisting([backupRef("LogicalBackupSearch")], kc),
     ).toBeUndefined();
   });
 

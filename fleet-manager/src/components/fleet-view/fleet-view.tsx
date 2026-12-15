@@ -85,7 +85,7 @@ const PLANE_KINDS = [
 // A failed read of one of these kinds can hide an entry of Needs attention.
 const ATTENTION_KINDS = [
   ...UNREAD_EMPTY,
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
   "PluginRegistration",
   ...PLANE_KINDS,
@@ -483,9 +483,9 @@ export function FleetViewLive({
   );
   const optimizes = useResources("CamundaOptimize", {}, initial.optimizes);
   const backupsES = useResources(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     {},
-    initial.backups.filter((b) => b.kind === "LogicalBackupElasticsearch"),
+    initial.backups.filter((b) => b.kind === "LogicalBackupSearch"),
   );
   const backupsRDBMS = useResources(
     "LogicalBackupRDBMS",
@@ -542,7 +542,7 @@ export function FleetViewLive({
     ["SearchConfig", searchConfigs],
     ["DatabaseConfig", databaseConfigs],
     ["CamundaOptimize", optimizes],
-    ["LogicalBackupElasticsearch", backupsES],
+    ["LogicalBackupSearch", backupsES],
     ["LogicalBackupRDBMS", backupsRDBMS],
     ["Environment", environments],
     ["Namespace", namespaces],

@@ -244,7 +244,7 @@ func scheduledOf(schedule *v1.BackupSchedule) []client.Object {
 	GinkgoHelper()
 	selector := client.MatchingLabels{labels.BackupScheduleKey: labels.OwnerName(schedule.Name)}
 
-	var es v1.LogicalBackupElasticsearchList
+	var es v1.LogicalBackupSearchList
 	Expect(k8sClient.List(ctx, &es, client.InNamespace(schedule.Namespace), selector)).To(Succeed())
 	var rdbms v1.LogicalBackupRDBMSList
 	Expect(k8sClient.List(ctx, &rdbms, client.InNamespace(schedule.Namespace), selector)).To(Succeed())
@@ -329,7 +329,7 @@ var _ = Describe("BackupSchedule controller", func() {
 		clock.Set(time.Now().UTC())
 	})
 
-	It("creates a LogicalBackupElasticsearch for an Elasticsearch cluster at the trigger", func() {
+	It("creates a LogicalBackupSearch for an Elasticsearch cluster at the trigger", func() {
 		w := createWorld(clusterstorage.KindSearch)
 		schedule, trigger := createSchedule(w)
 
@@ -351,7 +351,7 @@ var _ = Describe("BackupSchedule controller", func() {
 
 		name := schedule.Name + "-" + strconv.FormatInt(trigger.Unix(), 10)
 		Eventually(func(g Gomega) {
-			var backup v1.LogicalBackupElasticsearch
+			var backup v1.LogicalBackupSearch
 			g.Expect(k8sClient.Get(
 				ctx,
 				client.ObjectKey{Namespace: w.namespace, Name: name},
@@ -523,7 +523,7 @@ var _ = Describe("BackupSchedule controller", func() {
 
 		name := schedule.Name + "-" + strconv.FormatInt(second.Unix(), 10)
 		Eventually(func(g Gomega) {
-			var backup v1.LogicalBackupElasticsearch
+			var backup v1.LogicalBackupSearch
 			g.Expect(k8sClient.Get(
 				ctx,
 				client.ObjectKey{Namespace: w.namespace, Name: name},

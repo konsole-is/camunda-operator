@@ -139,9 +139,9 @@ func TestALongOwnerNameFitsALabelValue(t *testing.T) {
 	owners := []Owner{
 		Cluster(strings.Repeat("c", 253)),
 		Database(strings.Repeat("d", 253)),
-		LogicalBackupElasticsearch(strings.Repeat("l", 253)),
+		LogicalBackupSearch(strings.Repeat("l", 253)),
 		LogicalBackupRDBMS(strings.Repeat("r", 253)),
-		LogicalRestoreElasticsearch(strings.Repeat("x", 253)),
+		LogicalRestoreSearch(strings.Repeat("x", 253)),
 		LogicalRestoreRDBMS(strings.Repeat("y", 253)),
 		BackupSchedule(strings.Repeat("s", 253)),
 		PointInTimeRestore(strings.Repeat("p", 253)),
@@ -232,7 +232,7 @@ func TestKeysThatTheUserDocsSelectOnAreStable(t *testing.T) {
 	assert.Equal(t, "camunda.io/storage-claim", StorageClaimKey)
 	assert.Equal(t, "camunda.io/writer-uid", StorageHolderUIDKey)
 	assert.Equal(t, "camunda.io/backup-schedule", BackupScheduleKey)
-	assert.Equal(t, "camunda.io/logical-restore-elasticsearch", LogicalRestoreElasticsearchKey)
+	assert.Equal(t, "camunda.io/logical-restore-search", LogicalRestoreSearchKey)
 	assert.Equal(t, "camunda.io/logical-restore-rdbms", LogicalRestoreRDBMSKey)
 	assert.Equal(t, "camunda.io/point-in-time-restore", PointInTimeRestoreKey)
 	assert.Equal(t, "camunda.io/database-backup", DatabaseBackupKey)

@@ -72,7 +72,7 @@ export function useConnectionSources(
   const optimizes = useLive("CamundaOptimize", initial.optimizes);
   const planes = useLive("CamundaManagementCluster", initial.planes);
   const elasticsearchBackups = useLive(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     initial.elasticsearchBackups,
   );
   const rdbmsBackups = useLive("LogicalBackupRDBMS", initial.rdbmsBackups);

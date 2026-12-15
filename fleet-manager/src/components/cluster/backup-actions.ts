@@ -50,7 +50,7 @@ export type BackupContext = {
 
 /** backupKindOf gives the kind of a backup on storage, or undefined for none and unknown storage. */
 export function backupKindOf(storage: BackupStorage): BackupKind | undefined {
-  if (storage.kind === "elasticsearch") return "LogicalBackupElasticsearch";
+  if (storage.kind === "elasticsearch") return "LogicalBackupSearch";
   if (storage.kind === "rdbms") return "LogicalBackupRDBMS";
   return undefined;
 }
@@ -165,7 +165,7 @@ export function backUpNow(context: BackupContext): BackUpNow {
   }
   if (storage.missing) {
     const backup =
-      kind === "LogicalBackupElasticsearch"
+      kind === "LogicalBackupSearch"
         ? "An Elasticsearch backup"
         : "A PostgreSQL backup";
     return {
@@ -263,7 +263,7 @@ export function deleteLines(row: BackupRow): {
   const runs = row.phase !== "Completed" && row.phase !== "Failed";
   const goes: string[] = [];
   const stays: string[] = [];
-  if (row.kind === "LogicalBackupElasticsearch") {
+  if (row.kind === "LogicalBackupSearch") {
     goes.push(
       `Backup ${row.name}, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.`,
     );
@@ -288,13 +288,12 @@ export function deleteLines(row: BackupRow): {
 }
 
 /** LogicalRestoreKind is the kind of a restore from a backup. */
-export type LogicalRestoreKind =
-  "LogicalRestoreElasticsearch" | "LogicalRestoreRDBMS";
+export type LogicalRestoreKind = "LogicalRestoreSearch" | "LogicalRestoreRDBMS";
 
 /** restoreKindOf gives the kind of the restore that reads a backup of kind. */
 export function restoreKindOf(kind: BackupKind): LogicalRestoreKind {
-  return kind === "LogicalBackupElasticsearch"
-    ? "LogicalRestoreElasticsearch"
+  return kind === "LogicalBackupSearch"
+    ? "LogicalRestoreSearch"
     : "LogicalRestoreRDBMS";
 }
 
@@ -398,7 +397,7 @@ export function restoreConfirm(
   context: BackupContext,
   row: BackupRow,
 ): RestoreConfirm {
-  const es = row.kind === "LogicalBackupElasticsearch";
+  const es = row.kind === "LogicalBackupSearch";
   const cluster = context.clusterVersion
     ? `The cluster has ${context.clusterVersion}.`
     : "The cluster reports no Camunda version yet.";

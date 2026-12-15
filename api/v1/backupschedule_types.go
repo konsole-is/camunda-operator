@@ -25,7 +25,7 @@ import (
 type BackupScheduleSpec struct {
 	// ClusterRef references the CamundaCluster to back up. At each trigger,
 	// the operator creates the backup kind for the storage type of the
-	// cluster: LogicalBackupElasticsearch or LogicalBackupRDBMS.
+	// cluster: LogicalBackupSearch or LogicalBackupRDBMS.
 	// +required
 	ClusterRef ClusterRef `json:"clusterRef"`
 	// Schedule is when the backups run: a five-field cron expression

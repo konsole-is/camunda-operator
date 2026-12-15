@@ -46,7 +46,7 @@ import (
 const claimNamespace = "ns"
 
 var (
-	first  = clusterclaim.Claimant{Kind: "LogicalBackupElasticsearch", Name: "nightly", UID: types.UID("uid-first")}
+	first  = clusterclaim.Claimant{Kind: "LogicalBackupSearch", Name: "nightly", UID: types.UID("uid-first")}
 	second = clusterclaim.Claimant{Kind: "LogicalBackupRDBMS", Name: "adhoc", UID: types.UID("uid-second")}
 )
 
@@ -71,9 +71,9 @@ func holderResource(claimant clusterclaim.Claimant, phase v1.LogicalBackupPhase)
 			Status:     v1.LogicalBackupRDBMSStatus{Phase: phase},
 		}
 	}
-	return &v1.LogicalBackupElasticsearch{
+	return &v1.LogicalBackupSearch{
 		ObjectMeta: objectMeta(claimant),
-		Status:     v1.LogicalBackupElasticsearchStatus{Phase: phase},
+		Status:     v1.LogicalBackupSearchStatus{Phase: phase},
 	}
 }
 
@@ -92,7 +92,7 @@ func readyReason(reason string) []metav1.Condition {
 // ResumeFailed: terminal, and the cluster's exporting is still paused. The
 // terminal reason is unset, so the Ready condition alone decides.
 func resumeFailedHolder(claimant clusterclaim.Claimant) client.Object {
-	backup := holderResource(claimant, v1.LogicalBackupFailed).(*v1.LogicalBackupElasticsearch)
+	backup := holderResource(claimant, v1.LogicalBackupFailed).(*v1.LogicalBackupSearch)
 	backup.Status.Conditions = readyReason(v1.ReasonResumeFailed)
 	return backup
 }
@@ -119,6 +119,12 @@ func logicalRestoreHolder(claimant clusterclaim.Claimant, terminal bool) client.
 		phase = v1.LogicalRestoreCompleted
 	}
 
+	if claimant.Kind == "LogicalRestoreSearch" {
+		return &v1.LogicalRestoreSearch{
+			ObjectMeta: objectMeta(claimant),
+			Status:     v1.LogicalRestoreSearchStatus{Phase: phase},
+		}
+	}
 	return &v1.LogicalRestoreRDBMS{
 		ObjectMeta: objectMeta(claimant),
 		Status:     v1.LogicalRestoreRDBMSStatus{Phase: phase},
@@ -195,8 +201,8 @@ func TestClaimLeaseNameIsDeterministicAndBounded(t *testing.T) {
 }
 
 func TestClaimantStringRoundTrips(t *testing.T) {
-	assert.Equal(t, "LogicalBackupElasticsearch/nightly/uid-first", first.String())
-	assert.Equal(t, "LogicalBackupElasticsearch/nightly", first.Display())
+	assert.Equal(t, "LogicalBackupSearch/nightly/uid-first", first.String())
+	assert.Equal(t, "LogicalBackupSearch/nightly", first.Display())
 
 	parsed, err := clusterclaim.ParseClaimant(first.String())
 	require.NoError(t, err)
@@ -314,7 +320,7 @@ func TestALeaseThatIsNotOursBlocksWithoutATakeover(t *testing.T) {
 	// A foreign Lease carries no holder annotations. Its holderIdentity can
 	// even have the shape of ours: without the annotations it is not ours,
 	// and it is never taken over.
-	for _, foreign := range []string{"someone-else", "LogicalBackupElasticsearch/nightly/uid-first"} {
+	for _, foreign := range []string{"someone-else", "LogicalBackupSearch/nightly/uid-first"} {
 		t.Run(foreign, func(t *testing.T) {
 			c := claimClient(t, holderResource(second, v1.LogicalBackupPending))
 			var lease coordinationv1.Lease
@@ -337,7 +343,7 @@ func TestALeaseThatIsNotOursBlocksWithoutATakeover(t *testing.T) {
 // annotations and a bounded display form in the field.
 func TestALongNamedClaimantClaimsReleasesAndIsTakenOver(t *testing.T) {
 	long := clusterclaim.Claimant{
-		Kind: "LogicalBackupElasticsearch", Name: strings.Repeat("n", 253), UID: types.UID("uid-long"),
+		Kind: "LogicalBackupSearch", Name: strings.Repeat("n", 253), UID: types.UID("uid-long"),
 	}
 	c := claimClient(t, holderResource(long, v1.LogicalBackupRunning), holderResource(second, v1.LogicalBackupPending))
 
@@ -347,7 +353,7 @@ func TestALongNamedClaimantClaimsReleasesAndIsTakenOver(t *testing.T) {
 	lease := readLease(t, c)
 	require.NotNil(t, lease)
 	assert.LessOrEqual(t, len(*lease.Spec.HolderIdentity), 128)
-	assert.True(t, strings.HasPrefix(*lease.Spec.HolderIdentity, "LogicalBackupElasticsearch/nnn"))
+	assert.True(t, strings.HasPrefix(*lease.Spec.HolderIdentity, "LogicalBackupSearch/nnn"))
 	assert.Equal(t, long.String(), leaseHolder(t, c))
 	assert.Equal(t, strings.Repeat("n", 253), lease.Annotations[clusterclaim.ClaimHolderNameAnnotation])
 
@@ -405,8 +411,8 @@ func TestReleaseOnlyByTheHolder(t *testing.T) {
 // read blocks and is never taken over.
 func TestTakeoverIsTheSameForEveryClaimantKind(t *testing.T) {
 	for _, kind := range []string{
-		"LogicalBackupElasticsearch", "LogicalBackupRDBMS", "LogicalRestoreRDBMS",
-		"PointInTimeRestore",
+		"LogicalBackupSearch", "LogicalBackupRDBMS", "LogicalRestoreSearch",
+		"LogicalRestoreRDBMS", "PointInTimeRestore",
 	} {
 		t.Run(kind, func(t *testing.T) {
 			holder := clusterclaim.Claimant{Kind: kind, Name: "holder", UID: types.UID("uid-holder")}
@@ -468,10 +474,10 @@ func TestTakeoverIsTheSameForEveryClaimantKind(t *testing.T) {
 // runs, and one that reached a phase it never leaves.
 func kindHolders(claimant clusterclaim.Claimant) (live, ended client.Object) {
 	switch claimant.Kind {
-	case "LogicalBackupElasticsearch", "LogicalBackupRDBMS":
+	case "LogicalBackupSearch", "LogicalBackupRDBMS":
 		return holderResource(claimant, v1.LogicalBackupRunning),
 			holderResource(claimant, v1.LogicalBackupCompleted)
-	case "LogicalRestoreRDBMS":
+	case "LogicalRestoreSearch", "LogicalRestoreRDBMS":
 		return logicalRestoreHolder(claimant, false), logicalRestoreHolder(claimant, true)
 	default:
 		return restoreHolder(claimant, false), restoreHolder(claimant, true)
@@ -586,7 +592,7 @@ func TestClaimLeaseNameOfADottedNameIsAValidDNSSubdomain(t *testing.T) {
 // restores an older Ready condition. The recorded terminalReason decides,
 // so such a holder still counts as paused and its claim is never taken over.
 func TestATerminalReasonResumeFailedDecidesOverAStaleReadyCondition(t *testing.T) {
-	backup := holderResource(first, v1.LogicalBackupFailed).(*v1.LogicalBackupElasticsearch)
+	backup := holderResource(first, v1.LogicalBackupFailed).(*v1.LogicalBackupSearch)
 	backup.Status.TerminalReason = v1.ReasonResumeFailed
 	// The stale Ready of an earlier write: still Progressing.
 	backup.Status.Conditions = readyReason("Progressing")
@@ -610,7 +616,7 @@ func TestATerminalReasonResumeFailedDecidesOverAStaleReadyCondition(t *testing.T
 // A terminalReason other than ResumeFailed decides too: the holder resumed
 // exporting, so it is inactive whatever a stale Ready condition says.
 func TestATerminalReasonFailedIsInactiveDespiteAStaleResumeFailedReady(t *testing.T) {
-	backup := holderResource(first, v1.LogicalBackupFailed).(*v1.LogicalBackupElasticsearch)
+	backup := holderResource(first, v1.LogicalBackupFailed).(*v1.LogicalBackupSearch)
 	backup.Status.TerminalReason = "Failed"
 	backup.Status.Conditions = readyReason(v1.ReasonResumeFailed)
 	c := claimClient(t, backup)
@@ -651,11 +657,11 @@ func TestAForeignLeaseSpellingOurIdentityIsNotSelf(t *testing.T) {
 
 // A recovery that Elasticsearch still runs writes the cluster, so no other operation can take it.
 func TestAFailedRestoreHoldingARecoveryStaysActive(t *testing.T) {
-	holder := clusterclaim.Claimant{Kind: "LogicalRestoreElasticsearch", Name: "restore", UID: types.UID("uid-restore")}
+	holder := clusterclaim.Claimant{Kind: "LogicalRestoreSearch", Name: "restore", UID: types.UID("uid-restore")}
 	for _, held := range []bool{true, false} {
-		restore := &v1.LogicalRestoreElasticsearch{
+		restore := &v1.LogicalRestoreSearch{
 			ObjectMeta: objectMeta(holder),
-			Status: v1.LogicalRestoreElasticsearchStatus{
+			Status: v1.LogicalRestoreSearchStatus{
 				Phase:        v1.LogicalRestoreFailed,
 				RecoveryHeld: &held,
 			},

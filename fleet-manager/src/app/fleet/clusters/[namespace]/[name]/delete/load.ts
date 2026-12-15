@@ -50,7 +50,7 @@ export async function loadDeleteClusterPage(
     listed("PluginRequest", inNamespace),
     listed("CamundaOptimize", inNamespace),
     listed("BackupSchedule", inNamespace),
-    listed("LogicalBackupElasticsearch", inNamespace),
+    listed("LogicalBackupSearch", inNamespace),
     listed("LogicalBackupRDBMS", inNamespace),
     listed("CamundaClusterPreset"),
     listed("CamundaRelease"),

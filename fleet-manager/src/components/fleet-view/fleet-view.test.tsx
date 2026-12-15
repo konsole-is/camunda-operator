@@ -694,7 +694,7 @@ const KINDS = [
   "CamundaClusterClaim",
   "CamundaManagementCluster",
   "CamundaManagementClusterClaim",
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
   "PluginRequest",
   "PluginRegistration",

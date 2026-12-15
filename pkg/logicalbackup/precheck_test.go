@@ -286,7 +286,7 @@ func TestPreCheckFailures(t *testing.T) {
 // the other kind of storage reports that kind, also when the chain behind its
 // contract is broken.
 func TestPreCheckReportsTheWrongKindBeforeTheChain(t *testing.T) {
-	// request asks for an Elasticsearch backup, and the server of the
+	// request asks for a search backup, and the server of the
 	// DatabaseConfig does not exist.
 	_, err := logicalbackup.PreCheck(
 		context.Background(),

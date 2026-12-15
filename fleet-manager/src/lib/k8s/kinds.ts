@@ -26,9 +26,9 @@ import type { DatabaseServerConfig } from "@/generated/crds/databaseserverconfig
 import type { ECKSettings } from "@/generated/crds/ecksettings";
 import type { Environment } from "@/generated/crds/environment";
 import type { Grant } from "@/generated/crds/grant";
-import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
+import type { LogicalBackupSearch } from "@/generated/crds/logicalbackupsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
-import type { LogicalRestoreElasticsearch } from "@/generated/crds/logicalrestoreelasticsearch";
+import type { LogicalRestoreSearch } from "@/generated/crds/logicalrestoresearch";
 import type { LogicalRestoreRDBMS } from "@/generated/crds/logicalrestorerdbms";
 import type { ManagementAuthConfig } from "@/generated/crds/managementauthconfig";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
@@ -75,9 +75,9 @@ export interface KindTypes {
   SearchServer: SearchServer;
   SearchServerClass: SearchServerClass;
   ECKSettings: ECKSettings;
-  LogicalBackupElasticsearch: LogicalBackupElasticsearch;
+  LogicalBackupSearch: LogicalBackupSearch;
   LogicalBackupRDBMS: LogicalBackupRDBMS;
-  LogicalRestoreElasticsearch: LogicalRestoreElasticsearch;
+  LogicalRestoreSearch: LogicalRestoreSearch;
   LogicalRestoreRDBMS: LogicalRestoreRDBMS;
   ManagementAuthConfig: ManagementAuthConfig;
   ObjectStorageConfig: ObjectStorageConfig;
@@ -239,10 +239,10 @@ export const KindMap = {
     plural: "ecksettings",
     scope: "Cluster",
   },
-  LogicalBackupElasticsearch: {
+  LogicalBackupSearch: {
     group: core,
     version: "v1",
-    plural: "logicalbackupelasticsearches",
+    plural: "logicalbackupsearches",
     scope: "Namespaced",
   },
   LogicalBackupRDBMS: {
@@ -251,10 +251,10 @@ export const KindMap = {
     plural: "logicalbackuprdbmses",
     scope: "Namespaced",
   },
-  LogicalRestoreElasticsearch: {
+  LogicalRestoreSearch: {
     group: core,
     version: "v1",
-    plural: "logicalrestoreelasticsearches",
+    plural: "logicalrestoresearches",
     scope: "Namespaced",
   },
   LogicalRestoreRDBMS: {

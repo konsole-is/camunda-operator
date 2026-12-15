@@ -47,13 +47,13 @@ describe("runningBackup", () => {
     });
   });
 
-  it("returns a running LogicalBackupElasticsearch of the cluster", () => {
+  it("returns a running LogicalBackupSearch of the cluster", () => {
     expect(
       runningBackup(cluster, [
-        backup("es-1", "Running", { kind: "LogicalBackupElasticsearch" }),
+        backup("es-1", "Running", { kind: "LogicalBackupSearch" }),
       ]),
     ).toEqual({
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       namespace: "team-a",
       name: "es-1",
     });
@@ -102,7 +102,7 @@ describe("runningBackup", () => {
 describe("rollSensitiveBackup", () => {
   const es = (state?: string) =>
     backup("es-1", "Running", {
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       status: state === undefined ? {} : { runtime: { state } },
     });
 
@@ -152,7 +152,7 @@ describe("rollSensitiveBackup", () => {
     "an Elasticsearch partition backup in state %s is final: %s",
     (state, final) => {
       expect(rollSensitiveBackup(cluster, [es(state)])).toEqual({
-        kind: "LogicalBackupElasticsearch",
+        kind: "LogicalBackupSearch",
         namespace: "team-a",
         name: "es-1",
         partitionsFinal: final,
@@ -209,7 +209,7 @@ function restore(
 
 describe("runningRestore", () => {
   it.each([
-    "LogicalRestoreElasticsearch",
+    "LogicalRestoreSearch",
     "LogicalRestoreRDBMS",
     "PointInTimeRestore",
   ])("finds a running %s of the cluster by its cluster reference", (kind) => {
@@ -246,7 +246,7 @@ describe("clusterBackups", () => {
   it("keeps the backups of the cluster in their order, in every phase", () => {
     const kept = [
       backup("b", "Completed"),
-      backup("a", "Failed", { kind: "LogicalBackupElasticsearch" }),
+      backup("a", "Failed", { kind: "LogicalBackupSearch" }),
       backup("c", undefined),
     ];
     expect(clusterBackups(cluster, kept)).toEqual(kept);

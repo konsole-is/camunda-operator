@@ -13,9 +13,9 @@ import {
 } from "@/lib/policy/backups";
 
 export type BackupObject =
-  Resource<"LogicalBackupElasticsearch"> | Resource<"LogicalBackupRDBMS">;
+  Resource<"LogicalBackupSearch"> | Resource<"LogicalBackupRDBMS">;
 export type RestoreObject =
-  | Resource<"LogicalRestoreElasticsearch">
+  | Resource<"LogicalRestoreSearch">
   | Resource<"LogicalRestoreRDBMS">
   | Resource<"PointInTimeRestore">;
 
@@ -532,13 +532,12 @@ function byName<T extends { metadata?: { name?: string } }>(
 
 function detailsOf(backup: BackupObject): Detail[] {
   const status = backup.status ?? {};
-  const es =
-    backup.kind === "LogicalBackupElasticsearch" ? backup.status : undefined;
+  const es = backup.kind === "LogicalBackupSearch" ? backup.status : undefined;
   const rdbms =
     backup.kind === "LogicalBackupRDBMS" ? backup.status : undefined;
   const sizes = [
     ["Zeebe", status.storageSizes?.zeebe],
-    ["Elasticsearch", status.storageSizes?.elasticsearch],
+    ["Elasticsearch", status.storageSizes?.search],
   ]
     .filter(([, size]) => size !== undefined && size !== "")
     .map(([name, size]) => `${name} ${quantity(size!)}`)
