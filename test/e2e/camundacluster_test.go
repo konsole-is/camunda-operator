@@ -273,8 +273,8 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 	})
 
 	itRunsTheOrchestrationCluster(cluster)
-	itBacksUpTheElasticsearchCluster(cluster, esName, ccStorageConfig)
-	itRestoresTheElasticsearchCluster(cluster, esName, ccStorageConfig)
+	itBacksUpTheSearchCluster(cluster, esName, ccStorageConfig)
+	itRestoresTheSearchCluster(cluster, esName, ccStorageConfig)
 
 	It("runs Operate standalone and folds it back into the gateway", func() {
 		operate := components.WorkloadName(cluster, components.ComponentOperate)

@@ -192,7 +192,7 @@ var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaClus
 		expectInstanceCompleted(cluster, instanceKey)
 	})
 
-	itBacksUpTheElasticsearchCluster(cluster, esName, upgradeStorageConfig)
+	itBacksUpTheSearchCluster(cluster, esName, upgradeStorageConfig)
 })
 
 // expectRunningVersion asserts that the topology of cluster reports version

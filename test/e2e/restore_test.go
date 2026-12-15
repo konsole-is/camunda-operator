@@ -158,15 +158,15 @@ BEGIN
   UPDATE exporter_position SET last_exported_position = %d, last_updated = '%s';
 END $rollback$`
 
-// itRestoresTheElasticsearchCluster registers the restore specs of the
-// Elasticsearch flow. The CamundaCluster flow calls it while its cluster is
+// itRestoresTheSearchCluster registers the restore specs of the
+// search flow. The CamundaCluster flow calls it while its cluster is
 // healthy and has exported a process instance, so the specs prove the round
 // trip: the state of the cluster goes into a backup, both halves of it are
 // erased, and the backup alone brings the process instance back.
 //
 // The specs are ordered. Each one leaves the cluster in the state the next one
 // starts from.
-func itRestoresTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
+func itRestoresTheSearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
 	var (
 		// backup is the completed backup that the restore reads.
 		backup v1.LogicalBackupSearch

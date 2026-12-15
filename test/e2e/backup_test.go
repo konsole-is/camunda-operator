@@ -132,14 +132,14 @@ func backupObjectStorage(namespace string) *v1.ObjectStorageConfig {
 	}
 }
 
-// itBacksUpTheElasticsearchCluster registers the backup specs of the
-// Elasticsearch flow. The CamundaCluster flow calls it while its cluster is
+// itBacksUpTheSearchCluster registers the backup specs of the
+// search flow. The CamundaCluster flow calls it while its cluster is
 // healthy, so the specs run against a cluster that has exported a process
 // instance.
 //
 // The specs are ordered: the repository has to be registered before a backup
 // can run, and the deletion spec removes what the backup spec created.
-func itBacksUpTheElasticsearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
+func itBacksUpTheSearchCluster(cluster *v1.CamundaCluster, elasticsearch, storageConfig string) {
 	// backup is the completed backup, as the deletion spec observed it.
 	var backup v1.LogicalBackupSearch
 
