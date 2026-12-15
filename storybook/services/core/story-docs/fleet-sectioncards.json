@@ -201,13 +201,13 @@
         "fleet-sectioncards--preset-cards": {
           "id": "fleet-sectioncards--preset-cards",
           "name": "Preset cards",
-          "snippet": "const PresetCards = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"elasticsearch\",\n          label: \"New Elasticsearch\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
+          "snippet": "const PresetCards = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"search-store\",\n          label: \"New search store\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}\n    onChange={fn()}\n  />\n);",
           "template": [
             "const PresetCards = () => (\n  <SectionCards",
             {
               "kind": "attr",
               "arg": "section",
-              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"elasticsearch\",\n          label: \"New Elasticsearch\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [\n        {\n          registration: \"search-store\",\n          label: \"New search store\",\n          isDefault: true,\n          parameters: [\n            {\n              name: \"preset\",\n              label: \"Preset\",\n              claimEditable: true,\n              value: \"small\",\n            },\n          ],\n          choices: {\n            parameter: \"preset\",\n            items: [\n              {\n                name: \"small\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"1\" },\n                  { label: \"Memory\", value: \"2 GiB\" },\n                ],\n              },\n              {\n                name: \"large\",\n                specs: [\n                  { label: \"Version\", value: \"8.19\" },\n                  { label: \"Nodes\", value: \"3\" },\n                  { label: \"Memory\", value: \"8 GiB\" },\n                ],\n              },\n            ],\n          },\n        },\n        {\n          registration: \"existing-search\",\n          label: \"Existing storage\",\n          isDefault: false,\n          parameters: [],\n        },\n      ],\n    }}",
               "space": "\n    "
             },
             {
@@ -373,6 +373,86 @@
             "\n  />\n);"
           ],
           "warning": "Incomplete snippet: `databaseServer` could not be resolved statically."
+        },
+        "fleet-sectioncards--search-server-classes-in-a-column": {
+          "id": "fleet-sectioncards--search-server-classes-in-a-column",
+          "name": "Search server classes in a column",
+          "snippet": "const SearchServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(searchServer, \"search-small\")],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"search-server\",\n        parameters: { class: \"search-small\" },\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const SearchServerClassesInAColumn = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(searchServer, \"search-small\")],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"search-server\",\n        parameters: { class: \"search-small\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `withLongNames`, `searchServer` could not be resolved statically."
+        },
+        "fleet-sectioncards--database-server-classes-in-a-column": {
+          "id": "fleet-sectioncards--database-server-classes-in-a-column",
+          "name": "Database server classes in a column",
+          "snippet": "const DatabaseServerClassesInAColumn = () => (\n  <SectionCards\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(databaseServer, \"cloudnative-pg\")],\n    }}\n    onChange={fn()}\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const DatabaseServerClassesInAColumn = () => (\n  <SectionCards",
+            {
+              "kind": "attr",
+              "arg": "section",
+              "text": "\n    section={{\n      name: \"secondary-storage\",\n      label: \"Secondary storage\",\n      selection: \"One\",\n      required: true,\n      options: [withLongNames(databaseServer, \"cloudnative-pg\")],\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={[\n      {\n        section: \"secondary-storage\",\n        registration: \"database-server\",\n        parameters: { class: \"cloudnative-pg\" },\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "section",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `withLongNames`, `databaseServer` could not be resolved statically."
         }
       }
     }
