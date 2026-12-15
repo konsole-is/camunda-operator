@@ -72,19 +72,27 @@ func KeepLiveStorageClass(asked, live *string) (*string, *pluginsv1alpha1.Summar
 
 // KeepLiveServerStorageSize returns the storage size to apply for a server
 // whose live storage size is live, which cannot decrease and cannot be
-// removed once set. A nil asked under a set live returns live and the summary
-// item that says the size is not removed. Otherwise it returns what
-// KeepLiveStorageSize returns for asked and live: a nil live returns asked.
+// removed once set. A nil asked under a set live, or an asked smaller than
+// live, returns live and the summary item that says why asked is not used.
+// Otherwise it returns asked and no item.
 func KeepLiveServerStorageSize(asked, live *resource.Quantity) (*resource.Quantity, *pluginsv1alpha1.SummaryItem) {
-	if asked != nil || live == nil {
-		return KeepLiveStorageSize(asked, live, nil)
+	if live == nil || (asked != nil && asked.Cmp(*live) >= 0) {
+		return asked, nil
 	}
 
 	kept := live.DeepCopy()
+	if asked == nil {
+		return &kept, &pluginsv1alpha1.SummaryItem{
+			Label: "Storage size",
+			Value: "the storage size is not removed: the server keeps the storage size " + kept.String() +
+				", which cannot be removed once set",
+			Severity: pluginsv1alpha1.SeverityWarning,
+		}
+	}
+
 	return &kept, &pluginsv1alpha1.SummaryItem{
-		Label: "Storage size",
-		Value: "the storage size is not removed: the server keeps the storage size " + kept.String() +
-			", which cannot be removed once set",
+		Label:    "Storage size",
+		Value:    "Storage size " + asked.String() + " is smaller than " + kept.String() + ", kept " + kept.String(),
 		Severity: pluginsv1alpha1.SeverityWarning,
 	}
 }
