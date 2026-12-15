@@ -88,7 +88,7 @@ spec:
   template:
     metadata:
       annotations:
-        camunda.io/config-hash: c0042f6d4014dcf7
+        camunda.io/config-hash: d573196c6a155b65
         camunda.io/service-account-hash: 2331a04272fc5c78
         company.com/cluster-preset: medium
         prometheus.io/scrape: "true"
@@ -165,15 +165,15 @@ spec:
               name: camunda-license
         - name: SPRING_PROFILES_ACTIVE
           value: broker,consolidated-auth
-        - name: JAVA_TOOL_OPTIONS
-          value: -XX:+ExitOnOutOfMemoryError -Xmx6g -Djavax.net.ssl.trustStore=/etc/camunda/es-truststore/cacerts
-            -Djavax.net.ssl.trustStorePassword=changeit
         - name: ZEEBE_BROKER_GATEWAY_ENABLE
           value: "false"
         - name: TZ
           value: UTC
         - name: JAVA_OPTS
           value: -Xmx4g
+        - name: JAVA_TOOL_OPTIONS
+          value: -XX:+ExitOnOutOfMemoryError -Xmx6g -Djavax.net.ssl.trustStore=/etc/camunda/es-truststore/cacerts
+            -Djavax.net.ssl.trustStorePassword=changeit
         envFrom:
         - configMapRef:
             name: overrides
