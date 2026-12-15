@@ -6657,7 +6657,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#environmentreleases"
       },
       "spec.searchServerClasses": {
-        "description": "SearchServerClasses are the names of the SearchServerClasses that the\nbuilt-in search server of a claim can use. The claim controller checks\na new claim, and a class change of an existing claim, against the\ncurrent list. A list that is empty or not set allows no class. A class\nthat an existing claim already uses stays allowed when the list drops\nit.",
+        "description": "SearchServerClasses are the names of the SearchServerClasses that the\nbuilt-in search server of a claim can use: the parameter class of the\nregistration search-server. The claim controller checks a new claim,\nand a class change of an existing claim, against the current list. A\nlist that is empty or not set allows no class. A class that an existing\nclaim already uses stays allowed when the list drops it.",
         "anchor": "#environmentspec"
       },
       "spec.sections": {
