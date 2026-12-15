@@ -103,22 +103,18 @@ describe("releaseRows", () => {
     sources.releases = [
       release("searched", {
         version: "8.9.0",
-        elasticsearch: { version: "9.1.0" },
         searchServer: {
           versions: [{ engine: "elasticsearch", version: "9.2.8" }],
         },
       }),
-      release("legacy", {
-        version: "8.9.0",
-        elasticsearch: { version: "9.1.0" },
-      }),
+      release("unsearched", { version: "8.9.0" }),
     ];
     const rows = releaseRows(sources);
     expect(rows.find((r) => r.name === "searched")?.elasticsearch).toBe(
       "9.2.8",
     );
     expect(
-      rows.find((r) => r.name === "legacy")?.elasticsearch,
+      rows.find((r) => r.name === "unsearched")?.elasticsearch,
     ).toBeUndefined();
   });
 });

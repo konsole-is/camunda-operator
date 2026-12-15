@@ -7,11 +7,10 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
  * CamundaRelease is a cluster-scoped description of what a platform runs: the
  * versions, the pinned images, and the environment that a version needs. It
  * has no controller, creates nothing, and reports no status. A
- * CamundaCluster, an ElasticsearchCluster, a SearchServer, and a
- * DatabaseServer each read it through their releaseRef. A CamundaCluster and
- * an ElasticsearchCluster merge it over their preset and under their own
- * spec. A SearchServer and a DatabaseServer take their version from it, and
- * their own version wins.
+ * CamundaCluster, a SearchServer, and a DatabaseServer each read it through
+ * their releaseRef. A CamundaCluster merges it over its preset and under its
+ * own spec. A SearchServer and a DatabaseServer take their version from it,
+ * and their own version wins.
  */
 export interface CamundaRelease {
   apiVersion: "core.camunda.io/v1";
@@ -420,20 +419,6 @@ export interface CamundaReleaseSpec {
      * an effective version below 14. Its own spec.version wins over this
      * value. A server that already runs another major version refuses the
      * change and keeps its major version.
-     */
-    version?: string;
-  };
-  /**
-   * Elasticsearch holds the version of the Elasticsearch clusters of this
-   * release. An ElasticsearchCluster takes it through its releaseRef.
-   */
-  elasticsearch?: {
-    /**
-     * Version is the Elasticsearch version of the clusters of this release,
-     * as a full semantic version. Elasticsearch has its own patch line, so it
-     * does not follow the Camunda version. A cluster that references the
-     * release refuses an effective version below 8.19 in the 8 line or below
-     * 9.2 in the 9 line. Its own spec.version wins over this value.
      */
     version?: string;
   };

@@ -11,7 +11,6 @@ describe("searchServerVersion and withSearchServerVersion", () => {
       searchServerVersion(
         {
           version: "8.9.0",
-          elasticsearch: { version: "9.1.0" },
           searchServer: {
             versions: [{ engine: "elasticsearch", version: "9.2.4" }],
           },
@@ -20,10 +19,7 @@ describe("searchServerVersion and withSearchServerVersion", () => {
       ),
     ).toBe("9.2.4");
     expect(
-      searchServerVersion(
-        { version: "8.9.0", elasticsearch: { version: "9.1.0" } },
-        "elasticsearch",
-      ),
+      searchServerVersion({ version: "8.9.0" }, "elasticsearch"),
     ).toBeUndefined();
   });
 

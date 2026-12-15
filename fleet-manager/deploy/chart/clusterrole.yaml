@@ -78,8 +78,4 @@ rules:
   - apiGroups: [gateway.networking.k8s.io]
     resources: [httproutes, grpcroutes]
     verbs: [get, list, watch]
-  # These CRDs are installed, and the app shows no object of them.
-  - apiGroups: [providers.camunda.io]
-    resources: [elasticsearchclusters, elasticsearchclusterpresets]
-    verbs: [get, list, watch]
 {{- end }}

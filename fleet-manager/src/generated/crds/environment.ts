@@ -159,11 +159,6 @@ export interface EnvironmentSpec {
      * cluster claim can use.
      */
     camundaCluster?: string[];
-    /**
-     * ElasticsearchCluster are names of ElasticsearchClusterPresets. The
-     * operator checks no claim against this list.
-     */
-    elasticsearchCluster?: string[];
   };
   /**
    * Releases lists the CamundaReleases that a claim of the environment can

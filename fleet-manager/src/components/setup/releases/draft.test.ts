@@ -99,12 +99,6 @@ describe("draftErrors", () => {
       ).toEqual([]);
   });
 
-  it("refuses no spec.elasticsearch version, which the editor does not show", () => {
-    expect(
-      errorsOf({ version: "8.9.0", elasticsearch: { version: "v9" } }),
-    ).toEqual([]);
-  });
-
   it("accepts optional versions that are unset or empty", () => {
     expect(
       errorsOf({
