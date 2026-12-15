@@ -482,7 +482,7 @@ export function FleetViewLive({
     initial.databaseConfigs,
   );
   const optimizes = useResources("CamundaOptimize", {}, initial.optimizes);
-  const backupsES = useResources(
+  const backupsSearch = useResources(
     "LogicalBackupSearch",
     {},
     initial.backups.filter((b) => b.kind === "LogicalBackupSearch"),
@@ -511,7 +511,7 @@ export function FleetViewLive({
       searchConfigs: searchConfigs.items,
       databaseConfigs: databaseConfigs.items,
       optimizes: optimizes.items,
-      backups: [...backupsES.items, ...backupsRDBMS.items],
+      backups: [...backupsSearch.items, ...backupsRDBMS.items],
     }),
     [
       clusters.items,
@@ -526,7 +526,7 @@ export function FleetViewLive({
       searchConfigs.items,
       databaseConfigs.items,
       optimizes.items,
-      backupsES.items,
+      backupsSearch.items,
       backupsRDBMS.items,
     ],
   );
@@ -542,7 +542,7 @@ export function FleetViewLive({
     ["SearchConfig", searchConfigs],
     ["DatabaseConfig", databaseConfigs],
     ["CamundaOptimize", optimizes],
-    ["LogicalBackupSearch", backupsES],
+    ["LogicalBackupSearch", backupsSearch],
     ["LogicalBackupRDBMS", backupsRDBMS],
     ["Environment", environments],
     ["Namespace", namespaces],

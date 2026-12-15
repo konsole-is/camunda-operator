@@ -119,11 +119,11 @@ export type ClusterPageData = {
   pods: Resource<"Pod">[];
   podSelector: string;
   backups: {
-    elasticsearch: Resource<"LogicalBackupSearch">[];
+    search: Resource<"LogicalBackupSearch">[];
     rdbms: Resource<"LogicalBackupRDBMS">[];
   };
   restores: {
-    elasticsearch: Resource<"LogicalRestoreSearch">[];
+    search: Resource<"LogicalRestoreSearch">[];
     rdbms: Resource<"LogicalRestoreRDBMS">[];
     pointInTime: Resource<"PointInTimeRestore">[];
   };
@@ -245,20 +245,20 @@ export function ClusterView({
     { namespace: ns, labelSelector: initial.podSelector },
     initial.pods,
   );
-  const backupsES = useResources(
+  const backupsSearch = useResources(
     "LogicalBackupSearch",
     { namespace: ns },
-    initial.backups.elasticsearch,
+    initial.backups.search,
   );
   const backupsRDBMS = useResources(
     "LogicalBackupRDBMS",
     { namespace: ns },
     initial.backups.rdbms,
   );
-  const restoresES = useResources(
+  const restoresSearch = useResources(
     "LogicalRestoreSearch",
     { namespace: ns },
-    initial.restores.elasticsearch,
+    initial.restores.search,
   );
   const restoresRDBMS = useResources(
     "LogicalRestoreRDBMS",
@@ -395,8 +395,8 @@ export function ClusterView({
   const usage = usePodUsage(ns, initial.podSelector);
   const partitions = usePartitions(ns, name);
   const backups = useMemo(
-    () => [...backupsES.items, ...backupsRDBMS.items],
-    [backupsES.items, backupsRDBMS.items],
+    () => [...backupsSearch.items, ...backupsRDBMS.items],
+    [backupsSearch.items, backupsRDBMS.items],
   );
   const clock = useClock(
     now,
@@ -432,9 +432,9 @@ export function ClusterView({
       ["SearchConfig", searchConfigs],
       ["PluginRequest", requests],
       ["Pod", pods],
-      ["LogicalBackupSearch", backupsES],
+      ["LogicalBackupSearch", backupsSearch],
       ["LogicalBackupRDBMS", backupsRDBMS],
-      ["LogicalRestoreSearch", restoresES],
+      ["LogicalRestoreSearch", restoresSearch],
       ["LogicalRestoreRDBMS", restoresRDBMS],
       ["PointInTimeRestore", restoresPITR],
       ["ObjectStorageConfig", objectStorage],
@@ -582,7 +582,7 @@ export function ClusterView({
     );
 
   const restores = [
-    ...restoresES.items,
+    ...restoresSearch.items,
     ...restoresRDBMS.items,
     ...restoresPITR.items,
   ];

@@ -156,7 +156,7 @@ describe("backupRowsOf", () => {
       { label: "Backup ID", value: "1760781600" },
       { label: "Repository", value: "camunda-backups" },
       { label: "Partitions", value: "3" },
-      { label: "Restore sizes", value: "Zeebe 10Gi, Elasticsearch 20 GiB" },
+      { label: "Restore sizes", value: "Zeebe 10Gi, Search 20 GiB" },
     ]);
   });
 
@@ -611,7 +611,7 @@ describe("backupStorageOf", () => {
         }),
       ),
     ).toEqual({
-      kind: "elasticsearch",
+      kind: "search",
       repository: "camunda-backups",
       bucket: {
         name: "backups",
@@ -633,7 +633,7 @@ describe("backupStorageOf", () => {
           objectStorage: [s3Backups],
         }),
       ),
-    ).toMatchObject({ kind: "elasticsearch", repository: "from-config" });
+    ).toMatchObject({ kind: "search", repository: "from-config" });
   });
 
   it("names a missing bucket", () => {
@@ -656,7 +656,7 @@ describe("backupStorageOf", () => {
         }),
       ),
     ).toEqual({
-      kind: "elasticsearch",
+      kind: "search",
       missing: "SearchConfig gone",
       bucket: {
         name: "backups",

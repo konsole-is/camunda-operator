@@ -36,7 +36,7 @@ import type {
 } from "./backups";
 
 const es: BackupStorage = {
-  kind: "elasticsearch",
+  kind: "search",
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -92,7 +92,7 @@ describe("backup rules", () => {
       backUpNow(
         context({
           storage: {
-            kind: "elasticsearch",
+            kind: "search",
             missing: "SearchConfig orders-es",
             bucket: { name: "backups" },
             schedules: [],
@@ -101,7 +101,7 @@ describe("backup rules", () => {
       ),
     ).toEqual({
       disabled:
-        "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+        "The SearchConfig orders-es does not exist. A search backup needs it.",
     });
   });
 
@@ -344,7 +344,7 @@ describe("backup rules", () => {
   it("the delete confirm names the artifacts of each kind, and a scheduled backup says what its schedule keeps", () => {
     expect(deleteLines(row())).toEqual({
       goes: [
-        "Backup orders-manual-1, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.",
+        "Backup orders-manual-1, with its snapshots and its Zeebe partition backup in the bucket.",
       ],
       stays: [],
     });
@@ -409,7 +409,7 @@ describe("backup rules", () => {
 
   it("the delete confirm of a backup that runs says that the run stops", () => {
     expect(deleteLines(row({ phase: "Pending" })).goes).toEqual([
-      "Backup orders-manual-1, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.",
+      "Backup orders-manual-1, with its snapshots and its Zeebe partition backup in the bucket.",
       "The run of the backup. If it paused exporting on the cluster, exporting resumes.",
     ]);
     expect(
@@ -889,7 +889,7 @@ describe("restore confirm", () => {
 
   it("an Elasticsearch restore says that it deletes the indices and the broker volumes", () => {
     expect(text(restoreConfirm(context(), snapshot))).toContain(
-      "The restore deletes the Camunda indices in Elasticsearch and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
+      "The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
     );
   });
 

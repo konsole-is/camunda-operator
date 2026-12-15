@@ -46,7 +46,7 @@ import { BackupHeaderActions } from "./backup-actions-view";
 const meta = {
   title: "cluster/BackupActions",
   component: BackupHeaderActions,
-  args: { context: context("elasticsearch"), apply: fn(applied), show: fn() },
+  args: { context: context("search"), apply: fn(applied), show: fn() },
 } satisfies Meta<typeof BackupHeaderActions>;
 export default meta;
 type Story = StoryObj<typeof meta>;

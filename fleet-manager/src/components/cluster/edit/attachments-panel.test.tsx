@@ -220,7 +220,7 @@ describe("the Attachments panel", () => {
     expect(box("Attach Optimize").disabled).toBe(true);
     expect(
       within(attachments()).getByText(
-        "Optimize needs Elasticsearch as secondary storage.",
+        "Optimize needs a search engine as secondary storage.",
       ),
     ).toBeTruthy();
   });

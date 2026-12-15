@@ -40,7 +40,7 @@ describe("loadRolloutLists", () => {
     k8s.failing = "LogicalBackupRDBMS";
     const data = await loadRolloutLists();
     expect(data.rdbmsBackups).toEqual([]);
-    expect(data.elasticsearchBackups).toHaveLength(1);
+    expect(data.searchBackups).toHaveLength(1);
     expect(data.readErrors).toEqual([
       {
         kind: "LogicalBackupRDBMS",

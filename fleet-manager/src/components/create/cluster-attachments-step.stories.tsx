@@ -16,7 +16,7 @@ const ACCESS_LOCK: FieldLock = {
 };
 
 const summary = (over: Partial<StorageSummary> = {}): StorageSummary => ({
-  secondaryStorageType: "elasticsearch",
+  secondaryStorageType: "search",
   backupStorage: { section: "backup-storage", registration: "bucket" },
   optimizeUrl: false,
   slots: [],

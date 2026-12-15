@@ -280,7 +280,7 @@ export function connectionFixtures(): ConnectionSources {
     searchConfigs,
     optimizes,
     planes: [],
-    elasticsearchBackups: [],
+    searchBackups: [],
     rdbmsBackups: [],
     databaseBackups: [],
     databaseRestores: [],

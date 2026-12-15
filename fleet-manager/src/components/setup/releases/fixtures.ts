@@ -142,7 +142,7 @@ export function rolloutListsFixture(): RolloutLists {
     sections: [],
     registrations: [],
     requests: [],
-    elasticsearchBackups: [],
+    searchBackups: [],
     rdbmsBackups: [],
   };
 }

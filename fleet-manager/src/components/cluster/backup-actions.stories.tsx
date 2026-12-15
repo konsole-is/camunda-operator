@@ -14,7 +14,7 @@ import { BackupHeaderActions, BackupRowActions } from "./backup-actions-view";
 import type { BackupRow, BackupStorage } from "./backups";
 
 const STORAGE: Record<
-  | "elasticsearch"
+  | "search"
   | "rdbms"
   | "archived"
   | "manual"
@@ -23,8 +23,8 @@ const STORAGE: Record<
   | "none",
   BackupStorage
 > = {
-  elasticsearch: {
-    kind: "elasticsearch",
+  search: {
+    kind: "search",
     bucket: { name: "backups", location: "s3://acme-backups/orders" },
     repository: "camunda-backups",
     schedules: [],
@@ -137,7 +137,7 @@ const meta = {
   title: "cluster/BackupActions",
   component: BackupHeaderActions,
   args: {
-    context: context("elasticsearch"),
+    context: context("search"),
     apply: fn(async (): Promise<WriteResult> => ({ ok: true, mode: "direct" })),
     show: fn(),
   },

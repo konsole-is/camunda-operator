@@ -110,7 +110,7 @@ export type RollSensitiveBackup =
  * rules of clusterBackups, and takes only a backup with phase Running: a
  * pending backup waits for the rollout. With more than one, the result is
  * the first by name. partitionsFinal is true when the backup of the Zeebe
- * partitions of an Elasticsearch backup is Completed or Failed.
+ * partitions of a search backup is Completed or Failed.
  * hasZeebeBackupId is true when a PostgreSQL backup has set
  * status.zeebeBackupId.
  */

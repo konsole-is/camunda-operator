@@ -183,7 +183,7 @@ describe("ReleaseDetail", () => {
         sections: data.sections,
         registrations: data.registrations,
         requests: data.requests,
-        elasticsearchBackups: data.elasticsearchBackups,
+        searchBackups: data.searchBackups,
         rdbmsBackups: data.rdbmsBackups,
       } as unknown as RolloutLists,
     );

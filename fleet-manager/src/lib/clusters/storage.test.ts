@@ -1004,7 +1004,7 @@ describe("storageSummary", () => {
       summaryOf({
         "secondary-storage": [pick("secondary-storage", "search-server")],
       }).secondaryStorageType,
-    ).toBe("elasticsearch");
+    ).toBe("search");
     expect(
       summaryOf({
         "secondary-storage": [pick("secondary-storage", "database-server")],
@@ -1019,7 +1019,7 @@ describe("storageSummary", () => {
           pick("secondary-storage", "existing-search", { name: "other" }),
         ],
       }).secondaryStorageType,
-    ).toBe("elasticsearch");
+    ).toBe("search");
     expect(
       summaryOf({
         "secondary-storage": [
@@ -1034,7 +1034,7 @@ describe("storageSummary", () => {
       summaryOf({
         "secondary-storage": [pick("secondary-storage", "existing-search")],
       }).secondaryStorageType,
-    ).toBe("elasticsearch");
+    ).toBe("search");
   });
 
   it("knows the type of an existing option that names a SearchConfig that is not there", () => {
@@ -1044,7 +1044,7 @@ describe("storageSummary", () => {
           pick("secondary-storage", "existing-search", { name: "missing" }),
         ],
       }).secondaryStorageType,
-    ).toBe("elasticsearch");
+    ).toBe("search");
   });
 
   it("does not know the type of another registration", () => {

@@ -60,9 +60,9 @@ describe("ClusterHeader", () => {
     expect(screen.getAllByText("-")).toHaveLength(3);
   });
 
-  it("names Elasticsearch storage", () => {
-    render(header({ storage: "elasticsearch" }));
-    expect(screen.getByText("Elasticsearch")).toBeTruthy();
+  it("names search storage", () => {
+    render(header({ storage: "search" }));
+    expect(screen.getByText("Search engine")).toBeTruthy();
   });
 
   it("shows the three launch links with their URLs", () => {

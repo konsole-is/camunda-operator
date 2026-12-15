@@ -7,7 +7,7 @@ import {
   type ClusterAttachments,
   DEFAULT_SCHEDULE,
   MANAGEMENT_AUTH_CONFIGS_UNREAD,
-  OPTIMIZE_NEEDS_ELASTICSEARCH,
+  OPTIMIZE_NEEDS_SEARCH,
   SCHEDULE_NEEDS_BACKUP_STORAGE,
 } from "@/lib/clusters/attachments";
 import { type AttachmentContext, AttachmentFields } from "./attachment-fields";
@@ -28,7 +28,7 @@ const ACCESS_LOCK: FieldLock = {
 
 function context(over: Partial<AttachmentContext> = {}): AttachmentContext {
   return {
-    secondaryStorage: "elasticsearch",
+    secondaryStorage: "search",
     backupStorage: true,
     managementAuthConfigs: ["a", "b"],
     lock: () => undefined,
@@ -75,9 +75,7 @@ describe("AttachmentFields", () => {
   it("disables Optimize with the reason when it cannot attach", () => {
     renderFields(undefined, { secondaryStorage: "rdbms" });
     expect(box("Attach Optimize").disabled).toBe(true);
-    expect(descriptionOf(box("Attach Optimize"))).toBe(
-      OPTIMIZE_NEEDS_ELASTICSEARCH,
-    );
+    expect(descriptionOf(box("Attach Optimize"))).toBe(OPTIMIZE_NEEDS_SEARCH);
   });
 
   it("says that the ManagementAuthConfigs could not be read, not that none exists", () => {
@@ -91,7 +89,7 @@ describe("AttachmentFields", () => {
     );
   });
 
-  it("keeps Optimize removable after the storage stops being Elasticsearch", () => {
+  it("keeps Optimize removable after the storage stops being search", () => {
     renderFields(
       { optimize: { managementAuthConfigRef: "a" } },
       { secondaryStorage: "rdbms" },

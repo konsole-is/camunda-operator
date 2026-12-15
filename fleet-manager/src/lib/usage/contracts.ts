@@ -199,7 +199,7 @@ export type ContractUserSources = {
   objectStorageConfigs: readonly ObjectStorageConfig[];
   optimizes: readonly CamundaOptimize[];
   planes: readonly CamundaManagementCluster[];
-  elasticsearchBackups: readonly LogicalBackupSearch[];
+  searchBackups: readonly LogicalBackupSearch[];
   rdbmsBackups: readonly LogicalBackupRDBMS[];
   databaseBackups: readonly DatabaseBackup[];
   databaseRestores: readonly DatabaseRestore[];
@@ -385,7 +385,7 @@ export function contractUsage(
       },
     ]);
   }
-  for (const backup of sources.elasticsearchBackups) {
+  for (const backup of sources.searchBackups) {
     add("LogicalBackupSearch", backup, [
       {
         kind: "ObjectStorageConfig",

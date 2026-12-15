@@ -93,7 +93,7 @@ function StorageSection({ storage }: { storage: BackupStorage }) {
             </Term>
           )}
           <Term label="Bucket">{bucketText(storage.bucket)}</Term>
-          {storage.kind === "elasticsearch" && (
+          {storage.kind === "search" && (
             <Term label="Snapshot repository">
               {storage.repository ?? (
                 <span className="text-warn">Not registered yet</span>

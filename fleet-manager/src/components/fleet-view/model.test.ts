@@ -300,7 +300,7 @@ describe("componentDots", () => {
       "DatabaseConfig",
       "Relational database",
     ],
-    [{ search: "legacy" }, "searchConfigs", "SearchConfig", "Elasticsearch"],
+    [{ search: "legacy" }, "searchConfigs", "SearchConfig", "Search engine"],
   ] as const)(
     "gives an unmanaged cluster its processes and the dot of the contract that spec.storage %j names",
     (storage, list, kind, type) => {

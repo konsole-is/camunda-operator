@@ -250,14 +250,14 @@ export type DatabaseView = {
 /**
  * BackupStorage is the backup storage of a cluster: none without a
  * backupStorageRef, unknown when spec.storage names no contract, else
- * elasticsearch or rdbms by the contract that spec.storage names. missing
+ * search or rdbms by the contract that spec.storage names. missing
  * names that contract when it is not found, as "SearchConfig orders-es".
- * repository is set only for elasticsearch, and database only for rdbms.
+ * repository is set only for search, and database only for rdbms.
  */
 export type BackupStorage =
   | { kind: "none"; schedules: ScheduleView[] }
   | {
-      kind: "elasticsearch" | "rdbms" | "unknown";
+      kind: "search" | "rdbms" | "unknown";
       missing?: string;
       bucket: BucketView;
       repository?: string;
@@ -341,9 +341,9 @@ export function backupStorageOf(input: BackupStorageInput): BackupStorage {
   const missing = `${contract.kind} ${contract.name}`;
   if (contract.kind === "SearchConfig") {
     const search = byName(input.searchConfigs, contract.name);
-    if (!search) return { kind: "elasticsearch", missing, bucket, schedules };
+    if (!search) return { kind: "search", missing, bucket, schedules };
     return {
-      kind: "elasticsearch",
+      kind: "search",
       bucket,
       repository:
         input.cluster.status?.management?.backupRepository ||
@@ -537,7 +537,7 @@ function detailsOf(backup: BackupObject): Detail[] {
     backup.kind === "LogicalBackupRDBMS" ? backup.status : undefined;
   const sizes = [
     ["Zeebe", status.storageSizes?.zeebe],
-    ["Elasticsearch", status.storageSizes?.search],
+    ["Search", status.storageSizes?.search],
   ]
     .filter(([, size]) => size !== undefined && size !== "")
     .map(([name, size]) => `${name} ${quantity(size!)}`)

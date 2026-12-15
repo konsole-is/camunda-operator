@@ -20,7 +20,7 @@ import { CHANGES_OFF, ClusterEditProvider } from "./edit/cluster-edit";
 vi.mock("@/lib/write/writer", () => import("../../../test/fakes/writer"));
 
 const es = {
-  kind: "elasticsearch" as const,
+  kind: "search" as const,
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],

@@ -107,7 +107,7 @@ const byKubectl = [
 export const MoveThatTakesOverAField: Story = {
   name: "A move that takes over a field",
   args: {
-    data: { ...twoCanMove(), elasticsearchBackups: [] },
+    data: { ...twoCanMove(), searchBackups: [] },
     actions: {
       previewMove: fn(async (c: Change) => ({
         objects: c.apply.map(changed),

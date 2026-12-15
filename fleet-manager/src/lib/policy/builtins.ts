@@ -36,7 +36,7 @@ export type BuiltinOption = {
   lists: Readonly<Record<string, BuiltinSource>>;
   hidden: readonly string[];
   bucket?: { input: string; label: string; none: string };
-  storageType?: "elasticsearch" | "rdbms";
+  storageType?: "search" | "rdbms";
 };
 
 /** SEARCH_SERVER_REGISTRATION is the registration name of the search-server option. */
@@ -52,7 +52,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
       label: "Snapshots",
       none: "No snapshots",
     },
-    storageType: "elasticsearch",
+    storageType: "search",
   },
   "database-server": {
     lists: { class: "DatabaseServerClass" },
@@ -67,7 +67,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
   "existing-search": {
     lists: { name: "SearchConfig" },
     hidden: [],
-    storageType: "elasticsearch",
+    storageType: "search",
   },
   "existing-database": {
     lists: { name: "DatabaseConfig" },

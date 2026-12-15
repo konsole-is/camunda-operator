@@ -32,7 +32,7 @@ export async function loadFleetPage(): Promise<FleetPageData> {
     searchConfigs,
     databaseConfigs,
     optimizes,
-    backupsES,
+    backupsSearch,
     backupsRDBMS,
     managementClusters,
     managementClaims,
@@ -67,7 +67,7 @@ export async function loadFleetPage(): Promise<FleetPageData> {
     searchConfigs,
     databaseConfigs,
     optimizes,
-    backups: [...backupsES, ...backupsRDBMS],
+    backups: [...backupsSearch, ...backupsRDBMS],
     planes: {
       clusters: managementClusters,
       claims: managementClaims,

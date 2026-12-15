@@ -206,7 +206,7 @@ export function clusterDeletion(
  */
 export type StorageSummary = {
   backupStorage?: PluginSelection;
-  secondaryStorageType?: "elasticsearch" | "rdbms";
+  secondaryStorageType?: "search" | "rdbms";
   optimizeUrl: boolean;
   slots: Slot[];
   picks: StoragePick[];

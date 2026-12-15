@@ -11,7 +11,7 @@ describe("storageContractOf", () => {
     expect(storageContractOf({ storage: { search: "a" } })).toEqual({
       key: "search",
       kind: "SearchConfig",
-      type: "elasticsearch",
+      type: "search",
       name: "a",
     });
   });
@@ -34,7 +34,7 @@ describe("storageContractOf", () => {
 
 describe("storageTypeOf", () => {
   it("gives elasticsearch for a search engine and rdbms for a database", () => {
-    expect(storageTypeOf({ storage: { search: "a" } })).toBe("elasticsearch");
+    expect(storageTypeOf({ storage: { search: "a" } })).toBe("search");
     expect(storageTypeOf({ storage: { database: "b" } })).toBe("rdbms");
     expect(storageTypeOf({})).toBeUndefined();
   });
@@ -46,7 +46,7 @@ describe("parseStorageOutput", () => {
       contract: {
         key: "search",
         kind: "SearchConfig",
-        type: "elasticsearch",
+        type: "search",
         name: "orders-es",
       },
     });
@@ -68,7 +68,7 @@ describe("parseStorageOutput", () => {
       contract: {
         key: "search",
         kind: "SearchConfig",
-        type: "elasticsearch",
+        type: "search",
         name: "orders-es",
       },
     });
@@ -134,7 +134,7 @@ describe("parseStorageOutput", () => {
       contract: {
         key: "search",
         kind: "SearchConfig",
-        type: "elasticsearch",
+        type: "search",
         name: "orders-es",
       },
     });

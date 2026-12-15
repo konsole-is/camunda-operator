@@ -29,7 +29,7 @@ import type {
 vi.mock("@/lib/write/writer", () => import("../../../test/fakes/writer"));
 
 const es: BackupStorage = {
-  kind: "elasticsearch",
+  kind: "search",
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -210,13 +210,13 @@ describe("BackupHeaderActions", () => {
     [
       context({
         storage: {
-          kind: "elasticsearch",
+          kind: "search",
           missing: "SearchConfig orders-es",
           bucket: { name: "backups" },
           schedules: [],
         },
       }),
-      "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+      "The SearchConfig orders-es does not exist. A search backup needs it.",
     ],
     [
       context({
@@ -557,7 +557,7 @@ describe("restore of a backup", () => {
     [
       "Elasticsearch",
       () => row(),
-      "The restore deletes the Camunda indices in Elasticsearch and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
+      "The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
       "the Camunda indices and the broker volumes",
     ],
   ])(

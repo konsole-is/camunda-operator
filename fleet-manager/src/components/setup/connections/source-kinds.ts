@@ -14,7 +14,7 @@ export const CONNECTION_SOURCE_KINDS = {
   searchConfigs: "SearchConfig",
   optimizes: "CamundaOptimize",
   planes: "CamundaManagementCluster",
-  elasticsearchBackups: "LogicalBackupSearch",
+  searchBackups: "LogicalBackupSearch",
   rdbmsBackups: "LogicalBackupRDBMS",
   databaseBackups: "DatabaseBackup",
   databaseRestores: "DatabaseRestore",

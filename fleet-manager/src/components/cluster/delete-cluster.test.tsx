@@ -157,7 +157,7 @@ const data = (over: Partial<DeleteClusterData> = {}): DeleteClusterData =>
     ],
     optimizes: [],
     schedules: [],
-    backups: { elasticsearch: [], rdbms: [] },
+    backups: { search: [], rdbms: [] },
     presets: [],
     releases: [],
     errors: [],
@@ -298,7 +298,7 @@ async function readAll(
     [{ kind: "CamundaRelease" }, initial.releases],
     [
       { kind: "LogicalBackupSearch", namespace: "team-a" },
-      initial.backups.elasticsearch,
+      initial.backups.search,
     ],
     [
       { kind: "LogicalBackupRDBMS", namespace: "team-a" },

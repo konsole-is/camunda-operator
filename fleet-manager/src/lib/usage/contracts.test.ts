@@ -321,7 +321,7 @@ function sourcesWith(
     objectStorageConfigs: [],
     optimizes: [],
     planes: [],
-    elasticsearchBackups: [],
+    searchBackups: [],
     rdbmsBackups: [],
     databaseBackups: [],
     databaseRestores: [],
@@ -549,7 +549,7 @@ describe("contractUsage", () => {
 
   it("counts the bucket of each backup", () => {
     const sources = sourcesWith({
-      elasticsearchBackups: [
+      searchBackups: [
         object<LogicalBackupSearch>(
           "LogicalBackupSearch",
           "team-a",
@@ -699,7 +699,7 @@ describe("contractUsage", () => {
 
   it("counts the storage contract that an Elasticsearch backup pinned", () => {
     const sources = sourcesWith({
-      elasticsearchBackups: [
+      searchBackups: [
         object<LogicalBackupSearch>(
           "LogicalBackupSearch",
           "team-a",
@@ -1651,7 +1651,7 @@ describe("unreadUserKinds", () => {
           },
         ),
       ],
-      elasticsearchBackups: [
+      searchBackups: [
         object<LogicalBackupSearch>(
           "LogicalBackupSearch",
           "ns",

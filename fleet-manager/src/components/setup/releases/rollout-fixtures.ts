@@ -219,7 +219,7 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
       } as unknown as Resource<"PluginRegistration">,
     ],
     requests: [],
-    elasticsearchBackups: [
+    searchBackups: [
       {
         apiVersion: "core.camunda.io/v1",
         kind: "LogicalBackupSearch",

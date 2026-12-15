@@ -161,7 +161,7 @@ export function rolloutRows(
 ): RolloutRow[] {
   const target = release.metadata?.name ?? "";
   const unread = unreadRolloutKinds(data);
-  const backups = [...data.elasticsearchBackups, ...data.rdbmsBackups];
+  const backups = [...data.searchBackups, ...data.rdbmsBackups];
   return data.clusters
     .map((cluster): RolloutRow => {
       const namespace = cluster.metadata?.namespace ?? "";
@@ -325,7 +325,7 @@ export function planMove(
       registrations: data.registrations,
       releases: data.releases,
       cluster: row.cluster,
-      backups: [...data.elasticsearchBackups, ...data.rdbmsBackups],
+      backups: [...data.searchBackups, ...data.rdbmsBackups],
       requests,
       // A move keeps the deletion policy, so a missing registration never
       // refuses it.

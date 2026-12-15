@@ -17,14 +17,14 @@ export type ClusterHeaderProps = {
   environment?: string;
   version?: string;
   preset?: string;
-  storage?: "elasticsearch" | "rdbms";
+  storage?: "search" | "rdbms";
   links: LaunchLink[];
   actions?: ReactNode;
 };
 
 /** STORAGE_LABEL is the name of each type of secondary storage, as a user reads it. */
 export const STORAGE_LABEL = {
-  elasticsearch: "Elasticsearch",
+  search: "Search engine",
   rdbms: "Relational database",
 } as const;
 
