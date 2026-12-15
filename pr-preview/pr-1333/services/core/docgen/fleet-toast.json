@@ -1,0 +1,78 @@
+{
+  "components": {
+    "fleet-toast": {
+      "id": "fleet-toast",
+      "path": "./src/components/fleet/toast.stories.tsx",
+      "name": "Toast",
+      "description": "Toast shows the result of a write. An error is an alert. Every other\nresult is a status that screen readers read when it changes. The waiting\nstate says \"Waiting for GitOps to apply\" with the first seven characters\nof the commit, and names no tool.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Toast",
+        "exportName": "Toast",
+        "filePath": "src/components/fleet/toast.tsx",
+        "props": {
+          "result": {
+            "name": "result",
+            "required": true,
+            "type": {
+              "name": "ToastResult"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/toast.tsx"
+              }
+            ]
+          },
+          "onDismiss": {
+            "name": "onDismiss",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/toast.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "result": {
+          "name": "result",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ToastResult"
+          },
+          "table": {
+            "type": {
+              "summary": "ToastResult"
+            }
+          }
+        },
+        "onDismiss": {
+          "name": "onDismiss",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

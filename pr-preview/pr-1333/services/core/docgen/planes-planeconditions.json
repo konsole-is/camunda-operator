@@ -1,0 +1,120 @@
+{
+  "components": {
+    "planes-planeconditions": {
+      "id": "planes-planeconditions",
+      "path": "./src/components/planes/plane-conditions.stories.tsx",
+      "name": "PlaneConditions",
+      "description": "PlaneConditions is the Conditions section of a plane: the conditions of\nthe CamundaManagementCluster that the map places at resource, then the\ngroup \"Claim\" with the claim conditions at claim or resource. A group\nshows only when it has rows. now is the time that the ages count to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlaneConditions",
+        "exportName": "PlaneConditions",
+        "filePath": "src/components/planes/plane-conditions.tsx",
+        "props": {
+          "plane": {
+            "name": "plane",
+            "required": false,
+            "type": {
+              "name": "ConditionRow[]",
+              "element": {
+                "name": "ConditionRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/plane-conditions.tsx"
+              }
+            ]
+          },
+          "claim": {
+            "name": "claim",
+            "required": false,
+            "type": {
+              "name": "ConditionRow[]",
+              "element": {
+                "name": "ConditionRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/plane-conditions.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/plane-conditions.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "plane": {
+          "name": "plane",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "ConditionRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ConditionRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionRow[]"
+            }
+          }
+        },
+        "claim": {
+          "name": "claim",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "ConditionRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ConditionRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionRow[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

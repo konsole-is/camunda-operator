@@ -1,0 +1,140 @@
+{
+  "components": {
+    "cluster-clusterheader": {
+      "id": "cluster-clusterheader",
+      "name": "ClusterHeader",
+      "path": "./src/components/cluster/cluster-header.stories.tsx",
+      "import": "import { ClusterHeader } from './cluster-header';\nimport { launchLinks } from './launch';",
+      "stories": {
+        "cluster-clusterheader--ready-with-launch-links": {
+          "id": "cluster-clusterheader--ready-with-launch-links",
+          "name": "Ready with launch links",
+          "snippet": "const ReadyWithLaunchLinks = () => (\n  <ClusterHeader\n    name=\"orders\"\n    namespace=\"team-a\"\n    ready={{ status: \"True\", reason: \"Healthy\" }}\n    environment=\"Production\"\n    version=\"8.9.23\"\n    preset=\"medium\"\n    storage=\"elasticsearch\"\n    links={launchLinks(\"https://orders.example.com\", undefined)}\n  />\n);",
+          "template": [
+            "const ReadyWithLaunchLinks = () => (\n  <ClusterHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-a\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{ status: \"True\", reason: \"Healthy\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n    environment=\"Production\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "version",
+              "text": "\n    version=\"8.9.23\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "preset",
+              "text": "\n    preset=\"medium\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "storage",
+              "text": "\n    storage=\"elasticsearch\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "links",
+              "text": "\n    links={launchLinks(\"https://orders.example.com\", undefined)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "environment",
+                "version",
+                "preset",
+                "storage",
+                "links"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "cluster-clusterheader--not-ready-without-external-url": {
+          "id": "cluster-clusterheader--not-ready-without-external-url",
+          "name": "Not ready without external URL",
+          "snippet": "const NotReadyWithoutExternalUrl = () => (\n  <ClusterHeader\n    name=\"payments\"\n    namespace=\"team-b\"\n    ready={{\n      status: \"False\",\n      reason: \"ZeebeNotReady\",\n      message: \"1 of 3 Zeebe brokers are ready\",\n    }}\n    storage=\"rdbms\"\n    links={[]}\n  />\n);",
+          "template": [
+            "const NotReadyWithoutExternalUrl = () => (\n  <ClusterHeader",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"payments\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"team-b\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "ready",
+              "text": "\n    ready={{\n      status: \"False\",\n      reason: \"ZeebeNotReady\",\n      message: \"1 of 3 Zeebe brokers are ready\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "storage",
+              "text": "\n    storage=\"rdbms\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "links",
+              "text": "\n    links={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "namespace",
+                "ready",
+                "storage",
+                "links"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
