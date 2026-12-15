@@ -4194,7 +4194,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. The<br />server takes over an existing ServiceAccount of that name that no other<br />owner controls, and Kubernetes deletes the account with the server. When<br />unset, the class chooses the name. It cannot be added, changed, or<br />removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount of the workloads of the server.<br />A class that runs pods creates it and runs each pod under it. The<br />server takes over an existing ServiceAccount of that name that no other<br />owner controls, and Kubernetes deletes the account with the server. A<br />server of the class eck whose Elasticsearch name is taken creates no<br />account and takes none over. When unset, the class chooses the name. It<br />cannot be added, changed, or removed after the server is created. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
 | `serviceAccountAnnotations` _object (keys:string, values:string)_ | ServiceAccountAnnotations are set on that ServiceAccount. Usually these<br />are workload-identity annotations (IRSA, GCP Workload Identity, and<br />more) that give the workloads access to cloud resources. An annotation<br />set here wins over an annotation that the server adds with the same key. |  | Optional: \{\} <br /> |
 
 
@@ -4325,9 +4325,9 @@ _Appears in:_
 ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
 that runs workloads. The kind of the resource sets what Prometheus scrapes.
 Elasticsearch serves no Prometheus endpoint, so a SearchServer of the class
-eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
-/actuator/prometheus of every process. The operator creates the
-ServiceMonitor only when the Kubernetes cluster serves the kind.
+eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A
+CamundaCluster scrapes /actuator/prometheus of every process. The operator
+creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
 
 
 

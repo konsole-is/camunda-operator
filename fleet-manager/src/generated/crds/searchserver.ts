@@ -69,9 +69,10 @@ export interface SearchServerSpec {
      * ServiceAccountName is the ServiceAccount of the workloads of the server.
      * A class that runs pods creates it and runs each pod under it. The
      * server takes over an existing ServiceAccount of that name that no other
-     * owner controls, and Kubernetes deletes the account with the server. When
-     * unset, the class chooses the name. It cannot be added, changed, or
-     * removed after the server is created.
+     * owner controls, and Kubernetes deletes the account with the server. A
+     * server of the class eck whose Elasticsearch name is taken creates no
+     * account and takes none over. When unset, the class chooses the name. It
+     * cannot be added, changed, or removed after the server is created.
      */
     serviceAccountName?: string;
   };

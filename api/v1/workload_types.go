@@ -82,9 +82,9 @@ type SchedulingSpec struct {
 // ServiceMonitorSpec configures the Prometheus ServiceMonitors of a resource
 // that runs workloads. The kind of the resource sets what Prometheus scrapes.
 // Elasticsearch serves no Prometheus endpoint, so a SearchServer of the class
-// eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A CamundaCluster scrapes
-// /actuator/prometheus of every process. The operator creates the
-// ServiceMonitor only when the Kubernetes cluster serves the kind.
+// eck deploys the prometheus-community elasticsearch_exporter and scrapes it. A
+// CamundaCluster scrapes /actuator/prometheus of every process. The operator
+// creates the ServiceMonitor only when the Kubernetes cluster serves the kind.
 type ServiceMonitorSpec struct {
 	// Enabled creates the ServiceMonitors (and, for a SearchServer of the
 	// class eck, the exporter) when true. Defaults to false.
