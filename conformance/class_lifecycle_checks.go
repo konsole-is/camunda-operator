@@ -24,7 +24,6 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/types"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -125,10 +124,14 @@ func checkClassSuspend(ctx context.Context, s *classSuite) error {
 
 // setSuspend sets spec.suspend of server to suspend with a merge patch, and
 // updates server to the result.
-func (s *classSuite) setSuspend(ctx context.Context, server *v1.DatabaseServer, suspend bool) error {
-	base := server.DeepCopy()
-	server.Spec.Suspend = suspend
-	if err := s.client.Patch(ctx, server, client.MergeFrom(base)); err != nil {
+func (s *serverClassSuite[Cfg, S, C, K]) setSuspend(ctx context.Context, server S, suspend bool) error {
+	patch, err := mergeFrom(server)
+	if err != nil {
+		return err
+	}
+
+	s.kind.setSuspend(server, suspend)
+	if err := s.client.Patch(ctx, server, patch); err != nil {
 		return fmt.Errorf("setting spec.suspend of %s to %t: %w", describe(server), suspend, err)
 	}
 

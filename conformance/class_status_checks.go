@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -361,45 +360,44 @@ func checkClassOwnOnly(ctx context.Context, s *classSuite) error {
 // untouched says whether class and servers have no status and no finalizer,
 // whether no contract of the name of a server exists, and whether no event
 // names one of them.
-func (s *classSuite) untouched(
-	ctx context.Context,
-	class *v1.DatabaseServerClass,
-	servers ...*v1.DatabaseServer,
-) error {
+func (s *serverClassSuite[Cfg, S, C, K]) untouched(ctx context.Context, class C, servers ...S) error {
 	var problems []string
 
-	current, err := s.class(ctx, class.Name)
+	current, err := s.class(ctx, class.GetName())
 	if err != nil {
 		return err
 	}
-	if !equality.Semantic.DeepEqual(current.Status, v1.DatabaseServerClassStatus{}) {
+	if !s.kind.classFacts(current).StatusEmpty {
 		problems = append(problems, describe(class)+" has a status")
 	}
-	if len(current.Finalizers) > 0 {
-		problems = append(problems, fmt.Sprintf("%s has the finalizers %v", describe(class), current.Finalizers))
+	if len(current.GetFinalizers()) > 0 {
+		problems = append(problems, fmt.Sprintf("%s has the finalizers %v", describe(class), current.GetFinalizers()))
 	}
 	objs := []client.Object{current}
 
 	for _, server := range servers {
-		current, err := s.server(ctx, server.Name)
+		current, err := s.server(ctx, server.GetName())
 		if err != nil {
 			return err
 		}
-		if !equality.Semantic.DeepEqual(current.Status, v1.DatabaseServerStatus{}) {
+		if !s.kind.serverFacts(current).StatusEmpty {
 			problems = append(problems, describe(server)+" has a status")
 		}
-		if len(current.Finalizers) > 0 {
-			problems = append(problems, fmt.Sprintf("%s has the finalizers %v", describe(server), current.Finalizers))
+		if len(current.GetFinalizers()) > 0 {
+			problems = append(
+				problems,
+				fmt.Sprintf("%s has the finalizers %v", describe(server), current.GetFinalizers()),
+			)
 		}
 		objs = append(objs, current)
 
-		contract := &v1.DatabaseServerConfig{}
-		key := client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.DatabaseServerConfig}
+		contract := s.kind.newContract()
+		key := client.ObjectKey{Namespace: server.GetNamespace(), Name: s.kind.serverFacts(server).Contract}
 		switch err := s.client.Get(ctx, key, contract); {
 		case err == nil:
 			problems = append(problems, describe(contract)+" exists")
 		case !apierrors.IsNotFound(err):
-			return fmt.Errorf("getting the DatabaseServerConfig %s: %w", key, err)
+			return fmt.Errorf("getting the %s %s: %w", contract.GetKind(), key, err)
 		}
 	}
 
