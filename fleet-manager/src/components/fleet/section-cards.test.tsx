@@ -1629,6 +1629,124 @@ describe("SectionCards", () => {
     });
   });
 
+  describe("an Environment default of a parameter with choices", () => {
+    const environment = (value: unknown): Environment => ({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "Environment",
+      metadata: { name: "dev" },
+      spec: {
+        sections: { "connectors-permissions": { allowed: ["search"] } },
+        parameters: {
+          search: {
+            engine: {
+              claimEditable: true,
+              value,
+              allowed: [
+                { name: "fast", label: "Fast", value: "eck" },
+                { name: "slow", label: "Slow", value: "other" },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const search = (list: boolean): PluginRegistration => ({
+      apiVersion: "plugins.camunda.io/v1alpha1",
+      kind: "PluginRegistration",
+      metadata: { name: "search" },
+      spec: {
+        sections: ["connectors-permissions"],
+        mode: "Optional",
+        label: "Search",
+        deletionPolicies: ["Delete"],
+        serviceAccount: { name: "search", namespace: "plugins" },
+        parameters: {
+          type: "object",
+          properties: {
+            engine: list
+              ? { type: "array", title: "Engine", items: { type: "string" } }
+              : { type: "string", title: "Engine" },
+          },
+        },
+      },
+    });
+    // The form sends no parameter for an untouched field, so the request
+    // carries the default of the Environment as it is.
+    const untouched = (env: Environment, registration: PluginRegistration) => {
+      const onChange = vi.fn();
+      render(
+        <SectionCards
+          section={section(
+            {},
+            {
+              registration: "search",
+              label: "Search",
+              isDefault: true,
+              parameters: claimEditable(registration, env),
+            },
+          )}
+          onChange={onChange}
+        />,
+      );
+      return onChange;
+    };
+    const requested = (
+      env: Environment,
+      registration: PluginRegistration,
+      onChange: ReturnType<typeof vi.fn>,
+    ) => {
+      const [selections] = onChange.mock.lastCall!;
+      expect(selections).toEqual([
+        { section: "connectors-permissions", registration: "search" },
+      ]);
+      const resolved = resolve({
+        environment: env,
+        registrations: [registration],
+        selections,
+      });
+      expect(resolved).toHaveProperty("value");
+      if (!("value" in resolved)) return undefined;
+      return resolved.value.requests?.[0].parameters?.engine;
+    };
+    const picked = () =>
+      (screen.getByRole("combobox", { name: "Engine" }) as HTMLSelectElement)
+        .selectedOptions[0]?.textContent;
+    const checked = () =>
+      within(screen.getByRole("group", { name: "Engine" }))
+        .getAllByRole("checkbox")
+        .filter((b) => b.getAttribute("aria-checked") === "true")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent);
+
+    it("preselects the choice whose value is the default", () => {
+      const env = environment("eck");
+      const onChange = untouched(env, search(false));
+      expect(picked()).toBe("Fast");
+      expect(requested(env, search(false), onChange)).toBe("eck");
+    });
+
+    it("preselects nothing when the default equals only the name of a choice", () => {
+      const env = environment("fast");
+      const onChange = untouched(env, search(false));
+      expect(picked()).not.toBe("Fast");
+      expect(picked()).not.toBe("Slow");
+      expect(requested(env, search(false), onChange)).toBe("fast");
+    });
+
+    it("preselects the choices whose values a list default holds", () => {
+      const env = environment(["eck"]);
+      const onChange = untouched(env, search(true));
+      expect(checked()).toEqual(["Fast"]);
+      expect(requested(env, search(true), onChange)).toEqual(["eck"]);
+    });
+
+    it("preselects no choice for an item of a list default that equals only its name", () => {
+      const env = environment(["fast", "other"]);
+      const onChange = untouched(env, search(true));
+      expect(checked()).toEqual(["Slow"]);
+      expect(requested(env, search(true), onChange)).toEqual(["fast", "other"]);
+    });
+  });
+
   describe("a required parameter that the Environment gives a value", () => {
     const environment = (owner?: string): Environment => ({
       apiVersion: "fleet.camunda.io/v1alpha1",

@@ -575,18 +575,19 @@ function nextGenerations(
   return next;
 }
 
-/** The start value of a field. An allowed list keeps only the names it holds. */
+/**
+ * The start value of a field. With choices, it holds only the names of the
+ * choices whose values the policy value holds, as the claim controller reads
+ * that value. A name in the policy value never picks its choice.
+ */
 function startValue(rule: ParameterRule): unknown {
   if (!isEditable(rule)) return undefined;
   if (!rule.allowed) return rule.value;
   const names = rule.allowed.map((a) => a.name);
+  const start = rule.valueNames ?? rule.value;
   if (rule.schema?.type === "array" && !rule.allowedLists)
-    return Array.isArray(rule.value)
-      ? rule.value.filter((n) => names.includes(n))
-      : [];
-  return typeof rule.value === "string" && names.includes(rule.value)
-    ? rule.value
-    : undefined;
+    return Array.isArray(start) ? start.filter((n) => names.includes(n)) : [];
+  return typeof start === "string" && names.includes(start) ? start : undefined;
 }
 
 function selectionsOf(
