@@ -2391,6 +2391,17 @@ describe("SectionCards of a built-in database server", () => {
       await userEvent.clear(screen.getByLabelText("Storage size"));
       expect(screen.getByText(WARNING)).toBeTruthy();
     });
+
+    it("keeps a status region while the warning is hidden, so a screen reader announces the warning when it shows", async () => {
+      render(<SectionCards section={storage(without("database-server"))} />);
+      await pickClass("managed");
+      await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
+      const region = screen.getByRole("status");
+      expect(region.textContent).toBe("");
+      await userEvent.clear(screen.getByLabelText("Storage size"));
+      expect(screen.getByRole("status")).toBe(region);
+      expect(region.textContent).toBe(WARNING);
+    });
   });
 
   it("has no retention field without retention", async () => {

@@ -267,12 +267,16 @@ export function ServerSizeFields({
         {serverSize.retention &&
           override("retentionDays", "Retention in days", "number")}
       </div>
-      {noStorageSize && (
-        <p className="text-xs text-warn">
-          No storage size applies. A class that runs the server in pods needs
-          one, and the server does not become ready without it.
-        </p>
-      )}
+      {/* A screen reader announces a change only in a region that was
+          already there, so the region stays while the warning is hidden. */}
+      <div role="status" className="empty:-mt-3">
+        {noStorageSize && (
+          <p className="text-xs text-warn">
+            No storage size applies. A class that runs the server in pods needs
+            one, and the server does not become ready without it.
+          </p>
+        )}
+      </div>
       <p className="text-xs text-muted">
         {offers.length > 0
           ? "The size of the environment applies until you pick an offer."
