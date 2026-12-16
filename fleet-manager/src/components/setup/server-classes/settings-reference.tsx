@@ -4,31 +4,33 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Panel, ShowYaml, Term, Terms } from "@/components/cluster/claim-tab";
 import { notReadText } from "@/components/fleet/not-read";
-import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import type { SettingsRef } from "@/lib/serverclass/classes";
 import {
   CLASS_SETTINGS_READ_LABEL,
   type SettingsRead,
 } from "@/lib/serverclass/settings-object";
+import type { ClassSettings, ServerClassKind } from "@/lib/serverclass/kinds";
 
 /**
- * SettingsReference is the Settings panel of a class page. settings is the
- * reference of the class, with href for a kind that the fleet manager
- * edits. For such a kind the panel shows a summary of known, the object
- * from the live list, but not while knownUnread, which is true while that
- * list is not read. It links to href unless the read list has no such
+ * SettingsReference is the Settings panel of a class page of kind. settings
+ * is the reference of the class, with href for the settings kind of kind,
+ * which the fleet manager edits. For that kind the panel shows the facts of
+ * known, the object from the live list, but not while knownUnread, which is
+ * true while that list is not read. It links to href unless the read list has no such
  * object. read is the read of the object of another
  * kind when the page opened. A read of another reference than settings is
  * not shown.
  */
 export function SettingsReference({
+  kind,
   settings,
   known,
   knownUnread = false,
   read,
 }: {
+  kind: ServerClassKind;
   settings?: SettingsRef & { href?: string };
-  known?: CloudNativePGSettings;
+  known?: ClassSettings;
   knownUnread?: boolean;
   read?: SettingsRead;
 }): ReactNode {
@@ -51,17 +53,16 @@ export function SettingsReference({
         <Term label="Name">
           <span className="font-mono">{settings.name}</span>
         </Term>
-        {settings.href && known && !knownUnread && (
-          <>
-            <Term label="Image repository">
-              {known.spec.imageRepository ?? "Not set"}
+        {settings.href &&
+          known &&
+          !knownUnread &&
+          // known is an object of the settings kind of kind: the page reads
+          // only that kind into its list of settings.
+          kind.settings.facts(known as never).map((fact) => (
+            <Term key={fact.label} label={fact.label}>
+              {fact.value}
             </Term>
-            <Term label="Base backup schedule">
-              {known.spec.archive?.baseBackupSchedule ?? "Not set"}
-            </Term>
-            <Term label="PostgreSQL parameters">{parameterCount(known)}</Term>
-          </>
-        )}
+          ))}
       </Terms>
       {settings.href && (known || knownUnread) && (
         <Link
@@ -84,12 +85,6 @@ export function SettingsReference({
       )}
     </Panel>
   );
-}
-
-function parameterCount(settings: CloudNativePGSettings): string {
-  const count = Object.keys(settings.spec.parameters ?? {}).length;
-  if (count === 0) return "None";
-  return count === 1 ? "1 parameter" : `${count} parameters`;
 }
 
 function OtherKind({

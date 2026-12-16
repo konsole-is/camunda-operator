@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { classRow } from "@/lib/serverclass/class-view";
-import { ClassList } from "./class-list";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
+import { ClassList } from "../server-classes/class-list";
 import { classFixtures } from "./fixtures";
 
 const sources = classFixtures();
@@ -9,7 +10,7 @@ const rows = sources.classes.map((cls) => classRow(cls, sources.servers));
 const meta = {
   title: "setup/database-classes/ClassList",
   component: ClassList,
-  args: { rows, errors: [] },
+  args: { kind: DATABASE_CLASSES, rows, errors: [] },
 } satisfies Meta<typeof ClassList>;
 export default meta;
 type Story = StoryObj<typeof meta>;

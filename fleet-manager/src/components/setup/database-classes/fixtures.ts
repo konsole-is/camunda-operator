@@ -2,7 +2,7 @@ import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettin
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { SettingsRead } from "@/lib/serverclass/settings-object";
-import type { ClassSources } from "./sources";
+import type { ClassSources } from "@/lib/serverclass/kinds";
 
 const condition = (
   type: string,
@@ -203,7 +203,7 @@ export const fullSettingsSpec: CloudNativePGSettings["spec"] = {
 };
 
 /** classFixtures returns the lists of the class pages: an accepted class, a refused class, and a class that no controller serves. */
-export function classFixtures(): ClassSources {
+export function classFixtures(): ClassSources<"database"> {
   return {
     classes: structuredClone(classes),
     servers: structuredClone(servers),
