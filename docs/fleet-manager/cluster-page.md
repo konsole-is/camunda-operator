@@ -63,7 +63,7 @@ The **Settings** tab lists the parameters of the option. **Edit settings** opens
 
 The options **New search server** and **New PostgreSQL server** also show the class, the version, and the conditions of their server. A class that is not accepted shows its state. With `No controller accepted the class`, no controller serves the class, and the server reports no status. With the reason of a refusal, the server keeps running. **Not used by the class** lists each field of the server that its class does not use, from `status.ignoredFields`.
 
-A search server also shows its snapshot repository and its volumes. See [Snapshot repository](../crds/searchserver.md#snapshot-repository).
+A search server also shows its snapshot repository and its volumes. See [Snapshot repository](../crds/searchserver.md#snapshot-repository). Its class links the page of the class in [Search classes](search-classes.md), when the class exists.
 
 A PostgreSQL server also shows:
 
