@@ -9,7 +9,7 @@
         "cluster-attachmentfields--both-on": {
           "id": "cluster-attachmentfields--both-on",
           "name": "Both on",
-          "snippet": "const BothOn = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}\n/>;",
+          "snippet": "const BothOn = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{\n    optimize: {\n      managementAuthConfigRef: \"central\",\n      externalUrl: \"https://optimize.orders.example.com\",\n    },\n    backupSchedule: {\n      schedule: \"0 2 * * *\",\n      retained: { completed: 7, failed: 2 },\n    },\n  }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"search\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}\n/>;",
           "template": [
             "const BothOn = (args) => <AttachmentFieldsHarness",
             {
@@ -45,7 +45,7 @@
             {
               "kind": "attr",
               "arg": "context",
-              "text": "\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}",
+              "text": "\n  context={{\n    secondaryStorage: \"search\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: () => undefined,\n    errors: [],\n    pending: 0,\n  }}",
               "space": "\n  "
             },
             {
@@ -69,7 +69,7 @@
         "cluster-attachmentfields--locked-url": {
           "id": "cluster-attachmentfields--locked-url",
           "name": "Locked URL",
-          "snippet": "const LockedUrl = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{ optimize: { managementAuthConfigRef: \"central\" } }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}\n/>;",
+          "snippet": "const LockedUrl = (args) => <AttachmentFieldsHarness\n  key={JSON.stringify(args.value)}\n  value={{ optimize: { managementAuthConfigRef: \"central\" } }}\n  set={fn()}\n  reset={fn()}\n  invalid={fn()}\n  context={{\n    secondaryStorage: \"search\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}\n/>;",
           "template": [
             "const LockedUrl = (args) => <AttachmentFieldsHarness",
             {
@@ -105,7 +105,7 @@
             {
               "kind": "attr",
               "arg": "context",
-              "text": "\n  context={{\n    secondaryStorage: \"elasticsearch\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}",
+              "text": "\n  context={{\n    secondaryStorage: \"search\",\n    backupStorage: true,\n    managementAuthConfigs: [\"central\", \"keycloak\"],\n    lock: urlLock,\n    errors: [],\n    pending: 0,\n    lockedUrl: \"https://optimize.orders.team-a.example.com\",\n  }}",
               "space": "\n  "
             },
             {
