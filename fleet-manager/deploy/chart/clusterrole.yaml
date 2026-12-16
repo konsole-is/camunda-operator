@@ -30,7 +30,7 @@ rules:
   # The operator creates the settings default, and the app edits settings
   # that exist.
   - apiGroups: [providers.camunda.io]
-    resources: [cloudnativepgsettings]
+    resources: [cloudnativepgsettings, ecksettings]
     verbs: [get, list, watch, update, patch]
   - apiGroups: [""]
     resources: [namespaces]
@@ -53,9 +53,6 @@ rules:
       - databases
       - databasebackups
       - databaserestores
-    verbs: [get, list, watch]
-  - apiGroups: [providers.camunda.io]
-    resources: [ecksettings]
     verbs: [get, list, watch]
   - apiGroups: [plugins.camunda.io]
     resources: [pluginsections, pluginregistrations, pluginrequests, grants]
