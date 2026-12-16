@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2740,14 +2740,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2917,14 +2917,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3902,7 +3902,7 @@
 
 <h1 id="camundacluster">CamundaCluster<a class="headerlink" href="#camundacluster" title="Permanent link">&para;</a></h1>
 <p>A <code>CamundaCluster</code> is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or 8.10, and keeps them healthy.</p>
-<p>The cluster owns only its workloads. Secondary storage comes from a <a href="../searchconfig/">SearchConfig</a> or a <a href="../databaseconfig/">DatabaseConfig</a>, and bucket storage from an <a href="../objectstorageconfig/">ObjectStorageConfig</a>. These are <a href="../#contracts">contracts</a>: resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a <a href="../camundaplatformconfig/">CamundaPlatformConfig</a>, sizing defaults from a <a href="../camundaclusterpreset/">CamundaClusterPreset</a>, and the versions from a <a href="../camundarelease/">CamundaRelease</a>. Backups attach from the outside through <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>.</p>
+<p>The cluster owns only its workloads. Secondary storage comes from a <a href="../searchconfig/">SearchConfig</a> or a <a href="../databaseconfig/">DatabaseConfig</a>, and bucket storage from an <a href="../objectstorageconfig/">ObjectStorageConfig</a>. These are <a href="../#contracts">contracts</a>: resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a <a href="../camundaplatformconfig/">CamundaPlatformConfig</a>, sizing defaults from a <a href="../camundaclusterpreset/">CamundaClusterPreset</a>, and the versions from a <a href="../camundarelease/">CamundaRelease</a>. Backups attach from the outside through <a href="../logicalbackupsearch/">LogicalBackupSearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>.</p>
 <p>The smallest cluster names a platform configuration, a version, and a storage contract:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaCluster</span>
@@ -3940,7 +3940,7 @@
     CC -.-&gt;|storage.database| DBC[DatabaseConfig]
     CC -.-&gt;|backupStorageRef / documentStorageRef| OSC[ObjectStorageConfig]
     CC --&gt; WL["StatefulSet, Deployments, Services"]
-    LBE[LogicalBackupElasticsearch] -.-&gt;|clusterRef| CC
+    LBE[LogicalBackupSearch] -.-&gt;|clusterRef| CC
     LBR[LogicalBackupRDBMS] -.-&gt;|clusterRef| CC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
@@ -4039,7 +4039,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The running version is the version that the operator last applied to the brokers, even before the pods have rolled. The operator also writes it on each broker volume, as the annotation <code>camunda.io/broker-version</code>. So a cluster that you create again on retained volumes (<a href="#storage">Storage</a>) obeys the rule too. A new cluster with new volumes has no running version.</p>
 <p>A suspended cluster reports the refusal when it resumes. It then stays at zero until you set the version forward again or sanction the downgrade.</p>
 <h3 id="downgrade-on-purpose">Downgrade on purpose<a class="headerlink" href="#downgrade-on-purpose" title="Permanent link">&para;</a></h3>
-<p>CAUTION: Do not downgrade a cluster over data that a newer version wrote. To recover, set the version back to the one that wrote the data. To run the lower version on the data of a backup taken with it, restore that backup. Do not lower <code>spec.version</code> for it. The restore sets the version itself, see <a href="../logicalrestoreelasticsearch/#why-the-downgrade-is-safe-here">LogicalRestoreElasticsearch</a> and <a href="../logicalrestorerdbms/#why-the-downgrade-is-safe-here">LogicalRestoreRDBMS</a>. A restore cannot start while the refusal stands.</p>
+<p>CAUTION: Do not downgrade a cluster over data that a newer version wrote. To recover, set the version back to the one that wrote the data. To run the lower version on the data of a backup taken with it, restore that backup. Do not lower <code>spec.version</code> for it. The restore sets the version itself, see <a href="../logicalrestoresearch/#why-the-downgrade-is-safe-here">LogicalRestoreSearch</a> and <a href="../logicalrestorerdbms/#why-the-downgrade-is-safe-here">LogicalRestoreRDBMS</a>. A restore cannot start while the refusal stands.</p>
 <p>To downgrade on purpose, set the annotation <code>camunda.io/allow-version-downgrade</code> to the target version. Set <code>spec.version</code> to the same value in the same edit.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaCluster</span>
@@ -4151,16 +4151,16 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>kubectl<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-A<span class="w"> </span>-l<span class="w"> </span>camunda.io/storage-claim<span class="o">=</span>camunda-storage-80453ab6cb75a501d29caa39301c01f47f6acacd
 </span></code></pre></div>
 <h3 id="restores-hold-the-backend">Restores hold the backend<a class="headerlink" href="#restores-hold-the-backend" title="Permanent link">&para;</a></h3>
-<p>A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with <code>WaitingForHandover</code>, and the message names the restore, for example <code>LogicalRestoreElasticsearch my-cluster-ns/my-other-cluster-restore</code>.</p>
-<p>The hold lasts until the restore reaches <code>Completed</code> or <code>Failed</code>, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A <code>LogicalRestoreRDBMS</code> or a <code>PointInTimeRestore</code> holds the database by its <code>DatabaseServerConfig</code> and database name. The hold stays when that contract moves to another host or port. A <code>LogicalRestoreElasticsearch</code> holds Elasticsearch by the <code>SearchConfig</code> of its target. That hold stays when you move the endpoint of that <code>SearchConfig</code>. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:</p>
+<p>A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with <code>WaitingForHandover</code>, and the message names the restore, for example <code>LogicalRestoreSearch my-cluster-ns/my-other-cluster-restore</code>.</p>
+<p>The hold lasts until the restore reaches <code>Completed</code> or <code>Failed</code>, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A <code>LogicalRestoreRDBMS</code> or a <code>PointInTimeRestore</code> holds the database by its <code>DatabaseServerConfig</code> and database name. The hold stays when that contract moves to another host or port. A <code>LogicalRestoreSearch</code> holds Elasticsearch by the <code>SearchConfig</code> of its target. That hold stays when you move the endpoint of that <code>SearchConfig</code>. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:</p>
 <ul>
-<li><a href="../logicalrestoreelasticsearch/#the-backend">LogicalRestoreElasticsearch</a>, and <a href="../logicalrestoreelasticsearch/#after-a-failure-or-a-delete">After a failure or a delete</a>.</li>
+<li><a href="../logicalrestoresearch/#the-backend">LogicalRestoreSearch</a>, and <a href="../logicalrestoresearch/#after-a-failure-or-a-delete">After a failure or a delete</a>.</li>
 <li><a href="../logicalrestorerdbms/#the-backend">LogicalRestoreRDBMS</a>.</li>
 <li><a href="../pointintimerestore/#who-rolls-the-database-back">PointInTimeRestore</a>.</li>
 </ul>
 <h3 id="a-restore-that-is-gone-still-holds-the-backend">A restore that is gone still holds the backend<a class="headerlink" href="#a-restore-that-is-gone-still-holds-the-backend" title="Permanent link">&para;</a></h3>
 <p>This happens only when somebody removed the finalizers of a restore by hand. The restore is gone, but its hold stays, and nothing removes the hold for you. The hold is a Lease in the namespace of the operator, <code>camunda-operator-system</code> in the commands below.</p>
-<p>A <a href="../databaserestore/">DatabaseRestore</a> that no <code>core.camunda.io</code> resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a <code>LogicalRestoreRDBMS</code> or a <code>DatabaseRestore</code>, no pod with its storage claim label runs. For a <code>LogicalRestoreElasticsearch</code>, no index recovery is active. For a <code>PointInTimeRestore</code>, <code>spec.pitr.lastRecovery</code> on the <code>DatabaseServerConfig</code> answers its request.</p>
+<p>A <a href="../databaserestore/">DatabaseRestore</a> that no <code>core.camunda.io</code> resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a <code>LogicalRestoreRDBMS</code> or a <code>DatabaseRestore</code>, no pod with its storage claim label runs. For a <code>LogicalRestoreSearch</code>, no index recovery is active. For a <code>PointInTimeRestore</code>, <code>spec.pitr.lastRecovery</code> on the <code>DatabaseServerConfig</code> answers its request.</p>
 <ol>
 <li>
 <p>List the Leases. The <code>WRITER</code> column shows the restore that the <code>WaitingForHandover</code> message names:</p>
@@ -4799,7 +4799,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../camundarelease/">CamundaRelease</a>: <code>releaseRef</code> provides the versions, the pinned images, and the environment of a version.</li>
 <li><a href="../searchconfig/">SearchConfig</a> and <a href="../databaseconfig/">DatabaseConfig</a>: <code>spec.storage</code> names one of them, in the namespace of the cluster.</li>
 <li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: <code>backupStorageRef</code> and <code>documentStorageRef</code> name the buckets.</li>
-<li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: they reference this cluster through <code>clusterRef</code> and back it up.</li>
+<li><a href="../logicalbackupsearch/">LogicalBackupSearch</a> and <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: they reference this cluster through <code>clusterRef</code> and back it up.</li>
 <li><a href="../camundamanagementcluster/">CamundaManagementCluster</a>: selects this cluster through <code>clusterSelector</code>, so that Hub lists it and deploys to it. On Camunda 8.9, Console lists it and Web Modeler deploys to it.</li>
 <li><a href="../../getting-started/">Getting started</a>: the order in which you create the resources.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to set up Elasticsearch or a database.</li>

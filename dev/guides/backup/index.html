@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2472,14 +2472,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2649,14 +2649,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3367,8 +3367,8 @@
 
 
 <h1 id="backup">Backup<a class="headerlink" href="#backup" title="Permanent link">&para;</a></h1>
-<p>A backup of an orchestration cluster is one consistent set: the secondary storage data and the Zeebe partitions, taken together. The operator writes the set to a bucket that you provide. There is one backup kind per storage backend: <code>LogicalBackupElasticsearch</code> for Elasticsearch and <code>LogicalBackupRDBMS</code> for PostgreSQL. They are called logical backups because they back up the data through the Camunda and storage APIs, not the volumes. One resource is one backup. You create it, it runs once, and its status records what was written.</p>
-<p>A completed Elasticsearch backup is restored with a <a href="../../crds/logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a>. A completed relational backup is restored with a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>.</p>
+<p>A backup of an orchestration cluster is one consistent set: the secondary storage data and the Zeebe partitions, taken together. The operator writes the set to a bucket that you provide. There is one backup kind per storage backend: <code>LogicalBackupSearch</code> for Elasticsearch and <code>LogicalBackupRDBMS</code> for PostgreSQL. They are called logical backups because they back up the data through the Camunda and storage APIs, not the volumes. One resource is one backup. You create it, it runs once, and its status records what was written.</p>
+<p>A completed search backup is restored with a <a href="../../crds/logicalrestoresearch/">LogicalRestoreSearch</a>. A completed relational backup is restored with a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>.</p>
 <h2 id="the-base-backups-of-a-databaseserver-are-not-backups-of-a-cluster">The base backups of a DatabaseServer are not backups of a cluster<a class="headerlink" href="#the-base-backups-of-a-databaseserver-are-not-backups-of-a-cluster" title="Permanent link">&para;</a></h2>
 <p>The archive of a <a href="../../crds/databaseserver/#point-in-time-recovery">DatabaseServer</a> with <code>spec.pitr</code> rolls the whole PostgreSQL server back to a timestamp, through a <a href="../../crds/pointintimerestore/">PointInTimeRestore</a>. No kind on this page writes or reads that archive, so run both on a cluster with an archived server.</p>
 <h2 id="set-up-once">Set up once<a class="headerlink" href="#set-up-once" title="Permanent link">&para;</a></h2>
@@ -3392,7 +3392,7 @@
 </span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="w">        </span><span class="nt">roleArn</span><span class="p">:</span><span class="w"> </span><span class="s">"arn:aws:iam::123456789012:role/my-cluster-backup-role"</span>
 </span></code></pre></div>
 <p>The <a href="../../crds/objectstorageconfig/">ObjectStorageConfig reference</a> has examples for GCS, Azure Blob, and static credentials (MinIO, Ceph).</p>
-<p><code>basePath</code> is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and Elasticsearch backups of a cluster land under <code>&lt;basePath&gt;/&lt;namespace&gt;/&lt;cluster&gt;/</code>, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under <code>&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfig&gt;/</code>. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one <code>ObjectStorageConfig</code> per cluster there.</p>
+<p><code>basePath</code> is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and search backups of a cluster land under <code>&lt;basePath&gt;/&lt;namespace&gt;/&lt;cluster&gt;/</code>, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under <code>&lt;basePath&gt;/&lt;namespace&gt;/_databases/&lt;databaseConfig&gt;/</code>. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one <code>ObjectStorageConfig</code> per cluster there.</p>
 <h3 id="point-the-cluster-at-it">Point the cluster at it<a class="headerlink" href="#point-the-cluster-at-it" title="Permanent link">&para;</a></h3>
 <p>Set <code>spec.backupStorageRef</code> on the <code>CamundaCluster</code> to the name of the <code>ObjectStorageConfig</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3515,7 +3515,7 @@
 <p>Create the backup in the namespace of the cluster. A backup cannot reference a cluster in another namespace.</p>
 <h3 id="elasticsearch">Elasticsearch<a class="headerlink" href="#elasticsearch" title="Permanent link">&para;</a></h3>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupElasticsearch</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupSearch</span>
 </span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-backup</span>
 </span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
@@ -3524,7 +3524,7 @@
 </span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
 </span></code></pre></div>
 <p>Watch it:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>lbes<span class="w"> </span>my-cluster-backup<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-w
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>lbsearch<span class="w"> </span>my-cluster-backup<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-w
 </span></code></pre></div>
 <h3 id="postgresql">PostgreSQL<a class="headerlink" href="#postgresql" title="Permanent link">&para;</a></h3>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3540,12 +3540,12 @@
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>kubectl<span class="w"> </span>get<span class="w"> </span>lbrdbms<span class="w"> </span>my-cluster-backup<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>-w
 </span></code></pre></div>
 <h3 id="how-to-tell-it-worked">How to tell it worked<a class="headerlink" href="#how-to-tell-it-worked" title="Permanent link">&para;</a></h3>
-<p>Both kinds print the columns <code>Phase</code>, <code>Step</code>, and <code>Backup ID</code>. An Elasticsearch backup that runs:</p>
+<p>Both kinds print the columns <code>Phase</code>, <code>Step</code>, and <code>Backup ID</code>. A search backup that runs:</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>NAME                PHASE     STEP              BACKUP ID       AGE
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>my-cluster-backup   Running   SnapshotRecords   1755640800000   2m
 </span></code></pre></div>
 <p><code>phase</code> moves from <code>Pending</code> to <code>Running</code> to <code>Completed</code> or <code>Failed</code>. The last two are final. <code>step</code> names the part of the backup that runs now. A PostgreSQL backup shows the steps <code>Dumping</code> and then <code>ZeebeBackup</code>.</p>
-<p><code>Completed</code> means that every part of the set is written. The <code>Ready</code> condition is <code>True</code> with reason <code>Completed</code>. The status of a completed Elasticsearch backup:</p>
+<p><code>Completed</code> means that every part of the set is written. The <code>Ready</code> condition is <code>True</code> with reason <code>Completed</code>. The status of a completed search backup:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Completed</span>
 </span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="w">  </span><span class="nt">backupId</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1755640800000</span>
@@ -3582,7 +3582,7 @@
 </span><span id="__span-15-12"><a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="w">      </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Completed</span>
 </span></code></pre></div>
 <p>A restore reads what it needs from this status. The reference page of each kind lists the fields.</p>
-<p>If the phase is <code>Failed</code>, <code>failureMessage</code> names the step that failed and why. A failed Elasticsearch backup:</p>
+<p>If the phase is <code>Failed</code>, <code>failureMessage</code> names the step that failed and why. A failed search backup:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
 </span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="w">  </span><span class="nt">step</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ResumeExporting</span>
@@ -3636,20 +3636,20 @@
 <p>You do not change <code>spec.version</code> by hand for a restore. <a href="../operations/#the-version-after-a-logical-restore">The version after a logical restore</a> says what the restore writes on the cluster and what you do after it.</p>
 <p><strong>Take a backup before every upgrade.</strong> The most common reason to restore is an upgrade that went wrong, and the backup you want is the one from just before it.</p>
 <h2 id="delete-a-backup">Delete a backup<a class="headerlink" href="#delete-a-backup" title="Permanent link">&para;</a></h2>
-<p>When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. Sometimes the operator cannot reach the artifacts, for example when a storage contract of the backup is gone. The resource then goes, the artifacts stay in the bucket, and a Warning event names what stays. On the PostgreSQL path, that event is on the <code>DatabaseBackup</code> of the backup. The Deletion section of <a href="../../crds/logicalbackupelasticsearch/#deletion">LogicalBackupElasticsearch</a> and <a href="../../crds/logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases.</p>
+<p>When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. Sometimes the operator cannot reach the artifacts, for example when a storage contract of the backup is gone. The resource then goes, the artifacts stay in the bucket, and a Warning event names what stays. On the PostgreSQL path, that event is on the <code>DatabaseBackup</code> of the backup. The Deletion section of <a href="../../crds/logicalbackupsearch/#deletion">LogicalBackupSearch</a> and <a href="../../crds/logicalbackuprdbms/#deletion">LogicalBackupRDBMS</a> names the cases.</p>
 <ul>
 <li>On the Elasticsearch path, the operator deletes the snapshots that this backup created and the Zeebe backup under its id. If the backup still runs, the operator resumes exporting first.</li>
 <li>On the PostgreSQL path, the operator deletes the <code>DatabaseBackup</code> of the backup, and the <code>DatabaseBackup</code> deletes the dump. On a bucket with workload identity, the cleanup needs the ServiceAccount of the cluster, which goes with the cluster. Delete such backups before the cluster, or the dump stays. While the backup waits for its <code>DatabaseBackup</code>, one Normal event <code>WaitingForChild</code> on the backup names it. The operator never deletes Zeebe backups. Zeebe keeps them under <code>spec.backup.primaryStorage.retention</code> of the cluster.</li>
 </ul>
 <p>On a bucket with workload identity, the <code>DatabaseBackup</code> runs a cleanup Job named <code>&lt;backup&gt;-cleanup</code> under the ServiceAccount of the cluster. If the cleanup Job fails, the deletion waits, and the event <code>ArtifactCleanupFailed</code> on the <code>DatabaseBackup</code> names the Job. Read the logs of the Job and correct the cause. Then delete the Job, and the operator tries again with a new one. The same event reason names the key of a dump that stays, see <a href="../../crds/databasebackup/#deletion">DatabaseBackup: Deletion</a>.</p>
 <h2 id="when-a-backup-fails">When a backup fails<a class="headerlink" href="#when-a-backup-fails" title="Permanent link">&para;</a></h2>
-<p>The <code>Ready</code> condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in <code>Pending</code>, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. An Elasticsearch backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails an Elasticsearch backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, an Elasticsearch backup waits in its step.</p>
+<p>The <code>Ready</code> condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in <code>Pending</code>, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. A search backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails a search backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, a search backup waits in its step.</p>
 <p>A <code>Failed</code> backup does not run again. Read <code>status.failureMessage</code> and the events on the resource. On the PostgreSQL path, also read the logs of the dump Job. Correct the cause, then create a new backup with a new name. A <code>Failed</code> backup holds nothing that a restore can use. Delete it to remove what it wrote.</p>
 <p><code>ResumeFailed</code> is the one reason that needs you at once. It appears only on the Elasticsearch path: exporting did not resume within 30 minutes, and it stays paused. No other backup of the cluster starts. Make sure that the management API of the cluster is reachable. Then delete the backup: the deletion resumes exporting and releases the cluster.</p>
-<p>The Status section of <a href="../../crds/logicalbackupelasticsearch/#status">LogicalBackupElasticsearch</a> and <a href="../../crds/logicalbackuprdbms/#status">LogicalBackupRDBMS</a> lists every reason and what to do.</p>
+<p>The Status section of <a href="../../crds/logicalbackupsearch/#status">LogicalBackupSearch</a> and <a href="../../crds/logicalbackuprdbms/#status">LogicalBackupRDBMS</a> lists every reason and what to do.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../crds/logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup of a <code>CamundaCluster</code> on Elasticsearch, with every status field.</li>
+<li><a href="../../crds/logicalbackupsearch/">LogicalBackupSearch</a>: the backup of a <code>CamundaCluster</code> on Elasticsearch, with every status field.</li>
 <li><a href="../../crds/logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind of a PostgreSQL cluster, with <code>spec.dump</code> and every status field.</li>
 <li><a href="../../crds/backupschedule/">BackupSchedule</a>: backups on a cron schedule, with retention.</li>
 <li><a href="../../crds/databasebackup/">DatabaseBackup</a> and <a href="../../crds/databaserestore/">DatabaseRestore</a>: the backup and the restore of one database, with no cluster.</li>

@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2400,14 +2400,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2577,14 +2577,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3249,7 +3249,7 @@
 <ul>
 <li>If the class offers sizes, pick one, or keep <strong>The size of the environment</strong>. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.</li>
 <li>If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.</li>
-<li>Type the <strong>Storage size</strong>, for example <code>20Gi</code>, and the number of <strong>Instances</strong>. The classes <code>eck</code> and <code>cloudnative-pg</code> need a storage size, from the environment or from this field.</li>
+<li>Type the <strong>Storage size</strong>, for example <code>20Gi</code>, and the number of <strong>Instances</strong>. The classes <code>eck</code> and <code>cloudnative-pg</code> need a storage size, from the environment or from this field. If neither gives one, the page shows a warning. You can still save, but the server does not become ready until it has a storage size.</li>
 <li><strong>Retention in days</strong> shows only for <strong>New PostgreSQL server</strong>. It sets how far back a restore to a point in time can reach. It applies only with a bucket from <strong>Backup storage</strong>.</li>
 </ul>
 <p>Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. An empty CPU or memory request or limit stays unset in the size of the claim. A change of the class removes the size that you picked or typed.</p>
@@ -3272,7 +3272,7 @@
 <p>A new namespace holds no Secret yet, so reset the field.</p>
 <h2 id="attachments">Attachments<a class="headerlink" href="#attachments" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Attach Optimize</strong> adds Optimize to the cluster. Optimize needs Elasticsearch as secondary storage and a <code>ManagementAuthConfig</code>.</li>
+<li><strong>Attach Optimize</strong> adds Optimize to the cluster. Optimize needs a search engine as secondary storage and a <code>ManagementAuthConfig</code>.</li>
 <li><strong>Back up on a schedule</strong> adds a backup schedule. It needs a backup storage option.</li>
 </ul>
 <p>A checkbox that is off says what is missing. <a href="../change-a-cluster/#change-the-claim-in-the-claim-tab">The Claim tab</a> describes the fields of both.</p>

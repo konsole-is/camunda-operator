@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2226,14 +2226,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2405,14 +2405,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3326,7 +3326,7 @@
 
 <h1 id="pointintimerestore">PointInTimeRestore<a class="headerlink" href="#pointintimerestore" title="Permanent link">&para;</a></h1>
 <p><code>PointInTimeRestore</code> rolls a relational <code>CamundaCluster</code> back to a point in time. The database server rolls back to that point, and the operator aligns the Zeebe primary storage with it. It needs no <a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>. It uses two continuous sources instead: point-in-time recovery of the database server, and the continuous primary-storage backups of Zeebe.</p>
-<p>For an Elasticsearch cluster, use a <a href="../logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a>. Elasticsearch has no point-in-time recovery.</p>
+<p>For an Elasticsearch cluster, use a <a href="../logicalrestoresearch/">LogicalRestoreSearch</a>. Elasticsearch has no point-in-time recovery.</p>
 <p>One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. <code>kubectl get pitr</code> lists the restores with their phase, cluster, and timestamp.</p>
 <p>With <code>pitr.recovery: operator</code>, you do not suspend the cluster first. The restore does it, as <a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a> describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps. This kind writes no version on the cluster.</p>
 <p>The smallest restore names the cluster and the point:</p>
@@ -3687,7 +3687,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a>: what every restore kind does to the cluster, and how to act on a failed restore.</li>
-<li><a href="../logicalrestorerdbms/">LogicalRestoreRDBMS</a> and <a href="../logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a>: restore a cluster from one of its own backups.</li>
+<li><a href="../logicalrestorerdbms/">LogicalRestoreRDBMS</a> and <a href="../logicalrestoresearch/">LogicalRestoreSearch</a>: restore a cluster from one of its own backups.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: referenced through <code>clusterRef</code>. Its <code>spec.backup.primaryStorage</code> sets the window of the continuous backups.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: named by <code>spec.storage.database</code> of the cluster. Its <code>credentialsSecretRef</code> holds the credentials that read the exporter positions.</li>
 <li><a href="../databaseserverconfig/">DatabaseServerConfig</a>: declares <code>pitr</code>, the retention period, and who rolls the server back. This operator never uses its admin credentials.</li>

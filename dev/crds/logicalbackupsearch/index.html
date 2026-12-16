@@ -10,13 +10,13 @@
       
       
       
-        <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/crds/logicalrestoreelasticsearch/">
+        <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/crds/logicalbackupsearch/">
       
       
-        <link rel="prev" href="../databasebackup/">
+        <link rel="prev" href="../camundaoptimize/">
       
       
-        <link rel="next" href="../logicalrestorerdbms/">
+        <link rel="next" href="../logicalbackuprdbms/">
       
       
         
@@ -27,7 +27,7 @@
     
     
       
-        <title>LogicalRestoreElasticsearch - Camunda Operator</title>
+        <title>LogicalBackupSearch - Camunda Operator</title>
       
     
     
@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -81,7 +81,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#logicalrestoreelasticsearch" class="md-skip">
+        <a href="#logicalbackupsearch" class="md-skip">
           Skip to content
         </a>
       
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              LogicalRestoreElasticsearch
+              LogicalBackupSearch
             
           </span>
         </div>
@@ -2166,8 +2166,10 @@
                 
   
   
+    
   
   
+  
     
     
       
@@ -2183,11 +2185,11 @@
     
     
     
-    <li class="md-nav__item md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_7" checked>
         
           
           <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="0">
@@ -2208,7 +2210,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="true">
           <label class="md-nav__title" for="__nav_10_7">
             <span class="md-nav__icon md-icon"></span>
             
@@ -2223,17 +2225,44 @@
                 
   
   
+    
   
   
-    <li class="md-nav__item">
-      <a href="../logicalbackupelasticsearch/" class="md-nav__link">
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    LogicalBackupSearch
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2242,6 +2271,136 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#exporting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exporting
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#one-operation-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One operation at a time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#time-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Time limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#deletion" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Deletion
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fields" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#validation-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation rules
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-production-shaped-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A production-shaped example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#related" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Related
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
     </li>
   
 
@@ -2343,10 +2502,8 @@
                 
   
   
-    
   
   
-  
     
     
       
@@ -2362,11 +2519,11 @@
     
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_8" >
         
           
           <label class="md-nav__link" for="__nav_10_8" id="__nav_10_8_label" tabindex="0">
@@ -2387,7 +2544,7 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="true">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_8_label" aria-expanded="false">
           <label class="md-nav__title" for="__nav_10_8">
             <span class="md-nav__icon md-icon"></span>
             
@@ -2402,44 +2559,17 @@
                 
   
   
-    
   
   
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    LogicalRestoreElasticsearch
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
+    <li class="md-nav__item">
+      <a href="../logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -2448,192 +2578,6 @@
   
 
       </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#phases" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Phases
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#compatibility" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Compatibility
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Compatibility">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#a-backup-more-than-one-minor-newer-than-the-brokers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        A backup more than one minor newer than the brokers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#why-the-downgrade-is-safe-here" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why the downgrade is safe here
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-backend" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The backend
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The backend">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#after-a-failure-or-a-delete" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        After a failure or a delete
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-snapshot-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The snapshot repository
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#secondary-storage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Secondary storage
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#primary-storage" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Primary storage
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#deletion" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Deletion
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#status" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Status
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#fields" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Fields
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#validation-rules" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Validation rules
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#related" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Related
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
     </li>
   
 
@@ -3117,10 +3061,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#phases" class="md-nav__link">
+  <a href="#exporting" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Phases
+        Exporting
       
     </span>
   </a>
@@ -3128,77 +3072,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#compatibility" class="md-nav__link">
+  <a href="#one-operation-at-a-time" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Compatibility
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Compatibility">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#a-backup-more-than-one-minor-newer-than-the-brokers" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        A backup more than one minor newer than the brokers
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#why-the-downgrade-is-safe-here" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why the downgrade is safe here
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-backend" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The backend
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="The backend">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#after-a-failure-or-a-delete" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        After a failure or a delete
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#the-snapshot-repository" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        The snapshot repository
+        One operation at a time
       
     </span>
   </a>
@@ -3206,10 +3083,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#secondary-storage" class="md-nav__link">
+  <a href="#time-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Secondary storage
+        Time limits
       
     </span>
   </a>
@@ -3217,10 +3094,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#primary-storage" class="md-nav__link">
+  <a href="#changes" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Primary storage
+        Changes
       
     </span>
   </a>
@@ -3272,6 +3149,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#a-production-shaped-example" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A production-shaped example
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#related" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3302,21 +3190,26 @@
   
 
 
-<h1 id="logicalrestoreelasticsearch">LogicalRestoreElasticsearch<a class="headerlink" href="#logicalrestoreelasticsearch" title="Permanent link">&para;</a></h1>
-<p><code>LogicalRestoreElasticsearch</code> restores one completed <a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a> into the <code>CamundaCluster</code> that the backup was taken from. It puts the Camunda indices back into the Elasticsearch of the cluster. It also gives the brokers new data volumes, which the Camunda restore application fills from the partition backup.</p>
-<p>One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. <code>kubectl get lres</code> lists the restores with their phase, backup, and target.</p>
-<p>Before you create the resource, make sure that the backup reports <code>status.phase: Completed</code>. You do not suspend the target, and you do not change its Camunda version. The restore does both, as <a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a> describes. That section also holds what every restore kind shares: when the cluster starts again, one operation at a time, failed restores, and GitOps.</p>
-<p>The smallest restore names the backup and the target:</p>
+<h1 id="logicalbackupsearch">LogicalBackupSearch<a class="headerlink" href="#logicalbackupsearch" title="Permanent link">&para;</a></h1>
+<p><code>LogicalBackupSearch</code> is one backup of a <code>CamundaCluster</code> that stores its data in Elasticsearch. You create it, or another tool creates it for you.</p>
+<p>An orchestration cluster on Elasticsearch holds its data in three places: the web-application indices, the exported Zeebe record indices, and the Zeebe partitions. One <code>LogicalBackupSearch</code> captures all three under one backup ID. The operator takes the backup while the cluster runs. A completed backup is one restore point for a <a href="../logicalrestoresearch/">LogicalRestoreSearch</a>.</p>
+<p>One resource is one backup. The spec is immutable, and the backup runs once. To take another backup, or to retry a failed one, create a new resource. <code>kubectl get lbsearch</code> lists the backups with their phase, step, and backup ID.</p>
+<p>Before you create a backup, make sure that:</p>
+<ul>
+<li>The <code>CamundaCluster</code> has <code>spec.backupStorageRef</code>, is not suspended, and publishes <code>status.management</code>.</li>
+<li>The <code>SearchConfig</code> that <code>spec.storage.search</code> of the cluster names carries <code>snapshotRepository</code>. A <a href="../searchserver/#snapshot-repository">SearchServer</a> with <code>spec.backupStorage.objectStorageRef</code> publishes it. The cluster then shows the name in <code>status.management.backupRepository</code>.</li>
+<li>The backup lives in the namespace of the cluster.</li>
+</ul>
+<p>The backup writes the snapshots of the web-application indices and of the exported Zeebe record indices to the snapshot repository. It writes the Zeebe partition backup to the bucket of <code>spec.backupStorageRef</code> of the cluster. The operator creates no Kubernetes resources from this kind.</p>
+<p>The smallest backup names the cluster:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalRestoreElasticsearch</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupSearch</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-lres</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-backup</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="nt">spec</span><span class="p">:</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">backupRef</span><span class="p">:</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-backup</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="w">  </span><span class="nt">targetClusterRef</span><span class="p">:</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span><span class="nt">clusterRef</span><span class="p">:</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
 </span></code></pre></div>
 <div class="panzoom-box" data-key="alt" id="panzoom0" oncontextmenu="return false;">
     
@@ -3336,156 +3229,31 @@
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    LR[LogicalRestoreElasticsearch] -.-&gt;|backupRef| LB[LogicalBackupElasticsearch]
-    LR -.-&gt;|targetClusterRef| CC[CamundaCluster]
+    LB[LogicalBackupSearch] -.-&gt;|clusterRef| CC[CamundaCluster]
     CC -.-&gt;|storage.search| SC[SearchConfig]
     CC -.-&gt;|backupStorageRef| OSC[ObjectStorageConfig]
-    SC -.-&gt; ES["Elasticsearch (external)"]
-    LR --&gt;|restores snapshots| ES
-    LR --&gt;|creates| PVC["Broker data volumes"]
-    LR --&gt;|creates| JOB["One restore Job per broker"]</code></pre> 
+    SC -.-&gt;|snapshotRepository| ES["Elasticsearch (external)"]
+    LB --&gt;|snapshots| ES
+    LB --&gt;|partition backup| BUCKET["Bucket (external)"]
+    OSC -.-&gt; BUCKET</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
-<h2 id="phases">Phases<a class="headerlink" href="#phases" title="Permanent link">&para;</a></h2>
-<p><code>status.phase</code> records how far the restore got. A restore continues at that phase after the operator restarts.</p>
-<table>
-<thead>
-<tr>
-<th>Phase</th>
-<th>What happens</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>Pending</code></td>
-<td>The restore waits: a reference does not resolve, the backup is not completed, another operation holds the target, or the target is not prepared yet. The restore suspends the target and sets its version here. It erases nothing.</td>
-</tr>
-<tr>
-<td><code>ValidatingCompatibility</code></td>
-<td>The operator compares the backup against the target.</td>
-</tr>
-<tr>
-<td><code>RestoringSecondaryStorage</code></td>
-<td>The operator deletes the Camunda indices of the target and restores every snapshot of the backup.</td>
-</tr>
-<tr>
-<td><code>RestoringPrimaryStorage</code></td>
-<td>The operator deletes and creates the broker data volumes, and runs the Camunda restore application once per broker with <code>--backupId=&lt;status.backupId&gt;</code>.</td>
-</tr>
-<tr>
-<td><code>Completed</code></td>
-<td>The restore finished. The target starts again, unless you suspended it yourself or another hold remains.</td>
-</tr>
-<tr>
-<td><code>Failed</code></td>
-<td>The restore ended. <code>status.failureMessage</code> says why.</td>
-</tr>
-</tbody>
-</table>
-<h2 id="compatibility">Compatibility<a class="headerlink" href="#compatibility" title="Permanent link">&para;</a></h2>
-<p>Before it deletes anything, the operator compares the backup against the target. A breach fails the restore with the reason <code>IncompatibleTarget</code>, and the message names both values. Create a new restore against a target that fits. The rules:</p>
-<ul>
-<li>The target is the cluster that the backup names in <code>spec.clusterRef</code>. The restore application reads the partition backup under the prefix of the cluster it runs as.</li>
-<li>The target stores its data in Elasticsearch. For a relational cluster, use a <a href="../logicalrestorerdbms/">LogicalRestoreRDBMS</a>.</li>
-<li>The partition count of the target is the count that the backup recorded in <code>status.partitionsCount</code>.</li>
-<li>The <code>spec.backupStorageRef</code> of the target names the <code>ObjectStorageConfig</code> that the backup wrote to.</li>
-<li>The target runs the exact Camunda version that the backup recorded in <code>status.version</code>, because that version is part of every snapshot name. The restore sets this version on the target in <code>Pending</code>. So this rule fails only when the backup recorded no version, or a value that is not of the form <code>x.y.z</code>.</li>
-<li>The backup is at most one minor newer than the version that the brokers of the target run. The cluster refuses a larger step, see <a href="../camundacluster/#a-skipped-minor-is-refused">CamundaCluster: A skipped minor is refused</a>.</li>
-</ul>
-<p>After the restore, the target runs the version of the backup. To run a newer version, upgrade the target again, one minor at a time, as <a href="../camundacluster/#upgrade">CamundaCluster: Upgrade</a> says.</p>
-<h3 id="a-backup-more-than-one-minor-newer-than-the-brokers">A backup more than one minor newer than the brokers<a class="headerlink" href="#a-backup-more-than-one-minor-newer-than-the-brokers" title="Permanent link">&para;</a></h3>
-<p>An older backup, a backup of the same minor, and a backup one minor newer pass this rule. The restore compares the two versions in <code>Pending</code>, before it suspends the target or sets its version. A breach fails the restore at once and leaves the target as it was. A breach of any other rule fails the restore after it suspended the target.</p>
-<p>The failed restore reports the breach:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w">  </span><span class="nt">terminalReason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">IncompatibleTarget</span>
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">failureMessage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">the backup was taken with Camunda 8.11.0, and the brokers of CamundaCluster</span>
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns/my-cluster run 8.9.9. Camunda upgrades one minor at a time, so the cluster</span>
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">cannot move to the version of the backup. Upgrade the cluster one minor at a time, first</span>
-</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">to the latest patch of 8.10, until it runs at most one minor below 8.11.0. Then create</span>
-</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="w">    </span><span class="l l-Scalar l-Scalar-Plain">a new restore</span>
-</span></code></pre></div>
-<p>To restore this backup:</p>
-<ol>
-<li>Upgrade the target one minor at a time, as <a href="../camundacluster/#upgrade">CamundaCluster: Upgrade</a> says. Stop when the brokers run at most one minor below the version of the backup.</li>
-<li>Delete the failed restore.</li>
-<li>Create a new restore of the same backup.</li>
-</ol>
-<h3 id="why-the-downgrade-is-safe-here">Why the downgrade is safe here<a class="headerlink" href="#why-the-downgrade-is-safe-here" title="Permanent link">&para;</a></h3>
-<p>The restore can set a version below the one the brokers run. Camunda does not support a downgrade of a running cluster, but a restore is not one. No broker runs while the version changes, and the restore erases the broker volumes before a broker of the older version starts. Outside a restore, the cluster refuses a downgrade with <code>VersionDowngradeRefused</code>, see <a href="../camundacluster/#downgrade-on-purpose">CamundaCluster: Downgrade on purpose</a>. What stays on the cluster after the restore is in <a href="../../guides/operations/#the-version-after-a-logical-restore">The version after a logical restore</a>.</p>
-<h2 id="the-backend">The backend<a class="headerlink" href="#the-backend" title="Permanent link">&para;</a></h2>
-<p>The backend is the Elasticsearch that the <code>SearchConfig</code> of the target names. When the restore leaves <code>Pending</code>, it records the backend in <code>status.backend</code>, in the form <code>search|&lt;scheme&gt;://&lt;host&gt;:&lt;port&gt;</code>.</p>
-<p>From then until <code>Completed</code> or <code>Failed</code>, no other <code>CamundaCluster</code> starts on that backend. The hold is on the <code>SearchConfig</code> of the target, so it stays when you move the endpoint of that <code>SearchConfig</code>. The next cluster reports <code>WaitingForHandover</code>, and the message names this restore. <a href="../camundacluster/#secondary-storage">CamundaCluster: Secondary storage</a> describes that wait. A restore that fails or that you delete keeps the backend while Elasticsearch recovers its snapshots, see <a href="#after-a-failure-or-a-delete">After a failure or a delete</a>.</p>
-<p>The restore writes the backend only while the target holds it. Until then it waits:</p>
-<table>
-<thead>
-<tr>
-<th>Reason</th>
-<th>Meaning</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>StorageAlreadyAttached</code></td>
-<td>Another cluster holds the backend. The message names it.</td>
-</tr>
-<tr>
-<td><code>WaitingForHandover</code></td>
-<td>The target does not hold the backend yet, or pods still write it. The message names the target and the backend, or the pods. A pod of the Optimize importer of the target is one such pod.</td>
-</tr>
-<tr>
-<td><code>InvalidReference</code></td>
-<td>A Lease claims the backend and names no <code>CamundaCluster</code>. Delete the Lease if nothing uses it.</td>
-</tr>
-</tbody>
-</table>
-<p>In <code>Pending</code> this wait has no limit. After <code>Pending</code>, these reasons hold the restore for 10 minutes, and then it fails. A target that now resolves to another backend than <code>status.backend</code> holds it with <code>InvalidReference</code> for the same time.</p>
-<h3 id="after-a-failure-or-a-delete">After a failure or a delete<a class="headerlink" href="#after-a-failure-or-a-delete" title="Permanent link">&para;</a></h3>
-<p>Elasticsearch recovers the snapshots that it accepted, even when the restore fails or you delete it. The restore keeps the backend until each shard of the indices that it replaces is on a node and recovered. An unassigned replica does not count, and neither does a primary shard that Elasticsearch cannot place on any node. Until then, <code>status.recoveryHeld</code> is <code>true</code>:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="w">  </span><span class="nt">recoveryHeld</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
-</span></code></pre></div>
-<p>While the hold lasts:</p>
-<ul>
-<li>No other cluster starts on the backend.</li>
-<li>The target stays suspended, and no other backup or restore of it starts.</li>
-<li>A restore that you deleted stays.</li>
-</ul>
-<p>The event <code>RecoveryHeld</code> marks the start of the hold. The event <code>RecoveryEnded</code> marks its end. If the restore cannot read the recovery for 10 minutes, it gives the backend back and records the Warning event <code>RecoveryUnknown</code>. That happens when Elasticsearch does not answer, when the target is gone, or when the target points at another Elasticsearch. <code>status.recoveryUnknownSince</code> shows since when it cannot read the recovery. After a <code>RecoveryUnknown</code> event, make sure that no index recovery is active before you start another cluster on this Elasticsearch.</p>
-<h2 id="the-snapshot-repository">The snapshot repository<a class="headerlink" href="#the-snapshot-repository" title="Permanent link">&para;</a></h2>
-<p>The restore reads the snapshots from the repository that the backup recorded in <code>status.repository</code>, on the Elasticsearch of the target.</p>
-<ul>
-<li>If the repository is registered, the operator uses it as it is. It never points an existing registration at another bucket or prefix. A registration that points elsewhere fails the restore on a missing snapshot, and the message names the repository.</li>
-<li>If the repository is absent and has the name that a <a href="../searchserver/#snapshot-repository">SearchServer</a> gives it, <code>&lt;namespace&gt;.&lt;name&gt;</code>, the operator registers it. It uses the bucket that the backup recorded, under the prefix that the repository name gives.</li>
-<li>If the repository is absent and has another name, <code>Ready</code> reports <code>InvalidReference</code>, and the message names the repository and the bucket. Register the repository on the Elasticsearch of the target, over the prefix that holds the snapshots. The restore then continues.</li>
-</ul>
-<p>The operator reads that prefix under the <code>basePath</code> that the <code>ObjectStorageConfig</code> carries now. Keep <code>basePath</code> unchanged for as long as you keep backups.</p>
-<h2 id="secondary-storage">Secondary storage<a class="headerlink" href="#secondary-storage" title="Permanent link">&para;</a></h2>
-<p>The operator deletes the Camunda indices on the Elasticsearch of the target, then restores every snapshot of the backup. It deletes the Optimize indices only when the backup holds an Optimize snapshot. Give one Elasticsearch to one cluster: a second cluster on the same Elasticsearch loses its Camunda indices too.</p>
-<p><code>status.restoredSnapshots</code> names every snapshot that the restore asked for. The phase ends when the restored indices exist and each of their shards is on a node and recovered. An unassigned replica does not count.</p>
-<p>If Elasticsearch cannot place a primary shard of a restored index on any node, that index stays red and the restore fails. This happens, for example, when the disks of the nodes are over the high watermark, or when the recovery of the shard fails too often. <code>status.failureMessage</code> names the index and the shard:</p>
-<div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">status</span><span class="p">:</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">phase</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Failed</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">  </span><span class="nt">failureMessage</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;-</span>
-</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="w">    </span><span class="no">Elasticsearch gives no node to shard 0 of the restored index</span>
-</span><span id="__span-3-5"><a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a><span class="w">    </span><span class="no">operate-flownode-instance-8.3.1_ (unassigned reason NEW_INDEX_RESTORED,</span>
-</span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="w">    </span><span class="no">allocation status deciders_no), so the index stays red.</span>
-</span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="w">    </span><span class="no">GET _cluster/allocation/explain with the body</span>
-</span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="w">    </span><span class="no">{"index":"operate-flownode-instance-8.3.1_","shard":0,"primary":true}</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="w">    </span><span class="no">tells you why</span>
-</span></code></pre></div>
-<p>Send the request that the message names. Its answer tells you why that shard has no node. Correct the cause that it names. Then delete the failed restore and create a new one.</p>
-<p>CAUTION: Do not delete the backup while the restore runs. A failure after the delete of the indices leaves the secondary storage of the target empty until the restore finishes or you restore again.</p>
-<p>A <a href="../camundaoptimize/">CamundaOptimize</a> attached to the target suspends with it. The restore waits until its importer pod is gone, so no import reads half-restored indices. The importer starts again when the target starts.</p>
-<h2 id="primary-storage">Primary storage<a class="headerlink" href="#primary-storage" title="Permanent link">&para;</a></h2>
-<p>The operator deletes the data volume of every broker, creates it again, and runs the restore application once per broker. The new volume takes the size that the backup recorded in <code>status.storageSizes.zeebe</code>. If the backup recorded none, it takes the size of the claim template of the broker StatefulSet. The storage class, the access modes, and the labels come from the claim template.</p>
-<p>The volumes belong to the broker StatefulSet, not to the restore. Deleting the restore leaves them in place.</p>
-<p>Every Job carries the labels <code>camunda.io/component: restore</code>, <code>camunda.io/logical-restore-elasticsearch: &lt;restore name&gt;</code>, and <code>camunda.io/cluster: &lt;target name&gt;</code>. Its name is <code>&lt;restore name&gt;-lres-&lt;broker&gt;</code>, for example <code>my-cluster-lres-lres-0</code>. A failed restore keeps its Jobs, see <a href="../../guides/operations/#a-failed-restore-holds-the-broker-volumes">A failed restore holds the broker volumes</a>.</p>
+<h2 id="exporting">Exporting<a class="headerlink" href="#exporting" title="Permanent link">&para;</a></h2>
+<p>The backup soft pauses exporting before it writes and resumes it at the end. Records still flow into Elasticsearch while exporting is soft paused, and Camunda describes what the mode blocks in <a href="https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/zeebe/operations/management-api/">Management API</a>. Broker disk usage grows for as long as a backup runs. If a step fails, the backup resumes exporting before it ends as <code>Failed</code>.</p>
+<h2 id="one-operation-at-a-time">One operation at a time<a class="headerlink" href="#one-operation-at-a-time" title="Permanent link">&para;</a></h2>
+<p>A cluster holds one backup or one restore at a time. A backup that finds another backup or a restore on the cluster waits in <code>Pending</code> with reason <code>BackupInProgress</code>, and the message names the holder. A restore also suspends the cluster, so the backup can wait with reason <code>ClusterSuspended</code> instead. The backup starts on its own when the holder gives the cluster back. A backup that ended as <code>ResumeFailed</code> holds the cluster until you delete it.</p>
+<h2 id="time-limits">Time limits<a class="headerlink" href="#time-limits" title="Permanent link">&para;</a></h2>
+<p>If the management API or Elasticsearch is unreachable during a step, the backup retries for 10 minutes. The same applies while the management API answers that it cannot take the call now. It answers 503 on backpressure or while a partition is in recovery, and 409 while the cluster scales. After that, the step fails and the backup resumes exporting. The resume of exporting is retried for 30 minutes. After that, the backup ends as <code>Failed</code> with reason <code>ResumeFailed</code>, and exporting stays paused. If the cluster is suspended during the run, the backup waits in its step.</p>
+<h2 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
+<p>A backup on a cluster that is still rolling out waits in <code>Pending</code> with reason <code>Progressing</code> before it starts. It also waits while Zeebe runs another Elasticsearch endpoint or snapshot repository than the <code>SearchConfig</code> of the cluster declares. The same applies to another bucket than the <code>ObjectStorageConfig</code> declares, and to another Camunda version than <code>status.management.version</code> of the cluster. The backup starts when Zeebe runs what the contracts and the cluster declare.</p>
+<p>Do not change the storage or the backup bucket of the cluster before the backup of the Zeebe partitions completes. The backup fails, and the message names the recorded and the current value. After that part completes, a change of the storage or the bucket does not affect the backup.</p>
+<p>Do not change the configuration of Zeebe after the backup started. If Zeebe rolls to another configuration before the operator sees the backup of the Zeebe partitions complete, the step fails at once. The backup then ends as <code>Failed</code>, even if Camunda later reports that part as complete. The message names the recorded and the current config hash.</p>
+<p>Do not change the Camunda version of the cluster after the backup started. A version change can keep the config hash of Zeebe. If Zeebe moves to another version before the operator sees the backup of the Zeebe partitions complete, the step fails at once. The message names the version in <code>status.version</code> and the current version. A restore needs the one version that took every part of the backup.</p>
+<p>If you delete the cluster during the run, the backup ends as <code>Failed</code>. This is also the case when you create a new cluster under the same name. The backup does not touch the new cluster.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>Deleting the restore removes its Jobs and their pods. The broker volumes stay, and so does everything that the restore wrote into Elasticsearch. The restore removes its suspension hold from the target when the last Job pod is gone, and <code>spec.suspend</code> stays. While <code>status.recoveryHeld</code> is <code>true</code>, the restore stays until that hold ends.</p>
+<p>When you delete the backup, the operator deletes the snapshots and the partition backup that this backup wrote. If the backup still runs, or ended as <code>ResumeFailed</code>, the operator resumes exporting first. It deletes only snapshots and backups that are its own. If Camunda still reports the backup of the web-application indices as in progress, the deletion waits until it ends. If the cluster publishes no management API, for example while it is suspended, the deletion waits until it does. If the operator can use the management API of the cluster and the pinned <code>ObjectStorageConfig</code> now points to another bucket, the deletion waits too. The operator releases the resource if the cluster or its <code>ObjectStorageConfig</code> is gone, or the cluster was created again. It also releases the resource if it cannot use the published management API and this backup holds no pause of exporting. A missing credentials Secret is an example. In each case, it records the Warning event <code>ArtifactsUnreachable</code>. The event names what it left behind. If the cluster is gone or was created again, the partition backup stays. The operator still deletes the snapshots of this backup if it can reach the storage that the backup used.</p>
 <h2 id="status">Status<a class="headerlink" href="#status" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -3500,109 +3268,108 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>Progressing</code></td>
-<td>A phase of the restore runs, or the restore prepares the target.</td>
-<td>Wait. The message names the work.</td>
+<td>The backup runs, or it waits for the cluster to finish a rollout or to publish its management API in <code>status.management</code>.</td>
+<td>Wait. The message names the current step or the cause of the wait.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>Completed</code></td>
-<td>The restore finished. <code>Ready</code> is <code>True</code>. The target starts again, unless you suspended it yourself or another hold remains.</td>
-<td>Nothing.</td>
+<td>The backup finished. <code>Ready</code> is <code>True</code>.</td>
+<td>Nothing. Record <code>status.backupId</code> for a restore.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>Failed</code></td>
-<td>The restore ended.</td>
-<td>Read <code>status.failureMessage</code>. Correct the cause. Delete the failed restore, then create a new one.</td>
+<td>A step failed. Exporting runs again.</td>
+<td>Read <code>status.failureMessage</code>. Correct the cause and create a new backup.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
-<td><code>ClusterNotSuspended</code></td>
-<td>Somebody removed the suspension hold of the restore and cleared <code>spec.suspend</code>, after <code>Pending</code>.</td>
-<td>Suspend the target again. The restore fails 10 minutes after the first outage.</td>
+<td><code>ResumeFailed</code></td>
+<td>A step failed or finished, and exporting did not resume within 30 minutes. Exporting stays paused.</td>
+<td>Repair the management API, then delete this backup. The deletion resumes exporting. No other backup of the cluster starts before that.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
-<td><code>ClusterClaimed</code></td>
-<td>Another backup or restore holds the cluster, or a claim Lease that no backup or restore holds. The message names it.</td>
-<td>Wait. The restore starts when the holder gives the cluster back. If the message names a claim Lease to delete, delete it.</td>
+<td><code>ClusterSuspended</code></td>
+<td>The cluster is suspended: by <code>spec.suspend</code>, by a restore, or by the operator to keep two clusters off one backend. The backup waits.</td>
+<td>Read the <code>Ready</code> condition of the cluster for the cause.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
-<td><code>StorageAlreadyAttached</code></td>
-<td>Another cluster holds the Elasticsearch of the target.</td>
-<td>Read <a href="#the-backend">The backend</a>.</td>
+<td><code>BackupInProgress</code></td>
+<td>Another backup or a restore holds the cluster, or a claim Lease that no backup or restore holds. This one waits. The message names the holder or the claim Lease.</td>
+<td>Wait. If the message says that the cluster is still paused, delete or repair the named backup. If the message names a claim Lease to delete, delete it.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
-<td><code>WaitingForHandover</code></td>
-<td>The target does not hold its Elasticsearch yet, or pods still write it.</td>
-<td>Wait. The message names what the restore waits for.</td>
-</tr>
-<tr>
-<td><code>Ready</code></td>
-<td><code>IncompatibleTarget</code></td>
-<td>The target cannot hold the backup, or its version moved after <code>Pending</code>. A backup more than one minor newer than the brokers also fails with this reason. The message names both values.</td>
-<td>Read <a href="#compatibility">Compatibility</a>. Create a new restore against a target that fits.</td>
+<td><code>StorageTypeMismatch</code></td>
+<td>The cluster does not store its data in Elasticsearch.</td>
+<td>Use <code>LogicalBackupRDBMS</code> for a relational cluster.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>InvalidReference</code></td>
-<td>A referenced resource does not exist, the backup is not completed, or the snapshot repository has a name the operator cannot place.</td>
-<td>Read the message. Create the resource, wait for the backup, or register the repository.</td>
-</tr>
-<tr>
-<td><code>Ready</code></td>
-<td><code>ConnectionFailed</code></td>
-<td>The Elasticsearch of the target does not answer, or it refuses the credentials.</td>
-<td>Make sure that the endpoint answers and that the credentials of the <code>SearchConfig</code> are valid.</td>
+<td>The cluster, its <code>SearchConfig</code>, or its <code>ObjectStorageConfig</code> does not exist, or the cluster publishes no snapshot repository.</td>
+<td>Read the message. Create the resource, or set <code>backupStorage.objectStorageRef</code> on the <code>SearchServer</code>.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
 <td><code>MissingSecret</code></td>
-<td>A pod of a restore Job cannot start, because a Secret it needs does not exist.</td>
+<td>A credentials Secret does not exist: the one that <code>status.management</code> of the cluster names, or the Elasticsearch credentials.</td>
 <td>Create the Secret that the message names.</td>
+</tr>
+<tr>
+<td><code>Ready</code></td>
+<td><code>ConnectionFailed</code></td>
+<td>The management API or Elasticsearch is unreachable, or the management API answers that it cannot take the call now. The step is retried.</td>
+<td>Make sure that the endpoint answers. After 10 minutes the step fails.</td>
 </tr>
 </tbody>
 </table>
-<p>After <code>Pending</code>, a restore that loses a dependency waits 10 minutes, then fails with the reason <code>Failed</code>. Once the restore has deleted an index or a volume, the 10 minutes count from the first outage. A dependency that comes back in between does not reset them. This covers an Elasticsearch that does not answer, a reference that breaks, a pod that cannot start, and a target that somebody starts.</p>
-<p>Other status fields:</p>
+<p><code>status.phase</code> is <code>Pending</code>, <code>Running</code>, <code>Completed</code>, or <code>Failed</code>. <code>Completed</code> and <code>Failed</code> are terminal. The phase <code>Failed</code> has the reason <code>Failed</code> or <code>ResumeFailed</code>, and <code>ResumeFailed</code> means that exporting also stays paused. <code>status.step</code> is the current step: <code>PauseExporting</code>, <code>BackupHistory</code>, <code>SnapshotRecords</code>, <code>BackupRuntime</code>, or <code>ResumeExporting</code>.</p>
+<p>A restore needs these fields:</p>
 <ul>
-<li><code>status.backupId</code> is the backup that the restore reads. The restore pins it when it starts. A backup that somebody deletes and creates again under the same name ends the restore.</li>
-<li><code>status.targetClusterUID</code> pins the target. A cluster that somebody deletes and creates again under the same name ends the restore.</li>
-<li><code>status.backend</code> is the Elasticsearch that the restore writes.</li>
-<li><code>status.contract</code> is the <code>SearchConfig</code> that the hold stays on when its endpoint moves.</li>
-<li><code>status.repository</code> is the snapshot repository on the Elasticsearch of the target.</li>
-<li><code>status.restoredSnapshots</code> names every snapshot that the restore asked for.</li>
-<li><code>status.recoveryHeld</code> is <code>true</code> while a failed or deleted restore keeps the backend for the recovery of its snapshots.</li>
-<li><code>status.recoveryUnknownSince</code> is the time since which a held restore cannot read that recovery.</li>
-<li><code>status.clusterSuspended</code> is <code>true</code> when this restore suspended the target.</li>
-<li><code>status.brokers</code> is the broker count that the restore recorded before it deleted a volume.</li>
-<li><code>status.recreatedClaims</code> names the broker data volumes that the restore deleted and created again.</li>
-<li><code>status.primaryJobNames</code> names the restore Job of every broker, in broker order.</li>
-<li><code>status.terminalReason</code> is the <code>Ready</code> reason of the terminal phase.</li>
-<li><code>status.failureMessage</code> says why a failed restore ended.</li>
-<li><code>status.completionTime</code> is when the restore reached a terminal phase.</li>
-<li><code>status.observedGeneration</code> is the last generation that the operator processed.</li>
+<li><code>status.backupId</code> keys every part of the backup.</li>
+<li><code>status.historySnapshots</code> names the snapshots of the web-application indices.</li>
+<li><code>status.repository</code> names the snapshot repository.</li>
+<li><code>status.partitionsCount</code> is the partition count of the cluster. A restore must match it.</li>
+<li><code>status.version</code> is the Camunda version of the cluster when the backup started. A restore of this backup runs only with the exact same version.</li>
+<li><code>status.storageSizes.search</code> and <code>status.storageSizes.zeebe</code> hold the recorded volume sizes of the search engine and of Zeebe, when the operator can compute them.</li>
 </ul>
+<p><code>status.history</code>, <code>status.records</code>, and <code>status.runtime</code> report the state of each part: <code>Pending</code>, <code>InProgress</code>, <code>Completed</code>, or <code>Failed</code>. <code>status.workloadConfigHash</code> is the config hash of Zeebe when the backup started. <code>status.failureMessage</code> names the step that failed. <code>status.resumeFailureMessage</code> says why exporting did not resume. <code>status.completionTime</code> is when the backup ended. <code>status.observedGeneration</code> is the last generation that the operator reconciled.</p>
 <h2 id="fields">Fields<a class="headerlink" href="#fields" title="Permanent link">&para;</a></h2>
-<p>The <a href="../api-reference/#logicalrestoreelasticsearch">API reference</a> lists every field of <code>LogicalRestoreElasticsearch</code>, with its type, whether it is required, its default, and its validation.</p>
+<p>The <a href="../api-reference/#logicalbackupsearch">API reference</a> lists every field of <code>LogicalBackupSearch</code>, with its type, whether it is required, its default, and its validation.</p>
 <h2 id="validation-rules">Validation rules<a class="headerlink" href="#validation-rules" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The whole <code>spec</code> is immutable.</li>
-<li><code>spec.backupRef.name</code> and <code>spec.targetClusterRef.name</code> must not be empty.</li>
-<li>Neither reference crosses a namespace.</li>
-<li>The API server accepts a restore that breaks a rule of live state: the state of the backup and the compatibility rules. The restore reports the breach on <code>Ready</code>.</li>
+<li>The whole <code>spec</code> is immutable. To retry, create a new resource.</li>
+<li><code>spec.clusterRef.name</code> is required and must not be empty. The cluster must live in the namespace of the backup.</li>
 </ul>
+<h2 id="a-production-shaped-example">A production-shaped example<a class="headerlink" href="#a-production-shaped-example" title="Permanent link">&para;</a></h2>
+<p>A backup with a name that carries the date:</p>
+<div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupSearch</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">metadata</span><span class="p">:</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-backup-20260819</span>
+</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
+</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="w">  </span><span class="nt">labels</span><span class="p">:</span>
+</span><span id="__span-1-7"><a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="w">    </span><span class="nt">backup.my-company.example/schedule</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nightly</span>
+</span><span id="__span-1-8"><a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="nt">spec</span><span class="p">:</span>
+</span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="w">  </span><span class="nt">clusterRef</span><span class="p">:</span>
+</span><span id="__span-1-10"><a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster</span>
+</span></code></pre></div>
+<p>After the backup completes, <code>kubectl get lbsearch -n my-cluster-ns</code> shows the phase <code>Completed</code> and the backup ID.</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
-<li><a href="../../guides/operations/#restore-a-cluster">Operations: Restore a cluster</a>: what every restore kind does to the cluster, and how to act on a failed restore.</li>
-<li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: the backup that this restore reads.</li>
-<li><a href="../camundacluster/">CamundaCluster</a>: referenced through <code>targetClusterRef</code>. The restore suspends it and sets its version.</li>
-<li><a href="../searchconfig/">SearchConfig</a>: named by <code>spec.storage.search</code> of the target. The target must name a <code>SearchConfig</code>.</li>
-<li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: resolved through the <code>backupStorageRef</code> of the target. It holds the snapshots and the partition backup.</li>
-<li><a href="../camundaoptimize/">CamundaOptimize</a>: an Optimize attached to the target suspends with it.</li>
+<li><a href="../camundacluster/">CamundaCluster</a>: the cluster that the backup references. Its <code>backupStorageRef</code> names the bucket.</li>
+<li><a href="../searchserver/">SearchServer</a>: registers the snapshot repository when <code>spec.backupStorage.objectStorageRef</code> is set.</li>
+<li><a href="../searchconfig/">SearchConfig</a>: carries the Elasticsearch endpoint and <code>snapshotRepository</code>.</li>
+<li><a href="../objectstorageconfig/">ObjectStorageConfig</a>: the bucket that holds the snapshots and the partition backup.</li>
+<li><a href="../logicalbackuprdbms/">LogicalBackupRDBMS</a>: the backup kind for a relational cluster.</li>
+<li><a href="../backupschedule/">BackupSchedule</a>: creates backups of this kind on a cron schedule.</li>
+<li><a href="../logicalrestoresearch/">LogicalRestoreSearch</a>: restores a cluster from a completed backup of this kind.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how to set up backup storage and take a backup.</li>
+<li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to choose and connect the secondary storage.</li>
 </ul>
 
 
@@ -3641,7 +3408,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../databasebackup/" class="md-footer__link md-footer__link--prev" aria-label="Previous: DatabaseBackup">
+          <a href="../camundaoptimize/" class="md-footer__link md-footer__link--prev" aria-label="Previous: CamundaOptimize">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3651,20 +3418,20 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
                 Previous
               </span>
               <div class="md-ellipsis">
-                DatabaseBackup
+                CamundaOptimize
               </div>
             </div>
           </a>
         
         
           
-          <a href="../logicalrestorerdbms/" class="md-footer__link md-footer__link--next" aria-label="Next: LogicalRestoreRDBMS">
+          <a href="../logicalbackuprdbms/" class="md-footer__link md-footer__link--next" aria-label="Next: LogicalBackupRDBMS">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                LogicalRestoreRDBMS
+                LogicalBackupRDBMS
               </div>
             </div>
             <div class="md-footer__button md-icon">

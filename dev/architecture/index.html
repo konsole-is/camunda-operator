@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2453,14 +2453,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../crds/logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../crds/logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2630,14 +2630,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../crds/logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../crds/logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3335,7 +3335,7 @@
 Read it to learn why a feature is its own resource. Read it also before you write a controller that extends the operator.</p>
 <h2 id="one-small-core-many-attachments">One small core, many attachments<a class="headerlink" href="#one-small-core-many-attachments" title="Permanent link">&para;</a></h2>
 <p><code>CamundaCluster</code> describes the orchestration cluster and nothing else.
-Every other capability is its own kind. A backup, for example, is a <code>LogicalBackupElasticsearch</code> that names the cluster in <code>clusterRef</code>. The cluster does not know that the backup exists.</p>
+Every other capability is its own kind. A backup, for example, is a <code>LogicalBackupSearch</code> that names the cluster in <code>clusterRef</code>. The cluster does not know that the backup exists.</p>
 <p>This is the core rule of the operator: <strong>features attach to workloads. Workloads do not know about features.</strong></p>
 <p>The rule has three consequences that you can rely on:</p>
 <ul>
@@ -3476,7 +3476,7 @@ To call the cluster, a feature reads the status of the <code>CamundaCluster</cod
 <td><a href="../crds/backupschedule/#the-backups-that-a-schedule-creates">BackupSchedule: The backups that a schedule creates</a></td>
 </tr>
 <tr>
-<td><code>camunda.io/logical-restore-elasticsearch</code>, <code>camunda.io/logical-restore-rdbms</code>, or <code>camunda.io/point-in-time-restore</code>, with <code>camunda.io/cluster</code> and <code>camunda.io/component: restore</code></td>
+<td><code>camunda.io/logical-restore-search</code>, <code>camunda.io/logical-restore-rdbms</code>, or <code>camunda.io/point-in-time-restore</code>, with <code>camunda.io/cluster</code> and <code>camunda.io/component: restore</code></td>
 <td>The restore Jobs of the brokers</td>
 <td><a href="../guides/operations/#delete-a-restore">Operations: Delete a restore</a></td>
 </tr>

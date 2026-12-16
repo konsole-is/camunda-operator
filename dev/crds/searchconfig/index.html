@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2385,14 +2385,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2562,14 +2562,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3261,7 +3261,7 @@
     SC -.-&gt;|credentialsSecretRef, caSecretRef| SEC[Secret]
     SC -.-&gt;|reads the version| ES["Elasticsearch server"]
     CC[CamundaCluster] -.-&gt;|storage.search| SC
-    LBE[LogicalBackupElasticsearch] -.-&gt;|through the storage of the cluster| SC</code></pre> 
+    LBE[LogicalBackupSearch] -.-&gt;|through the storage of the cluster| SC</code></pre> 
     <div class="panzoom-info-box panzoom-info-box-bottom">
 Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
@@ -3411,7 +3411,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../searchserver/">SearchServer</a>: creates and refreshes this contract, named by its <code>searchConfig</code> field.</li>
 <li><a href="../camundacluster/">CamundaCluster</a>: uses this contract through <code>spec.storage.search</code>, and reads <code>status.serverVersion</code> to check the Elasticsearch version of its minor.</li>
 <li><a href="../databaseconfig/">DatabaseConfig</a>: the contract that a cluster on a relational database names in <code>spec.storage.database</code>.</li>
-<li><a href="../logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>: finds this contract through the storage of the cluster that it backs up.</li>
+<li><a href="../logicalbackupsearch/">LogicalBackupSearch</a>: finds this contract through the storage of the cluster that it backs up.</li>
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to set up Elasticsearch or a relational database for a cluster.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how <code>snapshotRepository</code> takes part in a backup.</li>
 <li><a href="../../getting-started/">Getting started</a>: the order in which you create the resources.</li>

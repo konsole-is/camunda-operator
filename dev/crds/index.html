@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2226,14 +2226,14 @@
   
   
     <li class="md-nav__item">
-      <a href="logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2403,14 +2403,14 @@
   
   
     <li class="md-nav__item">
-      <a href="logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3293,7 +3293,7 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 </thead>
 <tbody>
 <tr>
-<td><a href="logicalbackupelasticsearch/">LogicalBackupElasticsearch</a></td>
+<td><a href="logicalbackupsearch/">LogicalBackupSearch</a></td>
 <td>Namespaced</td>
 <td>One backup of a cluster on Elasticsearch.</td>
 </tr>
@@ -3325,9 +3325,9 @@ Each page opens with what the kind is and a minimal manifest. Then it covers one
 </thead>
 <tbody>
 <tr>
-<td><a href="logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a></td>
+<td><a href="logicalrestoresearch/">LogicalRestoreSearch</a></td>
 <td>Namespaced</td>
-<td>Restore one Elasticsearch backup into one suspended cluster.</td>
+<td>Restore one search backup into one suspended cluster.</td>
 </tr>
 <tr>
 <td><a href="logicalrestorerdbms/">LogicalRestoreRDBMS</a></td>
@@ -3575,7 +3575,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
     </nav>
     <pre class="mermaid"><code>graph LR
     BS[BackupSchedule]
-    LBE[LogicalBackupElasticsearch]
+    LBE[LogicalBackupSearch]
     LBR[LogicalBackupRDBMS]
     CC[CamundaCluster]
 
@@ -3637,10 +3637,10 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </button>
     </nav>
     <pre class="mermaid"><code>graph LR
-    LRE[LogicalRestoreElasticsearch]
+    LRE[LogicalRestoreSearch]
     PITR[PointInTimeRestore]
     LRR[LogicalRestoreRDBMS]
-    LBE[LogicalBackupElasticsearch]
+    LBE[LogicalBackupSearch]
     CC[CamundaCluster]
     LBR[LogicalBackupRDBMS]
 

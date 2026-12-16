@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/crds/logicalrestorerdbms/">
       
       
-        <link rel="prev" href="../logicalrestoreelasticsearch/">
+        <link rel="prev" href="../logicalrestoresearch/">
       
       
         <link rel="next" href="../pointintimerestore/">
@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2226,14 +2226,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2405,14 +2405,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3332,7 +3332,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>Before it erases anything, the operator compares the backup against the target. A breach fails the restore with the reason <code>IncompatibleTarget</code>. Create a new restore against a target that fits. The rules:</p>
 <ul>
 <li>The target is the cluster that the backup was taken from. The restore application reads the primary-storage backup under the prefix of the cluster it runs as.</li>
-<li>The target stores its data in a relational database. For an Elasticsearch cluster, use a <a href="../logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a>.</li>
+<li>The target stores its data in a relational database. For an Elasticsearch cluster, use a <a href="../logicalrestoresearch/">LogicalRestoreSearch</a>.</li>
 <li>The <code>spec.backupStorageRef</code> of the target names the <code>ObjectStorageConfig</code> that the backup wrote to.</li>
 <li>The target runs the exact Camunda version that the backup recorded in <code>status.version</code>. The restore sets this version on the target in <code>Pending</code>. So this rule fails only when the backup recorded no version, or a value that is not of the form <code>x.y.z</code>.</li>
 <li>The backup is at most one minor newer than the version that the brokers of the target run. The cluster refuses a larger step, see <a href="../camundacluster/#a-skipped-minor-is-refused">CamundaCluster: A skipped minor is refused</a>.</li>
@@ -3566,7 +3566,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../logicalrestoreelasticsearch/" class="md-footer__link md-footer__link--prev" aria-label="Previous: LogicalRestoreElasticsearch">
+          <a href="../logicalrestoresearch/" class="md-footer__link md-footer__link--prev" aria-label="Previous: LogicalRestoreSearch">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3576,7 +3576,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
                 Previous
               </span>
               <div class="md-ellipsis">
-                LogicalRestoreElasticsearch
+                LogicalRestoreSearch
               </div>
             </div>
           </a>

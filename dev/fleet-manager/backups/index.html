@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2339,14 +2339,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2516,14 +2516,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3112,9 +3112,9 @@
 <li>Keep the <strong>Name</strong>, or type another one. The default is the cluster name and the time in UTC, such as <code>my-cluster-manual-20261110-143005</code>.</li>
 <li>Select <strong>Start backup</strong>.</li>
 </ol>
-<p>The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a <a href="../../crds/logicalbackupelasticsearch/">LogicalBackupElasticsearch</a>, and a cluster on PostgreSQL a <a href="../../crds/logicalbackuprdbms/">LogicalBackupRDBMS</a>:</p>
+<p>The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a <a href="../../crds/logicalbackupsearch/">LogicalBackupSearch</a>, and a cluster on PostgreSQL a <a href="../../crds/logicalbackuprdbms/">LogicalBackupRDBMS</a>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupElasticsearch</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalBackupSearch</span>
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="nt">metadata</span><span class="p">:</span>
 </span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-manual-20261110-143005</span>
 </span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="w">  </span><span class="nt">namespace</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-cluster-ns</span>
@@ -3141,7 +3141,7 @@
 <td>Resume the cluster, as <a href="../../guides/operations/#suspend-and-resume">Suspend and resume</a> shows.</td>
 </tr>
 <tr>
-<td>"The SearchConfig my-storage-config does not exist. An Elasticsearch backup needs it." or "The DatabaseConfig my-camunda-db does not exist. A PostgreSQL backup needs it."</td>
+<td>"The SearchConfig my-storage-config does not exist. A search backup needs it." or "The DatabaseConfig my-camunda-db does not exist. A PostgreSQL backup needs it."</td>
 <td>Create the contract that <code>spec.storage</code> of the cluster names, in the namespace of the cluster. Or correct <code>spec.storage</code>.</td>
 </tr>
 <tr>
@@ -3163,8 +3163,8 @@
 </thead>
 <tbody>
 <tr>
-<td>Elasticsearch</td>
-<td>The backup, with its Elasticsearch snapshots and its Zeebe backup in the bucket</td>
+<td>Search</td>
+<td>The backup, with its snapshots and its Zeebe backup in the bucket</td>
 <td>Nothing</td>
 </tr>
 <tr>
@@ -3185,14 +3185,14 @@
 <p>The confirm lists what the restore does:</p>
 <ul>
 <li>It sets the Camunda version of the cluster to the version of the backup.</li>
-<li>It replaces the data in Elasticsearch or in the database, and the broker volumes, with the data of the backup.</li>
+<li>It replaces the data in the search engine or in the database, and the broker volumes, with the data of the backup.</li>
 <li>It suspends a running cluster while it runs, and starts it again when it completes. A cluster that you suspended yourself stays suspended.</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">A failed restore</p>
 <p>A failed restore can leave the data and the broker volumes empty or half written. The cluster then stays suspended. Do not resume it. Correct the cause and create a new restore, as <a href="../../guides/operations/#when-the-cluster-starts-again">When the cluster starts again</a> shows.</p>
 </div>
-<p>The fleet manager creates a <a href="../../crds/logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a> or a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>:</p>
+<p>The fleet manager creates a <a href="../../crds/logicalrestoresearch/">LogicalRestoreSearch</a> or a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LogicalRestoreRDBMS</span>
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="nt">metadata</span><span class="p">:</span>

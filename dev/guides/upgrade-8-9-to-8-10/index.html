@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -2350,14 +2350,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalbackupelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalbackupsearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalBackupElasticsearch
+    LogicalBackupSearch
   
 
     
@@ -2527,14 +2527,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../crds/logicalrestoreelasticsearch/" class="md-nav__link">
+      <a href="../../crds/logicalrestoresearch/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    LogicalRestoreElasticsearch
+    LogicalRestoreSearch
   
 
     
@@ -3284,7 +3284,7 @@
 <p>Camunda does not support a downgrade of a running cluster. See <a href="https://docs.camunda.io/docs/self-managed/components/orchestration-cluster/core-settings/concepts/version-compatibility/">Version compatibility checks</a>. To go back, restore the backups that you took on 8.9. Each cluster then holds the data of its backup, and the data that it wrote on 8.10 is gone:</p>
 <ol>
 <li>On each cluster, remove <code>spec.secrets</code>, because the operator refuses it below Camunda 8.10.</li>
-<li>Restore each cluster from its backup with a <a href="../../crds/logicalrestoreelasticsearch/">LogicalRestoreElasticsearch</a> or a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>. The restore sets <code>spec.version</code> to the version of the backup, and it changes no other field. To give the versions back to a release of 8.9, see <a href="../operations/#the-version-after-a-logical-restore">The version after a logical restore</a>.</li>
+<li>Restore each cluster from its backup with a <a href="../../crds/logicalrestoresearch/">LogicalRestoreSearch</a> or a <a href="../../crds/logicalrestorerdbms/">LogicalRestoreRDBMS</a>. The restore sets <code>spec.version</code> to the version of the backup, and it changes no other field. To give the versions back to a release of 8.9, see <a href="../operations/#the-version-after-a-logical-restore">The version after a logical restore</a>.</li>
 <li>
 <p>If the cluster runs connectors, set <code>spec.connectors.version</code> to the connectors version that the cluster ran on 8.9:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
