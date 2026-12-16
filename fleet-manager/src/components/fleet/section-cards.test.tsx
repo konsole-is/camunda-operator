@@ -1745,6 +1745,65 @@ describe("SectionCards", () => {
       expect(checked()).toEqual(["Slow"]);
       expect(requested(env, search(true), onChange)).toEqual(["fast", "other"]);
     });
+
+    it("sends the pick of a person that equals the preselected choices, not the default", async () => {
+      const env = environment(["fast", "other"]);
+      const onChange = untouched(env, search(true));
+      const slow = within(
+        screen.getByRole("group", { name: "Engine" }),
+      ).getByRole("checkbox", { name: "Slow" });
+      await userEvent.click(slow);
+      await userEvent.click(slow);
+
+      expect(checked()).toEqual(["Slow"]);
+      const [selections, errors] = onChange.mock.lastCall!;
+      expect(errors).toEqual([]);
+      expect(selections).toEqual([
+        {
+          section: "connectors-permissions",
+          registration: "search",
+          parameters: { engine: ["slow"] },
+        },
+      ]);
+      const resolved = resolve({
+        environment: env,
+        registrations: [search(true)],
+        selections,
+      });
+      expect(resolved).toHaveProperty("value");
+      if (!("value" in resolved)) return;
+      expect(resolved.value.requests?.[0].parameters?.engine).toEqual([
+        "other",
+      ]);
+    });
+
+    it("does not block an untouched list default whose preselected choices are fewer than the minimum", () => {
+      const env = environment(["eck", "fast"]);
+      const atLeastTwo: PluginRegistration = {
+        ...search(true),
+        spec: {
+          ...search(true).spec,
+          parameters: {
+            type: "object",
+            properties: {
+              engine: {
+                type: "array",
+                title: "Engine",
+                items: { type: "string" },
+                minItems: 2,
+              },
+            },
+          },
+        },
+      };
+      const onChange = untouched(env, atLeastTwo);
+
+      expect(checked()).toEqual(["Fast"]);
+      expect(screen.queryByText("Choose at least 2")).toBeNull();
+      const [, errors] = onChange.mock.lastCall!;
+      expect(errors).toEqual([]);
+      expect(requested(env, atLeastTwo, onChange)).toEqual(["eck", "fast"]);
+    });
   });
 
   describe("a required parameter that the Environment gives a value", () => {

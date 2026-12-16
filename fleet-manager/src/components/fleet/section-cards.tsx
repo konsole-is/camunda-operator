@@ -59,11 +59,13 @@ function parameterKey(registration: string, parameter: string): string {
  * class removes the size of the size values, so the size of the
  * environment applies until the person picks a size for the new class. The
  * form checks the size values by the rules of the operator.
- * Nothing is preselected in an allowed list unless the environment value is
- * one of its names. A selection holds only the parameters that differ
- * from the policy. A parameter that givesNoValue names stays out of it, so
- * the policy value applies, and a required one is an error only when the
- * policy gives no value. Each x-kubernetes-validations rule of a
+ * An allowed list preselects the choices whose values the environment value
+ * holds. A selection holds only the parameters that the claim or the person
+ * set. A parameter that givesNoValue names stays out of it, so the policy
+ * value applies, and a required one is an error only when the policy gives
+ * no value. The form does not check an allowed list that the claim and the
+ * person did not set and that the policy gives a value, because the policy
+ * value applies as it is. Each x-kubernetes-validations rule of a
  * claim-editable parameter shows as a hint under it, and each rule of the
  * root of an option's schema shows under the option when the option has a
  * claim-editable parameter. The form does not check the rules. A selected
@@ -117,8 +119,14 @@ export function SectionCards({
     setGenerations(nextGenerations(section, generations, touched));
   }
 
-  const selections = selectionsOf(section, selected, values);
-  const fieldErrors = sectionErrors(section, selected, values, parseErrors);
+  const selections = selectionsOf(section, selected, values, touched);
+  const fieldErrors = sectionErrors(
+    section,
+    selected,
+    values,
+    parseErrors,
+    touched,
+  );
   const errors = fieldErrors.map((f) => f.error);
   const report = JSON.stringify([selections, errors]);
   const reported = useRef<string | undefined>(undefined);
@@ -594,6 +602,7 @@ function selectionsOf(
   section: SectionView,
   selected: string[],
   values: Values,
+  touched: ReadonlySet<string>,
 ): PluginSelection[] {
   return selected.flatMap((registration) => {
     const option = findOption(section, registration);
@@ -601,8 +610,12 @@ function selectionsOf(
     const parameters = Object.fromEntries(
       option.parameters.filter(isEditable).flatMap((rule) => {
         const value = values[registration]?.[rule.name];
-        return givesNoValue(rule, value) ||
-          same(value, policyValue(option, rule.name))
+        // The start value of a field with choices can hold fewer items than
+        // the policy value, so a pick that equals it is not the policy value.
+        const sendsPolicy =
+          !touched.has(parameterKey(registration, rule.name)) &&
+          same(value, policyValue(option, rule.name));
+        return givesNoValue(rule, value) || sendsPolicy
           ? []
           : [[rule.name, value] as const];
       }),
@@ -623,6 +636,7 @@ function sectionErrors(
   selected: string[],
   values: Values,
   parseErrors: ParseErrors,
+  touched: ReadonlySet<string>,
 ): FieldError[] {
   const errors: FieldError[] = [];
   if (section.required && selected.length === 0)
@@ -633,6 +647,10 @@ function sectionErrors(
     for (const rule of option.parameters.filter(isEditable)) {
       const value = values[registration]?.[rule.name];
       const key = parameterKey(registration, rule.name);
+      // An untouched field sends nothing, so the policy value applies as it
+      // is. With choices, the start value can hold only a part of it.
+      if (!touched.has(key) && rule.allowed && rule.value !== undefined)
+        continue;
       const add = (message: string, path = key) =>
         errors.push({ key, error: { path, message } });
       const parse = ownEntry(ownEntry(parseErrors, registration), rule.name);
