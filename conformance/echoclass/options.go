@@ -29,6 +29,9 @@ type Options struct {
 	// name in spec.controller, for example conformance.camunda.io/echo. It is
 	// also the name of the finalizer on each class and each server.
 	Controller string
+	// Kind is the server kind whose classes the controller serves. The zero
+	// value serves DatabaseServerClasses.
+	Kind Kind
 	// Defect makes the controller break one duty of a class controller. The
 	// zero value keeps every duty.
 	Defect Defect
@@ -78,8 +81,8 @@ const (
 	// DefectReplacesContract writes the answer to a recovery request with an
 	// update of the whole contract, which removes spec.recovery.
 	DefectReplacesContract Defect = "ReplacesContract"
-	// DefectKeepsOldContract keeps the old contract after
-	// spec.databaseServerConfig changes, until the server is deleted.
+	// DefectKeepsOldContract keeps the old contract after the contract name
+	// in the spec of the server changes, until the server is deleted.
 	DefectKeepsOldContract Defect = "KeepsOldContract"
 	// DefectNoSuspendedReason writes Ready=True with the reason Healthy while
 	// the server is suspended.
@@ -128,6 +131,10 @@ func (o Options) validate() error {
 
 	if o.CleanupDelay < 0 {
 		errs = append(errs, fmt.Errorf("option CleanupDelay is negative: %s", o.CleanupDelay))
+	}
+
+	if o.Kind != KindDatabase {
+		errs = append(errs, fmt.Errorf("option Kind %q is not a kind of this package", o.Kind))
 	}
 
 	if !slices.Contains(defects, o.Defect) {

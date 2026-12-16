@@ -21,7 +21,8 @@ limitations under the License.
 //
 // The controller reads the settings of a class from an EchoClassSettings
 // object, whose CRD is in testdata. It publishes a contract that points at a
-// host that does not exist, with a Secret of its own. It answers a recovery
+// host that does not exist, with a Secret of its own. The Kind of the
+// Options picks the server kind. For a database class, it answers a recovery
 // request at once, and it starts the restore span at the creation of the
 // server. A Defect in the Options makes it break one duty of the guide for
 // class controllers.

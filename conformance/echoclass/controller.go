@@ -30,7 +30,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -53,32 +52,25 @@ var SettingsGVK = schema.GroupVersionKind{
 
 // The vocabulary of the controller.
 const (
-	fieldManager         = "echoclass"
-	recoveryFieldManager = "echoclass-recovery"
-	reasonSuspended      = "Suspended"
-	contractPort         = 5432
+	fieldManager    = "echoclass"
+	reasonSuspended = "Suspended"
 	// requeueDelay is the wait before the next pass after a conflict, and
 	// between two looks of DefectServesForeign.
 	requeueDelay = 250 * time.Millisecond
 )
 
-// Controller is one echoclass controller. It puts its finalizer on each of
-// its classes and writes Accepted from the settings that parametersRef
-// names. It puts its finalizer on each server of its classes. It refuses a
-// server whose class settings do not resolve, and a server without
-// size.resources. For any other server, it applies a Secret <server>-admin
-// and the contract, both with the server as controller owner. It answers a
-// recovery request at once and reports Ready=True, with the reason
-// Suspended while the server is suspended. When a server is deleted, it
-// deletes the contract and the Secret, because envtest runs no garbage
-// collector.
+// Controller is one echoclass controller for the classes of one server kind.
+// It puts its finalizer on each of its classes and writes Accepted from the
+// settings that parametersRef names. It puts its finalizer on each server of
+// its classes. It refuses a server whose class settings do not resolve, and a
+// server without size.resources. For any other server, it applies a Secret
+// <server>-admin and the contract, both with the server as controller owner,
+// and reports Ready=True, with the reason Suspended while the server is
+// suspended. When a server is deleted, it deletes the contract and the
+// Secret, because envtest runs no garbage collector. These duties are the
+// same for each kind. The GoDoc of each Kind names the duties of that kind.
 type Controller struct {
-	opts      Options
-	client    client.Client
-	apiReader client.Reader
-	// readyAt is when a server of the controller first got Ready=True, in
-	// Unix nanoseconds. DefectServesForeign counts ForeignDelay from it.
-	readyAt atomic.Int64
+	opts Options
 }
 
 // New returns a controller for opts. It refuses options that are not
@@ -94,28 +86,47 @@ func New(opts Options) (*Controller, error) {
 // SetupWithManager adds the class controller and the server controller to
 // mgr, named echoclass-class and echoclass-server.
 func (c *Controller) SetupWithManager(mgr ctrl.Manager) error {
-	c.client = mgr.GetClient()
-	c.apiReader = mgr.GetAPIReader()
+	return setup(mgr, &reconciler[*v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]{
+		kind: databaseKind{},
+		opts: c.opts,
+	})
+}
+
+// reconciler holds the duties that each server kind shares, for the servers
+// S, the classes C, and the contracts K of kind.
+type reconciler[S, C, K object] struct {
+	kind      serverKind[S, C, K]
+	opts      Options
+	client    client.Client
+	apiReader client.Reader
+	// readyAt is when a server of the controller first got Ready=True, in
+	// Unix nanoseconds. DefectServesForeign counts ForeignDelay from it.
+	readyAt atomic.Int64
+}
+
+func setup[S, C, K object](mgr ctrl.Manager, r *reconciler[S, C, K]) error {
+	r.client = mgr.GetClient()
+	r.apiReader = mgr.GetAPIReader()
 
 	isOurs := predicate.NewPredicateFuncs(func(obj client.Object) bool {
-		class, ok := obj.(*v1.DatabaseServerClass)
-		return ok && class.Spec.Controller == c.opts.Controller
+		class, ok := obj.(C)
+		return ok && r.kind.classController(class) == r.opts.Controller
 	})
 	err := ctrl.NewControllerManagedBy(mgr).
-		Named("echoclass-class").
-		For(&v1.DatabaseServerClass{}, builder.WithPredicates(isOurs)).
-		Watches(&v1.DatabaseServer{}, handler.EnqueueRequestsFromMapFunc(classOfServer)).
-		Complete(reconcileFunc(c.reconcileClass))
+		Named(r.kind.prefix()+"-class").
+		For(r.kind.newClass(), builder.WithPredicates(isOurs)).
+		Watches(r.kind.newServer(), handler.EnqueueRequestsFromMapFunc(r.classOfServer)).
+		Complete(reconcileFunc(r.reconcileClass))
 	if err != nil {
 		return fmt.Errorf("adding the class controller: %w", err)
 	}
 
 	err = ctrl.NewControllerManagedBy(mgr).
-		Named("echoclass-server").
-		For(&v1.DatabaseServer{}).
-		Watches(&v1.DatabaseServerClass{}, handler.EnqueueRequestsFromMapFunc(c.serversOfClass)).
-		Watches(&v1.DatabaseServerConfig{}, handler.EnqueueRequestsFromMapFunc(c.serversOfContract)).
-		Complete(reconcileFunc(c.reconcileServer))
+		Named(r.kind.prefix()+"-server").
+		For(r.kind.newServer()).
+		Watches(r.kind.newClass(), handler.EnqueueRequestsFromMapFunc(r.serversOfClass)).
+		Watches(r.kind.newContract(), handler.EnqueueRequestsFromMapFunc(r.serversOfContract)).
+		Complete(reconcileFunc(r.reconcileServer))
 	if err != nil {
 		return fmt.Errorf("adding the server controller: %w", err)
 	}
@@ -125,45 +136,47 @@ func (c *Controller) SetupWithManager(mgr ctrl.Manager) error {
 
 // classOfServer maps a server to its class, so that a class whose deletion
 // waits for its servers runs again when one goes.
-func classOfServer(_ context.Context, obj client.Object) []ctrl.Request {
-	server, ok := obj.(*v1.DatabaseServer)
+func (r *reconciler[S, C, K]) classOfServer(_ context.Context, obj client.Object) []ctrl.Request {
+	server, ok := obj.(S)
 	if !ok {
 		return nil
 	}
 
-	return []ctrl.Request{{NamespacedName: types.NamespacedName{Name: server.Spec.Class}}}
+	return []ctrl.Request{{NamespacedName: types.NamespacedName{Name: r.kind.serverSpec(server).Class}}}
 }
 
 // serversOfClass maps a class to its servers, so that a server created
 // before the cache holds its class is served when the class arrives.
-func (c *Controller) serversOfClass(ctx context.Context, obj client.Object) []ctrl.Request {
-	var servers v1.DatabaseServerList
-	if err := c.client.List(ctx, &servers); err != nil {
-		return nil
-	}
-
-	var requests []ctrl.Request
-	for _, s := range servers.Items {
-		if s.Spec.Class == obj.GetName() {
-			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(&s)})
-		}
-	}
-
-	return requests
+func (r *reconciler[S, C, K]) serversOfClass(ctx context.Context, obj client.Object) []ctrl.Request {
+	return r.serversWhere(ctx, func(spec serverSpec) bool { return spec.Class == obj.GetName() })
 }
 
 // serversOfContract maps a contract to the servers that name it, so that a
-// recovery request reaches its server also on a contract without an owner.
-func (c *Controller) serversOfContract(ctx context.Context, obj client.Object) []ctrl.Request {
-	var servers v1.DatabaseServerList
-	if err := c.client.List(ctx, &servers, client.InNamespace(obj.GetNamespace())); err != nil {
+// change of a contract without an owner reaches its server.
+func (r *reconciler[S, C, K]) serversOfContract(ctx context.Context, obj client.Object) []ctrl.Request {
+	return r.serversWhere(
+		ctx,
+		func(spec serverSpec) bool { return spec.Contract == obj.GetName() },
+		client.InNamespace(obj.GetNamespace()),
+	)
+}
+
+// serversWhere returns a request for each server in the cache whose spec
+// matches.
+func (r *reconciler[S, C, K]) serversWhere(
+	ctx context.Context,
+	matches func(serverSpec) bool,
+	opts ...client.ListOption,
+) []ctrl.Request {
+	servers, err := r.kind.listServers(ctx, r.client, opts...)
+	if err != nil {
 		return nil
 	}
 
 	var requests []ctrl.Request
-	for _, s := range servers.Items {
-		if s.Spec.DatabaseServerConfig == obj.GetName() {
-			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(&s)})
+	for _, s := range servers {
+		if matches(r.kind.serverSpec(s)) {
+			requests = append(requests, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(s)})
 		}
 	}
 
@@ -176,63 +189,66 @@ func (f reconcileFunc) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Re
 	return f(ctx, req)
 }
 
-func (c *Controller) reconcileClass(ctx context.Context, key ctrl.Request) (ctrl.Result, error) {
-	var class v1.DatabaseServerClass
-	if err := c.client.Get(ctx, key.NamespacedName, &class); err != nil {
+func (r *reconciler[S, C, K]) reconcileClass(ctx context.Context, key ctrl.Request) (ctrl.Result, error) {
+	class := r.kind.newClass()
+	if err := r.client.Get(ctx, key.NamespacedName, class); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	if class.Spec.Controller != c.opts.Controller {
+	if r.kind.classController(class) != r.opts.Controller {
 		return ctrl.Result{}, nil
 	}
 
-	if !class.DeletionTimestamp.IsZero() {
-		if !controllerutil.ContainsFinalizer(&class, c.opts.Controller) {
+	if !class.GetDeletionTimestamp().IsZero() {
+		if !controllerutil.ContainsFinalizer(class, r.opts.Controller) {
 			return ctrl.Result{}, nil
 		}
 
-		named, err := c.namedByServer(ctx, class.Name)
+		named, err := r.namedByServer(ctx, class.GetName())
 		if err != nil || named {
 			return ctrl.Result{}, err
 		}
 
-		controllerutil.RemoveFinalizer(&class, c.opts.Controller)
-		return requeueOnConflict(c.client.Update(ctx, &class))
+		controllerutil.RemoveFinalizer(class, r.opts.Controller)
+		return requeueOnConflict(r.client.Update(ctx, class))
 	}
 
-	if c.opts.Defect != DefectNoClassFinalizer && !controllerutil.ContainsFinalizer(&class, c.opts.Controller) {
-		controllerutil.AddFinalizer(&class, c.opts.Controller)
-		return requeueOnConflict(c.client.Update(ctx, &class))
+	if r.opts.Defect != DefectNoClassFinalizer && !controllerutil.ContainsFinalizer(class, r.opts.Controller) {
+		controllerutil.AddFinalizer(class, r.opts.Controller)
+		return requeueOnConflict(r.client.Update(ctx, class))
 	}
 
-	accepted, err := c.acceptedCondition(ctx, &class)
+	accepted, err := r.acceptedCondition(ctx, class)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
-	status := class.Status.DeepCopy()
-	status.ObservedGeneration = class.Generation
-	meta.SetStatusCondition(&status.Conditions, accepted)
-	if equality.Semantic.DeepEqual(*status, class.Status) {
+	updated, ok := class.DeepCopyObject().(C)
+	if !ok {
+		return ctrl.Result{}, fmt.Errorf("copying the %s %s", class.GetKind(), class.GetName())
+	}
+	observedGeneration, conditions := r.kind.classStatus(updated)
+	*observedGeneration = class.GetGeneration()
+	meta.SetStatusCondition(conditions, accepted)
+	if equality.Semantic.DeepEqual(updated, class) {
 		return ctrl.Result{}, nil
 	}
 
-	class.Status = *status
-	return requeueOnConflict(c.client.Status().Update(ctx, &class))
+	return requeueOnConflict(r.client.Status().Update(ctx, updated))
 }
 
 // namedByServer says whether a server names the class called name. It reads
 // the servers live, because the cache can miss a server that was just
 // created.
-func (c *Controller) namedByServer(ctx context.Context, name string) (bool, error) {
-	var servers v1.DatabaseServerList
-	if err := c.apiReader.List(ctx, &servers); err != nil {
-		return false, fmt.Errorf("listing the DatabaseServers: %w", err)
+func (r *reconciler[S, C, K]) namedByServer(ctx context.Context, name string) (bool, error) {
+	servers, err := r.kind.listServers(ctx, r.apiReader)
+	if err != nil {
+		return false, fmt.Errorf("listing the %ss: %w", r.kind.newServer().GetKind(), err)
 	}
 
-	for _, s := range servers.Items {
-		deleting := !s.DeletionTimestamp.IsZero()
-		if s.Spec.Class == name && (!deleting || c.opts.Defect != DefectReleasesClassEarly) {
+	for _, s := range servers {
+		deleting := !s.GetDeletionTimestamp().IsZero()
+		if r.kind.serverSpec(s).Class == name && (!deleting || r.opts.Defect != DefectReleasesClassEarly) {
 			return true, nil
 		}
 	}
@@ -243,17 +259,17 @@ func (c *Controller) namedByServer(ctx context.Context, name string) (bool, erro
 // acceptedCondition is the Accepted condition of class: True when its
 // settings resolve, else False with the reason InvalidParameters.
 // DefectAcceptsMissingSettings gives True in both cases.
-func (c *Controller) acceptedCondition(ctx context.Context, class *v1.DatabaseServerClass) (metav1.Condition, error) {
+func (r *reconciler[S, C, K]) acceptedCondition(ctx context.Context, class C) (metav1.Condition, error) {
 	accepted := metav1.Condition{
 		Type:               v1.ConditionAccepted,
 		Status:             metav1.ConditionTrue,
 		Reason:             v1.ReasonAccepted,
 		Message:            "The echoclass controller serves the class",
-		ObservedGeneration: class.Generation,
+		ObservedGeneration: class.GetGeneration(),
 	}
 
-	problem, err := c.settingsProblem(ctx, class)
-	if err != nil || problem == "" || c.opts.Defect == DefectAcceptsMissingSettings {
+	problem, err := r.settingsProblem(ctx, class)
+	if err != nil || problem == "" || r.opts.Defect == DefectAcceptsMissingSettings {
 		return accepted, err
 	}
 
@@ -267,8 +283,8 @@ func (c *Controller) acceptedCondition(ctx context.Context, class *v1.DatabaseSe
 // settingsProblem says why the settings of class do not resolve, or returns
 // an empty string when they resolve. A class without parametersRef needs no
 // settings.
-func (c *Controller) settingsProblem(ctx context.Context, class *v1.DatabaseServerClass) (string, error) {
-	ref := class.Spec.ParametersRef
+func (r *reconciler[S, C, K]) settingsProblem(ctx context.Context, class C) (string, error) {
+	ref := r.kind.classParametersRef(class)
 	if ref == nil {
 		return "", nil
 	}
@@ -285,7 +301,7 @@ func (c *Controller) settingsProblem(ctx context.Context, class *v1.DatabaseServ
 
 	settings := &unstructured.Unstructured{}
 	settings.SetGroupVersionKind(SettingsGVK)
-	err := c.apiReader.Get(ctx, types.NamespacedName{Name: ref.Name}, settings)
+	err := r.apiReader.Get(ctx, types.NamespacedName{Name: ref.Name}, settings)
 	switch {
 	case apierrors.IsNotFound(err):
 		return fmt.Sprintf("the %s %s does not exist", SettingsGVK.Kind, ref.Name), nil
@@ -296,148 +312,157 @@ func (c *Controller) settingsProblem(ctx context.Context, class *v1.DatabaseServ
 	return "", nil
 }
 
-func (c *Controller) reconcileServer(ctx context.Context, key ctrl.Request) (ctrl.Result, error) {
-	var server v1.DatabaseServer
-	if err := c.client.Get(ctx, key.NamespacedName, &server); err != nil {
+func (r *reconciler[S, C, K]) reconcileServer(ctx context.Context, key ctrl.Request) (ctrl.Result, error) {
+	server := r.kind.newServer()
+	if err := r.client.Get(ctx, key.NamespacedName, server); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
 
-	class, err := c.classOf(ctx, &server)
+	class, err := r.classOf(ctx, server)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
 	// A server that holds the finalizer stays served until it is deleted,
 	// also after its class is gone, so that its deletion can finish.
-	ours := class != nil && class.Spec.Controller == c.opts.Controller
-	held := controllerutil.ContainsFinalizer(&server, c.opts.Controller)
+	var none C
+	ours := class != none && r.kind.classController(class) == r.opts.Controller
+	held := controllerutil.ContainsFinalizer(server, r.opts.Controller)
 	switch {
-	case !ours && !held && class != nil && c.opts.Defect == DefectServesForeign:
-		return c.serveForeign(ctx, &server)
+	case !ours && !held && class != none && r.opts.Defect == DefectServesForeign:
+		return r.serveForeign(ctx, server)
 	case !ours && !held:
 		return ctrl.Result{}, nil
-	case !server.DeletionTimestamp.IsZero():
+	case !server.GetDeletionTimestamp().IsZero():
 		if !held {
 			return ctrl.Result{}, nil
 		}
-		if wait := time.Until(server.DeletionTimestamp.Add(c.opts.CleanupDelay)); wait > 0 {
+		if wait := time.Until(server.GetDeletionTimestamp().Add(r.opts.CleanupDelay)); wait > 0 {
 			return ctrl.Result{RequeueAfter: wait}, nil
 		}
-		if err := c.cleanUp(ctx, &server); err != nil {
+		if err := r.cleanUp(ctx, server); err != nil {
 			return ctrl.Result{}, err
 		}
-		controllerutil.RemoveFinalizer(&server, c.opts.Controller)
-		return requeueOnConflict(c.client.Update(ctx, &server))
+		controllerutil.RemoveFinalizer(server, r.opts.Controller)
+		return requeueOnConflict(r.client.Update(ctx, server))
 	case !held:
-		controllerutil.AddFinalizer(&server, c.opts.Controller)
-		return requeueOnConflict(c.client.Update(ctx, &server))
+		controllerutil.AddFinalizer(server, r.opts.Controller)
+		return requeueOnConflict(r.client.Update(ctx, server))
 	case !ours:
 		return ctrl.Result{}, nil
 	}
 
-	status := server.Status.DeepCopy()
-	status.ObservedGeneration = server.Generation
-	if c.opts.Defect == DefectStaleGeneration {
-		status.ObservedGeneration--
+	updated, ok := server.DeepCopyObject().(S)
+	if !ok {
+		return ctrl.Result{}, fmt.Errorf("copying the %s %s", server.GetKind(), server.GetName())
 	}
-	status.Version = server.Spec.Version
+	status := r.kind.serverStatus(updated)
+	*status.ObservedGeneration = server.GetGeneration()
+	if r.opts.Defect == DefectStaleGeneration {
+		*status.ObservedGeneration--
+	}
+	*status.Version = r.kind.serverSpec(server).Version
 
-	ready, err := c.serve(ctx, &server, class, status)
+	ready, err := r.serve(ctx, updated, class)
 	if err != nil {
 		return requeueOnConflict(err)
 	}
-	meta.SetStatusCondition(&status.Conditions, ready)
+	meta.SetStatusCondition(status.Conditions, ready)
 
 	// A lagging restore span moves with the clock, and no event comes for it.
 	var next ctrl.Result
 	if ready.Status == metav1.ConditionTrue {
-		c.readyAt.CompareAndSwap(0, time.Now().UnixNano())
-		if c.opts.RestoreLag > 0 {
+		r.readyAt.CompareAndSwap(0, time.Now().UnixNano())
+		if r.opts.RestoreLag > 0 {
 			next.RequeueAfter = requeueDelay
 		}
 	}
 
-	if equality.Semantic.DeepEqual(*status, server.Status) {
+	if equality.Semantic.DeepEqual(updated, server) {
 		return next, nil
 	}
 
-	server.Status = *status
-	if err := c.client.Status().Update(ctx, &server); err != nil {
+	if err := r.client.Status().Update(ctx, updated); err != nil {
 		return requeueOnConflict(err)
 	}
 
 	return next, nil
 }
 
-// classOf gets the class of server, or nil when it does not exist.
-func (c *Controller) classOf(ctx context.Context, server *v1.DatabaseServer) (*v1.DatabaseServerClass, error) {
-	var class v1.DatabaseServerClass
-	err := c.client.Get(ctx, types.NamespacedName{Name: server.Spec.Class}, &class)
+// classOf gets the class of server, or the zero C when it does not exist.
+func (r *reconciler[S, C, K]) classOf(ctx context.Context, server S) (C, error) {
+	class := r.kind.newClass()
+	name := r.kind.serverSpec(server).Class
+	err := r.client.Get(ctx, types.NamespacedName{Name: name}, class)
 	switch {
 	case apierrors.IsNotFound(err):
-		return nil, nil
+		var none C
+		return none, nil
 	case err != nil:
-		return nil, fmt.Errorf("getting the DatabaseServerClass %s: %w", server.Spec.Class, err)
+		var none C
+		return none, fmt.Errorf("getting the %s %s: %w", class.GetKind(), name, err)
 	}
 
-	return &class, nil
+	return class, nil
 }
 
 // serveForeign writes Ready=True on server, a server of another controller,
 // ForeignDelay after the first server of this controller got Ready=True. It
 // breaks the duty to serve only the servers of its own classes.
-func (c *Controller) serveForeign(ctx context.Context, server *v1.DatabaseServer) (ctrl.Result, error) {
-	readyAt := c.readyAt.Load()
+func (r *reconciler[S, C, K]) serveForeign(ctx context.Context, server S) (ctrl.Result, error) {
+	readyAt := r.readyAt.Load()
 	if readyAt == 0 {
 		return ctrl.Result{RequeueAfter: requeueDelay}, nil
 	}
 
-	if wait := time.Until(time.Unix(0, readyAt).Add(c.opts.ForeignDelay)); wait > 0 {
+	if wait := time.Until(time.Unix(0, readyAt).Add(r.opts.ForeignDelay)); wait > 0 {
 		return ctrl.Result{RequeueAfter: wait}, nil
 	}
 
-	if meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady) != nil {
+	conditions := r.kind.serverStatus(server).Conditions
+	if meta.FindStatusCondition(*conditions, v1.ConditionReady) != nil {
 		return ctrl.Result{}, nil
 	}
 
-	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+	meta.SetStatusCondition(conditions, metav1.Condition{
 		Type:               v1.ConditionReady,
 		Status:             metav1.ConditionTrue,
 		Reason:             v1.ReasonHealthy,
 		Message:            "The echoclass controller serves a server of another controller",
-		ObservedGeneration: server.Generation,
+		ObservedGeneration: server.GetGeneration(),
 	})
 
-	return requeueOnConflict(c.client.Status().Update(ctx, server))
+	return requeueOnConflict(r.client.Status().Update(ctx, server))
 }
 
 // cleanUp deletes the Secret of server and each contract that it published.
 // DefectLeavesContract keeps the contracts.
-func (c *Controller) cleanUp(ctx context.Context, server *v1.DatabaseServer) error {
-	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: secretName(server)}}
-	if err := c.client.Delete(ctx, secret); client.IgnoreNotFound(err) != nil {
+func (r *reconciler[S, C, K]) cleanUp(ctx context.Context, server S) error {
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Namespace: server.GetNamespace(), Name: secretName(server)},
+	}
+	if err := r.client.Delete(ctx, secret); client.IgnoreNotFound(err) != nil {
 		return fmt.Errorf("deleting the Secret %s: %w", secret.Name, err)
 	}
 
-	if c.opts.Defect == DefectLeavesContract {
+	if r.opts.Defect == DefectLeavesContract {
 		return nil
 	}
 
-	var contracts v1.DatabaseServerConfigList
-	if err := c.apiReader.List(ctx, &contracts, client.InNamespace(server.Namespace)); err != nil {
-		return fmt.Errorf("listing the DatabaseServerConfigs: %w", err)
+	contracts, err := r.kind.listContracts(ctx, r.apiReader, server.GetNamespace())
+	if err != nil {
+		return fmt.Errorf("listing the %ss: %w", r.kind.newContract().GetKind(), err)
 	}
 
-	published := publishedContract(&server.Status)
-	for i := range contracts.Items {
-		contract := &contracts.Items[i]
+	published := publishedContract(*r.kind.serverStatus(server).Provider)
+	for _, contract := range contracts {
 		owner := metav1.GetControllerOf(contract)
-		if contract.Name != published && (owner == nil || owner.UID != server.UID) {
+		if contract.GetName() != published && (owner == nil || owner.UID != server.GetUID()) {
 			continue
 		}
 
-		if err := c.client.Delete(ctx, contract); client.IgnoreNotFound(err) != nil {
-			return fmt.Errorf("deleting the DatabaseServerConfig %s: %w", contract.Name, err)
+		if err := r.client.Delete(ctx, contract); client.IgnoreNotFound(err) != nil {
+			return fmt.Errorf("deleting the %s %s: %w", contract.GetKind(), contract.GetName(), err)
 		}
 	}
 
@@ -445,76 +470,63 @@ func (c *Controller) cleanUp(ctx context.Context, server *v1.DatabaseServer) err
 }
 
 // serve resolves server, a server of class, and returns its Ready condition.
-// For a server that it serves, it applies the Secret and the contract,
-// answers a recovery request, and sets the served fields of status.
-func (c *Controller) serve(
-	ctx context.Context,
-	server *v1.DatabaseServer,
-	class *v1.DatabaseServerClass,
-	status *v1.DatabaseServerStatus,
-) (metav1.Condition, error) {
+// For a server that it serves, it applies the Secret and the contract, does
+// the duties of the kind, and sets the served fields of the status of
+// server.
+func (r *reconciler[S, C, K]) serve(ctx context.Context, server S, class C) (metav1.Condition, error) {
 	ready := metav1.Condition{
 		Type:               v1.ConditionReady,
 		Status:             metav1.ConditionTrue,
 		Reason:             v1.ReasonHealthy,
 		Message:            "The echoclass controller serves the server",
-		ObservedGeneration: server.Generation,
+		ObservedGeneration: server.GetGeneration(),
 	}
 
-	problem, err := c.settingsProblem(ctx, class)
+	problem, err := r.settingsProblem(ctx, class)
 	if err != nil {
 		return ready, err
 	}
-	if problem != "" && c.opts.Defect != DefectIgnoresMissingSettings {
+	if problem != "" && r.opts.Defect != DefectIgnoresMissingSettings {
 		ready.Status, ready.Reason = metav1.ConditionFalse, v1.ReasonClassNotAccepted
-		ready.Message = fmt.Sprintf("DatabaseServerClass %q is not accepted: %s", class.Name, problem)
+		ready.Message = fmt.Sprintf("%s %q is not accepted: %s", class.GetKind(), class.GetName(), problem)
 		return ready, nil
 	}
 
-	if (server.Spec.Size == nil || server.Spec.Size.Resources == nil) && c.opts.Defect != DefectIgnoresSizeForm {
+	spec := r.kind.serverSpec(server)
+	if (spec.Size == nil || spec.Size.Resources == nil) && r.opts.Defect != DefectIgnoresSizeForm {
 		ready.Status, ready.Reason = metav1.ConditionFalse, v1.ReasonSizeFormMissing
-		ready.Message = fmt.Sprintf("the class %s reads size.resources, and the server sets none", class.Name)
+		ready.Message = fmt.Sprintf("the class %s reads size.resources, and the server sets none", class.GetName())
 		return ready, nil
 	}
 
-	if err := c.apply(ctx, c.secret(server)); err != nil {
+	if err := r.apply(ctx, r.secret(server)); err != nil {
 		return ready, err
 	}
 
-	name := server.Spec.DatabaseServerConfig
-	// The guide keeps the contract that answered a recovery: a
-	// PointInTimeRestore reads the answer there.
-	old := publishedContract(status)
-	answered := status.Recovery != nil && status.Recovery.Contract == old
-	if old != "" && old != name && !answered && c.opts.Defect != DefectKeepsOldContract {
-		old := &v1.DatabaseServerConfig{ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: old}}
-		if err := c.client.Delete(ctx, old); client.IgnoreNotFound(err) != nil {
-			return ready, fmt.Errorf("deleting the old DatabaseServerConfig %s: %w", old.Name, err)
-		}
-	}
-
-	contract := c.contract(server)
-	if err := c.apply(ctx, contract); err != nil {
+	status := r.kind.serverStatus(server)
+	if err := r.deleteOldContract(ctx, server, publishedContract(*status.Provider), spec.Contract); err != nil {
 		return ready, err
 	}
 
-	if err := c.answerRecovery(ctx, server, contract, status); err != nil {
+	contract := r.kind.contract(server, serverOwner(server), secretName(server))
+	if r.opts.Defect == DefectContractWithoutOwner && contract.GetName() == server.GetName() {
+		contract.SetOwnerReferences(nil)
+	}
+	if err := r.apply(ctx, contract); err != nil {
 		return ready, err
 	}
 
-	status.ReachableFrom = new(server.CreationTimestamp)
-	status.ReachableUntil = c.reachableUntil(server)
-	status.ObjectStorageRefs = nil
-	if bucket := server.Spec.BackupStorage; bucket != nil && c.opts.Defect != DefectUnlistedBucket {
-		status.ObjectStorageRefs = []string{bucket.ObjectStorageRef}
+	if err := r.kind.serveKind(ctx, r.client, r.opts, server, contract); err != nil {
+		return ready, err
 	}
-	status.IgnoredFields = nil
-	if size := server.Spec.Size; size != nil && size.InstanceClass != "" {
-		status.IgnoredFields = []string{"size.instanceClass"}
-	}
-	status.Provider = &apiextensionsv1.JSON{Raw: fmt.Appendf(nil, `{"contract":%q}`, name)}
 
-	if server.Spec.Suspend && c.opts.Defect != DefectNoSuspendedReason {
+	*status.IgnoredFields = nil
+	if spec.Size != nil && spec.Size.InstanceClass != "" {
+		*status.IgnoredFields = []string{"size.instanceClass"}
+	}
+	*status.Provider = &apiextensionsv1.JSON{Raw: fmt.Appendf(nil, `{"contract":%q}`, spec.Contract)}
+
+	if spec.Suspend && r.opts.Defect != DefectNoSuspendedReason {
 		ready.Reason = reasonSuspended
 		ready.Message = "The server is suspended"
 	}
@@ -522,213 +534,65 @@ func (c *Controller) serve(
 	return ready, nil
 }
 
-// reachableUntil is the end of the restore span of server: RestoreLag before
-// now, but not before the creation of the server. It is nil without
-// RestoreLag.
-func (c *Controller) reachableUntil(server *v1.DatabaseServer) *metav1.Time {
-	if c.opts.RestoreLag == 0 {
+// deleteOldContract deletes the contract called old after a rename to the
+// name current, unless the kind keeps it. DefectKeepsOldContract keeps it.
+func (r *reconciler[S, C, K]) deleteOldContract(ctx context.Context, server S, old, current string) error {
+	if old == "" || old == current || r.kind.keepsContract(server, old) || r.opts.Defect == DefectKeepsOldContract {
 		return nil
 	}
 
-	until := time.Now().Add(-c.opts.RestoreLag)
-	if until.Before(server.CreationTimestamp.Time) {
-		until = server.CreationTimestamp.Time
+	contract := r.kind.newContract()
+	contract.SetNamespace(server.GetNamespace())
+	contract.SetName(old)
+	if err := r.client.Delete(ctx, contract); client.IgnoreNotFound(err) != nil {
+		return fmt.Errorf("deleting the old %s %s: %w", contract.GetKind(), old, err)
 	}
 
-	return new(metav1.NewTime(until.Truncate(time.Second)))
+	return nil
 }
 
-// secret is the Secret with the admin credentials of server.
-func (c *Controller) secret(server *v1.DatabaseServer) *corev1.Secret {
+// secret is the Secret with the credentials of server.
+func (r *reconciler[S, C, K]) secret(server S) *corev1.Secret {
 	return &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"},
 		ObjectMeta: metav1.ObjectMeta{
-			Namespace:       server.Namespace,
+			Namespace:       server.GetNamespace(),
 			Name:            secretName(server),
 			OwnerReferences: []metav1.OwnerReference{serverOwner(server)},
 		},
-		Data: map[string][]byte{
-			"username": []byte("postgres"),
-			"password": []byte("echo-" + string(server.UID)),
-		},
+		Data: r.kind.secretData(server),
 	}
 }
 
-func secretName(server *v1.DatabaseServer) string {
-	return server.Name + "-admin"
+func secretName(server client.Object) string {
+	return server.GetName() + "-admin"
 }
 
-func serverOwner(server *v1.DatabaseServer) metav1.OwnerReference {
-	return *metav1.NewControllerRef(server, v1.GroupVersion.WithKind("DatabaseServer"))
+func serverOwner[S object](server S) metav1.OwnerReference {
+	return *metav1.NewControllerRef(server, v1.GroupVersion.WithKind(server.GetKind()))
 }
 
-// contract is the contract of server, at a host that does not exist.
-// DefectContractWithoutOwner leaves out the owner reference while the
-// contract has the name of the server.
-func (c *Controller) contract(server *v1.DatabaseServer) *v1.DatabaseServerConfig {
-	contract := &v1.DatabaseServerConfig{
-		TypeMeta: metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
-		ObjectMeta: metav1.ObjectMeta{
-			Namespace:       server.Namespace,
-			Name:            server.Spec.DatabaseServerConfig,
-			OwnerReferences: []metav1.OwnerReference{serverOwner(server)},
-		},
-		Spec: v1.DatabaseServerConfigSpec{
-			Engine: v1.DatabaseEnginePostgres,
-			Host:   server.Name + ".invalid",
-			Port:   contractPort,
-			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
-				Name:        secretName(server),
-				UsernameKey: "username",
-				PasswordKey: "password",
-			},
-			PITR: &v1.PITRCapability{Recovery: v1.RecoveryModeExternal},
-		},
-	}
-
-	if pitr := server.Spec.PITR; pitr != nil {
-		contract.Spec.PITR = &v1.PITRCapability{
-			Enabled:             true,
-			RetentionPeriodDays: new(pitr.RetentionDays),
-			Recovery:            v1.RecoveryModeOperator,
-		}
-	}
-
-	if c.opts.Defect == DefectContractWithoutOwner && contract.Name == server.Name {
-		contract.OwnerReferences = nil
-	}
-
-	return contract
-}
-
-// answerRecovery answers the recovery request on contract, as applied, and
-// records the answer in status. It answers Completed at once, or Failed
-// while the server is suspended. An answer that is already on the contract
-// is recorded in status only.
-func (c *Controller) answerRecovery(
-	ctx context.Context,
-	server *v1.DatabaseServer,
-	contract *v1.DatabaseServerConfig,
-	status *v1.DatabaseServerStatus,
-) error {
-	req := contract.Spec.Recovery
-	if req == nil || !contract.OperatorRecovers() {
-		return nil
-	}
-
-	if answer := contract.Spec.PITR.LastRecovery; req.AnsweredBy(answer) {
-		if recorded := status.Recovery; recorded == nil || recorded.RequestID != req.RequestID {
-			status.Recovery = recoveryStatus(contract.Name, *answer)
-		}
-		return nil
-	}
-
-	answer := v1.RecoveryOutcome{
-		RequestID:   req.RequestID,
-		RequestedBy: req.RequestedBy,
-		TargetTime:  req.TargetTime,
-		CompletedAt: metav1.Now(),
-		Result:      v1.RecoveryResultCompleted,
-	}
-	target, err := time.Parse(time.RFC3339, req.TargetTime)
-	if err != nil {
-		return fmt.Errorf("reading the targetTime of the recovery request: %w", err)
-	}
-
-	until := c.reachableUntil(server)
-	switch {
-	case server.Spec.Suspend:
-		answer.Result = v1.RecoveryResultFailed
-		answer.Message = "The server is suspended, so it cannot roll back"
-	case until != nil && !target.Before(until.Time):
-		answer.Result = v1.RecoveryResultUnavailable
-		answer.Message = "The server can restore only up to " + until.UTC().Format(time.RFC3339)
-	}
-
-	if err := c.publishAnswer(ctx, contract, answer); err != nil {
-		return err
-	}
-	status.Recovery = recoveryStatus(contract.Name, answer)
-
-	return nil
-}
-
-// recoveryStatus is status.recovery for answer on the contract called
-// contract.
-func recoveryStatus(contract string, answer v1.RecoveryOutcome) *v1.DatabaseServerRecoveryStatus {
-	return &v1.DatabaseServerRecoveryStatus{
-		RequestID:   answer.RequestID,
-		Contract:    contract,
-		RequestedBy: answer.RequestedBy,
-		TargetTime:  answer.TargetTime,
-		StartedAt:   new(answer.CompletedAt),
-		Result:      answer.Result,
-		Message:     answer.Message,
-		CompletedAt: new(answer.CompletedAt),
-	}
-}
-
-// publishAnswer writes answer in spec.pitr.lastRecovery of contract with
-// server-side apply under a field manager of its own.
-// DefectReplacesContract updates the whole contract instead, without
-// spec.recovery.
-func (c *Controller) publishAnswer(
-	ctx context.Context,
-	contract *v1.DatabaseServerConfig,
-	answer v1.RecoveryOutcome,
-) error {
-	if c.opts.Defect == DefectReplacesContract {
-		replaced := contract.DeepCopy()
-		replaced.Spec.Recovery = nil
-		replaced.Spec.PITR.LastRecovery = &answer
-		if err := c.client.Update(ctx, replaced); err != nil {
-			return fmt.Errorf("updating the DatabaseServerConfig %s: %w", contract.Name, err)
-		}
-		return nil
-	}
-
-	fields, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&answer)
-	if err != nil {
-		return fmt.Errorf("converting the answer to a recovery request: %w", err)
-	}
-
-	apply := &unstructured.Unstructured{Object: map[string]any{
-		"apiVersion": v1.GroupVersion.String(),
-		"kind":       "DatabaseServerConfig",
-		"metadata":   map[string]any{"namespace": contract.Namespace, "name": contract.Name},
-		"spec":       map[string]any{"pitr": map[string]any{"lastRecovery": fields}},
-	}}
-
-	//nolint:staticcheck // the repository applies through the deprecated client.Apply patch
-	err = c.client.Patch(ctx, apply, client.Apply, client.FieldOwner(recoveryFieldManager), client.ForceOwnership)
-	if err != nil {
-		return fmt.Errorf("applying the answer on the DatabaseServerConfig %s: %w", contract.Name, err)
-	}
-
-	return nil
-}
-
-// publishedContract returns the name of the contract that status records as
-// published, or an empty string.
-func publishedContract(status *v1.DatabaseServerStatus) string {
-	if status.Provider == nil {
+// publishedContract returns the name of the contract that the provider
+// status records as published, or an empty string.
+func publishedContract(provider *apiextensionsv1.JSON) string {
+	if provider == nil {
 		return ""
 	}
 
-	var provider struct {
+	var published struct {
 		Contract string `json:"contract"`
 	}
-	if err := json.Unmarshal(status.Provider.Raw, &provider); err != nil {
+	if err := json.Unmarshal(provider.Raw, &published); err != nil {
 		return ""
 	}
 
-	return provider.Contract
+	return published.Contract
 }
 
 // apply applies obj with server-side apply, and updates obj to the result.
-func (c *Controller) apply(ctx context.Context, obj client.Object) error {
+func (r *reconciler[S, C, K]) apply(ctx context.Context, obj client.Object) error {
 	//nolint:staticcheck // the repository applies through the deprecated client.Apply patch
-	err := c.client.Patch(ctx, obj, client.Apply, client.FieldOwner(fieldManager), client.ForceOwnership)
+	err := r.client.Patch(ctx, obj, client.Apply, client.FieldOwner(fieldManager), client.ForceOwnership)
 	if err != nil {
 		return fmt.Errorf("applying the %s %s: %w", obj.GetObjectKind().GroupVersionKind().Kind, obj.GetName(), err)
 	}

@@ -38,3 +38,15 @@ func TestNewNamesEachOptionThatIsWrong(t *testing.T) {
 	assert.ErrorContains(t, err, "option ForeignDelay is negative")
 	assert.ErrorContains(t, err, `option Defect "Unknown" is not a defect of this package`)
 }
+
+func TestNewRefusesAnUnknownKind(t *testing.T) {
+	_, err := New(Options{Controller: "c", Kind: "Queue"})
+
+	assert.ErrorContains(t, err, `option Kind "Queue" is not a kind of this package`)
+}
+
+func TestNewServesADatabaseClassWithoutAKind(t *testing.T) {
+	_, err := New(Options{Controller: "c"})
+
+	assert.NoError(t, err)
+}
