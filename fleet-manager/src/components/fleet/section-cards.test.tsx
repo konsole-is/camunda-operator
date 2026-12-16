@@ -187,6 +187,25 @@ describe("SectionCards", () => {
     ]);
   });
 
+  it("sends no parameter for a field without choices that is set back to the Environment value", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={section()} onChange={onChange} />);
+    const input = screen.getByRole("spinbutton", { name: "Retention in days" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "40");
+    await userEvent.clear(input);
+    await userEvent.type(input, "30");
+    expect(onChange.mock.lastCall).toEqual([
+      [
+        {
+          section: "connectors-permissions",
+          registration: "aws-connectors-role",
+        },
+      ],
+      [],
+    ]);
+  });
+
   it("shows a locked parameter as its summary, set by the admin", () => {
     render(<SectionCards section={section()} />);
     const locked = screen.getByRole("group", { name: "Admin policies" });

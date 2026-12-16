@@ -60,10 +60,11 @@ function parameterKey(registration: string, parameter: string): string {
  * environment applies until the person picks a size for the new class. The
  * form checks the size values by the rules of the operator.
  * An allowed list preselects the choices whose values the environment value
- * holds. A selection holds only the parameters that the claim or the person
- * set. A parameter that givesNoValue names stays out of it, so the policy
- * value applies, and a required one is an error only when the policy gives
- * no value. The form does not check an allowed list that the claim and the
+ * holds. A selection holds each allowed list that the claim or the person
+ * set, and each other parameter that differs from the policy. A parameter
+ * that givesNoValue names stays out of it, so the policy value applies,
+ * and a required one is an error only when the policy gives no value. The
+ * form does not check an allowed list that the claim and the
  * person did not set and that the policy gives a value, because the policy
  * value applies as it is. Each x-kubernetes-validations rule of a
  * claim-editable parameter shows as a hint under it, and each rule of the
@@ -612,9 +613,10 @@ function selectionsOf(
         const value = values[registration]?.[rule.name];
         // The start value of a field with choices can hold fewer items than
         // the policy value, so a pick that equals it is not the policy value.
+        const picked =
+          !!rule.allowed && touched.has(parameterKey(registration, rule.name));
         const sendsPolicy =
-          !touched.has(parameterKey(registration, rule.name)) &&
-          same(value, policyValue(option, rule.name));
+          !picked && same(value, policyValue(option, rule.name));
         return givesNoValue(rule, value) || sendsPolicy
           ? []
           : [[rule.name, value] as const];
