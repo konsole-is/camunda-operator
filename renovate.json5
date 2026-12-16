@@ -56,6 +56,17 @@
     enabled: true,
     labels: ["security"],
   },
+  // The rule of packageRules that turns automerge on says which updates
+  // merge. The ruleset of main lets the Renovate app merge a pull request
+  // without a review, so the merge waits only for the checks. Renovate merges
+  // the pull request itself and does not use the auto-merge of GitHub: the
+  // ruleset requires no status check, so GitHub would merge before CI ends.
+  // Renovate merges only when every check of the last commit is green, and
+  // it waits while a check runs or while the commit has no check yet. The
+  // ruleset requires a linear history, so the merge is a squash.
+  platformAutomerge: false,
+  automergeType: "pr",
+  automergeStrategy: "squash",
   customManagers: [
     {
       // A variable of an env file or of the Makefile, or a key of
@@ -113,6 +124,13 @@
     },
   ],
   packageRules: [
+    {
+      // A minor or patch update merges when CI is green. A major update
+      // waits for a person, because it can change behavior that no test
+      // covers. A security update follows the same rule by its update type.
+      matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
+      automerge: true,
+    },
     {
       // Minor and patch updates arrive twice a month. A major update arrives
       // when it is 7 days old.
