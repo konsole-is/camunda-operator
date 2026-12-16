@@ -323,6 +323,65 @@ describe("BuiltinStorage", () => {
     expect(within(box).queryByText("Recovery request")).toBeNull();
   });
 
+  it("links the class of a SearchServer to the page of its search class", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer(),
+          serverClass: searchServerClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(
+      within(box).getByRole("link", { name: "eck" }).getAttribute("href"),
+    ).toBe("/setup/search-classes/eck");
+  });
+
+  it("gives no link while the class of the SearchServer does not exist", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "SearchServer",
+          name: "orders-search",
+          object: searchServer(),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(term(box, "Class")).toContain("eck");
+    expect(within(box).queryByRole("link", { name: "eck" })).toBeNull();
+  });
+
+  it("renders no search class link for a cluster on a relational database", () => {
+    render(
+      <BuiltinStorage
+        storage={{
+          kind: "DatabaseServer",
+          name: "orders-db",
+          object: databaseServer(),
+          serverClass: serverClass("True"),
+        }}
+        unread={[]}
+        now={requestNow}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "SearchServer" })).toBeNull();
+    expect(
+      screen
+        .queryAllByRole("link")
+        .filter((l) =>
+          l.getAttribute("href")?.startsWith("/setup/search-classes"),
+        ),
+    ).toEqual([]);
+  });
+
   it("says beside the class of a SearchServer when no controller accepted it", () => {
     render(
       <BuiltinStorage

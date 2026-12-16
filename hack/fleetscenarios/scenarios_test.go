@@ -116,3 +116,13 @@ func TestTheRDBMSBackupsScenarioHoldsAServerThatTheAdminRollsBack(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "external", recovery)
 }
+
+func TestTheSearchClassesScenarioHoldsARefusedClassAndARefusedServer(t *testing.T) {
+	objs := readOutput(t, "search-classes", objectsFile)
+
+	class := find(t, objs, "SearchServerClass", "", "eck-large")
+	assert.Equal(t, "InvalidSizes", condition(t, class, "Accepted")["reason"])
+
+	server := find(t, objs, "SearchServer", "team-a", "orders-search")
+	assert.Equal(t, "SizeFormMissing", condition(t, server, "Ready")["reason"])
+}

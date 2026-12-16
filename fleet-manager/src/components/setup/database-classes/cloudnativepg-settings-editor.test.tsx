@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { CloudNativePGSettingsEditor } from "./cloudnativepg-settings-editor";
 import { classFixtures } from "./fixtures";
-import type { ClassSources } from "./sources";
+import type { ClassSources } from "@/lib/serverclass/kinds";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -26,14 +26,17 @@ const actions = {
 
 // sources gives the fixtures with the settings default at resourceVersion,
 // with its schedule.
-function sources(resourceVersion: string, schedule: string): ClassSources {
+function sources(
+  resourceVersion: string,
+  schedule: string,
+): ClassSources<"database"> {
   const lists = classFixtures();
   lists.settings[0].metadata.resourceVersion = resourceVersion;
   lists.settings[0].spec.archive = { baseBackupSchedule: schedule };
   return lists;
 }
 
-function editor(lists: ClassSources) {
+function editor(lists: ClassSources<"database">) {
   return (
     <GitPushesProvider>
       <CloudNativePGSettingsEditor

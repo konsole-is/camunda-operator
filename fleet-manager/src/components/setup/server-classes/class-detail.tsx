@@ -8,33 +8,39 @@ import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
 import {
   type ClassDetail as Detail,
   classDetail,
-} from "@/lib/databaseservers/class-view";
-import type { SettingsRead } from "@/lib/databaseservers/settings-object";
-import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
-import { SettingsReference } from "./settings-reference";
+} from "@/lib/serverclass/class-view";
 import {
+  type ClassKindName,
+  type ClassSettings,
   type ClassSnapshot,
   type ClassSources,
-  useClassSources,
-} from "./sources";
+  type ServerClassKind,
+  serverClassKind,
+} from "@/lib/serverclass/kinds";
+import type { SettingsRead } from "@/lib/serverclass/settings-object";
+import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
+import { SettingsReference } from "./settings-reference";
+import { useClassSources } from "./sources";
 
 /**
- * ClassDetailPage is the read-only page of the database class called name.
+ * ClassDetailPage is the read-only page of the class of kind called name.
  * read is the read of a settings object of a kind that the fleet manager
  * does not edit, made when the page opened. errors holds the error of each
  * failed watch, and stale the kind of each list that is not current
- * (staleKinds). While DatabaseServerClass is not read and the page has a
- * copy of the class, the page shows that copy and says that the copy can
- * be old. Once a read of DatabaseServerClass has no class of the name, the
- * page says that it no longer exists.
+ * (staleKinds). While the class kind is not read and the page has a copy
+ * of the class, the page shows that copy and says that the copy can be
+ * old. Once a read of the class kind has no class of the name, the page
+ * says that it no longer exists.
  */
 export function ClassDetailPage({
+  kind,
   name,
   sources,
   read,
   errors,
   stale = [],
 }: {
+  kind: ServerClassKind;
   name: string;
   sources: ClassSources;
   read?: SettingsRead;
@@ -43,17 +49,17 @@ export function ClassDetailPage({
 }): ReactNode {
   const unread = unreadKinds({ errors, stale });
   const cls = sources.classes.find((c) => c.metadata.name === name);
-  const detail = cls && classDetail(cls, sources.servers);
-  const known =
-    detail?.settings?.href &&
-    sources.settings.find((s) => s.metadata.name === detail.settings?.name);
+  const detail = cls && classDetail(kind, cls, sources.servers);
+  const known: ClassSettings | undefined = detail?.settings?.href
+    ? sources.settings.find((s) => s.metadata.name === detail.settings?.name)
+    : undefined;
   return (
     <div className="flex flex-col gap-6">
       <header className="flex min-w-0 flex-col gap-1">
         <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
           {name}
         </h1>
-        <p className="text-sm text-muted">Database class, read-only</p>
+        <p className="text-sm text-muted">{`${kind.title}, read-only`}</p>
       </header>
       {errors.map((e) => (
         <p key={e.kind} role="alert" className="text-sm text-bad">
@@ -61,25 +67,27 @@ export function ClassDetailPage({
         </p>
       ))}
       {!detail ? (
-        unread.includes("DatabaseServerClass") ? (
-          <NotRead kinds={["DatabaseServerClass"]} />
+        unread.includes(kind.classKind) ? (
+          <NotRead kinds={[kind.classKind]} />
         ) : (
           <p className="text-sm">This class no longer exists.</p>
         )
       ) : (
         <>
-          {unread.includes("DatabaseServerClass") && <OldCopy noun="class" />}
+          {unread.includes(kind.classKind) && <OldCopy noun="class" />}
           <ControllerPanel detail={detail} />
           <SettingsReference
+            kind={kind}
             settings={detail.settings}
-            known={known || undefined}
-            knownUnread={unread.includes("CloudNativePGSettings")}
+            known={known}
+            knownUnread={unread.includes(kind.settings.kind)}
             read={read}
           />
           <OffersPanel detail={detail} />
           <ServersPanel
             detail={detail}
-            unread={unread.includes("DatabaseServer")}
+            serverKind={kind.serverKind}
+            unread={unread.includes(kind.serverKind)}
           />
         </>
       )}
@@ -87,19 +95,23 @@ export function ClassDetailPage({
   );
 }
 
-/** ClassDetailLive is ClassDetailPage on the live sources, starting from initial. */
-export function ClassDetailLive({
+/** ClassDetailLive is ClassDetailPage of the class pages called kindName, on their live sources, starting from initial. */
+export function ClassDetailLive<N extends ClassKindName>({
+  kindName,
   name,
   initial,
   read,
 }: {
+  kindName: N;
   name: string;
-  initial: ClassSnapshot;
+  initial: ClassSnapshot<N>;
   read?: SettingsRead;
 }): ReactNode {
-  const { errors, stale, ...sources } = useClassSources(initial);
+  const kind = serverClassKind(kindName);
+  const { errors, stale, ...sources } = useClassSources(kind, initial);
   return (
     <ClassDetailPage
+      kind={kind}
       name={name}
       sources={sources}
       read={read}
@@ -183,11 +195,19 @@ function OffersPanel({ detail }: { detail: Detail }) {
   );
 }
 
-function ServersPanel({ detail, unread }: { detail: Detail; unread: boolean }) {
+function ServersPanel({
+  detail,
+  serverKind,
+  unread,
+}: {
+  detail: Detail;
+  serverKind: string;
+  unread: boolean;
+}) {
   return (
     <Panel label="Servers">
       {unread ? (
-        <NotRead kinds={["DatabaseServer"]} />
+        <NotRead kinds={[serverKind]} />
       ) : detail.servers.length === 0 ? (
         <p className="text-sm text-muted">No server uses the class.</p>
       ) : (

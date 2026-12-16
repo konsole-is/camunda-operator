@@ -5,24 +5,24 @@ import {
   parameterRowError,
   parametersError,
 } from "@/lib/databaseservers/parameters";
-import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
-import { LAST_APPLIED_ANNOTATION } from "@/lib/labels";
-import { byCodeUnit, equalJSON } from "@/lib/policy";
+import { byCodeUnit } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
-import { refKey } from "@/lib/write/refs";
-import type { Change, KubeObject } from "@/lib/write/types";
+import type { Change } from "@/lib/write/types";
+import {
+  type Control,
+  changeCount as countChanges,
+  copyMap,
+  filledMap,
+  settingsUpdateChange,
+  specFromControls,
+  type StorageClassMode,
+  storageClassModeOf,
+  storageClassOf,
+} from "../server-classes/settings-draft";
 
-const KIND = "CloudNativePGSettings";
-const API_VERSION = apiVersionOf(KindMap[KIND]);
+export type { StorageClassMode };
 
 type Spec = CloudNativePGSettings["spec"];
-
-/**
- * StorageClassMode says which storageClassName the settings hold: none
- * ("default"), an empty one ("none"), or the name in the draft ("named").
- * The storageClassName of the draft counts only in the mode "named".
- */
-export type StorageClassMode = "default" | "none" | "named";
 type Scheduling = NonNullable<Spec["scheduling"]>;
 
 /**
@@ -50,18 +50,9 @@ export type SettingsDraft = {
   parameters: ParameterRow[];
 };
 
-// Control is one control of the editor: the fields of the draft that it
-// edits, the path in the spec that it writes, and the value that it writes
-// there, undefined when the user cleared it.
-type Control = {
-  draft: readonly (keyof SettingsDraft)[];
-  path: readonly string[];
-  value: (draft: SettingsDraft) => unknown;
-};
-
 // CONTROLS holds each control of the editor. specOf writes a path of the
 // spec only through its control.
-const CONTROLS: readonly Control[] = [
+const CONTROLS: readonly Control<SettingsDraft>[] = [
   {
     draft: ["imageRepository"],
     path: ["imageRepository"],
@@ -70,7 +61,7 @@ const CONTROLS: readonly Control[] = [
   {
     draft: ["storageClassMode", "storageClassName"],
     path: ["storageClassName"],
-    value: storageClassOf,
+    value: (d) => storageClassOf(d.storageClassMode, d.storageClassName),
   },
   {
     draft: ["walStorageSize"],
@@ -95,12 +86,12 @@ const CONTROLS: readonly Control[] = [
   {
     draft: ["podLabels"],
     path: ["podLabels"],
-    value: (d) => filled(d.podLabels),
+    value: (d) => filledMap(d.podLabels),
   },
   {
     draft: ["podAnnotations"],
     path: ["podAnnotations"],
-    value: (d) => filled(d.podAnnotations),
+    value: (d) => filledMap(d.podAnnotations),
   },
   {
     draft: ["podMonitorEnabled"],
@@ -110,12 +101,12 @@ const CONTROLS: readonly Control[] = [
   {
     draft: ["podMonitorLabels"],
     path: ["monitoring", "podMonitor", "labels"],
-    value: (d) => filled(d.podMonitorLabels),
+    value: (d) => filledMap(d.podMonitorLabels),
   },
   {
     draft: ["podMonitorAnnotations"],
     path: ["monitoring", "podMonitor", "annotations"],
-    value: (d) => filled(d.podMonitorAnnotations),
+    value: (d) => filledMap(d.podMonitorAnnotations),
   },
   {
     draft: ["podMonitorInterval"],
@@ -157,12 +148,7 @@ export function draftOf(
   const monitor = spec.monitoring?.podMonitor;
   return {
     imageRepository: spec.imageRepository ?? "",
-    storageClassMode:
-      spec.storageClassName === undefined
-        ? "default"
-        : spec.storageClassName === ""
-          ? "none"
-          : "named",
+    storageClassMode: storageClassModeOf(spec.storageClassName),
     storageClassName: spec.storageClassName ?? "",
     walStorageSize:
       spec.walStorageSize === undefined
@@ -171,11 +157,11 @@ export function draftOf(
     tolerations: structuredClone(spec.scheduling?.tolerations),
     nodeAffinity: structuredClone(spec.scheduling?.nodeAffinity),
     podAffinity: structuredClone(spec.scheduling?.podAffinity),
-    podLabels: copy(spec.podLabels),
-    podAnnotations: copy(spec.podAnnotations),
+    podLabels: copyMap(spec.podLabels),
+    podAnnotations: copyMap(spec.podAnnotations),
     podMonitorEnabled: monitor?.enabled ?? false,
-    podMonitorLabels: copy(monitor?.labels),
-    podMonitorAnnotations: copy(monitor?.annotations),
+    podMonitorLabels: copyMap(monitor?.labels),
+    podMonitorAnnotations: copyMap(monitor?.annotations),
     podMonitorInterval: monitor?.interval ?? "",
     baseBackupSchedule: spec.archive?.baseBackupSchedule ?? "",
     parameters: Object.entries(spec.parameters ?? {})
@@ -195,39 +181,7 @@ export function draftOf(
  */
 export function specOf(base: Spec, draft: SettingsDraft): Spec {
   const start = draftOf({ spec: base } as CloudNativePGSettings);
-  const spec = structuredClone(base) as Record<string, unknown>;
-  for (const control of CONTROLS) {
-    if (control.draft.every((k) => equalJSON(draft[k], start[k]))) continue;
-    setAt(spec, control.path, control.value(draft));
-  }
-  return spec as Spec;
-}
-
-// setAt sets the field at path of object to value, and removes it for an
-// undefined value. It adds the blocks above the field only to set a value.
-function setAt(
-  object: Record<string, unknown>,
-  path: readonly string[],
-  value: unknown,
-): void {
-  let at = object;
-  for (const step of path.slice(0, -1)) {
-    const next = at[step];
-    if (typeof next !== "object" || next === null || Array.isArray(next)) {
-      if (value === undefined) return;
-      at[step] = {};
-    }
-    at = at[step] as Record<string, unknown>;
-  }
-  const last = path[path.length - 1];
-  if (value === undefined) delete at[last];
-  else at[last] = value;
-}
-
-function storageClassOf(draft: SettingsDraft): string | undefined {
-  return { default: undefined, none: "", named: draft.storageClassName }[
-    draft.storageClassMode
-  ];
+  return specFromControls(base, draft, start, CONTROLS);
 }
 
 /**
@@ -285,10 +239,7 @@ export function draftErrors(draft: SettingsDraft): ValidationError[] {
 
 /** changeCount counts the top-level fields of the spec that differ between before and after. */
 export function changeCount(before: Spec, after: Spec): number {
-  const a = before as Record<string, unknown>;
-  const b = after as Record<string, unknown>;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].filter((k) => !equalJSON(a[k], b[k])).length;
+  return countChanges(before, after);
 }
 
 /**
@@ -301,40 +252,10 @@ export function updateChange(
   base: CloudNativePGSettings,
   draft: SettingsDraft,
 ): Change {
-  const name = base.metadata.name ?? "";
-  const { labels, annotations, resourceVersion } = base.metadata;
-  const kept = Object.fromEntries(
-    Object.entries(annotations ?? {}).filter(
-      ([key]) => key !== LAST_APPLIED_ANNOTATION,
-    ),
+  return settingsUpdateChange(
+    "CloudNativePGSettings",
+    base,
+    specOf(base.spec, draft),
+    `Change the CloudNativePG settings ${base.metadata.name ?? ""}`,
   );
-  const object: KubeObject = {
-    apiVersion: API_VERSION,
-    kind: KIND,
-    metadata: {
-      name,
-      ...(labels && { labels }),
-      ...(Object.keys(kept).length > 0 && { annotations: kept }),
-    },
-    spec: specOf(base.spec, draft),
-  };
-  return {
-    intent: `Change the CloudNativePG settings ${name}`,
-    apply: [object],
-    ...(resourceVersion !== undefined && {
-      preconditions: { [refKey({ kind: KIND, name })]: resourceVersion },
-    }),
-  };
-}
-
-function copy(
-  map: Record<string, string> | undefined,
-): Record<string, string> | undefined {
-  return map && { ...map };
-}
-
-function filled(
-  map: Record<string, string> | undefined,
-): Record<string, string> | undefined {
-  return map && Object.keys(map).length > 0 ? map : undefined;
 }

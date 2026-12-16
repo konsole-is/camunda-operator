@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import { NOT_ACCEPTED_TEXT } from "@/lib/serverclass/state";
+import { NOT_ACCEPTED_TEXT } from "./state";
 import { classDetail, classRow } from "./class-view";
+import { DATABASE_CLASSES } from "./kinds";
 
 function cls(
   overrides: {
@@ -105,7 +106,7 @@ describe("classRow", () => {
 
 describe("classDetail", () => {
   it("has no Accepted for a class that no controller accepted", () => {
-    const detail = classDetail(cls(), []);
+    const detail = classDetail(DATABASE_CLASSES, cls(), []);
     expect(detail.accepted).toBeUndefined();
     expect(detail.state.text).toBe(NOT_ACCEPTED_TEXT);
   });
@@ -113,6 +114,7 @@ describe("classDetail", () => {
   it("gives the reason and the message of a refusal", () => {
     expect(
       classDetail(
+        DATABASE_CLASSES,
         cls({
           status: accepted("False", "InvalidSizes", 2, "offer small: bad"),
         }),
@@ -128,24 +130,29 @@ describe("classDetail", () => {
 
   it("says that the class is updating while Accepted is for an older generation", () => {
     expect(
-      classDetail(cls({ status: accepted("True", "Accepted", 1) }), []).accepted
-        ?.updating,
+      classDetail(
+        DATABASE_CLASSES,
+        cls({ status: accepted("True", "Accepted", 1) }),
+        [],
+      ).accepted?.updating,
     ).toBe(true);
   });
 
   it("says that a class with a deletion timestamp is being deleted", () => {
     expect(
       classDetail(
+        DATABASE_CLASSES,
         cls({ metadata: { deletionTimestamp: new Date("2026-12-01") } }),
         [],
       ).deleting,
     ).toBe(true);
-    expect(classDetail(cls(), []).deleting).toBe(false);
+    expect(classDetail(DATABASE_CLASSES, cls(), []).deleting).toBe(false);
   });
 
   it("links the settings of CloudNativePGSettings to their editor", () => {
     expect(
       classDetail(
+        DATABASE_CLASSES,
         cls({
           spec: {
             parametersRef: {
@@ -172,14 +179,16 @@ describe("classDetail", () => {
       name: "production",
     };
     expect(
-      classDetail(cls({ spec: { parametersRef: ref } }), []).settings,
+      classDetail(DATABASE_CLASSES, cls({ spec: { parametersRef: ref } }), [])
+        .settings,
     ).toEqual(ref);
-    expect(classDetail(cls(), []).settings).toBeUndefined();
+    expect(classDetail(DATABASE_CLASSES, cls(), []).settings).toBeUndefined();
   });
 
   it("shows the requests and the limits of each offer", () => {
     expect(
       classDetail(
+        DATABASE_CLASSES,
         cls({
           spec: {
             sizes: [
@@ -218,7 +227,7 @@ describe("classDetail", () => {
   });
 
   it("lists the servers of the class by namespace and name, with Ready and the version", () => {
-    expect(classDetail(cls(), servers).servers).toEqual([
+    expect(classDetail(DATABASE_CLASSES, cls(), servers).servers).toEqual([
       {
         namespace: "team-a",
         name: "billing",

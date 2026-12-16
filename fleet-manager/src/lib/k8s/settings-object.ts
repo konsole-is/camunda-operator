@@ -1,13 +1,13 @@
 import "server-only";
 import type { KubeConfig } from "@kubernetes/client-node";
 import { stringify } from "yaml";
-import type { SettingsRef } from "@/lib/databaseservers/classes";
+import type { SettingsRef } from "@/lib/serverclass/classes";
 import {
   type APIResourceList,
   type SettingsRead,
   resourceOf,
   settingsRefusal,
-} from "@/lib/databaseservers/settings-object";
+} from "@/lib/serverclass/settings-object";
 import { messageOf } from "@/lib/text";
 import {
   KubernetesRequestError,

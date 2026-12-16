@@ -1,12 +1,18 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, within } from "storybook/test";
-import { ClassDetailPage } from "./class-detail";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
+import { ClassDetailPage } from "../server-classes/class-detail";
 import { MANAGED_REF, classFixtures, managedRead } from "./fixtures";
 
 const meta = {
   title: "setup/database-classes/ClassDetail",
   component: ClassDetailPage,
-  args: { name: "cloudnative-pg", sources: classFixtures(), errors: [] },
+  args: {
+    kind: DATABASE_CLASSES,
+    name: "cloudnative-pg",
+    sources: classFixtures(),
+    errors: [],
+  },
 } satisfies Meta<typeof ClassDetailPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;

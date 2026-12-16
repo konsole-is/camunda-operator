@@ -26,6 +26,7 @@ describe("SETUP_ITEMS", () => {
       "Environments",
       "Presets",
       "Database classes",
+      "Search classes",
       "Releases",
       "Platform",
       "Connections",
@@ -44,6 +45,18 @@ describe("SETUP_ITEMS", () => {
       label: "Database classes",
       href: "/setup/database-classes",
       related: "database-class-settings",
+    });
+  });
+
+  it("lists Search classes after Database classes, without a create link, with its settings editor beside its list", () => {
+    const database = SETUP_ITEMS.findIndex(
+      (item) => item.slug === "database-classes",
+    );
+    expect(SETUP_ITEMS[database + 1]).toEqual({
+      slug: "search-classes",
+      label: "Search classes",
+      href: "/setup/search-classes",
+      related: "search-class-settings",
     });
   });
 
@@ -74,6 +87,8 @@ describe("setupItemOf", () => {
       "/setup/database-class-settings/CloudNativePGSettings/default",
       "Database classes",
     ],
+    ["/setup/search-classes/eck", "Search classes"],
+    ["/setup/search-class-settings/ECKSettings/default", "Search classes"],
     ["/setup", undefined],
     ["/setup/unknown", undefined],
     ["/fleet/presets", undefined],
@@ -153,6 +168,17 @@ describe("setupBreadcrumb", () => {
       item: SETUP_ITEMS.find((item) => item.slug === "database-classes"),
       name: "cloudnative-pg",
     });
+  });
+
+  it("names the class on the page of a search class, and the kind and the settings on its settings editor", () => {
+    const search = SETUP_ITEMS.find((item) => item.slug === "search-classes");
+    expect(setupBreadcrumb("/setup/search-classes/eck")).toEqual({
+      item: search,
+      name: "eck",
+    });
+    expect(
+      setupBreadcrumb("/setup/search-class-settings/ECKSettings/default"),
+    ).toEqual({ item: search, name: "ECKSettings default" });
   });
 
   it("names the kind and the settings on the editor of class settings", () => {

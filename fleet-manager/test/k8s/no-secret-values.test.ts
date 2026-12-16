@@ -47,6 +47,10 @@ import {
   applySettingsChange,
   previewSettingsChange,
 } from "@/app/setup/database-class-settings/actions";
+import {
+  applySettingsChange as applyECKSettingsChange,
+  previewSettingsChange as previewECKSettingsChange,
+} from "@/app/setup/search-class-settings/actions";
 import * as pluginLoads from "@/app/setup/plugins/load";
 import {
   applyPlatformConfigChange,
@@ -507,14 +511,38 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
   "app/setup/database-class-settings/actions.ts#previewSettingsChange":
     previewed(async () =>
       previewSettingsChange(
-        settingsChange(namespace, await existingSettings()),
+        settingsChange(
+          CNPG_SETTINGS,
+          namespace,
+          await existingSettings(CNPG_SETTINGS),
+        ),
       ),
     ),
   // The precondition names settings that do not exist, so the write
   // refuses with Stale and leaves nothing behind.
   "app/setup/database-class-settings/actions.ts#applySettingsChange": refused(
     "Stale",
-    () => applySettingsChange(settingsChange(`${namespace}-gone`, "1")),
+    () =>
+      applySettingsChange(
+        settingsChange(CNPG_SETTINGS, `${namespace}-gone`, "1"),
+      ),
+  ),
+  "app/setup/search-class-settings/actions.ts#previewSettingsChange": previewed(
+    async () =>
+      previewECKSettingsChange(
+        settingsChange(
+          ECK_SETTINGS,
+          namespace,
+          await existingSettings(ECK_SETTINGS),
+        ),
+      ),
+  ),
+  "app/setup/search-class-settings/actions.ts#applySettingsChange": refused(
+    "Stale",
+    () =>
+      applyECKSettingsChange(
+        settingsChange(ECK_SETTINGS, `${namespace}-gone`, "1"),
+      ),
   ),
   "app/setup/environments/actions.ts#previewEnvironmentChange": previewed(() =>
     previewEnvironmentChange({
@@ -705,34 +733,56 @@ function platformConfigChange() {
   };
 }
 
-// settingsChange is a change of the CloudNativePGSettings called name at
+// SettingsKind is a settings kind that a settings editor changes, with its
+// plural and a spec that the editor can write.
+type SettingsKind = { kind: string; plural: string; spec: object };
+
+const CNPG_SETTINGS: SettingsKind = {
+  kind: "CloudNativePGSettings",
+  plural: "cloudnativepgsettings",
+  spec: { parameters: { work_mem: "16MB" } },
+};
+const ECK_SETTINGS: SettingsKind = {
+  kind: "ECKSettings",
+  plural: "ecksettings",
+  spec: { secureSettings: [{ secretName: "leak" }] },
+};
+
+// settingsChange is a change of the settings of kind called name at
 // resourceVersion.
-function settingsChange(name: string, resourceVersion: string): Change {
+function settingsChange(
+  { kind, spec }: SettingsKind,
+  name: string,
+  resourceVersion: string,
+): Change {
   return {
     intent: "Change the settings leak",
     apply: [
       {
         apiVersion: "providers.camunda.io/v1",
-        kind: "CloudNativePGSettings",
+        kind,
         metadata: { name },
-        spec: { parameters: { work_mem: "16MB" } },
+        spec,
       },
     ],
-    preconditions: { [`CloudNativePGSettings//${name}`]: resourceVersion },
+    preconditions: { [`${kind}//${name}`]: resourceVersion },
   };
 }
 
-// existingSettings creates the CloudNativePGSettings called namespace and
-// returns its resourceVersion, because the settings editor changes only
+// existingSettings creates the settings of kind called namespace and
+// returns its resourceVersion, because a settings editor changes only
 // settings that exist.
-async function existingSettings(): Promise<string> {
+async function existingSettings({
+  kind,
+  plural,
+}: SettingsKind): Promise<string> {
   const made = await kubeRequest<{ metadata: { resourceVersion: string } }>(
     kc,
     "POST",
-    "/apis/providers.camunda.io/v1/cloudnativepgsettings",
+    `/apis/providers.camunda.io/v1/${plural}`,
     {
       apiVersion: "providers.camunda.io/v1",
-      kind: "CloudNativePGSettings",
+      kind,
       metadata: { name: namespace },
       spec: {},
     },

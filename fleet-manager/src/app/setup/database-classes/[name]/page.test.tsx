@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SettingsRead } from "@/lib/databaseservers/settings-object";
+import type { SettingsRead } from "@/lib/serverclass/settings-object";
 import { readSettingsObject } from "@/lib/k8s/settings-object";
 import DatabaseClassPage, { dynamic } from "./page";
 

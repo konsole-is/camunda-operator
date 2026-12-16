@@ -101,6 +101,7 @@ nav:
       - Management planes: fleet-manager/management-planes.md
       - Environments: fleet-manager/environments.md
       - Database classes: fleet-manager/database-classes.md
+      - Search classes: fleet-manager/search-classes.md
       - Platform config and connections: fleet-manager/platform-and-connections.md
       - Presets and releases: fleet-manager/presets-and-releases.md
       - Plugins: fleet-manager/registrations.md

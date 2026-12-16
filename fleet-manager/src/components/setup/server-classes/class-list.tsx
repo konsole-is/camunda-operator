@@ -7,43 +7,49 @@ import {
   type ClassRow,
   classHref,
   classRow,
-} from "@/lib/databaseservers/class-view";
+} from "@/lib/serverclass/class-view";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import { byCodeUnit } from "@/lib/policy/json";
-import { type ClassSnapshot, useClassSources } from "./sources";
+import {
+  type ClassKindName,
+  type ClassSnapshot,
+  type ServerClassKind,
+  serverClassKind,
+} from "@/lib/serverclass/kinds";
+import { useClassSources } from "./sources";
 
 /**
- * ClassList is the list page of the database classes, read-only. Each of
- * errors, except one of CloudNativePGSettings, shows above the table, and
- * the rows stay. While the list of servers is not read, the number of
+ * ClassList is the list page of the classes of kind, read-only. Each of
+ * errors, except one of the settings kind of kind, shows above the table,
+ * and the rows stay. While the list of servers is not read, the number of
  * servers is Not known. stale holds the kinds whose watch is not fresh
  * (freshKey).
  */
 export function ClassList({
+  kind,
   rows,
   errors,
   stale = [],
 }: {
+  kind: ServerClassKind;
   rows: ClassRow[];
   errors: ReadError[];
   stale?: readonly string[];
 }): ReactNode {
   // The list shows nothing of the settings objects.
-  const shown = errors.filter((e) => e.kind !== "CloudNativePGSettings");
+  const settingsKind: string = kind.settings.kind;
+  const shown = errors.filter((e) => e.kind !== settingsKind);
   const unread = unreadKinds({ errors: shown, stale }).filter(
-    (kind) => kind !== "CloudNativePGSettings",
+    (k) => k !== settingsKind,
   );
-  const serversUnread = unread.includes("DatabaseServer");
+  const serversUnread = unread.includes(kind.serverKind);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">
-          Database classes
+          {kind.label}
         </h1>
-        <p className="text-sm text-muted">
-          A class names the controller that runs a PostgreSQL server, and the
-          sizes that a new server can take.
-        </p>
+        <p className="text-sm text-muted">{kind.intro}</p>
       </div>
       {shown.map((e) => (
         <p key={e.kind} role="alert" className="text-sm text-bad">
@@ -52,11 +58,9 @@ export function ClassList({
       ))}
       <NotRead kinds={unread} />
       <DataTable
-        label="Database classes"
+        label={kind.label}
         toolbar={false}
-        emptyText={
-          unread.includes("DatabaseServerClass") ? "" : "No database class yet."
-        }
+        emptyText={unread.includes(kind.classKind) ? "" : kind.emptyText}
         columns={[
           { key: "name", label: "Name", sortable: true },
           { key: "controller", label: "Controller", sortable: true },
@@ -69,7 +73,7 @@ export function ClassList({
           .map((row) => ({
             id: row.name,
             label: row.name,
-            href: classHref(row.name),
+            href: classHref(kind, row.name),
             sort: {
               name: row.name,
               controller: row.controller,
@@ -96,11 +100,19 @@ export function ClassList({
   );
 }
 
-/** ClassListLive is ClassList on the live sources, starting from initial. */
-export function ClassListLive({ initial }: { initial: ClassSnapshot }) {
-  const sources = useClassSources(initial);
+/** ClassListLive is ClassList of the class pages called kindName, on their live sources, starting from initial. */
+export function ClassListLive<N extends ClassKindName>({
+  kindName,
+  initial,
+}: {
+  kindName: N;
+  initial: ClassSnapshot<N>;
+}) {
+  const kind = serverClassKind(kindName);
+  const sources = useClassSources(kind, initial);
   return (
     <ClassList
+      kind={kind}
       rows={sources.classes.map((cls) => classRow(cls, sources.servers))}
       errors={sources.errors}
       stale={sources.stale}
