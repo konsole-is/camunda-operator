@@ -1172,6 +1172,69 @@ describe("storageSummary", () => {
     ]);
   });
 
+  describe("an inherited default of a parameter with choices", () => {
+    const SQS = "arn:aws:iam::aws:policy/AmazonSQSFullAccess";
+    const S3 = "arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess";
+    const shownDefault = (value: unknown) => {
+      const withDefault: StorageData = {
+        ...data,
+        environment: {
+          ...data.environment!,
+          spec: {
+            ...data.environment!.spec,
+            parameters: {
+              "aws-connectors-role": {
+                extraPolicyArns: {
+                  claimEditable: true,
+                  value,
+                  allowed: [
+                    { name: "sqs", label: "SQS access", value: SQS },
+                    { name: "s3", label: "S3 read", value: S3 },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      };
+      const summary = storageSummary(
+        draftWith({
+          "connectors-permissions": [
+            pick("connectors-permissions", "aws-connectors-role"),
+          ],
+        }),
+        withDefault,
+      );
+      return summary.picks.at(-1)?.values;
+    };
+
+    it("shows no choice label for a default that equals only the name of a choice", () => {
+      expect(shownDefault("sqs")).toEqual([
+        { label: "extraPolicyArns", value: "sqs" },
+      ]);
+    });
+
+    it("shows the choice label for a default that equals the value of a choice", () => {
+      expect(shownDefault(SQS)).toEqual([
+        { label: "extraPolicyArns", value: "SQS access" },
+      ]);
+    });
+
+    it("shows each item of a list default that holds no choice value as it is", () => {
+      expect(shownDefault(["sqs", "s3"])).toEqual([
+        { label: "extraPolicyArns", value: "sqs, s3" },
+      ]);
+    });
+
+    it("shows the choice labels of a list default and counts the items that match no choice value", () => {
+      const values = shownDefault([SQS, "s3", "sqs"]);
+      expect(values).toEqual([
+        { label: "extraPolicyArns", value: "SQS access, 2 other items" },
+      ]);
+      expect(JSON.stringify(values)).not.toMatch(/arn:aws/);
+    });
+  });
+
   it("shows an ARN that the user entered as An ARN that you entered", () => {
     const summary = summaryOf({
       "connectors-permissions": [
