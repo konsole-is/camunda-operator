@@ -88,6 +88,54 @@ func readyForGeneration[S statusObject](server S) error {
 	return nil
 }
 
+// contractReadyForGeneration says whether contract has Ready=True for its
+// generation.
+func contractReadyForGeneration[K statusObject](contract K) error {
+	ready := meta.FindStatusCondition(*contract.GetStatusConditions(), v1.ConditionReady)
+	switch {
+	case ready == nil:
+		return errors.New("the contract has no Ready condition")
+	case ready.Status != metav1.ConditionTrue:
+		return fmt.Errorf("the contract has Ready=%s with the reason %s: %s", ready.Status, ready.Reason, ready.Message)
+	case ready.ObservedGeneration != contract.GetGeneration():
+		return fmt.Errorf(
+			"the Ready condition of the contract has observedGeneration %d, and the contract has generation %d",
+			ready.ObservedGeneration,
+			contract.GetGeneration(),
+		)
+	}
+
+	return nil
+}
+
+// credentialsProblems lists what secret lacks as the Secret of ref, the
+// credentials field called field of a contract. A nil secret is a Secret
+// that does not exist.
+func credentialsProblems(ref v1.LocalCredentialsSecretRef, field string, secret *corev1.Secret) []string {
+	if secret == nil {
+		return []string{fmt.Sprintf("the Secret %s of %s does not exist", ref.Name, field)}
+	}
+
+	var problems []string
+	for _, key := range []string{keyOr(ref.UsernameKey, "username"), keyOr(ref.PasswordKey, "password")} {
+		if len(secret.Data[key]) == 0 {
+			problems = append(problems, fmt.Sprintf("the Secret %s has no value under the key %s", ref.Name, key))
+		}
+	}
+
+	return problems
+}
+
+// keyOr returns key, or def when key is empty, as the API server defaults a
+// key of a credentials Secret reference.
+func keyOr(key, def string) string {
+	if key == "" {
+		return def
+	}
+
+	return key
+}
+
 // server gets the server called name in the namespace of the run.
 func (s *serverClassSuite[Cfg, S, C, K]) server(ctx context.Context, name string) (S, error) {
 	server := s.kind.newServer()

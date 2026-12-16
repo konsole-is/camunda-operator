@@ -33,10 +33,10 @@ type SizeForm string
 // The forms of spec.size.
 const (
 	// SizeFormResources is size.resources, which a class that runs the
-	// database in pods reads.
+	// server in pods reads.
 	SizeFormResources SizeForm = "resources"
 	// SizeFormInstanceClass is size.instanceClass, which a class that orders
-	// a managed database reads.
+	// a managed service reads.
 	SizeFormInstanceClass SizeForm = "instanceClass"
 )
 
@@ -70,7 +70,7 @@ type serverClassConfig[Cfg any, S, C, K statusObject] interface {
 // ClassTimeouts are the longest waits of a run of the class checks. A zero
 // field takes its default. A negative field is refused.
 type ClassTimeouts struct {
-	// Status is the wait for a status that needs no database, such as
+	// Status is the wait for a status that needs no running server, such as
 	// Accepted on a class or a refusal on a server. The default is 2
 	// minutes.
 	Status time.Duration
@@ -78,7 +78,8 @@ type ClassTimeouts struct {
 	// reachable contract. The default is 20 minutes.
 	Ready time.Duration
 	// Recovery is the wait for the restore span and for the answer to a
-	// recovery request. The default is 30 minutes.
+	// recovery request. The default is 30 minutes. Only the database class
+	// checks use it.
 	Recovery time.Duration
 	// Suspend is the wait for each half of a suspend and a resume. The
 	// default is 15 minutes.
