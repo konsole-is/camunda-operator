@@ -21,7 +21,6 @@ import (
 
 	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -29,9 +28,8 @@ import (
 
 // The class check types of the database kind.
 type (
-	classSuite   = serverClassSuite[ClassConfig, *v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]
-	classCheck   = serverClassCheck[ClassConfig, *v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]
-	classObjects = serverClassObjects[*v1.DatabaseServer, *v1.DatabaseServerClass]
+	classSuite = serverClassSuite[ClassConfig, *v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]
+	classCheck = serverClassCheck[ClassConfig, *v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]
 )
 
 // databaseKind is the kind adapter of a DatabaseServerClass, its
@@ -104,30 +102,3 @@ func (databaseKind) contractReachable(contract *v1.DatabaseServerConfig) error {
 }
 
 func (databaseKind) contractField() string { return "spec.databaseServerConfig" }
-
-func newClassSuite(cfg ClassConfig, restConfig *rest.Config, c client.Client) *classSuite {
-	return newServerClassSuite[ClassConfig, *v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig](
-		cfg,
-		restConfig,
-		c,
-	)
-}
-
-//nolint:unparam // only the tests call it, each with the same run ID
-func newClassObjects(class *v1.DatabaseServerClass, cfg ClassConfig, run string) *classObjects {
-	return newServerClassObjects(cfg.kind(), class, cfg, run)
-}
-
-// contractNamesOf returns each contract name of the DatabaseServers of
-// servers, before and after CLASS-CONTRACT-RENAME.
-func contractNamesOf(servers []client.Object) []string {
-	return contractNames(servers, func(server *v1.DatabaseServer) string {
-		return databaseKind{}.serverFacts(server).Contract
-	})
-}
-
-// serverStatusProblems lists what the status of server lacks for version, as
-// statusProblems does.
-func serverStatusProblems(server *v1.DatabaseServer, version string) []string {
-	return statusProblems(server, databaseKind{}.serverFacts(server), version)
-}
