@@ -164,6 +164,7 @@ export type CorePointInTimeRestoreConditionType = (typeof corePointInTimeRestore
 export const coreSearchConfigConditionTypes = [
   "MirroredSecretsReady",
   "Ready",
+  "SnapshotRepositoryReady",
 ] as const;
 export type CoreSearchConfigConditionType = (typeof coreSearchConfigConditionTypes)[number];
 

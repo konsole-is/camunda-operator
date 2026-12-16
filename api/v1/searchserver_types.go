@@ -119,9 +119,6 @@ const (
 	// ConditionKeystoreReady reports whether the keystore entries that the
 	// bucket of spec.backupStorage needs are applied.
 	ConditionKeystoreReady = "KeystoreReady"
-	// ConditionSnapshotRepositoryReady reports whether the snapshot
-	// repository of the server is registered in Elasticsearch.
-	ConditionSnapshotRepositoryReady = "SnapshotRepositoryReady"
 	// ConditionMetricsReady reports whether the exporter is ready.
 	ConditionMetricsReady = "MetricsReady"
 )
