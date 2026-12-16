@@ -24,9 +24,69 @@ import (
 	"testing"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// statusObject is a server, a class, or a contract of a server kind.
+type statusObject interface {
+	client.Object
+	// comparable lets the shared code compare an object with the zero value
+	// of its type, for a server that a run does not create.
+	comparable
+	GetStatusConditions() *[]metav1.Condition
+	GetKind() string
+}
+
+// serverClassKind reads and writes the servers S, the classes C, and the
+// contracts K of one server kind, for the checks that every kind shares.
+type serverClassKind[S, C, K statusObject] interface {
+	newServer() S
+	newClass() C
+	newContract() K
+	// listContracts returns the contracts in the namespace called namespace.
+	listContracts(ctx context.Context, c client.Client, namespace string) ([]K, error)
+	serverFacts(server S) serverFacts
+	classFacts(class C) classFacts
+	setContractName(server S, name string)
+	setSuspend(server S, suspend bool)
+	// copyClass returns a class with meta and a deep copy of the spec of
+	// class.
+	copyClass(class C, meta metav1.ObjectMeta) C
+	// unservedClass returns a class with meta whose controller is
+	// unservedController.
+	unservedClass(meta metav1.ObjectMeta) C
+	// contractReachable says whether the operator reaches the server through
+	// contract.
+	contractReachable(contract K) error
+	// contractField is the path of the field of a server that names its
+	// contract, for example spec.databaseServerConfig.
+	contractField() string
+}
+
+// serverFacts are the fields of a server that the shared checks read.
+type serverFacts struct {
+	ObservedGeneration int64
+	Version            string
+	IgnoredFields      []string
+	// Spec is the spec of the server, for the paths of the fields that it
+	// sets.
+	Spec        any
+	Contract    string
+	StatusEmpty bool
+}
+
+// classFacts are the fields of a class that the shared checks read.
+type classFacts struct {
+	ObservedGeneration int64
+	// ParametersRef points into the class, so a write through it changes the
+	// class.
+	ParametersRef *v1.ClassParametersRef
+	StatusEmpty   bool
+}
 
 // classCheck is one entry of the class registry. The embedded Check holds
 // the ID, the description, and Skippable, and has no run of its own.

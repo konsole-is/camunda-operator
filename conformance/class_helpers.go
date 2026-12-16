@@ -173,13 +173,9 @@ func (s *classSuite) gone(ctx context.Context, obj client.Object) (bool, error) 
 // for example "the DatabaseServer orders/conformance-x7k2p".
 func describe(obj client.Object) string {
 	kind := "object"
-	switch obj.(type) {
-	case *v1.DatabaseServerClass:
-		kind = "DatabaseServerClass"
-	case *v1.DatabaseServer:
-		kind = "DatabaseServer"
-	case *v1.DatabaseServerConfig:
-		kind = "DatabaseServerConfig"
+	switch obj := obj.(type) {
+	case interface{ GetKind() string }:
+		kind = obj.GetKind()
 	case *corev1.Secret:
 		kind = "Secret"
 	}
