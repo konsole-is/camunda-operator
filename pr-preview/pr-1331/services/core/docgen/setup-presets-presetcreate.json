@@ -4,7 +4,7 @@
       "id": "setup-presets-presetcreate",
       "path": "./src/components/setup/presets/preset-create.stories.tsx",
       "name": "PresetCreate",
-      "description": "PresetCreate is the create page of a preset on sources. The admin picks\nthe kind, then starts empty or as a copy of the body of a preset of that\nkind. A new kind starts empty again. The create shows a review with a dry\nrun before the write, and the page moves to the new preset once its list\nshows it. Without mode the form is disabled.",
+      "description": "PresetCreate is the create page of a cluster preset on sources. The\nadmin starts empty or as a copy of the body of a preset. The create shows\na review with a dry run before the write, and the page moves to the new\npreset once its list shows it. Without mode the form is disabled.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "PresetCreate",

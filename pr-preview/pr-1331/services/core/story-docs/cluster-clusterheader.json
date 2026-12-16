@@ -9,7 +9,7 @@
         "cluster-clusterheader--ready-with-launch-links": {
           "id": "cluster-clusterheader--ready-with-launch-links",
           "name": "Ready with launch links",
-          "snippet": "const ReadyWithLaunchLinks = () => (\n  <ClusterHeader\n    name=\"orders\"\n    namespace=\"team-a\"\n    ready={{ status: \"True\", reason: \"Healthy\" }}\n    environment=\"Production\"\n    version=\"8.9.23\"\n    preset=\"medium\"\n    storage=\"elasticsearch\"\n    links={launchLinks(\"https://orders.example.com\", undefined)}\n  />\n);",
+          "snippet": "const ReadyWithLaunchLinks = () => (\n  <ClusterHeader\n    name=\"orders\"\n    namespace=\"team-a\"\n    ready={{ status: \"True\", reason: \"Healthy\" }}\n    environment=\"Production\"\n    version=\"8.9.23\"\n    preset=\"medium\"\n    storage=\"search\"\n    links={launchLinks(\"https://orders.example.com\", undefined)}\n  />\n);",
           "template": [
             "const ReadyWithLaunchLinks = () => (\n  <ClusterHeader",
             {
@@ -51,7 +51,7 @@
             {
               "kind": "attr",
               "arg": "storage",
-              "text": "\n    storage=\"elasticsearch\"",
+              "text": "\n    storage=\"search\"",
               "space": "\n    "
             },
             {

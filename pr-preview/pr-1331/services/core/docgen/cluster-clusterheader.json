@@ -130,10 +130,10 @@
             "required": false,
             "type": {
               "name": "enum",
-              "raw": "\"elasticsearch\" | \"rdbms\"",
+              "raw": "\"search\" | \"rdbms\"",
               "value": [
                 {
-                  "value": "\"elasticsearch\""
+                  "value": "\"search\""
                 },
                 {
                   "value": "\"rdbms\""
@@ -281,16 +281,16 @@
           "description": "",
           "type": {
             "required": false,
-            "raw": "\"elasticsearch\" | \"rdbms\"",
+            "raw": "\"search\" | \"rdbms\"",
             "name": "enum",
             "value": [
-              "elasticsearch",
+              "search",
               "rdbms"
             ]
           },
           "table": {
             "type": {
-              "summary": "\"elasticsearch\" | \"rdbms\""
+              "summary": "\"search\" | \"rdbms\""
             }
           }
         },

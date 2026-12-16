@@ -6,12 +6,12 @@
       "path": "./src/components/setup/presets/preset-list.stories.tsx",
       "import": "import { PresetList } from './preset-list';\nimport { presetRows } from './rows';\nimport { presetFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
       "stories": {
-        "setup-presets-presetlist--both-kinds-used-and-unused": {
-          "id": "setup-presets-presetlist--both-kinds-used-and-unused",
-          "name": "Both kinds, used and unused",
-          "snippet": "const BothKindsUsedAndUnused = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), [])}\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+        "setup-presets-presetlist--used-and-unused": {
+          "id": "setup-presets-presetlist--used-and-unused",
+          "name": "Used and unused",
+          "snippet": "const UsedAndUnused = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), [])}\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
           "template": [
-            "const BothKindsUsedAndUnused = () => (\n  <PresetList",
+            "const UsedAndUnused = () => (\n  <PresetList",
             {
               "kind": "attr",
               "arg": "rows",
@@ -101,7 +101,7 @@
         "setup-presets-presetlist--a-list-that-cannot-be-read": {
           "id": "setup-presets-presetlist--a-list-that-cannot-be-read",
           "name": "A list that cannot be read",
-          "snippet": "const AListThatCannotBeRead = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), unreadable)}\n    errors={[{ kind: \"ElasticsearchCluster\", message: \"forbidden\" }]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "snippet": "const AListThatCannotBeRead = () => (\n  <PresetList\n    rows={presetRows(presetFixtures(), unreadable)}\n    errors={[{ kind: \"CamundaClusterClaim\", message: \"forbidden\" }]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
           "template": [
             "const AListThatCannotBeRead = () => (\n  <PresetList",
             {
@@ -113,7 +113,7 @@
             {
               "kind": "attr",
               "arg": "errors",
-              "text": "\n    errors={[{ kind: \"ElasticsearchCluster\", message: \"forbidden\" }]}",
+              "text": "\n    errors={[{ kind: \"CamundaClusterClaim\", message: \"forbidden\" }]}",
               "space": "\n    "
             },
             {

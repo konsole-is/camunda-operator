@@ -84,32 +84,6 @@
           ],
           "warning": "Incomplete snippet: `cluster`, `medium` could not be resolved statically."
         },
-        "setup-presets-impactpreview--pods-may-roll": {
-          "id": "setup-presets-impactpreview--pods-may-roll",
-          "name": "Pods may roll",
-          "snippet": "const PodsMayRoll = () => (\n  <ImpactPreview\n    impact={presetImpact({\n      kind: \"ElasticsearchClusterPreset\",\n      name: \"standard\",\n      before: es.spec,\n      after: { cluster: { ...es.spec.cluster, replicas: 5 } },\n      sources: {\n        ...sources,\n        elasticsearchClusters: [\n          {\n            apiVersion: \"providers.camunda.io/v1\",\n            kind: \"ElasticsearchCluster\",\n            metadata: { namespace: \"search\", name: \"logs\" },\n            spec: { presetRef: \"standard\" },\n          } as (typeof sources.elasticsearchClusters)[number],\n        ],\n      },\n    })}\n  />\n);",
-          "template": [
-            "const PodsMayRoll = () => (\n  <ImpactPreview",
-            {
-              "kind": "attr",
-              "arg": "impact",
-              "text": "\n    impact={presetImpact({\n      kind: \"ElasticsearchClusterPreset\",\n      name: \"standard\",\n      before: es.spec,\n      after: { cluster: { ...es.spec.cluster, replicas: 5 } },\n      sources: {\n        ...sources,\n        elasticsearchClusters: [\n          {\n            apiVersion: \"providers.camunda.io/v1\",\n            kind: \"ElasticsearchCluster\",\n            metadata: { namespace: \"search\", name: \"logs\" },\n            spec: { presetRef: \"standard\" },\n          } as (typeof sources.elasticsearchClusters)[number],\n        ],\n      },\n    })}",
-              "space": "\n    "
-            },
-            {
-              "kind": "attrs",
-              "spread": true,
-              "except": [
-                "impact"
-              ],
-              "separator": "\n    ",
-              "text": "",
-              "space": "\n    "
-            },
-            "\n  />\n);"
-          ],
-          "warning": "Incomplete snippet: `es`, `sources` could not be resolved statically."
-        },
         "setup-presets-impactpreview--the-two-storage-rules": {
           "id": "setup-presets-impactpreview--the-two-storage-rules",
           "name": "The two storage rules",

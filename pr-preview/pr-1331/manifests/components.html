@@ -620,7 +620,7 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">3/167 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">11/167 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/167 without API description</a><span class="filter-pill ok" aria-disabled="true">619 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">358/619 incomplete snippets</a></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">3/167 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">11/167 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/167 without API description</a><span class="filter-pill ok" aria-disabled="true">621 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">361/621 incomplete snippets</a></div>
   </div>
 </header>
 <main>
@@ -745,7 +745,7 @@ import { pluginRegistration } from './fixtures';</code></pre>
               <pre><code>const WithoutLimits = () =&gt; (
   &lt;AboutTab
     registration={sources.registrations.find(
-      (r) =&gt; r.metadata.name === &quot;elasticsearch&quot;,
+      (r) =&gt; r.metadata.name === &quot;search-server&quot;,
     )}
     registrations={sources.registrations}
     unread={[]}
@@ -1242,7 +1242,7 @@ import { fn } from 'storybook/test';</code></pre>
   reset={fn()}
   invalid={fn()}
   context={{
-    secondaryStorage: &quot;elasticsearch&quot;,
+    secondaryStorage: &quot;search&quot;,
     backupStorage: true,
     managementAuthConfigs: [&quot;central&quot;, &quot;keycloak&quot;],
     lock: () =&gt; undefined,
@@ -1266,7 +1266,7 @@ import { fn } from 'storybook/test';</code></pre>
   reset={fn()}
   invalid={fn()}
   context={{
-    secondaryStorage: &quot;elasticsearch&quot;,
+    secondaryStorage: &quot;search&quot;,
     backupStorage: true,
     managementAuthConfigs: [&quot;central&quot;, &quot;keycloak&quot;],
     lock: urlLock,
@@ -1597,7 +1597,7 @@ import { fn } from 'storybook/test';</code></pre>
               
               <pre><code>const BackUpNowOnElasticsearch = () =&gt; (
   &lt;BackupHeaderActions
-    context={context(&quot;elasticsearch&quot;)}
+    context={context(&quot;search&quot;)}
     apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
   /&gt;
@@ -2004,30 +2004,30 @@ variant?: &quot;link&quot; | &quot;default&quot; | &quot;secondary&quot; | &quot
       <div class="badges">
         <label for="c-10-cluster-builtinstorage-props" class="badge ok as-toggle">3 prop types</label>
         
-        <label for="c-10-cluster-builtinstorage-stories" class="badge ok as-toggle">5 stories · 4 incomplete</label>
+        <label for="c-10-cluster-builtinstorage-stories" class="badge ok as-toggle">7 stories · 6 incomplete</label>
         
         
       </div>
     </div>
     <div class="meta" title="./src/components/cluster/builtin-storage.stories.tsx">cluster-builtinstorage · ./src/components/cluster/builtin-storage.stories.tsx</div>
     
-    <div class="hint">BuiltinStorage shows the ElasticsearchCluster or DatabaseServer of a
-request of built-in storage, with what its status holds. For an
-ElasticsearchCluster: the version, the snapshot repository, and the
-volumes. For a DatabaseServer: its class with the state of the class, the
-version, the earliest restore point, the recovery, the fields that the
-class does not use, and the PostgreSQL parameters that the server runs,
-from status.parameters, with a note that a change can restart the
-instances. Then the conditions, which
-hold ParametersReady. A field that the status does
-not hold says &quot;Not reported yet&quot;. unread holds the kinds that the page
-could not read or that are out of date: while it holds the kind of
-storage, the box names that kind, and for an object that it has, it
-shows the conditions as Not known, gives Not known in place of &quot;Not
-reported yet&quot;, and says nothing of missing volumes. While it holds
-DatabaseServerClass, the state of the class is Not known. An object that
-is not in the namespace shows nothing, unless its kind is unread. now is
-the time that the ages count to.</div>
+    <div class="hint">BuiltinStorage shows the SearchServer or DatabaseServer of a request of
+built-in storage, with what its status holds. For a SearchServer: its class
+with the state of the class, the version, the snapshot repository, the
+fields that the class does not use, and the volumes. For a DatabaseServer:
+its class with the state of the class, the version, the earliest restore
+point, the recovery, the fields that the class does not use, and the
+PostgreSQL parameters that the server runs, from status.parameters, with a
+note that a change can restart the instances. Then the conditions. A field
+that the status does not hold says &quot;Not reported yet&quot;. unread holds the
+kinds that the page could not read or that are out of date: while it holds
+the kind of storage, the box names that kind, and for an object that it
+has, it shows the conditions as Not known, gives Not known in place of &quot;Not
+reported yet&quot;, and says nothing of missing volumes. While it holds the
+class kind of the server, SearchServerClass or DatabaseServerClass, the
+state of the class is Not known. An object that is not in the namespace
+shows nothing, unless its kind is unread. now is the time that the ages
+count to.</div>
     
   </div>
 
@@ -2072,39 +2072,6 @@ import { requestNow, fixtureCondition } from './request-fixtures';</code></pre>
               </div>
           
           
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">ElasticsearchCluster</span>
-                <span class="badge info">incomplete example</span>
-              </div>
-              
-              
-              <pre><code>const ElasticsearchCluster = () =&gt; (
-  &lt;BuiltinStorage
-    unread={[]}
-    now={requestNow}
-    storage={{
-      kind: &quot;ElasticsearchCluster&quot;,
-      name: &quot;orders-es&quot;,
-      object: {
-        apiVersion: &quot;providers.camunda.io/v1&quot;,
-        kind: &quot;ElasticsearchCluster&quot;,
-        metadata: { namespace: &quot;team-a&quot;, name: &quot;orders-es&quot; },
-        status: {
-          version: &quot;8.19.2&quot;,
-          snapshotRepository: &quot;camunda&quot;,
-          volumes: [
-            { name: &quot;data-orders-es-0&quot;, capacity: &quot;32Gi&quot; },
-            { name: &quot;data-orders-es-1&quot;, capacity: &quot;32Gi&quot; },
-          ],
-          conditions: [fixtureCondition(&quot;Ready&quot;, &quot;True&quot;, &quot;Healthy&quot;)],
-        },
-      } as unknown as Resource&lt;&quot;ElasticsearchCluster&quot;&gt;,
-    }}
-  /&gt;
-);</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `Resource` could not be resolved statically.</div>
-            </div>
             <div class="note ok">
               <div class="row">
                 <span class="ex-name">DatabaseServer with an archive</span>
@@ -2226,16 +2193,89 @@ import { requestNow, fixtureCondition } from './request-fixtures';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">ElasticsearchCluster not read</span>
+                <span class="ex-name">SearchServer ready</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SearchServerReady = () =&gt; (
+  &lt;BuiltinStorage
+    unread={[]}
+    now={requestNow}
+    storage={{
+      kind: &quot;SearchServer&quot;,
+      name: &quot;orders-search&quot;,
+      serverClass: searchServerClass(&quot;True&quot;),
+      object: searchServer({
+        version: &quot;9.4.1&quot;,
+        snapshotRepository: &quot;orders-search&quot;,
+        ignoredFields: [&quot;size.instanceClass&quot;],
+        volumes: [
+          {
+            name: &quot;elasticsearch-data-orders-search-es-default-0&quot;,
+            capacity: &quot;50Gi&quot;,
+          },
+        ],
+        conditions: [fixtureCondition(&quot;Ready&quot;, &quot;True&quot;, &quot;Healthy&quot;)],
+      }),
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `searchServerClass`, `searchServer` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SearchServer of a class that no controller accepted</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SearchServerClassNotAccepted = () =&gt; (
+  &lt;BuiltinStorage
+    unread={[]}
+    now={requestNow}
+    storage={{
+      kind: &quot;SearchServer&quot;,
+      name: &quot;orders-search&quot;,
+      serverClass: searchServerClass(&quot;False&quot;),
+      object: searchServer(),
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `searchServerClass`, `searchServer` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SearchServer while its classes are not read</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SearchServerClassUnread = () =&gt; (
+  &lt;BuiltinStorage
+    unread={[&quot;SearchServerClass&quot;]}
+    now={requestNow}
+    storage={{
+      kind: &quot;SearchServer&quot;,
+      name: &quot;orders-search&quot;,
+      object: searchServer(),
+    }}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `searchServer` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">SearchServer not read</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
               <pre><code>const NotReadYet = () =&gt; (
   &lt;BuiltinStorage
-    unread={[&quot;ElasticsearchCluster&quot;]}
+    unread={[&quot;SearchServer&quot;]}
     now={requestNow}
-    storage={{ kind: &quot;ElasticsearchCluster&quot;, name: &quot;orders-es&quot; }}
+    storage={{ kind: &quot;SearchServer&quot;, name: &quot;orders-search&quot; }}
   /&gt;
 );</code></pre>
               
@@ -2395,7 +2435,7 @@ import { fn } from 'storybook/test';</code></pre>
       <div class="badges">
         <label for="c-12-setup-presets-cannotsetsection-props" class="badge ok as-toggle">1 prop type</label>
         
-        <label for="c-12-setup-presets-cannotsetsection-stories" class="badge ok as-toggle">2 stories</label>
+        <label for="c-12-setup-presets-cannotsetsection-stories" class="badge ok as-toggle">1 story</label>
         
         
       </div>
@@ -2426,7 +2466,7 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <pre><code>Component: src/components/setup/presets/cannot-set-section.tsx::CannotSetSection</code></pre>
             <pre><code>Props:</code></pre>
-            <pre><code>kind: &quot;CamundaClusterPreset&quot; | &quot;ElasticsearchClusterPreset&quot;</code></pre>
+            <pre><code>kind: &quot;CamundaClusterPreset&quot;</code></pre>
           </div>
         </div>
     
@@ -2450,18 +2490,6 @@ import { fn } from 'storybook/test';</code></pre>
               
               
               <pre><code>const ClusterPreset = () =&gt; &lt;CannotSetSection kind=&quot;CamundaClusterPreset&quot; /&gt;;</code></pre>
-              
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Elasticsearch preset</span>
-                <span class="badge ok">story ok</span>
-              </div>
-              
-              
-              <pre><code>const ElasticsearchPreset = () =&gt; (
-  &lt;CannotSetSection kind=&quot;ElasticsearchClusterPreset&quot; /&gt;
-);</code></pre>
               
             </div>
         </div>
@@ -4790,7 +4818,7 @@ preset?: string
 
 ready?: ConditionLike
 
-storage?: &quot;elasticsearch&quot; | &quot;rdbms&quot;
+storage?: &quot;search&quot; | &quot;rdbms&quot;
 
 version?: string</code></pre>
           </div>
@@ -4824,7 +4852,7 @@ import { launchLinks } from './launch';</code></pre>
     environment=&quot;Production&quot;
     version=&quot;8.9.23&quot;
     preset=&quot;medium&quot;
-    storage=&quot;elasticsearch&quot;
+    storage=&quot;search&quot;
     links={launchLinks(&quot;https://orders.example.com&quot;, undefined)}
   /&gt;
 );</code></pre>
@@ -4961,10 +4989,7 @@ written?: boolean = false</code></pre>
     ]}
     registrations={[
       { metadata: { name: &quot;gateway&quot; }, spec: { label: &quot;Gateway&quot; } },
-      {
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { label: &quot;New Elasticsearch cluster&quot; },
-      },
+      { metadata: { name: &quot;search-server&quot; }, spec: { label: &quot;New search server&quot; } },
       { metadata: { name: &quot;kms&quot; }, spec: { label: &quot;KMS key&quot; } },
     ]}
     requests={[]}
@@ -4997,10 +5022,7 @@ written?: boolean = false</code></pre>
     ]}
     registrations={[
       { metadata: { name: &quot;gateway&quot; }, spec: { label: &quot;Gateway&quot; } },
-      {
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { label: &quot;New Elasticsearch cluster&quot; },
-      },
+      { metadata: { name: &quot;search-server&quot; }, spec: { label: &quot;New search server&quot; } },
       { metadata: { name: &quot;kms&quot; }, spec: { label: &quot;KMS key&quot; } },
     ]}
     requests={[
@@ -5012,7 +5034,14 @@ written?: boolean = false</code></pre>
       },
       {
         metadata: { namespace: &quot;team-a&quot;, name: &quot;orders-secondary-storage&quot; },
-        status: { summary: [{ label: &quot;Nodes&quot;, value: &quot;3 of 3 ready&quot; }] },
+        status: {
+          summary: [
+            {
+              label: &quot;SearchServer&quot;,
+              value: &quot;orders-search, Elasticsearch 9.2.4, Ready&quot;,
+            },
+          ],
+        },
       },
     ]}
     claim={claim({
@@ -5022,7 +5051,7 @@ written?: boolean = false</code></pre>
       ],
       requests: [
         entry(&quot;access&quot;, &quot;gateway&quot;, &quot;True&quot;, &quot;True&quot;),
-        entry(&quot;secondary-storage&quot;, &quot;elasticsearch&quot;, &quot;True&quot;, &quot;True&quot;),
+        entry(&quot;secondary-storage&quot;, &quot;search-server&quot;, &quot;True&quot;, &quot;True&quot;),
         entry(&quot;encryption-key&quot;, &quot;kms&quot;, &quot;False&quot;, &quot;False&quot;),
       ],
     })}
@@ -5054,10 +5083,7 @@ written?: boolean = false</code></pre>
     ]}
     registrations={[
       { metadata: { name: &quot;gateway&quot; }, spec: { label: &quot;Gateway&quot; } },
-      {
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { label: &quot;New Elasticsearch cluster&quot; },
-      },
+      { metadata: { name: &quot;search-server&quot; }, spec: { label: &quot;New search server&quot; } },
       { metadata: { name: &quot;kms&quot; }, spec: { label: &quot;KMS key&quot; } },
     ]}
     requests={[]}
@@ -5099,10 +5125,7 @@ written?: boolean = false</code></pre>
     ]}
     registrations={[
       { metadata: { name: &quot;gateway&quot; }, spec: { label: &quot;Gateway&quot; } },
-      {
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { label: &quot;New Elasticsearch cluster&quot; },
-      },
+      { metadata: { name: &quot;search-server&quot; }, spec: { label: &quot;New search server&quot; } },
       { metadata: { name: &quot;kms&quot; }, spec: { label: &quot;KMS key&quot; } },
     ]}
     requests={[
@@ -5114,7 +5137,14 @@ written?: boolean = false</code></pre>
       },
       {
         metadata: { namespace: &quot;team-a&quot;, name: &quot;orders-secondary-storage&quot; },
-        status: { summary: [{ label: &quot;Nodes&quot;, value: &quot;3 of 3 ready&quot; }] },
+        status: {
+          summary: [
+            {
+              label: &quot;SearchServer&quot;,
+              value: &quot;orders-search, Elasticsearch 9.2.4, Ready&quot;,
+            },
+          ],
+        },
       },
     ]}
     claim={claim({
@@ -5127,7 +5157,7 @@ written?: boolean = false</code></pre>
       ],
       requests: [
         entry(&quot;access&quot;, &quot;gateway&quot;, &quot;True&quot;, &quot;True&quot;),
-        entry(&quot;secondary-storage&quot;, &quot;elasticsearch&quot;, &quot;True&quot;, &quot;True&quot;),
+        entry(&quot;secondary-storage&quot;, &quot;search-server&quot;, &quot;True&quot;, &quot;True&quot;),
         entry(&quot;encryption-key&quot;, &quot;kms&quot;, &quot;True&quot;, &quot;True&quot;),
       ],
     })}
@@ -5159,10 +5189,7 @@ written?: boolean = false</code></pre>
     ]}
     registrations={[
       { metadata: { name: &quot;gateway&quot; }, spec: { label: &quot;Gateway&quot; } },
-      {
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { label: &quot;New Elasticsearch cluster&quot; },
-      },
+      { metadata: { name: &quot;search-server&quot; }, spec: { label: &quot;New search server&quot; } },
       { metadata: { name: &quot;kms&quot; }, spec: { label: &quot;KMS key&quot; } },
     ]}
     requests={[
@@ -5174,7 +5201,14 @@ written?: boolean = false</code></pre>
       },
       {
         metadata: { namespace: &quot;team-a&quot;, name: &quot;orders-secondary-storage&quot; },
-        status: { summary: [{ label: &quot;Nodes&quot;, value: &quot;3 of 3 ready&quot; }] },
+        status: {
+          summary: [
+            {
+              label: &quot;SearchServer&quot;,
+              value: &quot;orders-search, Elasticsearch 9.2.4, Ready&quot;,
+            },
+          ],
+        },
       },
     ]}
     claim={claim({
@@ -5192,7 +5226,7 @@ written?: boolean = false</code></pre>
       ],
       requests: [
         entry(&quot;access&quot;, &quot;gateway&quot;, &quot;True&quot;, &quot;True&quot;),
-        entry(&quot;secondary-storage&quot;, &quot;elasticsearch&quot;, &quot;True&quot;, &quot;True&quot;),
+        entry(&quot;secondary-storage&quot;, &quot;search-server&quot;, &quot;True&quot;, &quot;True&quot;),
         entry(&quot;encryption-key&quot;, &quot;kms&quot;, &quot;True&quot;, &quot;True&quot;),
       ],
     })}
@@ -5325,8 +5359,8 @@ import { fn } from 'storybook/test';</code></pre>
         terms: [
           {
             label: &quot;Secondary storage&quot;,
-            value: &quot;New Elasticsearch cluster&quot;,
-            note: &quot;Preset: small-es&quot;,
+            value: &quot;New search server&quot;,
+            note: &quot;Class: eck&quot;,
           },
           { label: &quot;Backup storage&quot;, value: &quot;S3 bucket&quot; },
           { label: &quot;When the claim is deleted&quot;, value: &quot;Delete the data&quot; },
@@ -5355,7 +5389,7 @@ import { fn } from 'storybook/test';</code></pre>
     effects={[
       &quot;Creates the namespace team-new.&quot;,
       &quot;Creates the claim orders.&quot;,
-      &quot;Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.&quot;,
+      &quot;Requests Secondary storage: New search server as orders-secondary-storage.&quot;,
       &quot;Requests Backup storage: S3 bucket as orders-backup-storage.&quot;,
       &quot;Creates the CamundaCluster orders.&quot;,
     ]}
@@ -5398,8 +5432,8 @@ import { fn } from 'storybook/test';</code></pre>
         terms: [
           {
             label: &quot;Secondary storage&quot;,
-            value: &quot;New Elasticsearch cluster&quot;,
-            note: &quot;Preset: small-es&quot;,
+            value: &quot;New search server&quot;,
+            note: &quot;Class: eck&quot;,
           },
           { label: &quot;Backup storage&quot;, value: &quot;S3 bucket&quot; },
           { label: &quot;When the claim is deleted&quot;, value: &quot;Delete the data&quot; },
@@ -5428,7 +5462,7 @@ import { fn } from 'storybook/test';</code></pre>
     effects={[
       &quot;Creates the namespace team-new.&quot;,
       &quot;Creates the claim orders.&quot;,
-      &quot;Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.&quot;,
+      &quot;Requests Secondary storage: New search server as orders-secondary-storage.&quot;,
       &quot;Requests Backup storage: S3 bucket as orders-backup-storage.&quot;,
       &quot;Creates the CamundaCluster orders.&quot;,
     ]}
@@ -5471,8 +5505,8 @@ import { fn } from 'storybook/test';</code></pre>
         terms: [
           {
             label: &quot;Secondary storage&quot;,
-            value: &quot;New Elasticsearch cluster&quot;,
-            note: &quot;Preset: small-es&quot;,
+            value: &quot;New search server&quot;,
+            note: &quot;Class: eck&quot;,
           },
           { label: &quot;Backup storage&quot;, value: &quot;S3 bucket&quot; },
           { label: &quot;When the claim is deleted&quot;, value: &quot;Delete the data&quot; },
@@ -5501,7 +5535,7 @@ import { fn } from 'storybook/test';</code></pre>
     effects={[
       &quot;Creates the namespace team-new.&quot;,
       &quot;Creates the claim orders.&quot;,
-      &quot;Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.&quot;,
+      &quot;Requests Secondary storage: New search server as orders-secondary-storage.&quot;,
       &quot;Requests Backup storage: S3 bucket as orders-backup-storage.&quot;,
       &quot;Creates the CamundaCluster orders.&quot;,
     ]}
@@ -5553,8 +5587,8 @@ import { fn } from 'storybook/test';</code></pre>
         terms: [
           {
             label: &quot;Secondary storage&quot;,
-            value: &quot;New Elasticsearch cluster&quot;,
-            note: &quot;Preset: small-es&quot;,
+            value: &quot;New search server&quot;,
+            note: &quot;Class: eck&quot;,
           },
           { label: &quot;Backup storage&quot;, value: &quot;S3 bucket&quot; },
           { label: &quot;When the claim is deleted&quot;, value: &quot;Delete the data&quot; },
@@ -5583,7 +5617,7 @@ import { fn } from 'storybook/test';</code></pre>
     effects={[
       &quot;Creates the namespace team-new.&quot;,
       &quot;Creates the claim orders.&quot;,
-      &quot;Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.&quot;,
+      &quot;Requests Secondary storage: New search server as orders-secondary-storage.&quot;,
       &quot;Requests Backup storage: S3 bucket as orders-backup-storage.&quot;,
       &quot;Creates the CamundaCluster orders.&quot;,
     ]}
@@ -5626,8 +5660,8 @@ import { fn } from 'storybook/test';</code></pre>
         terms: [
           {
             label: &quot;Secondary storage&quot;,
-            value: &quot;New Elasticsearch cluster&quot;,
-            note: &quot;Preset: small-es&quot;,
+            value: &quot;New search server&quot;,
+            note: &quot;Class: eck&quot;,
           },
           { label: &quot;Backup storage&quot;, value: &quot;S3 bucket&quot; },
           { label: &quot;When the claim is deleted&quot;, value: &quot;Delete the data&quot; },
@@ -5656,7 +5690,7 @@ import { fn } from 'storybook/test';</code></pre>
     effects={[
       &quot;Creates the namespace team-new.&quot;,
       &quot;Creates the claim orders.&quot;,
-      &quot;Requests Secondary storage: New Elasticsearch cluster as orders-secondary-storage.&quot;,
+      &quot;Requests Secondary storage: New search server as orders-secondary-storage.&quot;,
       &quot;Requests Backup storage: S3 bucket as orders-backup-storage.&quot;,
       &quot;Creates the CamundaCluster orders.&quot;,
     ]}
@@ -6048,9 +6082,9 @@ import { fn } from 'storybook/test';</code></pre>
     <div class="title">
       <h2><span class="status-dot dot-ok"></span> ClusterStorageStepHarness</h2>
       <div class="badges">
-        <label for="c-30-create-clusterstoragestep-props" class="badge ok as-toggle">10 prop types</label>
+        <label for="c-30-create-clusterstoragestep-props" class="badge ok as-toggle">9 prop types</label>
         
-        <label for="c-30-create-clusterstoragestep-stories" class="badge ok as-toggle">2 stories · 2 incomplete</label>
+        <label for="c-30-create-clusterstoragestep-stories" class="badge ok as-toggle">3 stories · 3 incomplete</label>
         
         
       </div>
@@ -6061,10 +6095,10 @@ import { fn } from 'storybook/test';</code></pre>
 for each view, in order. A section that the step showed before restores
 its selections from draft.storage; any other preselects its default.
 Under the cards of a section it shows the bucket line of each picked
-built-in option, with the presets of context, and under the access cards
-the hosts and their conflicts. A section with no option and no empty
-option says &quot;Your admin allows no option here.&quot; Each view keeps its
-object while its content does not change. onDeletion gets each pick.</div>
+built-in option, and under the access cards the hosts and their
+conflicts. A section with no option and no empty option says &quot;Your admin
+allows no option here.&quot; Each view keeps its object while its content does
+not change. onDeletion gets each pick.</div>
     
   </div>
 
@@ -6084,13 +6118,11 @@ object while its content does not change. onDeletion gets each pick.</div>
           <div class="note ok">
             <div class="row">
               <span class="ex-name">Prop types <small>(react-component-meta)</small></span>
-              <span class="badge ok">10 prop types</span>
+              <span class="badge ok">9 prop types</span>
             </div>
             <pre><code>Component: src/components/create/cluster-storage-step.tsx::ClusterStorageStep</code></pre>
             <pre><code>Props:</code></pre>
             <pre><code>conflicts: readonly string[]
-
-context: BuiltinContext
 
 deletion: DeletionChoice
 
@@ -6207,18 +6239,27 @@ import { fn } from 'storybook/test';</code></pre>
       description: &quot;An Elasticsearch cluster that runs outside Kubernetes.&quot;,
       sections: [&quot;secondary-storage&quot;],
     }),
-    storageRegistration(&quot;elasticsearch&quot;, {
-      label: &quot;New Elasticsearch cluster&quot;,
+    storageRegistration(&quot;search-server&quot;, {
+      label: &quot;New search server&quot;,
       description:
-        &quot;Runs an Elasticsearch cluster for the cluster, from an Elasticsearch cluster preset.&quot;,
+        &quot;Runs a search server of a search server class for the cluster.&quot;,
       sections: [&quot;secondary-storage&quot;],
       controller: BUILTIN,
       parameters: {
         type: &quot;object&quot;,
+        required: [&quot;class&quot;, &quot;releaseRef&quot;],
         properties: {
-          preset: { type: &quot;string&quot;, title: &quot;Preset&quot; },
+          class: { type: &quot;string&quot;, title: &quot;Class&quot;, minLength: 1 },
           releaseRef: { type: &quot;string&quot;, title: &quot;Release&quot; },
-          overrides: { type: &quot;object&quot;, title: &quot;Overrides&quot; },
+          overrides: {
+            type: &quot;object&quot;,
+            title: &quot;Overrides&quot;,
+            properties: {
+              size: { type: &quot;object&quot;, title: &quot;Size&quot; },
+              instances: { type: &quot;integer&quot;, title: &quot;Instances&quot;, minimum: 1 },
+              storageSize: { type: &quot;string&quot;, title: &quot;Storage size&quot; },
+            },
+          },
         },
       },
       inputs: [
@@ -6276,12 +6317,12 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Built-in storage with preset cards</span>
+                <span class="ex-name">Search server with size offers</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const BuiltInStorageWithPresetCards = (args) =&gt; &lt;ClusterStorageStepHarness
+              <pre><code>const SearchServerWithSizeOffers = (args) =&gt; &lt;ClusterStorageStepHarness
   key={JSON.stringify(args)}
   sections={storageSections.filter((s) =&gt;
     [&quot;backup-storage&quot;, &quot;secondary-storage&quot;].includes(s.metadata.name ?? &quot;&quot;),
@@ -6328,18 +6369,27 @@ import { fn } from 'storybook/test';</code></pre>
       description: &quot;An Elasticsearch cluster that runs outside Kubernetes.&quot;,
       sections: [&quot;secondary-storage&quot;],
     }),
-    storageRegistration(&quot;elasticsearch&quot;, {
-      label: &quot;New Elasticsearch cluster&quot;,
+    storageRegistration(&quot;search-server&quot;, {
+      label: &quot;New search server&quot;,
       description:
-        &quot;Runs an Elasticsearch cluster for the cluster, from an Elasticsearch cluster preset.&quot;,
+        &quot;Runs a search server of a search server class for the cluster.&quot;,
       sections: [&quot;secondary-storage&quot;],
       controller: BUILTIN,
       parameters: {
         type: &quot;object&quot;,
+        required: [&quot;class&quot;, &quot;releaseRef&quot;],
         properties: {
-          preset: { type: &quot;string&quot;, title: &quot;Preset&quot; },
+          class: { type: &quot;string&quot;, title: &quot;Class&quot;, minLength: 1 },
           releaseRef: { type: &quot;string&quot;, title: &quot;Release&quot; },
-          overrides: { type: &quot;object&quot;, title: &quot;Overrides&quot; },
+          overrides: {
+            type: &quot;object&quot;,
+            title: &quot;Overrides&quot;,
+            properties: {
+              size: { type: &quot;object&quot;, title: &quot;Size&quot; },
+              instances: { type: &quot;integer&quot;, title: &quot;Instances&quot;, minimum: 1 },
+              storageSize: { type: &quot;string&quot;, title: &quot;Storage size&quot; },
+            },
+          },
         },
       },
       inputs: [
@@ -6375,34 +6425,162 @@ import { fn } from 'storybook/test';</code></pre>
         labels: { &quot;cost-center&quot;: &quot;4711&quot; },
         requiredLabelKeys: [&quot;team&quot;],
       },
-      presets: { elasticsearchCluster: [&quot;search-small&quot;, &quot;search-ha&quot;] },
+      presets: { camundaCluster: [&quot;small&quot;, &quot;medium&quot;, &quot;large&quot;] },
       sections: {
         &quot;backup-storage&quot;: { allowed: [&quot;bucket&quot;] },
         &quot;secondary-storage&quot;: {
-          allowed: [&quot;elasticsearch&quot;],
-          default: &quot;elasticsearch&quot;,
+          allowed: [&quot;search-server&quot;],
+          default: &quot;search-server&quot;,
           required: true,
         },
       },
-      parameters: { elasticsearch: { preset: { claimEditable: true } } },
+      parameters: {
+        &quot;search-server&quot;: {
+          class: { claimEditable: true },
+          overrides: { claimEditable: true },
+        },
+      },
+      searchServerClasses: [&quot;eck&quot;],
     },
   }}
-  objects={{
-    ElasticsearchClusterPreset: [
-      searchPreset(&quot;search-small&quot;, {
-        replicas: 1,
-        resources: { requests: { cpu: &quot;1&quot;, memory: &quot;4Gi&quot; } },
-        storageSize: &quot;50Gi&quot;,
-      }),
-      searchPreset(&quot;search-ha&quot;, {
-        replicas: 3,
-        resources: { requests: { cpu: &quot;2&quot;, memory: &quot;8Gi&quot; } },
-        storageSize: &quot;200Gi&quot;,
-      }),
-    ],
-  }}
+  objects={{ SearchServerClass: [eck] }}
 /&gt;;</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `storageSections`, `storageRegistration`, `BUILTIN`, `searchPreset` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `storageSections`, `storageRegistration`, `BUILTIN`, `eck` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Search server with a claim name that is too long</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SearchServerLongClaimName = (args) =&gt; &lt;ClusterStorageStepHarness
+  key={JSON.stringify(args)}
+  sections={storageSections.filter((s) =&gt;
+    [&quot;backup-storage&quot;, &quot;secondary-storage&quot;].includes(s.metadata.name ?? &quot;&quot;),
+  )}
+  registrations={[
+    storageRegistration(&quot;key-service&quot;, {
+      label: &quot;Key from the key service&quot;,
+      description: &quot;A key for each cluster, in the key service of the cloud.&quot;,
+      sections: [&quot;encryption-key&quot;],
+    }),
+    storageRegistration(&quot;encrypted-volumes&quot;, {
+      label: &quot;Volumes with my key&quot;,
+      description: &quot;A storage class that encrypts each volume with the key.&quot;,
+      sections: [&quot;volume-encryption&quot;],
+      inputs: [{ name: &quot;keyRef&quot;, from: &quot;encryption-key/keyRef&quot;, required: true }],
+    }),
+    storageRegistration(&quot;bucket&quot;, {
+      label: &quot;Bucket for each cluster&quot;,
+      description: &quot;A bucket of its own, with a retention rule.&quot;,
+      sections: [&quot;backup-storage&quot;],
+      parameters: {
+        type: &quot;object&quot;,
+        properties: {
+          retentionDays: {
+            type: &quot;integer&quot;,
+            title: &quot;Retention in days&quot;,
+            minimum: 1,
+            maximum: 365,
+          },
+        },
+      },
+    }),
+    storageRegistration(
+      &quot;archive-bucket&quot;,
+      {
+        label: &quot;Archive bucket&quot;,
+        description: &quot;A bucket in the archive tier.&quot;,
+        sections: [&quot;backup-storage&quot;],
+      },
+      { status: &quot;False&quot;, message: &quot;The credentials of the plugin expired.&quot; },
+    ),
+    storageRegistration(&quot;external-search&quot;, {
+      label: &quot;External Elasticsearch&quot;,
+      description: &quot;An Elasticsearch cluster that runs outside Kubernetes.&quot;,
+      sections: [&quot;secondary-storage&quot;],
+    }),
+    storageRegistration(&quot;search-server&quot;, {
+      label: &quot;New search server&quot;,
+      description:
+        &quot;Runs a search server of a search server class for the cluster.&quot;,
+      sections: [&quot;secondary-storage&quot;],
+      controller: BUILTIN,
+      parameters: {
+        type: &quot;object&quot;,
+        required: [&quot;class&quot;, &quot;releaseRef&quot;],
+        properties: {
+          class: { type: &quot;string&quot;, title: &quot;Class&quot;, minLength: 1 },
+          releaseRef: { type: &quot;string&quot;, title: &quot;Release&quot; },
+          overrides: {
+            type: &quot;object&quot;,
+            title: &quot;Overrides&quot;,
+            properties: {
+              size: { type: &quot;object&quot;, title: &quot;Size&quot; },
+              instances: { type: &quot;integer&quot;, title: &quot;Instances&quot;, minimum: 1 },
+              storageSize: { type: &quot;string&quot;, title: &quot;Storage size&quot; },
+            },
+          },
+        },
+      },
+      inputs: [
+        {
+          name: &quot;objectStorageConfig&quot;,
+          from: &quot;backup-storage/objectStorageConfig&quot;,
+        },
+      ],
+    }),
+    storageRegistration(&quot;gateway&quot;, {
+      label: &quot;Gateway&quot;,
+      description: &quot;A host for each cluster on the shared gateway.&quot;,
+      sections: [&quot;access&quot;],
+      parameterValues: { hostnamePattern: &quot;{name}.{namespace}.example.com&quot; },
+    }),
+  ]}
+  initial={{
+    environment: &quot;prod&quot;,
+    namespace: { kind: &quot;existing&quot;, name: &quot;team-orders&quot; },
+    claim: {
+      metadata: { name: &quot;orders-search-for-the-eu-team-1&quot; },
+      spec: { presetRef: &quot;medium&quot; },
+    },
+  }}
+  onSection={fn()}
+  onDeletion={fn()}
+  environment={{
+    apiVersion: &quot;fleet.camunda.io/v1alpha1&quot;,
+    kind: &quot;Environment&quot;,
+    metadata: { name: &quot;prod&quot; },
+    spec: {
+      displayName: &quot;Production&quot;,
+      color: &quot;#2E7D32&quot;,
+      namespaceCreation: {
+        allowed: true,
+        labels: { &quot;cost-center&quot;: &quot;4711&quot; },
+        requiredLabelKeys: [&quot;team&quot;],
+      },
+      presets: { camundaCluster: [&quot;small&quot;, &quot;medium&quot;, &quot;large&quot;] },
+      sections: {
+        &quot;backup-storage&quot;: { allowed: [&quot;bucket&quot;] },
+        &quot;secondary-storage&quot;: {
+          allowed: [&quot;search-server&quot;],
+          default: &quot;search-server&quot;,
+          required: true,
+        },
+      },
+      parameters: {
+        &quot;search-server&quot;: {
+          class: { claimEditable: true },
+          overrides: { claimEditable: true },
+        },
+      },
+      searchServerClasses: [&quot;eck&quot;],
+    },
+  }}
+  objects={{ SearchServerClass: [eck] }}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `storageSections`, `storageRegistration`, `BUILTIN`, `eck` could not be resolved statically.</div>
             </div>
         </div>
     
@@ -8223,17 +8401,17 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Managed by an Elasticsearch cluster</span>
+                <span class="ex-name">Managed by a search server</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const ManagedByAnElasticsearchCluster = () =&gt; (
+              <pre><code>const ManagedByASearchServer = () =&gt; (
   &lt;ConnectionDetail
     target={{
       kind: &quot;SearchConfig&quot;,
       namespace: &quot;team-a&quot;,
-      name: &quot;orders-es&quot;,
+      name: &quot;orders-search&quot;,
     }}
     sources={{ ...connectionFixtures(), errors: [] }}
   /&gt;
@@ -9254,15 +9432,15 @@ import { pluginRegistration } from './fixtures';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Built-in elasticsearch</span>
+                <span class="ex-name">Built-in search server</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const BuiltInElasticsearch = () =&gt; (
-  &lt;ContractTab contract={contractOf(es, sources.sections, [])} /&gt;
+              <pre><code>const BuiltInSearchServer = () =&gt; (
+  &lt;ContractTab contract={contractOf(searchServer, sources.sections, [])} /&gt;
 );</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `es`, `sources` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `searchServer`, `sources` could not be resolved statically.</div>
             </div>
             <div class="note ok">
               <div class="row">
@@ -15850,7 +16028,7 @@ import { fn } from 'storybook/test';</code></pre>
           namespace: &quot;team-a&quot;,
           name: &quot;search&quot;,
         },
-        kind: &quot;ElasticsearchClusterPreset&quot;,
+        kind: &quot;SearchServerClass&quot;,
         name: &quot;es-small&quot;,
         removed: true,
       }],
@@ -15881,7 +16059,7 @@ import { fn } from 'storybook/test';</code></pre>
       <div class="badges">
         <label for="c-76-setup-presets-impactpreview-props" class="badge ok as-toggle">1 prop type</label>
         
-        <label for="c-76-setup-presets-impactpreview-stories" class="badge ok as-toggle">6 stories · 6 incomplete</label>
+        <label for="c-76-setup-presets-impactpreview-stories" class="badge ok as-toggle">5 stories · 5 incomplete</label>
         
         
       </div>
@@ -15988,36 +16166,6 @@ import { presetImpact } from './impact';</code></pre>
               
               <pre><code>const Unchanged = () =&gt; &lt;ImpactPreview impact={cluster(medium.spec)} /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `cluster`, `medium` could not be resolved statically.</div>
-            </div>
-            <div class="note ok">
-              <div class="row">
-                <span class="ex-name">Pods may roll</span>
-                <span class="badge info">incomplete example</span>
-              </div>
-              
-              
-              <pre><code>const PodsMayRoll = () =&gt; (
-  &lt;ImpactPreview
-    impact={presetImpact({
-      kind: &quot;ElasticsearchClusterPreset&quot;,
-      name: &quot;standard&quot;,
-      before: es.spec,
-      after: { cluster: { ...es.spec.cluster, replicas: 5 } },
-      sources: {
-        ...sources,
-        elasticsearchClusters: [
-          {
-            apiVersion: &quot;providers.camunda.io/v1&quot;,
-            kind: &quot;ElasticsearchCluster&quot;,
-            metadata: { namespace: &quot;search&quot;, name: &quot;logs&quot; },
-            spec: { presetRef: &quot;standard&quot; },
-          } as (typeof sources.elasticsearchClusters)[number],
-        ],
-      },
-    })}
-  /&gt;
-);</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `es`, `sources` could not be resolved statically.</div>
             </div>
             <div class="note ok">
               <div class="row">
@@ -24975,11 +25123,10 @@ import { fn } from 'storybook/test';</code></pre>
     </div>
     <div class="meta" title="./src/components/setup/presets/preset-create.stories.tsx">setup-presets-presetcreate · ./src/components/setup/presets/preset-create.stories.tsx</div>
     
-    <div class="hint">PresetCreate is the create page of a preset on sources. The admin picks
-the kind, then starts empty or as a copy of the body of a preset of that
-kind. A new kind starts empty again. The create shows a review with a dry
-run before the write, and the page moves to the new preset once its list
-shows it. Without mode the form is disabled.</div>
+    <div class="hint">PresetCreate is the create page of a cluster preset on sources. The
+admin starts empty or as a copy of the body of a preset. The create shows
+a review with a dry run before the write, and the page moves to the new
+preset once its list shows it. Without mode the form is disabled.</div>
     
   </div>
 
@@ -25049,12 +25196,12 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Copy of an Elasticsearch preset</span>
+                <span class="ex-name">Copy of a preset</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const CopyOfAnElasticsearchPreset = () =&gt; (
+              <pre><code>const CopyOfAPreset = () =&gt; (
   &lt;PresetCreate
     sources={{ ...presetFixtures(), errors: [] }}
     mode=&quot;direct&quot;
@@ -25155,7 +25302,7 @@ copy of it.</div>
             <pre><code>Props:</code></pre>
             <pre><code>actions: PresetActions
 
-kind: &quot;CamundaClusterPreset&quot; | &quot;ElasticsearchClusterPreset&quot;
+kind: &quot;CamundaClusterPreset&quot;
 
 mode?: &quot;direct&quot; | &quot;git&quot;
 
@@ -25261,16 +25408,16 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Unused Elasticsearch preset, with delete</span>
+                <span class="ex-name">Unused preset, with delete</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const UnusedElasticsearchPresetWithDelete = () =&gt; (
+              <pre><code>const UnusedPresetWithDelete = () =&gt; (
   &lt;PresetDetail
     sources={{ ...presetFixtures(), errors: [], stale: [] }}
-    kind=&quot;ElasticsearchClusterPreset&quot;
-    name=&quot;standard&quot;
+    kind=&quot;CamundaClusterPreset&quot;
+    name=&quot;spare&quot;
     secrets={{}}
     secretsUnread={[]}
     mode=&quot;direct&quot;
@@ -25442,27 +25589,26 @@ import { fn } from 'storybook/test';</code></pre>
       <div class="badges">
         <label for="c-115-setup-presets-preseteditor-props" class="badge ok as-toggle">8 prop types</label>
         
-        <label for="c-115-setup-presets-preseteditor-stories" class="badge ok as-toggle">4 stories · 4 incomplete</label>
+        <label for="c-115-setup-presets-preseteditor-stories" class="badge ok as-toggle">3 stories · 3 incomplete</label>
         
         
       </div>
     </div>
     <div class="meta" title="./src/components/setup/presets/preset-editor.stories.tsx">setup-presets-preseteditor · ./src/components/setup/presets/preset-editor.stories.tsx</div>
     
-    <div class="hint">PresetEditor edits draft, the body and the description of a preset of
-kind. Every kind edits each field that it can set with the field editors
-of the cluster page, and each group shows the merge rules of the fields
-that the draft sets. A cluster preset edits the env lists of each scope
-with EnvScopes. secrets are the Secret refs of each namespace whose
-Secrets the body can name, and a Secret key that one of them lacks shows
-as missing there. The editor names each list of secretsUnread: the lists
-that secrets needs and that were not read. onDraft gets a function that
-applies each valid edit to a draft. onErrors gets every error that the
-editors show, and an empty list once they show none. While an editor
-shows an error, the draft keeps the last valid value of its field. The
-editors read draft once, so a caller gives the component a new key when
-it replaces the draft. noSecretsText replaces the text of a Secret
-reference setting that has no Secret to pick.</div>
+    <div class="hint">PresetEditor edits draft, the body and the description of a preset of kind.
+It edits each field that the preset can set with the field editors of the
+cluster page, and each group shows the merge rules of the fields that the
+draft sets. It edits the env lists of each scope with EnvScopes. secrets
+are the Secret refs of each namespace whose Secrets the body can name, and
+a Secret key that one of them lacks shows as missing there. The editor
+names each list of secretsUnread: the lists that secrets needs and that
+were not read. onDraft gets a function that applies each valid edit to a
+draft. onErrors gets every error that the editors show, and an empty list
+once they show none. While an editor shows an error, the draft keeps the
+last valid value of its field. The editors read draft once, so a caller
+gives the component a new key when it replaces the draft. noSecretsText
+replaces the text of a Secret reference setting that has no Secret to pick.</div>
     
   </div>
 
@@ -25488,7 +25634,7 @@ reference setting that has no Secret to pick.</div>
             <pre><code>Props:</code></pre>
             <pre><code>draft: PresetDraft
 
-kind: &quot;CamundaClusterPreset&quot; | &quot;ElasticsearchClusterPreset&quot;
+kind: &quot;CamundaClusterPreset&quot;
 
 /**
  * live is the body of the preset before the pending changes.
@@ -25543,26 +25689,6 @@ import { fn } from 'storybook/test';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Elasticsearch preset</span>
-                <span class="badge info">incomplete example</span>
-              </div>
-              
-              
-              <pre><code>const ElasticsearchPreset = () =&gt; (
-  &lt;PresetEditor
-    kind=&quot;ElasticsearchClusterPreset&quot;
-    draft={presetDraftOf(es)}
-    live={es.spec.cluster}
-    secrets={{}}
-    secretsUnread={[]}
-    onDraft={fn()}
-    onErrors={fn()}
-  /&gt;
-);</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `es` could not be resolved statically.</div>
-            </div>
-            <div class="note ok">
-              <div class="row">
                 <span class="ex-name">A missing Secret key</span>
                 <span class="badge info">incomplete example</span>
               </div>
@@ -25570,19 +25696,14 @@ import { fn } from 'storybook/test';</code></pre>
               
               <pre><code>const AMissingSecretKey = () =&gt; (
   &lt;PresetEditor
-    kind=&quot;ElasticsearchClusterPreset&quot;
+    kind=&quot;CamundaClusterPreset&quot;
     draft={{
       description: &quot;&quot;,
       body: {
-        ...es.spec.cluster,
-        extraEnv: [
-          {
-            name: &quot;S3_SECRET&quot;,
-            valueFrom: {
-              secretKeyRef: { name: &quot;snapshot-credentials&quot;, key: &quot;secret&quot; },
-            },
-          },
-        ],
+        ...medium.spec.cluster,
+        auth: {
+          clientSecretRef: { name: &quot;snapshot-credentials&quot;, key: &quot;secret&quot; },
+        },
       },
     }}
     live={medium.spec.cluster}
@@ -25595,7 +25716,7 @@ import { fn } from 'storybook/test';</code></pre>
     onErrors={fn()}
   /&gt;
 );</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `...es.spec.cluster`, `es`, `medium` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `...medium.spec.cluster`, `medium` could not be resolved statically.</div>
             </div>
             <div class="note ok">
               <div class="row">
@@ -25606,16 +25727,16 @@ import { fn } from 'storybook/test';</code></pre>
               
               <pre><code>const SecretsNotKnown = () =&gt; (
   &lt;PresetEditor
-    kind=&quot;ElasticsearchClusterPreset&quot;
-    draft={presetDraftOf(es)}
-    live={es.spec.cluster}
+    kind=&quot;CamundaClusterPreset&quot;
+    draft={presetDraftOf(medium)}
+    live={medium.spec.cluster}
     secrets={{}}
-    secretsUnread={[&quot;ElasticsearchCluster&quot;]}
+    secretsUnread={[&quot;CamundaCluster&quot;]}
     onDraft={fn()}
     onErrors={fn()}
   /&gt;
 );</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `es` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `medium` could not be resolved statically.</div>
             </div>
         </div>
     
@@ -25646,11 +25767,10 @@ import { fn } from 'storybook/test';</code></pre>
     </div>
     <div class="meta" title="./src/components/setup/presets/preset-list.stories.tsx">setup-presets-presetlist · ./src/components/setup/presets/preset-list.stories.tsx</div>
     
-    <div class="hint">PresetList is the list page of the presets of the two kinds. Each of
-errors shows above the table. The selected presets that can be deleted
-go to one delete review. The review closes before its write starts when
-a preset of it can no longer be deleted. Without mode nothing can be
-deleted.</div>
+    <div class="hint">PresetList is the list page of the presets. Each of errors shows above the
+table. The selected presets that can be deleted go to one delete review.
+The review closes before its write starts when a preset of it can no longer
+be deleted. Without mode nothing can be deleted.</div>
     
   </div>
 
@@ -25701,12 +25821,12 @@ import { fn } from 'storybook/test';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Both kinds, used and unused</span>
+                <span class="ex-name">Used and unused</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const BothKindsUsedAndUnused = () =&gt; (
+              <pre><code>const UsedAndUnused = () =&gt; (
   &lt;PresetList
     rows={presetRows(presetFixtures(), [])}
     errors={[]}
@@ -25755,7 +25875,7 @@ import { fn } from 'storybook/test';</code></pre>
               <pre><code>const AListThatCannotBeRead = () =&gt; (
   &lt;PresetList
     rows={presetRows(presetFixtures(), unreadable)}
-    errors={[{ kind: &quot;ElasticsearchCluster&quot;, message: &quot;forbidden&quot; }]}
+    errors={[{ kind: &quot;CamundaClusterClaim&quot;, message: &quot;forbidden&quot; }]}
     mode=&quot;direct&quot;
     actions={{
       previewChange: fn(async () =&gt; ({ objects: [], errors: [] })),
@@ -25903,7 +26023,7 @@ import { ProgressRows } from './progress-rows';</code></pre>
       {
         id: &quot;storage&quot;,
         label: &quot;Secondary storage&quot;,
-        detail: &quot;New Elasticsearch&quot;,
+        detail: &quot;New search server&quot;,
         checks: [
           { label: &quot;Outputs&quot;, condition: { status: &quot;True&quot; } },
           {
@@ -26181,7 +26301,7 @@ import { detailData } from './fixtures';</code></pre>
               
               <pre><code>const AboutBuiltIn = () =&gt; (
   &lt;RegistrationDetail
-    data={detailData(&quot;elasticsearch&quot;)}
+    data={detailData(&quot;search-server&quot;)}
     errors={[]}
     stale={[]}
     tab=&quot;about&quot;
@@ -28167,7 +28287,7 @@ import { fn } from 'storybook/test';</code></pre>
   const [failed, setFailed] = useState&lt;FailedMove&gt;();
   return (
     &lt;RolloutTab
-      release={targetRelease} data={{ ...twoCanMove(), elasticsearchBackups: [] }} mode=&quot;direct&quot; actions={{
+      release={targetRelease} data={{ ...twoCanMove(), searchBackups: [] }} mode=&quot;direct&quot; actions={{
         previewMove: fn(async (c: Change) =&gt; ({
           objects: c.apply.map(changed),
           errors: c.takeOver
@@ -29151,7 +29271,7 @@ import { fn } from 'storybook/test';</code></pre>
       <div class="badges">
         <label for="c-135-fleet-sectioncards-props" class="badge ok as-toggle">3 prop types</label>
         
-        <label for="c-135-fleet-sectioncards-stories" class="badge ok as-toggle">11 stories · 2 incomplete</label>
+        <label for="c-135-fleet-sectioncards-stories" class="badge ok as-toggle">13 stories · 4 incomplete</label>
         
         
       </div>
@@ -29164,17 +29284,20 @@ and, under each selected option, its parameters. A claim-editable parameter
 is a field that is checked against its schema, or, with an allowed list, a
 select or a checkbox group for an array that shows the labels and submits
 the names. An array whose choices are whole lists is a select of one name.
-The size values of a built-in database server (OptionView.serverSize) get
+The size values of a built-in server (OptionView.serverSize) get
 ServerSizeFields, with the size offers of the class that the option picks,
 in place of the rows of the values that they cover. A change of the
 class removes the size of the size values, so the size of the
 environment applies until the person picks a size for the new class. The
 form checks the size values by the rules of the operator.
-Nothing is preselected in an allowed list unless the environment value is
-one of its names. A selection holds only the parameters that differ
-from the policy. A parameter that givesNoValue names stays out of it, so
-the policy value applies, and a required one is an error only when the
-policy gives no value. Each x-kubernetes-validations rule of a
+An allowed list preselects the choices whose values the environment value
+holds. A selection holds each allowed list that the claim or the person
+set, and each other parameter that differs from the policy. A parameter
+that givesNoValue names stays out of it, so the policy value applies,
+and a required one is an error only when the policy gives no value. The
+form does not check an allowed list that the claim and the
+person did not set and that the policy gives a value, because the policy
+value applies as it is. Each x-kubernetes-validations rule of a
 claim-editable parameter shows as a hint under it, and each rule of the
 root of an option&#39;s schema shows under the option when the option has a
 claim-editable parameter. The form does not check the rules. A selected
@@ -29509,8 +29632,8 @@ import { fn } from 'storybook/test';</code></pre>
       required: true,
       options: [
         {
-          registration: &quot;elasticsearch&quot;,
-          label: &quot;New Elasticsearch&quot;,
+          registration: &quot;search-store&quot;,
+          label: &quot;New search store&quot;,
           isDefault: true,
           parameters: [
             {
@@ -29721,6 +29844,62 @@ import { fn } from 'storybook/test';</code></pre>
   /&gt;
 );</code></pre>
               <div class="snippet-warning">Incomplete snippet: `databaseServer` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Search server classes in a column</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const SearchServerClassesInAColumn = () =&gt; (
+  &lt;SectionCards
+    section={{
+      name: &quot;secondary-storage&quot;,
+      label: &quot;Secondary storage&quot;,
+      selection: &quot;One&quot;,
+      required: true,
+      options: [withLongNames(searchServer, &quot;search-small&quot;)],
+    }}
+    onChange={fn()}
+    defaultValue={[
+      {
+        section: &quot;secondary-storage&quot;,
+        registration: &quot;search-server&quot;,
+        parameters: { class: &quot;search-small&quot; },
+      },
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `withLongNames`, `searchServer` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Database server classes in a column</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const DatabaseServerClassesInAColumn = () =&gt; (
+  &lt;SectionCards
+    section={{
+      name: &quot;secondary-storage&quot;,
+      label: &quot;Secondary storage&quot;,
+      selection: &quot;One&quot;,
+      required: true,
+      options: [withLongNames(databaseServer, &quot;cloudnative-pg&quot;)],
+    }}
+    onChange={fn()}
+    defaultValue={[
+      {
+        section: &quot;secondary-storage&quot;,
+        registration: &quot;database-server&quot;,
+        parameters: { class: &quot;cloudnative-pg&quot; },
+      },
+    ]}
+  /&gt;
+);</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `withLongNames`, `databaseServer` could not be resolved statically.</div>
             </div>
         </div>
     
@@ -30066,12 +30245,12 @@ import { mergeCluster } from '@/lib/merge';</code></pre>
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Built-in Elasticsearch overrides</span>
+                <span class="ex-name">Built-in search server overrides</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const BuiltInElasticsearchOverrides = (args) =&gt; &lt;SelectionSettingsEditor
+              <pre><code>const BuiltInSearchServerOverrides = (args) =&gt; &lt;SelectionSettingsEditor
   key={JSON.stringify([args.fields, args.schema])}
   secrets={secrets} set={fn()} reset={fn()} fields={parameterFields({
     cluster: {
@@ -30088,20 +30267,23 @@ import { mergeCluster } from '@/lib/merge';</code></pre>
         plugins: [
           {
             section: &quot;secondary-storage&quot;,
-            registration: &quot;elasticsearch&quot;,
-            parameters: { overrides: { replicas: 3, storageSize: &quot;50Gi&quot; } },
+            registration: &quot;search-server&quot;,
+            parameters: {
+              class: &quot;eck&quot;,
+              overrides: { instances: 3, storageSize: &quot;50Gi&quot; },
+            },
           },
         ],
       },
     } as unknown as Resource&lt;&quot;CamundaClusterClaim&quot;&gt;,
     policy: {
       parameters: {
-        elasticsearch: {
-          preset: { value: &quot;medium&quot; },
+        &quot;search-server&quot;: {
+          class: { value: &quot;eck&quot; },
           releaseRef: { value: &quot;camunda-8-9-23&quot; },
           overrides: {
             claimEditable: true,
-            value: { replicas: 1, storageSize: &quot;50Gi&quot; },
+            value: { instances: 1, storageSize: &quot;50Gi&quot; },
           },
         },
       },
@@ -30110,38 +30292,37 @@ import { mergeCluster } from '@/lib/merge';</code></pre>
     registrations: [
       {
         kind: &quot;PluginRegistration&quot;,
-        metadata: { name: &quot;elasticsearch&quot; },
-        spec: { parameters: ELASTICSEARCH },
+        metadata: { name: &quot;search-server&quot; },
+        spec: { parameters: SEARCH_SERVER },
       } as unknown as Resource&lt;&quot;PluginRegistration&quot;&gt;,
     ],
   })} schema={{
     type: &quot;object&quot;,
     properties: {
-      preset: { type: &quot;string&quot;, title: &quot;Preset&quot; },
+      class: { type: &quot;string&quot;, title: &quot;Class&quot; },
+      engine: { type: &quot;string&quot;, title: &quot;Engine&quot;, enum: [&quot;elasticsearch&quot;] },
       releaseRef: { type: &quot;string&quot;, title: &quot;Release&quot; },
       overrides: {
         type: &quot;object&quot;,
         properties: {
-          replicas: { type: &quot;integer&quot;, format: &quot;int32&quot;, minimum: 1 },
-          resources: {
+          instances: { type: &quot;integer&quot;, format: &quot;int32&quot;, minimum: 1 },
+          size: {
             type: &quot;object&quot;,
-            &quot;x-kubernetes-preserve-unknown-fields&quot;: true,
+            properties: {
+              resources: {
+                type: &quot;object&quot;,
+                properties: { requests: QUANTITIES, limits: QUANTITIES },
+              },
+              instanceClass: { type: &quot;string&quot; },
+            },
           },
           storageSize: { type: &quot;string&quot; },
-          scheduling: {
-            type: &quot;object&quot;,
-            &quot;x-kubernetes-preserve-unknown-fields&quot;: true,
-          },
-          podLabels: {
-            type: &quot;object&quot;,
-            additionalProperties: { type: &quot;string&quot; },
-          },
         },
       },
     },
   }}
 /&gt;;</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `Resource`, `ResolvedPolicy`, `ELASTICSEARCH` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `Resource`, `ResolvedPolicy`, `SEARCH_SERVER`, `QUANTITIES` could not be resolved statically.</div>
             </div>
         </div>
     
@@ -33016,22 +33197,22 @@ import { registrationSources, pluginRequest, condition, pluginGrant } from './fi
           
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Built-in elasticsearch with its resources</span>
+                <span class="ex-name">Built-in search server with its resources</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const BuiltInElasticsearch = () =&gt; (
+              <pre><code>const BuiltInSearchServer = () =&gt; (
   &lt;UsedByTab
     rows={usedByRows(
-      &quot;elasticsearch&quot;,
+      &quot;search-server&quot;,
       registrationSources({
         requests: [
           pluginRequest(
             &quot;team-orders&quot;,
             &quot;orders-secondary-storage&quot;,
             {
-              registration: &quot;elasticsearch&quot;,
+              registration: &quot;search-server&quot;,
               section: &quot;secondary-storage&quot;,
               claimRef: { kind: &quot;CamundaClusterClaim&quot;, name: &quot;orders&quot; },
               target: { kind: &quot;CamundaCluster&quot;, name: &quot;orders&quot; },
@@ -33040,21 +33221,15 @@ import { registrationSources, pluginRequest, condition, pluginGrant } from './fi
             {
               conditions: healthy,
               summary: [
-                { label: &quot;Health&quot;, value: &quot;green&quot;, severity: &quot;Info&quot; },
-                { label: &quot;Nodes&quot;, value: &quot;3&quot; },
+                {
+                  label: &quot;SearchServer&quot;,
+                  value: &quot;orders-search, Elasticsearch 9.2.4, Ready&quot;,
+                  severity: &quot;Info&quot;,
+                },
+                { label: &quot;Disk&quot;, value: &quot;50Gi per node&quot;, severity: &quot;Info&quot; },
               ],
               resources: [
-                {
-                  kind: &quot;ElasticsearchCluster&quot;,
-                  name: &quot;orders-es&quot;,
-                  role: &quot;Search and secondary storage&quot;,
-                  onOrphan: &quot;Kept&quot;,
-                },
-                {
-                  kind: &quot;SearchConfig&quot;,
-                  name: &quot;orders-es&quot;,
-                  onOrphan: &quot;Kept&quot;,
-                },
+                { kind: &quot;SearchServer&quot;, name: &quot;orders-search&quot;, onOrphan: &quot;Kept&quot; },
               ],
             },
           ),
@@ -33395,25 +33570,19 @@ waiting?: readonly WaitingRequest[] = []</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">A reference from a preset</span>
+                <span class="ex-name">Server users</span>
                 <span class="badge ok">story ok</span>
               </div>
               
               
-              <pre><code>const AReferenceFromAPreset = () =&gt; (
+              <pre><code>const ServerUsers = () =&gt; (
   &lt;UsersTable
     users={[
       {
-        kind: &quot;ElasticsearchCluster&quot;,
+        kind: &quot;SearchServer&quot;,
         namespace: &quot;team-a&quot;,
-        name: &quot;orders-es&quot;,
-        fields: [&quot;spec.snapshotStorageRef&quot;],
-        preset: &quot;es-small&quot;,
-        ready: {
-          status: &quot;True&quot;,
-          reason: &quot;Healthy&quot;,
-          message: &quot;All checks passed&quot;,
-        },
+        name: &quot;orders-search&quot;,
+        fields: [&quot;spec.backupStorage.objectStorageRef&quot;],
       },
       {
         kind: &quot;DatabaseServer&quot;,

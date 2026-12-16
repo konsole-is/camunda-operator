@@ -46,12 +46,12 @@
           ],
           "warning": "Incomplete snippet: `...presetFixtures()` could not be resolved statically."
         },
-        "setup-presets-presetcreate--copy-of-an-elasticsearch-preset": {
-          "id": "setup-presets-presetcreate--copy-of-an-elasticsearch-preset",
-          "name": "Copy of an Elasticsearch preset",
-          "snippet": "const CopyOfAnElasticsearchPreset = () => (\n  <PresetCreate\n    sources={{ ...presetFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+        "setup-presets-presetcreate--copy-of-a-preset": {
+          "id": "setup-presets-presetcreate--copy-of-a-preset",
+          "name": "Copy of a preset",
+          "snippet": "const CopyOfAPreset = () => (\n  <PresetCreate\n    sources={{ ...presetFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
           "template": [
-            "const CopyOfAnElasticsearchPreset = () => (\n  <PresetCreate",
+            "const CopyOfAPreset = () => (\n  <PresetCreate",
             {
               "kind": "attr",
               "arg": "sources",

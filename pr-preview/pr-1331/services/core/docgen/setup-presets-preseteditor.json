@@ -4,7 +4,7 @@
       "id": "setup-presets-preseteditor",
       "path": "./src/components/setup/presets/preset-editor.stories.tsx",
       "name": "PresetEditor",
-      "description": "PresetEditor edits draft, the body and the description of a preset of\nkind. Every kind edits each field that it can set with the field editors\nof the cluster page, and each group shows the merge rules of the fields\nthat the draft sets. A cluster preset edits the env lists of each scope\nwith EnvScopes. secrets are the Secret refs of each namespace whose\nSecrets the body can name, and a Secret key that one of them lacks shows\nas missing there. The editor names each list of secretsUnread: the lists\nthat secrets needs and that were not read. onDraft gets a function that\napplies each valid edit to a draft. onErrors gets every error that the\neditors show, and an empty list once they show none. While an editor\nshows an error, the draft keeps the last valid value of its field. The\neditors read draft once, so a caller gives the component a new key when\nit replaces the draft. noSecretsText replaces the text of a Secret\nreference setting that has no Secret to pick.",
+      "description": "PresetEditor edits draft, the body and the description of a preset of kind.\nIt edits each field that the preset can set with the field editors of the\ncluster page, and each group shows the merge rules of the fields that the\ndraft sets. It edits the env lists of each scope with EnvScopes. secrets\nare the Secret refs of each namespace whose Secrets the body can name, and\na Secret key that one of them lacks shows as missing there. The editor\nnames each list of secretsUnread: the lists that secrets needs and that\nwere not read. onDraft gets a function that applies each valid edit to a\ndraft. onErrors gets every error that the editors show, and an empty list\nonce they show none. While an editor shows an error, the draft keeps the\nlast valid value of its field. The editors read draft once, so a caller\ngives the component a new key when it replaces the draft. noSecretsText\nreplaces the text of a Secret reference setting that has no Secret to pick.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "PresetEditor",
@@ -15,16 +15,7 @@
             "name": "kind",
             "required": true,
             "type": {
-              "name": "enum",
-              "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
-              "value": [
-                {
-                  "value": "\"CamundaClusterPreset\""
-                },
-                {
-                  "value": "\"ElasticsearchClusterPreset\""
-                }
-              ]
+              "name": "\"CamundaClusterPreset\""
             },
             "description": "",
             "defaultValue": null,
@@ -151,16 +142,12 @@
           "description": "",
           "type": {
             "required": true,
-            "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
-            "name": "enum",
-            "value": [
-              "CamundaClusterPreset",
-              "ElasticsearchClusterPreset"
-            ]
+            "name": "other",
+            "value": "\"CamundaClusterPreset\""
           },
           "table": {
             "type": {
-              "summary": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\""
+              "summary": "\"CamundaClusterPreset\""
             }
           }
         },
