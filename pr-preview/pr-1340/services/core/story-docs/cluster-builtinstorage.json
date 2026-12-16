@@ -6,46 +6,6 @@
       "path": "./src/components/cluster/builtin-storage.stories.tsx",
       "import": "import { BuiltinStorage } from './builtin-storage';\nimport { requestNow, fixtureCondition } from './request-fixtures';",
       "stories": {
-        "cluster-builtinstorage--elasticsearch-cluster": {
-          "id": "cluster-builtinstorage--elasticsearch-cluster",
-          "name": "ElasticsearchCluster",
-          "snippet": "const ElasticsearchCluster = () => (\n  <BuiltinStorage\n    unread={[]}\n    now={requestNow}\n    storage={{\n      kind: \"ElasticsearchCluster\",\n      name: \"orders-es\",\n      object: {\n        apiVersion: \"providers.camunda.io/v1\",\n        kind: \"ElasticsearchCluster\",\n        metadata: { namespace: \"team-a\", name: \"orders-es\" },\n        status: {\n          version: \"8.19.2\",\n          snapshotRepository: \"camunda\",\n          volumes: [\n            { name: \"data-orders-es-0\", capacity: \"32Gi\" },\n            { name: \"data-orders-es-1\", capacity: \"32Gi\" },\n          ],\n          conditions: [fixtureCondition(\"Ready\", \"True\", \"Healthy\")],\n        },\n      } as unknown as Resource<\"ElasticsearchCluster\">,\n    }}\n  />\n);",
-          "template": [
-            "const ElasticsearchCluster = () => (\n  <BuiltinStorage",
-            {
-              "kind": "attr",
-              "arg": "unread",
-              "text": "\n    unread={[]}",
-              "space": "\n    "
-            },
-            {
-              "kind": "attr",
-              "arg": "now",
-              "text": "\n    now={requestNow}",
-              "space": "\n    "
-            },
-            {
-              "kind": "attr",
-              "arg": "storage",
-              "text": "\n    storage={{\n      kind: \"ElasticsearchCluster\",\n      name: \"orders-es\",\n      object: {\n        apiVersion: \"providers.camunda.io/v1\",\n        kind: \"ElasticsearchCluster\",\n        metadata: { namespace: \"team-a\", name: \"orders-es\" },\n        status: {\n          version: \"8.19.2\",\n          snapshotRepository: \"camunda\",\n          volumes: [\n            { name: \"data-orders-es-0\", capacity: \"32Gi\" },\n            { name: \"data-orders-es-1\", capacity: \"32Gi\" },\n          ],\n          conditions: [fixtureCondition(\"Ready\", \"True\", \"Healthy\")],\n        },\n      } as unknown as Resource<\"ElasticsearchCluster\">,\n    }}",
-              "space": "\n    "
-            },
-            {
-              "kind": "attrs",
-              "spread": true,
-              "except": [
-                "unread",
-                "now",
-                "storage"
-              ],
-              "separator": "\n    ",
-              "text": "",
-              "space": "\n    "
-            },
-            "\n  />\n);"
-          ],
-          "warning": "Incomplete snippet: `Resource` could not be resolved statically."
-        },
         "cluster-builtinstorage--database-server-with-archive": {
           "id": "cluster-builtinstorage--database-server-with-archive",
           "name": "DatabaseServer with an archive",
@@ -166,16 +126,16 @@
           ],
           "warning": "Incomplete snippet: `serverClass`, `Resource` could not be resolved statically."
         },
-        "cluster-builtinstorage--not-read-yet": {
-          "id": "cluster-builtinstorage--not-read-yet",
-          "name": "ElasticsearchCluster not read",
-          "snippet": "const NotReadYet = () => (\n  <BuiltinStorage\n    unread={[\"ElasticsearchCluster\"]}\n    now={requestNow}\n    storage={{ kind: \"ElasticsearchCluster\", name: \"orders-es\" }}\n  />\n);",
+        "cluster-builtinstorage--search-server-ready": {
+          "id": "cluster-builtinstorage--search-server-ready",
+          "name": "SearchServer ready",
+          "snippet": "const SearchServerReady = () => (\n  <BuiltinStorage\n    unread={[]}\n    now={requestNow}\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      serverClass: searchServerClass(\"True\"),\n      object: searchServer({\n        version: \"9.4.1\",\n        snapshotRepository: \"orders-search\",\n        ignoredFields: [\"size.instanceClass\"],\n        volumes: [\n          {\n            name: \"elasticsearch-data-orders-search-es-default-0\",\n            capacity: \"50Gi\",\n          },\n        ],\n        conditions: [fixtureCondition(\"Ready\", \"True\", \"Healthy\")],\n      }),\n    }}\n  />\n);",
           "template": [
-            "const NotReadYet = () => (\n  <BuiltinStorage",
+            "const SearchServerReady = () => (\n  <BuiltinStorage",
             {
               "kind": "attr",
               "arg": "unread",
-              "text": "\n    unread={[\"ElasticsearchCluster\"]}",
+              "text": "\n    unread={[]}",
               "space": "\n    "
             },
             {
@@ -187,7 +147,127 @@
             {
               "kind": "attr",
               "arg": "storage",
-              "text": "\n    storage={{ kind: \"ElasticsearchCluster\", name: \"orders-es\" }}",
+              "text": "\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      serverClass: searchServerClass(\"True\"),\n      object: searchServer({\n        version: \"9.4.1\",\n        snapshotRepository: \"orders-search\",\n        ignoredFields: [\"size.instanceClass\"],\n        volumes: [\n          {\n            name: \"elasticsearch-data-orders-search-es-default-0\",\n            capacity: \"50Gi\",\n          },\n        ],\n        conditions: [fixtureCondition(\"Ready\", \"True\", \"Healthy\")],\n      }),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "storage"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `searchServerClass`, `searchServer` could not be resolved statically."
+        },
+        "cluster-builtinstorage--search-server-class-not-accepted": {
+          "id": "cluster-builtinstorage--search-server-class-not-accepted",
+          "name": "SearchServer of a class that no controller accepted",
+          "snippet": "const SearchServerClassNotAccepted = () => (\n  <BuiltinStorage\n    unread={[]}\n    now={requestNow}\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      serverClass: searchServerClass(\"False\"),\n      object: searchServer(),\n    }}\n  />\n);",
+          "template": [
+            "const SearchServerClassNotAccepted = () => (\n  <BuiltinStorage",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "storage",
+              "text": "\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      serverClass: searchServerClass(\"False\"),\n      object: searchServer(),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "storage"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `searchServerClass`, `searchServer` could not be resolved statically."
+        },
+        "cluster-builtinstorage--search-server-class-unread": {
+          "id": "cluster-builtinstorage--search-server-class-unread",
+          "name": "SearchServer while its classes are not read",
+          "snippet": "const SearchServerClassUnread = () => (\n  <BuiltinStorage\n    unread={[\"SearchServerClass\"]}\n    now={requestNow}\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      object: searchServer(),\n    }}\n  />\n);",
+          "template": [
+            "const SearchServerClassUnread = () => (\n  <BuiltinStorage",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[\"SearchServerClass\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "storage",
+              "text": "\n    storage={{\n      kind: \"SearchServer\",\n      name: \"orders-search\",\n      object: searchServer(),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "unread",
+                "now",
+                "storage"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `searchServer` could not be resolved statically."
+        },
+        "cluster-builtinstorage--not-read-yet": {
+          "id": "cluster-builtinstorage--not-read-yet",
+          "name": "SearchServer not read",
+          "snippet": "const NotReadYet = () => (\n  <BuiltinStorage\n    unread={[\"SearchServer\"]}\n    now={requestNow}\n    storage={{ kind: \"SearchServer\", name: \"orders-search\" }}\n  />\n);",
+          "template": [
+            "const NotReadYet = () => (\n  <BuiltinStorage",
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[\"SearchServer\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now={requestNow}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "storage",
+              "text": "\n    storage={{ kind: \"SearchServer\", name: \"orders-search\" }}",
               "space": "\n    "
             },
             {

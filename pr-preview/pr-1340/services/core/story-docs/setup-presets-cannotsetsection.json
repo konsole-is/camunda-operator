@@ -30,31 +30,6 @@
             },
             " />;"
           ]
-        },
-        "setup-presets-cannotsetsection--elasticsearch-preset": {
-          "id": "setup-presets-cannotsetsection--elasticsearch-preset",
-          "name": "Elasticsearch preset",
-          "snippet": "const ElasticsearchPreset = () => (\n  <CannotSetSection kind=\"ElasticsearchClusterPreset\" />\n);",
-          "template": [
-            "const ElasticsearchPreset = () => (\n  <CannotSetSection",
-            {
-              "kind": "attr",
-              "arg": "kind",
-              "text": " kind=\"ElasticsearchClusterPreset\"",
-              "space": " "
-            },
-            {
-              "kind": "attrs",
-              "spread": true,
-              "except": [
-                "kind"
-              ],
-              "separator": " ",
-              "text": "",
-              "space": " "
-            },
-            " />\n);"
-          ]
         }
       }
     }
