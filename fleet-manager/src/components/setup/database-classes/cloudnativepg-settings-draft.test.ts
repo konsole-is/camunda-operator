@@ -2,15 +2,15 @@ import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import { renderObject } from "@/lib/write/git-files";
+import { changeCount } from "../server-classes/settings-draft";
 import {
-  changeCount,
-  draftErrors,
-  draftOf,
-  type SettingsDraft,
-  scheduleError,
-  specOf,
-  updateChange,
-} from "./settings-draft";
+  cloudNativePGDraftErrors,
+  cloudNativePGDraftOf,
+  type CloudNativePGSettingsDraft,
+  cloudNativePGScheduleError,
+  cloudNativePGSpecOf,
+  cloudNativePGUpdateChange,
+} from "./cloudnativepg-settings-draft";
 
 const full = (): CloudNativePGSettings => ({
   apiVersion: "providers.camunda.io/v1",
@@ -52,9 +52,9 @@ const full = (): CloudNativePGSettings => ({
   },
 });
 
-describe("scheduleError", () => {
+describe("cloudNativePGScheduleError", () => {
   it("says that CloudNativePG reads the first of five fields as seconds", () => {
-    expect(scheduleError("0 2 * * *")).toBe(
+    expect(cloudNativePGScheduleError("0 2 * * *")).toBe(
       "The schedule has five fields. CloudNativePG reads the first field as seconds, so the backup runs at another time. Add the seconds first, as in 0 0 2 * * *.",
     );
   });
@@ -62,33 +62,33 @@ describe("scheduleError", () => {
   it.each(["0 0 2 * * *", "@daily", "@every 1h30m", "", " 0 0 2 * * * "])(
     "accepts %j",
     (value) => {
-      expect(scheduleError(value)).toBeUndefined();
+      expect(cloudNativePGScheduleError(value)).toBeUndefined();
     },
   );
 
   it.each(["0 2 * *", "0 0 0 2 * * *"])(
     "asks for six fields in %j",
     (value) => {
-      expect(scheduleError(value)).toBe(
+      expect(cloudNativePGScheduleError(value)).toBe(
         "Use six fields, with the seconds first, as in 0 0 2 * * *, or a descriptor such as @daily.",
       );
     },
   );
 
   it("refuses an unknown descriptor", () => {
-    expect(scheduleError("@sometimes")).toBe(
+    expect(cloudNativePGScheduleError("@sometimes")).toBe(
       "Use a descriptor such as @daily or @every 1h30m.",
     );
   });
 });
 
-describe("draftErrors", () => {
+describe("cloudNativePGDraftErrors", () => {
   it("has none for the settings as they are", () => {
-    expect(draftErrors(draftOf(full()))).toEqual([]);
+    expect(cloudNativePGDraftErrors(cloudNativePGDraftOf(full()))).toEqual([]);
   });
 
   it("reports the schedule, the interval, each refused row, and the map", () => {
-    const draft = draftOf(full());
+    const draft = cloudNativePGDraftOf(full());
     draft.baseBackupSchedule = "0 2 * * *";
     draft.podMonitorInterval = "30 seconds";
     draft.parameters = [
@@ -96,7 +96,7 @@ describe("draftErrors", () => {
       { name: "work_mem", value: "16MB" },
       { name: "work_mem", value: "32MB" },
     ];
-    expect(draftErrors(draft).map((e) => e.path)).toEqual([
+    expect(cloudNativePGDraftErrors(draft).map((e) => e.path)).toEqual([
       "spec.archive.baseBackupSchedule",
       "spec.monitoring.podMonitor.interval",
       "spec.parameters.0",
@@ -105,9 +105,12 @@ describe("draftErrors", () => {
   });
 });
 
-describe("updateChange", () => {
+describe("cloudNativePGUpdateChange", () => {
   it("carries the resourceVersion of the settings as its precondition", () => {
-    const change = updateChange(full(), draftOf(full()));
+    const change = cloudNativePGUpdateChange(
+      full(),
+      cloudNativePGDraftOf(full()),
+    );
     expect(change.preconditions).toEqual({
       "CloudNativePGSettings//default": "42",
     });
@@ -116,7 +119,7 @@ describe("updateChange", () => {
 
   it("writes the spec unchanged when nothing is edited", () => {
     const base = full();
-    const change = updateChange(base, draftOf(base));
+    const change = cloudNativePGUpdateChange(base, cloudNativePGDraftOf(base));
     expect(change.apply[0].spec).toEqual(base.spec);
     expect(change.apply[0].metadata).toEqual({
       name: "default",
@@ -128,16 +131,18 @@ describe("updateChange", () => {
   it("keeps a field of the settings that the draft does not hold", () => {
     const base = full();
     (base.spec as Record<string, unknown>).future = { on: true };
-    expect(updateChange(base, draftOf(base)).apply[0].spec).toMatchObject({
+    expect(
+      cloudNativePGUpdateChange(base, cloudNativePGDraftOf(base)).apply[0].spec,
+    ).toMatchObject({
       future: { on: true },
     });
   });
 
   it("writes an added parameter and leaves out the parameters when no row is left", () => {
     const base = full();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.parameters.push({ name: "shared_buffers", value: "1GB" });
-    expect(updateChange(base, draft).apply[0].spec).toMatchObject({
+    expect(cloudNativePGUpdateChange(base, draft).apply[0].spec).toMatchObject({
       parameters: {
         work_mem: "16MB",
         max_connections: "200",
@@ -145,30 +150,30 @@ describe("updateChange", () => {
       },
     });
     draft.parameters = [];
-    expect(updateChange(base, draft).apply[0].spec).not.toHaveProperty(
-      "parameters",
-    );
+    expect(
+      cloudNativePGUpdateChange(base, draft).apply[0].spec,
+    ).not.toHaveProperty("parameters");
   });
 
   it("adds no block for a field that the user added and removed again", () => {
     const base = full();
     delete base.spec.scheduling;
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.tolerations = [];
-    expect(updateChange(base, draft).apply[0].spec).not.toHaveProperty(
-      "scheduling",
-    );
+    expect(
+      cloudNativePGUpdateChange(base, draft).apply[0].spec,
+    ).not.toHaveProperty("scheduling");
   });
 
   it("leaves out each field that the user cleared and keeps its block", () => {
     const base = full();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.tolerations = [];
     draft.nodeAffinity = undefined;
     draft.podMonitorLabels = undefined;
     draft.baseBackupSchedule = "";
     draft.podAffinity = undefined;
-    const spec = updateChange(base, draft).apply[0]
+    const spec = cloudNativePGUpdateChange(base, draft).apply[0]
       .spec as CloudNativePGSettings["spec"];
     expect(spec.scheduling).toEqual({});
     expect(spec.monitoring).toEqual({ podMonitor: { enabled: false } });
@@ -196,28 +201,34 @@ describe("a field that the draft leaves as it was", () => {
 
   it("counts no change and writes the spec as it is", () => {
     const base = raw();
-    const spec = specOf(base.spec, draftOf(base));
+    const spec = cloudNativePGSpecOf(base.spec, cloudNativePGDraftOf(base));
     expect(changeCount(base.spec, spec)).toBe(0);
-    expect(updateChange(base, draftOf(base)).apply[0].spec).toEqual(base.spec);
+    expect(
+      cloudNativePGUpdateChange(base, cloudNativePGDraftOf(base)).apply[0].spec,
+    ).toEqual(base.spec);
   });
 
   it("keeps each untouched field in its form when another field changes", () => {
     const base = raw();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.parameters = [{ name: "work_mem", value: "16MB" }];
-    const spec = specOf(base.spec, draft);
+    const spec = cloudNativePGSpecOf(base.spec, draft);
     expect(changeCount(base.spec, spec)).toBe(1);
     expect(spec).toEqual({ ...base.spec, parameters: { work_mem: "16MB" } });
   });
 
   it("counts no change when the PodMonitor is turned on and off again", () => {
     const base = raw();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.podMonitorEnabled = true;
-    expect(changeCount(base.spec, specOf(base.spec, draft))).toBe(1);
+    expect(changeCount(base.spec, cloudNativePGSpecOf(base.spec, draft))).toBe(
+      1,
+    );
     draft.podMonitorEnabled = false;
-    expect(changeCount(base.spec, specOf(base.spec, draft))).toBe(0);
-    expect(specOf(base.spec, draft)).toEqual(base.spec);
+    expect(changeCount(base.spec, cloudNativePGSpecOf(base.spec, draft))).toBe(
+      0,
+    );
+    expect(cloudNativePGSpecOf(base.spec, draft)).toEqual(base.spec);
   });
 });
 
@@ -234,16 +245,18 @@ describe("the StorageClass of the data volumes", () => {
     ["", "none", ""],
     ["fast", "named", "fast"],
   ] as const)("reads %j as %s", (value, mode, name) => {
-    const draft = draftOf(withClass(value));
+    const draft = cloudNativePGDraftOf(withClass(value));
     expect(draft.storageClassMode).toBe(mode);
     expect(draft.storageClassName).toBe(name);
   });
 
   it("goes from no StorageClass back to the default StorageClass", () => {
     const base = withClass("");
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.storageClassMode = "default";
-    expect(specOf(base.spec, draft)).not.toHaveProperty("storageClassName");
+    expect(cloudNativePGSpecOf(base.spec, draft)).not.toHaveProperty(
+      "storageClassName",
+    );
   });
 
   it.each([
@@ -251,16 +264,18 @@ describe("the StorageClass of the data volumes", () => {
     ["named", "fast", "fast"],
   ] as const)("writes the mode %s as %j", (mode, name, written) => {
     const base = withClass();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.storageClassMode = mode;
     draft.storageClassName = name;
-    expect(specOf(base.spec, draft).storageClassName).toBe(written);
+    expect(cloudNativePGSpecOf(base.spec, draft).storageClassName).toBe(
+      written,
+    );
   });
 
   it("asks for the name of a named StorageClass", () => {
-    const draft = draftOf(withClass());
+    const draft = cloudNativePGDraftOf(withClass());
     draft.storageClassMode = "named";
-    expect(draftErrors(draft)).toEqual([
+    expect(cloudNativePGDraftErrors(draft)).toEqual([
       {
         path: "spec.storageClassName",
         message: "Enter the name of the StorageClass.",
@@ -274,13 +289,13 @@ describe("the base backup schedule that a save writes", () => {
     [" @daily ", "@daily"],
     ["  0 0 3 * * *", "0 0 3 * * *"],
   ])(
-    "is %j without its outer spaces, as scheduleError checks it",
+    "is %j without its outer spaces, as cloudNativePGScheduleError checks it",
     (typed, sent) => {
       const base = full();
-      const draft = draftOf(base);
+      const draft = cloudNativePGDraftOf(base);
       draft.baseBackupSchedule = typed;
-      expect(scheduleError(typed)).toBeUndefined();
-      expect(specOf(base.spec, draft).archive).toEqual({
+      expect(cloudNativePGScheduleError(typed)).toBeUndefined();
+      expect(cloudNativePGSpecOf(base.spec, draft).archive).toEqual({
         baseBackupSchedule: sent,
       });
     },
@@ -338,7 +353,7 @@ const odd = (): CloudNativePGSettings => ({
 // edit may change.
 const CONTROL_EDITS: readonly [
   string,
-  (draft: SettingsDraft) => void,
+  (draft: CloudNativePGSettingsDraft) => void,
   string[],
 ][] = [
   [
@@ -450,15 +465,18 @@ const CONTROL_EDITS: readonly [
   ],
 ];
 
-describe("specOf writes only the field of the control that changed", () => {
+describe("cloudNativePGSpecOf writes only the field of the control that changed", () => {
   it.each(CONTROL_EDITS)(
     "an edit of the %s on settings with every other field in an odd form",
     (_control, change, paths) => {
       const base = odd();
-      const draft = draftOf(base);
+      const draft = cloudNativePGDraftOf(base);
       change(draft);
 
-      const changed = differences(base.spec, specOf(base.spec, draft));
+      const changed = differences(
+        base.spec,
+        cloudNativePGSpecOf(base.spec, draft),
+      );
 
       expect(changed.length).toBeGreaterThan(0);
       for (const path of changed)
@@ -473,21 +491,26 @@ describe("specOf writes only the field of the control that changed", () => {
     "a clear of the %s on settings that set every field leaves the others as they are",
     (_control, change, paths) => {
       // full sets each control, over the odd forms.
-      const edited = draftOf(odd());
+      const edited = cloudNativePGDraftOf(odd());
       for (const [, edit] of CONTROL_EDITS) edit(edited);
-      const full = { ...odd(), spec: specOf(odd().spec, edited) };
+      const full = { ...odd(), spec: cloudNativePGSpecOf(odd().spec, edited) };
       // The fields of the draft that change edits get the value that they
       // have for settings without them.
-      const start = draftOf(odd());
-      const probe = draftOf(odd());
+      const start = cloudNativePGDraftOf(odd());
+      const probe = cloudNativePGDraftOf(odd());
       change(probe);
-      const none = draftOf({ ...full, spec: {} });
-      const draft = draftOf(full);
-      for (const key of Object.keys(start) as (keyof SettingsDraft)[])
+      const none = cloudNativePGDraftOf({ ...full, spec: {} });
+      const draft = cloudNativePGDraftOf(full);
+      for (const key of Object.keys(
+        start,
+      ) as (keyof CloudNativePGSettingsDraft)[])
         if (JSON.stringify(probe[key]) !== JSON.stringify(start[key]))
           (draft as Record<string, unknown>)[key] = none[key];
 
-      const changed = differences(full.spec, specOf(full.spec, draft));
+      const changed = differences(
+        full.spec,
+        cloudNativePGSpecOf(full.spec, draft),
+      );
 
       // A block that the clear leaves empty shows as a change at the block.
       expect(changed.length).toBeGreaterThan(0);
@@ -508,7 +531,7 @@ describe("specOf writes only the field of the control that changed", () => {
 describe("the manifest that the Git writer commits", () => {
   it("keeps the untouched fields of a block whose other field changed", () => {
     const base = odd();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.podMonitorEnabled = true;
     draft.nodeAffinity = {
       requiredDuringSchedulingIgnoredDuringExecution: {
@@ -517,7 +540,7 @@ describe("the manifest that the Git writer commits", () => {
     };
 
     const committed = parse(
-      renderObject(updateChange(base, draft).apply[0]).text,
+      renderObject(cloudNativePGUpdateChange(base, draft).apply[0]).text,
     ) as CloudNativePGSettings;
 
     expect(committed.spec.monitoring).toEqual({
@@ -534,10 +557,17 @@ describe("the manifest that the Git writer commits", () => {
 describe("changeCount", () => {
   it("counts each top-level field that the draft changes", () => {
     const base = full();
-    const draft = draftOf(base);
+    const draft = cloudNativePGDraftOf(base);
     draft.baseBackupSchedule = "@daily";
     draft.parameters = [{ name: "work_mem", value: "32MB" }];
-    expect(changeCount(base.spec, specOf(base.spec, draft))).toBe(2);
-    expect(changeCount(base.spec, specOf(base.spec, draftOf(base)))).toBe(0);
+    expect(changeCount(base.spec, cloudNativePGSpecOf(base.spec, draft))).toBe(
+      2,
+    );
+    expect(
+      changeCount(
+        base.spec,
+        cloudNativePGSpecOf(base.spec, cloudNativePGDraftOf(base)),
+      ),
+    ).toBe(0);
   });
 });

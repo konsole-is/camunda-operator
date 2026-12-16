@@ -10,7 +10,6 @@ import type { ValidationError } from "@/lib/schema";
 import type { Change } from "@/lib/write/types";
 import {
   type Control,
-  changeCount as countChanges,
   copyMap,
   filledMap,
   settingsUpdateChange,
@@ -20,19 +19,18 @@ import {
   storageClassOf,
 } from "../server-classes/settings-draft";
 
-export type { StorageClassMode };
-
 type Spec = CloudNativePGSettings["spec"];
 type Scheduling = NonNullable<Spec["scheduling"]>;
 
 /**
- * SettingsDraft is the spec of one CloudNativePGSettings as the editor
- * holds it, one field for each control of the editor. An empty string is
- * not set. podMonitorEnabled is false also while the settings do not set
- * enabled. parameters keeps the rows as the user typed them, so a row
- * without a name or a name in two rows stays until draftErrors reports it.
+ * CloudNativePGSettingsDraft is the spec of one CloudNativePGSettings as
+ * the editor holds it, one field for each control of the editor. An empty
+ * string is not set. podMonitorEnabled is false also while the settings do
+ * not set enabled. parameters keeps the rows as the user typed them, so a
+ * row without a name or a name in two rows stays until
+ * cloudNativePGDraftErrors reports it.
  */
-export type SettingsDraft = {
+export type CloudNativePGSettingsDraft = {
   imageRepository: string;
   storageClassMode: StorageClassMode;
   storageClassName: string;
@@ -50,9 +48,9 @@ export type SettingsDraft = {
   parameters: ParameterRow[];
 };
 
-// CONTROLS holds each control of the editor. specOf writes a path of the
-// spec only through its control.
-const CONTROLS: readonly Control<SettingsDraft>[] = [
+// CONTROLS holds each control of the editor. cloudNativePGSpecOf writes a
+// path of the spec only through its control.
+const CONTROLS: readonly Control<CloudNativePGSettingsDraft>[] = [
   {
     draft: ["imageRepository"],
     path: ["imageRepository"],
@@ -138,12 +136,12 @@ const DESCRIPTOR =
   /^@((year|annual|month|week|dai|hour)ly|midnight|every (\d{1,6}(\.\d{1,6})?[hms])+)$/;
 
 /**
- * draftOf returns the draft of settings, with the parameters sorted by
- * name, or an empty draft without settings.
+ * cloudNativePGDraftOf returns the draft of settings, with the parameters
+ * sorted by name, or an empty draft without settings.
  */
-export function draftOf(
+export function cloudNativePGDraftOf(
   settings: CloudNativePGSettings | undefined,
-): SettingsDraft {
+): CloudNativePGSettingsDraft {
   const spec: Spec = settings?.spec ?? {};
   const monitor = spec.monitoring?.podMonitor;
   return {
@@ -171,27 +169,30 @@ export function draftOf(
 }
 
 /**
- * specOf returns the spec that a save of draft writes over base, by one
- * rule at every depth: a field whose control draft leaves as draftOf gave
- * it stays as base holds it, also inside a block whose other field changed.
- * A field whose control the user changed takes the value of draft, and a
- * field that the user cleared is absent. So a draft without an edit gives
- * base. The schedule is written without its outer spaces. A field of base
- * that no control edits stays.
+ * cloudNativePGSpecOf returns the spec that a save of draft writes over
+ * base, by one rule at every depth: a field whose control draft leaves as
+ * cloudNativePGDraftOf gave it stays as base holds it, also inside a block
+ * whose other field changed. A field whose control the user changed takes
+ * the value of draft, and a field that the user cleared is absent. So a
+ * draft without an edit gives base. The schedule is written without its
+ * outer spaces. A field of base that no control edits stays.
  */
-export function specOf(base: Spec, draft: SettingsDraft): Spec {
-  const start = draftOf({ spec: base } as CloudNativePGSettings);
+export function cloudNativePGSpecOf(
+  base: Spec,
+  draft: CloudNativePGSettingsDraft,
+): Spec {
+  const start = cloudNativePGDraftOf({ spec: base } as CloudNativePGSettings);
   return specFromControls(base, draft, start, CONTROLS);
 }
 
 /**
- * scheduleError returns why value is not a base backup schedule of
- * CloudNativePG, or undefined. An empty value is not an error: the API
- * server then sets its default. A five-field value gets its own message,
- * because CloudNativePG reads its first field as seconds. The dry run of
- * the review checks the bounds of each field.
+ * cloudNativePGScheduleError returns why value is not a base backup
+ * schedule of CloudNativePG, or undefined. An empty value is not an error:
+ * the API server then sets its default. A five-field value gets its own
+ * message, because CloudNativePG reads its first field as seconds. The dry
+ * run of the review checks the bounds of each field.
  */
-export function scheduleError(value: string): string | undefined {
+export function cloudNativePGScheduleError(value: string): string | undefined {
   const text = value.trim();
   if (text === "") return undefined;
   if (text.startsWith("@"))
@@ -206,21 +207,24 @@ export function scheduleError(value: string): string | undefined {
 }
 
 /**
- * draftErrors returns one error for each rule that draft breaks, with the
- * spec path of the field: a named StorageClass without a name, the base
- * backup schedule (scheduleError), the PodMonitor interval, each parameter row at spec.parameters.<row>, counted
+ * cloudNativePGDraftErrors returns one error for each rule that draft
+ * breaks, with the spec path of the field: a named StorageClass without a
+ * name, the base backup schedule (cloudNativePGScheduleError), the
+ * PodMonitor interval, each parameter row at spec.parameters.<row>, counted
  * from 0, and the parameters as one map at spec.parameters. The editors of
  * the other fields report their own errors. The dry run of the review
  * checks the rules again.
  */
-export function draftErrors(draft: SettingsDraft): ValidationError[] {
+export function cloudNativePGDraftErrors(
+  draft: CloudNativePGSettingsDraft,
+): ValidationError[] {
   const errors: ValidationError[] = [];
   if (draft.storageClassMode === "named" && draft.storageClassName === "")
     errors.push({
       path: "spec.storageClassName",
       message: "Enter the name of the StorageClass.",
     });
-  const schedule = scheduleError(draft.baseBackupSchedule);
+  const schedule = cloudNativePGScheduleError(draft.baseBackupSchedule);
   if (schedule)
     errors.push({ path: "spec.archive.baseBackupSchedule", message: schedule });
   if (draft.podMonitorInterval && !INTERVAL.test(draft.podMonitorInterval))
@@ -237,25 +241,20 @@ export function draftErrors(draft: SettingsDraft): ValidationError[] {
   return errors;
 }
 
-/** changeCount counts the top-level fields of the spec that differ between before and after. */
-export function changeCount(before: Spec, after: Spec): number {
-  return countChanges(before, after);
-}
-
 /**
- * updateChange applies base with the spec of specOf, with the
- * resourceVersion of base as its precondition, and without force. It keeps
- * the labels and the annotations of base, without the last applied file of
- * kubectl.
+ * cloudNativePGUpdateChange applies base with the spec of
+ * cloudNativePGSpecOf, with the resourceVersion of base as its
+ * precondition, and without force. It keeps the labels and the annotations
+ * of base, without the last applied file of kubectl.
  */
-export function updateChange(
+export function cloudNativePGUpdateChange(
   base: CloudNativePGSettings,
-  draft: SettingsDraft,
+  draft: CloudNativePGSettingsDraft,
 ): Change {
   return settingsUpdateChange(
     "CloudNativePGSettings",
     base,
-    specOf(base.spec, draft),
+    cloudNativePGSpecOf(base.spec, draft),
     `Change the CloudNativePG settings ${base.metadata.name ?? ""}`,
   );
 }

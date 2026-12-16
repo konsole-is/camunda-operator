@@ -39,18 +39,18 @@ import {
   SettingsEditorFrame,
 } from "../server-classes/settings-editor-parts";
 import {
+  changeCount,
   STORAGE_CLASS_MODES,
   type StorageClassMode,
 } from "../server-classes/settings-draft";
 import { useClassSources } from "../server-classes/sources";
 import {
-  changeCount,
-  draftErrors,
-  draftOf,
-  type SettingsDraft,
-  specOf,
-  updateChange,
-} from "./settings-draft";
+  cloudNativePGDraftErrors,
+  cloudNativePGDraftOf,
+  type CloudNativePGSettingsDraft,
+  cloudNativePGSpecOf,
+  cloudNativePGUpdateChange,
+} from "./cloudnativepg-settings-draft";
 
 const KNOWN_SETTINGS_GROUP = DATABASE_CLASSES.settings.group;
 const KNOWN_SETTINGS_KIND = DATABASE_CLASSES.settings.kind;
@@ -104,7 +104,7 @@ export function CloudNativePGSettingsEditor({
     live,
     isNew: false,
     listed: sources.settings.map((s) => s.metadata.name ?? ""),
-    draftOf,
+    draftOf: cloudNativePGDraftOf,
     listHref: classesHref(DATABASE_CLASSES),
     hrefOf: (n) =>
       settingsHref(DATABASE_CLASSES, {
@@ -138,12 +138,12 @@ export function CloudNativePGSettingsEditor({
 
   const errorsOf = (field: string) => (errors: ValidationError[]) =>
     setFieldErrors((all) => ({ ...all, [field]: errors }));
-  const set = (patch: Partial<SettingsDraft>) =>
+  const set = (patch: Partial<CloudNativePGSettingsDraft>) =>
     editor.setDraft((d) => ({ ...d, ...patch }));
-  const own = draftErrors(draft);
+  const own = cloudNativePGDraftErrors(draft);
   const allErrors = [...own, ...Object.values(fieldErrors).flat()];
   const ownError = (path: string) => own.find((e) => e.path === path)?.message;
-  const count = changeCount(base.spec, specOf(base.spec, draft));
+  const count = changeCount(base.spec, cloudNativePGSpecOf(base.spec, draft));
   const ref = { group: KNOWN_SETTINGS_GROUP, kind: KNOWN_SETTINGS_KIND, name };
   const classes = classesOfSettings(sources.classes, ref);
   const classesRead = !unread.includes(DATABASE_CLASSES.classKind);
@@ -238,7 +238,10 @@ export function CloudNativePGSettingsEditor({
             rows={6}
             defaultValue={draft.nodeAffinity}
             onChange={(value) =>
-              set({ nodeAffinity: value as SettingsDraft["nodeAffinity"] })
+              set({
+                nodeAffinity:
+                  value as CloudNativePGSettingsDraft["nodeAffinity"],
+              })
             }
             onErrors={errorsOf("nodeAffinity")}
           />
@@ -248,7 +251,9 @@ export function CloudNativePGSettingsEditor({
             rows={6}
             defaultValue={draft.podAffinity}
             onChange={(value) =>
-              set({ podAffinity: value as SettingsDraft["podAffinity"] })
+              set({
+                podAffinity: value as CloudNativePGSettingsDraft["podAffinity"],
+              })
             }
             onErrors={errorsOf("podAffinity")}
           />
@@ -355,7 +360,10 @@ export function CloudNativePGSettingsEditor({
             errors={allErrors}
             onDiscard={editor.discard}
             onReview={() =>
-              editor.review({ change: updateChange(base, draft), kind: "save" })
+              editor.review({
+                change: cloudNativePGUpdateChange(base, draft),
+                kind: "save",
+              })
             }
           />
         )
