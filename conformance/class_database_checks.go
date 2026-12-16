@@ -50,7 +50,7 @@ var classStatusChecks = []classCheck{
 				"names a missing object gets Accepted=False with the reason InvalidParameters. A class without " +
 				"parametersRef gets only the first half.",
 		},
-		run: checkClassAccepted,
+		run: checkClassAccepted[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -59,7 +59,7 @@ var classStatusChecks = []classCheck{
 				"generation, and the status.version of spec.version. Each entry of status.ignoredFields is a field " +
 				"that the server sets.",
 		},
-		run: checkClassServerReady,
+		run: checkClassServerReady[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -68,7 +68,7 @@ var classStatusChecks = []classCheck{
 				"SizeFormMissing, and the message names the size form of the class.",
 			Skippable: true,
 		},
-		run: checkClassSizeForm,
+		run: checkClassSizeForm[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -77,7 +77,7 @@ var classStatusChecks = []classCheck{
 				"the reason ClassNotAccepted.",
 			Skippable: true,
 		},
-		run: checkClassSettingsMissing,
+		run: checkClassSettingsMissing[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -85,7 +85,7 @@ var classStatusChecks = []classCheck{
 			Description: "A class of another controller, its server, and a server of a missing class " +
 				"get no status, finalizer, contract, or event in the quiet window.",
 		},
-		run: checkClassOwnOnly,
+		run: checkClassOwnOnly[ClassConfig],
 	},
 }
 
@@ -133,7 +133,7 @@ var classContractChecks = []classCheck{
 				"its generation, and a status.systemIdentifier.",
 			Skippable: true,
 		},
-		run: checkClassContractReachable,
+		run: checkClassContractReachable[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -141,7 +141,7 @@ var classContractChecks = []classCheck{
 			Description: "After a change of spec.databaseServerConfig, the contract of the new name has the server " +
 				"as controller owner. The contract of the old name is gone.",
 		},
-		run: checkClassContractRename,
+		run: checkClassContractRename[ClassConfig],
 	},
 }
 
@@ -153,7 +153,7 @@ var classLifecycleChecks = []classCheck{
 			Description: "With spec.suspend true, the server gets Ready=True with the reason Suspended and keeps its " +
 				"contract. With spec.suspend false again, it gets Ready=True with another reason.",
 		},
-		run: checkClassSuspend,
+		run: checkClassSuspend[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -161,7 +161,7 @@ var classLifecycleChecks = []classCheck{
 			Description: "A deleted class that a server names stays for the quiet window. It is gone after the " +
 				"server is gone.",
 		},
-		run: checkClassFinalizer,
+		run: checkClassFinalizer[ClassConfig],
 	},
 	{
 		Check: Check{
@@ -169,7 +169,7 @@ var classLifecycleChecks = []classCheck{
 			Description: "After the server is deleted, the server and its contract are gone, and no Secret or " +
 				"DatabaseServerConfig has an owner reference to it.",
 		},
-		run: checkClassDelete,
+		run: checkClassDelete[ClassConfig],
 	},
 }
 
