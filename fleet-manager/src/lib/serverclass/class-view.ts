@@ -1,15 +1,15 @@
 // This module runs in the browser and on the server.
-import type { DatabaseServer } from "@/generated/crds/databaseserver";
-import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import { type ClassState, classState } from "@/lib/serverclass/state";
 import {
-  CLASSES_HREF,
+  classesHref,
+  type ServerLike,
   type SettingsRef,
   serversOfClass,
   settingsHref,
 } from "./classes";
+import type { ServerClassKind } from "./kinds";
+import { type ClassState, type ServerClass, classState } from "./state";
 
-/** ClassRow is one class of the list of database classes. */
+/** ClassRow is one class of the list of the classes of a kind. */
 export type ClassRow = {
   name: string;
   controller: string;
@@ -48,7 +48,7 @@ export type ServerRow = {
  * the class has no Accepted condition. updating is true while the
  * condition is for an older generation of the class. deleting is true
  * while the class waits for its deletion. settings.href is the editor of
- * the settings, for a kind that the fleet manager can edit.
+ * the settings, for the settings kind that the fleet manager edits.
  */
 export type ClassDetail = {
   name: string;
@@ -66,15 +66,15 @@ export type ClassDetail = {
   servers: ServerRow[];
 };
 
-/** classHref is the path of the page of the class called name. */
-export function classHref(name: string): string {
-  return `${CLASSES_HREF}/${encodeURIComponent(name)}`;
+/** classHref is the path of the page of the class of kind called name. */
+export function classHref(kind: ServerClassKind, name: string): string {
+  return `${classesHref(kind)}/${encodeURIComponent(name)}`;
 }
 
 /** classRow returns the row of cls, with the number of servers of servers that name it. */
 export function classRow(
-  cls: DatabaseServerClass,
-  servers: readonly DatabaseServer[],
+  cls: ServerClass,
+  servers: readonly ServerLike[],
 ): ClassRow {
   const name = cls.metadata.name ?? "";
   return {
@@ -86,10 +86,14 @@ export function classRow(
   };
 }
 
-/** classDetail returns the page of cls, with the servers of servers that name it. */
+/**
+ * classDetail returns the page of cls, a class of kind, with the servers of
+ * servers that name it.
+ */
 export function classDetail(
-  cls: DatabaseServerClass,
-  servers: readonly DatabaseServer[],
+  kind: ServerClassKind,
+  cls: ServerClass,
+  servers: readonly ServerLike[],
 ): ClassDetail {
   const name = cls.metadata.name ?? "";
   const condition = cls.status?.conditions?.find((c) => c.type === "Accepted");
@@ -115,7 +119,7 @@ export function classDetail(
         group: ref.group,
         kind: ref.kind,
         name: ref.name,
-        ...(settingsHref(ref) && { href: settingsHref(ref) }),
+        ...(settingsHref(kind, ref) && { href: settingsHref(kind, ref) }),
       },
     }),
     offers: (cls.spec.sizes ?? []).map((offer) => ({
@@ -143,7 +147,7 @@ function amounts(
   return `${request ?? "-"} / ${limit ?? "-"}`;
 }
 
-function serverRow(server: DatabaseServer): ServerRow {
+function serverRow(server: ServerLike): ServerRow {
   const ready = server.status?.conditions?.find((c) => c.type === "Ready");
   return {
     namespace: server.metadata.namespace ?? "",

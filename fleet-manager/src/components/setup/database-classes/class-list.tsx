@@ -7,7 +7,8 @@ import {
   type ClassRow,
   classHref,
   classRow,
-} from "@/lib/databaseservers/class-view";
+} from "@/lib/serverclass/class-view";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import { byCodeUnit } from "@/lib/policy/json";
 import { type ClassSnapshot, useClassSources } from "./sources";
@@ -69,7 +70,7 @@ export function ClassList({
           .map((row) => ({
             id: row.name,
             label: row.name,
-            href: classHref(row.name),
+            href: classHref(DATABASE_CLASSES, row.name),
             sort: {
               name: row.name,
               controller: row.controller,

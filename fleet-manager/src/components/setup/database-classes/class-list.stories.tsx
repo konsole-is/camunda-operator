@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { classRow } from "@/lib/databaseservers/class-view";
+import { classRow } from "@/lib/serverclass/class-view";
 import { ClassList } from "./class-list";
 import { classFixtures } from "./fixtures";
 

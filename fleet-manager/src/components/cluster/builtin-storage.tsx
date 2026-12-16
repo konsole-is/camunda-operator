@@ -3,7 +3,6 @@ import { ConditionList } from "@/components/fleet/condition-list";
 import { NotRead } from "@/components/fleet/not-read";
 import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
 import { LINK } from "@/components/setup/plugins/tab-parts";
-import { classHref } from "@/lib/databaseservers/class-view";
 import {
   TableBody,
   TableCell,
@@ -11,6 +10,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { classHref } from "@/lib/serverclass/class-view";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
 import { Term, Terms } from "./claim-tab";
 import { DetailSection } from "./detail-section";
 import { type BuiltinStorage as Storage, storageFacts } from "./requests";
@@ -70,7 +71,7 @@ export function BuiltinStorage({
               <Term label="Class">
                 {storage.kind === "DatabaseServer" && storage.serverClass ? (
                   <Link
-                    href={classHref(facts.serverClass.name)}
+                    href={classHref(DATABASE_CLASSES, facts.serverClass.name)}
                     className={LINK}
                   >
                     {facts.serverClass.name}

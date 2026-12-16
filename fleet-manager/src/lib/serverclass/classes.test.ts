@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import {
-  classesOfSettings,
-  KNOWN_SETTINGS_KIND,
-  serversOfClass,
-  settingsHref,
-} from "./classes";
+import { classesOfSettings, serversOfClass, settingsHref } from "./classes";
+import { DATABASE_CLASSES } from "./kinds";
 
 function server(
   namespace: string,
@@ -72,7 +68,7 @@ function withSettings(
 
 const settings = {
   group: "providers.camunda.io",
-  kind: KNOWN_SETTINGS_KIND,
+  kind: "CloudNativePGSettings",
   name: "default",
 };
 
@@ -103,22 +99,24 @@ describe("classesOfSettings", () => {
 
 describe("settingsHref", () => {
   it("links CloudNativePGSettings and returns undefined for another kind or group", () => {
-    expect(settingsHref(settings)).toBe(
+    expect(settingsHref(DATABASE_CLASSES, settings)).toBe(
       "/setup/database-class-settings/CloudNativePGSettings/default",
     );
-    expect(settingsHref({ ...settings, name: "a b" })).toBe(
+    expect(settingsHref(DATABASE_CLASSES, { ...settings, name: "a b" })).toBe(
       "/setup/database-class-settings/CloudNativePGSettings/a%20b",
     );
     expect(
-      settingsHref({
+      settingsHref(DATABASE_CLASSES, {
         group: "example.com",
         kind: "ManagedPostgresSettings",
         name: "production",
       }),
     ).toBeUndefined();
     expect(
-      settingsHref({ ...settings, kind: "OtherSettings" }),
+      settingsHref(DATABASE_CLASSES, { ...settings, kind: "OtherSettings" }),
     ).toBeUndefined();
-    expect(settingsHref({ ...settings, group: "example.com" })).toBeUndefined();
+    expect(
+      settingsHref(DATABASE_CLASSES, { ...settings, group: "example.com" }),
+    ).toBeUndefined();
   });
 });

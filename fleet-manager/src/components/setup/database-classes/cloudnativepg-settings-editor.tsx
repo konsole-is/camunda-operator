@@ -23,15 +23,14 @@ import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import { fullSchemas } from "@/generated/fieldschema";
-import { classHref } from "@/lib/databaseservers/class-view";
+import { classHref } from "@/lib/serverclass/class-view";
 import {
-  CLASSES_HREF,
-  KNOWN_SETTINGS_GROUP,
-  KNOWN_SETTINGS_KIND,
+  classesHref,
   classesOfSettings,
   serversOfClass,
   settingsHref,
-} from "@/lib/databaseservers/classes";
+} from "@/lib/serverclass/classes";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import type { ValidationError } from "@/lib/schema";
 import { classState } from "@/lib/serverclass/state";
@@ -61,6 +60,9 @@ export type SettingsActions = {
   previewChange: (change: Change) => Promise<Preview>;
   applyChange: (change: Change) => Promise<WriteResult>;
 };
+
+const KNOWN_SETTINGS_GROUP = DATABASE_CLASSES.settings.group;
+const KNOWN_SETTINGS_KIND = DATABASE_CLASSES.settings.kind;
 
 const STORAGE_CLASS_MODES: readonly (readonly [StorageClassMode, string])[] = [
   ["default", "The default StorageClass of the cluster"],
@@ -118,13 +120,13 @@ export function CloudNativePGSettingsEditor({
     isNew: false,
     listed: sources.settings.map((s) => s.metadata.name ?? ""),
     draftOf,
-    listHref: CLASSES_HREF,
+    listHref: classesHref(DATABASE_CLASSES),
     hrefOf: (n) =>
-      settingsHref({
+      settingsHref(DATABASE_CLASSES, {
         group: KNOWN_SETTINGS_GROUP,
         kind: KNOWN_SETTINGS_KIND,
         name: n,
-      }) ?? CLASSES_HREF,
+      }) ?? classesHref(DATABASE_CLASSES),
     onReset: () => setFieldErrors({}),
   });
   const { base, draft, reviewing, locked, trackInput } = editor;
@@ -450,7 +452,7 @@ function ClassesPanel({
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
                 >
                   <Link
-                    href={classHref(className)}
+                    href={classHref(DATABASE_CLASSES, className)}
                     className="relative font-mono text-info underline hit-area hover:text-text"
                   >
                     {className}

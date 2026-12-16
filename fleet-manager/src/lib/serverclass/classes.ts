@@ -1,24 +1,29 @@
 // This module runs in the browser and on the server.
-import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import { byCodeUnit } from "@/lib/policy/json";
-
-/** KNOWN_SETTINGS_KIND is the settings kind that the fleet manager can edit. */
-export const KNOWN_SETTINGS_KIND = "CloudNativePGSettings";
-
-/** KNOWN_SETTINGS_GROUP is the API group of KNOWN_SETTINGS_KIND. */
-export const KNOWN_SETTINGS_GROUP = "providers.camunda.io";
+import type { ServerClassKind } from "./kinds";
+import type { ServerClass } from "./state";
 
 /** SettingsRef names the settings object of a class, as spec.parametersRef does. */
 export type SettingsRef = { group: string; kind: string; name: string };
 
-type ServerLike = {
+/** ServerLike is the part of a server of any kind that the class pages read. */
+export type ServerLike = {
   metadata: { name?: string; namespace?: string };
   spec: { class: string };
+  status?: {
+    conditions?: {
+      type: string;
+      status: "True" | "False" | "Unknown";
+      reason: string;
+      message: string;
+    }[];
+    version?: string;
+  };
 };
 
 type ClassLike = {
   metadata: { name?: string };
-  spec: Pick<DatabaseServerClass["spec"], "parametersRef">;
+  spec: Pick<ServerClass["spec"], "parametersRef">;
 };
 
 /**
@@ -58,23 +63,22 @@ export function classesOfSettings<C extends ClassLike>(
     .sort((a, b) => byCodeUnit(a.metadata.name ?? "", b.metadata.name ?? ""));
 }
 
-/** CLASSES_SLUG is the first segment under /setup of the list and the pages of the classes. */
-export const CLASSES_SLUG = "database-classes";
-
-/** CLASSES_HREF is the path of the list of the classes. */
-export const CLASSES_HREF = `/setup/${CLASSES_SLUG}`;
-
-/** CLASS_SETTINGS_SLUG is the first segment under /setup of the editor of a settings object. */
-export const CLASS_SETTINGS_SLUG = "database-class-settings";
+/** classesHref returns the path of the list of the classes of kind. */
+export function classesHref(kind: ServerClassKind): string {
+  return `/setup/${kind.classesSlug}`;
+}
 
 /**
  * settingsHref returns the path of the editor of the settings object ref,
  * outside the paths of the class pages, so no class name can take it.
- * Only a CloudNativePGSettings of providers.camunda.io has an editor, so
- * any other ref gives undefined.
+ * Only the settings kind of kind, in its group, has an editor, so any
+ * other ref gives undefined.
  */
-export function settingsHref(ref: SettingsRef): string | undefined {
-  if (ref.group !== KNOWN_SETTINGS_GROUP || ref.kind !== KNOWN_SETTINGS_KIND)
+export function settingsHref(
+  kind: ServerClassKind,
+  ref: SettingsRef,
+): string | undefined {
+  if (ref.group !== kind.settings.group || ref.kind !== kind.settings.kind)
     return undefined;
-  return `/setup/${CLASS_SETTINGS_SLUG}/${KNOWN_SETTINGS_KIND}/${encodeURIComponent(ref.name)}`;
+  return `/setup/${kind.settingsSlug}/${kind.settings.kind}/${encodeURIComponent(ref.name)}`;
 }

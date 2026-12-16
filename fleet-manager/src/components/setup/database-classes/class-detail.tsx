@@ -8,8 +8,9 @@ import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
 import {
   type ClassDetail as Detail,
   classDetail,
-} from "@/lib/databaseservers/class-view";
-import type { SettingsRead } from "@/lib/databaseservers/settings-object";
+} from "@/lib/serverclass/class-view";
+import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
+import type { SettingsRead } from "@/lib/serverclass/settings-object";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import { SettingsReference } from "./settings-reference";
 import {
@@ -43,7 +44,7 @@ export function ClassDetailPage({
 }): ReactNode {
   const unread = unreadKinds({ errors, stale });
   const cls = sources.classes.find((c) => c.metadata.name === name);
-  const detail = cls && classDetail(cls, sources.servers);
+  const detail = cls && classDetail(DATABASE_CLASSES, cls, sources.servers);
   const known =
     detail?.settings?.href &&
     sources.settings.find((s) => s.metadata.name === detail.settings?.name);

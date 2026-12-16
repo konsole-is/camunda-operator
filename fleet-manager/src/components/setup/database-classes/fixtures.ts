@@ -1,7 +1,7 @@
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
-import type { SettingsRead } from "@/lib/databaseservers/settings-object";
+import type { SettingsRead } from "@/lib/serverclass/settings-object";
 import type { ClassSources } from "./sources";
 
 const condition = (

@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 import { Panel, ShowYaml, Term, Terms } from "@/components/cluster/claim-tab";
 import { notReadText } from "@/components/fleet/not-read";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
-import type { SettingsRef } from "@/lib/databaseservers/classes";
+import type { SettingsRef } from "@/lib/serverclass/classes";
 import {
   CLASS_SETTINGS_READ_LABEL,
   type SettingsRead,
-} from "@/lib/databaseservers/settings-object";
+} from "@/lib/serverclass/settings-object";
 
 /**
  * SettingsReference is the Settings panel of a class page. settings is the
