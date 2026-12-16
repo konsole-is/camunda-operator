@@ -181,6 +181,7 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
       clusterClaim("team-pay", "current", { releaseRef: "camunda-8-9-1" }),
     ],
     databaseServers: [],
+    searchServers: [],
     clusterPresets: [
       {
         apiVersion: "core.camunda.io/v1",
@@ -231,4 +232,60 @@ export function rolloutData(over: Partial<RolloutData> = {}): RolloutData {
     rdbmsBackups: [],
     ...over,
   };
+}
+
+/**
+ * ordersSearchServer holds the PluginRequest orders-search of the claim
+ * orders, which made the eck SearchServer orders-search, for rolloutData.
+ * ownVersion sets spec.version of the server.
+ */
+export function ordersSearchServer(
+  ownVersion?: string,
+): Pick<RolloutData, "requests" | "searchServers"> {
+  return {
+    requests: [
+      {
+        apiVersion: "plugins.camunda.io/v1alpha1",
+        kind: "PluginRequest",
+        metadata: {
+          namespace: "team-orders",
+          name: "orders-search",
+          labels: { [CLAIM_LABEL]: "orders" },
+        },
+        spec: {},
+        status: {
+          resources: [{ kind: "SearchServer", name: "orders-search" }],
+        },
+      } as unknown as Resource<"PluginRequest">,
+    ],
+    searchServers: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "SearchServer",
+        metadata: { namespace: "team-orders", name: "orders-search" },
+        spec: {
+          class: "eck",
+          engine: "elasticsearch",
+          releaseRef: "camunda-8-9-0",
+          ...(ownVersion && { version: ownVersion }),
+        },
+      } as unknown as Resource<"SearchServer">,
+    ],
+  };
+}
+
+/** releaseWithSearch returns targetRelease with the Camunda version camunda and, when es is set, that Elasticsearch version. */
+export function releaseWithSearch(
+  camunda: string,
+  es?: string,
+): Resource<"CamundaRelease"> {
+  return {
+    ...targetRelease,
+    spec: {
+      version: camunda,
+      ...(es && {
+        searchServer: { versions: [{ engine: "elasticsearch", version: es }] },
+      }),
+    },
+  } as Resource<"CamundaRelease">;
 }

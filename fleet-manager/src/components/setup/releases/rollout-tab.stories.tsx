@@ -5,6 +5,8 @@ import type { Change, KubeObject } from "@/lib/write/types";
 import {
   cluster,
   clusterClaim,
+  ordersSearchServer,
+  releaseWithSearch,
   rolloutData,
   targetRelease,
 } from "./rollout-fixtures";
@@ -295,4 +297,25 @@ export const ListThatCannotBeRead: Story = {
 export const WithoutSettings: Story = {
   name: "Without settings",
   args: { mode: undefined },
+};
+
+export const MoveReviewBelowTheSearchFloor: Story = {
+  name: "Move review below the search floor",
+  args: {
+    release: releaseWithSearch("8.10.1", "9.2.4"),
+    data: rolloutData(ordersSearchServer()),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = canvas.getByRole("link", { name: "orders" }).closest("tr")!;
+    await userEvent.click(within(row).getByRole("button", { name: "Move" }));
+    const review = await canvas.findByRole("region", {
+      name: "Review the move",
+    });
+    await expect(
+      await within(review).findByText(
+        /The search server orders-search takes version 9\.2\.4 of the release\. Camunda 8\.10 needs Elasticsearch 8\.19 or later, or 9\.4 or later\./,
+      ),
+    ).toBeVisible();
+  },
 };

@@ -143,3 +143,34 @@ func TestLowestFloorText(t *testing.T) {
 
 	assert.Equal(t, "Elasticsearch 8.19 or later, or 9.2 or later", engine.LowestFloorText())
 }
+
+func TestNames(t *testing.T) {
+	assert.Equal(t, []v1.SearchEngine{v1.SearchEngineElasticsearch}, Names())
+
+	for _, name := range Names() {
+		_, err := For(name)
+		assert.NoError(t, err, name)
+	}
+}
+
+func TestFloor(t *testing.T) {
+	engine, err := For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+
+	for minor, want := range map[camundaversion.Minor]camundaversion.ESFloor{
+		camundaversion.Minor89:  {Major8Minor: 19, Major9Minor: 2},
+		camundaversion.Minor810: {Major8Minor: 19, Major9Minor: 4},
+	} {
+		facts, ok := camundaversion.FactsFor(minor)
+		require.True(t, ok, minor)
+
+		assert.Equal(t, want, engine.Floor(facts), minor)
+	}
+}
+
+func TestLowestFloor(t *testing.T) {
+	engine, err := For(v1.SearchEngineElasticsearch)
+	require.NoError(t, err)
+
+	assert.Equal(t, camundaversion.ESFloor{Major8Minor: 19, Major9Minor: 2}, engine.LowestFloor())
+}

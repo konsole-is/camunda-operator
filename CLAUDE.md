@@ -149,8 +149,9 @@ make fleet-scenarios-test   # fleet-manager/ only: the pages in Playwright on th
 ```
 
 Run the `fleet-*` gates when a change touches `fleet-manager/`. Run `make fleet-generate` also
-when a change touches a CRD or a condition type of `api/`. They need the Node.js
-of `fleet-manager/.node-version`, which `.tool-versions` pins too. pnpm refuses any other version.
+when a change touches a CRD or a condition type of `api/`, or a floor of `pkg/camundaversion`.
+They need the Node.js of `fleet-manager/.node-version`, which `.tool-versions` pins too. pnpm
+refuses any other version.
 `make fleet-test`, `make fleet-app-test`, and `make fleet-scenarios-test` also need Go, because they
 run `make setup-envtest`.
 
