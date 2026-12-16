@@ -182,18 +182,18 @@ func checkClassRecovery(ctx context.Context, s *classSuite) error {
 		)
 	}
 
-	identity, err := s.identity(ctx, contract.Name)
+	identity, err := recoveryIdentity(ctx, s, contract.Name)
 	if err != nil {
 		return err
 	}
 
-	target, err := s.waitTarget(ctx, server.Name, time.Now())
+	target, err := recoveryTarget(ctx, s, server.Name, time.Now())
 	if err != nil {
 		return err
 	}
 
 	req := recoveryRequest(s.cfg.Namespace, target)
-	if err := s.requestRecovery(ctx, contract, req); err != nil {
+	if err := requestRecovery(ctx, s, contract, req); err != nil {
 		return err
 	}
 
@@ -265,10 +265,10 @@ func probedAfter(contract *v1.DatabaseServerConfig, answer *v1.RecoveryOutcome) 
 	return nil
 }
 
-// identity waits within the Ready timeout for a reachable contract called
-// name, and returns its status.systemIdentifier. It returns an empty string
-// at once when the run skips CLASS-CONTRACT-REACHABLE.
-func (s *classSuite) identity(ctx context.Context, name string) (string, error) {
+// recoveryIdentity waits within the Ready timeout for a reachable contract
+// called name, and returns its status.systemIdentifier. It returns an empty
+// string at once when the run skips CLASS-CONTRACT-REACHABLE.
+func recoveryIdentity(ctx context.Context, s *classSuite, name string) (string, error) {
 	if s.cfg.skips(ClassContractReachable) {
 		return "", nil
 	}
@@ -288,11 +288,16 @@ func (s *classSuite) identity(ctx context.Context, name string) (string, error) 
 	return identity, err
 }
 
-// waitTarget waits within the Recovery timeout for a target time of a
+// recoveryTarget waits within the Recovery timeout for a target time of a
 // recovery that lies inside the restore span of the server called name, and
 // at least the clock gap of the run in the past. It looks for a target from
 // the time from on, cut to the second.
-func (s *classSuite) waitTarget(ctx context.Context, name string, from time.Time) (time.Time, error) {
+func recoveryTarget(ctx context.Context, s *classSuite, name string, from time.Time) (time.Time, error) {
+	gap := s.clockGap
+	if gap == 0 {
+		gap = recoveryClockGap
+	}
+
 	target := from.UTC().Truncate(time.Second)
 	what := fmt.Sprintf("a target time of the recovery inside the restore span of %s", name)
 	err := waitFor(ctx, s.cfg.Timeouts.Recovery, what, func(ctx context.Context) error {
@@ -307,7 +312,7 @@ func (s *classSuite) waitTarget(ctx context.Context, name string, from time.Time
 			return problem
 		}
 
-		if age := time.Since(target); age < s.clockGap {
+		if age := time.Since(target); age < gap {
 			return fmt.Errorf("the target time %s is only %s in the past", target.Format(time.RFC3339), age)
 		}
 
@@ -353,8 +358,9 @@ func recoveryRequest(namespace string, at time.Time) v1.RecoveryRequest {
 
 // requestRecovery applies req as spec.recovery on contract, under
 // recoveryFieldManager, without force.
-func (s *classSuite) requestRecovery(
+func requestRecovery(
 	ctx context.Context,
+	s *classSuite,
 	contract *v1.DatabaseServerConfig,
 	req v1.RecoveryRequest,
 ) error {

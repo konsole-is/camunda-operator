@@ -34,25 +34,25 @@ import (
 // on the server of the template, and returns the server as it read it last.
 // When the first wait of the run fails, every later call fails at once with
 // that failure.
-func (s *classSuite) waitReady(ctx context.Context) (*v1.DatabaseServer, error) {
+func (s *serverClassSuite[Cfg, S, C, K]) waitReady(ctx context.Context) (S, error) {
+	var server S
 	if s.neverReady != nil {
-		return nil, s.neverReady
+		return server, s.neverReady
 	}
 
 	o, err := s.objects(ctx)
 	if err != nil {
-		return nil, err
+		return server, err
 	}
 
 	if err := o.need(o.server); err != nil {
-		return nil, err
+		return server, err
 	}
 
-	var server *v1.DatabaseServer
 	what := fmt.Sprintf("Ready=True for its generation on %s", describe(o.server))
-	err = waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
+	err = waitFor(ctx, s.settings.Timeouts.Ready, what, func(ctx context.Context) error {
 		var err error
-		if server, err = s.server(ctx, o.server.Name); err != nil {
+		if server, err = s.server(ctx, o.server.GetName()); err != nil {
 			return err
 		}
 
@@ -70,62 +70,64 @@ func (s *classSuite) waitReady(ctx context.Context) (*v1.DatabaseServer, error) 
 }
 
 // readyForGeneration says whether server has Ready=True for its generation.
-func readyForGeneration(server *v1.DatabaseServer) error {
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+func readyForGeneration[S statusObject](server S) error {
+	ready := meta.FindStatusCondition(*server.GetStatusConditions(), v1.ConditionReady)
 	switch {
 	case ready == nil:
 		return errors.New("the server has no Ready condition")
 	case ready.Status != metav1.ConditionTrue:
 		return fmt.Errorf("the server has Ready=%s with the reason %s: %s", ready.Status, ready.Reason, ready.Message)
-	case ready.ObservedGeneration != server.Generation:
+	case ready.ObservedGeneration != server.GetGeneration():
 		return fmt.Errorf(
 			"the Ready condition has observedGeneration %d, and the server has generation %d",
 			ready.ObservedGeneration,
-			server.Generation,
+			server.GetGeneration(),
 		)
 	}
 
 	return nil
 }
 
-// server gets the DatabaseServer called name in the namespace of the run.
-func (s *classSuite) server(ctx context.Context, name string) (*v1.DatabaseServer, error) {
-	var server v1.DatabaseServer
-	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.cfg.Namespace, Name: name}, &server); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServer %s/%s: %w", s.cfg.Namespace, name, err)
+// server gets the server called name in the namespace of the run.
+func (s *serverClassSuite[Cfg, S, C, K]) server(ctx context.Context, name string) (S, error) {
+	server := s.kind.newServer()
+	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.settings.Namespace, Name: name}, server); err != nil {
+		var none S
+		return none, fmt.Errorf("getting the %s %s/%s: %w", server.GetKind(), s.settings.Namespace, name, err)
 	}
 
-	return &server, nil
+	return server, nil
 }
 
-// class gets the DatabaseServerClass called name.
-func (s *classSuite) class(ctx context.Context, name string) (*v1.DatabaseServerClass, error) {
-	var class v1.DatabaseServerClass
-	if err := s.client.Get(ctx, client.ObjectKey{Name: name}, &class); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServerClass %s: %w", name, err)
+// class gets the class called name.
+func (s *serverClassSuite[Cfg, S, C, K]) class(ctx context.Context, name string) (C, error) {
+	class := s.kind.newClass()
+	if err := s.client.Get(ctx, client.ObjectKey{Name: name}, class); err != nil {
+		var none C
+		return none, fmt.Errorf("getting the %s %s: %w", class.GetKind(), name, err)
 	}
 
-	return &class, nil
+	return class, nil
 }
 
-// contract gets the DatabaseServerConfig called name in the namespace of the
-// run.
-func (s *classSuite) contract(ctx context.Context, name string) (*v1.DatabaseServerConfig, error) {
-	var contract v1.DatabaseServerConfig
-	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.cfg.Namespace, Name: name}, &contract); err != nil {
-		return nil, fmt.Errorf("getting the DatabaseServerConfig %s/%s: %w", s.cfg.Namespace, name, err)
+// contract gets the contract called name in the namespace of the run.
+func (s *serverClassSuite[Cfg, S, C, K]) contract(ctx context.Context, name string) (K, error) {
+	contract := s.kind.newContract()
+	if err := s.client.Get(ctx, client.ObjectKey{Namespace: s.settings.Namespace, Name: name}, contract); err != nil {
+		var none K
+		return none, fmt.Errorf("getting the %s %s/%s: %w", contract.GetKind(), s.settings.Namespace, name, err)
 	}
 
-	return &contract, nil
+	return contract, nil
 }
 
 // ownedByServer says whether server is the controller owner of obj.
-func ownedByServer(obj client.Object, server *v1.DatabaseServer) error {
+func ownedByServer(obj, server client.Object) error {
 	owner := metav1.GetControllerOf(obj)
 	switch {
 	case owner == nil:
 		return fmt.Errorf("%s has no controller owner reference", describe(obj))
-	case owner.UID != server.UID:
+	case owner.UID != server.GetUID():
 		return fmt.Errorf(
 			"the controller owner of %s is the %s %s with the UID %s, not %s with the UID %s",
 			describe(obj),
@@ -133,7 +135,7 @@ func ownedByServer(obj client.Object, server *v1.DatabaseServer) error {
 			owner.Name,
 			owner.UID,
 			describe(server),
-			server.UID,
+			server.GetUID(),
 		)
 	}
 
@@ -141,7 +143,7 @@ func ownedByServer(obj client.Object, server *v1.DatabaseServer) error {
 }
 
 // deleteExact deletes obj when it still has its UID.
-func (s *classSuite) deleteExact(ctx context.Context, obj client.Object) error {
+func (s *serverClassSuite[Cfg, S, C, K]) deleteExact(ctx context.Context, obj client.Object) error {
 	uid := obj.GetUID()
 	if err := s.client.Delete(ctx, obj, client.Preconditions{UID: &uid}); err != nil {
 		return fmt.Errorf("deleting %s: %w", describe(obj), err)
@@ -152,7 +154,7 @@ func (s *classSuite) deleteExact(ctx context.Context, obj client.Object) error {
 
 // gone says whether obj is deleted, or replaced by an object of the same name
 // with another UID.
-func (s *classSuite) gone(ctx context.Context, obj client.Object) (bool, error) {
+func (s *serverClassSuite[Cfg, S, C, K]) gone(ctx context.Context, obj client.Object) (bool, error) {
 	current, ok := obj.DeepCopyObject().(client.Object)
 	if !ok {
 		return false, fmt.Errorf("%s is not a client.Object", describe(obj))
@@ -169,17 +171,24 @@ func (s *classSuite) gone(ctx context.Context, obj client.Object) (bool, error) 
 	return current.GetUID() != obj.GetUID(), nil
 }
 
+// mergeFrom returns a merge patch from the state that obj has now, for a
+// change that the caller makes to obj after the call.
+func mergeFrom(obj client.Object) (client.Patch, error) {
+	base, ok := obj.DeepCopyObject().(client.Object)
+	if !ok {
+		return nil, fmt.Errorf("%s is not a client.Object", describe(obj))
+	}
+
+	return client.MergeFrom(base), nil
+}
+
 // describe names obj with its kind, and with its namespace when it has one,
 // for example "the DatabaseServer orders/conformance-x7k2p".
 func describe(obj client.Object) string {
 	kind := "object"
-	switch obj.(type) {
-	case *v1.DatabaseServerClass:
-		kind = "DatabaseServerClass"
-	case *v1.DatabaseServer:
-		kind = "DatabaseServer"
-	case *v1.DatabaseServerConfig:
-		kind = "DatabaseServerConfig"
+	switch obj := obj.(type) {
+	case interface{ GetKind() string }:
+		kind = obj.GetKind()
 	case *corev1.Secret:
 		kind = "Secret"
 	}

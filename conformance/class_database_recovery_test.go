@@ -19,11 +19,13 @@ package conformance
 import (
 	"regexp"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -302,4 +304,44 @@ func TestProbedAfterNeedsAProbeAtOrAfterTheAnswer(t *testing.T) {
 	assert.NoError(t, probedAfter(contract, answer))
 
 	assert.Error(t, probedAfter(contract, nil))
+}
+
+func TestRecoveryTargetWaitsForTheDefaultClockGap(t *testing.T) {
+	tests := []struct {
+		name    string
+		age     time.Duration
+		problem string
+	}{
+		{name: "a target younger than the gap", age: 5 * time.Second, problem: "in the past"},
+		{name: "a target older than the gap", age: 15 * time.Second},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				cfg := validClassConfig()
+				cfg.Timeouts.Recovery = 100 * time.Millisecond
+				now := time.Now()
+				server := &v1.DatabaseServer{
+					ObjectMeta: metav1.ObjectMeta{Namespace: cfg.Namespace, Name: "conformance-x7k2p"},
+					Status: v1.DatabaseServerStatus{
+						ReachableFrom:  new(metav1.NewTime(now.Add(-time.Hour))),
+						ReachableUntil: new(metav1.NewTime(now.Add(time.Hour))),
+					},
+				}
+				s := newClassTestSuite(t, cfg, interceptor.Funcs{}, server)
+				require.Zero(t, s.clockGap, "the run leaves the clock gap to its default")
+
+				from := now.Add(-tt.age)
+				got, err := recoveryTarget(t.Context(), s, server.Name, from)
+
+				if tt.problem != "" {
+					assert.ErrorContains(t, err, tt.problem)
+					return
+				}
+				require.NoError(t, err)
+				assert.Equal(t, from.UTC().Truncate(time.Second), got)
+			})
+		})
+	}
 }
