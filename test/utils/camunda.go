@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net/http"
 	"regexp"
 	"slices"
 	"strconv"
@@ -159,6 +160,29 @@ type CamundaResponse struct {
 	URL string
 	// Body is the body of the final response.
 	Body string
+}
+
+// undeliveredDetail is the detail of the problem that the Camunda gateway
+// answers when it finds no partition to deliver a request to.
+const undeliveredDetail = "Expected to handle request, but request could not be delivered"
+
+// Undelivered reports whether r is the answer of a Camunda gateway that found
+// no partition to deliver the request to. No broker saw such a request.
+// Another 503 UNAVAILABLE, such as a connect timeout, is false.
+func (r CamundaResponse) Undelivered() bool {
+	if r.Status != http.StatusServiceUnavailable {
+		return false
+	}
+
+	var problem struct {
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	if err := json.Unmarshal([]byte(r.Body), &problem); err != nil {
+		return false
+	}
+
+	return problem.Title == "UNAVAILABLE" && problem.Detail == undeliveredDetail
 }
 
 // CamundaREST performs req with curl, follows redirects, and returns the

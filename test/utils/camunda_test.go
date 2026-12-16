@@ -17,6 +17,7 @@ limitations under the License.
 package utils
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -141,6 +142,65 @@ func TestUncoveredPartitions(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, UncoveredPartitions(tt.exported, tt.backups))
+		})
+	}
+}
+
+func TestCamundaResponseUndelivered(t *testing.T) {
+	problem := func(title, detail string) string {
+		return `{"type":"about:blank","title":"` + title + `","status":503,"detail":"` + detail +
+			`","instance":"/v2/deployments"}`
+	}
+
+	tests := []struct {
+		name string
+		resp CamundaResponse
+		want bool
+	}{
+		{
+			name: "a gateway that found no partition to deliver to",
+			resp: CamundaResponse{
+				Status: http.StatusServiceUnavailable,
+				Body:   problem("UNAVAILABLE", "Expected to handle request, but request could not be delivered"),
+			},
+			want: true,
+		},
+		{
+			name: "a connect timeout",
+			resp: CamundaResponse{
+				Status: http.StatusServiceUnavailable,
+				Body: problem(
+					"UNAVAILABLE",
+					"Expected to handle request, but a connection timeout exception occurred",
+				),
+			},
+		},
+		{
+			name: "a broker under back pressure",
+			resp: CamundaResponse{
+				Status: http.StatusServiceUnavailable,
+				Body:   problem("RESOURCE_EXHAUSTED", "Expected to handle request, but request could not be delivered"),
+			},
+		},
+		{
+			name: "the undelivered detail with another status",
+			resp: CamundaResponse{
+				Status: http.StatusInternalServerError,
+				Body:   problem("UNAVAILABLE", "Expected to handle request, but request could not be delivered"),
+			},
+		},
+		{
+			name: "a 503 whose body is not a problem",
+			resp: CamundaResponse{Status: http.StatusServiceUnavailable, Body: "upstream connect error"},
+		},
+		{
+			name: "a success",
+			resp: CamundaResponse{Status: http.StatusOK, Body: `{"deploymentKey":"1"}`},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.resp.Undelivered())
 		})
 	}
 }
