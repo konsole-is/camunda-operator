@@ -1242,7 +1242,7 @@ import { fn } from 'storybook/test';</code></pre>
   reset={fn()}
   invalid={fn()}
   context={{
-    secondaryStorage: &quot;elasticsearch&quot;,
+    secondaryStorage: &quot;search&quot;,
     backupStorage: true,
     managementAuthConfigs: [&quot;central&quot;, &quot;keycloak&quot;],
     lock: () =&gt; undefined,
@@ -1266,7 +1266,7 @@ import { fn } from 'storybook/test';</code></pre>
   reset={fn()}
   invalid={fn()}
   context={{
-    secondaryStorage: &quot;elasticsearch&quot;,
+    secondaryStorage: &quot;search&quot;,
     backupStorage: true,
     managementAuthConfigs: [&quot;central&quot;, &quot;keycloak&quot;],
     lock: urlLock,
@@ -1597,7 +1597,7 @@ import { fn } from 'storybook/test';</code></pre>
               
               <pre><code>const BackUpNowOnElasticsearch = () =&gt; (
   &lt;BackupHeaderActions
-    context={context(&quot;elasticsearch&quot;)}
+    context={context(&quot;search&quot;)}
     apply={fn(async (): Promise&lt;WriteResult&gt; =&gt; ({ ok: true, mode: &quot;direct&quot; }))}
     show={fn()}
   /&gt;
@@ -4818,7 +4818,7 @@ preset?: string
 
 ready?: ConditionLike
 
-storage?: &quot;elasticsearch&quot; | &quot;rdbms&quot;
+storage?: &quot;search&quot; | &quot;rdbms&quot;
 
 version?: string</code></pre>
           </div>
@@ -4852,7 +4852,7 @@ import { launchLinks } from './launch';</code></pre>
     environment=&quot;Production&quot;
     version=&quot;8.9.23&quot;
     preset=&quot;medium&quot;
-    storage=&quot;elasticsearch&quot;
+    storage=&quot;search&quot;
     links={launchLinks(&quot;https://orders.example.com&quot;, undefined)}
   /&gt;
 );</code></pre>
@@ -28287,7 +28287,7 @@ import { fn } from 'storybook/test';</code></pre>
   const [failed, setFailed] = useState&lt;FailedMove&gt;();
   return (
     &lt;RolloutTab
-      release={targetRelease} data={{ ...twoCanMove(), elasticsearchBackups: [] }} mode=&quot;direct&quot; actions={{
+      release={targetRelease} data={{ ...twoCanMove(), searchBackups: [] }} mode=&quot;direct&quot; actions={{
         previewMove: fn(async (c: Change) =&gt; ({
           objects: c.apply.map(changed),
           errors: c.takeOver
@@ -29290,11 +29290,14 @@ in place of the rows of the values that they cover. A change of the
 class removes the size of the size values, so the size of the
 environment applies until the person picks a size for the new class. The
 form checks the size values by the rules of the operator.
-Nothing is preselected in an allowed list unless the environment value is
-one of its names. A selection holds only the parameters that differ
-from the policy. A parameter that givesNoValue names stays out of it, so
-the policy value applies, and a required one is an error only when the
-policy gives no value. Each x-kubernetes-validations rule of a
+An allowed list preselects the choices whose values the environment value
+holds. A selection holds each allowed list that the claim or the person
+set, and each other parameter that differs from the policy. A parameter
+that givesNoValue names stays out of it, so the policy value applies,
+and a required one is an error only when the policy gives no value. The
+form does not check an allowed list that the claim and the
+person did not set and that the policy gives a value, because the policy
+value applies as it is. Each x-kubernetes-validations rule of a
 claim-editable parameter shows as a hint under it, and each rule of the
 root of an option&#39;s schema shows under the option when the option has a
 claim-editable parameter. The form does not check the rules. A selected
