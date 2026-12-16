@@ -1,0 +1,90 @@
+{
+  "components": {
+    "setup-permissionstable": {
+      "id": "setup-permissionstable",
+      "name": "PermissionsTable",
+      "path": "./src/components/setup/permissions-table.stories.tsx",
+      "import": "import { PermissionsTable } from './permissions-table';",
+      "stories": {
+        "setup-permissionstable--rules": {
+          "id": "setup-permissionstable--rules",
+          "name": "Rules",
+          "snippet": "const Rules = () => (\n  <PermissionsTable permissions={{ rules, incomplete: false }} />\n);",
+          "template": [
+            "const Rules = () => (\n  <PermissionsTable",
+            {
+              "kind": "attr",
+              "arg": "permissions",
+              "text": " permissions={{ rules, incomplete: false }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "permissions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `rules` could not be resolved statically."
+        },
+        "setup-permissionstable--incomplete": {
+          "id": "setup-permissionstable--incomplete",
+          "name": "Incomplete",
+          "snippet": "const Incomplete = () => (\n  <PermissionsTable permissions={{ rules, incomplete: true }} />\n);",
+          "template": [
+            "const Incomplete = () => (\n  <PermissionsTable",
+            {
+              "kind": "attr",
+              "arg": "permissions",
+              "text": " permissions={{ rules, incomplete: true }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "permissions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `rules` could not be resolved statically."
+        },
+        "setup-permissionstable--read-failed": {
+          "id": "setup-permissionstable--read-failed",
+          "name": "Read failed",
+          "snippet": "const ReadFailed = () => (\n  <PermissionsTable\n    permissions={{\n      error:\n        'selfsubjectrulesreviews.authorization.k8s.io is forbidden: User \"system:serviceaccount:fleet:fleet-manager\" cannot create resource',\n    }}\n  />\n);",
+          "template": [
+            "const ReadFailed = () => (\n  <PermissionsTable",
+            {
+              "kind": "attr",
+              "arg": "permissions",
+              "text": "\n    permissions={{\n      error:\n        'selfsubjectrulesreviews.authorization.k8s.io is forbidden: User \"system:serviceaccount:fleet:fleet-manager\" cannot create resource',\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "permissions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

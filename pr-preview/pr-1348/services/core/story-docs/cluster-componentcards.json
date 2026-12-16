@@ -1,0 +1,232 @@
+{
+  "components": {
+    "cluster-componentcards": {
+      "id": "cluster-componentcards",
+      "name": "ComponentCards",
+      "path": "./src/components/cluster/component-cards.stories.tsx",
+      "import": "import { ComponentCards } from './component-card';\nimport { fn } from 'storybook/test';\nimport { componentCards, sectionCards, overviewHref } from './cards';",
+      "stories": {
+        "cluster-componentcards--all-used-and-ready": {
+          "id": "cluster-componentcards--all-used-and-ready",
+          "name": "All used and ready",
+          "snippet": "const AllUsedAndReady = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={componentCards({\n      spec: standalone,\n      pods: allPods,\n      conditions: [\n        \"ZeebeReady\",\n        \"GatewayReady\",\n        \"OperateReady\",\n        \"TasklistReady\",\n        \"AdminReady\",\n        \"ConnectorsReady\",\n      ].map(healthy),\n      optimize,\n      usage: allPods.map((p, i) =>\n        usage(p.metadata?.name ?? \"\", 0.1 * (i + 1), 0.8 * 1024 ** 3),\n      ),\n      partitions: threePartitions.map((p) => ({\n        ...p,\n        followers: [...p.followers],\n      })),\n    })}\n    hrefOf={(id) => `?tab=overview&component=${id}`}\n  />\n);",
+          "template": [
+            "const AllUsedAndReady = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={componentCards({\n      spec: standalone,\n      pods: allPods,\n      conditions: [\n        \"ZeebeReady\",\n        \"GatewayReady\",\n        \"OperateReady\",\n        \"TasklistReady\",\n        \"AdminReady\",\n        \"ConnectorsReady\",\n      ].map(healthy),\n      optimize,\n      usage: allPods.map((p, i) =>\n        usage(p.metadata?.name ?? \"\", 0.1 * (i + 1), 0.8 * 1024 ** 3),\n      ),\n      partitions: threePartitions.map((p) => ({\n        ...p,\n        followers: [...p.followers],\n      })),\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={(id) => `?tab=overview&component=${id}`}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards",
+                "hrefOf"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `standalone`, `allPods`, `healthy`, `optimize`, `usage`, `threePartitions` could not be resolved statically."
+        },
+        "cluster-componentcards--section-cards": {
+          "id": "cluster-componentcards--section-cards",
+          "name": "Section cards",
+          "snippet": "const SectionCards = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={[\n      ...allUsedAndReady,\n      ...sectionCards([\n        section(\"cloud-identity\", \"Cloud identity\", 1, \"aws-iam-role\", {\n          request: request(\"orders-cloud-identity\", {\n            summary: [{ label: \"Role\", value: \"orders-camunda\" }],\n            resources: [resource(\"IAMRole\", \"orders-camunda\")],\n          }),\n          condition: healthy(\"Ready\"),\n        }),\n        section(\"backup-storage\", \"Backup storage\", 2, \"aws-s3\", {\n          request: request(\"orders-backup-storage\", {\n            summary: [{ label: \"Bucket\", value: \"orders-backups-eu-west-1\" }],\n            resources: [\n              resource(\"S3Bucket\", \"orders-backups-eu-west-1\"),\n              resource(\"Grant\", \"orders-backup-storage-read\"),\n            ],\n          }),\n          condition: {\n            status: \"False\",\n            reason: \"GrantRejected\",\n            message: \"Grant orders-backup-storage-read has Ready=False\",\n          },\n        }),\n        section(\"encryption-key\", \"Encryption key\", 3, \"aws-kms-key\", {\n          request: request(\"orders-encryption-key\", {\n            summary: [\n              { label: \"Key\", value: \"Pending deletion\", severity: \"Error\" },\n            ],\n            resources: [resource(\"KMSKey\", \"orders-encryption-key\")],\n          }),\n          condition: {\n            status: \"False\",\n            reason: \"KeyPendingDeletion\",\n            message: \"The key is scheduled for deletion\",\n          },\n        }),\n        section(\"access\", \"Access\", 4, \"gateway-access\"),\n      ]),\n    ]}\n    hrefOf={(id) => overviewHref(id as CardId)}\n  />\n);",
+          "template": [
+            "const SectionCards = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={[\n      ...allUsedAndReady,\n      ...sectionCards([\n        section(\"cloud-identity\", \"Cloud identity\", 1, \"aws-iam-role\", {\n          request: request(\"orders-cloud-identity\", {\n            summary: [{ label: \"Role\", value: \"orders-camunda\" }],\n            resources: [resource(\"IAMRole\", \"orders-camunda\")],\n          }),\n          condition: healthy(\"Ready\"),\n        }),\n        section(\"backup-storage\", \"Backup storage\", 2, \"aws-s3\", {\n          request: request(\"orders-backup-storage\", {\n            summary: [{ label: \"Bucket\", value: \"orders-backups-eu-west-1\" }],\n            resources: [\n              resource(\"S3Bucket\", \"orders-backups-eu-west-1\"),\n              resource(\"Grant\", \"orders-backup-storage-read\"),\n            ],\n          }),\n          condition: {\n            status: \"False\",\n            reason: \"GrantRejected\",\n            message: \"Grant orders-backup-storage-read has Ready=False\",\n          },\n        }),\n        section(\"encryption-key\", \"Encryption key\", 3, \"aws-kms-key\", {\n          request: request(\"orders-encryption-key\", {\n            summary: [\n              { label: \"Key\", value: \"Pending deletion\", severity: \"Error\" },\n            ],\n            resources: [resource(\"KMSKey\", \"orders-encryption-key\")],\n          }),\n          condition: {\n            status: \"False\",\n            reason: \"KeyPendingDeletion\",\n            message: \"The key is scheduled for deletion\",\n          },\n        }),\n        section(\"access\", \"Access\", 4, \"gateway-access\"),\n      ]),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={(id) => overviewHref(id as CardId)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards",
+                "hrefOf"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `allUsedAndReady`, `section`, `request`, `resource`, `healthy`, `CardId` could not be resolved statically."
+        },
+        "cluster-componentcards--long-summary-label": {
+          "id": "cluster-componentcards--long-summary-label",
+          "name": "Long summary label",
+          "snippet": "const LongSummaryLabel = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={[\n      ...allUsedAndReady,\n      ...sectionCards([\n        section(\"cloud-identity\", \"Cloud identity\", 1, \"oidc-identity\", {\n          request: request(\"orders-cloud-identity\", {\n            summary: [\n              {\n                label: \"Issuer\",\n                value: \"https://login.example.com/realms/camunda\",\n              },\n            ],\n            resources: [],\n          }),\n          condition: healthy(\"Ready\"),\n        }),\n        section(\n          \"secondary-storage\",\n          \"Secondary storage\",\n          5,\n          \"existing-search\",\n          {\n            request: request(\"orders-secondary-storage\", {\n              summary: [\n                {\n                  label: \"SearchConfig\",\n                  value: \"orders-storage, Ready\",\n                },\n              ],\n              resources: [],\n            }),\n            condition: healthy(\"Ready\"),\n          },\n        ),\n      ]),\n    ]}\n    hrefOf={(id) => overviewHref(id as CardId)}\n  />\n);",
+          "template": [
+            "const LongSummaryLabel = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={[\n      ...allUsedAndReady,\n      ...sectionCards([\n        section(\"cloud-identity\", \"Cloud identity\", 1, \"oidc-identity\", {\n          request: request(\"orders-cloud-identity\", {\n            summary: [\n              {\n                label: \"Issuer\",\n                value: \"https://login.example.com/realms/camunda\",\n              },\n            ],\n            resources: [],\n          }),\n          condition: healthy(\"Ready\"),\n        }),\n        section(\n          \"secondary-storage\",\n          \"Secondary storage\",\n          5,\n          \"existing-search\",\n          {\n            request: request(\"orders-secondary-storage\", {\n              summary: [\n                {\n                  label: \"SearchConfig\",\n                  value: \"orders-storage, Ready\",\n                },\n              ],\n              resources: [],\n            }),\n            condition: healthy(\"Ready\"),\n          },\n        ),\n      ]),\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={(id) => overviewHref(id as CardId)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards",
+                "hrefOf"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `allUsedAndReady`, `section`, `request`, `healthy`, `CardId` could not be resolved statically."
+        },
+        "cluster-componentcards--degraded-brokers": {
+          "id": "cluster-componentcards--degraded-brokers",
+          "name": "Degraded brokers",
+          "snippet": "const DegradedBrokers = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={componentCards({\n      spec: {} as CamundaClusterSpec,\n      pods: [\n        pod(\"orders-zeebe-0\", \"zeebe\"),\n        pod(\"orders-zeebe-1\", \"zeebe\"),\n        pod(\"orders-zeebe-2\", \"zeebe\", false),\n        pod(\"orders-gateway-7c9f-a\", \"gateway\"),\n      ],\n      conditions: [\n        {\n          type: \"ZeebeReady\",\n          status: \"False\",\n          reason: \"Degraded\",\n          message: \"2 of 3 pods are ready\",\n        },\n        healthy(\"GatewayReady\"),\n      ],\n      usage: [usage(\"orders-gateway-7c9f-a\", 0.35, 1.1 * 1024 ** 3)],\n      partitions: [\n        {\n          partition: 1,\n          leader: \"orders-zeebe-0\",\n          followers: [\"orders-zeebe-1\"],\n          health: \"unknown\",\n        },\n        {\n          partition: 2,\n          leader: \"orders-zeebe-1\",\n          followers: [\"orders-zeebe-0\"],\n          health: \"unknown\",\n        },\n        { partition: 3, followers: [\"orders-zeebe-0\"], health: \"unknown\" },\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const DegradedBrokers = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={componentCards({\n      spec: {} as CamundaClusterSpec,\n      pods: [\n        pod(\"orders-zeebe-0\", \"zeebe\"),\n        pod(\"orders-zeebe-1\", \"zeebe\"),\n        pod(\"orders-zeebe-2\", \"zeebe\", false),\n        pod(\"orders-gateway-7c9f-a\", \"gateway\"),\n      ],\n      conditions: [\n        {\n          type: \"ZeebeReady\",\n          status: \"False\",\n          reason: \"Degraded\",\n          message: \"2 of 3 pods are ready\",\n        },\n        healthy(\"GatewayReady\"),\n      ],\n      usage: [usage(\"orders-gateway-7c9f-a\", 0.35, 1.1 * 1024 ** 3)],\n      partitions: [\n        {\n          partition: 1,\n          leader: \"orders-zeebe-0\",\n          followers: [\"orders-zeebe-1\"],\n          health: \"unknown\",\n        },\n        {\n          partition: 2,\n          leader: \"orders-zeebe-1\",\n          followers: [\"orders-zeebe-0\"],\n          health: \"unknown\",\n        },\n        { partition: 3, followers: [\"orders-zeebe-0\"], health: \"unknown\" },\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `CamundaClusterSpec`, `pod`, `healthy`, `usage` could not be resolved statically."
+        },
+        "cluster-componentcards--embedded-apps-connectors-and-optimize-not-used": {
+          "id": "cluster-componentcards--embedded-apps-connectors-and-optimize-not-used",
+          "name": "Embedded apps, Connectors and Optimize not used",
+          "snippet": "const EmbeddedAppsConnectorsAndOptimizeNotUsed = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={componentCards({\n      spec: {} as CamundaClusterSpec,\n      pods: [\n        pod(\"orders-zeebe-0\", \"zeebe\"),\n        pod(\"orders-gateway-7c9f-a\", \"gateway\"),\n      ],\n      conditions: [\n        healthy(\"ZeebeReady\"),\n        healthy(\"GatewayReady\"),\n        { type: \"OperateReady\", status: \"True\", reason: \"Disabled\" },\n      ],\n      usage: [usage(\"orders-gateway-7c9f-a\", 0.2, 0.5 * 1024 ** 3)],\n      partitions: [\n        {\n          partition: 1,\n          leader: \"orders-zeebe-0\",\n          followers: [],\n          health: \"unknown\",\n        },\n      ],\n    })}\n  />\n);",
+          "template": [
+            "const EmbeddedAppsConnectorsAndOptimizeNotUsed = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={componentCards({\n      spec: {} as CamundaClusterSpec,\n      pods: [\n        pod(\"orders-zeebe-0\", \"zeebe\"),\n        pod(\"orders-gateway-7c9f-a\", \"gateway\"),\n      ],\n      conditions: [\n        healthy(\"ZeebeReady\"),\n        healthy(\"GatewayReady\"),\n        { type: \"OperateReady\", status: \"True\", reason: \"Disabled\" },\n      ],\n      usage: [usage(\"orders-gateway-7c9f-a\", 0.2, 0.5 * 1024 ** 3)],\n      partitions: [\n        {\n          partition: 1,\n          leader: \"orders-zeebe-0\",\n          followers: [],\n          health: \"unknown\",\n        },\n      ],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `CamundaClusterSpec`, `pod`, `healthy`, `usage` could not be resolved statically."
+        },
+        "cluster-componentcards--usage-not-available": {
+          "id": "cluster-componentcards--usage-not-available",
+          "name": "Usage not available",
+          "snippet": "const UsageNotAvailable = () => (\n  <ComponentCards\n    onOpen={fn()}\n    cards={componentCards({\n      spec: standalone,\n      pods: allPods,\n      conditions: [healthy(\"ZeebeReady\"), healthy(\"GatewayReady\")],\n      optimize,\n      usage: \"unavailable\",\n      partitions: \"unavailable\",\n    })}\n  />\n);",
+          "template": [
+            "const UsageNotAvailable = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={componentCards({\n      spec: standalone,\n      pods: allPods,\n      conditions: [healthy(\"ZeebeReady\"), healthy(\"GatewayReady\")],\n      optimize,\n      usage: \"unavailable\",\n      partitions: \"unavailable\",\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `standalone`, `allPods`, `healthy`, `optimize` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

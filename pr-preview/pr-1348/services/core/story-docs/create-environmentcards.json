@@ -1,0 +1,172 @@
+{
+  "components": {
+    "create-environmentcards": {
+      "id": "create-environmentcards",
+      "name": "EnvironmentCards",
+      "path": "./src/components/create/environment-cards.stories.tsx",
+      "import": "import { EnvironmentCards } from './environment-cards';\nimport { production, development, legacy } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "create-environmentcards--two-environments-one-picked": {
+          "id": "create-environmentcards--two-environments-one-picked",
+          "name": "Two environments, one picked",
+          "snippet": "const TwoEnvironmentsOnePicked = (args) => <EnvironmentCardsHarness\n  key={JSON.stringify(args.value)}\n  environments={[production, development]}\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}\n  onChange={fn()}\n  value=\"prod\"\n/>;",
+          "template": [
+            "const TwoEnvironmentsOnePicked = (args) => <EnvironmentCardsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "environments",
+              "text": "\n  environments={[production, development]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": "\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n  onChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "value",
+              "text": "\n  value=\"prod\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "environments",
+                "counts",
+                "onChange",
+                "value"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "create-environmentcards--not-ready": {
+          "id": "create-environmentcards--not-ready",
+          "name": "Not ready",
+          "snippet": "const NotReady = (args) => <EnvironmentCardsHarness\n  key={JSON.stringify(args.value)}\n  environments={[production, legacy]}\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}\n  onChange={fn()}\n/>;",
+          "template": [
+            "const NotReady = (args) => <EnvironmentCardsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "environments",
+              "text": "\n  environments={[production, legacy]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": "\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n  onChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "environments",
+                "counts",
+                "onChange"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "create-environmentcards--several-picked": {
+          "id": "create-environmentcards--several-picked",
+          "name": "Several picked",
+          "snippet": "const SeveralPicked = (args) => <EnvironmentCardsHarness\n  key={JSON.stringify(args.value)}\n  environments={[production, development, legacy]}\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}\n  onChange={fn()}\n  multiple\n  value={[\"dev\", \"prod\"]}\n/>;",
+          "template": [
+            "const SeveralPicked = (args) => <EnvironmentCardsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.value)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "environments",
+              "text": "\n  environments={[production, development, legacy]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": "\n  counts={{\n    prod: { namespaces: 2, clusters: 3 },\n    dev: { namespaces: 1, clusters: 0 },\n    legacy: { namespaces: 0, clusters: 0 },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n  onChange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "multiple",
+              "text": "\n  multiple",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "value",
+              "text": "\n  value={[\"dev\", \"prod\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "environments",
+                "counts",
+                "onChange",
+                "multiple",
+                "value"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

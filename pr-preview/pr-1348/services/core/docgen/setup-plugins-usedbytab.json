@@ -1,0 +1,91 @@
+{
+  "components": {
+    "setup-plugins-usedbytab": {
+      "id": "setup-plugins-usedbytab",
+      "path": "./src/components/setup/plugins/used-by-tab.stories.tsx",
+      "name": "UsedByTab",
+      "description": "UsedByTab shows each request of rows in its own panel: its claim, its\nenvironment, OutputsReady and Ready, its headline, its resources, its\nGrants, and its deletion policy. unread holds the kinds that are not\nread: with PluginRequest in it, the tab never says that no claim uses the\noption, and shows no condition, headline, or resources of a request.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "UsedByTab",
+        "exportName": "UsedByTab",
+        "filePath": "src/components/setup/plugins/used-by-tab.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "UsedByRow[]",
+              "element": {
+                "name": "UsedByRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/used-by-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/used-by-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "UsedByRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "UsedByRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "UsedByRow[]"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

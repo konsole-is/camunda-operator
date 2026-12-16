@@ -1,0 +1,85 @@
+{
+  "components": {
+    "cluster-podtable": {
+      "id": "cluster-podtable",
+      "path": "./src/components/cluster/pod-table.stories.tsx",
+      "name": "PodTable",
+      "description": "PodTable lists pods with their node, their state in the words of the\ntopology, the restarts of their containers, and their CPU and memory.\nWhen usage is \"unavailable\", the CPU and memory columns are hidden and a\nnote says why. A pod without usage data shows \"-\" in those columns.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PodTable",
+        "exportName": "PodTable",
+        "filePath": "src/components/cluster/pod-table.tsx",
+        "props": {
+          "pods": {
+            "name": "pods",
+            "required": true,
+            "type": {
+              "name": "PodLike[]",
+              "element": {
+                "name": "PodLike"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/pod-table.tsx"
+              }
+            ]
+          },
+          "usage": {
+            "name": "usage",
+            "required": true,
+            "type": {
+              "name": "PodUsage[] | \"unavailable\""
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/pod-table.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "pods": {
+          "name": "pods",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "PodLike[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PodLike"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "PodLike[]"
+            }
+          }
+        },
+        "usage": {
+          "name": "usage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PodUsage[] | \"unavailable\""
+          },
+          "table": {
+            "type": {
+              "summary": "PodUsage[] | \"unavailable\""
+            }
+          }
+        }
+      }
+    }
+  }
+}
