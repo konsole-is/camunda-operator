@@ -7,7 +7,7 @@ import { applySettingsChange, previewSettingsChange } from "../../actions";
 // API server at build time.
 export const dynamic = "force-dynamic";
 
-export default async function ClassSettingsPage({
+export default async function DatabaseClassSettingsPage({
   params,
 }: PageProps<"/setup/database-class-settings/[kind]/[name]">) {
   const { kind, name } = await params;

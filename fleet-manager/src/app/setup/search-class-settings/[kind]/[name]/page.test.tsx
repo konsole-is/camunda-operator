@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import type { Change } from "@/lib/write/types";
 import { applySettingsChange, previewSettingsChange } from "../../actions";
-import ECKSettingsPage, { dynamic } from "./page";
+import SearchClassSettingsPage, { dynamic } from "./page";
 
 const served = vi.hoisted(() => ({
   failing: "",
@@ -83,13 +83,13 @@ const params = (kind: string, name: string) => ({
   searchParams: Promise.resolve({}),
 });
 const show = async (name = "default") =>
-  render(await ECKSettingsPage(params("ECKSettings", name)), {
+  render(await SearchClassSettingsPage(params("ECKSettings", name)), {
     wrapper: GitPushesProvider,
   });
 const section = (title: string) =>
   screen.getByText(title, { selector: "summary" }).parentElement!;
 
-describe("ECKSettingsPage", () => {
+describe("SearchClassSettingsPage", () => {
   it("shows the settings with the classes that use them and the servers that a restart reaches", async () => {
     await show();
     expect(dynamic).toBe("force-dynamic");
@@ -175,7 +175,7 @@ describe("ECKSettingsPage", () => {
     ["another kind", "CloudNativePGSettings", "default"],
     ["settings that do not exist", "ECKSettings", "gone"],
   ])("answers not found for %s", async (_case, kind, name) => {
-    await expect(ECKSettingsPage(params(kind, name))).rejects.toThrow(
+    await expect(SearchClassSettingsPage(params(kind, name))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });

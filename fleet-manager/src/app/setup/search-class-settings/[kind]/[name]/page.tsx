@@ -7,7 +7,7 @@ import { applySettingsChange, previewSettingsChange } from "../../actions";
 // API server at build time.
 export const dynamic = "force-dynamic";
 
-export default async function ECKSettingsPage({
+export default async function SearchClassSettingsPage({
   params,
 }: PageProps<"/setup/search-class-settings/[kind]/[name]">) {
   const { kind, name } = await params;
