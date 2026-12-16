@@ -31,16 +31,16 @@
             "\n  />\n);"
           ]
         },
-        "setup-connections-userstable--a-reference-from-a-preset": {
-          "id": "setup-connections-userstable--a-reference-from-a-preset",
-          "name": "A reference from a preset",
-          "snippet": "const AReferenceFromAPreset = () => (\n  <UsersTable\n    users={[\n      {\n        kind: \"ElasticsearchCluster\",\n        namespace: \"team-a\",\n        name: \"orders-es\",\n        fields: [\"spec.snapshotStorageRef\"],\n        preset: \"es-small\",\n        ready: {\n          status: \"True\",\n          reason: \"Healthy\",\n          message: \"All checks passed\",\n        },\n      },\n      {\n        kind: \"DatabaseServer\",\n        namespace: \"team-a\",\n        name: \"orders-pg\",\n        fields: [\n          \"spec.backupStorage.objectStorageRef\",\n          \"status.objectStorageRefs\",\n        ],\n      },\n    ]}\n  />\n);",
+        "setup-connections-userstable--server-users": {
+          "id": "setup-connections-userstable--server-users",
+          "name": "Server users",
+          "snippet": "const ServerUsers = () => (\n  <UsersTable\n    users={[\n      {\n        kind: \"SearchServer\",\n        namespace: \"team-a\",\n        name: \"orders-search\",\n        fields: [\"spec.backupStorage.objectStorageRef\"],\n      },\n      {\n        kind: \"DatabaseServer\",\n        namespace: \"team-a\",\n        name: \"orders-pg\",\n        fields: [\n          \"spec.backupStorage.objectStorageRef\",\n          \"status.objectStorageRefs\",\n        ],\n      },\n    ]}\n  />\n);",
           "template": [
-            "const AReferenceFromAPreset = () => (\n  <UsersTable",
+            "const ServerUsers = () => (\n  <UsersTable",
             {
               "kind": "attr",
               "arg": "users",
-              "text": "\n    users={[\n      {\n        kind: \"ElasticsearchCluster\",\n        namespace: \"team-a\",\n        name: \"orders-es\",\n        fields: [\"spec.snapshotStorageRef\"],\n        preset: \"es-small\",\n        ready: {\n          status: \"True\",\n          reason: \"Healthy\",\n          message: \"All checks passed\",\n        },\n      },\n      {\n        kind: \"DatabaseServer\",\n        namespace: \"team-a\",\n        name: \"orders-pg\",\n        fields: [\n          \"spec.backupStorage.objectStorageRef\",\n          \"status.objectStorageRefs\",\n        ],\n      },\n    ]}",
+              "text": "\n    users={[\n      {\n        kind: \"SearchServer\",\n        namespace: \"team-a\",\n        name: \"orders-search\",\n        fields: [\"spec.backupStorage.objectStorageRef\"],\n      },\n      {\n        kind: \"DatabaseServer\",\n        namespace: \"team-a\",\n        name: \"orders-pg\",\n        fields: [\n          \"spec.backupStorage.objectStorageRef\",\n          \"status.objectStorageRefs\",\n        ],\n      },\n    ]}",
               "space": "\n    "
             },
             {

@@ -49,13 +49,13 @@
         "setup-plugins-abouttab--without-limits": {
           "id": "setup-plugins-abouttab--without-limits",
           "name": "Without limits",
-          "snippet": "const WithoutLimits = () => (\n  <AboutTab\n    registration={sources.registrations.find(\n      (r) => r.metadata.name === \"elasticsearch\",\n    )}\n    registrations={sources.registrations}\n    unread={[]}\n  />\n);",
+          "snippet": "const WithoutLimits = () => (\n  <AboutTab\n    registration={sources.registrations.find(\n      (r) => r.metadata.name === \"search-server\",\n    )}\n    registrations={sources.registrations}\n    unread={[]}\n  />\n);",
           "template": [
             "const WithoutLimits = () => (\n  <AboutTab",
             {
               "kind": "attr",
               "arg": "registration",
-              "text": "\n    registration={sources.registrations.find(\n      (r) => r.metadata.name === \"elasticsearch\",\n    )}",
+              "text": "\n    registration={sources.registrations.find(\n      (r) => r.metadata.name === \"search-server\",\n    )}",
               "space": "\n    "
             },
             {

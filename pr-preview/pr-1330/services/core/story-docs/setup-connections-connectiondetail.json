@@ -39,16 +39,16 @@
           ],
           "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
         },
-        "setup-connections-connectiondetail--managed-by-an-elasticsearch-cluster": {
-          "id": "setup-connections-connectiondetail--managed-by-an-elasticsearch-cluster",
-          "name": "Managed by an Elasticsearch cluster",
-          "snippet": "const ManagedByAnElasticsearchCluster = () => (\n  <ConnectionDetail\n    target={{\n      kind: \"SearchConfig\",\n      namespace: \"team-a\",\n      name: \"orders-es\",\n    }}\n    sources={{ ...connectionFixtures(), errors: [] }}\n  />\n);",
+        "setup-connections-connectiondetail--managed-by-a-search-server": {
+          "id": "setup-connections-connectiondetail--managed-by-a-search-server",
+          "name": "Managed by a search server",
+          "snippet": "const ManagedByASearchServer = () => (\n  <ConnectionDetail\n    target={{\n      kind: \"SearchConfig\",\n      namespace: \"team-a\",\n      name: \"orders-search\",\n    }}\n    sources={{ ...connectionFixtures(), errors: [] }}\n  />\n);",
           "template": [
-            "const ManagedByAnElasticsearchCluster = () => (\n  <ConnectionDetail",
+            "const ManagedByASearchServer = () => (\n  <ConnectionDetail",
             {
               "kind": "attr",
               "arg": "target",
-              "text": "\n    target={{\n      kind: \"SearchConfig\",\n      namespace: \"team-a\",\n      name: \"orders-es\",\n    }}",
+              "text": "\n    target={{\n      kind: \"SearchConfig\",\n      namespace: \"team-a\",\n      name: \"orders-search\",\n    }}",
               "space": "\n    "
             },
             {

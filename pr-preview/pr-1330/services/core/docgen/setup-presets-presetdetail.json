@@ -30,16 +30,7 @@
             "name": "kind",
             "required": true,
             "type": {
-              "name": "enum",
-              "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
-              "value": [
-                {
-                  "value": "\"CamundaClusterPreset\""
-                },
-                {
-                  "value": "\"ElasticsearchClusterPreset\""
-                }
-              ]
+              "name": "\"CamundaClusterPreset\""
             },
             "description": "",
             "defaultValue": null,
@@ -159,16 +150,12 @@
           "description": "",
           "type": {
             "required": true,
-            "raw": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\"",
-            "name": "enum",
-            "value": [
-              "CamundaClusterPreset",
-              "ElasticsearchClusterPreset"
-            ]
+            "name": "other",
+            "value": "\"CamundaClusterPreset\""
           },
           "table": {
             "type": {
-              "summary": "\"CamundaClusterPreset\" | \"ElasticsearchClusterPreset\""
+              "summary": "\"CamundaClusterPreset\""
             }
           }
         },

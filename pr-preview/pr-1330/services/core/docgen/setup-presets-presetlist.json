@@ -4,7 +4,7 @@
       "id": "setup-presets-presetlist",
       "path": "./src/components/setup/presets/preset-list.stories.tsx",
       "name": "PresetList",
-      "description": "PresetList is the list page of the presets of the two kinds. Each of\nerrors shows above the table. The selected presets that can be deleted\ngo to one delete review. The review closes before its write starts when\na preset of it can no longer be deleted. Without mode nothing can be\ndeleted.",
+      "description": "PresetList is the list page of the presets. Each of errors shows above the\ntable. The selected presets that can be deleted go to one delete review.\nThe review closes before its write starts when a preset of it can no longer\nbe deleted. Without mode nothing can be deleted.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "PresetList",

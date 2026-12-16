@@ -142,12 +142,12 @@
           ],
           "warning": "Incomplete snippet: `...presetFixtures()` could not be resolved statically."
         },
-        "setup-presets-presetdetail--unused-elasticsearch-preset-with-delete": {
-          "id": "setup-presets-presetdetail--unused-elasticsearch-preset-with-delete",
-          "name": "Unused Elasticsearch preset, with delete",
-          "snippet": "const UnusedElasticsearchPresetWithDelete = () => (\n  <PresetDetail\n    sources={{ ...presetFixtures(), errors: [], stale: [] }}\n    kind=\"ElasticsearchClusterPreset\"\n    name=\"standard\"\n    secrets={{}}\n    secretsUnread={[]}\n    mode=\"direct\"\n    actions={{\n      // The dry run keeps exactly the applied spec.\n      previewChange: fn(async (change: Change) => ({\n        objects: change.apply.map((object) => ({\n          ref: {\n            apiVersion: object.apiVersion,\n            kind: object.kind,\n            name: object.metadata.name,\n          },\n          after: object,\n          diff: [{ op: \"added\" as const, text: \"(changed)\" }],\n        })),\n        errors: [],\n      })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+        "setup-presets-presetdetail--unused-preset-with-delete": {
+          "id": "setup-presets-presetdetail--unused-preset-with-delete",
+          "name": "Unused preset, with delete",
+          "snippet": "const UnusedPresetWithDelete = () => (\n  <PresetDetail\n    sources={{ ...presetFixtures(), errors: [], stale: [] }}\n    kind=\"CamundaClusterPreset\"\n    name=\"spare\"\n    secrets={{}}\n    secretsUnread={[]}\n    mode=\"direct\"\n    actions={{\n      // The dry run keeps exactly the applied spec.\n      previewChange: fn(async (change: Change) => ({\n        objects: change.apply.map((object) => ({\n          ref: {\n            apiVersion: object.apiVersion,\n            kind: object.kind,\n            name: object.metadata.name,\n          },\n          after: object,\n          diff: [{ op: \"added\" as const, text: \"(changed)\" }],\n        })),\n        errors: [],\n      })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
           "template": [
-            "const UnusedElasticsearchPresetWithDelete = () => (\n  <PresetDetail",
+            "const UnusedPresetWithDelete = () => (\n  <PresetDetail",
             {
               "kind": "attr",
               "arg": "sources",
@@ -157,13 +157,13 @@
             {
               "kind": "attr",
               "arg": "kind",
-              "text": "\n    kind=\"ElasticsearchClusterPreset\"",
+              "text": "\n    kind=\"CamundaClusterPreset\"",
               "space": "\n    "
             },
             {
               "kind": "attr",
               "arg": "name",
-              "text": "\n    name=\"standard\"",
+              "text": "\n    name=\"spare\"",
               "space": "\n    "
             },
             {
