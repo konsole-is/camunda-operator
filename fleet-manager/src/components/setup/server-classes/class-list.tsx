@@ -10,10 +10,11 @@ import {
 } from "@/lib/serverclass/class-view";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
 import { byCodeUnit } from "@/lib/policy/json";
-import type {
-  ClassKindName,
-  ClassSnapshot,
-  ServerClassKind,
+import {
+  type ClassKindName,
+  type ClassSnapshot,
+  type ServerClassKind,
+  serverClassKind,
 } from "@/lib/serverclass/kinds";
 import { useClassSources } from "./sources";
 
@@ -99,14 +100,15 @@ export function ClassList({
   );
 }
 
-/** ClassListLive is ClassList on the live sources of kind, starting from initial. */
+/** ClassListLive is ClassList of the class pages called kindName, on their live sources, starting from initial. */
 export function ClassListLive<N extends ClassKindName>({
-  kind,
+  kindName,
   initial,
 }: {
-  kind: ServerClassKind<N>;
+  kindName: N;
   initial: ClassSnapshot<N>;
 }) {
+  const kind = serverClassKind(kindName);
   const sources = useClassSources(kind, initial);
   return (
     <ClassList

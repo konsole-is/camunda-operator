@@ -9,12 +9,13 @@ import {
   type ClassDetail as Detail,
   classDetail,
 } from "@/lib/serverclass/class-view";
-import type {
-  ClassKindName,
-  ClassSettings,
-  ClassSnapshot,
-  ClassSources,
-  ServerClassKind,
+import {
+  type ClassKindName,
+  type ClassSettings,
+  type ClassSnapshot,
+  type ClassSources,
+  type ServerClassKind,
+  serverClassKind,
 } from "@/lib/serverclass/kinds";
 import type { SettingsRead } from "@/lib/serverclass/settings-object";
 import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
@@ -58,7 +59,7 @@ export function ClassDetailPage({
         <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
           {name}
         </h1>
-        <p className="text-sm text-muted">{kind.title}, read-only</p>
+        <p className="text-sm text-muted">{`${kind.title}, read-only`}</p>
       </header>
       {errors.map((e) => (
         <p key={e.kind} role="alert" className="text-sm text-bad">
@@ -94,18 +95,19 @@ export function ClassDetailPage({
   );
 }
 
-/** ClassDetailLive is ClassDetailPage on the live sources of kind, starting from initial. */
+/** ClassDetailLive is ClassDetailPage of the class pages called kindName, on their live sources, starting from initial. */
 export function ClassDetailLive<N extends ClassKindName>({
-  kind,
+  kindName,
   name,
   initial,
   read,
 }: {
-  kind: ServerClassKind<N>;
+  kindName: N;
   name: string;
   initial: ClassSnapshot<N>;
   read?: SettingsRead;
 }): ReactNode {
+  const kind = serverClassKind(kindName);
   const { errors, stale, ...sources } = useClassSources(kind, initial);
   return (
     <ClassDetailPage

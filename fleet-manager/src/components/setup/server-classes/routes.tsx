@@ -19,7 +19,12 @@ export async function ClassListRoute<N extends ClassKindName>({
 }: {
   kind: ServerClassKind<N>;
 }): Promise<ReactNode> {
-  return <ClassListLive kind={kind} initial={await loadClassSnapshot(kind)} />;
+  return (
+    <ClassListLive
+      kindName={kind.name}
+      initial={await loadClassSnapshot(kind)}
+    />
+  );
 }
 
 /**
@@ -37,7 +42,7 @@ export async function ClassPageRoute<N extends ClassKindName>({
   if (!loaded) notFound();
   return (
     <ClassDetailLive
-      kind={kind}
+      kindName={kind.name}
       name={name}
       initial={loaded.initial}
       read={loaded.read}

@@ -155,6 +155,19 @@ export const SEARCH_CLASSES: ServerClassKind<"search"> = {
 /** SERVER_CLASS_KINDS holds each kind of server that has class pages, in the order of the Setup navigation. */
 export const SERVER_CLASS_KINDS = [DATABASE_CLASSES, SEARCH_CLASSES] as const;
 
+/**
+ * serverClassKind returns the class pages called name. A client component
+ * takes the name, not the descriptor: a prop that crosses from the server
+ * to the browser cannot hold the function of the settings facts.
+ */
+export function serverClassKind<N extends ClassKindName>(
+  name: N,
+): ServerClassKind<N> {
+  return SERVER_CLASS_KINDS.find(
+    (kind) => kind.name === name,
+  ) as ServerClassKind as ServerClassKind<N>;
+}
+
 /** classKindOfServer returns the class pages of the server kind serverKind. */
 export function classKindOfServer(
   serverKind: "DatabaseServer" | "SearchServer",
