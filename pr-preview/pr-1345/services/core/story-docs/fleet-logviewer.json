@@ -1,0 +1,63 @@
+{
+  "components": {
+    "fleet-logviewer": {
+      "id": "fleet-logviewer",
+      "name": "LogViewer",
+      "path": "./src/components/fleet/log-viewer.stories.tsx",
+      "import": "import { LogViewer } from './log-viewer';",
+      "stories": {
+        "fleet-logviewer--following": {
+          "id": "fleet-logviewer--following",
+          "name": "Following",
+          "snippet": "const Following = () => (\n  <LogViewer\n    lines={[\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:01Z\",\n        level: \"INFO\",\n        message: \"Partition 1 became leader\",\n        logger: \"io.camunda.zeebe.broker\",\n        fields: { partitionId: 1, term: 4 },\n      },\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:05Z\",\n        level: \"WARN\",\n        message: \"Exporter is behind by 1200 records\",\n        fields: {},\n      },\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:09Z\",\n        level: \"ERROR\",\n        message: \"Failed to export a batch to Elasticsearch: connection refused\",\n        fields: { exporter: \"camundaexporter\" },\n      },\n    ].map((l) => ({ ...l, raw: `${l.level} ${l.message}` }))}\n  />\n);",
+          "template": [
+            "const Following = () => (\n  <LogViewer",
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": "\n    lines={[\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:01Z\",\n        level: \"INFO\",\n        message: \"Partition 1 became leader\",\n        logger: \"io.camunda.zeebe.broker\",\n        fields: { partitionId: 1, term: 4 },\n      },\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:05Z\",\n        level: \"WARN\",\n        message: \"Exporter is behind by 1200 records\",\n        fields: {},\n      },\n      {\n        raw: \"\",\n        time: \"2026-10-15T11:58:09Z\",\n        level: \"ERROR\",\n        message: \"Failed to export a batch to Elasticsearch: connection refused\",\n        fields: { exporter: \"camundaexporter\" },\n      },\n    ].map((l) => ({ ...l, raw: `${l.level} ${l.message}` }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "lines"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-logviewer--no-lines": {
+          "id": "fleet-logviewer--no-lines",
+          "name": "No lines",
+          "snippet": "const NoLines = () => <LogViewer lines={[]} />;",
+          "template": [
+            "const NoLines = () => <LogViewer",
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": " lines={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "lines"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
