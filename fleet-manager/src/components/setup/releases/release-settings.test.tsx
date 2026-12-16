@@ -227,6 +227,39 @@ describe("ReleaseSettings", () => {
     );
   });
 
+  it("refuses an Elasticsearch version below the lowest floor", () => {
+    setup();
+    fireEvent.change(field("Elasticsearch version"), {
+      target: { value: "9.1.4" },
+    });
+    expect(
+      screen.getAllByText(
+        "Camunda needs Elasticsearch 8.19 or later, or 9.2 or later. A search server refuses a lower version.",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Review" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  });
+
+  it("warns for an Elasticsearch version below the floor of the Camunda minor and still saves it", () => {
+    setup({ name: "camunda-8-10-0" });
+    fireEvent.change(field("Elasticsearch version"), {
+      target: { value: "9.2.4" },
+    });
+    const described = field("Elasticsearch version").getAttribute(
+      "aria-describedby",
+    );
+    expect(document.getElementById(described ?? "")?.textContent).toBe(
+      "Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later. A cluster of this release is not Ready while its search server runs a lower version.",
+    );
+    expect(screen.getByRole("button", { name: "Review" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  });
+
   it("shows the notice that a change reaches the users that read the changed field", () => {
     setup();
     expect(screen.getByRole("note").textContent).toBe(RELEASE_CHANGE_NOTICE);

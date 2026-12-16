@@ -25,6 +25,12 @@ import {
   validateClusterClaim,
 } from "@/lib/session";
 import type { ApiError, Change, WriteResult } from "@/lib/write/types";
+import {
+  allowsFloor,
+  floorOf,
+  type SearchEngine,
+  searchServerVersion,
+} from "./search-server-versions";
 import { RELEASE_SOURCE_KINDS, ROLLOUT_SOURCE_KINDS } from "./source-kinds";
 
 /** ClusterClaim is a CamundaClusterClaim as the watch gives it. */
@@ -37,6 +43,7 @@ const ROLLOUT_KINDS = {
   clusters: RELEASE_SOURCE_KINDS.clusters,
   claims: RELEASE_SOURCE_KINDS.claims,
   databaseServers: RELEASE_SOURCE_KINDS.databaseServers,
+  searchServers: RELEASE_SOURCE_KINDS.searchServers,
   ...ROLLOUT_SOURCE_KINDS,
 };
 
@@ -348,6 +355,7 @@ export function planMove(
         }),
         ...movedWithClaim(session, data.registrations),
         ...databaseServerRefusals(release, requests, data.databaseServers),
+        ...searchServerFloorWarnings(release, requests, data.searchServers),
       ],
     });
     changes.push(changeOf(session, intent));
@@ -479,6 +487,43 @@ function databaseServerRefusals(
         if (text(server.spec?.version)) return [];
         return [
           `The database server ${server.metadata?.name} runs PostgreSQL ${running} and refuses PostgreSQL ${target} of the release. It keeps PostgreSQL ${running}.`,
+        ];
+      },
+    );
+  });
+}
+
+// searchServerFloorWarnings returns a line for each search server of the
+// requests whose version is below the floor of the Camunda minor of
+// release. The operator keeps such a cluster not Ready, and does not refuse
+// the move.
+function searchServerFloorWarnings(
+  release: Resource<"CamundaRelease">,
+  requests: readonly Resource<"PluginRequest">[],
+  servers: readonly Resource<"SearchServer">[],
+): string[] {
+  return requests.flatMap((request) => {
+    const resources: unknown = request.status?.resources;
+    return (Array.isArray(resources) ? resources : []).flatMap(
+      (ref: { kind?: unknown; name?: unknown }) => {
+        if (ref?.kind !== "SearchServer") return [];
+        const server = servers.find(
+          (s) =>
+            s.metadata?.namespace === request.metadata?.namespace &&
+            s.metadata?.name === ref.name,
+        );
+        if (!server) return [];
+        const engine = server.spec?.engine as SearchEngine;
+        const own = text(server.spec?.version);
+        const version =
+          own ?? searchServerVersion(release.spec ?? { version: "" }, engine);
+        const floor = floorOf(engine, text(release.spec?.version) ?? "");
+        if (!version || !floor || allowsFloor(floor.floor, version)) return [];
+        const source = own
+          ? `sets its own version ${version}`
+          : `takes version ${version} of the release`;
+        return [
+          `The search server ${server.metadata?.name} ${source}. Camunda ${floor.minor} needs ${floor.floor.text}. The cluster is not Ready until the server runs such a version.`,
         ];
       },
     );

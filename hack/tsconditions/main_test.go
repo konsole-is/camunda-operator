@@ -383,4 +383,6 @@ func TestGenerateReadsTheConditionTypesOfTheRealAPI(t *testing.T) {
 		"CredentialsReady", "ElasticsearchReady", "KeystoreReady", "MetricsReady",
 		"MirroredSecretsReady", "Ready", "SnapshotRepositoryReady", "StorageContractReady",
 	}, set(t, out, "coreSearchServerConditionTypes"))
+	assert.Equal(t, []string{"MirroredSecretsReady", "Ready", "SnapshotRepositoryReady"},
+		set(t, out, "coreSearchConfigConditionTypes"))
 }

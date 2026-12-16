@@ -118,6 +118,8 @@ status:
 
 A `CamundaCluster` on Elasticsearch with a `backupStorageRef` and no repository name reports `Ready: InvalidReference` until the repository exists.
 
+For an Elasticsearch that you run yourself, register the repository and set `snapshotRepository` in the `SearchConfig`. The `SearchConfig` then reports whether the repository exists, see [Snapshot repository](../crds/searchconfig.md#snapshot-repository).
+
 ### PostgreSQL: backup credentials
 
 The dump Job connects to the database with a separate backup user. A `Database` resource creates that user by default, as the SQL role `<databaseName>_backup`. It writes the credentials to the Secret `<Database name>-backup-credentials` and names it in the `DatabaseConfig` as `backupCredentialsSecretRef`. If you write the `DatabaseConfig` by hand, name the backup credentials yourself. Without them the backup reports `MissingSecret`.

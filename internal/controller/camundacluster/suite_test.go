@@ -115,10 +115,11 @@ var _ = BeforeSuite(func() {
 			return err
 		}
 		if err := (&searchconfig.SearchConfigReconciler{
-			Client:    mgr.GetClient(),
-			APIReader: mgr.GetAPIReader(),
-			Scheme:    mgr.GetScheme(),
-			Probe:     probeSearch,
+			Client:          mgr.GetClient(),
+			APIReader:       mgr.GetAPIReader(),
+			Scheme:          mgr.GetScheme(),
+			Probe:           probeSearch,
+			RepositoryProbe: probeSearchRepository,
 		}).SetupWithManager(mgr); err != nil {
 			return err
 		}
@@ -217,6 +218,13 @@ func probeSearch(_ context.Context, cfg *v1.SearchConfig, _ *esadmin.Client) (st
 	}
 
 	return answer.(string), nil
+}
+
+// probeSearchRepository answers the snapshot repository question of the
+// SearchConfig controller: every repository is registered. The endpoints of
+// the specs name no server, so the real question would wait on the network.
+func probeSearchRepository(context.Context, *v1.SearchConfig, *esadmin.Client) (bool, error) {
+	return true, nil
 }
 
 var _ = AfterSuite(func() {

@@ -12,7 +12,12 @@ import { keepEmpty } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 import { usedByText } from "./rows";
-import { searchServerVersion } from "./search-server-versions";
+import {
+  allowsFloor,
+  floorOf,
+  lowestFloor,
+  searchServerVersion,
+} from "./search-server-versions";
 
 const KIND = "CamundaRelease";
 const API_VERSION = apiVersionOf(KindMap[KIND]);
@@ -80,6 +85,7 @@ export function specOf(draft: ReleaseDraft): CamundaReleaseSpec {
 
 const VERSION = /^\d+\.\d+\.\d+$/;
 const MAJOR = /^\d+$/;
+const ELASTICSEARCH_PATH = "spec.searchServer.versions.elasticsearch";
 
 /**
  * draftErrors returns one error for each rule of the CRD that the draft
@@ -116,12 +122,24 @@ export function draftErrors(
     VERSION,
     "The Connectors version is a version such as 8.9.7.",
   );
+  const elasticsearch = searchServerVersion(spec, "elasticsearch");
   optional(
-    "spec.searchServer.versions.elasticsearch",
-    searchServerVersion(spec, "elasticsearch"),
+    ELASTICSEARCH_PATH,
+    elasticsearch,
     VERSION,
     "The Elasticsearch version is a version such as 9.2.4.",
   );
+  const lowest = lowestFloor("elasticsearch");
+  if (
+    elasticsearch &&
+    VERSION.test(elasticsearch) &&
+    lowest &&
+    !allowsFloor(lowest, elasticsearch)
+  )
+    add(
+      ELASTICSEARCH_PATH,
+      `Camunda needs ${lowest.text}. A search server refuses a lower version.`,
+    );
   optional(
     "spec.databaseServer.version",
     spec.databaseServer?.version,
@@ -129,6 +147,32 @@ export function draftErrors(
     "The PostgreSQL version is a major version such as 17.",
   );
   return errors;
+}
+
+/**
+ * draftWarnings returns one warning for each version of the draft that the
+ * editor accepts but that the Camunda minor of the release does not
+ * support, by path. A cluster of the release then waits for its search
+ * server, but the release can still be saved.
+ */
+export function draftWarnings(draft: ReleaseDraft): ValidationError[] {
+  const version = searchServerVersion(draft.spec, "elasticsearch");
+  const lowest = lowestFloor("elasticsearch");
+  const own = floorOf("elasticsearch", draft.spec.version);
+  if (
+    !version ||
+    !lowest ||
+    !own ||
+    !allowsFloor(lowest, version) ||
+    allowsFloor(own.floor, version)
+  )
+    return [];
+  return [
+    {
+      path: ELASTICSEARCH_PATH,
+      message: `Camunda ${own.minor} needs ${own.floor.text}. A cluster of this release is not Ready while its search server runs a lower version.`,
+    },
+  ];
 }
 
 /**
