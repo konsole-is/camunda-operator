@@ -146,7 +146,7 @@ The operator asks each time that it reads the version. While the answer is not `
 
 `SnapshotRepositoryReady` does not change `Ready`. A cluster that takes no backups keeps running while the repository is missing. A contract without `snapshotRepository` has no `SnapshotRepositoryReady` condition. When you remove the field, the condition goes away.
 
-The user of the contract needs the `monitor_snapshot` cluster privilege to read the repository. Without it, the condition reports `NotProbed`. The user that a `SearchServer` creates has it.
+The Elasticsearch user of `credentialsSecretRef` needs the `monitor_snapshot` cluster privilege to read the repository. Without it, the condition reports `NotProbed`. The user that a `SearchServer` creates has it.
 
 ## Deletion
 
@@ -164,7 +164,7 @@ Deleting the contract removes nothing from the search engine. A `CamundaCluster`
 | `Ready` | `ConnectionFailed` | The server did not answer, or it refused the credentials. The message names the endpoint and the error. | Make sure that the endpoint is correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. Make sure that the CA signed the certificate of the server. |
 | `SnapshotRepositoryReady` | `Registered` | The server has the repository of `snapshotRepository`. | Nothing. |
 | `SnapshotRepositoryReady` | `Missing` | The server answered that it has no repository of that name. | Register the repository in Elasticsearch, or correct `snapshotRepository`. |
-| `SnapshotRepositoryReady` | `NotProbed` | The operator did not get an answer. It did not reach the server, or the server refused or failed the question. The message says which. | If `Ready` is not `True`, correct that first. Otherwise, give the user of the contract the `monitor_snapshot` cluster privilege. |
+| `SnapshotRepositoryReady` | `NotProbed` | The operator did not get an answer. It did not reach the server, or the server refused or failed the question. The message says which. | If `Ready` is not `True`, correct that first. Otherwise, give the Elasticsearch user of `credentialsSecretRef` the `monitor_snapshot` cluster privilege. |
 
 A missing Secret reads:
 
