@@ -13,6 +13,7 @@ import {
   deleteChange,
   draftErrors,
   draftOf,
+  draftWarnings,
   RELEASE_CHANGE_NOTICE,
   type ReleaseDraft,
   saveEffects,
@@ -93,6 +94,34 @@ describe("draftErrors", () => {
       expect(
         errorsOf({
           version: "8.9.0",
+          searchServer: { versions: [{ engine: "elasticsearch", version }] },
+        }),
+        version,
+      ).toEqual([]);
+  });
+
+  it("refuses an Elasticsearch version below the lowest floor", () => {
+    for (const version of ["9.1.4", "8.18.9"])
+      expect(
+        errorsOf({
+          version: "8.9.0",
+          searchServer: { versions: [{ engine: "elasticsearch", version }] },
+        }),
+        version,
+      ).toEqual([
+        {
+          path: "spec.searchServer.versions.elasticsearch",
+          message:
+            "Camunda needs Elasticsearch 8.19 or later, or 9.2 or later. A search server refuses a lower version.",
+        },
+      ]);
+  });
+
+  it("accepts an Elasticsearch version at the lowest floor on each minor", () => {
+    for (const version of ["8.19.0", "9.2.0", "9.3.1"])
+      expect(
+        errorsOf({
+          version: "8.10.0",
           searchServer: { versions: [{ engine: "elasticsearch", version }] },
         }),
         version,
@@ -681,5 +710,47 @@ describe("RELEASE_CHANGE_NOTICE", () => {
     expect(RELEASE_CHANGE_NOTICE).toBe(
       "A change rolls the pods of each resource that reads a changed field. A version change moves each user that does not set its own version. The Rollout tab moves clusters one by one.",
     );
+  });
+});
+
+describe("draftWarnings", () => {
+  const warningsOf = (spec: Parameters<typeof specOf>[0]["spec"]) =>
+    draftWarnings({ name: "r", spec });
+  const withES = (camunda: string, es: string) => ({
+    version: camunda,
+    searchServer: {
+      versions: [{ engine: "elasticsearch" as const, version: es }],
+    },
+  });
+
+  it("warns for an Elasticsearch version below the floor of the Camunda minor of the release", () => {
+    for (const version of ["9.2.0", "9.3.1"])
+      expect(warningsOf(withES("8.10.0", version)), version).toEqual([
+        {
+          path: "spec.searchServer.versions.elasticsearch",
+          message:
+            "Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later. A cluster of this release is not Ready while its search server runs a lower version.",
+        },
+      ]);
+  });
+
+  it("gives no warning for a version that meets the floor of the minor", () => {
+    for (const [camunda, es] of [
+      ["8.10.0", "9.4.0"],
+      ["8.10.0", "8.19.0"],
+      ["8.9.0", "9.2.0"],
+    ])
+      expect(warningsOf(withES(camunda, es)), `${camunda} ${es}`).toEqual([]);
+  });
+
+  it("gives no warning for a version that the editor refuses, or for no version", () => {
+    for (const es of ["9.1.4", "v9", ""])
+      expect(warningsOf(withES("8.10.0", es)), es).toEqual([]);
+    expect(warningsOf({ version: "8.10.0" })).toEqual([]);
+  });
+
+  it("gives no warning on a Camunda version without a supported minor", () => {
+    for (const camunda of ["8.11.0", "8.10", ""])
+      expect(warningsOf(withES(camunda, "9.2.0")), camunda).toEqual([]);
   });
 });

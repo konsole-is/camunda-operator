@@ -1,4 +1,10 @@
 import type { CamundaReleaseSpec } from "@/generated/crds/camundarelease";
+import {
+  LOWEST_SEARCH_FLOORS,
+  SEARCH_FLOORS,
+  type SearchFloor,
+} from "@/generated/versionfloors";
+import { parseVersion } from "@/lib/policy";
 
 /** SearchEngine is a search engine that spec.searchServer.versions holds a version for. */
 export type SearchEngine = NonNullable<
@@ -31,4 +37,43 @@ export function withSearchServerVersion(
     ...spec,
     searchServer: { ...spec.searchServer, versions: next },
   };
+}
+
+/** MinorFloor is the floor of a search engine for one Camunda minor, such as "8.10". */
+export type MinorFloor = { minor: string; floor: SearchFloor };
+
+/**
+ * floorOf returns the floor of engine for the Camunda minor of
+ * camundaVersion. It returns undefined for a version that is not x.y.z and
+ * for a minor that the operator does not support.
+ */
+export function floorOf(
+  engine: SearchEngine,
+  camundaVersion: string,
+): MinorFloor | undefined {
+  const parsed = parseVersion(camundaVersion);
+  if (!parsed) return undefined;
+  const minor = `${parsed[0]}.${parsed[1]}`;
+  const floor = SEARCH_FLOORS[engine]?.[minor];
+  return floor && { minor, floor };
+}
+
+/** lowestFloor returns the lowest floor of engine of all supported Camunda minors, or undefined for an engine without floors. */
+export function lowestFloor(engine: SearchEngine): SearchFloor | undefined {
+  return LOWEST_SEARCH_FLOORS[engine];
+}
+
+/**
+ * allowsFloor reports whether a server version such as "9.4.10" meets floor,
+ * as the operator decides it. A version that is not x.y.z does not meet it.
+ * Each major before 8 is below the floor, and each major after 9 meets it.
+ */
+export function allowsFloor(floor: SearchFloor, version: string): boolean {
+  const parsed = parseVersion(version);
+  if (!parsed) return false;
+  const [major, minor] = parsed;
+  if (major < 8) return false;
+  if (major === 8) return minor >= floor.major8Minor;
+  if (major === 9) return minor >= floor.major9Minor;
+  return true;
 }
