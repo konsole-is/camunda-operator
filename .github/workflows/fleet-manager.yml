@@ -78,7 +78,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: .tool-versions
       - name: Download the envtest binaries
         run: make setup-envtest
 
