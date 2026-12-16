@@ -1,12 +1,13 @@
 name: Renovate gate
 
-# The check "Renovate gate" passes on a Renovate branch only when every
-# workflow run of the head commit passed, and when Lint, Tests, Chart, E2E
-# Tests, and Security each ran on that commit. On a commit that the Renovate
-# commit workflow pushed, each workflow that checked the commit before must
-# also have run. On any other branch it passes at once. A ruleset of main
-# requires this check, and the Renovate app does not bypass that ruleset, so
-# GitHub refuses a Renovate merge until the gate passes on the head commit.
+# The check "Renovate gate" passes on a Renovate branch only when no workflow
+# run of the head commit is still going, the newest run of each workflow
+# passed, and Lint, Tests, Chart, E2E Tests, and Security each ran on that
+# commit. On a commit that the Renovate commit workflow pushed, each workflow
+# that checked the commit before must also have run. On any other branch it
+# passes at once. A ruleset of main requires this check, and the Renovate app
+# does not bypass that ruleset, so GitHub refuses a Renovate merge until the
+# gate passes on the head commit.
 #
 # Renovate itself waits only for the checks that exist when it looks. A
 # workflow that never started on the head commit, such as a dispatch that
@@ -21,7 +22,9 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  # Two forks can have branches of the same name, so a pull request run
+  # takes the number of its pull request.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -61,14 +64,16 @@ jobs:
           started=$(date +%s)
           while true; do
             # A commit of GITHUB_TOKEN also gets pull_request runs that wait
-            # for a maintainer and never start. They do not count. Of the
-            # other runs of one workflow, the newest one counts.
+            # for a maintainer and never start. They do not count.
             gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" --paginate \
               --jq '.workflow_runs[]' | jq -s --arg self "$GITHUB_WORKFLOW" '
-                [.[] | select(.name != $self and .conclusion != "action_required")]
-                | group_by(.name) | map(max_by(.id))
-                | map({name, status, conclusion})' > runs.json
-            jq -r '.[] | "\(.name): \(.status) \(.conclusion // "")"' runs.json
+                [.[] | select(.name != $self and .conclusion != "action_required")
+                  | {id, name, status, conclusion}]' > all.json
+            # Of the runs of one workflow, the newest one decides. A run whose
+            # jobs all skip decides nothing.
+            jq 'map(select(.conclusion != "skipped")) | group_by(.name) | map(max_by(.id))' \
+              all.json > runs.json
+            jq -r '.[] | "\(.name): \(.status) \(.conclusion // "")"' all.json
 
             failed=$(jq -r '[.[] | select(.status == "completed"
               and (.conclusion | IN("success", "neutral", "skipped") | not)) | .name] | join(", ")' runs.json)
@@ -79,7 +84,7 @@ jobs:
 
             missing=$(jq -r --argjson required "$REQUIRED" \
               '($required - map(.name)) | join(", ")' runs.json)
-            running=$(jq '[.[] | select(.status != "completed")] | length' runs.json)
+            running=$(jq '[.[] | select(.status != "completed")] | length' all.json)
             if [ -z "$missing" ] && [ "$running" -eq 0 ]; then
               echo "Every workflow run of $SHA passed."
               exit 0
