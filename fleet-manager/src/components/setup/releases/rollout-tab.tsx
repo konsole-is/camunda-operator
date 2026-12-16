@@ -9,6 +9,7 @@ import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { Button } from "@/components/ui/button";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
+import { equalJSON } from "@/lib/policy";
 import type {
   ApiError,
   Change,
@@ -56,8 +57,9 @@ export type FailedMove = {
  * move can be selected. errors and stale say which lists are not read:
  * while a list that the move checks is not read, no cluster can move, and
  * an open review closes, unless its write already runs. A review also
- * closes when a cluster of it no longer offers its move, or when the
- * version of release changes. The tab gives each new value of failed, a
+ * closes when a cluster of it no longer offers its move, when the version
+ * of release changes, or when the lists change what the move does to a
+ * cluster of it. The tab gives each new value of failed, a
  * refused move, to onFailed. Without mode the tab offers no move.
  */
 export function RolloutTab({
@@ -93,7 +95,11 @@ export function RolloutTab({
     review &&
     !writing &&
     (review.version !== release.spec?.version ||
-      review.picks.some((p) => actionOf(p.row.key) !== p.row.action))
+      review.picks.some((p) => actionOf(p.row.key) !== p.row.action) ||
+      !equalJSON(
+        planMove(release, review.picks, data).impacts,
+        review.plan.impacts,
+      ))
   )
     setReview(undefined);
 

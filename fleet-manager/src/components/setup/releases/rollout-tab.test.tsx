@@ -23,6 +23,8 @@ import { PARTIAL_MOVE_CAUTION, type RolloutData } from "./rollout";
 import {
   cluster,
   clusterClaim,
+  ordersSearchServer,
+  releaseWithSearch,
   rolloutData,
   targetRelease,
 } from "./rollout-fixtures";
@@ -603,6 +605,53 @@ describe("RolloutTab", () => {
     expect(
       screen.queryByRole("region", { name: "Review the move" }),
     ).toBeNull();
+  });
+
+  it("closes an open review when the Elasticsearch version of the release changes its search warning", async () => {
+    const data = rolloutData(ordersSearchServer());
+    const { rerender } = renderTab({ data });
+    rerender(data, releaseWithSearch("8.10.1", "9.4.0"));
+    await userEvent.click(
+      within(rowOf("orders")).getByRole("button", { name: "Move" }),
+    );
+    expect(
+      screen.getByRole("region", { name: "Review the move" }),
+    ).toBeTruthy();
+    rerender(data, releaseWithSearch("8.10.1", "9.2.4"));
+    expect(
+      screen.queryByRole("region", { name: "Review the move" }),
+    ).toBeNull();
+  });
+
+  it("closes an open review when the own version of a search server changes its search warning", async () => {
+    const release = releaseWithSearch("8.10.1", "9.4.0");
+    const { rerender } = renderTab({
+      data: rolloutData(ordersSearchServer("9.4.0")),
+    });
+    rerender(rolloutData(ordersSearchServer("9.4.0")), release);
+    await userEvent.click(
+      within(rowOf("orders")).getByRole("button", { name: "Move" }),
+    );
+    expect(
+      screen.getByRole("region", { name: "Review the move" }),
+    ).toBeTruthy();
+    rerender(rolloutData(ordersSearchServer("9.2.4")), release);
+    expect(
+      screen.queryByRole("region", { name: "Review the move" }),
+    ).toBeNull();
+  });
+
+  it("keeps an open review when a new copy of the lists changes nothing that it shows", async () => {
+    const release = releaseWithSearch("8.10.1", "9.4.0");
+    const { rerender } = renderTab({ data: rolloutData(ordersSearchServer()) });
+    rerender(rolloutData(ordersSearchServer()), release);
+    await userEvent.click(
+      within(rowOf("orders")).getByRole("button", { name: "Move" }),
+    );
+    rerender(rolloutData(ordersSearchServer()), release);
+    expect(
+      screen.getByRole("region", { name: "Review the move" }),
+    ).toBeTruthy();
   });
 
   it("closes the review of a refused downgrade when a backup of its cluster starts", async () => {
