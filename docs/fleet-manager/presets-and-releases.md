@@ -112,7 +112,7 @@ spec:
       value: "true"
 ```
 
-- **Versions**: only **Camunda version** is required. **Elasticsearch version** is the version of the search servers, a full version such as `9.2.8`. **PostgreSQL version** takes a major version such as `17`.
+- **Versions**: only **Camunda version** is required. **Elasticsearch version** is the version of the search servers, a full version such as `9.2.8`. The editor refuses a version that no Camunda minor of the operator supports, and the message names the lowest version. If the Camunda minor of the release needs a higher version, the field shows a warning, and you can still save. See [The search engine version](../crds/searchserver.md#the-search-engine-version). **PostgreSQL version** takes a major version such as `17`.
 - **Images**: a release can pin only the Camunda image and the Connectors image. Leave the field empty to use the default image for the version.
 - **Environment variables**: one group for every workload, and one for each process. A variable takes a value, or a key of a Secret.
 
@@ -149,6 +149,8 @@ spec:
   releaseRef: camunda-8-9-1
   # ... the rest of your claim
 ```
+
+The review warns for a cluster when its search server gets an Elasticsearch version below what the Camunda minor of the release needs. The version comes from the release, or from the search server when it sets its own. The warning names the versions that the minor needs. The cluster is not Ready until its search server runs such a version.
 
 A move of many clusters is one change, or one commit in Git mode. If the move stops at a cluster, the tab shows **The move did not finish**. It names each cluster that moved and each that did not.
 
