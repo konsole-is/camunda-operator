@@ -19,6 +19,7 @@ describe("SetupNav", () => {
       "Environments",
       "Presets",
       "Database classes",
+      "Search classes",
       "Releases",
       "Platform",
       "Connections",

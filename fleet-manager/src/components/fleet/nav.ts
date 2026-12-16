@@ -1,4 +1,8 @@
-import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
+import {
+  DATABASE_CLASSES,
+  SEARCH_CLASSES,
+  type ServerClassKind,
+} from "@/lib/serverclass/kinds";
 
 /** The two parts of the app in the top navigation. */
 export type Section = "fleet" | "setup";
@@ -37,16 +41,15 @@ const item = (
   ...(related && { related }),
 });
 
+const classesItem = (kind: ServerClassKind): SetupItem =>
+  item(kind.classesSlug, kind.label, undefined, kind.settingsSlug);
+
 /** The Setup pages, in the order of the Setup side navigation. */
 export const SETUP_ITEMS: readonly SetupItem[] = [
   item("environments", "Environments", "environment"),
   item("presets", "Presets", "preset"),
-  item(
-    DATABASE_CLASSES.classesSlug,
-    DATABASE_CLASSES.label,
-    undefined,
-    DATABASE_CLASSES.settingsSlug,
-  ),
+  classesItem(DATABASE_CLASSES),
+  classesItem(SEARCH_CLASSES),
   item("releases", "Releases", "release"),
   item("platform", "Platform", "platform-config"),
   item("connections", "Connections", "connection-contract"),
