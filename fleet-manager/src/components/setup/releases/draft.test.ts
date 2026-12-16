@@ -101,7 +101,7 @@ describe("draftErrors", () => {
   });
 
   it("refuses an Elasticsearch version below the lowest floor", () => {
-    for (const version of ["9.1.4", "8.18.9"])
+    for (const version of ["9.1.4", "8.18.9", "9.02.4"])
       expect(
         errorsOf({
           version: "8.9.0",

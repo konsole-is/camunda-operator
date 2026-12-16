@@ -39,6 +39,8 @@ export function withSearchServerVersion(
   };
 }
 
+const STRICT_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 /** MinorFloor is the floor of a search engine for one Camunda minor, such as "8.10". */
 export type MinorFloor = { minor: string; floor: SearchFloor };
 
@@ -65,13 +67,15 @@ export function lowestFloor(engine: SearchEngine): SearchFloor | undefined {
 
 /**
  * allowsFloor reports whether a server version such as "9.4.10" meets floor,
- * as the operator decides it. A version that is not x.y.z does not meet it.
- * Each major before 8 is below the floor, and each major after 9 meets it.
+ * as the operator decides it. A version that is not x.y.z, or that has a
+ * leading zero such as "9.04.0", does not meet it. Each major before 8 is
+ * below the floor, and each major after 9 meets it.
  */
 export function allowsFloor(floor: SearchFloor, version: string): boolean {
-  const parsed = parseVersion(version);
-  if (!parsed) return false;
-  const [major, minor] = parsed;
+  // The operator parses with strict semantic versioning, which refuses a
+  // leading zero.
+  if (!STRICT_VERSION.test(version)) return false;
+  const [major, minor] = version.split(".").map(Number);
   if (major < 8) return false;
   if (major === 8) return minor >= floor.major8Minor;
   if (major === 9) return minor >= floor.major9Minor;

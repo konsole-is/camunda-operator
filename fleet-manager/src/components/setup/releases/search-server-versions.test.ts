@@ -82,6 +82,10 @@ describe("floors", () => {
       ["7.17.0", false],
       ["9.4", false],
       ["", false],
+      ["9.04.0", false],
+      ["09.4.0", false],
+      ["9.4.00", false],
+      ["9.10.0", true],
     ] as const)
       expect(allowsFloor(floor, version), version).toBe(want);
   });
