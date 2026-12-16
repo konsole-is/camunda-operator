@@ -208,9 +208,9 @@ export function eckSpecOf(base: Spec, draft: ECKSettingsDraft): Spec {
  * eckDraftErrors returns one error for each rule that draft breaks, with
  * the spec path of the field: a named StorageClass without a name, and for
  * each keystore row, counted from 0, a row without a Secret name and a row
- * with an entry that lacks its key or its keystore entry. The editors of the other fields
- * report their own errors. The dry run of the review checks the rules
- * again.
+ * with an entry that lacks its key or its keystore entry. The editors of
+ * the other fields report their own errors. The dry run of the review
+ * checks the rules again.
  */
 export function eckDraftErrors(draft: ECKSettingsDraft): ValidationError[] {
   const errors: ValidationError[] = [];
