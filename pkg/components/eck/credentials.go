@@ -57,7 +57,8 @@ const (
 // reports. manage_index_templates and manage_ilm create the index templates
 // and lifecycle policies on first start and on an upgrade. manage_pipeline
 // runs the data migration of an upgrade. create_snapshot and monitor_snapshot
-// take a backup and read its status.
+// take a backup and read its status. monitor_snapshot also reads the snapshot
+// repository that the SearchConfig reports.
 //
 // manage is here for one reason only: deleting a snapshot, which the backup
 // finalizer does. create_snapshot's own definition is "create snapshots for

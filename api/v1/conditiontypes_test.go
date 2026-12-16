@@ -46,3 +46,11 @@ func TestComponentConditionTypesKeepTheirStoredStrings(t *testing.T) {
 func TestReadyReasonsKeepTheirStoredStrings(t *testing.T) {
 	assert.Equal(t, "ECKNotInstalled", v1.ReasonECKNotInstalled)
 }
+
+// A SnapshotRepositoryReady reason of a SearchConfig is stored the same way,
+// and a class controller of another repository matches it.
+func TestSnapshotRepositoryReasonsKeepTheirStoredStrings(t *testing.T) {
+	assert.Equal(t, "Registered", v1.ReasonSnapshotRepositoryRegistered)
+	assert.Equal(t, "Missing", v1.ReasonSnapshotRepositoryMissing)
+	assert.Equal(t, "NotProbed", v1.ReasonSnapshotRepositoryNotProbed)
+}

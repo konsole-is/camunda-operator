@@ -2604,6 +2604,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"SnapshotRepositoryReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
         f:observedGeneration: {}
         f:probedAt: {}
     manager: manager
@@ -2623,6 +2631,12 @@ spec:
   snapshotRepository: camunda-backups
 status:
   conditions:
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Snapshot repository camunda-backups is registered in Elasticsearch
+    observedGeneration: 1
+    reason: Registered
+    status: "True"
+    type: SnapshotRepositoryReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: Reached the server. It runs Elasticsearch 9.4.10
     observedGeneration: 1

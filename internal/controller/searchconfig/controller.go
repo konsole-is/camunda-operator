@@ -15,7 +15,8 @@ limitations under the License.
 */
 
 // Package searchconfig validates SearchConfig contracts and maintains their
-// Ready condition. It never provisions anything.
+// Ready condition, and their SnapshotRepositoryReady condition when the
+// contract names a snapshot repository. It never provisions anything.
 package searchconfig
 
 import (
@@ -26,6 +27,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -53,8 +55,9 @@ const SecretRefsField = "searchconfig.spec.secretRefs"
 
 const (
 	// connectionRetryInterval is the wait before the controller retries a
-	// server that it did not reach. The controller cannot watch the external
-	// server, so a timed requeue is the only trigger.
+	// server that it did not reach, or asks again for a snapshot repository
+	// that the server did not report as registered. The controller cannot
+	// watch the external server, so a timed requeue is the only trigger.
 	connectionRetryInterval = 30 * time.Second
 	// probeInterval is how often the controller probes a reachable server
 	// again. An upgrade behind the same endpoint then reaches status without
@@ -64,7 +67,8 @@ const (
 
 // SearchConfigReconciler validates SearchConfig contracts. It checks the
 // Secrets of the contract, reaches the server with them, and publishes the
-// version that the server reports.
+// version that the server reports and whether the server has the snapshot
+// repository of the contract.
 type SearchConfigReconciler struct {
 	client.Client
 	// APIReader reads directly from the API server and bypasses the cache.
@@ -79,6 +83,19 @@ type SearchConfigReconciler struct {
 	// Nil means admin.ServerVersion. A test or a scenario that runs no
 	// Elasticsearch sets it.
 	Probe func(ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client) (string, error)
+	// RepositoryProbe reports whether the server that cfg names has the
+	// snapshot repository of cfg.Spec.SnapshotRepository, through admin. It
+	// returns false with no error only for a repository that the server
+	// does not have. Nil means admin.SnapshotRepositoryExists. A test or a
+	// scenario that runs no Elasticsearch sets it.
+	RepositoryProbe func(ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client) (bool, error)
+}
+
+// reachedServer is a server that answered the version probe.
+type reachedServer struct {
+	admin *esadmin.Client
+	// engine is the name of the search engine in a condition message.
+	engine string
 }
 
 // +kubebuilder:rbac:groups=core.camunda.io,resources=searchconfigs,verbs=get;list;watch
@@ -86,8 +103,8 @@ type SearchConfigReconciler struct {
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch
 
 // Reconcile validates the contract against the live server and maintains its
-// Ready condition and the probed status fields. It never creates or mutates
-// other resources.
+// Ready condition, its SnapshotRepositoryReady condition, and the probed
+// status fields. It never creates or mutates other resources.
 func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	// Live, not cached. A cached copy can carry a resourceVersion that the
 	// server has moved past, and the status write of that copy conflicts.
@@ -101,12 +118,20 @@ func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, err
 	}
 
+	hadRepository := meta.FindStatusCondition(cfg.Status.Conditions, v1.ConditionSnapshotRepositoryReady) != nil
 	cond, next, err := r.validate(ctx, &cfg)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 
 	conditions.Stage(&cfg, cond)
+
+	// The flush records a series for each condition that the contract has,
+	// and drops none. Without this, the series of the removed condition stays
+	// on /metrics until the manager restarts.
+	if hadRepository && meta.FindStatusCondition(cfg.Status.Conditions, v1.ConditionSnapshotRepositoryReady) == nil {
+		observability.Forget(r.Metrics, cfg.GetKind(), req.NamespacedName)
+	}
 
 	return ownerstatus.Flush(
 		ctx,
@@ -123,11 +148,44 @@ func (r *SearchConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request
 // not answer, the reason is ConnectionFailed, the next check is after
 // connectionRetryInterval, and the record of the last probe stays. When the
 // server answers, the reason is Healthy and validate records the version on
-// cfg. It returns an error only for transient API failures.
+// cfg.
+//
+// validate also sets SnapshotRepositoryReady on cfg when
+// cfg.Spec.SnapshotRepository is set, and removes it when the field is
+// empty. The repository never changes the Ready condition. While the server
+// answers and the repository is not Registered, the next check is after
+// connectionRetryInterval. validate returns an error only for transient API
+// failures.
 func (r *SearchConfigReconciler) validate(
 	ctx context.Context,
 	cfg *v1.SearchConfig,
 ) (metav1.Condition, time.Duration, error) {
+	ready, next, reached, err := r.validateServer(ctx, cfg)
+	if err != nil {
+		return metav1.Condition{}, 0, err
+	}
+
+	if cfg.Spec.SnapshotRepository == "" {
+		setRepositoryCondition(cfg, nil)
+		return ready, next, nil
+	}
+
+	repository := r.repositoryCondition(ctx, cfg, reached)
+	setRepositoryCondition(cfg, &repository)
+	if reached != nil && repository.Reason != v1.ReasonSnapshotRepositoryRegistered {
+		next = connectionRetryInterval
+	}
+
+	return ready, next, nil
+}
+
+// validateServer returns the Ready condition of the contract, the time until
+// the next check, and the server when it answered the version probe. The
+// server is nil on every other path.
+func (r *SearchConfigReconciler) validateServer(
+	ctx context.Context,
+	cfg *v1.SearchConfig,
+) (metav1.Condition, time.Duration, *reachedServer, error) {
 	// The record of a probe of another endpoint describes another server. A
 	// consumer that compared its version would check a server that nothing
 	// reached, so status reads as no probe for this spec.
@@ -144,15 +202,17 @@ func (r *SearchConfigReconciler) validate(
 			v1.ReasonInvalidReference,
 			unknown.Message,
 			cfg.Generation,
-		), 0, nil
+		), 0, nil, nil
 	}
 
 	admin, failure, err := clusterstorage.SearchAdmin(ctx, r.APIReader, storage)
 	if err != nil {
-		return metav1.Condition{}, 0, err
+		return metav1.Condition{}, 0, nil, err
 	}
 	if failure != nil {
-		return conditions.Ready(metav1.ConditionFalse, failure.Reason, failure.Message, cfg.Generation), 0, nil
+		return conditions.Ready(
+			metav1.ConditionFalse, failure.Reason, failure.Message, cfg.Generation,
+		), 0, nil, nil
 	}
 
 	version, err := r.probe(ctx, cfg, admin)
@@ -162,7 +222,7 @@ func (r *SearchConfigReconciler) validate(
 			v1.ReasonConnectionFailed,
 			fmt.Sprintf("Connecting to %s: %v", cfg.Spec.Endpoint, err),
 			cfg.Generation,
-		), connectionRetryInterval, nil
+		), connectionRetryInterval, nil, nil
 	}
 
 	now := metav1.Now()
@@ -175,7 +235,69 @@ func (r *SearchConfigReconciler) validate(
 		v1.ReasonHealthy,
 		"Reached the server. It runs "+storage.Engine.DisplayName+" "+version,
 		cfg.Generation,
-	), probeInterval, nil
+	), probeInterval, &reachedServer{admin: admin, engine: storage.Engine.DisplayName}, nil
+}
+
+// repositoryCondition returns the SnapshotRepositoryReady condition for the
+// repository of cfg.Spec.SnapshotRepository. A nil server means that the
+// operator did not reach the server, and the reason is NotProbed. Only an
+// answer that the repository does not exist is Missing: a failed question is
+// NotProbed too.
+func (r *SearchConfigReconciler) repositoryCondition(
+	ctx context.Context,
+	cfg *v1.SearchConfig,
+	server *reachedServer,
+) metav1.Condition {
+	name := cfg.Spec.SnapshotRepository
+	condition := metav1.Condition{
+		Type:               v1.ConditionSnapshotRepositoryReady,
+		Status:             metav1.ConditionUnknown,
+		Reason:             v1.ReasonSnapshotRepositoryNotProbed,
+		Message:            "The operator did not reach the server, so it did not check snapshot repository " + name,
+		ObservedGeneration: cfg.Generation,
+	}
+	if server == nil {
+		return condition
+	}
+
+	registered, err := r.repositoryProbe(ctx, cfg, server.admin)
+	switch {
+	case err != nil:
+		condition.Message = conditions.BoundMessage(fmt.Sprintf("Checking snapshot repository %s: %v", name, err))
+	case registered:
+		condition.Status = metav1.ConditionTrue
+		condition.Reason = v1.ReasonSnapshotRepositoryRegistered
+		condition.Message = "Snapshot repository " + name + " is registered in " + server.engine
+	default:
+		condition.Status = metav1.ConditionFalse
+		condition.Reason = v1.ReasonSnapshotRepositoryMissing
+		condition.Message = server.engine + " has no snapshot repository " + name +
+			". Register it, or correct spec.snapshotRepository"
+	}
+
+	return condition
+}
+
+// repositoryProbe asks through the injected RepositoryProbe, or the default.
+func (r *SearchConfigReconciler) repositoryProbe(
+	ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client,
+) (bool, error) {
+	if r.RepositoryProbe != nil {
+		return r.RepositoryProbe(ctx, cfg, admin)
+	}
+
+	return admin.SnapshotRepositoryExists(ctx, cfg.Spec.SnapshotRepository)
+}
+
+// setRepositoryCondition sets the SnapshotRepositoryReady condition of cfg to
+// condition, or removes it when condition is nil.
+func setRepositoryCondition(cfg *v1.SearchConfig, condition *metav1.Condition) {
+	if condition == nil {
+		meta.RemoveStatusCondition(&cfg.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+		return
+	}
+
+	meta.SetStatusCondition(&cfg.Status.Conditions, *condition)
 }
 
 // probe reads the server version through the injected Probe, or the default.

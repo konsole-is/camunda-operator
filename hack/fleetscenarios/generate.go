@@ -374,9 +374,10 @@ func runReconcilers(
 		GracePeriods: grace.Periods{Workload: grace.DefaultWorkload, Datastore: grace.DefaultDatastore},
 		// A go run build reports version.Dev, so the outputs do not change
 		// with the release.
-		OperatorVersion: version.Version(),
-		ServiceAccount:  operatorAccount,
-		SearchProbe:     scenarioSearchProbe,
+		OperatorVersion:       version.Version(),
+		ServiceAccount:        operatorAccount,
+		SearchProbe:           scenarioSearchProbe,
+		SearchRepositoryProbe: scenarioSearchRepositoryProbe,
 	}); err != nil {
 		return err
 	}
@@ -407,6 +408,12 @@ func runReconcilers(
 // the server.
 func scenarioSearchProbe(context.Context, *v1.SearchConfig, *esadmin.Client) (string, error) {
 	return scenarioElasticsearchVersion, nil
+}
+
+// scenarioSearchRepositoryProbe answers the snapshot repository question of a
+// SearchConfig in place of the server: the repository is always registered.
+func scenarioSearchRepositoryProbe(context.Context, *v1.SearchConfig, *esadmin.Client) (bool, error) {
+	return true, nil
 }
 
 // waitForReconcile returns nil once a controller has finished a reconcile
