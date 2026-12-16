@@ -16,14 +16,34 @@ import {
 type Spec = ECKSettings["spec"];
 type Scheduling = NonNullable<Spec["scheduling"]>;
 
+/** KeystoreEntry is one key of a Secret and the keystore entry that it becomes. */
+export type KeystoreEntry = { key: string; path: string };
+
 /**
- * SecureSettingsRow is one keystore Secret as the editor holds it. entries
- * maps a key of the Secret to the keystore entry that it becomes. Without
- * entries, ECK loads every key of the Secret under its own name.
+ * SecureSettingsRow is one keystore Secret as the editor holds it, with its
+ * entries in the order of the settings. One key can name more than one
+ * entry. Without entries, ECK loads every key of the Secret under its own
+ * name.
  */
 export type SecureSettingsRow = {
   secretName: string;
-  entries?: Record<string, string>;
+  entries: KeystoreEntry[];
+};
+
+/**
+ * EXTRA_ENV_SCHEMA is the schema that the editor checks extraEnv against.
+ * It refuses only values that the CRD refuses. The review's dry run checks
+ * the rest.
+ */
+// hack/tsfielddocs keeps no full schema of extraEnv: the field of the claim
+// has a rule that the field of the backup dump lacks, so the two differ.
+export const EXTRA_ENV_SCHEMA = {
+  type: "array",
+  items: {
+    type: "object",
+    required: ["name"],
+    properties: { name: { type: "string" } },
+  },
 };
 
 /**
@@ -132,11 +152,10 @@ const CONTROLS: readonly Control<ECKSettingsDraft>[] = [
 function secureSettingsSource(
   row: SecureSettingsRow,
 ): NonNullable<Spec["secureSettings"]>[number] {
-  const entries = Object.entries(row.entries ?? {});
   return {
     secretName: row.secretName,
-    ...(entries.length > 0 && {
-      entries: entries.map(([key, path]) => ({ key, path })),
+    ...(row.entries.length > 0 && {
+      entries: row.entries.map(({ key, path }) => ({ key, path })),
     }),
   };
 }
@@ -164,11 +183,7 @@ export function eckDraftOf(
     extraEnvFrom: structuredClone(spec.extraEnvFrom),
     secureSettings: (spec.secureSettings ?? []).map((source) => ({
       secretName: source.secretName,
-      ...(source.entries?.length && {
-        entries: Object.fromEntries(
-          source.entries.map((entry) => [entry.key, entry.path]),
-        ),
-      }),
+      entries: (source.entries ?? []).map(({ key, path }) => ({ key, path })),
     })),
   };
 }
@@ -193,7 +208,7 @@ export function eckSpecOf(base: Spec, draft: ECKSettingsDraft): Spec {
  * eckDraftErrors returns one error for each rule that draft breaks, with
  * the spec path of the field: a named StorageClass without a name, and for
  * each keystore row, counted from 0, a row without a Secret name and a row
- * with a key without a keystore entry. The editors of the other fields
+ * with an entry that lacks its key or its keystore entry. The editors of the other fields
  * report their own errors. The dry run of the review checks the rules
  * again.
  */
@@ -210,10 +225,10 @@ export function eckDraftErrors(draft: ECKSettingsDraft): ValidationError[] {
         path: `spec.secureSettings.${index}.secretName`,
         message: "Enter the name of the Secret.",
       });
-    if (Object.values(row.entries ?? {}).some((path) => path.trim() === ""))
+    if (row.entries.some((e) => e.key.trim() === "" || e.path.trim() === ""))
       errors.push({
         path: `spec.secureSettings.${index}.entries`,
-        message: "Enter the keystore entry of each key.",
+        message: "Enter the key and the keystore entry of each entry.",
       });
   });
   return errors;
@@ -244,7 +259,7 @@ export function eckUpdateChange(
  */
 export function eckRestartNote(servers: number | undefined): string {
   const note =
-    "A change of the pods, the environment, or the keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A new StorageClass reaches only a server whose ECK resource does not exist yet.";
+    "A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A change in Monitoring or of the volume retention restarts no node. A new StorageClass reaches only a server whose ECK resource does not exist yet.";
   if (servers === undefined) return note;
   return `${note} ${servers === 1 ? "1 server uses" : `${servers} servers use`} them now.`;
 }

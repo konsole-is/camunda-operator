@@ -74,7 +74,9 @@ describe("a save of the ECKSettings editor against the API server", () => {
       draft.secureSettings = [
         {
           secretName: "s3",
-          entries: { "access-key": "s3.client.default.access_key" },
+          entries: [
+            { key: "access-key", path: "s3.client.default.access_key" },
+          ],
         },
       ];
       draft.whenDeleted = "Retain";

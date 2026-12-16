@@ -103,7 +103,7 @@ describe("ECKSettingsPage", () => {
     ).toBe("/setup/search-classes/eck");
     expect(classes.queryByText("eck-large")).toBeNull();
     expect(classes.getByRole("note").textContent).toMatch(
-      /^A change of the pods, the environment, or the keystore restarts the Elasticsearch nodes of each server of these classes\..* 1 server uses them now\.$/,
+      /^A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes\..* 1 server uses them now\.$/,
     );
   });
 

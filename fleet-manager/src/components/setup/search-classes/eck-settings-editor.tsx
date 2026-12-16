@@ -44,6 +44,7 @@ import {
 import { useClassSources } from "../server-classes/sources";
 import {
   type ECKSettingsDraft,
+  EXTRA_ENV_SCHEMA,
   eckDraftErrors,
   eckDraftOf,
   eckRestartNote,
@@ -54,18 +55,6 @@ import { SecureSettingsEditor } from "./secure-settings-editor";
 
 const KIND = SEARCH_CLASSES.settings.kind;
 const KEYSTORE_PATH = "spec.secureSettings.";
-
-// The generator keeps no full schema of extraEnv: the field of the claim has
-// a rule that the field of the backup dump lacks, so the two schemas differ.
-// The dry run of the review checks the rest.
-const ENV_SCHEMA = {
-  type: "array",
-  items: {
-    type: "object",
-    required: ["name"],
-    properties: { name: { type: "string" } },
-  },
-};
 
 const WHEN_DELETED: readonly (readonly [
   ECKSettingsDraft["whenDeleted"],
@@ -317,7 +306,7 @@ export function ECKSettingsEditor({
           </p>
           <YamlEditor
             label="Extra environment variables"
-            schema={ENV_SCHEMA}
+            schema={EXTRA_ENV_SCHEMA}
             rows={6}
             defaultValue={draft.extraEnv}
             onChange={(value) =>
@@ -347,7 +336,6 @@ export function ECKSettingsEditor({
             rows={draft.secureSettings}
             errors={keystoreErrors}
             onChange={(secureSettings) => set({ secureSettings })}
-            onErrors={errorsOf("secureSettings")}
           />
         </EditorSection>
       </fieldset>

@@ -66,11 +66,11 @@ The form has these sections:
 | **Pods** | The labels and the annotations of the Elasticsearch pods. |
 | **Monitoring** | The ServiceMonitor, its labels and annotations, and the image of the exporter. |
 | **Environment** | `extraEnv` and `extraEnvFrom`, as YAML. |
-| **Keystore** | The keystore Secrets. Each row is the name of a Secret and, if you want, the keystore entry of each key. |
+| **Keystore** | The keystore Secrets. Each row is the name of a Secret and its entries. An entry gives a key of the Secret and the keystore entry that it becomes. One key can have more than one entry. |
 
 The editor does not change `monitoring.exporter.resources`. Change it with kubectl or in Git.
 
-The **Classes** section lists each class that uses the settings, with its state, and the number of servers of these classes. A change of the pods, the environment, or the keystore restarts the Elasticsearch nodes of each of these servers. ECK restarts one node at a time. A new StorageClass reaches only a server that does not run yet. A running server keeps its StorageClass, as [Storage](../crds/ecksettings.md#storage) describes.
+The **Classes** section lists each class that uses the settings, with its state, and the number of servers of these classes. A change in **Scheduling**, **Pods**, **Environment**, or **Keystore** restarts the Elasticsearch nodes of each of these servers. ECK restarts one node at a time. A change in **Monitoring** or of the volume retention restarts no node. A new StorageClass reaches only a server that does not run yet. A running server keeps its StorageClass, as [Storage](../crds/ecksettings.md#storage) describes.
 
 The editor shows an error next to a value that the operator refuses. Until you correct it, you cannot select **Review**:
 
@@ -78,6 +78,6 @@ The editor shows an error next to a value that the operator refuses. Until you c
 | --- | --- |
 | StorageClass | The mode **A StorageClass by name** with no name. |
 | Keystore Secrets | A row without the name of a Secret. |
-| Keystore Secrets | A key without a keystore entry. |
+| Keystore Secrets | An entry without a key or without a keystore entry. |
 
 If another person saved the settings after you opened the page, the save stops with `The ECKSettings default changed since you opened it.` Reload the page and make your change again.

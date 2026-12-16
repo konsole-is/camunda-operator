@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import type { ECKSettings } from "@/generated/crds/ecksettings";
+import { validate } from "@/lib/schema";
 import { refKey } from "@/lib/write/refs";
 import {
+  EXTRA_ENV_SCHEMA,
   eckDraftErrors,
   eckDraftOf,
   eckRestartNote,
@@ -49,7 +53,9 @@ describe("eckSpecOf", () => {
           secureSettings: [
             {
               secretName: "s3",
-              entries: { "access-key": "s3.client.default.access_key" },
+              entries: [
+                { key: "access-key", path: "s3.client.default.access_key" },
+              ],
             },
           ],
         },
@@ -66,9 +72,33 @@ describe("eckSpecOf", () => {
     expect(
       eckSpecOf(
         {},
-        { ...eckDraftOf(undefined), secureSettings: [{ secretName: "gcs" }] },
+        {
+          ...eckDraftOf(undefined),
+          secureSettings: [{ secretName: "gcs", entries: [] }],
+        },
       ).secureSettings,
     ).toEqual([{ secretName: "gcs" }]);
+  });
+
+  it("keeps a key that names two keystore entries when another Secret is added", () => {
+    const twice: ECKSettings["spec"] = {
+      secureSettings: [
+        {
+          secretName: "s3",
+          entries: [
+            { key: "access-key", path: "s3.client.default.access_key" },
+            { key: "access-key", path: "s3.client.backup.access_key" },
+          ],
+        },
+      ],
+    };
+    const draft = eckDraftOf(settings(twice));
+    draft.secureSettings.push({ secretName: "gcs", entries: [] });
+
+    expect(eckSpecOf(twice, draft).secureSettings).toEqual([
+      ...twice.secureSettings!,
+      { secretName: "gcs" },
+    ]);
   });
 
   it("removes the keystore Secrets when no row is left", () => {
@@ -135,10 +165,10 @@ describe("eckDraftOf", () => {
       secureSettings: [
         {
           secretName: "s3-credentials",
-          entries: {
-            "access-key": "s3.client.default.access_key",
-            "secret-key": "s3.client.default.secret_key",
-          },
+          entries: [
+            { key: "access-key", path: "s3.client.default.access_key" },
+            { key: "secret-key", path: "s3.client.default.secret_key" },
+          ],
         },
       ],
     });
@@ -165,7 +195,7 @@ describe("eckDraftErrors", () => {
       eckDraftErrors({
         ...eckDraftOf(undefined),
         storageClassMode: "named",
-        secureSettings: [{ secretName: "", entries: { k: "" } }],
+        secureSettings: [{ secretName: "", entries: [{ key: "k", path: "" }] }],
       }),
     ).toEqual([
       {
@@ -178,7 +208,23 @@ describe("eckDraftErrors", () => {
       },
       {
         path: "spec.secureSettings.0.entries",
-        message: "Enter the keystore entry of each key.",
+        message: "Enter the key and the keystore entry of each entry.",
+      },
+    ]);
+  });
+
+  it("names an entry without a key", () => {
+    expect(
+      eckDraftErrors({
+        ...eckDraftOf(undefined),
+        secureSettings: [
+          { secretName: "s3", entries: [{ key: " ", path: "s3.a" }] },
+        ],
+      }),
+    ).toEqual([
+      {
+        path: "spec.secureSettings.0.entries",
+        message: "Enter the key and the keystore entry of each entry.",
       },
     ]);
   });
@@ -216,7 +262,7 @@ describe("eckRestartNote", () => {
   it("says what restarts the nodes and what the StorageClass does not change", () => {
     const note = eckRestartNote(undefined);
     expect(note).toMatch(
-      /^A change of the pods, the environment, or the keystore restarts the Elasticsearch nodes of each server of these classes\. ECK restarts one node at a time\./,
+      /^A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes\. ECK restarts one node at a time\. A change in Monitoring or of the volume retention restarts no node\./,
     );
     expect(note).toContain("StorageClass");
   });
@@ -224,5 +270,50 @@ describe("eckRestartNote", () => {
   it("counts the servers that use the settings", () => {
     expect(eckRestartNote(1)).toMatch(/ 1 server uses them now\.$/);
     expect(eckRestartNote(3)).toMatch(/ 3 servers use them now\.$/);
+  });
+});
+
+describe("EXTRA_ENV_SCHEMA", () => {
+  const crd = parse(
+    readFileSync(
+      new URL(
+        "../../../../../config/crd/bases/providers.camunda.io_ecksettings.yaml",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
+  const field =
+    crd.spec.versions[0].schema.openAPIV3Schema.properties.spec.properties
+      .extraEnv;
+
+  it("holds the type and the required fields of extraEnv in the CRD", () => {
+    expect(EXTRA_ENV_SCHEMA.type).toBe(field.type);
+    expect(EXTRA_ENV_SCHEMA.items.type).toBe(field.items.type);
+    expect(EXTRA_ENV_SCHEMA.items.required).toEqual(field.items.required);
+  });
+
+  it.each([
+    ["an entry with a value", [{ name: "A", value: "1" }]],
+    [
+      "an entry from a Secret key",
+      [{ name: "A", valueFrom: { secretKeyRef: { name: "s", key: "k" } } }],
+    ],
+    ["an entry without a name", [{ value: "1" }]],
+    ["an entry whose name is not a string", [{ name: 1 }]],
+    ["a map in place of a list", { A: "1" }],
+    [
+      "a Secret key reference without a key",
+      [{ name: "A", valueFrom: { secretKeyRef: { name: "s" } } }],
+    ],
+  ])("refuses %s only when the CRD refuses it", (_case, value) => {
+    if (!validate(EXTRA_ENV_SCHEMA, value).ok) {
+      expect(validate(field, value).ok).toBe(false);
+    }
+  });
+
+  it("refuses an entry without a name, as the CRD does", () => {
+    expect(validate(EXTRA_ENV_SCHEMA, [{ value: "1" }]).ok).toBe(false);
+    expect(validate(field, [{ value: "1" }]).ok).toBe(false);
   });
 });
