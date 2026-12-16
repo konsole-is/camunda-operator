@@ -1,0 +1,51 @@
+schemaVersion: 1
+description: >-
+  Two search classes of the operator. The shipped class eck serves the
+  SearchServer orders-search, which names only an instance class as its size,
+  so the class refuses it with SizeFormMissing and starts no Elasticsearch.
+  The class eck-large of the same controller has a size offer whose memory
+  limit is less than its request, so the controller refuses the class with
+  InvalidSizes. A class of a controller that does not run never settles, so
+  the page test adds the class managed-search itself.
+seed:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: team-a
+  - apiVersion: core.camunda.io/v1
+    kind: SearchServerClass
+    metadata:
+      name: eck-large
+    spec:
+      controller: camunda.io/eck
+      parametersRef:
+        group: providers.camunda.io
+        kind: ECKSettings
+        name: default
+      sizes:
+        - name: medium
+          description: For a production cluster
+          size:
+            resources:
+              requests: { cpu: "1", memory: 4Gi }
+              limits: { memory: 4Gi }
+        - name: large
+          description: For a large production cluster
+          size:
+            resources:
+              requests: { cpu: "4", memory: 16Gi }
+              limits: { memory: 8Gi }
+  - apiVersion: core.camunda.io/v1
+    kind: SearchServer
+    metadata:
+      name: orders-search
+      namespace: team-a
+    spec:
+      class: eck
+      engine: elasticsearch
+      version: 9.2.4
+      size:
+        instanceClass: search.m5.large
+      storage:
+        size: 20Gi
+      searchConfig: orders-search
