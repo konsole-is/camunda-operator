@@ -1,8 +1,8 @@
 name: Renovate commit
 
 # Commits the files that the Renovate regenerate workflow uploaded to the
-# Renovate branch, then starts Lint, Tests, Chart, and Fleet manager on
-# that commit. GitHub runs a workflow_run workflow from the default branch,
+# Renovate branch, then starts Renovate gate, Lint, Tests, Chart, Fleet
+# manager, E2E Tests, and Security on that commit. GitHub runs a workflow_run workflow from the default branch,
 # so a Renovate branch cannot change the steps that hold the write token.
 on:
   workflow_run:
@@ -109,6 +109,16 @@ jobs:
       - name: Run the checks on the new commit
         if: steps.commit.outputs.dispatch == 'true'
         run: |
-          for workflow in lint.yml test.yml chart.yml fleet-manager.yml; do
+          # Renovate merges when every check of the head commit is green, so
+          # each workflow that checks a pull request runs on this commit too.
+          # The workflows with a paths filter run here when they checked the
+          # commit before, and the Renovate gate requires them then.
+          checked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+            --paginate --jq '.workflow_runs[].path | select(startswith(".github/workflows/")) | ltrimstr(".github/workflows/")')
+          workflows=$(printf '%s\n' lint.yml test.yml chart.yml fleet-manager.yml test-e2e.yml security.yml $checked \
+            | grep -vx renovate-gate.yml | sort -u)
+          # The gate goes first, so when a later dispatch fails and ends the
+          # loop, a required workflow has no run and the gate fails on it.
+          for workflow in renovate-gate.yml $workflows; do
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           done

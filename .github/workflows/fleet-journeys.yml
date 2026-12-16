@@ -22,6 +22,8 @@ on:
       - "dist/chart/Chart.yaml"
       - "Makefile"
       - ".github/workflows/fleet-journeys.yml"
+  # The Renovate commit workflow starts this one on the commit it pushes.
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
