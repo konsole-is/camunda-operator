@@ -1,8 +1,8 @@
 name: Renovate commit
 
 # Commits the files that the Renovate regenerate workflow uploaded to the
-# Renovate branch, then starts Lint, Tests, Chart, Fleet manager, E2E Tests,
-# and Security on that commit. GitHub runs a workflow_run workflow from the default branch,
+# Renovate branch, then starts Renovate gate, Lint, Tests, Chart, Fleet
+# manager, E2E Tests, and Security on that commit. GitHub runs a workflow_run workflow from the default branch,
 # so a Renovate branch cannot change the steps that hold the write token.
 on:
   workflow_run:
@@ -111,6 +111,8 @@ jobs:
         run: |
           # Renovate merges when every check of the head commit is green, so
           # each workflow that checks a pull request runs on this commit too.
-          for workflow in lint.yml test.yml chart.yml fleet-manager.yml test-e2e.yml security.yml; do
+          # The gate goes first, so when a later dispatch fails and ends the
+          # loop, a required workflow has no run and the gate fails on it.
+          for workflow in renovate-gate.yml lint.yml test.yml chart.yml fleet-manager.yml test-e2e.yml security.yml; do
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           done
