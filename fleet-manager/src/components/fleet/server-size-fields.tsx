@@ -270,7 +270,7 @@ export function ServerSizeFields({
       {noStorageSize && (
         <p className="text-xs text-warn">
           No storage size applies. A class that runs the server in pods needs
-          one. Without it, the server reports StorageSizeMissing.
+          one, and the server does not become ready without it.
         </p>
       )}
       <p className="text-xs text-muted">

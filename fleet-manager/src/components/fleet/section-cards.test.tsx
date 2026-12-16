@@ -2334,7 +2334,7 @@ describe("SectionCards of a built-in database server", () => {
 
   describe("when no storage size applies", () => {
     const WARNING =
-      "No storage size applies. A class that runs the server in pods needs one. Without it, the server reports StorageSizeMissing.";
+      "No storage size applies. A class that runs the server in pods needs one, and the server does not become ready without it.";
     const without = (registration: string): OptionView => ({
       ...server,
       registration,
