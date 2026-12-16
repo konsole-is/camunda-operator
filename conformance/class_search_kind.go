@@ -26,6 +26,12 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
+// The class check types of the search kind.
+type (
+	searchClassSuite = serverClassSuite[SearchClassConfig, *v1.SearchServer, *v1.SearchServerClass, *v1.SearchConfig]
+	searchClassCheck = serverClassCheck[SearchClassConfig, *v1.SearchServer, *v1.SearchServerClass, *v1.SearchConfig]
+)
+
 // searchKind is the kind adapter of a SearchServerClass, its SearchServers,
 // and their SearchConfigs.
 type searchKind struct{}
@@ -88,7 +94,7 @@ func (searchKind) unservedClass(meta metav1.ObjectMeta) *v1.SearchServerClass {
 }
 
 func (searchKind) contractReachable(contract *v1.SearchConfig) error {
-	return contractReadyForGeneration(contract)
+	return searchReachable(contract)
 }
 
 func (searchKind) contractField() string { return "spec.searchConfig" }

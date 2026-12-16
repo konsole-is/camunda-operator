@@ -22,41 +22,17 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
 func checkClassContract(ctx context.Context, s *classSuite) error {
-	server, err := s.waitReady(ctx)
-	if err != nil {
-		return err
-	}
-
-	what := fmt.Sprintf("the DatabaseServerConfig %s of %s", server.Spec.DatabaseServerConfig, describe(server))
-	return waitFor(ctx, s.cfg.Timeouts.Status, what, func(ctx context.Context) error {
-		server, err := s.server(ctx, server.Name)
-		if err != nil {
-			return err
-		}
-
-		contract, err := s.contract(ctx, server.Spec.DatabaseServerConfig)
-		if err != nil {
-			return err
-		}
-
-		var secret corev1.Secret
-		key := client.ObjectKey{Namespace: contract.Namespace, Name: contract.Spec.AdminCredentialsSecretRef.Name}
-		switch err := s.client.Get(ctx, key, &secret); {
-		case apierrors.IsNotFound(err):
-			return problemsError(contractProblems(server, contract, nil))
-		case err != nil:
-			return fmt.Errorf("getting the Secret %s: %w", key, err)
-		}
-
-		return problemsError(contractProblems(server, contract, &secret))
-	})
+	return checkContract(
+		ctx,
+		s,
+		func(contract *v1.DatabaseServerConfig) string { return contract.Spec.AdminCredentialsSecretRef.Name },
+		contractProblems,
+	)
 }
 
 // contractProblems lists where contract differs from what the guide asks of
