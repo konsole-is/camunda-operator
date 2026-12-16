@@ -8,6 +8,7 @@ on:
   # The weekly run scans main and the images of the latest release again.
   schedule:
     - cron: "23 4 * * 1"
+  # The Renovate commit workflow starts this one on the commit it pushes.
   workflow_dispatch:
 
 # The event is part of the group, so a push to main does not cancel the
@@ -114,7 +115,11 @@ jobs:
 
   release:
     name: Scan the ${{ matrix.image }} image of the latest release (${{ matrix.arch }})
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    # Not on a Renovate branch: Renovate merges only when every check is
+    # green, and a vulnerability in a released image is no fault of the update.
+    if: >-
+      github.event_name == 'schedule'
+      || (github.event_name == 'workflow_dispatch' && !startsWith(github.ref_name, 'renovate/'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
