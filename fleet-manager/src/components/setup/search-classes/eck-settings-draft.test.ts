@@ -262,7 +262,7 @@ describe("eckRestartNote", () => {
   it("says what restarts the nodes and what the StorageClass does not change", () => {
     const note = eckRestartNote(undefined);
     expect(note).toMatch(
-      /^A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes\. ECK restarts one node at a time\. A change in Monitoring or of the volume retention restarts no node\./,
+      /^A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes\. ECK restarts one node at a time\. A change in Monitoring, or in what happens to the volumes when a server is deleted, restarts no node\./,
     );
     expect(note).toContain("StorageClass");
   });

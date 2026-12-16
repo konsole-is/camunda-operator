@@ -91,7 +91,7 @@ describe("ECKSettingsEditor", () => {
   it("says no number of servers while the list of servers is not current", () => {
     render(editor(sources("1", "exporter:1"), ["SearchServer"]));
     expect(screen.getByRole("note").textContent).toBe(
-      "A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A change in Monitoring or of the volume retention restarts no node. A new StorageClass reaches only a server whose ECK resource does not exist yet.",
+      "A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A change in Monitoring, or in what happens to the volumes when a server is deleted, restarts no node. A new StorageClass reaches only a server whose ECK resource does not exist yet.",
     );
   });
 

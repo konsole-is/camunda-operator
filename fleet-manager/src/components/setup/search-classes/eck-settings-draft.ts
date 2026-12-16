@@ -259,7 +259,7 @@ export function eckUpdateChange(
  */
 export function eckRestartNote(servers: number | undefined): string {
   const note =
-    "A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A change in Monitoring or of the volume retention restarts no node. A new StorageClass reaches only a server whose ECK resource does not exist yet.";
+    "A change in Scheduling, Pods, Environment, or Keystore restarts the Elasticsearch nodes of each server of these classes. ECK restarts one node at a time. A change in Monitoring, or in what happens to the volumes when a server is deleted, restarts no node. A new StorageClass reaches only a server whose ECK resource does not exist yet.";
   if (servers === undefined) return note;
   return `${note} ${servers === 1 ? "1 server uses" : `${servers} servers use`} them now.`;
 }

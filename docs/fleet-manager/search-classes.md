@@ -70,7 +70,7 @@ The form has these sections:
 
 The editor does not change `monitoring.exporter.resources`. Change it with kubectl or in Git.
 
-The **Classes** section lists each class that uses the settings, with its state, and the number of servers of these classes. A change in **Scheduling**, **Pods**, **Environment**, or **Keystore** restarts the Elasticsearch nodes of each of these servers. ECK restarts one node at a time. A change in **Monitoring** or of the volume retention restarts no node. A new StorageClass reaches only a server that does not run yet. A running server keeps its StorageClass, as [Storage](../crds/ecksettings.md#storage) describes.
+The **Classes** section lists each class that uses the settings, with its state, and the number of servers of these classes. A change in **Scheduling**, **Pods**, **Environment**, or **Keystore** restarts the Elasticsearch nodes of each of these servers. ECK restarts one node at a time. A change in **Monitoring**, or in what happens to the volumes when a server is deleted, restarts no node. A new StorageClass reaches only a server that does not run yet. A running server keeps its StorageClass, as [Storage](../crds/ecksettings.md#storage) describes.
 
 The editor shows an error next to a value that the operator refuses. Until you correct it, you cannot select **Review**:
 
