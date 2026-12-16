@@ -1,0 +1,321 @@
+{
+  "components": {
+    "setup-database-classes-cloudnativepgsettingseditor": {
+      "id": "setup-database-classes-cloudnativepgsettingseditor",
+      "name": "CloudNativePGSettingsEditor",
+      "path": "./src/components/setup/database-classes/cloudnativepg-settings-editor.stories.tsx",
+      "import": "import { CloudNativePGSettingsEditor } from './cloudnativepg-settings-editor';\nimport { classFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-database-classes-cloudnativepgsettingseditor--shipped": {
+          "id": "setup-database-classes-cloudnativepgsettingseditor--shipped",
+          "name": "Shipped settings",
+          "snippet": "const Shipped = (args) => <CloudNativePGSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\" sources={classFixtures()} errors={[]} mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const Shipped = (args) => <CloudNativePGSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={classFixtures()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-database-classes-cloudnativepgsettingseditor--full": {
+          "id": "setup-database-classes-cloudnativepgsettingseditor--full",
+          "name": "Settings with every field set",
+          "snippet": "const Full = (args) => <CloudNativePGSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\" sources={withFullSettings()} errors={[]} mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const Full = (args) => <CloudNativePGSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={withFullSettings()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `withFullSettings` could not be resolved statically."
+        },
+        "setup-database-classes-cloudnativepgsettingseditor--with-errors": {
+          "id": "setup-database-classes-cloudnativepgsettingseditor--with-errors",
+          "name": "Settings with errors",
+          "snippet": "const WithErrors = (args) => <CloudNativePGSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\" sources={classFixtures()} errors={[]} mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const WithErrors = (args) => <CloudNativePGSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={classFixtures()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-database-classes-cloudnativepgsettingseditor--not-current": {
+          "id": "setup-database-classes-cloudnativepgsettingseditor--not-current",
+          "name": "Settings and classes that are not current",
+          "snippet": "const NotCurrent = (args) => <CloudNativePGSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\" sources={classFixtures()} errors={[]} mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }} stale={[\"CloudNativePGSettings\", \"DatabaseServerClass\"]}\n/>;",
+          "template": [
+            "const NotCurrent = (args) => <CloudNativePGSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={classFixtures()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": " stale={[\"CloudNativePGSettings\", \"DatabaseServerClass\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions",
+                "stale"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-database-classes-cloudnativepgsettingseditor--changes-off": {
+          "id": "setup-database-classes-cloudnativepgsettingseditor--changes-off",
+          "name": "Changes off",
+          "snippet": "const ChangesOff = (args) => <CloudNativePGSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\" sources={classFixtures()} errors={[]} mode={undefined} actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const ChangesOff = (args) => <CloudNativePGSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={classFixtures()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
