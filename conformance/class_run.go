@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"testing"
 	"time"
 
@@ -133,38 +132,6 @@ func newServerClassSuite[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObje
 		restConfig: restConfig,
 		client:     c,
 	}
-}
-
-// classChecks is the class registry, in run order.
-var classChecks = slices.Concat(classStatusChecks, classContractChecks, classRecoveryChecks, classLifecycleChecks)
-
-// ClassChecks returns the checks of a class controller in run order. A
-// change to the result does not change the registry.
-func ClassChecks() []Check {
-	out := make([]Check, 0, len(classChecks))
-	for _, c := range classChecks {
-		out = append(out, c.Check)
-	}
-
-	return out
-}
-
-// RunClass runs every class check against cfg, in registry order, each as a
-// subtest of t named by its ID, on the cluster of cfg.RESTConfig. It reports
-// a skipped or a failed check as Run does. When cfg is not valid, or when
-// RunClass cannot connect to the cluster, it fails t and runs no check.
-func RunClass(t *testing.T, cfg ClassConfig) {
-	t.Helper()
-	runClassChecks(t, cfg, classChecks, connect)
-}
-
-// ExecuteClass runs every class check against cfg, in registry order, on the
-// cluster of cfg.RESTConfig, and returns one Result for each check. It
-// reports the outcomes, a stopped run, and a failed cleanup as Execute does.
-// The cleanup deletes every object that the run created. When an object is
-// still there after the Deletion timeout, the error names it.
-func ExecuteClass(ctx context.Context, cfg ClassConfig) ([]Result, error) {
-	return executeClass(ctx, cfg, classChecks, connect)
 }
 
 func runClassChecks[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](

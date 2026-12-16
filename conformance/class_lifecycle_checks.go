@@ -28,47 +28,8 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// The IDs of the lifecycle checks, which change and delete the objects of
-// the run.
-const (
-	// ClassSuspend checks a suspend and a resume of the server.
-	ClassSuspend CheckID = "CLASS-SUSPEND"
-	// ClassFinalizer checks that a class stays while a server names it.
-	ClassFinalizer CheckID = "CLASS-FINALIZER"
-	// ClassDelete checks the deletion of the server.
-	ClassDelete CheckID = "CLASS-DELETE"
-)
-
 // reasonSuspended is the Ready reason of a suspended server.
 const reasonSuspended = "Suspended"
-
-// classLifecycleChecks run last, in this order.
-var classLifecycleChecks = []classCheck{
-	{
-		Check: Check{
-			ID: ClassSuspend,
-			Description: "With spec.suspend true, the server gets Ready=True with the reason Suspended and keeps its " +
-				"contract. With spec.suspend false again, it gets Ready=True with another reason.",
-		},
-		run: checkClassSuspend,
-	},
-	{
-		Check: Check{
-			ID: ClassFinalizer,
-			Description: "A deleted class that a server names stays for the quiet window. It is gone after the " +
-				"server is gone.",
-		},
-		run: checkClassFinalizer,
-	},
-	{
-		Check: Check{
-			ID: ClassDelete,
-			Description: "After the server is deleted, the server and its contract are gone, and no Secret or " +
-				"DatabaseServerConfig has an owner reference to it.",
-		},
-		run: checkClassDelete,
-	},
-}
 
 func checkClassSuspend[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
 	ctx context.Context,
