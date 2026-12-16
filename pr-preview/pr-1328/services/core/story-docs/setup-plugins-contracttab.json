@@ -6,16 +6,16 @@
       "path": "./src/components/setup/plugins/contract-tab.stories.tsx",
       "import": "import { ContractTab } from './contract-tab';\nimport { contractOf } from './contract';\nimport { pluginRegistration } from './fixtures';",
       "stories": {
-        "setup-plugins-contracttab--built-in-elasticsearch": {
-          "id": "setup-plugins-contracttab--built-in-elasticsearch",
-          "name": "Built-in elasticsearch",
-          "snippet": "const BuiltInElasticsearch = () => (\n  <ContractTab contract={contractOf(es, sources.sections, [])} />\n);",
+        "setup-plugins-contracttab--built-in-search-server": {
+          "id": "setup-plugins-contracttab--built-in-search-server",
+          "name": "Built-in search server",
+          "snippet": "const BuiltInSearchServer = () => (\n  <ContractTab contract={contractOf(searchServer, sources.sections, [])} />\n);",
           "template": [
-            "const BuiltInElasticsearch = () => (\n  <ContractTab",
+            "const BuiltInSearchServer = () => (\n  <ContractTab",
             {
               "kind": "attr",
               "arg": "contract",
-              "text": " contract={contractOf(es, sources.sections, [])}",
+              "text": " contract={contractOf(searchServer, sources.sections, [])}",
               "space": " "
             },
             {
@@ -30,7 +30,7 @@
             },
             " />\n);"
           ],
-          "warning": "Incomplete snippet: `es`, `sources` could not be resolved statically."
+          "warning": "Incomplete snippet: `searchServer`, `sources` could not be resolved statically."
         },
         "setup-plugins-contracttab--required-input": {
           "id": "setup-plugins-contracttab--required-input",

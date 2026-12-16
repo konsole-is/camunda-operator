@@ -9,13 +9,13 @@
         "cluster-backupactions--back-up-now-on-elasticsearch": {
           "id": "cluster-backupactions--back-up-now-on-elasticsearch",
           "name": "Back up now on Elasticsearch",
-          "snippet": "const BackUpNowOnElasticsearch = () => (\n  <BackupHeaderActions\n    context={context(\"elasticsearch\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
+          "snippet": "const BackUpNowOnElasticsearch = () => (\n  <BackupHeaderActions\n    context={context(\"search\")}\n    apply={fn(async (): Promise<WriteResult> => ({ ok: true, mode: \"direct\" }))}\n    show={fn()}\n  />\n);",
           "template": [
             "const BackUpNowOnElasticsearch = () => (\n  <BackupHeaderActions",
             {
               "kind": "attr",
               "arg": "context",
-              "text": "\n    context={context(\"elasticsearch\")}",
+              "text": "\n    context={context(\"search\")}",
               "space": "\n    "
             },
             {
