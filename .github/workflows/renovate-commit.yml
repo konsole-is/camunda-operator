@@ -111,8 +111,14 @@ jobs:
         run: |
           # Renovate merges when every check of the head commit is green, so
           # each workflow that checks a pull request runs on this commit too.
+          # The workflows with a paths filter run here when they checked the
+          # commit before, and the Renovate gate requires them then.
+          checked=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=100" \
+            --paginate --jq '.workflow_runs[].path | select(startswith(".github/workflows/")) | ltrimstr(".github/workflows/")')
+          workflows=$(printf '%s\n' lint.yml test.yml chart.yml fleet-manager.yml test-e2e.yml security.yml $checked \
+            | grep -vx renovate-gate.yml | sort -u)
           # The gate goes first, so when a later dispatch fails and ends the
           # loop, a required workflow has no run and the gate fails on it.
-          for workflow in renovate-gate.yml lint.yml test.yml chart.yml fleet-manager.yml test-e2e.yml security.yml; do
+          for workflow in renovate-gate.yml $workflows; do
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
           done

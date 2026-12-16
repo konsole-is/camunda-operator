@@ -2,10 +2,11 @@ name: Renovate gate
 
 # The check "Renovate gate" passes on a Renovate branch only when every
 # workflow run of the head commit passed, and when Lint, Tests, Chart, E2E
-# Tests, and Security each ran on that commit. On any other branch it passes
-# at once. A ruleset of main requires this check, and the Renovate app does
-# not bypass that ruleset, so GitHub refuses a Renovate merge until the gate
-# passes on the head commit.
+# Tests, and Security each ran on that commit. On a commit that the Renovate
+# commit workflow pushed, each workflow that checked the commit before must
+# also have run. On any other branch it passes at once. A ruleset of main
+# requires this check, and the Renovate app does not bypass that ruleset, so
+# GitHub refuses a Renovate merge until the gate passes on the head commit.
 #
 # Renovate itself waits only for the checks that exist when it looks. A
 # workflow that never started on the head commit, such as a dispatch that
@@ -46,6 +47,17 @@ jobs:
           # The minutes a required workflow may take to start.
           START_MINUTES: "15"
         run: |
+          set -o pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" \
+            --jq '"\(.commit.author.email) \(.parents[0].sha)"')
+          read -r author parent <<< "$commit"
+          if [ "$author" = "41898282+github-actions[bot]@users.noreply.github.com" ]; then
+            REQUIRED=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$parent&event=pull_request&per_page=100" \
+              --paginate --jq '.workflow_runs[] | select(.conclusion != "action_required") | .name' \
+              | jq -R . | jq -s --argjson required "$REQUIRED" --arg self "$GITHUB_WORKFLOW" \
+                '$required + map(select(. != $self)) | unique')
+          fi
+          echo "Required on $SHA: $REQUIRED"
           started=$(date +%s)
           while true; do
             # A commit of GITHUB_TOKEN also gets pull_request runs that wait
