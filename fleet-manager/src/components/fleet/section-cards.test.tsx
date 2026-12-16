@@ -2155,6 +2155,49 @@ describe("SectionCards of a built-in database server", () => {
     ).toBeTruthy();
   });
 
+  describe("when no storage size applies", () => {
+    const WARNING =
+      "No storage size applies. A class that runs the server in pods needs one. Without it, the server reports StorageSizeMissing.";
+    const without = (registration: string): OptionView => ({
+      ...server,
+      registration,
+      serverSize: {
+        ...server.serverSize!,
+        environment: { size: server.serverSize!.environment.size },
+      },
+    });
+
+    it.each(["database-server", "search-server"])(
+      "warns on a %s, adds no field error, and keeps the form unblocked",
+      async (registration) => {
+        render(<SectionCards section={storage(without(registration))} />);
+        await pickClass("managed");
+        const warning = screen.getByText(WARNING);
+        expect(warning.className).toContain("text-warn");
+        expect(warning.className).not.toContain("text-bad");
+        expect(
+          screen.getByLabelText("Storage size").getAttribute("aria-invalid"),
+        ).toBeNull();
+        expect(screen.queryByRole("button", { name: /save|next/i })).toBeNull();
+      },
+    );
+
+    it("does not warn when the environment gives a storage size", async () => {
+      render(<SectionCards section={storage()} />);
+      await pickClass("managed");
+      expect(screen.queryByText(WARNING)).toBeNull();
+    });
+
+    it("does not warn when the field holds a storage size, and warns again when it is cleared", async () => {
+      render(<SectionCards section={storage(without("database-server"))} />);
+      await pickClass("managed");
+      await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
+      expect(screen.queryByText(WARNING)).toBeNull();
+      await userEvent.clear(screen.getByLabelText("Storage size"));
+      expect(screen.getByText(WARNING)).toBeTruthy();
+    });
+  });
+
   it("has no retention field without retention", async () => {
     render(
       <SectionCards
