@@ -90,6 +90,51 @@ describe("floors", () => {
       expect(allowsFloor(floor, version), version).toBe(want);
   });
 
+  it("allowsFloor judges a prerelease or a build by its major and minor, as the operator does", () => {
+    const floor = SEARCH_FLOORS.elasticsearch["8.10"];
+    for (const [version, want] of [
+      ["9.4.0-rc.1", true],
+      ["9.3.0-rc.1", false],
+      ["8.19.0-alpha", true],
+      ["8.18.0-alpha", false],
+      ["10.0.0-beta.2", true],
+      ["7.17.0-SNAPSHOT", false],
+      ["9.4.0+build.5", true],
+      ["9.3.9+build.5", false],
+      ["9.4.0-rc-1.x-y+001.sha-1", true],
+    ] as const)
+      expect(allowsFloor(floor, version), version).toBe(want);
+  });
+
+  it("allowsFloor refuses a version that is not strict semantic versioning", () => {
+    const floor = SEARCH_FLOORS.elasticsearch["8.10"];
+    for (const version of [
+      "v9.4.0",
+      "9.4.0-",
+      "9.4.0+",
+      "9.4.0-rc..1",
+      "9.4.0-rc.01",
+      "9.4.0-rc_1",
+      "9.4.0+build+1",
+      "9.4.0+",
+      "9.4.0-rc.1+",
+      " 9.4.0",
+      "9.4.0\n",
+      "9.4.0-rc.ü",
+      "9.18446744073709551616.0",
+      `9.4.0-${"a".repeat(251)}`,
+    ])
+      expect(allowsFloor(floor, version), version).toBe(false);
+  });
+
+  it("allowsFloor takes the longest version and the largest number that the operator parses", () => {
+    const floor = SEARCH_FLOORS.elasticsearch["8.10"];
+    expect(allowsFloor(floor, `9.4.0-${"a".repeat(250)}`)).toBe(true);
+    expect(allowsFloor(floor, "9.18446744073709551615.0")).toBe(true);
+    expect(allowsFloor(floor, "9.4.0-rc.0")).toBe(true);
+    expect(allowsFloor(floor, "9.4.0+001")).toBe(true);
+  });
+
   it("lowestFloor gives the lowest floor of every supported minor", () => {
     expect(lowestFloor("elasticsearch")?.text).toBe(
       "Elasticsearch 8.19 or later, or 9.2 or later",
