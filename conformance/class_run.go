@@ -101,8 +101,7 @@ type serverClassCheck[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject]
 // that the checks of the run share, and the cleanups that run after the last
 // check.
 type serverClassSuite[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject] struct {
-	cfg Cfg
-	// settings are the settings of cfg.
+	cfg        Cfg
 	settings   runSettings
 	kind       serverClassKind[S, C, K]
 	restConfig *rest.Config

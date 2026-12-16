@@ -164,7 +164,9 @@ func newServerClassObjects[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusOb
 
 	server := func(suffix, class string, size *v1.ServerSize) S {
 		meta := metav1.ObjectMeta{Namespace: settings.Namespace, Name: name + suffix, Labels: labels}
-		return cfg.templateServer(meta, class, name+suffix, size)
+		// A Create decodes the answer of the API server into the server, so a
+		// size that two servers or the config share changes for all of them.
+		return cfg.templateServer(meta, class, name+suffix, size.DeepCopy())
 	}
 
 	o.server = server("", class.GetName(), settings.Size)

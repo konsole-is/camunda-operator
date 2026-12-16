@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/rest"
@@ -134,7 +135,28 @@ func TestClassConfigTemplateServerSetsTheClassTheContractAndTheSize(t *testing.T
 	assert.Equal(t, cfg.Server.Version, got.Spec.Version)
 	assert.Equal(t, cfg.Server.PITR, got.Spec.PITR)
 	assert.Equal(t, cfg.Server.BackupStorage, got.Spec.BackupStorage)
-	assert.Empty(t, validClassConfig().Server.Class, "the template stays as it was")
+	assert.Equal(t, validClassConfig(), cfg, "the template stays as it was")
+}
+
+func TestNewClassObjectsGivesEachServerASizeOfItsOwn(t *testing.T) {
+	cfg := validClassConfig()
+	cfg.SizeForm = SizeFormInstanceClass
+	cfg.Server.Size.InstanceClass = "db.t4g.medium"
+
+	o := newClassObjects(managedClass(false), cfg, "x7k2p")
+
+	servers := []*v1.DatabaseServer{o.server, o.settingsServer, o.sizeServer, o.unservedServer, o.orphanServer}
+	for i, server := range servers {
+		size := server.Spec.Size
+		require.NotNil(t, size, "server %s", server.Name)
+		require.NotNil(t, size.Resources, "server %s", server.Name)
+		assert.NotSame(t, cfg.Server.Size, size, "server %s", server.Name)
+		assert.NotSame(t, cfg.Server.Size.Resources, size.Resources, "server %s", server.Name)
+		for _, other := range servers[i+1:] {
+			assert.NotSame(t, size, other.Spec.Size, "servers %s and %s", server.Name, other.Name)
+			assert.NotSame(t, size.Resources, other.Spec.Size.Resources, "servers %s and %s", server.Name, other.Name)
+		}
+	}
 }
 
 func TestClassConfigSettingsHoldTheSharedFields(t *testing.T) {

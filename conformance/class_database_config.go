@@ -136,7 +136,7 @@ func (c ClassConfig) templateServer(
 	spec := *c.Server.DeepCopy()
 	spec.Class = class
 	spec.DatabaseServerConfig = contract
-	spec.Size = size.DeepCopy()
+	spec.Size = size
 
 	return &v1.DatabaseServer{ObjectMeta: meta, Spec: spec}
 }
