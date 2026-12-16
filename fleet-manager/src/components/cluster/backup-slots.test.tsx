@@ -243,7 +243,7 @@ describe("backupContextOf, the holders and readers", () => {
     ]);
   });
 
-  it("an Elasticsearch backup that ended as ResumeFailed holds the cluster when nothing runs", () => {
+  it("a search backup that ended as ResumeFailed holds the cluster when nothing runs", () => {
     const held = {
       ...backup("LogicalBackupSearch", "held-1", "Failed"),
       status: { phase: "Failed", terminalReason: "ResumeFailed" },

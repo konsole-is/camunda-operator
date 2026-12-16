@@ -887,7 +887,7 @@ describe("restore confirm", () => {
     },
   );
 
-  it("an Elasticsearch restore says that it deletes the indices and the broker volumes", () => {
+  it("a search restore says that it deletes the indices and the broker volumes", () => {
     expect(text(restoreConfirm(context(), snapshot))).toContain(
       "The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
     );

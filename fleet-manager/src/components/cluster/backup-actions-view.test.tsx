@@ -137,7 +137,7 @@ const esBackup = {
 };
 
 describe("BackupHeaderActions", () => {
-  it("back up now writes the exact Elasticsearch backup in direct mode", async () => {
+  it("back up now writes the exact search backup in direct mode", async () => {
     header();
     await startBackup();
     await waitFor(() => expect(fakeWriter.applied).toEqual([esBackup]));

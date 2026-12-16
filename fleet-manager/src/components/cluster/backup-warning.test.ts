@@ -175,12 +175,12 @@ const BACKUPS: [string, RollBackupLike[], Record<Effect, Expect>][] = [
     { rolls: none, keeps: none, suspends: none },
   ],
   [
-    "a running Elasticsearch backup",
+    "a running search backup",
     [es({ phase: "Running", runtime: { state: "InProgress" } })],
     { rolls: caution(MOVED), keeps: note(STILL), suspends: note(PARKS) },
   ],
   [
-    "an Elasticsearch backup with its partitions backed up",
+    "a search backup with its partitions backed up",
     [es({ phase: "Running", runtime: { state: "Completed" } })],
     { rolls: note(FINAL), keeps: note(STILL), suspends: note(PARKS) },
   ],

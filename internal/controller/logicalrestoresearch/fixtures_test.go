@@ -418,7 +418,7 @@ func (w *world) seedSnapshots(names ...string) {
 	}
 }
 
-// createBackup creates a completed Elasticsearch backup of the world.
+// createBackup creates a completed search backup of the world.
 // Mutators shape its status before it is written.
 func createBackup(
 	w *world,

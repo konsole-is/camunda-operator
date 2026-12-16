@@ -116,7 +116,7 @@ describe("newestBackupRowOf", () => {
 });
 
 describe("backupRowsOf", () => {
-  it("a completed Elasticsearch backup of a schedule gives its row and details", () => {
+  it("a completed search backup of a schedule gives its row and details", () => {
     const [row] = backupRowsOf(
       cluster,
       [
@@ -193,7 +193,7 @@ describe("backupRowsOf", () => {
     ]);
   });
 
-  it("a failed Elasticsearch backup that could not resume exporting shows both failures", () => {
+  it("a failed search backup that could not resume exporting shows both failures", () => {
     const [row] = backupRowsOf(
       cluster,
       [

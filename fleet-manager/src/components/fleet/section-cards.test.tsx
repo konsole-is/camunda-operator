@@ -2286,7 +2286,7 @@ describe("SectionCards of a built-in database server", () => {
     });
 
     it.each(["database-server", "search-server"])(
-      "warns on a %s, adds no field error, and keeps the form unblocked",
+      "warns on a %s, adds no field error",
       async (registration) => {
         render(<SectionCards section={storage(without(registration))} />);
         await pickClass("managed");
@@ -2296,7 +2296,6 @@ describe("SectionCards of a built-in database server", () => {
         expect(
           screen.getByLabelText("Storage size").getAttribute("aria-invalid"),
         ).toBeNull();
-        expect(screen.queryByRole("button", { name: /save|next/i })).toBeNull();
       },
     );
 

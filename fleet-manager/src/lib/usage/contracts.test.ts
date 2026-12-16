@@ -697,7 +697,7 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("counts the storage contract that an Elasticsearch backup pinned", () => {
+  it("counts the storage contract that a search backup pinned", () => {
     const sources = sourcesWith({
       searchBackups: [
         object<LogicalBackupSearch>(
