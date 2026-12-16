@@ -1,0 +1,314 @@
+{
+  "components": {
+    "setup-database-classes-classdetail": {
+      "id": "setup-database-classes-classdetail",
+      "name": "ClassDetailPage",
+      "path": "./src/components/setup/database-classes/class-detail.stories.tsx",
+      "import": "import { ClassDetailPage } from './class-detail';\nimport { classFixtures, MANAGED_REF, managedRead } from './fixtures';",
+      "stories": {
+        "setup-database-classes-classdetail--accepted": {
+          "id": "setup-database-classes-classdetail--accepted",
+          "name": "Accepted class with its settings, size offers, and servers",
+          "snippet": "const Accepted = () => (\n  <ClassDetailPage\n    name=\"cloudnative-pg\"\n    sources={classFixtures()}\n    errors={[]}\n  />\n);",
+          "template": [
+            "const Accepted = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"cloudnative-pg\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--refused": {
+          "id": "setup-database-classes-classdetail--refused",
+          "name": "Class that its controller refused",
+          "snippet": "const Refused = () => (\n  <ClassDetailPage\n    name=\"cloudnative-pg-large\"\n    sources={classFixtures()}\n    errors={[]}\n  />\n);",
+          "template": [
+            "const Refused = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"cloudnative-pg-large\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--without-controller": {
+          "id": "setup-database-classes-classdetail--without-controller",
+          "name": "Class that no controller serves, settings kind not installed",
+          "snippet": "const WithoutController = () => (\n  <ClassDetailPage\n    name=\"managed-postgres\"\n    sources={classFixtures()}\n    errors={[]}\n    read={{ ref: MANAGED_REF, state: \"not-installed\" }}\n  />\n);",
+          "template": [
+            "const WithoutController = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"managed-postgres\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "read",
+              "text": "\n    read={{ ref: MANAGED_REF, state: \"not-installed\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors",
+                "read"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--other-kind-read": {
+          "id": "setup-database-classes-classdetail--other-kind-read",
+          "name": "Settings of another kind, read as YAML",
+          "snippet": "const OtherKindRead = () => (\n  <ClassDetailPage\n    name=\"managed-postgres\"\n    sources={classFixtures()}\n    errors={[]}\n    read={managedRead}\n  />\n);",
+          "template": [
+            "const OtherKindRead = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"managed-postgres\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "read",
+              "text": "\n    read={managedRead}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors",
+                "read"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--other-kind-forbidden": {
+          "id": "setup-database-classes-classdetail--other-kind-forbidden",
+          "name": "Settings of another kind that the fleet manager may not read",
+          "snippet": "const OtherKindForbidden = () => (\n  <ClassDetailPage\n    name=\"managed-postgres\"\n    sources={classFixtures()}\n    errors={[]}\n    read={{ ref: MANAGED_REF, state: \"forbidden\" }}\n  />\n);",
+          "template": [
+            "const OtherKindForbidden = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"managed-postgres\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "read",
+              "text": "\n    read={{ ref: MANAGED_REF, state: \"forbidden\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors",
+                "read"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--not-current": {
+          "id": "setup-database-classes-classdetail--not-current",
+          "name": "Class and settings lists that are not current",
+          "snippet": "const NotCurrent = () => (\n  <ClassDetailPage\n    name=\"cloudnative-pg\"\n    sources={classFixtures()}\n    errors={[]}\n    stale={[\"DatabaseServerClass\", \"CloudNativePGSettings\"]}\n  />\n);",
+          "template": [
+            "const NotCurrent = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n    name=\"cloudnative-pg\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={classFixtures()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": "\n    stale={[\"DatabaseServerClass\", \"CloudNativePGSettings\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors",
+                "stale"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-database-classes-classdetail--gone": {
+          "id": "setup-database-classes-classdetail--gone",
+          "name": "Class that no longer exists",
+          "snippet": "const Gone = () => (\n  <ClassDetailPage name=\"removed\" sources={classFixtures()} errors={[]} />\n);",
+          "template": [
+            "const Gone = () => (\n  <ClassDetailPage",
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"removed\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": " sources={classFixtures()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "name",
+                "sources",
+                "errors"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,63 @@
+{
+  "components": {
+    "fleet-topnav": {
+      "id": "fleet-topnav",
+      "name": "TopNav",
+      "path": "./src/components/fleet/top-nav.stories.tsx",
+      "import": "import { TopNav } from './top-nav';",
+      "stories": {
+        "fleet-topnav--fleet-active": {
+          "id": "fleet-topnav--fleet-active",
+          "name": "Fleet active",
+          "snippet": "const FleetActive = () => <TopNav pathname=\"/fleet\" />;",
+          "template": [
+            "const FleetActive = () => <TopNav",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/fleet\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-topnav--setup-active": {
+          "id": "fleet-topnav--setup-active",
+          "name": "Setup active",
+          "snippet": "const SetupActive = () => <TopNav pathname=\"/setup/presets\" />;",
+          "template": [
+            "const SetupActive = () => <TopNav",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/setup/presets\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

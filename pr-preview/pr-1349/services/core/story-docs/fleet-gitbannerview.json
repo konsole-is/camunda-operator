@@ -1,0 +1,54 @@
+{
+  "components": {
+    "fleet-gitbannerview": {
+      "id": "fleet-gitbannerview",
+      "name": "GitBannerView",
+      "path": "./src/components/fleet/git-banner-view.stories.tsx",
+      "import": "import { AppShell } from './app-shell';\nimport { GitBannerView } from './git-banner';\nimport { GitWaitingLine } from './git-waiting-line';\nimport { claimPush, now } from './fixtures';",
+      "stories": {
+        "fleet-gitbannerview--one-change-waiting": {
+          "id": "fleet-gitbannerview--one-change-waiting",
+          "name": "One change waiting",
+          "snippet": "const OneChangeWaiting = () => (\n  <GitBannerView count={1}>\n    <GitWaitingLine pushed={claimPush} now={now} />\n  </GitBannerView>\n);",
+          "template": [
+            "const OneChangeWaiting = () => (\n  <GitBannerView",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={1}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <GitWaitingLine pushed={claimPush} now={now} />",
+              "space": "\n    "
+            },
+            "\n  </GitBannerView>\n);"
+          ]
+        },
+        "fleet-gitbannerview--nothing-waiting": {
+          "id": "fleet-gitbannerview--nothing-waiting",
+          "name": "Nothing waiting",
+          "snippet": "const NothingWaiting = (args) => (\n  <AppShell pathname=\"/fleet\" banner={<GitBannerView {...args} />}>\n    {heading(\"Fleet\")}\n  </AppShell>\n);",
+          "template": [
+            "const NothingWaiting = (args) => (\n  <AppShell pathname=\"/fleet\" banner={<GitBannerView {...args} />}>\n    {heading(\"Fleet\")}\n  </AppShell>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

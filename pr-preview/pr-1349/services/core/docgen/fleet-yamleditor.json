@@ -1,0 +1,253 @@
+{
+  "components": {
+    "fleet-yamleditor": {
+      "id": "fleet-yamleditor",
+      "path": "./src/components/fleet/yaml-editor.stories.tsx",
+      "name": "YamlEditor",
+      "description": "YamlEditor edits a value as YAML text. It is for fields without a\nstructured editor: affinity, extraEnvFrom, and a parameter of SectionCards\nthat no other field of SectionCards fits. Empty text is no value. With a\nschema, the parsed value is validated against it. onChange gets the value\nand its schema errors, or undefined and the errors while the text has an\nerror that is not of the schema. It is called when the value or the errors\nchange, not at mount. error is an error of the parent, such as a missing\nvalue, and shows while the text has no error of its own. describedBy is\nthe id of an element outside the editor that also describes the field.\nonErrors gets the errors of the text, also at mount.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "YamlEditor",
+        "exportName": "YamlEditor",
+        "filePath": "src/components/fleet/yaml-editor.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "unknown"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "schema": {
+            "name": "schema",
+            "required": false,
+            "type": {
+              "name": "OpenAPISchema"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "rows": {
+            "name": "rows",
+            "required": false,
+            "type": {
+              "name": "number"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "8"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "error": {
+            "name": "error",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "describedBy": {
+            "name": "describedBy",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "(value: unknown, errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          },
+          "onErrors": {
+            "name": "onErrors",
+            "required": false,
+            "type": {
+              "name": "(errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/yaml-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "unknown"
+          },
+          "table": {
+            "type": {
+              "summary": "unknown"
+            }
+          }
+        },
+        "schema": {
+          "name": "schema",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "OpenAPISchema"
+          },
+          "table": {
+            "type": {
+              "summary": "OpenAPISchema"
+            }
+          }
+        },
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "number"
+          },
+          "table": {
+            "type": {
+              "summary": "number"
+            },
+            "defaultValue": {
+              "summary": "8"
+            }
+          }
+        },
+        "error": {
+          "name": "error",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "describedBy": {
+          "name": "describedBy",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(value: unknown, errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: unknown, errors: ValidationError[]) => void"
+            }
+          }
+        },
+        "onErrors": {
+          "name": "onErrors",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(errors: ValidationError[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
