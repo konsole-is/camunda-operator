@@ -51,11 +51,10 @@ export const ElasticsearchBelowTheFloor: Story = {
     const field = canvas.getByLabelText("Elasticsearch version");
     await userEvent.clear(field);
     await userEvent.type(field, "9.1.4");
-    await expect(
-      canvas.getByText(
-        "Camunda needs Elasticsearch 8.19 or later, or 9.2 or later. A search server refuses a lower version.",
-      ),
-    ).toBeVisible();
+    const [message] = canvas.getAllByText(
+      "Camunda needs Elasticsearch 8.19 or later, or 9.2 or later. A search server refuses a lower version.",
+    );
+    await expect(message).toBeVisible();
   },
 };
 
