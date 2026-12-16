@@ -30,12 +30,16 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/conformance"
 	"github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/components/eck"
 	"github.com/konsole-is/camunda-operator/test/utils"
 )
 
-// classRunNamespace is the namespace of the servers of the class run. The
-// bucket contract of the template must be there before the run starts.
-const classRunNamespace = "class-conformance"
+// The namespaces of the servers of the class runs. The bucket contract of
+// the template must be there before a run starts.
+const (
+	classRunNamespace       = "class-conformance"
+	searchClassRunNamespace = "search-class-conformance"
+)
 
 var _ = Describe("Class conformance", Ordered, Label(utils.LabelClassConformance), func() {
 	AfterEach(func() {
@@ -77,6 +81,44 @@ var _ = Describe("Class conformance", Ordered, Label(utils.LabelClassConformance
 			reportResults(cfg.Class, results)
 			Expect(err).NotTo(HaveOccurred())
 			expectConformant(results, conformance.ClassChecks())
+		},
+	)
+})
+
+var _ = Describe("Search class conformance", Ordered, Label(utils.LabelSearchClassConformance), func() {
+	AfterEach(func() {
+		dumpDiagnostics(searchClassRunNamespace)
+	})
+
+	It(
+		"passes every search class check with the class eck",
+		SpecTimeout(60*time.Minute),
+		func(ctx SpecContext) {
+			prepareRunNamespace(searchClassRunNamespace)
+			createBackupStorage(searchClassRunNamespace)
+			cfg := conformance.SearchClassConfig{
+				Class:     eck.ShippedClass,
+				Namespace: searchClassRunNamespace,
+				Server: v1.SearchServerSpec{
+					Engine:        v1.SearchEngineElasticsearch,
+					Version:       os.Getenv(envElasticsearchVersion),
+					Size:          cappedSize("500m", "1Gi", "1Gi"),
+					Instances:     new(int32(1)),
+					Storage:       &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
+					BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: backupStorage},
+				},
+				SizeForm: conformance.SizeFormResources,
+				Timeouts: conformance.ClassTimeouts{
+					Ready:    esReadyTimeout,
+					Suspend:  esReadyTimeout,
+					Deletion: 5 * time.Minute,
+				},
+			}
+
+			results, err := conformance.ExecuteSearchClass(ctx, cfg)
+			reportResults(cfg.Class, results)
+			Expect(err).NotTo(HaveOccurred())
+			expectConformant(results, conformance.SearchClassChecks())
 		},
 	)
 })
