@@ -1,0 +1,255 @@
+{
+  "components": {
+    "cluster-settingseditor": {
+      "id": "cluster-settingseditor",
+      "name": "SettingsEditor",
+      "path": "./src/components/cluster/settings-editor.stories.tsx",
+      "import": "import { SettingsEditor } from './settings-editor';\nimport { secrets } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-settingseditor--brokers-from-the-preset": {
+          "id": "cluster-settingseditor--brokers-from-the-preset",
+          "name": "Brokers from the preset",
+          "snippet": "const BrokersFromThePreset = (args) => <SettingsEditor\n  key={JSON.stringify([args.group, args.settings])}\n  secrets={secrets} set={fn()} reset={fn()}\n/>;",
+          "template": [
+            "const BrokersFromThePreset = (args) => <SettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.group, args.settings])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "secrets",
+              "text": "\n  secrets={secrets}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": " set={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": " reset={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "secrets",
+                "set",
+                "reset"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `args: argsOf({ host: \"zeebe\", process: \"zeebe\", cluster: { zeebe: { replicas: 5 }, extraEnv: [{ name: \"TZ\", value: \"UTC\" }], }, })` could not be resolved statically."
+        },
+        "cluster-settingseditor--embedded-tasklist": {
+          "id": "cluster-settingseditor--embedded-tasklist",
+          "name": "Embedded Tasklist",
+          "snippet": "const EmbeddedTasklist = (args) => <SettingsEditor\n  key={JSON.stringify([args.group, args.settings])}\n  secrets={secrets} set={fn()} reset={fn()}\n/>;",
+          "template": [
+            "const EmbeddedTasklist = (args) => <SettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.group, args.settings])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "secrets",
+              "text": "\n  secrets={secrets}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": " set={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": " reset={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "secrets",
+                "set",
+                "reset"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `args: argsOf({ host: \"gateway\", process: \"tasklist\", cluster: { gateway: { mode: \"Standalone\" }, tasklist: { replicas: 1 } }, })` could not be resolved statically."
+        },
+        "cluster-settingseditor--locked-fields": {
+          "id": "cluster-settingseditor--locked-fields",
+          "name": "Locked fields",
+          "snippet": "const LockedFields = (args) => <SettingsEditor\n  key={JSON.stringify([args.group, args.settings])}\n  secrets={secrets} set={fn()} reset={fn()}\n/>;",
+          "template": [
+            "const LockedFields = (args) => <SettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.group, args.settings])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "secrets",
+              "text": "\n  secrets={secrets}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": " set={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": " reset={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "secrets",
+                "set",
+                "reset"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `args: argsOf({ host: \"connectors\", process: \"connectors\", cluster: {}, live: { connectors: { version: \"8.9.23\", serviceAccount: { name: \"orders-connectors\" }, }, }, })` could not be resolved statically."
+        },
+        "cluster-settingseditor--optimize": {
+          "id": "cluster-settingseditor--optimize",
+          "name": "Optimize",
+          "snippet": "const Optimize = (args) => <SettingsEditor\n  key={JSON.stringify([args.group, args.settings])}\n  secrets={secrets} set={fn()} reset={fn()}\n/>;",
+          "template": [
+            "const Optimize = (args) => <SettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.group, args.settings])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "secrets",
+              "text": "\n  secrets={secrets}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": " set={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": " reset={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "secrets",
+                "set",
+                "reset"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `args: argsOf({ host: \"optimize\", process: \"optimize\", cluster: {}, optimize: { managementAuthConfigRef: \"keycloak\", importer: { replicas: 1 }, }, })` could not be resolved statically."
+        },
+        "cluster-settingseditor--collapsed": {
+          "id": "cluster-settingseditor--collapsed",
+          "name": "Collapsed",
+          "snippet": "const Collapsed = (args) => <SettingsEditor\n  key={JSON.stringify([args.group, args.settings])}\n  secrets={secrets} set={fn()} reset={fn()} collapsed\n/>;",
+          "template": [
+            "const Collapsed = (args) => <SettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify([args.group, args.settings])}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "secrets",
+              "text": "\n  secrets={secrets}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "set",
+              "text": " set={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "reset",
+              "text": " reset={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": " collapsed",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "secrets",
+                "set",
+                "reset",
+                "collapsed"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...BrokersFromThePreset.args` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

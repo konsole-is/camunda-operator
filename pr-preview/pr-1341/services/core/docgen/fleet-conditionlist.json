@@ -1,0 +1,112 @@
+{
+  "components": {
+    "fleet-conditionlist": {
+      "id": "fleet-conditionlist",
+      "path": "./src/components/fleet/condition-list.stories.tsx",
+      "name": "ConditionList",
+      "description": "ConditionList lists conditions in the order given, for a narrow column:\nthe type, a dot of the state with the reason, and under them the message\nand the time since the last change, as far as the condition has them.\nlabel names the list. now is the time that the ages count to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ConditionList",
+        "exportName": "ConditionList",
+        "filePath": "src/components/fleet/condition-list.tsx",
+        "props": {
+          "conditions": {
+            "name": "conditions",
+            "required": true,
+            "type": {
+              "name": "ConditionRow[]",
+              "element": {
+                "name": "ConditionRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/condition-list.tsx"
+              }
+            ]
+          },
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/condition-list.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/condition-list.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "conditions": {
+          "name": "conditions",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ConditionRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ConditionRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionRow[]"
+            }
+          }
+        },
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

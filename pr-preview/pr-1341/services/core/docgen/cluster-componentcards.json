@@ -1,0 +1,114 @@
+{
+  "components": {
+    "cluster-componentcards": {
+      "id": "cluster-componentcards",
+      "path": "./src/components/cluster/component-cards.stories.tsx",
+      "name": "ComponentCards",
+      "description": "ComponentCards shows one card for each model, in the order given.\nhrefOf gives the link of a used card and of each app embedded in it. A\ncard without one, and a card that is not used, is no link. onOpen, when\nset, takes a plain click on a link in place of the navigation.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ComponentCards",
+        "exportName": "ComponentCards",
+        "filePath": "src/components/cluster/component-card.tsx",
+        "props": {
+          "cards": {
+            "name": "cards",
+            "required": true,
+            "type": {
+              "name": "ComponentCardModel<Id>[]",
+              "element": {
+                "name": "ComponentCardModel<Id>"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-card.tsx"
+              }
+            ]
+          },
+          "hrefOf": {
+            "name": "hrefOf",
+            "required": false,
+            "type": {
+              "name": "(id: Id) => string | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-card.tsx"
+              }
+            ]
+          },
+          "onOpen": {
+            "name": "onOpen",
+            "required": false,
+            "type": {
+              "name": "(id: Id) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-card.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "cards": {
+          "name": "cards",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ComponentCardModel<Id>[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ComponentCardModel<Id>"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ComponentCardModel<Id>[]"
+            }
+          }
+        },
+        "hrefOf": {
+          "name": "hrefOf",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(id: Id) => string | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: Id) => string | undefined"
+            }
+          }
+        },
+        "onOpen": {
+          "name": "onOpen",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(id: Id) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(id: Id) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

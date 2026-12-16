@@ -1,0 +1,92 @@
+{
+  "components": {
+    "ui-badge": {
+      "id": "ui-badge",
+      "name": "Badge",
+      "path": "./src/components/ui/badge.stories.tsx",
+      "import": "import { Badge } from './badge';",
+      "stories": {
+        "ui-badge--variants": {
+          "id": "ui-badge--variants",
+          "name": "Variants",
+          "snippet": "const Variants = () => <div className=\"flex flex-wrap gap-2\">\n  <Badge>Default</Badge>\n  <Badge variant=\"secondary\">\n    Optional\n  </Badge>\n  <Badge variant=\"outline\">\n    Required\n  </Badge>\n  <Badge variant=\"destructive\">\n    Refused\n  </Badge>\n  <Badge variant=\"ghost\">\n    Draft\n  </Badge>\n  <Badge variant=\"link\">\n    Details\n  </Badge>\n</div>;",
+          "template": [
+            "const Variants = () => <div className=\"flex flex-wrap gap-2\">\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">Default</Badge>\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " variant=\"secondary\">\n    Optional\n  </Badge>\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " variant=\"outline\">\n    Required\n  </Badge>\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " variant=\"destructive\">\n    Refused\n  </Badge>\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " variant=\"ghost\">\n    Draft\n  </Badge>\n  <Badge",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "variant",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " variant=\"link\">\n    Details\n  </Badge>\n</div>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

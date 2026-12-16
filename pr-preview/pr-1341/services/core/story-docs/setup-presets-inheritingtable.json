@@ -1,0 +1,110 @@
+{
+  "components": {
+    "setup-presets-inheritingtable": {
+      "id": "setup-presets-inheritingtable",
+      "name": "InheritingTable",
+      "path": "./src/components/setup/presets/inheriting-table.stories.tsx",
+      "import": "import { InheritingTable } from './inheriting-table';\nimport { inheritingRows } from './inheriting';",
+      "stories": {
+        "setup-presets-inheritingtable--a-cluster-with-a-slot-filled-field": {
+          "id": "setup-presets-inheritingtable--a-cluster-with-a-slot-filled-field",
+          "name": "A cluster with a slot-filled field",
+          "snippet": "const AClusterWithASlotFilledField = () => (\n  <InheritingTable\n    rows={inheritingRows(sources.clusterPresets[0], sources)}\n    unread={[]}\n  />\n);",
+          "template": [
+            "const AClusterWithASlotFilledField = () => (\n  <InheritingTable",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={inheritingRows(sources.clusterPresets[0], sources)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        },
+        "setup-presets-inheritingtable--no-inheriting-resource": {
+          "id": "setup-presets-inheritingtable--no-inheriting-resource",
+          "name": "No inheriting resource",
+          "snippet": "const NoInheritingResource = () => <InheritingTable rows={[]} unread={[]} />;",
+          "template": [
+            "const NoInheritingResource = () => <InheritingTable",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "setup-presets-inheritingtable--inheriting-resources-not-known": {
+          "id": "setup-presets-inheritingtable--inheriting-resources-not-known",
+          "name": "Inheriting resources not known",
+          "snippet": "const InheritingResourcesNotKnown = () => (\n  <InheritingTable rows={[]} unread={[\"CamundaCluster\"]} />\n);",
+          "template": [
+            "const InheritingResourcesNotKnown = () => (\n  <InheritingTable",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[\"CamundaCluster\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

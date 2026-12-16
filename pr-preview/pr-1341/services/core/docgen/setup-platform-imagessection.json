@@ -1,0 +1,249 @@
+{
+  "components": {
+    "setup-platform-imagessection": {
+      "id": "setup-platform-imagessection",
+      "path": "./src/components/setup/platform/images-section.stories.tsx",
+      "name": "ImagesSection",
+      "description": "ImagesSection edits the image repositories of a platform config. Under\neach field it lists the default repository of defaults, with the range of\nCamunda minors of each default when defaults hold more than one minor.\nusersKnown is false while the users of the config are not known.\nunreadMinorKinds names the unread kinds that can hide a minor of the\nusers.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ImagesSection",
+        "exportName": "ImagesSection",
+        "filePath": "src/components/setup/platform/images-section.tsx",
+        "props": {
+          "images": {
+            "name": "images",
+            "required": true,
+            "type": {
+              "name": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "defaults": {
+            "name": "defaults",
+            "required": true,
+            "type": {
+              "name": "DefaultRepositories"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ValidationError[]",
+              "element": {
+                "name": "ValidationError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "usersKnown": {
+            "name": "usersKnown",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "true"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "unreadMinorKinds": {
+            "name": "unreadMinorKinds",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "versionsUnresolved": {
+            "name": "versionsUnresolved",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": true,
+            "type": {
+              "name": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/images-section.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "images": {
+          "name": "images",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
+          },
+          "table": {
+            "type": {
+              "summary": "{ camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerWebsockets..."
+            }
+          }
+        },
+        "defaults": {
+          "name": "defaults",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "DefaultRepositories"
+          },
+          "table": {
+            "type": {
+              "summary": "DefaultRepositories"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ValidationError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ValidationError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ValidationError[]"
+            }
+          }
+        },
+        "usersKnown": {
+          "name": "usersKnown",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "true"
+            }
+          }
+        },
+        "unreadMinorKinds": {
+          "name": "unreadMinorKinds",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "versionsUnresolved": {
+          "name": "versionsUnresolved",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
+          },
+          "table": {
+            "type": {
+              "summary": "(images: { camunda?: string | undefined; connectors?: string | undefined; console?: string | undefined; hubRestapi?: string | undefined; hubWebsockets?: string | undefined; identity?: string | undefined; keycloak?: string | undefined; optimize?: string | undefined; webModelerRestapi?: string | undefined; webModelerW..."
+            }
+          }
+        }
+      }
+    }
+  }
+}
