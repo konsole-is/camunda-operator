@@ -66,7 +66,9 @@ func render() string {
 	}
 	b.WriteString("};\n")
 
-	b.WriteString("\n/** LOWEST_SEARCH_FLOORS holds the lowest floor of each search engine of all supported Camunda minors. */\n")
+	b.WriteString(
+		"\n/** LOWEST_SEARCH_FLOORS holds the lowest floor of each search engine of all supported Camunda minors. */\n",
+	)
 	b.WriteString("export const LOWEST_SEARCH_FLOORS: Readonly<Record<string, SearchFloor>> = {\n")
 	for _, engine := range engines() {
 		fmt.Fprintf(&b, "  %s: %s,\n", engine.Name, floor(engine.LowestFloor(), engine.LowestFloorText()))
