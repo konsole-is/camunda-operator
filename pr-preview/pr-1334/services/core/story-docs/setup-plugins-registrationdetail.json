@@ -9,13 +9,13 @@
         "setup-plugins-registrationdetail--about-built-in": {
           "id": "setup-plugins-registrationdetail--about-built-in",
           "name": "About tab of a built-in registration",
-          "snippet": "const AboutBuiltIn = () => (\n  <RegistrationDetail\n    data={detailData(\"elasticsearch\")}\n    errors={[]}\n    stale={[]}\n    tab=\"about\"\n    now=\"2026-11-13T09:00:00Z\"\n  />\n);",
+          "snippet": "const AboutBuiltIn = () => (\n  <RegistrationDetail\n    data={detailData(\"search-server\")}\n    errors={[]}\n    stale={[]}\n    tab=\"about\"\n    now=\"2026-11-13T09:00:00Z\"\n  />\n);",
           "template": [
             "const AboutBuiltIn = () => (\n  <RegistrationDetail",
             {
               "kind": "attr",
               "arg": "data",
-              "text": "\n    data={detailData(\"elasticsearch\")}",
+              "text": "\n    data={detailData(\"search-server\")}",
               "space": "\n    "
             },
             {

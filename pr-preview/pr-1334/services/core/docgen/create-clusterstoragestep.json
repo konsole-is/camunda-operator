@@ -4,7 +4,7 @@
       "id": "create-clusterstoragestep",
       "path": "./src/components/create/cluster-storage-step.stories.tsx",
       "name": "ClusterStorageStepHarness",
-      "description": "ClusterStorageStep is step 2 of the cluster create flow: one SectionCards\nfor each view, in order. A section that the step showed before restores\nits selections from draft.storage; any other preselects its default.\nUnder the cards of a section it shows the bucket line of each picked\nbuilt-in option, with the presets of context, and under the access cards\nthe hosts and their conflicts. A section with no option and no empty\noption says \"Your admin allows no option here.\" Each view keeps its\nobject while its content does not change. onDeletion gets each pick.",
+      "description": "ClusterStorageStep is step 2 of the cluster create flow: one SectionCards\nfor each view, in order. A section that the step showed before restores\nits selections from draft.storage; any other preselects its default.\nUnder the cards of a section it shows the bucket line of each picked\nbuilt-in option, and under the access cards the hosts and their\nconflicts. A section with no option and no empty option says \"Your admin\nallows no option here.\" Each view keeps its object while its content does\nnot change. onDeletion gets each pick.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "ClusterStorageStep",
@@ -70,21 +70,6 @@
               "element": {
                 "name": "PluginSection"
               }
-            },
-            "description": "",
-            "defaultValue": null,
-            "declarations": [
-              {
-                "name": "TypeLiteral",
-                "fileName": "src/components/create/cluster-storage-step.tsx"
-              }
-            ]
-          },
-          "context": {
-            "name": "context",
-            "required": true,
-            "type": {
-              "name": "BuiltinContext"
             },
             "description": "",
             "defaultValue": null,
@@ -244,20 +229,6 @@
           "table": {
             "type": {
               "summary": "readonly PluginSection[]"
-            }
-          }
-        },
-        "context": {
-          "name": "context",
-          "description": "",
-          "type": {
-            "required": true,
-            "name": "other",
-            "value": "BuiltinContext"
-          },
-          "table": {
-            "type": {
-              "summary": "BuiltinContext"
             }
           }
         },
