@@ -89,7 +89,7 @@ function namespace(name: string, env?: string): Resource<"Namespace"> {
 
 function backup(namespace: string, clusterName: string, phase: string) {
   return {
-    kind: "LogicalBackupElasticsearch",
+    kind: "LogicalBackupSearch",
     metadata: {
       namespace,
       name: `${clusterName}-nightly`,

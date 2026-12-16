@@ -90,6 +90,10 @@ export type SizeOffer = {
  * can have value, the value that the environment or the registration gives
  * it, and allowed, which lists the choices by name and label. allowed holds
  * no value: the values of the choices stay with the claim controller.
+ * value gives the value of a choice as its name, and a list of such values
+ * as a list of names. Any other value with choices is the value itself, and
+ * valueNames then holds the names of the choices whose value is that value
+ * or one of its items. No name of a choice ever stands for itself.
  * allowedLists says that each choice is a whole list, so
  * the claim takes one name for an array parameter, not a list of names. A
  * locked parameter has no value: summary says what it
@@ -109,6 +113,7 @@ export type EditableParameter = ParameterBase & {
   claimEditable: true;
   value?: unknown;
   allowed?: { name: string; label: string }[];
+  valueNames?: string[];
   allowedLists?: true;
 };
 

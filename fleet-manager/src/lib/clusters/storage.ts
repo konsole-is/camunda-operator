@@ -206,7 +206,7 @@ export function clusterDeletion(
  */
 export type StorageSummary = {
   backupStorage?: PluginSelection;
-  secondaryStorageType?: "elasticsearch" | "rdbms";
+  secondaryStorageType?: "search" | "rdbms";
   optimizeUrl: boolean;
   slots: Slot[];
   picks: StoragePick[];
@@ -313,15 +313,42 @@ function pickValue(
   entered: boolean,
 ): { label: string; value: string } {
   const allowed = (rule?.claimEditable && rule.allowed) || [];
-  const text = (v: unknown) =>
-    allowed.find((c) => c.name === v)?.label ??
-    (typeof v === "string" && v.startsWith("arn:")
+  const label = (n: unknown) => allowed.find((c) => c.name === n)?.label;
+  const formatted = (v: unknown) =>
+    typeof v === "string" && v.startsWith("arn:")
       ? entered
         ? "An ARN that you entered"
         : "Set by your admin"
       : isEmptyMap(v)
         ? "{}"
-        : lockedSummary(v));
+        : lockedSummary(v);
+  const text = (v: unknown) => label(v) ?? formatted(v);
+  // valueNames is set only when the policy value is not all choice values.
+  // The value is then the policy value itself, and a choice matches it by
+  // value, never by name.
+  const valueNames =
+    !entered && rule?.claimEditable ? rule.valueNames : undefined;
+  if (valueNames) {
+    if (!Array.isArray(value) || valueNames.length === 0)
+      return {
+        label: rule?.label ?? name,
+        value: Array.isArray(value)
+          ? value.map(formatted).join(", ")
+          : formatted(value),
+      };
+    // The items that match no choice value are not known one by one, and
+    // the others are values of choices that must not show.
+    const others = value.length - valueNames.length;
+    return {
+      label: rule?.label ?? name,
+      value: [
+        ...valueNames.map((n) => label(n) ?? n),
+        ...(others > 0
+          ? [others === 1 ? "1 other item" : `${others} other items`]
+          : []),
+      ].join(", "),
+    };
+  }
   return {
     label: rule?.label ?? name,
     value:

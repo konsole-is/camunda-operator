@@ -18,7 +18,7 @@ export const ReadyWithLaunchLinks: Story = {
     environment: "Production",
     version: "8.9.23",
     preset: "medium",
-    storage: "elasticsearch",
+    storage: "search",
     links: launchLinks("https://orders.example.com", undefined),
   },
 };

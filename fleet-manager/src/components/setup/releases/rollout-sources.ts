@@ -1,7 +1,7 @@
 "use client";
 
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
-import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
+import type { LogicalBackupSearch } from "@/generated/crds/logicalbackupsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
@@ -25,7 +25,7 @@ export type RolloutLists = {
   sections: PluginSection[];
   registrations: PluginRegistration[];
   requests: PluginRequest[];
-  elasticsearchBackups: LogicalBackupElasticsearch[];
+  searchBackups: LogicalBackupSearch[];
   rdbmsBackups: LogicalBackupRDBMS[];
 };
 
@@ -47,10 +47,7 @@ export function useRolloutSources(
     sections: useLive("PluginSection", initial.sections),
     registrations: useLive("PluginRegistration", initial.registrations),
     requests: useLive("PluginRequest", initial.requests),
-    elasticsearchBackups: useLive(
-      "LogicalBackupElasticsearch",
-      initial.elasticsearchBackups,
-    ),
+    searchBackups: useLive("LogicalBackupSearch", initial.searchBackups),
     rdbmsBackups: useLive("LogicalBackupRDBMS", initial.rdbmsBackups),
   };
   const keys = Object.keys(results) as (keyof RolloutLists)[];
@@ -69,7 +66,7 @@ export function useRolloutSources(
     sections: results.sections.items,
     registrations: results.registrations.items,
     requests: results.requests.items,
-    elasticsearchBackups: results.elasticsearchBackups.items,
+    searchBackups: results.searchBackups.items,
     rdbmsBackups: results.rdbmsBackups.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),

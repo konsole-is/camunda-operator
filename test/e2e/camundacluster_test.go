@@ -252,10 +252,10 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 		By("removing the restore, its backup, the cluster, the server, the platform config, the test namespace, " +
 			"the class, and its settings")
 		_, _ = utils.Kubectl(
-			"delete", lresResource, esRestore, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
+			"delete", lrsearchResource, esRestore, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl(
-			"delete", lbesResource, esRestoreBackup, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
+			"delete", lbsearchResource, esRestoreBackup, "-n", ccNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", ccResource, ccName, "-n", ccNamespace, "--ignore-not-found", "--wait=false")
 		_, _ = utils.Kubectl(
@@ -273,8 +273,8 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 	})
 
 	itRunsTheOrchestrationCluster(cluster)
-	itBacksUpTheElasticsearchCluster(cluster, esName, ccStorageConfig)
-	itRestoresTheElasticsearchCluster(cluster, esName, ccStorageConfig)
+	itBacksUpTheSearchCluster(cluster, esName, ccStorageConfig)
+	itRestoresTheSearchCluster(cluster, esName, ccStorageConfig)
 
 	It("runs Operate standalone and folds it back into the gateway", func() {
 		operate := components.WorkloadName(cluster, components.ComponentOperate)

@@ -5,13 +5,13 @@ import type { Resource } from "@/lib/k8s/kinds";
 // the namespace of the cluster. key is the field of spec.storage that names
 // it.
 type StorageContract =
-  | { key: "search"; kind: "SearchConfig"; type: "elasticsearch"; name: string }
+  | { key: "search"; kind: "SearchConfig"; type: "search"; name: string }
   | { key: "database"; kind: "DatabaseConfig"; type: "rdbms"; name: string };
 
 const SEARCH = {
   key: "search",
   kind: "SearchConfig",
-  type: "elasticsearch",
+  type: "search",
 } as const;
 const DATABASE = {
   key: "database",
@@ -40,12 +40,12 @@ export function storageContractOf(spec: {
 
 /**
  * storageTypeOf returns the type of the storage that spec.storage names:
- * elasticsearch for a SearchConfig, rdbms for a DatabaseConfig, and
+ * search for a SearchConfig, rdbms for a DatabaseConfig, and
  * undefined when it names none.
  */
 export function storageTypeOf(spec: {
   storage?: { database?: string; search?: string };
-}): "elasticsearch" | "rdbms" | undefined {
+}): "search" | "rdbms" | undefined {
   return storageContractOf(spec)?.type;
 }
 

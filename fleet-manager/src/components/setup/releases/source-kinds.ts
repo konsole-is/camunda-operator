@@ -19,6 +19,6 @@ export const ROLLOUT_SOURCE_KINDS = {
   sections: "PluginSection",
   registrations: "PluginRegistration",
   requests: "PluginRequest",
-  elasticsearchBackups: "LogicalBackupElasticsearch",
+  searchBackups: "LogicalBackupSearch",
   rdbmsBackups: "LogicalBackupRDBMS",
 } as const satisfies Record<keyof RolloutLists, KindName>;

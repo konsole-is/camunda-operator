@@ -73,9 +73,9 @@ resources:
 - logicalrestorerdbms_admin_role.yaml
 - logicalrestorerdbms_editor_role.yaml
 - logicalrestorerdbms_viewer_role.yaml
-- logicalrestoreelasticsearch_admin_role.yaml
-- logicalrestoreelasticsearch_editor_role.yaml
-- logicalrestoreelasticsearch_viewer_role.yaml
+- logicalrestoresearch_admin_role.yaml
+- logicalrestoresearch_editor_role.yaml
+- logicalrestoresearch_viewer_role.yaml
 - logicalbackuprdbms_admin_role.yaml
 - logicalbackuprdbms_editor_role.yaml
 - logicalbackuprdbms_viewer_role.yaml
@@ -88,9 +88,9 @@ resources:
 - camundaoptimize_admin_role.yaml
 - camundaoptimize_editor_role.yaml
 - camundaoptimize_viewer_role.yaml
-- logicalbackupelasticsearch_admin_role.yaml
-- logicalbackupelasticsearch_editor_role.yaml
-- logicalbackupelasticsearch_viewer_role.yaml
+- logicalbackupsearch_admin_role.yaml
+- logicalbackupsearch_editor_role.yaml
+- logicalbackupsearch_viewer_role.yaml
 - pointintimerestore_admin_role.yaml
 - pointintimerestore_editor_role.yaml
 - pointintimerestore_viewer_role.yaml

@@ -189,8 +189,8 @@ function data(over: Partial<ClusterPageData> = {}): ClusterPageData {
     requests: [],
     pods: [brokerPod(0), brokerPod(1), brokerPod(2)],
     podSelector: "camunda.io/cluster=orders",
-    backups: { elasticsearch: [], rdbms: [] },
-    restores: { elasticsearch: [], rdbms: [], pointInTime: [] },
+    backups: { search: [], rdbms: [] },
+    restores: { search: [], rdbms: [], pointInTime: [] },
     backupStorage: {
       objectStorage: [],
       databaseConfigs: [],
@@ -323,7 +323,7 @@ describe("ClusterView", () => {
     } as unknown as Resource<"LogicalBackupRDBMS">;
     render(
       view({
-        initial: data({ backups: { elasticsearch: [], rdbms: [backup] } }),
+        initial: data({ backups: { search: [], rdbms: [backup] } }),
       }),
     );
     expect(screen.getByText(/Backup nightly-1 is running\./)).toBeTruthy();
@@ -644,7 +644,7 @@ function esBackup(
   labels?: Record<string, string>,
 ) {
   return nsObject(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     name,
     { clusterRef: { name: "orders" } },
     { phase },
@@ -786,7 +786,7 @@ describe("Backups tab", () => {
             ],
           },
           backups: {
-            elasticsearch: [
+            search: [
               esBackup("nightly-1", "Completed", "2026-10-18T02:00:00Z", {
                 [BACKUP_SCHEDULE_LABEL]: "nightly",
               }),
@@ -796,9 +796,9 @@ describe("Backups tab", () => {
             rdbms: [],
           },
           restores: {
-            elasticsearch: [
+            search: [
               nsObject(
-                "LogicalRestoreElasticsearch",
+                "LogicalRestoreSearch",
                 "restore-1",
                 {
                   targetClusterRef: { name: "orders" },
@@ -939,7 +939,7 @@ describe("Backups tab", () => {
         initial: data({
           cluster: cluster({ labels: {} }),
           backups: {
-            elasticsearch: [
+            search: [
               esBackup("nightly-1", "Completed", "2026-10-18T02:00:00Z"),
             ],
             rdbms: [],
@@ -967,7 +967,7 @@ describe("Backups tab", () => {
   const twoBackups = () =>
     data({
       backups: {
-        elasticsearch: [
+        search: [
           esBackup("nightly-1", "Completed", "2026-10-18T02:00:00Z"),
           esBackup("manual-1", "Completed", "2026-10-18T10:00:00Z"),
         ],
@@ -1035,7 +1035,7 @@ describe("Backups tab", () => {
         view({
           initial: data({
             backups: {
-              elasticsearch: [
+              search: [
                 esBackup("running-1", "Running", "2026-10-18T11:30:00Z"),
               ],
               rdbms: [],

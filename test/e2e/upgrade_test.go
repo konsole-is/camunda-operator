@@ -127,7 +127,7 @@ var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaClus
 		By("removing the backup, the cluster, the server, the platform config, the test namespace, the class, " +
 			"and its settings")
 		_, _ = utils.Kubectl(
-			"delete", lbesResource, esBackupName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false",
+			"delete", lbsearchResource, esBackupName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", ccResource, ccName, "-n", upgradeNamespace, "--ignore-not-found", "--wait=false")
 		_, _ = utils.Kubectl(
@@ -192,7 +192,7 @@ var _ = Describe("CamundaCluster upgrade", Ordered, Label(utils.LabelCamundaClus
 		expectInstanceCompleted(cluster, instanceKey)
 	})
 
-	itBacksUpTheElasticsearchCluster(cluster, esName, upgradeStorageConfig)
+	itBacksUpTheSearchCluster(cluster, esName, upgradeStorageConfig)
 })
 
 // expectRunningVersion asserts that the topology of cluster reports version

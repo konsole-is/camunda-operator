@@ -21,7 +21,7 @@ function cast<
     | "CamundaCluster"
     | "CamundaOptimize"
     | "BackupSchedule"
-    | "LogicalBackupElasticsearch"
+    | "LogicalBackupSearch"
     | "LogicalBackupRDBMS"
     | "PluginSection"
     | "PluginRegistration"
@@ -142,7 +142,7 @@ const data = (over: Partial<DeleteClusterData> = {}): DeleteClusterData => ({
     object("BackupSchedule", "orders-backups", made("orders-backups")),
     object("BackupSchedule", "payments-backups", of("payments")),
   ],
-  backups: { elasticsearch: [], rdbms: [] },
+  backups: { search: [], rdbms: [] },
   presets: [],
   releases: [],
   errors: [],
@@ -401,9 +401,9 @@ describe("deleteClusterModel", () => {
     const model = deleteClusterModel(
       data({
         backups: {
-          elasticsearch: [
-            object("LogicalBackupElasticsearch", "orders-1", of("orders")),
-            object("LogicalBackupElasticsearch", "payments-1", of("payments")),
+          search: [
+            object("LogicalBackupSearch", "orders-1", of("orders")),
+            object("LogicalBackupSearch", "payments-1", of("payments")),
           ],
           rdbms: [object("LogicalBackupRDBMS", "orders-2", of("orders"))],
         },

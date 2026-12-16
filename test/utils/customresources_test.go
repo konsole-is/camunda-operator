@@ -129,7 +129,7 @@ func TestFormatCustomResources(t *testing.T) {
 	t.Run("one line for each resource", func(t *testing.T) {
 		got := FormatCustomResources([]CustomResource{
 			{
-				Kind:              "LogicalBackupElasticsearch",
+				Kind:              "LogicalBackupSearch",
 				Namespace:         "camunda-e2e",
 				Name:              "camunda-es-restore-source",
 				Finalizers:        []string{"core.camunda.io/backup-artifacts", "core.camunda.io/suspension-hold"},
@@ -140,7 +140,7 @@ func TestFormatCustomResources(t *testing.T) {
 
 		assert.Equal(
 			t,
-			"LogicalBackupElasticsearch camunda-e2e/camunda-es-restore-source "+
+			"LogicalBackupSearch camunda-e2e/camunda-es-restore-source "+
 				"finalizers=[core.camunda.io/backup-artifacts,core.camunda.io/suspension-hold] "+
 				"deletionTimestamp=2026-11-15T13:39:53Z\n"+
 				"CamundaPlatformConfig camunda-e2e finalizers=[] deletionTimestamp=none\n",

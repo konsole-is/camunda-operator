@@ -30,8 +30,8 @@ export type BackupWarning =
  * backup of the cluster, by the backup controllers of the operator. none: no
  * backup with phase Running. note: a muted line, when the backup cannot fail
  * from the change: the change does not roll the brokers, the partition
- * backup of an Elasticsearch backup is final, or the change only suspends a
- * cluster with an Elasticsearch backup, which waits for the resume.
+ * backup of a search backup is final, or the change only suspends a
+ * cluster with a search backup, which waits for the resume.
  * caution: the lines of the caution and the danger confirm.
  */
 export function backupWarning(
@@ -68,7 +68,7 @@ export function backupWarning(
       "The backup waits 10 minutes for the cluster to resume, then fails.",
       "A backup that starts after the change waits until the cluster resumes.",
     ]);
-  if (backup.kind === "LogicalBackupElasticsearch") {
+  if (backup.kind === "LogicalBackupSearch") {
     if (!rolls)
       return {
         kind: "note",

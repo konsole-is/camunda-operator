@@ -135,7 +135,7 @@ func TestNonTerminal(t *testing.T) {
 		assert.Equal(
 			t,
 			"nightly-100",
-			nonTerminal([]scheduledBackup{running}, "LogicalBackupElasticsearch", "nightly-100"),
+			nonTerminal([]scheduledBackup{running}, "LogicalBackupSearch", "nightly-100"),
 		)
 	})
 }

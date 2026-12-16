@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  OPTIMIZE_NEEDS_ELASTICSEARCH,
+  OPTIMIZE_NEEDS_SEARCH,
   SCHEDULE_NEEDS_BACKUP_STORAGE,
 } from "@/lib/clusters/attachments";
 import type { StorageSummary } from "@/lib/clusters/storage";
@@ -24,7 +24,7 @@ const ACCESS_LOCK: FieldLock = {
 };
 
 const summary = (over: Partial<StorageSummary> = {}): StorageSummary => ({
-  secondaryStorageType: "elasticsearch",
+  secondaryStorageType: "search",
   backupStorage: { section: "backup-storage", registration: "bucket" },
   optimizeUrl: false,
   slots: [],
@@ -100,9 +100,7 @@ describe("ClusterAttachmentsStep", () => {
   it("refuses Optimize with PostgreSQL secondary storage", () => {
     renderStep({ summary: summary({ secondaryStorageType: "rdbms" }) });
     expect(box("Attach Optimize").disabled).toBe(true);
-    expect(descriptionOf(box("Attach Optimize"))).toBe(
-      OPTIMIZE_NEEDS_ELASTICSEARCH,
-    );
+    expect(descriptionOf(box("Attach Optimize"))).toBe(OPTIMIZE_NEEDS_SEARCH);
   });
 
   it("refuses the schedule without backup storage", () => {
@@ -113,7 +111,7 @@ describe("ClusterAttachmentsStep", () => {
     );
   });
 
-  it("keeps Optimize removable after the storage stops being Elasticsearch", async () => {
+  it("keeps Optimize removable after the storage stops being search", async () => {
     const reset = vi.fn();
     renderStep({
       value: { optimize: { managementAuthConfigRef: "central" } },

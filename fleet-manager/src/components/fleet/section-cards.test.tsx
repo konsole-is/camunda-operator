@@ -187,6 +187,25 @@ describe("SectionCards", () => {
     ]);
   });
 
+  it("sends no parameter for a field without choices that is set back to the Environment value", async () => {
+    const onChange = vi.fn();
+    render(<SectionCards section={section()} onChange={onChange} />);
+    const input = screen.getByRole("spinbutton", { name: "Retention in days" });
+    await userEvent.clear(input);
+    await userEvent.type(input, "40");
+    await userEvent.clear(input);
+    await userEvent.type(input, "30");
+    expect(onChange.mock.lastCall).toEqual([
+      [
+        {
+          section: "connectors-permissions",
+          registration: "aws-connectors-role",
+        },
+      ],
+      [],
+    ]);
+  });
+
   it("shows a locked parameter as its summary, set by the admin", () => {
     render(<SectionCards section={section()} />);
     const locked = screen.getByRole("group", { name: "Admin policies" });
@@ -1629,6 +1648,183 @@ describe("SectionCards", () => {
     });
   });
 
+  describe("an Environment default of a parameter with choices", () => {
+    const environment = (value: unknown): Environment => ({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "Environment",
+      metadata: { name: "dev" },
+      spec: {
+        sections: { "connectors-permissions": { allowed: ["search"] } },
+        parameters: {
+          search: {
+            engine: {
+              claimEditable: true,
+              value,
+              allowed: [
+                { name: "fast", label: "Fast", value: "eck" },
+                { name: "slow", label: "Slow", value: "other" },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const search = (list: boolean): PluginRegistration => ({
+      apiVersion: "plugins.camunda.io/v1alpha1",
+      kind: "PluginRegistration",
+      metadata: { name: "search" },
+      spec: {
+        sections: ["connectors-permissions"],
+        mode: "Optional",
+        label: "Search",
+        deletionPolicies: ["Delete"],
+        serviceAccount: { name: "search", namespace: "plugins" },
+        parameters: {
+          type: "object",
+          properties: {
+            engine: list
+              ? { type: "array", title: "Engine", items: { type: "string" } }
+              : { type: "string", title: "Engine" },
+          },
+        },
+      },
+    });
+    // The form sends no parameter for an untouched field, so the request
+    // carries the default of the Environment as it is.
+    const untouched = (env: Environment, registration: PluginRegistration) => {
+      const onChange = vi.fn();
+      render(
+        <SectionCards
+          section={section(
+            {},
+            {
+              registration: "search",
+              label: "Search",
+              isDefault: true,
+              parameters: claimEditable(registration, env),
+            },
+          )}
+          onChange={onChange}
+        />,
+      );
+      return onChange;
+    };
+    const requested = (
+      env: Environment,
+      registration: PluginRegistration,
+      onChange: ReturnType<typeof vi.fn>,
+    ) => {
+      const [selections] = onChange.mock.lastCall!;
+      expect(selections).toEqual([
+        { section: "connectors-permissions", registration: "search" },
+      ]);
+      const resolved = resolve({
+        environment: env,
+        registrations: [registration],
+        selections,
+      });
+      expect(resolved).toHaveProperty("value");
+      if (!("value" in resolved)) return undefined;
+      return resolved.value.requests?.[0].parameters?.engine;
+    };
+    const picked = () =>
+      (screen.getByRole("combobox", { name: "Engine" }) as HTMLSelectElement)
+        .selectedOptions[0]?.textContent;
+    const checked = () =>
+      within(screen.getByRole("group", { name: "Engine" }))
+        .getAllByRole("checkbox")
+        .filter((b) => b.getAttribute("aria-checked") === "true")
+        .map((b) => b.getAttribute("aria-label") ?? b.textContent);
+
+    it("preselects the choice whose value is the default", () => {
+      const env = environment("eck");
+      const onChange = untouched(env, search(false));
+      expect(picked()).toBe("Fast");
+      expect(requested(env, search(false), onChange)).toBe("eck");
+    });
+
+    it("preselects nothing when the default equals only the name of a choice", () => {
+      const env = environment("fast");
+      const onChange = untouched(env, search(false));
+      expect(picked()).not.toBe("Fast");
+      expect(picked()).not.toBe("Slow");
+      expect(requested(env, search(false), onChange)).toBe("fast");
+    });
+
+    it("preselects the choices whose values a list default holds", () => {
+      const env = environment(["eck"]);
+      const onChange = untouched(env, search(true));
+      expect(checked()).toEqual(["Fast"]);
+      expect(requested(env, search(true), onChange)).toEqual(["eck"]);
+    });
+
+    it("preselects no choice for an item of a list default that equals only its name", () => {
+      const env = environment(["fast", "other"]);
+      const onChange = untouched(env, search(true));
+      expect(checked()).toEqual(["Slow"]);
+      expect(requested(env, search(true), onChange)).toEqual(["fast", "other"]);
+    });
+
+    it("sends the pick of a person that equals the preselected choices, not the default", async () => {
+      const env = environment(["fast", "other"]);
+      const onChange = untouched(env, search(true));
+      const slow = within(
+        screen.getByRole("group", { name: "Engine" }),
+      ).getByRole("checkbox", { name: "Slow" });
+      await userEvent.click(slow);
+      await userEvent.click(slow);
+
+      expect(checked()).toEqual(["Slow"]);
+      const [selections, errors] = onChange.mock.lastCall!;
+      expect(errors).toEqual([]);
+      expect(selections).toEqual([
+        {
+          section: "connectors-permissions",
+          registration: "search",
+          parameters: { engine: ["slow"] },
+        },
+      ]);
+      const resolved = resolve({
+        environment: env,
+        registrations: [search(true)],
+        selections,
+      });
+      expect(resolved).toHaveProperty("value");
+      if (!("value" in resolved)) return;
+      expect(resolved.value.requests?.[0].parameters?.engine).toEqual([
+        "other",
+      ]);
+    });
+
+    it("does not block an untouched list default whose preselected choices are fewer than the minimum", () => {
+      const env = environment(["eck", "fast"]);
+      const atLeastTwo: PluginRegistration = {
+        ...search(true),
+        spec: {
+          ...search(true).spec,
+          parameters: {
+            type: "object",
+            properties: {
+              engine: {
+                type: "array",
+                title: "Engine",
+                items: { type: "string" },
+                minItems: 2,
+              },
+            },
+          },
+        },
+      };
+      const onChange = untouched(env, atLeastTwo);
+
+      expect(checked()).toEqual(["Fast"]);
+      expect(screen.queryByText("Choose at least 2")).toBeNull();
+      const [, errors] = onChange.mock.lastCall!;
+      expect(errors).toEqual([]);
+      expect(requested(env, atLeastTwo, onChange)).toEqual(["eck", "fast"]);
+    });
+  });
+
   describe("a required parameter that the Environment gives a value", () => {
     const environment = (owner?: string): Environment => ({
       apiVersion: "fleet.camunda.io/v1alpha1",
@@ -2153,6 +2349,59 @@ describe("SectionCards of a built-in database server", () => {
     expect(
       within(inputs[0].parentElement!).getByText("Environment: 50Gi"),
     ).toBeTruthy();
+  });
+
+  describe("when no storage size applies", () => {
+    const WARNING =
+      "No storage size applies. A class that runs the server in pods needs one, and the server does not become ready without it.";
+    const without = (registration: string): OptionView => ({
+      ...server,
+      registration,
+      serverSize: {
+        ...server.serverSize!,
+        environment: { size: server.serverSize!.environment.size },
+      },
+    });
+
+    it.each(["database-server", "search-server"])(
+      "warns on a %s, adds no field error",
+      async (registration) => {
+        render(<SectionCards section={storage(without(registration))} />);
+        await pickClass("managed");
+        const warning = screen.getByText(WARNING);
+        expect(warning.className).toContain("text-warn");
+        expect(warning.className).not.toContain("text-bad");
+        expect(
+          screen.getByLabelText("Storage size").getAttribute("aria-invalid"),
+        ).toBeNull();
+      },
+    );
+
+    it("does not warn when the environment gives a storage size", async () => {
+      render(<SectionCards section={storage()} />);
+      await pickClass("managed");
+      expect(screen.queryByText(WARNING)).toBeNull();
+    });
+
+    it("does not warn when the field holds a storage size, and warns again when it is cleared", async () => {
+      render(<SectionCards section={storage(without("database-server"))} />);
+      await pickClass("managed");
+      await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
+      expect(screen.queryByText(WARNING)).toBeNull();
+      await userEvent.clear(screen.getByLabelText("Storage size"));
+      expect(screen.getByText(WARNING)).toBeTruthy();
+    });
+
+    it("keeps a status region while the warning is hidden, so a screen reader announces the warning when it shows", async () => {
+      render(<SectionCards section={storage(without("database-server"))} />);
+      await pickClass("managed");
+      await userEvent.type(screen.getByLabelText("Storage size"), "30Gi");
+      const region = screen.getByRole("status");
+      expect(region.textContent).toBe("");
+      await userEvent.clear(screen.getByLabelText("Storage size"));
+      expect(screen.getByRole("status")).toBe(region);
+      expect(region.textContent).toBe(WARNING);
+    });
   });
 
   it("has no retention field without retention", async () => {

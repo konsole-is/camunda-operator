@@ -114,7 +114,7 @@ type BackupScheduleReconciler struct {
 
 // +kubebuilder:rbac:groups=core.camunda.io,resources=backupschedules,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=backupschedules/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches;logicalbackuprdbmses,verbs=get;list;watch;create;delete
+// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupsearches;logicalbackuprdbmses,verbs=get;list;watch;create;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters;searchconfigs;databaseconfigs;camundaclusterpresets,verbs=get
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
@@ -457,9 +457,9 @@ func newBackup(
 	}
 
 	if kind == clusterstorage.KindSearch {
-		backup := &v1.LogicalBackupElasticsearch{
+		backup := &v1.LogicalBackupSearch{
 			ObjectMeta: objectMeta,
-			Spec:       v1.LogicalBackupElasticsearchSpec{ClusterRef: schedule.Spec.ClusterRef},
+			Spec:       v1.LogicalBackupSearchSpec{ClusterRef: schedule.Spec.ClusterRef},
 		}
 
 		return backup, backup.GetKind()
@@ -546,7 +546,7 @@ func (r *BackupScheduleReconciler) backupBelongsTo(
 	}
 
 	switch backup := found.(type) {
-	case *v1.LogicalBackupElasticsearch:
+	case *v1.LogicalBackupSearch:
 		return backup.Spec.ClusterRef == schedule.Spec.ClusterRef, nil
 	case *v1.LogicalBackupRDBMS:
 		return backup.Spec.ClusterRef == schedule.Spec.ClusterRef, nil
@@ -570,7 +570,7 @@ func (r *BackupScheduleReconciler) SetupWithManager(mgr ctrl.Manager, opts Optio
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&v1.BackupSchedule{}).
 		Watches(
-			&v1.LogicalBackupElasticsearch{},
+			&v1.LogicalBackupSearch{},
 			enqueueSchedule(r.Client),
 			builder.WithPredicates(phaseChanged()),
 		).
@@ -637,7 +637,7 @@ func phaseChanged() predicate.Predicate {
 // backupPhase reads the phase of either backup kind.
 func backupPhase(obj client.Object) v1.LogicalBackupPhase {
 	switch backup := obj.(type) {
-	case *v1.LogicalBackupElasticsearch:
+	case *v1.LogicalBackupSearch:
 		return backup.Status.Phase
 	case *v1.LogicalBackupRDBMS:
 		return backup.Status.Phase

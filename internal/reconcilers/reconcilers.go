@@ -47,10 +47,10 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundaclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/camundamanagementclusterclaim"
 	"github.com/konsole-is/camunda-operator/internal/controller/fleet/environment"
-	"github.com/konsole-is/camunda-operator/internal/controller/logicalbackupelasticsearch"
 	"github.com/konsole-is/camunda-operator/internal/controller/logicalbackuprdbms"
-	"github.com/konsole-is/camunda-operator/internal/controller/logicalrestoreelasticsearch"
+	"github.com/konsole-is/camunda-operator/internal/controller/logicalbackupsearch"
 	"github.com/konsole-is/camunda-operator/internal/controller/logicalrestorerdbms"
+	"github.com/konsole-is/camunda-operator/internal/controller/logicalrestoresearch"
 	"github.com/konsole-is/camunda-operator/internal/controller/managementauthconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/objectstorageconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/plugins/builtin"
@@ -198,9 +198,9 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Scheme:    scheme,
 			}).SetupWithManager(mgr)
 		}},
-		{"LogicalBackupElasticsearch", func() error {
-			return logicalbackupelasticsearch.New(
-				c, reader, scheme, logicalbackupelasticsearch.Options{},
+		{"LogicalBackupSearch", func() error {
+			return logicalbackupsearch.New(
+				c, reader, scheme, logicalbackupsearch.Options{},
 			).SetupWithManager(mgr)
 		}},
 		{"PointInTimeRestore", func() error {
@@ -237,9 +237,9 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 				Scheme:    scheme,
 			}).SetupWithManager(mgr)
 		}},
-		{"LogicalRestoreElasticsearch", func() error {
-			return logicalrestoreelasticsearch.New(
-				c, reader, scheme, logicalrestoreelasticsearch.Options{ClaimNamespace: opts.Namespace},
+		{"LogicalRestoreSearch", func() error {
+			return logicalrestoresearch.New(
+				c, reader, scheme, logicalrestoresearch.Options{ClaimNamespace: opts.Namespace},
 			).SetupWithManager(mgr)
 		}},
 		{"LogicalRestoreRDBMS", func() error {

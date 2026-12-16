@@ -71,10 +71,7 @@ export function useConnectionSources(
   const searchConfigs = useLive("SearchConfig", initial.searchConfigs);
   const optimizes = useLive("CamundaOptimize", initial.optimizes);
   const planes = useLive("CamundaManagementCluster", initial.planes);
-  const elasticsearchBackups = useLive(
-    "LogicalBackupElasticsearch",
-    initial.elasticsearchBackups,
-  );
+  const searchBackups = useLive("LogicalBackupSearch", initial.searchBackups);
   const rdbmsBackups = useLive("LogicalBackupRDBMS", initial.rdbmsBackups);
   const databaseBackups = useLive("DatabaseBackup", initial.databaseBackups);
   const databaseRestores = useLive("DatabaseRestore", initial.databaseRestores);
@@ -113,7 +110,7 @@ export function useConnectionSources(
     searchConfigs,
     optimizes,
     planes,
-    elasticsearchBackups,
+    searchBackups,
     rdbmsBackups,
     databaseBackups,
     databaseRestores,
@@ -152,7 +149,7 @@ export function useConnectionSources(
     searchConfigs: searchConfigs.items,
     optimizes: optimizes.items,
     planes: planes.items,
-    elasticsearchBackups: elasticsearchBackups.items,
+    searchBackups: searchBackups.items,
     rdbmsBackups: rdbmsBackups.items,
     databaseBackups: databaseBackups.items,
     databaseRestores: databaseRestores.items,

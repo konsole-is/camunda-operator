@@ -142,12 +142,12 @@ nav:
       - Analytics:
           - CamundaOptimize: crds/camundaoptimize.md
       - Backup:
-          - LogicalBackupElasticsearch: crds/logicalbackupelasticsearch.md
+          - LogicalBackupSearch: crds/logicalbackupsearch.md
           - LogicalBackupRDBMS: crds/logicalbackuprdbms.md
           - BackupSchedule: crds/backupschedule.md
           - DatabaseBackup: crds/databasebackup.md
       - Restore:
-          - LogicalRestoreElasticsearch: crds/logicalrestoreelasticsearch.md
+          - LogicalRestoreSearch: crds/logicalrestoresearch.md
           - LogicalRestoreRDBMS: crds/logicalrestorerdbms.md
           - PointInTimeRestore: crds/pointintimerestore.md
           - DatabaseRestore: crds/databaserestore.md

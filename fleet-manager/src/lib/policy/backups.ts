@@ -1,6 +1,6 @@
-export type BackupKind = "LogicalBackupElasticsearch" | "LogicalBackupRDBMS";
+export type BackupKind = "LogicalBackupSearch" | "LogicalBackupRDBMS";
 export type RestoreKind =
-  "LogicalRestoreElasticsearch" | "LogicalRestoreRDBMS" | "PointInTimeRestore";
+  "LogicalRestoreSearch" | "LogicalRestoreRDBMS" | "PointInTimeRestore";
 
 /** BackupRef names one backup object. */
 export type BackupRef = { kind: BackupKind; namespace: string; name: string };
@@ -29,11 +29,11 @@ export type RestoreLike = Meta &
   };
 
 const BACKUP_KINDS: readonly string[] = [
-  "LogicalBackupElasticsearch",
+  "LogicalBackupSearch",
   "LogicalBackupRDBMS",
 ] satisfies BackupKind[];
 const RESTORE_KINDS: readonly string[] = [
-  "LogicalRestoreElasticsearch",
+  "LogicalRestoreSearch",
   "LogicalRestoreRDBMS",
   "PointInTimeRestore",
 ] satisfies RestoreKind[];
@@ -99,7 +99,7 @@ export type RollBackupLike = BackupLike & {
  */
 export type RollSensitiveBackup =
   | (BackupRef & {
-      kind: "LogicalBackupElasticsearch";
+      kind: "LogicalBackupSearch";
       partitionsFinal: boolean;
     })
   | (BackupRef & { kind: "LogicalBackupRDBMS"; hasZeebeBackupId: boolean });
@@ -110,7 +110,7 @@ export type RollSensitiveBackup =
  * rules of clusterBackups, and takes only a backup with phase Running: a
  * pending backup waits for the rollout. With more than one, the result is
  * the first by name. partitionsFinal is true when the backup of the Zeebe
- * partitions of an Elasticsearch backup is Completed or Failed.
+ * partitions of a search backup is Completed or Failed.
  * hasZeebeBackupId is true when a PostgreSQL backup has set
  * status.zeebeBackupId.
  */
@@ -126,7 +126,7 @@ export function rollSensitiveBackup(
     namespace: cluster.metadata?.namespace ?? "",
     name: first.metadata?.name ?? "",
   };
-  if (first.kind === "LogicalBackupElasticsearch") {
+  if (first.kind === "LogicalBackupSearch") {
     const state = first.status?.runtime?.state;
     return {
       kind: first.kind,

@@ -479,7 +479,7 @@ describe("RolloutTab", () => {
   });
 
   it("a move of three claims asks once, lists the field of each claim that kubectl set, and moves all three", async () => {
-    const data = { ...freshCanMove(), elasticsearchBackups: [] };
+    const data = { ...freshCanMove(), searchBackups: [] };
     const { actions } = renderTab({ data });
     const refOf = (namespace: string, name: string) =>
       staleErrorOf(namespace, name).ref!;

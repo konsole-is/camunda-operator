@@ -21,14 +21,14 @@ import "k8s.io/apimachinery/pkg/api/resource"
 // LogicalBackupStorageSizes are the effective restore sizes of the
 // components that hold storage. The operator records them when a backup
 // starts, so that a restore can create volumes of the correct size. A value
-// that the operator cannot compute stays unset. An Elasticsearch backup can
-// add a missing value later, while exporting runs. The RDBMS kind never sets
-// Elasticsearch, because it does not back up Elasticsearch data.
+// that the operator cannot compute stays unset. A search backup can add a
+// missing value later, while exporting runs. The RDBMS kind never sets
+// Search, because it does not back up the data of a search engine.
 type LogicalBackupStorageSizes struct {
-	// Elasticsearch is the effective restore size of one Elasticsearch data
-	// volume.
+	// Search is the effective restore size of one data volume of the search
+	// engine.
 	// +optional
-	Elasticsearch *resource.Quantity `json:"elasticsearch,omitempty"`
+	Search *resource.Quantity `json:"search,omitempty"`
 	// Zeebe is the effective restore size of one broker data volume.
 	// +optional
 	Zeebe *resource.Quantity `json:"zeebe,omitempty"`

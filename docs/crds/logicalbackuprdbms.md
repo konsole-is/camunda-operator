@@ -81,7 +81,7 @@ A `DatabaseBackup` of the same name that the backup did not create stays. A back
 | `Ready` | `Failed` | The backup failed. | Read `status.failureMessage`. Correct the cause and create a new backup. |
 | `Ready` | `ClusterSuspended` | The cluster is suspended: by `spec.suspend`, by a restore, or by the operator to keep two clusters off one backend. The backup waits. | Read the `Ready` condition of the cluster for the cause. |
 | `Ready` | `BackupInProgress` | Another backup or a restore holds the cluster. This one waits. The message names the holder, or a Lease in its place that no backup or restore of the operator holds. | Wait for the named holder to give the cluster back. If the message names a claim Lease to delete, delete it. |
-| `Ready` | `StorageTypeMismatch` | The cluster does not store its data in a relational database. | Use `LogicalBackupElasticsearch` for an Elasticsearch cluster. |
+| `Ready` | `StorageTypeMismatch` | The cluster does not store its data in a relational database. | Use `LogicalBackupSearch` for an Elasticsearch cluster. |
 | `Ready` | `InvalidReference` | The cluster, its `DatabaseConfig`, `DatabaseServerConfig`, or `ObjectStorageConfig` does not exist. Or the server has no current `status.serverVersion`, or a `spec.dump.extraEnvFrom` source has a prefix that can set a `PG` or `UPLOAD_` variable, see [Validation rules](#validation-rules). A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot pull its image. | Read the message. Create the resource, or wait for the `DatabaseServerConfig` to become `Ready`. For such a prefix, create a new backup with a prefix such as `MY_`. |
 | `Ready` | `MissingSecret` | The `DatabaseConfig` has no `backupCredentialsSecretRef`, or that Secret or one of its keys does not exist. The backup waits in `Pending`. A message that starts with `DatabaseBackup <name>:` comes from the `DatabaseBackup`, for example when the dump pod cannot start for a missing Secret. | Set `backupCredentialsSecretRef` on the `DatabaseConfig` and create the Secret. |
 | `Ready` | `MissingCredentials` | The static credentials of the bucket do not resolve. Before the backup starts, it waits in `Pending`. | Create the Secret that the `ObjectStorageConfig` names, with all of its keys. |
@@ -148,7 +148,7 @@ After the backup completes, `kubectl get lbrdbms -n my-cluster-ns` shows the pha
 - [DatabaseConfig](databaseconfig.md): names the database and the `backupCredentialsSecretRef` that the dump uses.
 - [DatabaseServerConfig](databaseserverconfig.md): names the server. Its `status.serverVersion` picks the `pg_dump` version.
 - [ObjectStorageConfig](objectstorageconfig.md): the bucket that holds the dump and the Zeebe backups.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup kind for an Elasticsearch cluster.
+- [LogicalBackupSearch](logicalbackupsearch.md): the backup kind for an Elasticsearch cluster.
 - [BackupSchedule](backupschedule.md): creates backups of this kind on a cron schedule.
 - [LogicalRestoreRDBMS](logicalrestorerdbms.md): restores a cluster from a completed backup of this kind.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.

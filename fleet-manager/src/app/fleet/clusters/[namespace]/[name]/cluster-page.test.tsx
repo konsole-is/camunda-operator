@@ -73,8 +73,8 @@ function data(managed = true): ClusterPageData {
     requests: [],
     pods: [],
     podSelector: "camunda.io/cluster=orders",
-    backups: { elasticsearch: [], rdbms: [] },
-    restores: { elasticsearch: [], rdbms: [], pointInTime: [] },
+    backups: { search: [], rdbms: [] },
+    restores: { search: [], rdbms: [], pointInTime: [] },
     backupStorage: {
       objectStorage: [],
       databaseConfigs: [],

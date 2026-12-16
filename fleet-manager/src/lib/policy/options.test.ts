@@ -285,6 +285,48 @@ describe("claimEditable", () => {
     expect(rule).toMatchObject({ value: ["arn:sqs", "arn:other"] });
   });
 
+  it.each([
+    ["a value that only the name of a choice equals", "sqs", []],
+    ["a list with an item that no choice has", ["sqs", "arn:sns"], ["sns"]],
+  ])(
+    "gives the names of the choices that hold %s as valueNames",
+    (_, value, valueNames) => {
+      const [rule] = claimEditable(
+        reg({ parameterValues: { access: value } }),
+        envWith({
+          access: {
+            claimEditable: true,
+            allowed: [
+              { name: "sqs", label: "SQS access", value: "arn:sqs" },
+              { name: "sns", label: "SNS access", value: "arn:sns" },
+            ],
+          },
+        }),
+      );
+
+      expect(rule).toMatchObject({ value, valueNames });
+    },
+  );
+
+  it.each([
+    ["has choices and a value of a choice", "arn:sqs", true],
+    ["has no choices", "sqs", false],
+  ])("gives no valueNames when the parameter %s", (_, value, choices) => {
+    const [rule] = claimEditable(
+      reg({ parameterValues: { access: value } }),
+      envWith({
+        access: {
+          claimEditable: true,
+          ...(choices && {
+            allowed: [{ name: "sqs", label: "SQS access", value: "arn:sqs" }],
+          }),
+        },
+      }),
+    );
+
+    expect(rule).not.toHaveProperty("valueNames");
+  });
+
   it("returns a rule for a parameter named constructor that only the policy has", () => {
     expect(
       claimEditable(

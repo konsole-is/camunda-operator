@@ -98,7 +98,7 @@ func request(reader client.Reader) logicalbackup.PreCheckRequest {
 		Ref:       v1.ClusterRef{Name: "my-cluster"},
 		Namespace: clusterNamespace,
 		Kind:      clusterstorage.KindSearch,
-		Consumer:  "an Elasticsearch backup",
+		Consumer:  "a search backup",
 		InProgress: func(context.Context) (string, error) {
 			return "", nil
 		},
@@ -233,7 +233,7 @@ func TestPreCheckFailures(t *testing.T) {
 			objects: []client.Object{onDatabase(cluster()), databaseConfig(), bucket()},
 			reason:  v1.ReasonStorageTypeMismatch,
 			message: "CamundaCluster my-ns/my-cluster names the DatabaseConfig my-database in " +
-				"spec.storage.database, and an Elasticsearch backup needs a search engine",
+				"spec.storage.database, and a search backup needs a search engine",
 		},
 		{
 			name:    "the bucket does not exist",
@@ -286,7 +286,7 @@ func TestPreCheckFailures(t *testing.T) {
 // the other kind of storage reports that kind, also when the chain behind its
 // contract is broken.
 func TestPreCheckReportsTheWrongKindBeforeTheChain(t *testing.T) {
-	// request asks for an Elasticsearch backup, and the server of the
+	// request asks for a search backup, and the server of the
 	// DatabaseConfig does not exist.
 	_, err := logicalbackup.PreCheck(
 		context.Background(),

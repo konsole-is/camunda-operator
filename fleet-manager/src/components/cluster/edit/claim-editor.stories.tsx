@@ -202,7 +202,7 @@ const ATTACHED: StoryCluster = {
         }) as unknown as Resource<"ManagementAuthConfig">,
     ),
     backupStorage: {
-      kind: "elasticsearch",
+      kind: "search",
       bucket: { name: "backups", location: "s3://acme-backups/orders" },
       repository: "camunda-backups",
       schedules: [],

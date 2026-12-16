@@ -40,7 +40,7 @@ const (
 	// ReasonIncompatibleTarget means that the target cluster cannot hold the
 	// backup. The target is not the cluster of the backup, the secondary
 	// storage types differ, the backup bucket differs, or the Camunda
-	// versions break the version rule. Only the Elasticsearch kind also
+	// versions break the version rule. Only a search restore also
 	// compares the partition counts, because a relational backup records
 	// none. Only a logical restore reports this reason.
 	ReasonIncompatibleTarget = "IncompatibleTarget"
@@ -70,7 +70,7 @@ const (
 	LogicalRestorePending LogicalRestorePhase = "Pending"
 	// LogicalRestoreValidatingCompatibility means that the operator compares
 	// the backup with the target. It compares the storage type, the backup
-	// bucket, the Camunda version, and, on the Elasticsearch kind, the
+	// bucket, the Camunda version, and, on a search restore, the
 	// partition count.
 	LogicalRestoreValidatingCompatibility LogicalRestorePhase = "ValidatingCompatibility"
 	// LogicalRestoreRestoringSecondaryStorage means that the operator writes

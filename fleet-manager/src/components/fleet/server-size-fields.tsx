@@ -48,7 +48,8 @@ type Parts = Record<SizeAmountField, string>;
  *
  * The fields for the storage size, the instances, and the retention (with
  * serverSize.retention) start empty, and an empty field takes the value of
- * the environment. Each field names the value of the environment under it.
+ * the environment. Without a storage size in the field and in the
+ * environment, a warning shows, and it blocks nothing. Each field names the value of the environment under it.
  * errors holds the error of each field by its SizeField name, and "size" for
  * the size as a whole.
  */
@@ -87,6 +88,9 @@ export function ServerSizeFields({
       size: ownSize,
       parts: partsOf(sizeOf(value, environment.size)),
     });
+  const noStorageSize =
+    isEmpty(overrideOf(value, "storageSize")) &&
+    isEmpty(environment.storageSize);
   const errorIds = SIZE_ERROR_FIELDS.filter((name) => errors[name]).map(
     (name) => `${id}-${name}-error`,
   );
@@ -263,6 +267,16 @@ export function ServerSizeFields({
         {serverSize.retention &&
           override("retentionDays", "Retention in days", "number")}
       </div>
+      {/* A screen reader announces a change only in a region that was
+          already there, so the region stays while the warning is hidden. */}
+      <div role="status" className="empty:-mt-3">
+        {noStorageSize && (
+          <p className="text-xs text-warn">
+            No storage size applies. A class that runs the server in pods needs
+            one, and the server does not become ready without it.
+          </p>
+        )}
+      </div>
       <p className="text-xs text-muted">
         {offers.length > 0
           ? "The size of the environment applies until you pick an offer."
@@ -273,6 +287,10 @@ export function ServerSizeFields({
       </p>
     </fieldset>
   );
+}
+
+function isEmpty(value: unknown): boolean {
+  return value === undefined || value === null || value === "";
 }
 
 function partsOf(size: ServerSizeSpec | undefined): Parts {

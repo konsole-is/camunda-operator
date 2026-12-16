@@ -13,7 +13,7 @@ const EFFECTS: Record<ContractKind, Record<string, string>> = {
       "registers its snapshot repository again when the bucket, base path, region, or endpoint changes. A change of the workload identity restarts its pods.",
     DatabaseServer:
       "applies its archive again. A new bucket, base path, region, or endpoint moves the archive: a backup from before the move no longer counts for a rollback.",
-    LogicalBackupElasticsearch:
+    LogicalBackupSearch:
       "fails while it runs when the bucket, base path, region, or endpoint changes. Its delete then cannot reach the old location.",
     LogicalBackupRDBMS:
       "fails while it runs when the bucket, base path, region, or endpoint changes. Its delete then leaves the dump in the old location.",
@@ -25,8 +25,7 @@ const EFFECTS: Record<ContractKind, Record<string, string>> = {
       "restarts all its pods and the pods of its Optimize. A new endpoint is a new storage backend for the cluster.",
     CamundaClusterClaim:
       "passes the change to its cluster, which restarts its pods.",
-    LogicalBackupElasticsearch:
-      "fails while it runs when the endpoint changes.",
+    LogicalBackupSearch: "fails while it runs when the endpoint changes.",
     PluginRequest:
       "passes the change to the cluster of its claim, which restarts its pods.",
   },

@@ -33,13 +33,13 @@ const creationPath = ".metadata.creationTimestamp"
 // status.phase is the outcome, and their Ready condition restates it, so the
 // phase leads the row and Ready gets no column of its own.
 var phaseFirstKinds = map[string]bool{
-	"LogicalBackupElasticsearch":  true,
-	"LogicalBackupRDBMS":          true,
-	"LogicalRestoreElasticsearch": true,
-	"LogicalRestoreRDBMS":         true,
-	"DatabaseBackup":              true,
-	"DatabaseRestore":             true,
-	"PointInTimeRestore":          true,
+	"LogicalBackupSearch":  true,
+	"LogicalBackupRDBMS":   true,
+	"LogicalRestoreSearch": true,
+	"LogicalRestoreRDBMS":  true,
+	"DatabaseBackup":       true,
+	"DatabaseRestore":      true,
+	"PointInTimeRestore":   true,
 }
 
 // conditionFirstKinds are the kinds that report a condition other than Ready

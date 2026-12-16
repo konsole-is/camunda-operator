@@ -2,7 +2,7 @@
 
 `BackupSchedule` takes logical backups of one `CamundaCluster` on a cron schedule. You create it, or another tool creates it for you.
 
-At each trigger the operator creates one backup of the kind that matches the secondary storage of the cluster: `LogicalBackupElasticsearch` or `LogicalBackupRDBMS`. That backup then runs on its own. The schedule also deletes its own finished backups beyond `spec.retained`.
+At each trigger the operator creates one backup of the kind that matches the secondary storage of the cluster: `LogicalBackupSearch` or `LogicalBackupRDBMS`. That backup then runs on its own. The schedule also deletes its own finished backups beyond `spec.retained`.
 
 `kubectl get backupschedules` lists the schedules with `Ready`, its reason, the cron expression, and the age. `kubectl get backupschedules -o wide` adds the cluster, the last schedule, and the last backup.
 
@@ -30,7 +30,7 @@ spec:
 graph LR
     BS[BackupSchedule] -.->|clusterRef| CC[CamundaCluster]
     CC -.->|storage| SC[SearchConfig or DatabaseConfig]
-    BS -->|creates at each trigger| LB["LogicalBackupElasticsearch or LogicalBackupRDBMS"]
+    BS -->|creates at each trigger| LB["LogicalBackupSearch or LogicalBackupRDBMS"]
     BS -->|prunes beyond spec.retained| LB
     LB -.->|clusterRef| CC
 ```
@@ -90,7 +90,7 @@ Each creation records the Normal event `BackupCreated` on the schedule. The even
 The operator creates no backup when:
 
 - The cluster is suspended. This is the case with `spec.suspend: true` and while a restore holds the cluster. It is also the case while the `Ready` reason of the cluster is `StorageAlreadyAttached` or `WaitingForHandover`, because the cluster then waits for its backend. Read `Ready` on the `CamundaCluster` for the cause. Backups start again at the next trigger after the cluster resumes.
-- The backup cannot start on the cluster. Both kinds need a usable `status.management` on the cluster. A `LogicalBackupRDBMS` also needs the `Ready` condition of the cluster at `True`. A `LogicalBackupElasticsearch` needs `status.management.backupRepository` instead, and does not need `Ready`. The event names the cause and the state of the `Ready` condition of the cluster. Correct the cause on the `CamundaCluster`.
+- The backup cannot start on the cluster. Both kinds need a usable `status.management` on the cluster. A `LogicalBackupRDBMS` also needs the `Ready` condition of the cluster at `True`. A `LogicalBackupSearch` needs `status.management.backupRepository` instead, and does not need `Ready`. The event names the cause and the state of the `Ready` condition of the cluster. Correct the cause on the `CamundaCluster`.
 - A backup of this schedule is not `Completed` or `Failed` yet. Two backups of one schedule never overlap. If a backup often runs past the next trigger, give the schedule a longer gap.
 - An object already holds the name of the new backup and belongs to something else. Only that one trigger is skipped, because the name carries the trigger time. Find out what created that object, and remove it if it does not belong there.
 - A reference does not resolve. The `CamundaCluster` is missing, or it has no `spec.storage` or `spec.backupStorageRef`, or the contract that `spec.storage` names is missing. The `Ready` condition of the schedule names the cause. Create the resource, or set the missing field.
@@ -134,7 +134,7 @@ The operator deletes the oldest completed backups beyond `retained.completed`, b
 
 The operator deletes only the backups that carry the label `camunda.io/backup-schedule` of this schedule. A backup that you create by hand carries no such label, so no schedule deletes it, unless you add that label.
 
-A deleted backup takes its stored artifacts with it. For an Elasticsearch backup these are the snapshots and the partition backup. For a relational backup this is the database dump. The artifacts stay in the bucket when a storage contract of the backup is gone. They also stay when the cluster of an Elasticsearch backup is gone. A Warning event then names them. The Deletion section of [LogicalBackupElasticsearch](logicalbackupelasticsearch.md#deletion) and [LogicalBackupRDBMS](logicalbackuprdbms.md#deletion) names the cases. Each deletion records the Normal event `BackupPruned`.
+A deleted backup takes its stored artifacts with it. For a search backup these are the snapshots and the partition backup. For a relational backup this is the database dump. The artifacts stay in the bucket when a storage contract of the backup is gone. When the cluster of a search backup is gone, the partition backup stays. The operator still deletes the snapshots of that backup if it can reach the storage that the backup used. A Warning event then records the release. The Deletion section of [LogicalBackupSearch](logicalbackupsearch.md#deletion) and [LogicalBackupRDBMS](logicalbackuprdbms.md#deletion) names the cases. Each deletion records the Normal event `BackupPruned`.
 
 ## Backups that outlive the primary storage
 
@@ -242,6 +242,6 @@ spec:
 
 - [CamundaCluster](camundacluster.md): the cluster that the schedule backs up. Its suspension gates the triggers, and its `spec.backup.primaryStorage.retention.window` bounds how long a dump stays restorable.
 - [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): the kind that `spec.storage` of the cluster names selects the backup kind that each trigger creates.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): the backup kind for a cluster on Elasticsearch.
+- [LogicalBackupSearch](logicalbackupsearch.md): the backup kind for a cluster on Elasticsearch.
 - [LogicalBackupRDBMS](logicalbackuprdbms.md): the backup kind for a relational cluster.
 - [Backup guide](../guides/backup.md): how to set up backup storage and take a backup.

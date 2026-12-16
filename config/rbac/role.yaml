@@ -120,10 +120,10 @@ rules:
   - databases
   - databaseserverconfigs
   - databaseservers
-  - logicalbackupelasticsearches
   - logicalbackuprdbmses
-  - logicalrestoreelasticsearches
+  - logicalbackupsearches
   - logicalrestorerdbmses
+  - logicalrestoresearches
   - managementauthconfigs
   - pointintimerestores
   - searchconfigs
@@ -151,10 +151,10 @@ rules:
   - databaseserverclasses/status
   - databaseserverconfigs/status
   - databaseservers/status
-  - logicalbackupelasticsearches/status
   - logicalbackuprdbmses/status
-  - logicalrestoreelasticsearches/status
+  - logicalbackupsearches/status
   - logicalrestorerdbmses/status
+  - logicalrestoresearches/status
   - managementauthconfigs/status
   - objectstorageconfigs/status
   - pointintimerestores/status
@@ -187,10 +187,10 @@ rules:
   - databases/finalizers
   - databaseserverclasses/finalizers
   - databaseservers/finalizers
-  - logicalbackupelasticsearches/finalizers
   - logicalbackuprdbmses/finalizers
-  - logicalrestoreelasticsearches/finalizers
+  - logicalbackupsearches/finalizers
   - logicalrestorerdbmses/finalizers
+  - logicalrestoresearches/finalizers
   - pointintimerestores/finalizers
   - searchserverclasses/finalizers
   - searchservers/finalizers

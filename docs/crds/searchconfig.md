@@ -52,7 +52,7 @@ graph LR
     SC -.->|credentialsSecretRef, caSecretRef| SEC[Secret]
     SC -.->|reads the version| ES["Elasticsearch server"]
     CC[CamundaCluster] -.->|storage.search| SC
-    LBE[LogicalBackupElasticsearch] -.->|through the storage of the cluster| SC
+    LBE[LogicalBackupSearch] -.->|through the storage of the cluster| SC
 ```
 
 ## One cluster per search engine
@@ -189,7 +189,7 @@ spec:
 - [SearchServer](searchserver.md): creates and refreshes this contract, named by its `searchConfig` field.
 - [CamundaCluster](camundacluster.md): uses this contract through `spec.storage.search`, and reads `status.serverVersion` to check the Elasticsearch version of its minor.
 - [DatabaseConfig](databaseconfig.md): the contract that a cluster on a relational database names in `spec.storage.database`.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md): finds this contract through the storage of the cluster that it backs up.
+- [LogicalBackupSearch](logicalbackupsearch.md): finds this contract through the storage of the cluster that it backs up.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up Elasticsearch or a relational database for a cluster.
 - [Backup guide](../guides/backup.md): how `snapshotRepository` takes part in a backup.
 - [Getting started](../getting-started.md): the order in which you create the resources.

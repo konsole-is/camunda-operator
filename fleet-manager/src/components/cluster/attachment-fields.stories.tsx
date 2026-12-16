@@ -52,7 +52,7 @@ const meta = {
     reset: fn(),
     invalid: fn(),
     context: {
-      secondaryStorage: "elasticsearch",
+      secondaryStorage: "search",
       backupStorage: true,
       managementAuthConfigs: ["central", "keycloak"],
       lock: () => undefined,

@@ -44,7 +44,7 @@ function backupOf(
 }
 
 function esBackup(name: string, status: object, over: Over = {}) {
-  return backupOf("LogicalBackupElasticsearch", name, status, over);
+  return backupOf("LogicalBackupSearch", name, status, over);
 }
 
 function rdbmsBackup(name: string, status: object, over: Over = {}) {
@@ -116,7 +116,7 @@ describe("newestBackupRowOf", () => {
 });
 
 describe("backupRowsOf", () => {
-  it("a completed Elasticsearch backup of a schedule gives its row and details", () => {
+  it("a completed search backup of a schedule gives its row and details", () => {
     const [row] = backupRowsOf(
       cluster,
       [
@@ -129,7 +129,7 @@ describe("backupRowsOf", () => {
             repository: "camunda-backups",
             partitionsCount: 3,
             version: "8.9.23",
-            storageSizes: { zeebe: "10Gi", elasticsearch: 21474836480 },
+            storageSizes: { zeebe: "10Gi", search: 21474836480 },
             completionTime: "2026-10-18T02:14:00Z",
           },
           {
@@ -141,7 +141,7 @@ describe("backupRowsOf", () => {
       now,
     );
     expect(row).toMatchObject({
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       name: "nightly-1",
       origin: "Scheduled",
       phase: "Completed",
@@ -156,7 +156,7 @@ describe("backupRowsOf", () => {
       { label: "Backup ID", value: "1760781600" },
       { label: "Repository", value: "camunda-backups" },
       { label: "Partitions", value: "3" },
-      { label: "Restore sizes", value: "Zeebe 10Gi, Elasticsearch 20 GiB" },
+      { label: "Restore sizes", value: "Zeebe 10Gi, Search 20 GiB" },
     ]);
   });
 
@@ -193,7 +193,7 @@ describe("backupRowsOf", () => {
     ]);
   });
 
-  it("a failed Elasticsearch backup that could not resume exporting shows both failures", () => {
+  it("a failed search backup that could not resume exporting shows both failures", () => {
     const [row] = backupRowsOf(
       cluster,
       [
@@ -335,7 +335,7 @@ describe("restoreRowsOf", () => {
           created: "2026-10-18T10:00:00Z",
           timestamp: "2026-10-18T09:30:00Z",
         }),
-        restore("LogicalRestoreElasticsearch", "logical", "Pending", {
+        restore("LogicalRestoreSearch", "logical", "Pending", {
           created: "2026-10-18T09:00:00Z",
           backup: "nightly-1",
         }),
@@ -352,7 +352,7 @@ describe("restoreRowsOf", () => {
         phase: "RestoringDatabase",
       },
       {
-        kind: "LogicalRestoreElasticsearch",
+        kind: "LogicalRestoreSearch",
         name: "logical",
         label: "Restore",
         source: "Backup nightly-1",
@@ -392,12 +392,7 @@ describe("restoreRowsOf", () => {
       [
         ended("LogicalRestoreRDBMS", "running", "Pending"),
         ended("PointInTimeRestore", "a", "Completed", "2026-10-18T10:21:00Z"),
-        ended(
-          "LogicalRestoreElasticsearch",
-          "b",
-          "Failed",
-          "2026-10-18T10:00:45Z",
-        ),
+        ended("LogicalRestoreSearch", "b", "Failed", "2026-10-18T10:00:45Z"),
         ended("LogicalRestoreRDBMS", "c", "Failed"),
       ],
       "2026-10-18T11:05:00Z",
@@ -616,7 +611,7 @@ describe("backupStorageOf", () => {
         }),
       ),
     ).toEqual({
-      kind: "elasticsearch",
+      kind: "search",
       repository: "camunda-backups",
       bucket: {
         name: "backups",
@@ -638,7 +633,7 @@ describe("backupStorageOf", () => {
           objectStorage: [s3Backups],
         }),
       ),
-    ).toMatchObject({ kind: "elasticsearch", repository: "from-config" });
+    ).toMatchObject({ kind: "search", repository: "from-config" });
   });
 
   it("names a missing bucket", () => {
@@ -661,7 +656,7 @@ describe("backupStorageOf", () => {
         }),
       ),
     ).toEqual({
-      kind: "elasticsearch",
+      kind: "search",
       missing: "SearchConfig gone",
       bucket: {
         name: "backups",

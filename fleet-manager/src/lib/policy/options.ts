@@ -21,7 +21,8 @@ import type {
  * schema, when it is one. required follows the required list of the schema. A
  * claim-editable parameter carries its policy value and the names and labels
  * of its choices, and allowedLists when every choice is a list. A value of a
- * choice, or a list of such values, is given as the names of the choices. A
+ * choice, or a list of such values, is given as the names of the choices.
+ * Any other value with choices stays as it is, with valueNames. A
  * locked parameter carries lockedSummary of its value and choices, and no value.
  * A locked parameter without a policy value shows the default of its property
  * in the schema. A parameterValues that is not an object counts as no values.
@@ -89,6 +90,9 @@ export function claimEditable(
       ...("value" in policy && {
         value: namesOf(policy.value, policy.allowed ?? []),
       }),
+      ...("value" in policy &&
+        policy.allowed &&
+        unnamed(policy.value, policy.allowed)),
       ...(policy.allowed && {
         allowed: policy.allowed.map((c) => ({ name: c.name, label: c.label })),
       }),
@@ -327,6 +331,20 @@ export function namesOf(
   if (name !== undefined || !Array.isArray(value)) return name ?? value;
   const names = value.map(nameOfValue);
   return names.every((n) => n !== undefined) ? names : value;
+}
+
+// unnamed gives valueNames when namesOf cannot give all of value as names.
+function unnamed(
+  value: unknown,
+  choices: readonly { name: string; value: unknown }[],
+): { valueNames: string[] } | undefined {
+  const nameOfValue = (v: unknown) =>
+    choices.find((c) => equalJSON(c.value, v))?.name;
+  if (nameOfValue(value) !== undefined) return undefined;
+  const names = Array.isArray(value) ? value.map(nameOfValue) : [undefined];
+  if (Array.isArray(value) && names.every((n) => n !== undefined))
+    return undefined;
+  return { valueNames: names.filter((n) => n !== undefined) };
 }
 
 function count(n: number, noun: string): string {

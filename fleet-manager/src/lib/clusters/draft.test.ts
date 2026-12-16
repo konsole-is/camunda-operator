@@ -10,7 +10,7 @@ import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, ENVIRONMENT_LABEL } from "@/lib/labels";
 import {
   NO_MANAGEMENT_AUTH_CONFIG,
-  OPTIMIZE_NEEDS_ELASTICSEARCH,
+  OPTIMIZE_NEEDS_SEARCH,
 } from "./attachments";
 import {
   type BasicsContext,
@@ -959,7 +959,7 @@ describe("attachmentsErrors", () => {
         }),
         {
           summary: summary({
-            secondaryStorageType: "elasticsearch",
+            secondaryStorageType: "search",
             backupStorage: backups,
           }),
           managementAuthConfigs: ["central"],
@@ -977,7 +977,7 @@ describe("attachmentsErrors", () => {
           managementAuthConfigs: ["central"],
         },
       ),
-    ).toEqual([OPTIMIZE_NEEDS_ELASTICSEARCH]);
+    ).toEqual([OPTIMIZE_NEEDS_SEARCH]);
   });
 
   it("refuses Optimize while no ManagementAuthConfig exists", () => {
@@ -985,7 +985,7 @@ describe("attachmentsErrors", () => {
       attachmentsErrors(
         draft({ optimize: { managementAuthConfigRef: "old" } }),
         {
-          summary: summary({ secondaryStorageType: "elasticsearch" }),
+          summary: summary({ secondaryStorageType: "search" }),
           managementAuthConfigs: [],
         },
       ),
@@ -997,7 +997,7 @@ describe("attachmentsErrors", () => {
       attachmentsErrors(
         draft({ optimize: { managementAuthConfigRef: "old" } }),
         {
-          summary: summary({ secondaryStorageType: "elasticsearch" }),
+          summary: summary({ secondaryStorageType: "search" }),
           managementAuthConfigs: ["central"],
         },
       ),
@@ -1009,7 +1009,7 @@ describe("attachmentsErrors", () => {
       attachmentsErrors(
         draft({ optimize: { managementAuthConfigRef: "old" } }),
         {
-          summary: summary({ secondaryStorageType: "elasticsearch" }),
+          summary: summary({ secondaryStorageType: "search" }),
           managementAuthConfigs: [],
           unread: ["ManagementAuthConfig"],
         },

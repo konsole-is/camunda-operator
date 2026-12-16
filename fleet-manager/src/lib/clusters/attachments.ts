@@ -6,9 +6,9 @@ export type ClusterAttachments = NonNullable<
   CamundaClusterClaimSpec["attachments"]
 >;
 
-/** OPTIMIZE_NEEDS_ELASTICSEARCH says why Optimize cannot attach to a cluster without Elasticsearch. */
-export const OPTIMIZE_NEEDS_ELASTICSEARCH =
-  "Optimize needs Elasticsearch as secondary storage.";
+/** OPTIMIZE_NEEDS_SEARCH says why Optimize cannot attach to a cluster without search storage. */
+export const OPTIMIZE_NEEDS_SEARCH =
+  "Optimize needs a search engine as secondary storage.";
 
 /** NO_MANAGEMENT_AUTH_CONFIG says why Optimize cannot attach while no ManagementAuthConfig exists. */
 export const NO_MANAGEMENT_AUTH_CONFIG =
@@ -27,7 +27,7 @@ export const DEFAULT_SCHEDULE = "0 2 * * *";
 /**
  * optimizeBlocked returns why Optimize cannot attach, undefined when it
  * can. secondaryStorage is the type of the secondary storage, undefined
- * when it is not known, which counts as not Elasticsearch.
+ * when it is not known, which counts as not search.
  * managementAuthConfigs are the names of the ManagementAuthConfigs, and
  * unread says that they could not be read.
  */
@@ -36,7 +36,7 @@ export function optimizeBlocked(
   managementAuthConfigs: readonly string[],
   unread = false,
 ): string | undefined {
-  if (secondaryStorage !== "elasticsearch") return OPTIMIZE_NEEDS_ELASTICSEARCH;
+  if (secondaryStorage !== "search") return OPTIMIZE_NEEDS_SEARCH;
   if (unread) return MANAGEMENT_AUTH_CONFIGS_UNREAD;
   if (managementAuthConfigs.length === 0) return NO_MANAGEMENT_AUTH_CONFIG;
   return undefined;

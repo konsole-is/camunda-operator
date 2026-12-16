@@ -59,7 +59,7 @@ export function backupContextOf(context: ClusterSlotContext): BackupContext {
 
 // READ_KIND is the kind of the backup that a logical restore reads.
 const READ_KIND = {
-  LogicalRestoreElasticsearch: "LogicalBackupElasticsearch",
+  LogicalRestoreSearch: "LogicalBackupSearch",
   LogicalRestoreRDBMS: "LogicalBackupRDBMS",
 } as const;
 
@@ -76,7 +76,7 @@ function holderOf(context: ClusterSlotContext): BackupContext["running"] {
   const [held] = namesOf(
     ofCluster.filter(
       (b) =>
-        b.kind === "LogicalBackupElasticsearch" &&
+        b.kind === "LogicalBackupSearch" &&
         b.status?.terminalReason === "ResumeFailed",
     ),
   );

@@ -14,7 +14,7 @@ import { BackupsTab } from "./backups-tab";
 afterEach(cleanup);
 
 const esStorage: BackupStorage = {
-  kind: "elasticsearch",
+  kind: "search",
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -185,7 +185,7 @@ describe("BackupsTab", () => {
     render(
       <BackupsTab
         storage={{
-          kind: "elasticsearch",
+          kind: "search",
           bucket: { name: "gone" },
           schedules: [],
         }}
@@ -202,7 +202,7 @@ describe("BackupsTab", () => {
     render(
       <BackupsTab
         storage={{
-          kind: "elasticsearch",
+          kind: "search",
           missing: "SearchConfig orders-es",
           bucket: { name: "backups", location: "s3://acme-backups" },
           schedules: [],

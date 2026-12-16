@@ -29,7 +29,7 @@ import type {
 vi.mock("@/lib/write/writer", () => import("../../../test/fakes/writer"));
 
 const es: BackupStorage = {
-  kind: "elasticsearch",
+  kind: "search",
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -53,7 +53,7 @@ const context = (over: Partial<BackupContext> = {}): BackupContext => ({
 });
 
 const row = (over: Partial<BackupRow> = {}): BackupRow => ({
-  kind: "LogicalBackupElasticsearch",
+  kind: "LogicalBackupSearch",
   name: "nightly-1",
   origin: "Manual",
   started: "2026-11-10 02:00 UTC",
@@ -127,17 +127,17 @@ const esBackup = {
   apply: [
     {
       apiVersion: "core.camunda.io/v1",
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       metadata: { name: NAME, namespace: "team-a" },
       spec: { clusterRef: { name: "orders" } },
     },
   ],
-  create: [`LogicalBackupElasticsearch/team-a/${NAME}`],
+  create: [`LogicalBackupSearch/team-a/${NAME}`],
   directOnly: true,
 };
 
 describe("BackupHeaderActions", () => {
-  it("back up now writes the exact Elasticsearch backup in direct mode", async () => {
+  it("back up now writes the exact search backup in direct mode", async () => {
     header();
     await startBackup();
     await waitFor(() => expect(fakeWriter.applied).toEqual([esBackup]));
@@ -210,13 +210,13 @@ describe("BackupHeaderActions", () => {
     [
       context({
         storage: {
-          kind: "elasticsearch",
+          kind: "search",
           missing: "SearchConfig orders-es",
           bucket: { name: "backups" },
           schedules: [],
         },
       }),
-      "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+      "The SearchConfig orders-es does not exist. A search backup needs it.",
     ],
     [
       context({
@@ -399,7 +399,7 @@ describe("BackupRowActions", () => {
         readingRestores: [
           {
             name: "r1",
-            kind: "LogicalBackupElasticsearch",
+            kind: "LogicalBackupSearch",
             backup: "nightly-1",
           },
         ],
@@ -557,7 +557,7 @@ describe("restore of a backup", () => {
     [
       "Elasticsearch",
       () => row(),
-      "The restore deletes the Camunda indices in Elasticsearch and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
+      "The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
       "the Camunda indices and the broker volumes",
     ],
   ])(

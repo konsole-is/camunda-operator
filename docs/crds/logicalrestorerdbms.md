@@ -51,7 +51,7 @@ graph LR
 Before it erases anything, the operator compares the backup against the target. A breach fails the restore with the reason `IncompatibleTarget`. Create a new restore against a target that fits. The rules:
 
 - The target is the cluster that the backup was taken from. The restore application reads the primary-storage backup under the prefix of the cluster it runs as.
-- The target stores its data in a relational database. For an Elasticsearch cluster, use a [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md).
+- The target stores its data in a relational database. For an Elasticsearch cluster, use a [LogicalRestoreSearch](logicalrestoresearch.md).
 - The `spec.backupStorageRef` of the target names the `ObjectStorageConfig` that the backup wrote to.
 - The target runs the exact Camunda version that the backup recorded in `status.version`. The restore sets this version on the target in `Pending`. So this rule fails only when the backup recorded no version, or a value that is not of the form `x.y.z`.
 - The backup is at most one minor newer than the version that the brokers of the target run. The cluster refuses a larger step, see [CamundaCluster: A skipped minor is refused](camundacluster.md#a-skipped-minor-is-refused).

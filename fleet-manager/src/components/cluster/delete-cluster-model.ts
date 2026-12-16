@@ -42,7 +42,7 @@ export type DeleteClusterData = {
   optimizes: Resource<"CamundaOptimize">[];
   schedules: Resource<"BackupSchedule">[];
   backups: {
-    elasticsearch: Resource<"LogicalBackupElasticsearch">[];
+    search: Resource<"LogicalBackupSearch">[];
     rdbms: Resource<"LogicalBackupRDBMS">[];
   };
   presets: Resource<"CamundaClusterPreset">[];
@@ -262,7 +262,7 @@ export function deleteClusterModel(
     kept: [...clusterKept, ...optimizes.stays, ...schedules.stays],
     groups,
     backups:
-      data.backups.elasticsearch.filter(ofCluster).length +
+      data.backups.search.filter(ofCluster).length +
       data.backups.rdbms.filter(ofCluster).length,
     ...(warning && { warning }),
     unread: [...unread],

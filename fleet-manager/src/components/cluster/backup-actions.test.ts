@@ -36,7 +36,7 @@ import type {
 } from "./backups";
 
 const es: BackupStorage = {
-  kind: "elasticsearch",
+  kind: "search",
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -59,7 +59,7 @@ const context = (over: Partial<BackupContext> = {}): BackupContext => ({
 });
 
 const row = (over: Partial<BackupRow> = {}): BackupRow => ({
-  kind: "LogicalBackupElasticsearch",
+  kind: "LogicalBackupSearch",
   name: "orders-manual-1",
   origin: "Manual",
   started: "2026-11-10 14:30 UTC",
@@ -75,7 +75,7 @@ const row = (over: Partial<BackupRow> = {}): BackupRow => ({
 
 describe("backup rules", () => {
   it("the backup kind follows the secondary storage, and none or unknown storage has no kind", () => {
-    expect(backupKindOf(es)).toBe("LogicalBackupElasticsearch");
+    expect(backupKindOf(es)).toBe("LogicalBackupSearch");
     expect(backupKindOf(rdbms)).toBe("LogicalBackupRDBMS");
     expect(backupKindOf({ kind: "none", schedules: [] })).toBeUndefined();
     expect(
@@ -92,7 +92,7 @@ describe("backup rules", () => {
       backUpNow(
         context({
           storage: {
-            kind: "elasticsearch",
+            kind: "search",
             missing: "SearchConfig orders-es",
             bucket: { name: "backups" },
             schedules: [],
@@ -101,7 +101,7 @@ describe("backup rules", () => {
       ),
     ).toEqual({
       disabled:
-        "The SearchConfig orders-es does not exist. An Elasticsearch backup needs it.",
+        "The SearchConfig orders-es does not exist. A search backup needs it.",
     });
   });
 
@@ -244,12 +244,12 @@ describe("backup rules", () => {
 
   it("back up now stays enabled with a wait note while a backup or a restore runs", () => {
     expect(backUpNow(context())).toEqual({
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
     });
     expect(
       backUpNow(context({ running: { what: "Backup", name: "nightly-1" } })),
     ).toEqual({
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       waits: "Backup nightly-1 is running. The new backup waits until it ends.",
     });
     expect(
@@ -280,7 +280,7 @@ describe("backup rules", () => {
     expect(
       backupChange(
         context(),
-        "LogicalBackupElasticsearch",
+        "LogicalBackupSearch",
         "orders-manual-20261110-143005",
       ),
     ).toEqual({
@@ -288,7 +288,7 @@ describe("backup rules", () => {
       apply: [
         {
           apiVersion: "core.camunda.io/v1",
-          kind: "LogicalBackupElasticsearch",
+          kind: "LogicalBackupSearch",
           metadata: {
             name: "orders-manual-20261110-143005",
             namespace: "team-a",
@@ -296,9 +296,7 @@ describe("backup rules", () => {
           spec: { clusterRef: { name: "orders" } },
         },
       ],
-      create: [
-        "LogicalBackupElasticsearch/team-a/orders-manual-20261110-143005",
-      ],
+      create: ["LogicalBackupSearch/team-a/orders-manual-20261110-143005"],
       directOnly: true,
     });
     expect(
@@ -338,15 +336,15 @@ describe("backup rules", () => {
 
   it("delete carries the UID of the row, so it deletes only the backup that the page showed", () => {
     expect(deleteBackupChange("team-a", row({ uid: "u-1" }))).toMatchObject({
-      delete: [{ kind: "LogicalBackupElasticsearch", name: "orders-manual-1" }],
-      uids: { "LogicalBackupElasticsearch/team-a/orders-manual-1": "u-1" },
+      delete: [{ kind: "LogicalBackupSearch", name: "orders-manual-1" }],
+      uids: { "LogicalBackupSearch/team-a/orders-manual-1": "u-1" },
     });
   });
 
   it("the delete confirm names the artifacts of each kind, and a scheduled backup says what its schedule keeps", () => {
     expect(deleteLines(row())).toEqual({
       goes: [
-        "Backup orders-manual-1, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.",
+        "Backup orders-manual-1, with its snapshots and its Zeebe partition backup in the bucket.",
       ],
       stays: [],
     });
@@ -378,7 +376,7 @@ describe("backup rules", () => {
       readingRestores: [
         {
           name: "r1",
-          kind: "LogicalBackupElasticsearch",
+          kind: "LogicalBackupSearch",
           backup: "orders-manual-1",
         },
       ],
@@ -411,7 +409,7 @@ describe("backup rules", () => {
 
   it("the delete confirm of a backup that runs says that the run stops", () => {
     expect(deleteLines(row({ phase: "Pending" })).goes).toEqual([
-      "Backup orders-manual-1, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.",
+      "Backup orders-manual-1, with its snapshots and its Zeebe partition backup in the bucket.",
       "The run of the backup. If it paused exporting on the cluster, exporting resumes.",
     ]);
     expect(
@@ -431,9 +429,7 @@ describe("restore rules", () => {
   const OFF = "Changes are off: the fleet manager could not read its settings.";
 
   it("the restore kind follows the backup kind", () => {
-    expect(restoreKindOf("LogicalBackupElasticsearch")).toBe(
-      "LogicalRestoreElasticsearch",
-    );
+    expect(restoreKindOf("LogicalBackupSearch")).toBe("LogicalRestoreSearch");
     expect(restoreKindOf("LogicalBackupRDBMS")).toBe("LogicalRestoreRDBMS");
   });
 
@@ -454,7 +450,7 @@ describe("restore rules", () => {
 
   it("a backup of either kind restores when it recorded an x.y.z version, whatever version the cluster has", () => {
     for (const [kind, storage] of [
-      ["LogicalBackupElasticsearch", es],
+      ["LogicalBackupSearch", es],
       ["LogicalBackupRDBMS", rdbms],
     ] as const) {
       for (const clusterVersion of [
@@ -505,7 +501,7 @@ describe("restore rules", () => {
       apply: [
         {
           apiVersion: "core.camunda.io/v1",
-          kind: "LogicalRestoreElasticsearch",
+          kind: "LogicalRestoreSearch",
           metadata: { name: "r1", namespace: "team-a" },
           spec: {
             backupRef: { name: "orders-manual-1" },
@@ -513,7 +509,7 @@ describe("restore rules", () => {
           },
         },
       ],
-      create: ["LogicalRestoreElasticsearch/team-a/r1"],
+      create: ["LogicalRestoreSearch/team-a/r1"],
       directOnly: true,
     });
     expect(
@@ -891,9 +887,9 @@ describe("restore confirm", () => {
     },
   );
 
-  it("an Elasticsearch restore says that it deletes the indices and the broker volumes", () => {
+  it("a search restore says that it deletes the indices and the broker volumes", () => {
     expect(text(restoreConfirm(context(), snapshot))).toContain(
-      "The restore deletes the Camunda indices in Elasticsearch and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
+      "The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. It also deletes the broker volumes and creates them again from the Zeebe data of the backup.",
     );
   });
 

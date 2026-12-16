@@ -13,11 +13,11 @@ Backups and restores go straight to the Kubernetes API, also in Git mode. They a
 2. Keep the **Name**, or type another one. The default is the cluster name and the time in UTC, such as `my-cluster-manual-20261110-143005`.
 3. Select **Start backup**.
 
-The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md), and a cluster on PostgreSQL a [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md):
+The fleet manager creates the backup kind that the secondary storage needs. A cluster on Elasticsearch gets a [LogicalBackupSearch](../crds/logicalbackupsearch.md), and a cluster on PostgreSQL a [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md):
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalBackupElasticsearch
+kind: LogicalBackupSearch
 metadata:
   name: my-cluster-manual-20261110-143005
   namespace: my-cluster-ns
@@ -34,7 +34,7 @@ The new backup shows in the table of backups, where you follow its phase.
 | --- | --- |
 | "This cluster has no backup storage." | The backup storage of a cluster is fixed at creation. Create a cluster with a bucket in **Backup storage**. |
 | "The cluster is suspended. A backup waits until it runs again, so resume the cluster first." | Resume the cluster, as [Suspend and resume](../guides/operations.md#suspend-and-resume) shows. |
-| "The SearchConfig my-storage-config does not exist. An Elasticsearch backup needs it." or "The DatabaseConfig my-camunda-db does not exist. A PostgreSQL backup needs it." | Create the contract that `spec.storage` of the cluster names, in the namespace of the cluster. Or correct `spec.storage`. |
+| "The SearchConfig my-storage-config does not exist. A search backup needs it." or "The DatabaseConfig my-camunda-db does not exist. A PostgreSQL backup needs it." | Create the contract that `spec.storage` of the cluster names, in the namespace of the cluster. Or correct `spec.storage`. |
 | A message about a suspension hold, or about another cluster or writer on the secondary storage | The cluster is held suspended. Do what the message says. |
 
 A cluster takes one backup or one restore at a time. While another backup or restore runs, the new backup waits in `Pending` and then starts on its own.
@@ -45,7 +45,7 @@ Select **Delete** on the row of the backup, then **Delete backup**.
 
 | Backup | What goes | What stays |
 | --- | --- | --- |
-| Elasticsearch | The backup, with its Elasticsearch snapshots and its Zeebe backup in the bucket | Nothing |
+| Search | The backup, with its snapshots and its Zeebe backup in the bucket | Nothing |
 | PostgreSQL | The backup, with its database dump in the bucket | The Zeebe backups. Zeebe removes them after the retention window of the cluster. |
 
 A backup of a schedule shows **Scheduled** in the column **Origin**. The schedule deletes its oldest backups beyond the counts that it keeps. **Delete** is off while a restore reads the backup.
@@ -60,13 +60,13 @@ A backup of a schedule shows **Scheduled** in the column **Origin**. The schedul
 The confirm lists what the restore does:
 
 - It sets the Camunda version of the cluster to the version of the backup.
-- It replaces the data in Elasticsearch or in the database, and the broker volumes, with the data of the backup.
+- It replaces the data in the search engine or in the database, and the broker volumes, with the data of the backup.
 - It suspends a running cluster while it runs, and starts it again when it completes. A cluster that you suspended yourself stays suspended.
 
 !!! warning "A failed restore"
     A failed restore can leave the data and the broker volumes empty or half written. The cluster then stays suspended. Do not resume it. Correct the cause and create a new restore, as [When the cluster starts again](../guides/operations.md#when-the-cluster-starts-again) shows.
 
-The fleet manager creates a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md):
+The fleet manager creates a [LogicalRestoreSearch](../crds/logicalrestoresearch.md) or a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md):
 
 ```yaml
 apiVersion: core.camunda.io/v1

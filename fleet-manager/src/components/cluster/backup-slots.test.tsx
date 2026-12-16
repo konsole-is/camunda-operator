@@ -20,7 +20,7 @@ import { CHANGES_OFF, ClusterEditProvider } from "./edit/cluster-edit";
 vi.mock("@/lib/write/writer", () => import("../../../test/fakes/writer"));
 
 const es = {
-  kind: "elasticsearch" as const,
+  kind: "search" as const,
   bucket: { name: "backups", location: "s3://acme-backups" },
   repository: "camunda-backups",
   schedules: [],
@@ -43,7 +43,7 @@ function backup(
 
 function restore(name: string, phase: string): RestoreObject {
   return {
-    kind: "LogicalRestoreElasticsearch",
+    kind: "LogicalRestoreSearch",
     metadata: { namespace: "team-a", name },
     spec: { targetClusterRef: { name: "orders" }, backupRef: { name: "b" } },
     status: { phase },
@@ -63,7 +63,7 @@ afterEach(() => {
 describe("backupContextOf", () => {
   it("backupContextOf reads the storage, the running operation, and the backup names of the namespace", () => {
     const backups = [
-      backup("LogicalBackupElasticsearch", "done-1", "Completed"),
+      backup("LogicalBackupSearch", "done-1", "Completed"),
       backup(
         "LogicalBackupRDBMS",
         "other-cluster-1",
@@ -71,7 +71,7 @@ describe("backupContextOf", () => {
         "team-a",
         "billing",
       ),
-      backup("LogicalBackupElasticsearch", "elsewhere-1", "Running", "team-b"),
+      backup("LogicalBackupSearch", "elsewhere-1", "Running", "team-b"),
     ];
     const base = slotContext({ backupStorage: es, backups });
     expect(backupContextOf(base)).toEqual({
@@ -99,10 +99,7 @@ describe("backupContextOf", () => {
 
     const both = slotContext({
       backupStorage: es,
-      backups: [
-        ...backups,
-        backup("LogicalBackupElasticsearch", "now-1", "Running"),
-      ],
+      backups: [...backups, backup("LogicalBackupSearch", "now-1", "Running")],
       restores: [restore("r1", "Pending")],
     });
     expect(backupContextOf(both).running).toEqual({
@@ -116,8 +113,8 @@ describe("backupContextOf", () => {
       cluster: cluster({ suspend: true }),
       backupStorage: es,
       backups: [
-        backup("LogicalBackupElasticsearch", "queued-1", "Pending"),
-        backup("LogicalBackupElasticsearch", "queued-2", undefined),
+        backup("LogicalBackupSearch", "queued-1", "Pending"),
+        backup("LogicalBackupSearch", "queued-2", undefined),
       ],
       restores: [restore("r1", "RestoringSecondaryStorage")],
     });
@@ -130,7 +127,7 @@ describe("backupContextOf", () => {
 
   it("a queued backup is the running operation when nothing else runs or holds the cluster", () => {
     const context = slotContext({
-      backups: [backup("LogicalBackupElasticsearch", "queued-1", "Pending")],
+      backups: [backup("LogicalBackupSearch", "queued-1", "Pending")],
     });
     expect(backupContextOf(context).running).toEqual({
       what: "Backup",
@@ -176,7 +173,7 @@ describe("backupContextOf, the facts of a restore", () => {
         restores: [
           of("LogicalRestoreRDBMS", "done-1", "Completed"),
           of("PointInTimeRestore", "pitr-1", "RestoringDatabase"),
-          of("LogicalRestoreElasticsearch", "billing-1", "Pending", "billing"),
+          of("LogicalRestoreSearch", "billing-1", "Pending", "billing"),
           of(
             "LogicalRestoreRDBMS",
             "elsewhere-1",
@@ -241,14 +238,14 @@ describe("backupContextOf, the holders and readers", () => {
       ],
     });
     expect(backupContextOf(context).readingRestores).toEqual([
-      { name: "r1", kind: "LogicalBackupElasticsearch", backup: "b" },
+      { name: "r1", kind: "LogicalBackupSearch", backup: "b" },
       { name: "r2", kind: "LogicalBackupRDBMS", backup: "dump-1" },
     ]);
   });
 
-  it("an Elasticsearch backup that ended as ResumeFailed holds the cluster when nothing runs", () => {
+  it("a search backup that ended as ResumeFailed holds the cluster when nothing runs", () => {
     const held = {
-      ...backup("LogicalBackupElasticsearch", "held-1", "Failed"),
+      ...backup("LogicalBackupSearch", "held-1", "Failed"),
       status: { phase: "Failed", terminalReason: "ResumeFailed" },
     } as unknown as BackupObject;
     expect(backupContextOf(slotContext({ backups: [held] })).running).toEqual({
@@ -256,7 +253,7 @@ describe("backupContextOf, the holders and readers", () => {
       name: "held-1",
       resumeFailed: true,
     });
-    const running = backup("LogicalBackupElasticsearch", "now-1", "Running");
+    const running = backup("LogicalBackupSearch", "now-1", "Running");
     expect(
       backupContextOf(slotContext({ backups: [held, running] })).running,
     ).toEqual({ what: "Backup", name: "now-1" });
@@ -264,14 +261,10 @@ describe("backupContextOf, the holders and readers", () => {
 
   it("a ResumeFailed holder comes before a queued backup, so the wait note names the holder", () => {
     const held = {
-      ...backup("LogicalBackupElasticsearch", "held-1", "Failed"),
+      ...backup("LogicalBackupSearch", "held-1", "Failed"),
       status: { phase: "Failed", terminalReason: "ResumeFailed" },
     } as unknown as BackupObject;
-    const queued = backup(
-      "LogicalBackupElasticsearch",
-      "a-queued-1",
-      "Pending",
-    );
+    const queued = backup("LogicalBackupSearch", "a-queued-1", "Pending");
     expect(
       backupContextOf(slotContext({ backups: [held, queued] })).running,
     ).toEqual({ what: "Backup", name: "held-1", resumeFailed: true });
@@ -290,7 +283,7 @@ describe("backupSlots", () => {
     const context = slotContext({ backupStorage: es });
     const slots = backupSlots(applyBackupChange);
     const row = {
-      kind: "LogicalBackupElasticsearch",
+      kind: "LogicalBackupSearch",
       name: "nightly-1",
       origin: "Manual",
       phase: "Completed",

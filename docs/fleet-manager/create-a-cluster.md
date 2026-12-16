@@ -38,7 +38,7 @@ The options **New search server** and **New PostgreSQL server** ask for a class.
 
 - If the class offers sizes, pick one, or keep **The size of the environment**. The claim gets the size of the offer. An offer that the operator refuses shows as not available, with the reason.
 - If the class offers no sizes, fields show the size of the environment: the CPU and memory requests and limits, and the instance class. Change the fields that you need. The claim then gets the whole size with your changes.
-- Type the **Storage size**, for example `20Gi`, and the number of **Instances**. The classes `eck` and `cloudnative-pg` need a storage size, from the environment or from this field.
+- Type the **Storage size**, for example `20Gi`, and the number of **Instances**. The classes `eck` and `cloudnative-pg` need a storage size, from the environment or from this field. If neither gives one, the page shows a warning. You can still save, but the server does not become ready until it has a storage size.
 - **Retention in days** shows only for **New PostgreSQL server**. It sets how far back a restore to a point in time can reach. It applies only with a bucket from **Backup storage**.
 
 Under each field, the page shows the value of the environment. An empty storage size, number of instances, or retention takes the value of the environment. An empty CPU or memory request or limit stays unset in the size of the claim. A change of the class removes the size that you picked or typed.
@@ -79,7 +79,7 @@ A new namespace holds no Secret yet, so reset the field.
 
 ## Attachments
 
-- **Attach Optimize** adds Optimize to the cluster. Optimize needs Elasticsearch as secondary storage and a `ManagementAuthConfig`.
+- **Attach Optimize** adds Optimize to the cluster. Optimize needs a search engine as secondary storage and a `ManagementAuthConfig`.
 - **Back up on a schedule** adds a backup schedule. It needs a backup storage option.
 
 A checkbox that is off says what is missing. [The Claim tab](change-a-cluster.md#change-the-claim-in-the-claim-tab) describes the fields of both.

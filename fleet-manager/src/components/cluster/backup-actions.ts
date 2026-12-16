@@ -19,7 +19,7 @@ export const DIRECT_NOTE =
  * BackupContext is what the backup and restore actions of one cluster read.
  * suspension is suspensionOf the cluster, unset when it runs. running is
  * the operation that a new backup of the cluster waits behind: the backup
- * in phase Running, else an Elasticsearch backup that ended as ResumeFailed
+ * in phase Running, else a search backup that ended as ResumeFailed
  * (with resumeFailed set), which holds the cluster until it is deleted,
  * else the restore that runs, a Pending one included, else a Pending
  * backup. restoring is the name of the restore of the cluster that is not
@@ -50,7 +50,7 @@ export type BackupContext = {
 
 /** backupKindOf gives the kind of a backup on storage, or undefined for none and unknown storage. */
 export function backupKindOf(storage: BackupStorage): BackupKind | undefined {
-  if (storage.kind === "elasticsearch") return "LogicalBackupElasticsearch";
+  if (storage.kind === "search") return "LogicalBackupSearch";
   if (storage.kind === "rdbms") return "LogicalBackupRDBMS";
   return undefined;
 }
@@ -165,8 +165,8 @@ export function backUpNow(context: BackupContext): BackUpNow {
   }
   if (storage.missing) {
     const backup =
-      kind === "LogicalBackupElasticsearch"
-        ? "An Elasticsearch backup"
+      kind === "LogicalBackupSearch"
+        ? "A search backup"
         : "A PostgreSQL backup";
     return {
       disabled: `The ${storage.missing} does not exist. ${backup} needs it.`,
@@ -263,9 +263,9 @@ export function deleteLines(row: BackupRow): {
   const runs = row.phase !== "Completed" && row.phase !== "Failed";
   const goes: string[] = [];
   const stays: string[] = [];
-  if (row.kind === "LogicalBackupElasticsearch") {
+  if (row.kind === "LogicalBackupSearch") {
     goes.push(
-      `Backup ${row.name}, with its Elasticsearch snapshots and its Zeebe partition backup in the bucket.`,
+      `Backup ${row.name}, with its snapshots and its Zeebe partition backup in the bucket.`,
     );
     if (runs) {
       goes.push(
@@ -288,13 +288,12 @@ export function deleteLines(row: BackupRow): {
 }
 
 /** LogicalRestoreKind is the kind of a restore from a backup. */
-export type LogicalRestoreKind =
-  "LogicalRestoreElasticsearch" | "LogicalRestoreRDBMS";
+export type LogicalRestoreKind = "LogicalRestoreSearch" | "LogicalRestoreRDBMS";
 
 /** restoreKindOf gives the kind of the restore that reads a backup of kind. */
 export function restoreKindOf(kind: BackupKind): LogicalRestoreKind {
-  return kind === "LogicalBackupElasticsearch"
-    ? "LogicalRestoreElasticsearch"
+  return kind === "LogicalBackupSearch"
+    ? "LogicalRestoreSearch"
     : "LogicalRestoreRDBMS";
 }
 
@@ -398,7 +397,7 @@ export function restoreConfirm(
   context: BackupContext,
   row: BackupRow,
 ): RestoreConfirm {
-  const es = row.kind === "LogicalBackupElasticsearch";
+  const es = row.kind === "LogicalBackupSearch";
   const cluster = context.clusterVersion
     ? `The cluster has ${context.clusterVersion}.`
     : "The cluster reports no Camunda version yet.";
@@ -409,7 +408,7 @@ export function restoreConfirm(
     lines: [
       `Backup ${row.name} has Camunda ${row.version}. ${cluster} The restore sets the cluster to ${row.version}.`,
       es
-        ? `The restore deletes the Camunda indices in Elasticsearch and restores the snapshots of the backup. ${volumes}`
+        ? `The restore deletes the Camunda indices in the search engine and restores the snapshots of the backup. ${volumes}`
         : `The restore drops the tables in the database of the cluster and restores the tables of the backup with pg_restore. ${volumes}`,
       startsAgain(context.suspension),
       failed(

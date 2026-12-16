@@ -85,7 +85,7 @@ func TestZeebeSize(t *testing.T) {
 	}
 }
 
-func TestElasticsearchSize(t *testing.T) {
+func TestSearchSize(t *testing.T) {
 	tests := []struct {
 		name     string
 		total    int64
@@ -126,7 +126,7 @@ func TestElasticsearchSize(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			size := logicalbackup.ElasticsearchSize(tt.total, tt.used)
+			size := logicalbackup.SearchSize(tt.total, tt.used)
 
 			if tt.expected == "" {
 				assert.Nil(t, size)
@@ -146,14 +146,14 @@ func TestRecordStorageSizesKeepsWhatIsSet(t *testing.T) {
 
 	computed := resource.MustParse("10Gi")
 	logicalbackup.RecordStorageSizes(&sizes, v1.LogicalBackupStorageSizes{
-		Zeebe:         &computed,
-		Elasticsearch: &computed,
+		Zeebe:  &computed,
+		Search: &computed,
 	})
 
 	require.NotNil(t, sizes.Zeebe)
 	assert.Equal(t, "50Gi", sizes.Zeebe.String(), "an already recorded size is kept")
-	require.NotNil(t, sizes.Elasticsearch)
-	assert.Equal(t, "10Gi", sizes.Elasticsearch.String(), "an unset size is filled in")
+	require.NotNil(t, sizes.Search)
+	assert.Equal(t, "10Gi", sizes.Search.String(), "an unset size is filled in")
 }
 
 func TestRecordStorageSizesLeavesUncomputedUnset(t *testing.T) {
@@ -162,7 +162,7 @@ func TestRecordStorageSizesLeavesUncomputedUnset(t *testing.T) {
 	logicalbackup.RecordStorageSizes(&sizes, v1.LogicalBackupStorageSizes{})
 
 	assert.Nil(t, sizes.Zeebe)
-	assert.Nil(t, sizes.Elasticsearch)
+	assert.Nil(t, sizes.Search)
 }
 
 // The recorded sizes are the ones captured when the backup started. A
@@ -172,14 +172,14 @@ func TestRecordStorageSizesCopiesTheQuantities(t *testing.T) {
 
 	var sizes v1.LogicalBackupStorageSizes
 	logicalbackup.RecordStorageSizes(&sizes, v1.LogicalBackupStorageSizes{
-		Zeebe:         &shared,
-		Elasticsearch: &shared,
+		Zeebe:  &shared,
+		Search: &shared,
 	})
 
 	shared.Set(999 << 30)
 
 	require.NotNil(t, sizes.Zeebe)
 	assert.Equal(t, "10Gi", sizes.Zeebe.String())
-	require.NotNil(t, sizes.Elasticsearch)
-	assert.Equal(t, "10Gi", sizes.Elasticsearch.String())
+	require.NotNil(t, sizes.Search)
+	assert.Equal(t, "10Gi", sizes.Search.String())
 }

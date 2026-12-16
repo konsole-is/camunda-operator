@@ -34,7 +34,7 @@ export interface BackupScheduleSpec {
   /**
    * ClusterRef references the CamundaCluster to back up. At each trigger,
    * the operator creates the backup kind for the storage type of the
-   * cluster: LogicalBackupElasticsearch or LogicalBackupRDBMS.
+   * cluster: LogicalBackupSearch or LogicalBackupRDBMS.
    */
   clusterRef: {
     /**

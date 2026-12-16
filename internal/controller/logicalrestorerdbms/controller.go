@@ -187,7 +187,7 @@ func New(c client.Client, reader client.Reader, scheme *runtime.Scheme, options 
 // to decide whether that holder still needs the cluster. The list names every
 // kind in clusterclaim.holderKinds, including the kind of this controller, so
 // that it stays readable next to that map.
-// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupelasticsearches;logicalbackuprdbmses;logicalrestoreelasticsearches;logicalrestorerdbmses;pointintimerestores,verbs=get
+// +kubebuilder:rbac:groups=core.camunda.io,resources=logicalbackupsearches;logicalbackuprdbmses;logicalrestoresearches;logicalrestorerdbmses;pointintimerestores,verbs=get
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
 // Reconcile advances the restore by at most one phase. The phase is the

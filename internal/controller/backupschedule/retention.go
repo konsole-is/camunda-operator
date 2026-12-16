@@ -99,9 +99,9 @@ func (r *BackupScheduleReconciler) scheduledBackups(
 		client.MatchingLabels{labels.BackupScheduleKey: labels.OwnerName(schedule.Name)},
 	}
 
-	var es v1.LogicalBackupElasticsearchList
+	var es v1.LogicalBackupSearchList
 	if err := r.APIReader.List(ctx, &es, scope...); err != nil {
-		return nil, fmt.Errorf("listing the LogicalBackupElasticsearch backups of the schedule: %w", err)
+		return nil, fmt.Errorf("listing the LogicalBackupSearch backups of the schedule: %w", err)
 	}
 
 	var rdbms v1.LogicalBackupRDBMSList

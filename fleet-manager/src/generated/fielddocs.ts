@@ -23,7 +23,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#backupschedule"
       },
       "spec.clusterRef": {
-        "description": "ClusterRef references the CamundaCluster to back up. At each trigger,\nthe operator creates the backup kind for the storage type of the\ncluster: LogicalBackupElasticsearch or LogicalBackupRDBMS.",
+        "description": "ClusterRef references the CamundaCluster to back up. At each trigger,\nthe operator creates the backup kind for the storage type of the\ncluster: LogicalBackupSearch or LogicalBackupRDBMS.",
         "anchor": "#backupschedulespec"
       },
       "spec.clusterRef.name": {
@@ -3805,184 +3805,6 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverconfigstatus"
       }
     },
-    "LogicalBackupElasticsearch": {
-      "spec": {
-        "description": "spec identifies the cluster to back up. It is immutable. A backup runs\none time. To try again, create a new resource.",
-        "anchor": "#logicalbackupelasticsearch"
-      },
-      "spec.clusterRef": {
-        "description": "ClusterRef references the CamundaCluster to back up, in the namespace\nof this backup. Its secondary storage must be Elasticsearch.",
-        "anchor": "#logicalbackupelasticsearchspec"
-      },
-      "spec.clusterRef.name": {
-        "description": "Name is the name of the CamundaCluster, in the namespace of this\nobject.",
-        "anchor": "#clusterref"
-      },
-      "status": {
-        "description": "status defines the observed state of the backup",
-        "anchor": "#logicalbackupelasticsearch"
-      },
-      "status.backupId": {
-        "description": "BackupID identifies every part of the backup set: the web-application\nsnapshots, the record snapshot, and the partition backup. A restore\nfinds the set by this ID.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.clusterUID": {
-        "description": "ClusterUID records the identity of the CamundaCluster of the backup. A\ncluster that is deleted and created again with the same name is\nanother cluster. This backup never paused the exporting of the new\ncluster. Every management call after the start compares the cluster\nwith this UID. If they differ, the backup ends and does not change the\nnew cluster.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.completionTime": {
-        "description": "CompletionTime is when the backup reached a final phase.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.conditions": {
-        "description": "Conditions represent the current state. The Ready condition shows the\nbackup with the reasons Progressing, Completed, Failed, ResumeFailed,\nClusterSuspended, BackupInProgress, StorageTypeMismatch,\nInvalidReference, MissingSecret, and ConnectionFailed.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.failureMessage": {
-        "description": "FailureMessage names the failed step and its error. The operator\nrecords it when a step fails and exporting must still resume. Thus the\nfinal condition shows the reason after the resume.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.history": {
-        "description": "History is the backup of the web-application indices.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.history.failureReason": {
-        "description": "FailureReason is set when State is Failed.",
-        "anchor": "#backuppart"
-      },
-      "status.history.state": {
-        "description": "State is the state of this part.",
-        "anchor": "#backuppart"
-      },
-      "status.historyAcceptedTime": {
-        "description": "HistoryAcceptedTime is when the cluster accepted the history backup\nrequest of this backup. Only this field shows that the history backup\nwith this ID belongs to this backup. If such a history backup exists\nwithout this field, the step fails, and the operator does not delete\nits snapshots. A crash between the request and the write of this field\nfails the backup. The cluster can then keep a history backup with this\nID, which you remove manually.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.historyRequestedTime": {
-        "description": "HistoryRequestedTime is when the operator decided to request the\nbackup of the web-application indices. The operator writes it before\nit sends the request, so the decision stays after a lost response or a\nrestart. It shows that this backup intended to send the request. It\ndoes not prove that a history backup with this ID belongs to this\nbackup.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.historySnapshots": {
-        "description": "HistorySnapshots names the Elasticsearch snapshots of the\nweb-application indices. The operator records the names as soon as the\nmanagement API gives them. Thus the deletion of the backup and a\nrestore can find the snapshots after the cluster is gone.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.lastResumeAttemptTime": {
-        "description": "LastResumeAttemptTime is when the last resume attempt ended. The time\nfrom it to the start of the next attempt decides whether the start of\nthe deadline moves. The time inside an attempt always counts.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.observedGeneration": {
-        "description": "ObservedGeneration is the last generation that the operator processed.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.partitionsCount": {
-        "description": "PartitionsCount is the partition count of the cluster when the backup\nstarted. A restore must match it.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.phase": {
-        "description": "Phase is the phase of the backup. Completed and Failed are final.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.records": {
-        "description": "Records is the snapshot of the exported Zeebe record indices.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.records.failureReason": {
-        "description": "FailureReason is set when State is Failed.",
-        "anchor": "#backuppart"
-      },
-      "status.records.state": {
-        "description": "State is the state of this part.",
-        "anchor": "#backuppart"
-      },
-      "status.repository": {
-        "description": "Repository records the snapshot repository of every part of the set.\nThe operator records it when the backup starts, and every later step\nand the deletion use this name. Thus the whole set goes to one\nrepository, also when the storage contract changes its repository\nduring the backup. The deletion also goes to the correct repository.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.resumeFailureMessage": {
-        "description": "ResumeFailureMessage is the last error of the resume of exporting,\nwhen the backup stopped the attempts. A backup that failed a step and\nthen failed to resume reports this field and FailureMessage.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.resumeStartedTime": {
-        "description": "ResumeStartedTime is the start of the resume deadline. Only the time\nof active resume attempts counts against the deadline. A time in which\nthe backup waits, for example for a suspended cluster or an\nunpublished binding, moves the start forward and does not count. The\nvalue stays after a restart of the operator.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.runtime": {
-        "description": "Runtime is the backup of the Zeebe partitions.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.runtime.failureReason": {
-        "description": "FailureReason is set when State is Failed.",
-        "anchor": "#backuppart"
-      },
-      "status.runtime.state": {
-        "description": "State is the state of this part.",
-        "anchor": "#backuppart"
-      },
-      "status.runtimeAcceptedTime": {
-        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableSince describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.runtimeRequestedTime": {
-        "description": "RuntimeRequestedTime is when the operator decided to request the\nruntime backup. The operator writes it before it sends the request, so\nthe decision stays after a lost response or a restart. It shows that\nthis backup intended to send the request. It does not prove that a\nruntime backup with this ID belongs to this backup.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.runtimeUnavailableSince": {
-        "description": "RuntimeUnavailableSince is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this\nfield is set, the operator sends the request again for a runtime backup\nwith this ID that it never saw accepted. The cluster accepts the request\nwhen no partition holds a higher ID.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.step": {
-        "description": "Step is the current step of the backup. After an interruption, the\nbackup continues at this step.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.storage": {
-        "description": "Storage records the Elasticsearch destination of the set: the storage\ncontract and its endpoint when the backup started. The repository name\nalone does not identify a cluster. If the storage contract or the\nendpoint changes during the backup, the step fails. The deletion never\nruns against another cluster.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.storage.bucketLocation": {
-        "description": "BucketLocation is where that contract pointed: the storage type, the\nbucket, the base path, and the endpoint. The steps write, and the\noperator deletes, only while the contract still points there.",
-        "anchor": "#pinnedstorage"
-      },
-      "status.storage.bucketRef": {
-        "description": "BucketRef is the ObjectStorageConfig that the cluster used for backups\nwhen the backup started: its spec.backupStorageRef at that time. The\nruntime backup goes to that bucket.",
-        "anchor": "#pinnedstorage"
-      },
-      "status.storage.endpoint": {
-        "description": "Endpoint is the Elasticsearch endpoint that the SearchConfig named.",
-        "anchor": "#pinnedstorage"
-      },
-      "status.storage.searchConfig": {
-        "description": "SearchConfig is the name of the SearchConfig, in the namespace of the\nbackup.",
-        "anchor": "#pinnedstorage"
-      },
-      "status.storageSizes": {
-        "description": "StorageSizes are the effective restore sizes. The operator computes\nthem when the backup starts. If a value is not available then, the\noperator adds it later while exporting runs: before the pause, or after\nthe resume. It does not add a value while exporting is paused. Thus an\nabsent value can still appear later in the backup.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.storageSizes.elasticsearch": {
-        "description": "Elasticsearch is the effective restore size of one Elasticsearch data\nvolume.",
-        "anchor": "#logicalbackupstoragesizes"
-      },
-      "status.storageSizes.zeebe": {
-        "description": "Zeebe is the effective restore size of one broker data volume.",
-        "anchor": "#logicalbackupstoragesizes"
-      },
-      "status.terminalReason": {
-        "description": "TerminalReason is the Ready reason that the operator recorded when the\nbackup reached its final phase: Completed, Failed, or ResumeFailed.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.unreachableSince": {
-        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or Elasticsearch. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.version": {
-        "description": "Version is the Camunda version of the cluster when the backup started,\nas the management binding reported it. A restore compares it with the\nversion of its target. An Elasticsearch backup restores only to the\nsame version. A restore can read the version only here, because a\nsuspended cluster has no management binding. The backup starts only\nwhen Zeebe runs this version. If a step finds Zeebe on another version\nbefore the runtime backup is final, the step fails at once with both\nversions in the message.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      },
-      "status.workloadConfigHash": {
-        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after the cluster runs its current spec. Zeebe must also\nrun the Elasticsearch endpoint, the snapshot repository, and the bucket\nthat the contracts of the cluster declare. Until the runtime backup is final, each step compares\nthe current hash with this value, after it reads the state of its part.\nIf the hash differs, the step fails at once. The generation of the cluster is not sufficient, because\na change of a referenced object changes the hash but not the generation.",
-        "anchor": "#logicalbackupelasticsearchstatus"
-      }
-    },
     "LogicalBackupRDBMS": {
       "spec": {
         "description": "spec defines the desired state of LogicalBackupRDBMS",
@@ -4116,8 +3938,8 @@ export const fieldDocs: FieldDocs = {
         "description": "StorageSizes are the effective restore sizes that the operator\nrecorded when the backup started. The RDBMS kind records only the Zeebe\nsize.",
         "anchor": "#logicalbackuprdbmsstatus"
       },
-      "status.storageSizes.elasticsearch": {
-        "description": "Elasticsearch is the effective restore size of one Elasticsearch data\nvolume.",
+      "status.storageSizes.search": {
+        "description": "Search is the effective restore size of one data volume of the search\nengine.",
         "anchor": "#logicalbackupstoragesizes"
       },
       "status.storageSizes.zeebe": {
@@ -4141,106 +3963,182 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#logicalbackuprdbmsstatus"
       }
     },
-    "LogicalRestoreElasticsearch": {
+    "LogicalBackupSearch": {
       "spec": {
-        "description": "spec names the backup to restore and the cluster to restore into. It\nis immutable. A restore runs one time. To try again, create a new\nresource.",
-        "anchor": "#logicalrestoreelasticsearch"
+        "description": "spec identifies the cluster to back up. It is immutable. A backup runs\none time. To try again, create a new resource.",
+        "anchor": "#logicalbackupsearch"
       },
-      "spec.backupRef": {
-        "description": "BackupRef references the completed LogicalBackupElasticsearch to\nrestore from, in the namespace of this restore.",
-        "anchor": "#logicalrestoreelasticsearchspec"
+      "spec.clusterRef": {
+        "description": "ClusterRef references the CamundaCluster to back up, in the namespace\nof this backup. Its secondary storage must be a search engine.",
+        "anchor": "#logicalbackupsearchspec"
       },
-      "spec.backupRef.name": {
-        "description": "Name is the name of the backup, in the namespace of this restore.",
-        "anchor": "#logicalbackupref"
-      },
-      "spec.targetClusterRef": {
-        "description": "TargetClusterRef references the CamundaCluster to restore into. It\nmust name the cluster of the backup, because the restore application\nreads the primary-storage backup under the prefix of that cluster. The\ncluster must stay suspended for the whole restore.",
-        "anchor": "#logicalrestoreelasticsearchspec"
-      },
-      "spec.targetClusterRef.name": {
+      "spec.clusterRef.name": {
         "description": "Name is the name of the CamundaCluster, in the namespace of this\nobject.",
         "anchor": "#clusterref"
       },
       "status": {
-        "description": "status defines the observed state of the restore",
-        "anchor": "#logicalrestoreelasticsearch"
-      },
-      "status.backend": {
-        "description": "Backend is the Elasticsearch that the restore writes, as the scheme,\nthe host, and the port. The operator records it when the restore\nstarts. From then until the final phase, and after it while\nrecoveryHeld is true, no other CamundaCluster starts on this backend.\nThe restore waits while its target does not hold the backend.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "status defines the observed state of the backup",
+        "anchor": "#logicalbackupsearch"
       },
       "status.backupId": {
-        "description": "BackupID is the backup that the restore reads. The operator records it\nwhen the restore starts. Later phases of the restore still read the\nbackup resource, so keep it until the restore completes.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "BackupID identifies every part of the backup set: the web-application\nsnapshots, the record snapshot, and the partition backup. A restore\nfinds the set by this ID.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.brokers": {
-        "description": "Brokers is the broker count of the broker StatefulSet. The operator\nrecords it before the restore deletes a volume. It sets how many\nvolumes the restore creates again and how many Jobs run.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
-      },
-      "status.clusterSuspended": {
-        "description": "ClusterSuspended records that this restore suspended its target\ncluster. The restore removes that suspension when it reaches\nCompleted. A cluster that its owner suspended has no such record, so\nit stays suspended. The cluster of a failed restore also stays\nsuspended.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.clusterUID": {
+        "description": "ClusterUID records the identity of the CamundaCluster of the backup. A\ncluster that is deleted and created again with the same name is\nanother cluster. This backup never paused the exporting of the new\ncluster. Every management call after the start compares the cluster\nwith this UID. If they differ, the backup ends and does not change the\nnew cluster.",
+        "anchor": "#logicalbackupsearchstatus"
       },
       "status.completionTime": {
-        "description": "CompletionTime is when the restore reached a final phase.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "CompletionTime is when the backup reached a final phase.",
+        "anchor": "#logicalbackupsearchstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state of the restore.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
-      },
-      "status.contract": {
-        "description": "Contract is the SearchConfig that held the endpoint of\nBackend when the restore started. When the endpoint of that contract\nmoves, the restore still holds this contract.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "Conditions represent the current state. The Ready condition shows the\nbackup with the reasons Progressing, Completed, Failed, ResumeFailed,\nClusterSuspended, BackupInProgress, StorageTypeMismatch,\nInvalidReference, MissingSecret, and ConnectionFailed.",
+        "anchor": "#logicalbackupsearchstatus"
       },
       "status.failureMessage": {
-        "description": "FailureMessage names the failed phase and its error. The Ready\ncondition has the same message.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "FailureMessage names the failed step and its error. The operator\nrecords it when a step fails and exporting must still resume. Thus the\nfinal condition shows the reason after the resume.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.firstFailedAt": {
-        "description": "FirstFailedAt is when a dependency of the running restore first stopped\nresolving. The grace period starts at this time. The field can clear if\nthe dependency recovers before the restore deletes target indices or\nrecords a recreated broker volume or a broker Job. After that point, the\nfield stays set, so a dependency that fails and recovers again and\nagain does not reset the grace period.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.history": {
+        "description": "History is the backup of the web-application indices.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.history.failureReason": {
+        "description": "FailureReason is set when State is Failed.",
+        "anchor": "#backuppart"
+      },
+      "status.history.state": {
+        "description": "State is the state of this part.",
+        "anchor": "#backuppart"
+      },
+      "status.historyAcceptedTime": {
+        "description": "HistoryAcceptedTime is when the cluster accepted the history backup\nrequest of this backup. Only this field shows that the history backup\nwith this ID belongs to this backup. If such a history backup exists\nwithout this field, the step fails, and the operator does not delete\nits snapshots. A crash between the request and the write of this field\nfails the backup. The cluster can then keep a history backup with this\nID, which you remove manually.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.historyRequestedTime": {
+        "description": "HistoryRequestedTime is when the operator decided to request the\nbackup of the web-application indices. The operator writes it before\nit sends the request, so the decision stays after a lost response or a\nrestart. It shows that this backup intended to send the request. It\ndoes not prove that a history backup with this ID belongs to this\nbackup.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.historySnapshots": {
+        "description": "HistorySnapshots names the snapshots of the web-application indices.\nThe operator records the names as soon as the management API gives\nthem. Thus the deletion of the backup and a restore can find the\nsnapshots after the cluster is gone.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.lastResumeAttemptTime": {
+        "description": "LastResumeAttemptTime is when the last resume attempt ended. The time\nfrom it to the start of the next attempt decides whether the start of\nthe deadline moves. The time inside an attempt always counts.",
+        "anchor": "#logicalbackupsearchstatus"
       },
       "status.observedGeneration": {
         "description": "ObservedGeneration is the last generation that the operator processed.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.partitionsCount": {
+        "description": "PartitionsCount is the partition count of the cluster when the backup\nstarted. A restore must match it.",
+        "anchor": "#logicalbackupsearchstatus"
       },
       "status.phase": {
-        "description": "Phase is the phase of the restore. After an interruption, the restore\ncontinues at this phase.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "Phase is the phase of the backup. Completed and Failed are final.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.primaryJobNames": {
-        "description": "PrimaryJobNames are the restore application Jobs, one for each broker,\nin broker order. The operator records them before it creates the Jobs.\nA completed restore removes these Jobs. The logs of these Jobs explain\na failed restore.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.records": {
+        "description": "Records is the snapshot of the exported Zeebe record indices.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.recoveryHeld": {
-        "description": "RecoveryHeld is true while a failed or deleted restore keeps the\nbackend, because Elasticsearch can still recover snapshots that the\nrestore asked for. While it is true, no other CamundaCluster starts on\nthe backend, and the target stays suspended. No other backup or restore\nof the target starts. A deleted restore stays while it is true. It is\nunset on a restore that was never held, and false when the hold ends.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.records.failureReason": {
+        "description": "FailureReason is set when State is Failed.",
+        "anchor": "#backuppart"
       },
-      "status.recoveryUnknownSince": {
-        "description": "RecoveryUnknownSince is the start of the current period in which a held\nrestore cannot read the recovery from Elasticsearch. If the recovery stays unknown for ten\nminutes, the restore releases the backend.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
-      },
-      "status.recreatedClaims": {
-        "description": "RecreatedClaims names the broker data claims that the restore deleted\nand created again. Thus the restore does not delete a claim two times.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.records.state": {
+        "description": "State is the state of this part.",
+        "anchor": "#backuppart"
       },
       "status.repository": {
-        "description": "Repository is the Elasticsearch snapshot repository that the restore\nreads from, on the Elasticsearch of the target.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "Repository records the snapshot repository of every part of the set.\nThe operator records it when the backup starts, and every later step\nand the deletion use this name. Thus the whole set goes to one\nrepository, also when the storage contract changes its repository\nduring the backup. The deletion also goes to the correct repository.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.restoredSnapshots": {
-        "description": "RestoredSnapshots names every snapshot that the restore asked\nElasticsearch to restore. After the operator records the names, the\nrestore does not delete the indices again when it continues after an\ninterruption.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.resumeFailureMessage": {
+        "description": "ResumeFailureMessage is the last error of the resume of exporting,\nwhen the backup stopped the attempts. A backup that failed a step and\nthen failed to resume reports this field and FailureMessage.",
+        "anchor": "#logicalbackupsearchstatus"
       },
-      "status.targetClusterUID": {
-        "description": "TargetClusterUID records the identity of the target cluster. A cluster\nthat is deleted and created again with the same name is another\ncluster, and this restore does not apply to it.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+      "status.resumeStartedTime": {
+        "description": "ResumeStartedTime is the start of the resume deadline. Only the time\nof active resume attempts counts against the deadline. A time in which\nthe backup waits, for example for a suspended cluster or an\nunpublished binding, moves the start forward and does not count. The\nvalue stays after a restart of the operator.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.runtime": {
+        "description": "Runtime is the backup of the Zeebe partitions.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.runtime.failureReason": {
+        "description": "FailureReason is set when State is Failed.",
+        "anchor": "#backuppart"
+      },
+      "status.runtime.state": {
+        "description": "State is the state of this part.",
+        "anchor": "#backuppart"
+      },
+      "status.runtimeAcceptedTime": {
+        "description": "RuntimeAcceptedTime is when the cluster accepted the runtime backup\nrequest of this backup. Only this field shows that the runtime backup\nwith this ID belongs to this backup. A runtime backup can exist without\nthis field. It happens after a lost response, or a partial take that\nthe cluster answered 503 or 409, or when another client used the ID\nfirst. After a partial take, the backup sends the request again, as\nruntimeUnavailableSince describes. In each other case the step fails,\nand the operator does not delete that runtime backup. A crash between\nthe request and the write of this field fails the backup. The cluster\ncan then keep such a runtime backup, which you remove manually.\n\nThe cluster registers the backup some time after it accepts it. For a\nshort grace period after this time, the operator waits for an absent\nbackup. After the grace period, an absent backup fails the step.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.runtimeRequestedTime": {
+        "description": "RuntimeRequestedTime is when the operator decided to request the\nruntime backup. The operator writes it before it sends the request, so\nthe decision stays after a lost response or a restart. It shows that\nthis backup intended to send the request. It does not prove that a\nruntime backup with this ID belongs to this backup.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.runtimeUnavailableSince": {
+        "description": "RuntimeUnavailableSince is when the cluster first answered the runtime\nbackup request of this backup with 503, or with 409 while it scales.\nSome partitions can take the backup before such an answer. While this\nfield is set, the operator sends the request again for a runtime backup\nwith this ID that it never saw accepted. The cluster accepts the request\nwhen no partition holds a higher ID.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.step": {
+        "description": "Step is the current step of the backup. After an interruption, the\nbackup continues at this step.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.storage": {
+        "description": "Storage records the search engine destination of the set: the storage\ncontract and its endpoint when the backup started. The repository name\nalone does not identify a cluster. If the storage contract or the\nendpoint changes during the backup, the step fails. The deletion never\nruns against another cluster.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.storage.bucketLocation": {
+        "description": "BucketLocation is where that contract pointed: the storage type, the\nbucket, the base path, and the endpoint. The steps write, and the\noperator deletes, only while the contract still points there.",
+        "anchor": "#pinnedstorage"
+      },
+      "status.storage.bucketRef": {
+        "description": "BucketRef is the ObjectStorageConfig that the cluster used for backups\nwhen the backup started: its spec.backupStorageRef at that time. The\nruntime backup goes to that bucket.",
+        "anchor": "#pinnedstorage"
+      },
+      "status.storage.endpoint": {
+        "description": "Endpoint is the search engine endpoint that the SearchConfig named.",
+        "anchor": "#pinnedstorage"
+      },
+      "status.storage.searchConfig": {
+        "description": "SearchConfig is the name of the SearchConfig, in the namespace of the\nbackup.",
+        "anchor": "#pinnedstorage"
+      },
+      "status.storageSizes": {
+        "description": "StorageSizes are the effective restore sizes. The operator computes\nthem when the backup starts. If a value is not available then, the\noperator adds it later while exporting runs: before the pause, or after\nthe resume. It does not add a value while exporting is paused. Thus an\nabsent value can still appear later in the backup.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.storageSizes.search": {
+        "description": "Search is the effective restore size of one data volume of the search\nengine.",
+        "anchor": "#logicalbackupstoragesizes"
+      },
+      "status.storageSizes.zeebe": {
+        "description": "Zeebe is the effective restore size of one broker data volume.",
+        "anchor": "#logicalbackupstoragesizes"
       },
       "status.terminalReason": {
-        "description": "TerminalReason is the Ready reason that the operator recorded when the\nrestore reached its final phase.",
-        "anchor": "#logicalrestoreelasticsearchstatus"
+        "description": "TerminalReason is the Ready reason that the operator recorded when the\nbackup reached its final phase: Completed, Failed, or ResumeFailed.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.unreachableSince": {
+        "description": "UnreachableSince is when a step first failed to reach its endpoint,\nthe management API or the search engine. A first answer of the management\nAPI that it cannot take the call now also sets it. Exporting can be\npaused during every step, so the retries have a time limit. After the\nlimit, the step fails, and the backup resumes exporting. The field\nclears when all calls succeed again.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.version": {
+        "description": "Version is the Camunda version of the cluster when the backup started,\nas the management binding reported it. A restore compares it with the\nversion of its target. A search backup restores only to the\nsame version. A restore can read the version only here, because a\nsuspended cluster has no management binding. The backup starts only\nwhen Zeebe runs this version. If a step finds Zeebe on another version\nbefore the runtime backup is final, the step fails at once with both\nversions in the message.",
+        "anchor": "#logicalbackupsearchstatus"
+      },
+      "status.workloadConfigHash": {
+        "description": "WorkloadConfigHash records the configuration of Zeebe when the backup\nstarted. It is the config hash of the Zeebe pod template. The backup\nstarts only after the cluster runs its current spec. Zeebe must also\nrun the search engine endpoint, the snapshot repository, and the bucket\nthat the contracts of the cluster declare. Until the runtime backup is final, each step compares\nthe current hash with this value, after it reads the state of its part.\nIf the hash differs, the step fails at once. The generation of the cluster is not sufficient, because\na change of a referenced object changes the hash but not the generation.",
+        "anchor": "#logicalbackupsearchstatus"
       }
     },
     "LogicalRestoreRDBMS": {
@@ -4331,6 +4229,108 @@ export const fieldDocs: FieldDocs = {
       "status.terminalReason": {
         "description": "TerminalReason is the Ready reason that the operator recorded when the\nrestore reached its final phase.",
         "anchor": "#logicalrestorerdbmsstatus"
+      }
+    },
+    "LogicalRestoreSearch": {
+      "spec": {
+        "description": "spec names the backup to restore and the cluster to restore into. It\nis immutable. A restore runs one time. To try again, create a new\nresource.",
+        "anchor": "#logicalrestoresearch"
+      },
+      "spec.backupRef": {
+        "description": "BackupRef references the completed LogicalBackupSearch to\nrestore from, in the namespace of this restore.",
+        "anchor": "#logicalrestoresearchspec"
+      },
+      "spec.backupRef.name": {
+        "description": "Name is the name of the backup, in the namespace of this restore.",
+        "anchor": "#logicalbackupref"
+      },
+      "spec.targetClusterRef": {
+        "description": "TargetClusterRef references the CamundaCluster to restore into. It\nmust name the cluster of the backup, because the restore application\nreads the primary-storage backup under the prefix of that cluster. The\ncluster must stay suspended for the whole restore.",
+        "anchor": "#logicalrestoresearchspec"
+      },
+      "spec.targetClusterRef.name": {
+        "description": "Name is the name of the CamundaCluster, in the namespace of this\nobject.",
+        "anchor": "#clusterref"
+      },
+      "status": {
+        "description": "status defines the observed state of the restore",
+        "anchor": "#logicalrestoresearch"
+      },
+      "status.backend": {
+        "description": "Backend is the search engine that the restore writes, as the scheme,\nthe host, and the port. The operator records it when the restore\nstarts. From then until the final phase, and after it while\nrecoveryHeld is true, no other CamundaCluster starts on this backend.\nThe restore waits while its target does not hold the backend.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.backupId": {
+        "description": "BackupID is the backup that the restore reads. The operator records it\nwhen the restore starts. Later phases of the restore still read the\nbackup resource, so keep it until the restore completes.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.brokers": {
+        "description": "Brokers is the broker count of the broker StatefulSet. The operator\nrecords it before the restore deletes a volume. It sets how many\nvolumes the restore creates again and how many Jobs run.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.clusterSuspended": {
+        "description": "ClusterSuspended records that this restore suspended its target\ncluster. The restore removes that suspension when it reaches\nCompleted. A cluster that its owner suspended has no such record, so\nit stays suspended. The cluster of a failed restore also stays\nsuspended.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.completionTime": {
+        "description": "CompletionTime is when the restore reached a final phase.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.conditions": {
+        "description": "Conditions represent the current state of the restore.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.contract": {
+        "description": "Contract is the SearchConfig that held the endpoint of\nBackend when the restore started. When the endpoint of that contract\nmoves, the restore still holds this contract.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.failureMessage": {
+        "description": "FailureMessage names the failed phase and its error. The Ready\ncondition has the same message.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.firstFailedAt": {
+        "description": "FirstFailedAt is when a dependency of the running restore first stopped\nresolving. The grace period starts at this time. The field can clear if\nthe dependency recovers before the restore deletes target indices or\nrecords a recreated broker volume or a broker Job. After that point, the\nfield stays set, so a dependency that fails and recovers again and\nagain does not reset the grace period.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.observedGeneration": {
+        "description": "ObservedGeneration is the last generation that the operator processed.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.phase": {
+        "description": "Phase is the phase of the restore. After an interruption, the restore\ncontinues at this phase.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.primaryJobNames": {
+        "description": "PrimaryJobNames are the restore application Jobs, one for each broker,\nin broker order. The operator records them before it creates the Jobs.\nA completed restore removes these Jobs. The logs of these Jobs explain\na failed restore.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.recoveryHeld": {
+        "description": "RecoveryHeld is true while a failed or deleted restore keeps the\nbackend, because the search engine can still recover snapshots that the\nrestore asked for. While it is true, no other CamundaCluster starts on\nthe backend, and the target stays suspended. No other backup or restore\nof the target starts. A deleted restore stays while it is true. It is\nunset on a restore that was never held, and false when the hold ends.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.recoveryUnknownSince": {
+        "description": "RecoveryUnknownSince is the start of the current period in which a held\nrestore cannot read the recovery from the search engine. If the recovery stays unknown for ten\nminutes, the restore releases the backend.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.recreatedClaims": {
+        "description": "RecreatedClaims names the broker data claims that the restore deleted\nand created again. Thus the restore does not delete a claim two times.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.repository": {
+        "description": "Repository is the snapshot repository that the restore reads from, on\nthe search engine of the target.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.restoredSnapshots": {
+        "description": "RestoredSnapshots names every snapshot that the restore asked\nthe search engine to restore. After the operator records the names, the\nrestore does not delete the indices again when it continues after an\ninterruption.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.targetClusterUID": {
+        "description": "TargetClusterUID records the identity of the target cluster. A cluster\nthat is deleted and created again with the same name is another\ncluster, and this restore does not apply to it.",
+        "anchor": "#logicalrestoresearchstatus"
+      },
+      "status.terminalReason": {
+        "description": "TerminalReason is the Ready reason that the operator recorded when the\nrestore reached its final phase.",
+        "anchor": "#logicalrestoresearchstatus"
       }
     },
     "ManagementAuthConfig": {

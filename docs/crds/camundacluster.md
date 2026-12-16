@@ -2,7 +2,7 @@
 
 A `CamundaCluster` is one Camunda orchestration cluster: the Zeebe brokers, the gateway, the web applications Operate, Tasklist, and Admin, and optionally the connectors runtime. The operator turns it into StatefulSets, Deployments, and Services for Camunda 8.9 or 8.10, and keeps them healthy.
 
-The cluster owns only its workloads. Secondary storage comes from a [SearchConfig](searchconfig.md) or a [DatabaseConfig](databaseconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). These are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
+The cluster owns only its workloads. Secondary storage comes from a [SearchConfig](searchconfig.md) or a [DatabaseConfig](databaseconfig.md), and bucket storage from an [ObjectStorageConfig](objectstorageconfig.md). These are [contracts](index.md#contracts): resources that publish the address and the credentials of a storage for other resources to reference. Shared settings come from a [CamundaPlatformConfig](camundaplatformconfig.md), sizing defaults from a [CamundaClusterPreset](camundaclusterpreset.md), and the versions from a [CamundaRelease](camundarelease.md). Backups attach from the outside through [LogicalBackupSearch](logicalbackupsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md).
 
 The smallest cluster names a platform configuration, a version, and a storage contract:
 
@@ -28,7 +28,7 @@ graph LR
     CC -.->|storage.database| DBC[DatabaseConfig]
     CC -.->|backupStorageRef / documentStorageRef| OSC[ObjectStorageConfig]
     CC --> WL["StatefulSet, Deployments, Services"]
-    LBE[LogicalBackupElasticsearch] -.->|clusterRef| CC
+    LBE[LogicalBackupSearch] -.->|clusterRef| CC
     LBR[LogicalBackupRDBMS] -.->|clusterRef| CC
 ```
 
@@ -168,7 +168,7 @@ A suspended cluster reports the refusal when it resumes. It then stays at zero u
 
 ### Downgrade on purpose
 
-CAUTION: Do not downgrade a cluster over data that a newer version wrote. To recover, set the version back to the one that wrote the data. To run the lower version on the data of a backup taken with it, restore that backup. Do not lower `spec.version` for it. The restore sets the version itself, see [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md#why-the-downgrade-is-safe-here) and [LogicalRestoreRDBMS](logicalrestorerdbms.md#why-the-downgrade-is-safe-here). A restore cannot start while the refusal stands.
+CAUTION: Do not downgrade a cluster over data that a newer version wrote. To recover, set the version back to the one that wrote the data. To run the lower version on the data of a backup taken with it, restore that backup. Do not lower `spec.version` for it. The restore sets the version itself, see [LogicalRestoreSearch](logicalrestoresearch.md#why-the-downgrade-is-safe-here) and [LogicalRestoreRDBMS](logicalrestorerdbms.md#why-the-downgrade-is-safe-here). A restore cannot start while the refusal stands.
 
 To downgrade on purpose, set the annotation `camunda.io/allow-version-downgrade` to the target version. Set `spec.version` to the same value in the same edit.
 
@@ -300,11 +300,11 @@ kubectl get pods -A -l camunda.io/storage-claim=camunda-storage-80453ab6cb75a501
 
 ### Restores hold the backend
 
-A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with `WaitingForHandover`, and the message names the restore, for example `LogicalRestoreElasticsearch my-cluster-ns/my-other-cluster-restore`.
+A restore into another cluster holds the backend while it runs. The next cluster on the backend waits with `WaitingForHandover`, and the message names the restore, for example `LogicalRestoreSearch my-cluster-ns/my-other-cluster-restore`.
 
-The hold lasts until the restore reaches `Completed` or `Failed`, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A `LogicalRestoreRDBMS` or a `PointInTimeRestore` holds the database by its `DatabaseServerConfig` and database name. The hold stays when that contract moves to another host or port. A `LogicalRestoreElasticsearch` holds Elasticsearch by the `SearchConfig` of its target. That hold stays when you move the endpoint of that `SearchConfig`. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:
+The hold lasts until the restore reaches `Completed` or `Failed`, even when the restore stops making progress. It also lasts when you delete the target of the restore, or point it at another backend. A `LogicalRestoreRDBMS` or a `PointInTimeRestore` holds the database by its `DatabaseServerConfig` and database name. The hold stays when that contract moves to another host or port. A `LogicalRestoreSearch` holds Elasticsearch by the `SearchConfig` of its target. That hold stays when you move the endpoint of that `SearchConfig`. A restore into this cluster itself is no reason to wait. To free the backend from a restore that does not move, delete the restore. A deleted restore keeps the backend until its work stops. Each restore page says when its work stops:
 
-- [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md#the-backend), and [After a failure or a delete](logicalrestoreelasticsearch.md#after-a-failure-or-a-delete).
+- [LogicalRestoreSearch](logicalrestoresearch.md#the-backend), and [After a failure or a delete](logicalrestoresearch.md#after-a-failure-or-a-delete).
 - [LogicalRestoreRDBMS](logicalrestorerdbms.md#the-backend).
 - [PointInTimeRestore](pointintimerestore.md#who-rolls-the-database-back).
 
@@ -312,7 +312,7 @@ The hold lasts until the restore reaches `Completed` or `Failed`, even when the 
 
 This happens only when somebody removed the finalizers of a restore by hand. The restore is gone, but its hold stays, and nothing removes the hold for you. The hold is a Lease in the namespace of the operator, `camunda-operator-system` in the commands below.
 
-A [DatabaseRestore](databaserestore.md) that no `core.camunda.io` resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS` or a `DatabaseRestore`, no pod with its storage claim label runs. For a `LogicalRestoreElasticsearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
+A [DatabaseRestore](databaserestore.md) that no `core.camunda.io` resource owns leaves the same hold. Before you remove it, make sure that the work of the restore has stopped. For a `LogicalRestoreRDBMS` or a `DatabaseRestore`, no pod with its storage claim label runs. For a `LogicalRestoreSearch`, no index recovery is active. For a `PointInTimeRestore`, `spec.pitr.lastRecovery` on the `DatabaseServerConfig` answers its request.
 
 1. List the Leases. The `WRITER` column shows the restore that the `WaitingForHandover` message names:
 
@@ -946,7 +946,7 @@ spec:
 - [CamundaRelease](camundarelease.md): `releaseRef` provides the versions, the pinned images, and the environment of a version.
 - [SearchConfig](searchconfig.md) and [DatabaseConfig](databaseconfig.md): `spec.storage` names one of them, in the namespace of the cluster.
 - [ObjectStorageConfig](objectstorageconfig.md): `backupStorageRef` and `documentStorageRef` name the buckets.
-- [LogicalBackupElasticsearch](logicalbackupelasticsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): they reference this cluster through `clusterRef` and back it up.
+- [LogicalBackupSearch](logicalbackupsearch.md) and [LogicalBackupRDBMS](logicalbackuprdbms.md): they reference this cluster through `clusterRef` and back it up.
 - [CamundaManagementCluster](camundamanagementcluster.md): selects this cluster through `clusterSelector`, so that Hub lists it and deploys to it. On Camunda 8.9, Console lists it and Web Modeler deploys to it.
 - [Getting started](../getting-started.md): the order in which you create the resources.
 - [Secondary storage guide](../guides/secondary-storage.md): how to set up Elasticsearch or a database.

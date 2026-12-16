@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Package logicalbackup is the shared skeleton of the two logical backup
-// kinds, LogicalBackupElasticsearch and LogicalBackupRDBMS: the reconcile
+// kinds, LogicalBackupSearch and LogicalBackupRDBMS: the reconcile
 // pre-checks they run in the same order, the identifiers and key layout their
 // artifacts carry, and the effective restore sizes they record. It is pure
 // logic and reads the API server only through the reader the caller passes

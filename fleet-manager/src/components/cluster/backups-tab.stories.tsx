@@ -70,7 +70,7 @@ function input(over: Partial<BackupStorageInput>): BackupStorageInput {
 
 const esBackups = [
   obj(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     "nightly-20261018",
     { clusterRef: { name: "orders" } },
     {
@@ -80,7 +80,7 @@ const esBackups = [
       repository: "camunda-backups",
       partitionsCount: 3,
       version: "8.9.23",
-      storageSizes: { zeebe: "10Gi", elasticsearch: 21474836480 },
+      storageSizes: { zeebe: "10Gi", search: 21474836480 },
       completionTime: "2026-10-18T02:14:22Z",
     },
     {
@@ -89,7 +89,7 @@ const esBackups = [
     },
   ),
   obj(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     "before-upgrade",
     { clusterRef: { name: "orders" } },
     {
@@ -103,7 +103,7 @@ const esBackups = [
     { creationTimestamp: "2026-10-18T06:46:40Z" },
   ),
   obj(
-    "LogicalBackupElasticsearch",
+    "LogicalBackupSearch",
     "manual-now",
     { clusterRef: { name: "orders" } },
     { phase: "Running", step: "BackupRuntime", version: "8.9.23" },
@@ -113,7 +113,7 @@ const esBackups = [
 
 const esRestores = [
   obj(
-    "LogicalRestoreElasticsearch",
+    "LogicalRestoreSearch",
     "restore-staging",
     {
       targetClusterRef: { name: "orders" },

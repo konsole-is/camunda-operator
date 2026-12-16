@@ -123,7 +123,7 @@ func TestPreCheckSuspendsWhileAWriterForAnotherClusterWritesTheBackend(t *testin
 
 			c := storageClaimPodClient(t, scheme, objects...)
 			writer := storagewriter.Writer{
-				Kind: "LogicalRestoreElasticsearch", Namespace: "team-b", Name: "restore", UID: "restore-uid",
+				Kind: "LogicalRestoreSearch", Namespace: "team-b", Name: "restore", UID: "restore-uid",
 				ClusterUID: tc.target,
 			}
 			claim := clustercomponents.StorageClaimSchema().LeaseName(key)
@@ -169,7 +169,7 @@ func TestPreCheckSuspendsWhileAWriterOfTheContractWritesAMovedEndpoint(t *testin
 			c := storageClaimPodClient(t, scheme, objects...)
 			old := "search|https://old-es." + gateNamespace + ".svc:9200"
 			writer := storagewriter.Writer{
-				Kind:       "LogicalRestoreElasticsearch",
+				Kind:       "LogicalRestoreSearch",
 				Namespace:  gateNamespace,
 				Name:       "restore",
 				UID:        "restore-uid",

@@ -1,8 +1,8 @@
 # Backup
 
-A backup of an orchestration cluster is one consistent set: the secondary storage data and the Zeebe partitions, taken together. The operator writes the set to a bucket that you provide. There is one backup kind per storage backend: `LogicalBackupElasticsearch` for Elasticsearch and `LogicalBackupRDBMS` for PostgreSQL. They are called logical backups because they back up the data through the Camunda and storage APIs, not the volumes. One resource is one backup. You create it, it runs once, and its status records what was written.
+A backup of an orchestration cluster is one consistent set: the secondary storage data and the Zeebe partitions, taken together. The operator writes the set to a bucket that you provide. There is one backup kind per storage backend: `LogicalBackupSearch` for Elasticsearch and `LogicalBackupRDBMS` for PostgreSQL. They are called logical backups because they back up the data through the Camunda and storage APIs, not the volumes. One resource is one backup. You create it, it runs once, and its status records what was written.
 
-A completed Elasticsearch backup is restored with a [LogicalRestoreElasticsearch](../crds/logicalrestoreelasticsearch.md). A completed relational backup is restored with a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md).
+A completed search backup is restored with a [LogicalRestoreSearch](../crds/logicalrestoresearch.md). A completed relational backup is restored with a [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md).
 
 ## The base backups of a DatabaseServer are not backups of a cluster
 
@@ -36,7 +36,7 @@ spec:
 
 The [ObjectStorageConfig reference](../crds/objectstorageconfig.md) has examples for GCS, Azure Blob, and static credentials (MinIO, Ceph).
 
-`basePath` is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and Elasticsearch backups of a cluster land under `<basePath>/<namespace>/<cluster>/`, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under `<basePath>/<namespace>/_databases/<databaseConfig>/`. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one `ObjectStorageConfig` per cluster there.
+`basePath` is a key prefix inside the bucket, without leading or trailing slashes. On S3 and GCS, the Zeebe and search backups of a cluster land under `<basePath>/<namespace>/<cluster>/`, so two clusters can share one bucket. The database dump of a PostgreSQL backup lands under `<basePath>/<namespace>/_databases/<databaseConfig>/`. A cluster reads the contract in its own namespace, so a cluster in another namespace needs a contract of its own. On Azure, the Zeebe backup store writes into the whole container. Create one container and one `ObjectStorageConfig` per cluster there.
 
 ### Point the cluster at it
 
@@ -190,7 +190,7 @@ Create the backup in the namespace of the cluster. A backup cannot reference a c
 
 ```yaml
 apiVersion: core.camunda.io/v1
-kind: LogicalBackupElasticsearch
+kind: LogicalBackupSearch
 metadata:
   name: my-cluster-backup
   namespace: my-cluster-ns
@@ -202,7 +202,7 @@ spec:
 Watch it:
 
 ```bash
-kubectl get lbes my-cluster-backup -n my-cluster-ns -w
+kubectl get lbsearch my-cluster-backup -n my-cluster-ns -w
 ```
 
 ### PostgreSQL
@@ -226,7 +226,7 @@ kubectl get lbrdbms my-cluster-backup -n my-cluster-ns -w
 
 ### How to tell it worked
 
-Both kinds print the columns `Phase`, `Step`, and `Backup ID`. An Elasticsearch backup that runs:
+Both kinds print the columns `Phase`, `Step`, and `Backup ID`. A search backup that runs:
 
 ```text
 NAME                PHASE     STEP              BACKUP ID       AGE
@@ -235,7 +235,7 @@ my-cluster-backup   Running   SnapshotRecords   1755640800000   2m
 
 `phase` moves from `Pending` to `Running` to `Completed` or `Failed`. The last two are final. `step` names the part of the backup that runs now. A PostgreSQL backup shows the steps `Dumping` and then `ZeebeBackup`.
 
-`Completed` means that every part of the set is written. The `Ready` condition is `True` with reason `Completed`. The status of a completed Elasticsearch backup:
+`Completed` means that every part of the set is written. The `Ready` condition is `True` with reason `Completed`. The status of a completed search backup:
 
 ```yaml
 status:
@@ -279,7 +279,7 @@ status:
 
 A restore reads what it needs from this status. The reference page of each kind lists the fields.
 
-If the phase is `Failed`, `failureMessage` names the step that failed and why. A failed Elasticsearch backup:
+If the phase is `Failed`, `failureMessage` names the step that failed and why. A failed search backup:
 
 ```yaml
 status:
@@ -354,7 +354,7 @@ You do not change `spec.version` by hand for a restore. [The version after a log
 
 ## Delete a backup
 
-When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. Sometimes the operator cannot reach the artifacts, for example when a storage contract of the backup is gone. The resource then goes, the artifacts stay in the bucket, and a Warning event names what stays. On the PostgreSQL path, that event is on the `DatabaseBackup` of the backup. The Deletion section of [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md#deletion) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#deletion) names the cases.
+When you delete a backup resource, the operator removes what the backup wrote. The resource stays until the artifacts are gone. Sometimes the operator cannot reach the artifacts, for example when a storage contract of the backup is gone. The resource then goes, the artifacts stay in the bucket, and a Warning event names what stays. On the PostgreSQL path, that event is on the `DatabaseBackup` of the backup. The Deletion section of [LogicalBackupSearch](../crds/logicalbackupsearch.md#deletion) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#deletion) names the cases.
 
 - On the Elasticsearch path, the operator deletes the snapshots that this backup created and the Zeebe backup under its id. If the backup still runs, the operator resumes exporting first.
 - On the PostgreSQL path, the operator deletes the `DatabaseBackup` of the backup, and the `DatabaseBackup` deletes the dump. On a bucket with workload identity, the cleanup needs the ServiceAccount of the cluster, which goes with the cluster. Delete such backups before the cluster, or the dump stays. While the backup waits for its `DatabaseBackup`, one Normal event `WaitingForChild` on the backup names it. The operator never deletes Zeebe backups. Zeebe keeps them under `spec.backup.primaryStorage.retention` of the cluster.
@@ -363,17 +363,17 @@ On a bucket with workload identity, the `DatabaseBackup` runs a cleanup Job name
 
 ## When a backup fails
 
-The `Ready` condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in `Pending`, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. An Elasticsearch backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails an Elasticsearch backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, an Elasticsearch backup waits in its step.
+The `Ready` condition of the backup carries the reason, and its message names the cause. Before the backup starts, it waits in `Pending`, and the reason names what it waits for. It starts when the cause is gone. During a run, a dependency that goes away holds a PostgreSQL backup for 10 minutes, then fails it. A search backup retries an unreachable endpoint for 10 minutes. A change or loss of the storage contract, the backup bucket, or a credentials Secret fails a search backup at once. A roll of Zeebe to another configuration or to another Camunda version also fails it at once. If the cluster is suspended, a search backup waits in its step.
 
 A `Failed` backup does not run again. Read `status.failureMessage` and the events on the resource. On the PostgreSQL path, also read the logs of the dump Job. Correct the cause, then create a new backup with a new name. A `Failed` backup holds nothing that a restore can use. Delete it to remove what it wrote.
 
 `ResumeFailed` is the one reason that needs you at once. It appears only on the Elasticsearch path: exporting did not resume within 30 minutes, and it stays paused. No other backup of the cluster starts. Make sure that the management API of the cluster is reachable. Then delete the backup: the deletion resumes exporting and releases the cluster.
 
-The Status section of [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md#status) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#status) lists every reason and what to do.
+The Status section of [LogicalBackupSearch](../crds/logicalbackupsearch.md#status) and [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md#status) lists every reason and what to do.
 
 ## Related
 
-- [LogicalBackupElasticsearch](../crds/logicalbackupelasticsearch.md): the backup of a `CamundaCluster` on Elasticsearch, with every status field.
+- [LogicalBackupSearch](../crds/logicalbackupsearch.md): the backup of a `CamundaCluster` on Elasticsearch, with every status field.
 - [LogicalBackupRDBMS](../crds/logicalbackuprdbms.md): the backup kind of a PostgreSQL cluster, with `spec.dump` and every status field.
 - [BackupSchedule](../crds/backupschedule.md): backups on a cron schedule, with retention.
 - [DatabaseBackup](../crds/databasebackup.md) and [DatabaseRestore](../crds/databaserestore.md): the backup and the restore of one database, with no cluster.

@@ -10,7 +10,7 @@ import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseRestore } from "@/generated/crds/databaserestore";
 import type { DatabaseServer } from "@/generated/crds/databaseserver";
 import type { Environment } from "@/generated/crds/environment";
-import type { LogicalBackupElasticsearch } from "@/generated/crds/logicalbackupelasticsearch";
+import type { LogicalBackupSearch } from "@/generated/crds/logicalbackupsearch";
 import type { LogicalBackupRDBMS } from "@/generated/crds/logicalbackuprdbms";
 import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
@@ -321,7 +321,7 @@ function sourcesWith(
     objectStorageConfigs: [],
     optimizes: [],
     planes: [],
-    elasticsearchBackups: [],
+    searchBackups: [],
     rdbmsBackups: [],
     databaseBackups: [],
     databaseRestores: [],
@@ -549,9 +549,9 @@ describe("contractUsage", () => {
 
   it("counts the bucket of each backup", () => {
     const sources = sourcesWith({
-      elasticsearchBackups: [
-        object<LogicalBackupElasticsearch>(
-          "LogicalBackupElasticsearch",
+      searchBackups: [
+        object<LogicalBackupSearch>(
+          "LogicalBackupSearch",
           "team-a",
           "es-backup",
           {},
@@ -572,16 +572,16 @@ describe("contractUsage", () => {
     });
     expect(usersOf(sources, objectStorage("team-a", "b"))).toEqual([
       {
-        kind: "LogicalBackupElasticsearch",
-        namespace: "team-a",
-        name: "es-backup",
-        fields: ["status.storage.bucketRef"],
-      },
-      {
         kind: "LogicalBackupRDBMS",
         namespace: "team-a",
         name: "db-backup",
         fields: ["status.bucketRef"],
+      },
+      {
+        kind: "LogicalBackupSearch",
+        namespace: "team-a",
+        name: "es-backup",
+        fields: ["status.storage.bucketRef"],
       },
     ]);
   });
@@ -697,11 +697,11 @@ describe("contractUsage", () => {
     ]);
   });
 
-  it("counts the storage contract that an Elasticsearch backup pinned", () => {
+  it("counts the storage contract that a search backup pinned", () => {
     const sources = sourcesWith({
-      elasticsearchBackups: [
-        object<LogicalBackupElasticsearch>(
-          "LogicalBackupElasticsearch",
+      searchBackups: [
+        object<LogicalBackupSearch>(
+          "LogicalBackupSearch",
           "team-a",
           "es-backup",
           {},
@@ -724,7 +724,7 @@ describe("contractUsage", () => {
       }),
     ).toEqual([
       {
-        kind: "LogicalBackupElasticsearch",
+        kind: "LogicalBackupSearch",
         namespace: "team-a",
         name: "es-backup",
         fields: ["status.storage.searchConfig"],
@@ -1651,9 +1651,9 @@ describe("unreadUserKinds", () => {
           },
         ),
       ],
-      elasticsearchBackups: [
-        object<LogicalBackupElasticsearch>(
-          "LogicalBackupElasticsearch",
+      searchBackups: [
+        object<LogicalBackupSearch>(
+          "LogicalBackupSearch",
           "ns",
           "eb",
           {},

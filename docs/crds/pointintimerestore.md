@@ -2,7 +2,7 @@
 
 `PointInTimeRestore` rolls a relational `CamundaCluster` back to a point in time. The database server rolls back to that point, and the operator aligns the Zeebe primary storage with it. It needs no [LogicalBackupRDBMS](logicalbackuprdbms.md). It uses two continuous sources instead: point-in-time recovery of the database server, and the continuous primary-storage backups of Zeebe.
 
-For an Elasticsearch cluster, use a [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md). Elasticsearch has no point-in-time recovery.
+For an Elasticsearch cluster, use a [LogicalRestoreSearch](logicalrestoresearch.md). Elasticsearch has no point-in-time recovery.
 
 One resource is one restore. The spec is immutable, and the restore runs once. To retry, create a new resource. `kubectl get pitr` lists the restores with their phase, cluster, and timestamp.
 
@@ -216,7 +216,7 @@ spec:
 ## Related
 
 - [Operations: Restore a cluster](../guides/operations.md#restore-a-cluster): what every restore kind does to the cluster, and how to act on a failed restore.
-- [LogicalRestoreRDBMS](logicalrestorerdbms.md) and [LogicalRestoreElasticsearch](logicalrestoreelasticsearch.md): restore a cluster from one of its own backups.
+- [LogicalRestoreRDBMS](logicalrestorerdbms.md) and [LogicalRestoreSearch](logicalrestoresearch.md): restore a cluster from one of its own backups.
 - [CamundaCluster](camundacluster.md): referenced through `clusterRef`. Its `spec.backup.primaryStorage` sets the window of the continuous backups.
 - [DatabaseConfig](databaseconfig.md): named by `spec.storage.database` of the cluster. Its `credentialsSecretRef` holds the credentials that read the exporter positions.
 - [DatabaseServerConfig](databaseserverconfig.md): declares `pitr`, the retention period, and who rolls the server back. This operator never uses its admin credentials.
