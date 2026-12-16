@@ -125,3 +125,9 @@ func contractNamesOf(servers []client.Object) []string {
 		return databaseKind{}.serverFacts(server).Contract
 	})
 }
+
+// serverStatusProblems lists what the status of server lacks for version, as
+// statusProblems does.
+func serverStatusProblems(server *v1.DatabaseServer, version string) []string {
+	return statusProblems(server, databaseKind{}.serverFacts(server), version)
+}

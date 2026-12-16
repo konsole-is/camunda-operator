@@ -185,20 +185,24 @@ func pitrProblems(want *v1.DatabaseServerPITR, pitr *v1.PITRCapability) []string
 	return nil
 }
 
-func checkClassContractReachable(ctx context.Context, s *classSuite) error {
+func checkClassContractReachable[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
+	ctx context.Context,
+	s *serverClassSuite[Cfg, S, C, K],
+) error {
 	server, err := s.waitReady(ctx)
 	if err != nil {
 		return err
 	}
 
-	what := fmt.Sprintf("a reachable DatabaseServerConfig %s", server.Spec.DatabaseServerConfig)
-	return waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
-		contract, err := s.contract(ctx, server.Spec.DatabaseServerConfig)
+	name := s.kind.serverFacts(server).Contract
+	what := fmt.Sprintf("a reachable %s %s", s.kind.newContract().GetKind(), name)
+	return waitFor(ctx, s.settings.Timeouts.Ready, what, func(ctx context.Context) error {
+		contract, err := s.contract(ctx, name)
 		if err != nil {
 			return err
 		}
 
-		return reachable(contract, "")
+		return s.kind.contractReachable(contract)
 	})
 }
 
@@ -231,28 +235,36 @@ func reachable(contract *v1.DatabaseServerConfig, identity string) error {
 	return nil
 }
 
-func checkClassContractRename(ctx context.Context, s *classSuite) error {
+func checkClassContractRename[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
+	ctx context.Context,
+	s *serverClassSuite[Cfg, S, C, K],
+) error {
 	server, err := s.waitReady(ctx)
 	if err != nil {
 		return err
 	}
 
-	old := server.Spec.DatabaseServerConfig
-	renamed := old + renamedSuffix
-	base := server.DeepCopy()
-	server.Spec.DatabaseServerConfig = renamed
-	if err := s.client.Patch(ctx, server, client.MergeFrom(base)); err != nil {
-		return fmt.Errorf("changing spec.databaseServerConfig of %s: %w", describe(server), err)
+	patch, err := mergeFrom(server)
+	if err != nil {
+		return err
 	}
 
-	what := fmt.Sprintf("the DatabaseServerConfig %s of %s, and %s gone", renamed, describe(server), old)
-	return waitFor(ctx, s.cfg.Timeouts.Status, what, func(ctx context.Context) error {
+	contractKind := s.kind.newContract().GetKind()
+	old := s.kind.serverFacts(server).Contract
+	renamed := old + renamedSuffix
+	s.kind.setContractName(server, renamed)
+	if err := s.client.Patch(ctx, server, patch); err != nil {
+		return fmt.Errorf("changing %s of %s: %w", s.kind.contractField(), describe(server), err)
+	}
+
+	what := fmt.Sprintf("the %s %s of %s, and %s gone", contractKind, renamed, describe(server), old)
+	return waitFor(ctx, s.settings.Timeouts.Status, what, func(ctx context.Context) error {
 		var problems []string
 
 		contract, err := s.contract(ctx, renamed)
 		switch {
 		case apierrors.IsNotFound(err):
-			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s does not exist", renamed))
+			problems = append(problems, fmt.Sprintf("the %s %s does not exist", contractKind, renamed))
 		case err != nil:
 			return err
 		default:
@@ -263,7 +275,7 @@ func checkClassContractRename(ctx context.Context, s *classSuite) error {
 
 		switch _, err := s.contract(ctx, old); {
 		case err == nil:
-			problems = append(problems, fmt.Sprintf("the DatabaseServerConfig %s still exists", old))
+			problems = append(problems, fmt.Sprintf("the %s %s still exists", contractKind, old))
 		case !apierrors.IsNotFound(err):
 			return err
 		}
