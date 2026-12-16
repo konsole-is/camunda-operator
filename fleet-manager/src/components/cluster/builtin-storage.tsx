@@ -11,17 +11,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { classHref } from "@/lib/serverclass/class-view";
-import { DATABASE_CLASSES } from "@/lib/serverclass/kinds";
+import { classKindOfServer } from "@/lib/serverclass/kinds";
 import { Term, Terms } from "./claim-tab";
 import { DetailSection } from "./detail-section";
 import { type BuiltinStorage as Storage, storageFacts } from "./requests";
 
 const NOT_REPORTED = "Not reported yet";
-
-const CLASS_KINDS = {
-  SearchServer: "SearchServerClass",
-  DatabaseServer: "DatabaseServerClass",
-} as const;
 
 /**
  * BuiltinStorage shows the SearchServer or DatabaseServer of a request of
@@ -54,6 +49,7 @@ export function BuiltinStorage({
   const kindUnread = unread.includes(storage.kind);
   if (!storage.object && !kindUnread) return null;
   const facts = storage.object && storageFacts(storage);
+  const classKind = classKindOfServer(storage.kind);
   // A list that is not current cannot say that a field is missing.
   const missing = kindUnread ? "Not known" : NOT_REPORTED;
   return (
@@ -69,9 +65,9 @@ export function BuiltinStorage({
           <Terms>
             {facts.serverClass && (
               <Term label="Class">
-                {storage.kind === "DatabaseServer" && storage.serverClass ? (
+                {storage.serverClass ? (
                   <Link
-                    href={classHref(DATABASE_CLASSES, facts.serverClass.name)}
+                    href={classHref(classKind, facts.serverClass.name)}
                     className={LINK}
                   >
                     {facts.serverClass.name}
@@ -79,7 +75,7 @@ export function BuiltinStorage({
                 ) : (
                   facts.serverClass.name
                 )}
-                {unread.includes(CLASS_KINDS[storage.kind]) ? (
+                {unread.includes(classKind.classKind) ? (
                   <span className="block text-xs text-muted">Not known</span>
                 ) : (
                   !facts.serverClass.state.accepted && (
