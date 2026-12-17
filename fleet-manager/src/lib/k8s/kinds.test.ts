@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { parse, parseAllDocuments } from "yaml";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { valueImports } from "../../../test/imports/scan";
+import { SERVER_CLASS_KINDS } from "@/lib/serverclass/kinds";
 import {
   KindMap,
   collectionPath,
@@ -71,6 +72,23 @@ describe("KindMap", () => {
     (_kind, info) => {
       const rules = clusterRoleRules();
       for (const verb of ["get", "list", "watch"]) {
+        const allowed = rules.some(
+          (r) =>
+            r.apiGroups.includes(info.group) &&
+            r.resources.includes(info.plural) &&
+            r.verbs.includes(verb),
+        );
+        expect(allowed, `${verb} on ${info.plural}.${info.group}`).toBe(true);
+      }
+    },
+  );
+
+  it.each(SERVER_CLASS_KINDS.map((kind) => kind.settings.kind))(
+    "%s can be updated and patched under the ClusterRole of the chart, as its settings page saves it",
+    (kind) => {
+      const info = KindMap[kind];
+      const rules = clusterRoleRules();
+      for (const verb of ["update", "patch"]) {
         const allowed = rules.some(
           (r) =>
             r.apiGroups.includes(info.group) &&

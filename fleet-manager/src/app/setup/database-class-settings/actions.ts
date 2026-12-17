@@ -1,22 +1,12 @@
 "use server";
 
-import {
-  adminChangeSchema,
-  runChange,
-  runPreview,
-} from "@/lib/write/run-change";
+import { runChange, runPreview } from "@/lib/write/run-change";
+import { settingsChangeSchema } from "@/lib/write/settings-schema";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
-
-// The operator creates the settings, and a class can point to them, so the
-// app only updates them.
-const settingsSchema = adminChangeSchema(["CloudNativePGSettings"]).refine(
-  (c) => !c.create?.length && !c.delete?.length,
-  { message: "The change must only update CloudNativePGSettings." },
-);
 
 /** previewSettingsChange is the dry run of a change of CloudNativePGSettings, under the rules of applySettingsChange. */
 export async function previewSettingsChange(change: Change): Promise<Preview> {
-  return runPreview(change, settingsSchema);
+  return runPreview(change, settingsChangeSchema("CloudNativePGSettings"));
 }
 
 /**
@@ -29,5 +19,5 @@ export async function previewSettingsChange(change: Change): Promise<Preview> {
 export async function applySettingsChange(
   change: Change,
 ): Promise<WriteResult> {
-  return runChange(change, settingsSchema);
+  return runChange(change, settingsChangeSchema("CloudNativePGSettings"));
 }

@@ -17,7 +17,9 @@ limitations under the License.
 package searchconfig
 
 import (
+	"bytes"
 	"fmt"
+	"net/http"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -95,6 +97,38 @@ func expectServerVersion(search *v1.SearchConfig, version string) {
 	}, timeout, interval).Should(Succeed())
 }
 
+// registerRepository registers a snapshot repository called name in the
+// fake Elasticsearch server, as a class or a person does outside the
+// operator.
+func registerRepository(server *esadmintest.Server, name string) {
+	GinkgoHelper()
+	request, err := http.NewRequestWithContext(
+		ctx, http.MethodPut, server.URL()+"/_snapshot/"+name,
+		bytes.NewBufferString(`{"type":"fs","settings":{}}`),
+	)
+	Expect(err).NotTo(HaveOccurred())
+	request.Header.Set("Content-Type", "application/json")
+	response, err := http.DefaultClient.Do(request)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(response.Body.Close()).To(Succeed())
+	Expect(response.StatusCode).To(Equal(http.StatusOK))
+}
+
+// expectSnapshotRepository polls until the SnapshotRepositoryReady condition
+// of search has the given status and reason, for the current generation.
+func expectSnapshotRepository(search *v1.SearchConfig, status metav1.ConditionStatus, reason string) {
+	GinkgoHelper()
+	Eventually(func(g Gomega) {
+		var latest v1.SearchConfig
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+		repository := meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+		g.Expect(repository).NotTo(BeNil())
+		g.Expect(repository.Status).To(Equal(status))
+		g.Expect(repository.Reason).To(Equal(reason))
+		g.Expect(repository.ObservedGeneration).To(Equal(latest.Generation))
+	}, timeout, interval).Should(Succeed())
+}
+
 // newElasticsearch starts a fake Elasticsearch over plain HTTP that reports
 // version, and registers its shutdown.
 func newElasticsearch(version string) *esadmintest.Server {
@@ -107,15 +141,17 @@ func newElasticsearch(version string) *esadmintest.Server {
 
 var _ = Describe("SearchConfig controller", func() {
 	var (
-		search *v1.SearchConfig
-		secret *corev1.Secret
+		search  *v1.SearchConfig
+		secret  *corev1.Secret
+		elastic *esadmintest.Server
 	)
 
 	BeforeEach(func() {
 		namespace := newSearchNamespace()
 		search = newSearchConfig()
 		search.Namespace = namespace
-		search.Spec.Endpoint = newElasticsearch("9.4.10").URL()
+		elastic = newElasticsearch("9.4.10")
+		search.Spec.Endpoint = elastic.URL()
 		secret = &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: search.Spec.CredentialsSecretRef.Name, Namespace: namespace},
 			Data:       map[string][]byte{"username": []byte("u"), "password": []byte("p")},
@@ -244,6 +280,71 @@ var _ = Describe("SearchConfig controller", func() {
 			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &updated)).To(Succeed())
 			g.Expect(updated.Generation).To(BeNumerically(">", int64(1)))
 			g.Expect(updated.Status.ObservedGeneration).To(Equal(updated.Generation))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("reports Registered for a repository that the server has", func() {
+		registerRepository(elastic, "camunda-backups")
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		search.Spec.SnapshotRepository = "camunda-backups"
+		createSearchConfig(search)
+
+		expectSnapshotRepository(search, metav1.ConditionTrue, v1.ReasonSnapshotRepositoryRegistered)
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
+	})
+
+	It("reports Missing and turns Registered when the repository is registered", func() {
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		search.Spec.SnapshotRepository = "camunda-backups"
+		createSearchConfig(search)
+		expectSnapshotRepository(search, metav1.ConditionFalse, v1.ReasonSnapshotRepositoryMissing)
+		expectSearchReady(search, metav1.ConditionTrue, v1.ReasonHealthy, reachedDefault)
+
+		registerRepository(elastic, "camunda-backups")
+		Eventually(func(g Gomega) {
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			latest.Spec.NodeCount = new(int32(3))
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		expectSnapshotRepository(search, metav1.ConditionTrue, v1.ReasonSnapshotRepositoryRegistered)
+	})
+
+	It("reports NotProbed, never Missing, for a server that does not answer", func() {
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		search.Spec.Endpoint = "http://127.0.0.1:1"
+		search.Spec.SnapshotRepository = "camunda-backups"
+		createSearchConfig(search)
+
+		expectSnapshotRepository(search, metav1.ConditionUnknown, v1.ReasonSnapshotRepositoryNotProbed)
+		expectSearchReadyMatching(
+			search, metav1.ConditionFalse, v1.ReasonConnectionFailed,
+			HavePrefix("Connecting to http://127.0.0.1:1"),
+		)
+	})
+
+	It("removes the condition when the repository is cleared", func() {
+		registerRepository(elastic, "camunda-backups")
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		search.Spec.SnapshotRepository = "camunda-backups"
+		createSearchConfig(search)
+		expectSnapshotRepository(search, metav1.ConditionTrue, v1.ReasonSnapshotRepositoryRegistered)
+
+		Eventually(func(g Gomega) {
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			latest.Spec.SnapshotRepository = ""
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			var latest v1.SearchConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(search), &latest)).To(Succeed())
+			g.Expect(latest.Spec.SnapshotRepository).To(BeEmpty())
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
+			g.Expect(meta.FindStatusCondition(latest.Status.Conditions, v1.ConditionSnapshotRepositoryReady)).
+				To(BeNil())
 		}, timeout, interval).Should(Succeed())
 	})
 })

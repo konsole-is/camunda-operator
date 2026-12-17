@@ -159,7 +159,7 @@ vet: ## Run go vet against code.
 .PHONY: test
 test: manifests generate fmt vet setup-envtest ## Run tests.
 	cd api && go test ./...
-	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go -C conformance test ./...
+	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go -C conformance test -timeout 30m ./...
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v '/test/e2e$$') -coverprofile cover.out
 
 # TODO(user): To use a different vendor for e2e tests, modify the setup under 'tests/e2e'.
@@ -729,11 +729,12 @@ fleet-build: fleet-install ## Build the fleet manager with next build.
 	$(FLEET_PNPM) run build
 
 .PHONY: fleet-generate
-fleet-generate: fleet-install ## Generate fleet-manager/src/generated from the CRDs, the condition types, and the PostgreSQL parameter rules of api/.
+fleet-generate: fleet-install ## Generate fleet-manager/src/generated from the CRDs, the condition types, and the PostgreSQL parameter rules of api/, and the version floors of pkg/camundaversion.
 	mkdir -p $(FLEET_DIR)/src/generated
 	go run ./hack/tsconditions -api api -out $(FLEET_DIR)/src/generated/conditions.ts
 	go run ./hack/tsfielddocs -crds config/crd/bases -out $(FLEET_DIR)/src/generated/fielddocs.ts -schema-out $(FLEET_DIR)/src/generated/fieldschema.ts
 	go run ./hack/tspostgres -out $(FLEET_DIR)/src/generated/postgresparameters.ts
+	go run ./hack/tsversionfloors -out $(FLEET_DIR)/src/generated/versionfloors.ts
 	$(FLEET_PNPM) run generate
 
 .PHONY: fleet-scenarios

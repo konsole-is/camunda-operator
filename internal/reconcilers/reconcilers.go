@@ -86,6 +86,11 @@ type Options struct {
 	// in place of the server. Nil means that the controller asks the server.
 	// A run that reaches no Elasticsearch sets it.
 	SearchProbe func(ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client) (string, error)
+	// SearchRepositoryProbe answers whether the server of a SearchConfig has
+	// its snapshot repository, in place of the server. Nil means that the
+	// controller asks the server. A run that reaches no Elasticsearch sets
+	// it.
+	SearchRepositoryProbe func(ctx context.Context, cfg *v1.SearchConfig, admin *esadmin.Client) (bool, error)
 }
 
 // Setup registers every reconciler of the operator with mgr. It stops at the
@@ -185,10 +190,11 @@ func Setup(mgr ctrl.Manager, opts Options) error {
 		}},
 		{"SearchConfig", func() error {
 			return (&searchconfig.SearchConfigReconciler{
-				Client:    c,
-				APIReader: reader,
-				Scheme:    scheme,
-				Probe:     opts.SearchProbe,
+				Client:          c,
+				APIReader:       reader,
+				Scheme:          scheme,
+				Probe:           opts.SearchProbe,
+				RepositoryProbe: opts.SearchRepositoryProbe,
 			}).SetupWithManager(mgr)
 		}},
 		{"ObjectStorageConfig", func() error {

@@ -45,6 +45,7 @@ import {
   deleteChange,
   draftErrors,
   draftOf,
+  draftWarnings,
   RELEASE_CHANGE_NOTICE,
   saveReview,
   updateChange,
@@ -130,6 +131,9 @@ export function ReleaseSettings({
   const refs = withSecretRefs(union.refs, namedSecretRefs(draft.spec));
   const errorAt = (path: string) =>
     errors.find((e) => e.path === path)?.message;
+  const warnings = draftWarnings(draft);
+  const warningAt = (path: string) =>
+    warnings.find((w) => w.path === path)?.message;
   const setSpec = (update: (spec: CamundaReleaseSpec) => CamundaReleaseSpec) =>
     editor.setDraft((d) => ({ ...d, spec: update(d.spec) }));
   const setVersion = (
@@ -221,6 +225,7 @@ export function ReleaseSettings({
             label="Elasticsearch version"
             value={searchServerVersion(draft.spec, "elasticsearch") ?? ""}
             mono
+            hint={warningAt("spec.searchServer.versions.elasticsearch")}
             error={errorAt("spec.searchServer.versions.elasticsearch")}
             onChange={(v) =>
               setSpec((spec) =>

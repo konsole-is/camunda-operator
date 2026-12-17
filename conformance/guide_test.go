@@ -42,6 +42,16 @@ func TestClassGuideListsEveryClassCheck(t *testing.T) {
 	assert.Equal(t, checkRows(conformance.ClassChecks()), guideRows(t, "../docs/guides/writing-a-class-controller.md"))
 }
 
+// The guide for search class controllers lists the search class checks in
+// the same form.
+func TestSearchClassGuideListsEverySearchClassCheck(t *testing.T) {
+	assert.Equal(
+		t,
+		checkRows(conformance.SearchClassChecks()),
+		guideRows(t, "../docs/guides/writing-a-search-class-controller.md"),
+	)
+}
+
 // guideRows reads the rows of the checks table of the guide at path, as
 // "<ID> | <description without backticks> | <Yes or No>".
 func guideRows(t *testing.T, path string) []string {

@@ -11,6 +11,8 @@ import {
 import {
   cluster,
   clusterClaim,
+  ordersSearchServer,
+  releaseWithSearch,
   rolloutData,
   targetRelease,
   VERSION_SKIP_MESSAGE,
@@ -325,7 +327,7 @@ describe("rolloutRows", () => {
   it("keeps the checks for a list that the move does not read", () => {
     const read = rolloutRows(targetRelease, {
       ...rolloutData(),
-      stale: ["SearchServer"],
+      stale: ["Secret"],
     });
     expect(read.find((r) => r.name === "orders")?.status.kind).toBe("canMove");
   });
@@ -360,10 +362,16 @@ describe("unreadRolloutKinds", () => {
         errors: [
           { kind: "CamundaClusterClaim", message: "forbidden" },
           { kind: "DatabaseServer", message: "forbidden" },
+          { kind: "SearchServer", message: "forbidden" },
         ],
         stale: ["CamundaClusterClaim", "LogicalBackupSearch"],
       }),
-    ).toEqual(["CamundaClusterClaim", "DatabaseServer", "LogicalBackupSearch"]);
+    ).toEqual([
+      "CamundaClusterClaim",
+      "DatabaseServer",
+      "SearchServer",
+      "LogicalBackupSearch",
+    ]);
     expect(unreadRolloutKinds({})).toEqual([]);
   });
 
@@ -559,6 +567,59 @@ describe("planMove", () => {
       "The database server orders-pg runs PostgreSQL 16 and refuses PostgreSQL 17 of the release. It keeps PostgreSQL 16.",
     );
     expect(lines("16").join(" ")).not.toContain("PostgreSQL");
+  });
+
+  describe("search floors", () => {
+    const searchData = (ownVersion?: string) =>
+      rolloutData(ordersSearchServer(ownVersion));
+    const lines = (release: Resource<"CamundaRelease">, data = searchData()) =>
+      planMove(release, [{ row: row("orders"), downgrade: false }], data)
+        .impacts[0].lines;
+
+    it("warns for a search server of the claim that takes a version below the floor of the Camunda minor", () => {
+      expect(lines(releaseWithSearch("8.10.1", "9.2.4"))).toContain(
+        "The search server orders-search takes version 9.2.4 of the release. Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later. The cluster is not Ready until the server runs such a version.",
+      );
+      expect(lines(releaseWithSearch("8.10.1", "9.4.0")).join(" ")).not.toMatch(
+        /needs/,
+      );
+      expect(lines(releaseWithSearch("8.9.1", "9.2.4")).join(" ")).not.toMatch(
+        /needs/,
+      );
+    });
+
+    it("warns for a search server of the claim that sets its own version below the floor of the Camunda minor", () => {
+      expect(
+        lines(releaseWithSearch("8.10.1", "9.4.0"), searchData("9.2.4")),
+      ).toContain(
+        "The search server orders-search sets its own version 9.2.4. Camunda 8.10 needs Elasticsearch 8.19 or later, or 9.4 or later. The cluster is not Ready until the server runs such a version.",
+      );
+      expect(
+        lines(releaseWithSearch("8.10.1"), searchData("9.2.4")).join(" "),
+      ).toMatch(/sets its own version 9\.2\.4/);
+      expect(
+        lines(releaseWithSearch("8.10.1", "9.2.4"), searchData("9.4.1")).join(
+          " ",
+        ),
+      ).not.toMatch(/needs/);
+    });
+
+    it("gives no search warning for a release without a search entry", () => {
+      expect(lines(releaseWithSearch("8.10.1")).join(" ")).not.toMatch(/needs/);
+    });
+
+    it("gives no search warning on a Camunda minor that the operator does not support", () => {
+      expect(lines(releaseWithSearch("8.11.0", "9.0.0")).join(" ")).not.toMatch(
+        /needs/,
+      );
+    });
+
+    it("gives no search warning for a server that the lists do not hold", () => {
+      const data = { ...searchData(), searchServers: [] };
+      expect(
+        lines(releaseWithSearch("8.10.1", "9.2.4"), data).join(" "),
+      ).not.toMatch(/needs/);
+    });
   });
 
   it("gives no change and names the claim when validateClusterClaim refuses it", () => {

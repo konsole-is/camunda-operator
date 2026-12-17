@@ -50,7 +50,7 @@ spec:
 graph LR
     SS[SearchServer] -->|searchConfig| SC[SearchConfig]
     SC -.->|credentialsSecretRef, caSecretRef| SEC[Secret]
-    SC -.->|reads the version| ES["Elasticsearch server"]
+    SC -.->|reads the version and the snapshot repository| ES["Elasticsearch server"]
     CC[CamundaCluster] -.->|storage.search| SC
     LBE[LogicalBackupSearch] -.->|through the storage of the cluster| SC
 ```
@@ -113,6 +113,41 @@ A change to `spec.endpoint` names another server. It therefore clears `status.se
 
 A `CamundaCluster` on the contract compares `status.serverVersion` with the Elasticsearch floor of its Camunda minor, see [Secondary storage](camundacluster.md#secondary-storage). While the contract reports no version for its endpoint, the cluster waits with `Ready` `False` and reason `ServerVersionUnknown`.
 
+## Snapshot repository
+
+`snapshotRepository` names the snapshot repository that backups write to. A `SearchServer` with a `backupStorage` sets it. For an Elasticsearch that you run yourself, register the repository in Elasticsearch, then set the name:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: SearchConfig
+metadata:
+  name: my-storage-config
+  namespace: my-cluster-ns
+spec:
+  engine: elasticsearch
+  endpoint: "https://my-cluster-es-es-http.my-cluster-ns.svc:9200"
+  credentialsSecretRef:
+    name: my-cluster-es-credentials
+  snapshotRepository: my-cluster-ns.my-cluster-es
+```
+
+The operator asks the server whether the repository is registered, and reports the answer in the condition `SnapshotRepositoryReady`:
+
+```yaml
+status:
+  conditions:
+    - type: SnapshotRepositoryReady
+      status: "True"
+      reason: Registered
+      message: Snapshot repository my-cluster-ns.my-cluster-es is registered in Elasticsearch
+```
+
+The operator asks each time that it reads the version. While the answer is not `Registered`, it asks again every 30 seconds. So a repository that you register after you create the contract shows as `Registered` within 30 seconds.
+
+`SnapshotRepositoryReady` does not change `Ready`. A cluster that takes no backups keeps running while the repository is missing. A contract without `snapshotRepository` has no `SnapshotRepositoryReady` condition. When you remove the field, the condition goes away.
+
+The Elasticsearch user of `credentialsSecretRef` needs the `monitor_snapshot` cluster privilege to read the repository. Without it, the condition reports `NotProbed`. The user that a `SearchServer` creates has it.
+
 ## Deletion
 
 Deleting the contract removes nothing from the search engine. A `CamundaCluster` that names it reports `Ready` `False` with reason `InvalidReference`, and its running workloads stay.
@@ -127,6 +162,9 @@ Deleting the contract removes nothing from the search engine. A `CamundaCluster`
 | `Ready` | `MissingSecret` | A Secret named by `credentialsSecretRef` or `caSecretRef` is missing, or it lacks a configured key. | Create the Secret, or add the key. The message names the Secret and the key. |
 | `Ready` | `InvalidReference` | The key of `caSecretRef` holds no PEM certificate. The message names the Secret and the key. | Put the PEM bundle of the CA in the key. |
 | `Ready` | `ConnectionFailed` | The server did not answer, or it refused the credentials. The message names the endpoint and the error. | Make sure that the endpoint is correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. Make sure that the CA signed the certificate of the server. |
+| `SnapshotRepositoryReady` | `Registered` | The server has the repository of `snapshotRepository`. | Nothing. |
+| `SnapshotRepositoryReady` | `Missing` | The server answered that it has no repository of that name. | Register the repository in Elasticsearch, or correct `snapshotRepository`. |
+| `SnapshotRepositoryReady` | `NotProbed` | The operator did not get an answer. It did not reach the server, or the server refused or failed the question. The message says which. | If `Ready` is not `True`, correct that first. Otherwise, give the Elasticsearch user of `credentialsSecretRef` the `monitor_snapshot` cluster privilege. |
 
 A missing Secret reads:
 

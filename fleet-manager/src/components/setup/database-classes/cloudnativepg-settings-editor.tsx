@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { type ReactNode, useState } from "react";
-import { Panel } from "@/components/cluster/claim-tab";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
@@ -18,55 +16,44 @@ import {
   SelectField,
   TextField,
 } from "@/components/setup/form-parts";
-import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import { fullSchemas } from "@/generated/fieldschema";
-import { classHref } from "@/lib/databaseservers/class-view";
 import {
-  CLASSES_HREF,
-  KNOWN_SETTINGS_GROUP,
-  KNOWN_SETTINGS_KIND,
+  classesHref,
   classesOfSettings,
   serversOfClass,
   settingsHref,
-} from "@/lib/databaseservers/classes";
-import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
-import type { ValidationError } from "@/lib/schema";
-import { classState } from "@/lib/serverclass/state";
-import type {
-  Change,
-  Preview,
-  WriteMode,
-  WriteResult,
-} from "@/lib/write/types";
-import {
-  changeCount,
-  draftErrors,
-  draftOf,
-  type SettingsDraft,
-  specOf,
-  type StorageClassMode,
-  updateChange,
-} from "./settings-draft";
+} from "@/lib/serverclass/classes";
 import {
   type ClassSnapshot,
   type ClassSources,
-  useClassSources,
-} from "./sources";
+  DATABASE_CLASSES,
+} from "@/lib/serverclass/kinds";
+import { type ReadError, unreadKinds } from "@/lib/k8s/unread";
+import type { ValidationError } from "@/lib/schema";
+import type { WriteMode } from "@/lib/write/types";
+import {
+  ClassesPanel,
+  type SettingsActions,
+  SettingsEditorFrame,
+} from "../server-classes/settings-editor-parts";
+import {
+  changeCount,
+  STORAGE_CLASS_MODES,
+  type StorageClassMode,
+} from "../server-classes/settings-draft";
+import { useClassSources } from "../server-classes/sources";
+import {
+  cloudNativePGDraftErrors,
+  cloudNativePGDraftOf,
+  type CloudNativePGSettingsDraft,
+  cloudNativePGSpecOf,
+  cloudNativePGUpdateChange,
+} from "./cloudnativepg-settings-draft";
 
-/** SettingsActions are the writes of the settings editor: the server actions on the page, fakes in tests and stories. */
-export type SettingsActions = {
-  previewChange: (change: Change) => Promise<Preview>;
-  applyChange: (change: Change) => Promise<WriteResult>;
-};
-
-const STORAGE_CLASS_MODES: readonly (readonly [StorageClassMode, string])[] = [
-  ["default", "The default StorageClass of the cluster"],
-  ["none", "No StorageClass: only volumes without a class"],
-  ["named", "A StorageClass by name"],
-];
+const KNOWN_SETTINGS_GROUP = DATABASE_CLASSES.settings.group;
+const KNOWN_SETTINGS_KIND = DATABASE_CLASSES.settings.kind;
 
 /**
  * restartNote says that a parameter change can restart the instances of
@@ -101,7 +88,7 @@ export function CloudNativePGSettingsEditor({
   actions,
 }: {
   name: string;
-  sources: ClassSources;
+  sources: ClassSources<"database">;
   errors: ReadError[];
   stale?: readonly string[];
   mode?: WriteMode;
@@ -117,14 +104,14 @@ export function CloudNativePGSettingsEditor({
     live,
     isNew: false,
     listed: sources.settings.map((s) => s.metadata.name ?? ""),
-    draftOf,
-    listHref: CLASSES_HREF,
+    draftOf: cloudNativePGDraftOf,
+    listHref: classesHref(DATABASE_CLASSES),
     hrefOf: (n) =>
-      settingsHref({
+      settingsHref(DATABASE_CLASSES, {
         group: KNOWN_SETTINGS_GROUP,
         kind: KNOWN_SETTINGS_KIND,
         name: n,
-      }) ?? CLASSES_HREF,
+      }) ?? classesHref(DATABASE_CLASSES),
     onReset: () => setFieldErrors({}),
   });
   const { base, draft, reviewing, locked, trackInput } = editor;
@@ -139,24 +126,28 @@ export function CloudNativePGSettingsEditor({
       );
     }
     return (
-      <Frame name={name} errors={errors}>
+      <SettingsEditorFrame
+        name={name}
+        title={DATABASE_CLASSES.settings.title}
+        errors={errors}
+      >
         <NotRead kinds={[KNOWN_SETTINGS_KIND]} />
-      </Frame>
+      </SettingsEditorFrame>
     );
   }
 
   const errorsOf = (field: string) => (errors: ValidationError[]) =>
     setFieldErrors((all) => ({ ...all, [field]: errors }));
-  const set = (patch: Partial<SettingsDraft>) =>
+  const set = (patch: Partial<CloudNativePGSettingsDraft>) =>
     editor.setDraft((d) => ({ ...d, ...patch }));
-  const own = draftErrors(draft);
+  const own = cloudNativePGDraftErrors(draft);
   const allErrors = [...own, ...Object.values(fieldErrors).flat()];
   const ownError = (path: string) => own.find((e) => e.path === path)?.message;
-  const count = changeCount(base.spec, specOf(base.spec, draft));
+  const count = changeCount(base.spec, cloudNativePGSpecOf(base.spec, draft));
   const ref = { group: KNOWN_SETTINGS_GROUP, kind: KNOWN_SETTINGS_KIND, name };
   const classes = classesOfSettings(sources.classes, ref);
-  const classesRead = !unread.includes("DatabaseServerClass");
-  const servers = unread.includes("DatabaseServer")
+  const classesRead = !unread.includes(DATABASE_CLASSES.classKind);
+  const servers = unread.includes(DATABASE_CLASSES.serverKind)
     ? undefined
     : classes.reduce(
         (sum, cls) =>
@@ -166,7 +157,11 @@ export function CloudNativePGSettingsEditor({
   const note = restartNote(classesRead ? servers : undefined);
 
   return (
-    <Frame name={name} errors={errors}>
+    <SettingsEditorFrame
+      name={name}
+      title={DATABASE_CLASSES.settings.title}
+      errors={errors}
+    >
       {!mode && (
         <p role="alert" className="text-sm text-bad">
           {CHANGES_OFF}
@@ -178,7 +173,12 @@ export function CloudNativePGSettingsEditor({
         </p>
       )}
       {live && settingsUnread && <OldCopy noun="settings object" />}
-      <ClassesPanel classes={classes} read={classesRead} note={note} />
+      <ClassesPanel
+        kind={DATABASE_CLASSES}
+        classes={classes}
+        read={classesRead}
+        note={note}
+      />
       <fieldset
         key={editor.generation}
         {...trackInput}
@@ -238,7 +238,10 @@ export function CloudNativePGSettingsEditor({
             rows={6}
             defaultValue={draft.nodeAffinity}
             onChange={(value) =>
-              set({ nodeAffinity: value as SettingsDraft["nodeAffinity"] })
+              set({
+                nodeAffinity:
+                  value as CloudNativePGSettingsDraft["nodeAffinity"],
+              })
             }
             onErrors={errorsOf("nodeAffinity")}
           />
@@ -248,7 +251,9 @@ export function CloudNativePGSettingsEditor({
             rows={6}
             defaultValue={draft.podAffinity}
             onChange={(value) =>
-              set({ podAffinity: value as SettingsDraft["podAffinity"] })
+              set({
+                podAffinity: value as CloudNativePGSettingsDraft["podAffinity"],
+              })
             }
             onErrors={errorsOf("podAffinity")}
           />
@@ -355,7 +360,10 @@ export function CloudNativePGSettingsEditor({
             errors={allErrors}
             onDiscard={editor.discard}
             onReview={() =>
-              editor.review({ change: updateChange(base, draft), kind: "save" })
+              editor.review({
+                change: cloudNativePGUpdateChange(base, draft),
+                kind: "save",
+              })
             }
           />
         )
@@ -365,7 +373,7 @@ export function CloudNativePGSettingsEditor({
           <Toast result={toast} onDismiss={dismiss} />
         </div>
       )}
-    </Frame>
+    </SettingsEditorFrame>
   );
 }
 
@@ -377,11 +385,14 @@ export function CloudNativePGSettingsEditorLive({
   actions,
 }: {
   name: string;
-  initial: ClassSnapshot;
+  initial: ClassSnapshot<"database">;
   mode?: WriteMode;
   actions: SettingsActions;
 }): ReactNode {
-  const { errors, stale, ...sources } = useClassSources(initial);
+  const { errors, stale, ...sources } = useClassSources(
+    DATABASE_CLASSES,
+    initial,
+  );
   return (
     <CloudNativePGSettingsEditor
       name={name}
@@ -391,90 +402,5 @@ export function CloudNativePGSettingsEditorLive({
       mode={mode}
       actions={actions}
     />
-  );
-}
-
-function Frame({
-  name,
-  errors,
-  children,
-}: {
-  name: string;
-  errors: ReadError[];
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-6">
-      <header className="flex min-w-0 flex-col gap-1">
-        <h1 className="font-heading text-3xl font-bold tracking-[-0.02em] break-all">
-          {name}
-        </h1>
-        <p className="text-sm text-muted">CloudNativePG settings</p>
-      </header>
-      {errors.map((e) => (
-        <p key={e.kind} role="alert" className="text-sm text-bad">
-          Could not read {e.kind}: {e.message}
-        </p>
-      ))}
-      {children}
-    </div>
-  );
-}
-
-function ClassesPanel({
-  classes,
-  read,
-  note,
-}: {
-  classes: readonly DatabaseServerClass[];
-  read: boolean;
-  note: string;
-}) {
-  return (
-    <Panel label="Classes">
-      {!read ? (
-        <NotRead kinds={["DatabaseServerClass"]} />
-      ) : classes.length === 0 ? (
-        <p className="text-sm text-muted">No class uses these settings.</p>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-2">
-            {classes.map((cls) => {
-              const className = cls.metadata.name ?? "";
-              const accepted = cls.status?.conditions?.find(
-                (c) => c.type === "Accepted",
-              );
-              return (
-                <li
-                  key={className}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-                >
-                  <Link
-                    href={classHref(className)}
-                    className="relative font-mono text-info underline hit-area hover:text-text"
-                  >
-                    {className}
-                  </Link>
-                  {accepted ? (
-                    <ConditionBadge type="Accepted" condition={accepted} />
-                  ) : (
-                    <span className="text-warn">{classState(cls).text}</span>
-                  )}
-                  {accepted?.status === "False" && accepted.message && (
-                    <span className="text-text-2">{accepted.message}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <p
-            role="note"
-            className="rounded-md border border-warn/40 bg-warn/10 p-3 text-sm text-text"
-          >
-            {note}
-          </p>
-        </>
-      )}
-    </Panel>
   );
 }

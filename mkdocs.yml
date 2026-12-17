@@ -101,6 +101,7 @@ nav:
       - Management planes: fleet-manager/management-planes.md
       - Environments: fleet-manager/environments.md
       - Database classes: fleet-manager/database-classes.md
+      - Search classes: fleet-manager/search-classes.md
       - Platform config and connections: fleet-manager/platform-and-connections.md
       - Presets and releases: fleet-manager/presets-and-releases.md
       - Plugins: fleet-manager/registrations.md
@@ -116,6 +117,7 @@ nav:
       - Claims: guides/claims.md
       - Write a plugin: guides/writing-a-plugin.md
       - Write a class controller: guides/writing-a-class-controller.md
+      - Write a search class controller: guides/writing-a-search-class-controller.md
   - CRD reference:
       - Overview: crds/index.md
       - Cluster:

@@ -4753,7 +4753,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfigspec"
       },
       "spec.snapshotRepository": {
-        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. A SearchServer of the class eck with a\nbackupStorage registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The name is part of a URL\npath of the Elasticsearch API, so it permits only a small set of\ncharacters.",
+        "description": "SnapshotRepository names the snapshot repository in this Elasticsearch\ncluster that backups write to. A SearchServer of the class eck with a\nbackupStorage registers the repository and sets this field in the\nSearchConfig that it publishes. For an Elasticsearch cluster that this\noperator does not manage, register the repository yourself and then\nset this field. A cluster that takes backups needs it, and reports\nReady reason InvalidReference without it. The operator asks the server\nwhether the repository is registered, and reports the answer in the\ncondition SnapshotRepositoryReady. The name is part of a URL path of\nthe Elasticsearch API, so it permits only a small set of characters.",
         "anchor": "#searchconfigspec"
       },
       "status": {
@@ -4761,7 +4761,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#searchconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, InvalidReference, or\nConnectionFailed.",
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, InvalidReference, or\nConnectionFailed. The SnapshotRepositoryReady condition reports whether\nthe repository of spec.snapshotRepository is registered in the server.\nIts reason is Registered (True), Missing (False), or NotProbed\n(Unknown) when the operator did not get an answer. The condition is\nabsent when spec.snapshotRepository is empty, and it never changes\nReady.",
         "anchor": "#searchconfigstatus"
       },
       "status.observedGeneration": {

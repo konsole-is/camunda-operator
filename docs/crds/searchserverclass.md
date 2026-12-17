@@ -25,7 +25,7 @@ graph LR
 
 ## Controller
 
-`spec.controller` names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves `camunda.io/eck`. A plugin can serve a controller of its own name, for example for a managed search service of a cloud. `spec.controller` cannot change after you create the class.
+`spec.controller` names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves `camunda.io/eck`. A plugin can serve a controller of its own name, for example for a managed search service of a cloud. [Write a search class controller](../guides/writing-a-search-class-controller.md) describes what such a controller does. `spec.controller` cannot change after you create the class.
 
 Only the controller that the class names writes the status of the class and of its servers. A class that no controller serves has no status, and its servers have none either. When the controller stops later, the class and its servers keep their last status, and nothing updates it.
 
@@ -176,3 +176,4 @@ spec:
 - [ECKSettings](ecksettings.md): the settings of the controller `camunda.io/eck`.
 - [Environment](environment.md#policy): lists the classes that a claim can use in `spec.searchServerClasses`.
 - [DatabaseServerClass](databaseserverclass.md): the class kind of a database server.
+- [Write a search class controller](../guides/writing-a-search-class-controller.md): serve a class with a controller of your own.

@@ -71,3 +71,81 @@ func TestObjectsFailsAtOnceWhenTheBucketOfTheTemplateIsMissing(t *testing.T) {
 	require.NoError(t, s.client.List(t.Context(), &servers))
 	assert.Empty(t, servers.Items, "the run creates no object")
 }
+
+func TestContractReadyForGenerationNamesWhatTheContractLacks(t *testing.T) {
+	ready := func(status metav1.ConditionStatus, reason, message string, generation int64) []metav1.Condition {
+		return []metav1.Condition{{
+			Type:               v1.ConditionReady,
+			Status:             status,
+			Reason:             reason,
+			Message:            message,
+			ObservedGeneration: generation,
+		}}
+	}
+	tests := []struct {
+		name       string
+		conditions []metav1.Condition
+		want       string
+	}{
+		{"no Ready", nil, "the contract has no Ready condition"},
+		{
+			"Ready=False",
+			ready(metav1.ConditionFalse, v1.ReasonConnectionFailed, "refused", 2),
+			"the contract has Ready=False with the reason ConnectionFailed: refused",
+		},
+		{
+			"Ready=True for an older generation",
+			ready(metav1.ConditionTrue, v1.ReasonHealthy, "", 1),
+			"the Ready condition of the contract has observedGeneration 1, and the contract has generation 2",
+		},
+		{"Ready=True for the generation", ready(metav1.ConditionTrue, v1.ReasonHealthy, "", 2), ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			contract := &v1.SearchConfig{
+				ObjectMeta: metav1.ObjectMeta{Generation: 2},
+				Status:     v1.SearchConfigStatus{Conditions: tt.conditions},
+			}
+
+			err := contractReadyForGeneration(contract)
+
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.EqualError(t, err, tt.want)
+		})
+	}
+
+	assert.EqualError(
+		t,
+		contractReadyForGeneration(&v1.DatabaseServerConfig{}),
+		"the contract has no Ready condition",
+		"the helper takes the contract of each kind",
+	)
+}
+
+func TestCredentialsProblemsNamesTheFieldTheSecretAndEachEmptyKey(t *testing.T) {
+	secret := func(data map[string][]byte) *corev1.Secret { return &corev1.Secret{Data: data} }
+
+	assert.Equal(
+		t,
+		[]string{"the Secret s of credentialsSecretRef does not exist"},
+		credentialsProblems(v1.LocalCredentialsSecretRef{Name: "s"}, "credentialsSecretRef", nil),
+	)
+	assert.Equal(
+		t,
+		[]string{"the Secret s has no value under the key password"},
+		credentialsProblems(
+			v1.LocalCredentialsSecretRef{Name: "s"},
+			"credentialsSecretRef",
+			secret(map[string][]byte{"username": []byte("u")}),
+		),
+	)
+	assert.Nil(t, credentialsProblems(
+		v1.LocalCredentialsSecretRef{Name: "s", PasswordKey: "pw"},
+		"credentialsSecretRef",
+		secret(map[string][]byte{"username": []byte("u"), "pw": []byte("p")}),
+	))
+}

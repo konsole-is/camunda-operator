@@ -24,4 +24,8 @@ limitations under the License.
 // RunClass checks a controller that serves a DatabaseServerClass, against
 // the duties of the guide for class controllers. It uses only the Kubernetes
 // API.
+//
+// RunSearchClass checks a controller that serves a SearchServerClass,
+// against the duties of the guide for search class controllers. It uses
+// only the Kubernetes API.
 package conformance

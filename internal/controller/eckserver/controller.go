@@ -251,6 +251,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.all())
 
+	if err := r.removeSupersededContracts(ctx, &server, resolved.values); err != nil {
+		return ctrl.Result{}, errors.Join(reconcileErr, err)
+	}
+
 	// Read after the components: the registration keys on the UID of the ECK
 	// resource that the elasticsearch component applies.
 	volumes, err := r.dataVolumes(ctx, &server)

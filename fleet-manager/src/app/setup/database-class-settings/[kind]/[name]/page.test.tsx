@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import type { Change } from "@/lib/write/types";
 import { applySettingsChange, previewSettingsChange } from "../../actions";
-import ClassSettingsPage, { dynamic } from "./page";
+import DatabaseClassSettingsPage, { dynamic } from "./page";
 
 const served = vi.hoisted(() => ({
   // failing is a kind whose read fails, stale a kind whose watch is overdue
@@ -97,13 +97,16 @@ const params = (kind: string, name: string) => ({
   searchParams: Promise.resolve({}),
 });
 const show = async (name = "default") =>
-  render(await ClassSettingsPage(params("CloudNativePGSettings", name)), {
-    wrapper: GitPushesProvider,
-  });
+  render(
+    await DatabaseClassSettingsPage(params("CloudNativePGSettings", name)),
+    {
+      wrapper: GitPushesProvider,
+    },
+  );
 const section = (title: string) =>
   screen.getByText(title, { selector: "summary" }).parentElement!;
 
-describe("ClassSettingsPage", () => {
+describe("DatabaseClassSettingsPage", () => {
   it("shows the settings with the classes that use them and the servers that a restart reaches", async () => {
     await show();
     expect(dynamic).toBe("force-dynamic");
@@ -131,7 +134,7 @@ describe("ClassSettingsPage", () => {
     ["another kind", "ManagedPostgresSettings", "default"],
     ["settings that do not exist", "CloudNativePGSettings", "gone"],
   ])("answers not found for %s", async (_case, kind, name) => {
-    await expect(ClassSettingsPage(params(kind, name))).rejects.toThrow(
+    await expect(DatabaseClassSettingsPage(params(kind, name))).rejects.toThrow(
       "NEXT_NOT_FOUND",
     );
   });

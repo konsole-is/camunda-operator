@@ -81,9 +81,10 @@ export interface SearchConfigSpec {
    * SearchConfig that it publishes. For an Elasticsearch cluster that this
    * operator does not manage, register the repository yourself and then
    * set this field. A cluster that takes backups needs it, and reports
-   * Ready reason InvalidReference without it. The name is part of a URL
-   * path of the Elasticsearch API, so it permits only a small set of
-   * characters.
+   * Ready reason InvalidReference without it. The operator asks the server
+   * whether the repository is registered, and reports the answer in the
+   * condition SnapshotRepositoryReady. The name is part of a URL path of
+   * the Elasticsearch API, so it permits only a small set of characters.
    */
   snapshotRepository?: string;
 }
@@ -94,7 +95,12 @@ export interface SearchConfigStatus {
   /**
    * Conditions represent the current validation state. The Ready condition
    * has the reasons Healthy, MissingSecret, InvalidReference, or
-   * ConnectionFailed.
+   * ConnectionFailed. The SnapshotRepositoryReady condition reports whether
+   * the repository of spec.snapshotRepository is registered in the server.
+   * Its reason is Registered (True), Missing (False), or NotProbed
+   * (Unknown) when the operator did not get an answer. The condition is
+   * absent when spec.snapshotRepository is empty, and it never changes
+   * Ready.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */

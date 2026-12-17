@@ -1,7 +1,7 @@
 import path from "node:path";
 import type { KubeConfig } from "@kubernetes/client-node";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { CLASS_SETTINGS_READ_LABEL } from "@/lib/databaseservers/settings-object";
+import { CLASS_SETTINGS_READ_LABEL } from "@/lib/serverclass/settings-object";
 import { readSettingsObject } from "@/lib/k8s/settings-object";
 import { type Envtest, startEnvtest } from "../envtest/envtest";
 import { kubeRequest } from "../scenarios/kube";

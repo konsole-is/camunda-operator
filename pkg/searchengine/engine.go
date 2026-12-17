@@ -84,6 +84,11 @@ type OptimizeEnv struct {
 	IndexReplicas          string
 }
 
+// Names returns the name of each engine that For accepts, in a fixed order.
+func Names() []v1.SearchEngine {
+	return []v1.SearchEngine{v1.SearchEngineElasticsearch}
+}
+
 // For returns the engine called engine. It returns an error for a name that
 // the operator does not support, the empty name included.
 func For(engine v1.SearchEngine) (Engine, error) {
@@ -154,35 +159,45 @@ func For(engine v1.SearchEngine) (Engine, error) {
 // version that is not strict semantic versioning, such as "9.4", does not
 // meet it.
 func (e Engine) AllowsVersion(facts camundaversion.Facts, version string) bool {
-	return facts.Elasticsearch.AllowsVersion(version)
+	return e.Floor(facts).AllowsVersion(version)
+}
+
+// Floor returns the lowest server versions of the engine that the Camunda
+// minor of facts allows.
+func (e Engine) Floor(facts camundaversion.Facts) camundaversion.ESFloor {
+	return facts.Elasticsearch
 }
 
 // FloorText names the lowest server versions that facts allow, such as
 // "Elasticsearch 8.19 or later, or 9.4 or later", for a message.
 func (e Engine) FloorText(facts camundaversion.Facts) string {
-	return e.floorText(facts.Elasticsearch)
+	return e.floorText(e.Floor(facts))
 }
 
 // AllowsLowestVersion reports whether a server version of the engine, such as
 // "9.2.1", meets the floor of at least one supported Camunda minor. A version
 // that is not strict semantic versioning does not meet it.
 func (e Engine) AllowsLowestVersion(version string) bool {
-	return lowestElasticsearchFloor().AllowsVersion(version)
+	return e.LowestFloor().AllowsVersion(version)
+}
+
+// LowestFloor returns, per major, the lowest floor of the engine of all
+// supported Camunda minors.
+func (e Engine) LowestFloor() camundaversion.ESFloor {
+	return lowestElasticsearchFloor()
 }
 
 // LowestFloorText names the lowest server versions that any supported
 // Camunda minor allows, such as "Elasticsearch 8.19 or later, or 9.2 or
 // later", for a message.
 func (e Engine) LowestFloorText() string {
-	return e.floorText(lowestElasticsearchFloor())
+	return e.floorText(e.LowestFloor())
 }
 
 func (e Engine) floorText(floor camundaversion.ESFloor) string {
 	return fmt.Sprintf("%s 8.%d or later, or 9.%d or later", e.DisplayName, floor.Major8Minor, floor.Major9Minor)
 }
 
-// lowestElasticsearchFloor returns, per major, the lowest floor of all
-// supported Camunda minors.
 func lowestElasticsearchFloor() camundaversion.ESFloor {
 	var lowest camundaversion.ESFloor
 	for i, minor := range camundaversion.Minors() {

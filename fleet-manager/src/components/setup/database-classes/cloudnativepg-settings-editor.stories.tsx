@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, within } from "storybook/test";
 import { CloudNativePGSettingsEditor } from "./cloudnativepg-settings-editor";
 import { classFixtures, fullSettingsSpec } from "./fixtures";
-import type { ClassSources } from "./sources";
+import type { ClassSources } from "@/lib/serverclass/kinds";
 
-function withFullSettings(): ClassSources {
+function withFullSettings(): ClassSources<"database"> {
   const sources = classFixtures();
   sources.settings[0].spec = structuredClone(fullSettingsSpec);
   return sources;

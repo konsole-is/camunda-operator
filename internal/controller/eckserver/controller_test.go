@@ -1134,3 +1134,63 @@ var _ = Describe("SearchServer snapshot repository", func() {
 		Expect(conditionOf(server, v1.ConditionSnapshotRepositoryReady)).To(BeNil())
 	})
 })
+
+// renameSearchConfig sets spec.searchConfig of server to the name called name.
+func renameSearchConfig(server *v1.SearchServer, name string) {
+	GinkgoHelper()
+
+	Eventually(func(g Gomega) {
+		var latest v1.SearchServer
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+		latest.Spec.SearchConfig = name
+		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+}
+
+var _ = Describe("SearchServer contract rename", func() {
+	It("removes the SearchConfig it published under the previous name", func() {
+		server := serverInNewNamespace(eck.ShippedClass, func(*v1.SearchServerSpec) {})
+		previous := fetchSearchConfig(server)
+
+		renameSearchConfig(server, server.Spec.SearchConfig+"-renamed")
+
+		Eventually(func(g Gomega) {
+			var renamed v1.SearchConfig
+			key := client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.SearchConfig + "-renamed"}
+			g.Expect(k8sClient.Get(ctx, key, &renamed)).To(Succeed())
+			g.Expect(metav1.IsControlledBy(&renamed, latestServer(g, server))).To(BeTrue())
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(previous), &v1.SearchConfig{})).
+				To(MatchError(apierrors.IsNotFound, "not found"))
+		}, timeout, interval).Should(Succeed())
+	})
+
+	It("leaves a SearchConfig that it does not control where it is", func() {
+		server := serverInNewNamespace(eck.ShippedClass, func(*v1.SearchServerSpec) {})
+		previous := fetchSearchConfig(server)
+
+		// The label of this server, and no owner reference. A label is a
+		// value anybody can write.
+		stranger := &v1.SearchConfig{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      server.Spec.SearchConfig + "-stranger",
+				Namespace: server.Namespace,
+				Labels:    map[string]string{labels.SearchServerKey: server.Name},
+			},
+			Spec: v1.SearchConfigSpec{
+				Engine:               v1.SearchEngineElasticsearch,
+				Endpoint:             "https://search.example.svc:9200",
+				CredentialsSecretRef: v1.LocalCredentialsSecretRef{Name: "somebody-elses"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, stranger)).To(Succeed())
+
+		renameSearchConfig(server, server.Spec.SearchConfig+"-renamed")
+
+		Eventually(func() error {
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(previous), &v1.SearchConfig{})
+		}, timeout, interval).Should(MatchError(apierrors.IsNotFound, "not found"))
+		Consistently(func() error {
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), &v1.SearchConfig{})
+		}, "2s", interval).Should(Succeed())
+	})
+})
