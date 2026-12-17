@@ -1,0 +1,321 @@
+{
+  "components": {
+    "setup-search-classes-ecksettingseditor": {
+      "id": "setup-search-classes-ecksettingseditor",
+      "name": "ECKSettingsEditor",
+      "path": "./src/components/setup/search-classes/eck-settings-editor.stories.tsx",
+      "import": "import { ECKSettingsEditor } from './eck-settings-editor';\nimport { searchClassFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-search-classes-ecksettingseditor--shipped": {
+          "id": "setup-search-classes-ecksettingseditor--shipped",
+          "name": "Shipped settings",
+          "snippet": "const Shipped = (args) => <ECKSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\"\n  sources={searchClassFixtures()}\n  errors={[]}\n  mode=\"direct\"\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const Shipped = (args) => <ECKSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={searchClassFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n  errors={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n  mode=\"direct\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-search-classes-ecksettingseditor--full": {
+          "id": "setup-search-classes-ecksettingseditor--full",
+          "name": "Settings with every field set",
+          "snippet": "const Full = (args) => <ECKSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\"\n  sources={withFullSettings()}\n  errors={[]}\n  mode=\"direct\"\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const Full = (args) => <ECKSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={withFullSettings()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n  errors={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n  mode=\"direct\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `withFullSettings` could not be resolved statically."
+        },
+        "setup-search-classes-ecksettingseditor--with-errors": {
+          "id": "setup-search-classes-ecksettingseditor--with-errors",
+          "name": "Settings with errors",
+          "snippet": "const WithErrors = (args) => <ECKSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\"\n  sources={searchClassFixtures()}\n  errors={[]}\n  mode=\"direct\"\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const WithErrors = (args) => <ECKSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={searchClassFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n  errors={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n  mode=\"direct\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-search-classes-ecksettingseditor--not-current": {
+          "id": "setup-search-classes-ecksettingseditor--not-current",
+          "name": "Settings and classes that are not current",
+          "snippet": "const NotCurrent = (args) => <ECKSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\"\n  sources={searchClassFixtures()}\n  errors={[]}\n  mode=\"direct\"\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n  stale={[\"ECKSettings\", \"SearchServerClass\"]}\n/>;",
+          "template": [
+            "const NotCurrent = (args) => <ECKSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={searchClassFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n  errors={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n  mode=\"direct\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "stale",
+              "text": "\n  stale={[\"ECKSettings\", \"SearchServerClass\"]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions",
+                "stale"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "setup-search-classes-ecksettingseditor--changes-off": {
+          "id": "setup-search-classes-ecksettingseditor--changes-off",
+          "name": "Changes off",
+          "snippet": "const ChangesOff = (args) => <ECKSettingsEditor\n  key={JSON.stringify(args.sources.settings)}\n  name=\"default\"\n  sources={searchClassFixtures()}\n  errors={[]}\n  mode={undefined}\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const ChangesOff = (args) => <ECKSettingsEditor",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.sources.settings)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": "\n  name=\"default\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={searchClassFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n  errors={[]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n  mode={undefined}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n  actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "name",
+                "sources",
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -4,13 +4,28 @@
       "id": "setup-database-classes-classdetail",
       "path": "./src/components/setup/database-classes/class-detail.stories.tsx",
       "name": "ClassDetailPage",
-      "description": "ClassDetailPage is the read-only page of the database class called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While DatabaseServerClass is not read and the page has a\ncopy of the class, the page shows that copy and says that the copy can\nbe old. Once a read of DatabaseServerClass has no class of the name, the\npage says that it no longer exists.",
+      "description": "ClassDetailPage is the read-only page of the class of kind called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While the class kind is not read and the page has a copy\nof the class, the page shows that copy and says that the copy can be\nold. Once a read of the class kind has no class of the name, the page\nsays that it no longer exists.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "ClassDetailPage",
         "exportName": "ClassDetailPage",
-        "filePath": "src/components/setup/database-classes/class-detail.tsx",
+        "filePath": "src/components/setup/server-classes/class-detail.tsx",
         "props": {
+          "kind": {
+            "name": "kind",
+            "required": true,
+            "type": {
+              "name": "ServerClassKind"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
+              }
+            ]
+          },
           "name": {
             "name": "name",
             "required": true,
@@ -22,7 +37,7 @@
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
               }
             ]
           },
@@ -37,7 +52,7 @@
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
               }
             ]
           },
@@ -52,7 +67,7 @@
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
               }
             ]
           },
@@ -70,7 +85,7 @@
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
               }
             ]
           },
@@ -90,13 +105,27 @@
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "src/components/setup/database-classes/class-detail.tsx"
+                "fileName": "src/components/setup/server-classes/class-detail.tsx"
               }
             ]
           }
         }
       },
       "argTypes": {
+        "kind": {
+          "name": "kind",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ServerClassKind"
+          },
+          "table": {
+            "type": {
+              "summary": "ServerClassKind"
+            }
+          }
+        },
         "name": {
           "name": "name",
           "description": "",
