@@ -24,6 +24,7 @@ limitations under the License.
 // host that does not exist, with a Secret of its own. The Kind of the
 // Options picks the server kind. For a database class, it answers a recovery
 // request at once, and it starts the restore span at the creation of the
-// server. A Defect in the Options makes it break one duty of the guide for
+// server. For a search class, it registers the snapshot repository of a
+// server through a hook of the Options. A Defect in the Options makes it break one duty of the guide for
 // class controllers.
 package echoclass

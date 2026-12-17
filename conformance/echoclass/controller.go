@@ -84,12 +84,22 @@ func New(opts Options) (*Controller, error) {
 }
 
 // SetupWithManager adds the class controller and the server controller to
-// mgr, named echoclass-class and echoclass-server.
+// mgr. For KindDatabase, they are named echoclass-class and
+// echoclass-server. For KindSearch, they are named echoclass-search-class and
+// echoclass-search-server.
 func (c *Controller) SetupWithManager(mgr ctrl.Manager) error {
-	return setup(mgr, &reconciler[*v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]{
-		kind: databaseKind{},
-		opts: c.opts,
-	})
+	switch c.opts.Kind {
+	case KindSearch:
+		return setup(mgr, &reconciler[*v1.SearchServer, *v1.SearchServerClass, *v1.SearchConfig]{
+			kind: searchKind{},
+			opts: c.opts,
+		})
+	default:
+		return setup(mgr, &reconciler[*v1.DatabaseServer, *v1.DatabaseServerClass, *v1.DatabaseServerConfig]{
+			kind: databaseKind{},
+			opts: c.opts,
+		})
+	}
 }
 
 // reconciler holds the duties that each server kind shares, for the servers

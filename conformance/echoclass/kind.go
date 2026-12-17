@@ -36,6 +36,12 @@ const (
 	// creation of the server, and lists the bucket of spec.backupStorage in
 	// status.objectStorageRefs.
 	KindDatabase Kind = ""
+	// KindSearch serves SearchServerClasses. For a SearchServer, the
+	// controller publishes a SearchConfig. For a server with
+	// spec.backupStorage, it registers the snapshot repository
+	// <namespace>.<name> through Options.RegisterRepository, then publishes
+	// the name in status.snapshotRepository and in the contract.
+	KindSearch Kind = "Search"
 )
 
 // object is a server, a class, or a contract of a server kind.

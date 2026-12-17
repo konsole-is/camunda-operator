@@ -112,42 +112,18 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 				}
 			}
 		},
-		ginkgo.Entry(
-			"Accepted on missing settings",
-			echoclass.Options{Defect: echoclass.DefectAcceptsMissingSettings},
-			ClassAccepted,
-			v1.ReasonInvalidParameters,
-		),
-		ginkgo.Entry(
-			"a status on a server of another class, a second after its own server is Ready",
-			echoclass.Options{Defect: echoclass.DefectServesForeign, ForeignDelay: time.Second},
-			ClassOwnOnly,
-			"has a status",
-		),
-		ginkgo.Entry(
-			"a stale status.observedGeneration",
-			echoclass.Options{Defect: echoclass.DefectStaleGeneration},
-			ClassServerReady,
-			"observedGeneration",
-		),
-		ginkgo.Entry(
-			"a server without the size form",
-			echoclass.Options{Defect: echoclass.DefectIgnoresSizeForm},
-			ClassSizeForm,
-			v1.ReasonSizeFormMissing,
-		),
-		ginkgo.Entry(
-			"a server with missing settings",
-			echoclass.Options{Defect: echoclass.DefectIgnoresMissingSettings},
-			ClassSettingsMissing,
-			v1.ReasonClassNotAccepted,
-		),
-		ginkgo.Entry(
-			"a contract without owner",
-			echoclass.Options{Defect: echoclass.DefectContractWithoutOwner},
-			ClassContract,
-			"owner",
-		),
+		sharedDefectEntries(sharedCheckIDs{
+			accepted:        ClassAccepted,
+			ownOnly:         ClassOwnOnly,
+			serverReady:     ClassServerReady,
+			sizeForm:        ClassSizeForm,
+			settingsMissing: ClassSettingsMissing,
+			contract:        ClassContract,
+			contractRename:  ClassContractRename,
+			suspend:         ClassSuspend,
+			finalizer:       ClassFinalizer,
+			deleted:         ClassDelete,
+		}),
 		ginkgo.Entry(
 			"a bucket left out of the restore span",
 			echoclass.Options{Defect: echoclass.DefectUnlistedBucket},
@@ -159,36 +135,6 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 			echoclass.Options{Defect: echoclass.DefectReplacesContract},
 			ClassRecovery,
 			"spec.recovery",
-		),
-		ginkgo.Entry(
-			"an old contract kept",
-			echoclass.Options{Defect: echoclass.DefectKeepsOldContract},
-			ClassContractRename,
-			"still exists",
-		),
-		ginkgo.Entry(
-			"no reason Suspended",
-			echoclass.Options{Defect: echoclass.DefectNoSuspendedReason},
-			ClassSuspend,
-			"not Suspended",
-		),
-		ginkgo.Entry(
-			"no class finalizer",
-			echoclass.Options{Defect: echoclass.DefectNoClassFinalizer},
-			ClassFinalizer,
-			"the class is gone",
-		),
-		ginkgo.Entry(
-			"a class finalizer removed while its server is still deleted",
-			echoclass.Options{Defect: echoclass.DefectReleasesClassEarly, CleanupDelay: 2 * time.Second},
-			ClassFinalizer,
-			"the class is gone while the server still exists",
-		),
-		ginkgo.Entry(
-			"a contract left after the delete",
-			echoclass.Options{Defect: echoclass.DefectLeavesContract},
-			ClassDelete,
-			"-renamed still exists",
 		),
 	)
 
@@ -210,8 +156,88 @@ var _ = ginkgo.Describe("The echoclass controller", func() {
 	)
 })
 
+// sharedCheckIDs are the IDs of the checks of one class kind that the
+// defects of every kind break.
+type sharedCheckIDs struct {
+	accepted, ownOnly, serverReady, sizeForm, settingsMissing CheckID
+	contract, contractRename, suspend, finalizer, deleted     CheckID
+}
+
+// sharedDefectEntries are the table entries of the defects of every kind:
+// the defect, the check of ids that it fails, and a part of the message.
+func sharedDefectEntries(ids sharedCheckIDs) []ginkgo.TableEntry {
+	return []ginkgo.TableEntry{
+		ginkgo.Entry(
+			"Accepted on missing settings",
+			echoclass.Options{Defect: echoclass.DefectAcceptsMissingSettings},
+			ids.accepted,
+			v1.ReasonInvalidParameters,
+		),
+		ginkgo.Entry(
+			"a status on a server of another class, a second after its own server is Ready",
+			echoclass.Options{Defect: echoclass.DefectServesForeign, ForeignDelay: time.Second},
+			ids.ownOnly,
+			"has a status",
+		),
+		ginkgo.Entry(
+			"a stale status.observedGeneration",
+			echoclass.Options{Defect: echoclass.DefectStaleGeneration},
+			ids.serverReady,
+			"observedGeneration",
+		),
+		ginkgo.Entry(
+			"a server without the size form",
+			echoclass.Options{Defect: echoclass.DefectIgnoresSizeForm},
+			ids.sizeForm,
+			v1.ReasonSizeFormMissing,
+		),
+		ginkgo.Entry(
+			"a server with missing settings",
+			echoclass.Options{Defect: echoclass.DefectIgnoresMissingSettings},
+			ids.settingsMissing,
+			v1.ReasonClassNotAccepted,
+		),
+		ginkgo.Entry(
+			"a contract without owner",
+			echoclass.Options{Defect: echoclass.DefectContractWithoutOwner},
+			ids.contract,
+			"owner",
+		),
+		ginkgo.Entry(
+			"an old contract kept",
+			echoclass.Options{Defect: echoclass.DefectKeepsOldContract},
+			ids.contractRename,
+			"still exists",
+		),
+		ginkgo.Entry(
+			"no reason Suspended",
+			echoclass.Options{Defect: echoclass.DefectNoSuspendedReason},
+			ids.suspend,
+			"not Suspended",
+		),
+		ginkgo.Entry(
+			"no class finalizer",
+			echoclass.Options{Defect: echoclass.DefectNoClassFinalizer},
+			ids.finalizer,
+			"the class is gone",
+		),
+		ginkgo.Entry(
+			"a class finalizer removed while its server is still deleted",
+			echoclass.Options{Defect: echoclass.DefectReleasesClassEarly, CleanupDelay: 2 * time.Second},
+			ids.finalizer,
+			"the class is gone while the server still exists",
+		),
+		ginkgo.Entry(
+			"a contract left after the delete",
+			echoclass.Options{Defect: echoclass.DefectLeavesContract},
+			ids.deleted,
+			"-renamed still exists",
+		),
+	}
+}
+
 // installEchoClass creates the settings default of the echoclass controller
-// and the class echo that names them.
+// and the classes echo and echo-search that name them.
 func installEchoClass() {
 	settings := &unstructured.Unstructured{}
 	settings.SetGroupVersionKind(echoclass.SettingsGVK)
@@ -221,6 +247,18 @@ func installEchoClass() {
 	Expect(k8sClient.Create(ctx, &v1.DatabaseServerClass{
 		ObjectMeta: metav1.ObjectMeta{Name: echoClass},
 		Spec: v1.DatabaseServerClassSpec{
+			Controller: echoController,
+			ParametersRef: &v1.ClassParametersRef{
+				Group: echoclass.SettingsGVK.Group,
+				Kind:  echoclass.SettingsGVK.Kind,
+				Name:  "default",
+			},
+		},
+	})).To(Succeed())
+
+	Expect(k8sClient.Create(ctx, &v1.SearchServerClass{
+		ObjectMeta: metav1.ObjectMeta{Name: echoSearchClass},
+		Spec: v1.SearchServerClassSpec{
 			Controller: echoController,
 			ParametersRef: &v1.ClassParametersRef{
 				Group: echoclass.SettingsGVK.Group,
@@ -312,11 +350,22 @@ func classRun(opts echoclass.Options) ClassConfig {
 // each. It expects that the cleanup of the run succeeds and leaves no object
 // of the run.
 func runAllClass(cfg ClassConfig) map[CheckID]outcome {
-	steps, err := planClass(cfg, classChecks)
+	return runAllServerClass(cfg, classChecks, func(s *classSuite) { s.clockGap = classSelfTestClockGap })
+}
+
+// runAllServerClass runs each check of registry against cfg, after tune
+// changes the suite, and returns the outcome of each. It expects that the
+// cleanup of the run succeeds and leaves no object of the run.
+func runAllServerClass[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
+	cfg Cfg,
+	registry []serverClassCheck[Cfg, S, C, K],
+	tune func(*serverClassSuite[Cfg, S, C, K]),
+) map[CheckID]outcome {
+	steps, err := planClass(cfg, registry)
 	Expect(err).NotTo(HaveOccurred())
 
-	s := newClassSuite(cfg, restCfg, k8sClient)
-	s.clockGap = classSelfTestClockGap
+	s := newServerClassSuite[Cfg, S, C, K](cfg, restCfg, k8sClient)
+	tune(s)
 	got := make(map[CheckID]outcome, len(steps))
 	for _, st := range steps {
 		if st.skipReason != "" {
@@ -332,7 +381,7 @@ func runAllClass(cfg ClassConfig) map[CheckID]outcome {
 		got[st.check.ID] = outcome{err: err}
 	}
 
-	closeClassRun(s)
+	closeServerClassRun(s)
 
 	return got
 }
@@ -340,26 +389,39 @@ func runAllClass(cfg ClassConfig) map[CheckID]outcome {
 // closeClassRun runs the cleanups of s, and expects that no server, class,
 // contract, or Secret of the run is left.
 func closeClassRun(s *classSuite) {
+	closeServerClassRun(s)
+}
+
+// closeServerClassRun runs the cleanups of s, and expects that no server,
+// contract, or Secret is left in the namespace of the run, and no class of
+// the run.
+func closeServerClassRun[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
+	s *serverClassSuite[Cfg, S, C, K],
+) {
 	Expect(s.close(ctx)).To(Succeed())
 
-	inRun := client.InNamespace(s.cfg.Namespace)
-	var servers v1.DatabaseServerList
-	Expect(k8sClient.List(ctx, &servers, inRun)).To(Succeed())
-	Expect(servers.Items).To(BeEmpty())
-
-	var contracts v1.DatabaseServerConfigList
-	Expect(k8sClient.List(ctx, &contracts, inRun)).To(Succeed())
-	Expect(contracts.Items).To(BeEmpty())
+	inRun := client.InNamespace(s.settings.Namespace)
+	for _, kind := range []string{s.kind.newServer().GetKind(), s.kind.newContract().GetKind()} {
+		Expect(listOf(kind, inRun)).To(BeEmpty(), "the %ss of the run", kind)
+	}
 
 	var secrets corev1.SecretList
 	Expect(k8sClient.List(ctx, &secrets, inRun)).To(Succeed())
 	Expect(secrets.Items).To(BeEmpty())
 
 	if s.prepared != nil && s.prepared.run != "" {
-		var classes v1.DatabaseServerClassList
-		Expect(k8sClient.List(ctx, &classes, client.MatchingLabels{labelClassRun: s.prepared.run})).To(Succeed())
-		Expect(classes.Items).To(BeEmpty())
+		classes := listOf(s.kind.newClass().GetKind(), client.MatchingLabels{labelClassRun: s.prepared.run})
+		Expect(classes).To(BeEmpty())
 	}
+}
+
+// listOf lists the objects of the kind called kind of the core group.
+func listOf(kind string, opts ...client.ListOption) []unstructured.Unstructured {
+	var list unstructured.UnstructuredList
+	list.SetGroupVersionKind(v1.GroupVersion.WithKind(kind + "List"))
+	Expect(k8sClient.List(ctx, &list, opts...)).To(Succeed())
+
+	return list.Items
 }
 
 // refuseSizeServers installs an admission policy that refuses each server
