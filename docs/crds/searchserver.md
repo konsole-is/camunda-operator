@@ -153,6 +153,8 @@ The server publishes the `SearchConfig` that `spec.searchConfig` names, in the n
 
 The contract appears only after the user Secret exists. Until then, `StorageContractReady` is `False` with reason `Blocked`.
 
+If you change `spec.searchConfig`, the server publishes the contract under the new name. After that, it removes the contract of the old name. A `SearchConfig` that this server does not control stays where it is. A `CamundaCluster` that still names the old contract reports `Ready` `False` with reason `InvalidReference`. Point it at the new name.
+
 The operator generates the password of the user `camunda` once and keeps it. To rotate it, delete the Secret `my-cluster-es-es-user`. The server then publishes a new password, and each `CamundaCluster` that uses the contract restarts its pods with it.
 
 The Elasticsearch pods and their data volumes carry the labels `camunda.io/search-server: my-cluster-es` and `camunda.io/component: elasticsearch`. See [Discovery labels](../architecture.md#discovery-labels).
