@@ -1223,7 +1223,7 @@
     "setup-database-classes-classdetail": {
       "id": "setup-database-classes-classdetail",
       "name": "ClassDetailPage",
-      "description": "ClassDetailPage is the read-only page of the database class called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While DatabaseServerClass is not read and the page has a\ncopy of the class, the page shows that copy and says that the copy can\nbe old. Once a read of DatabaseServerClass has no class of the name, the\npage says that it no longer exists.",
+      "description": "ClassDetailPage is the read-only page of the class of kind called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While the class kind is not read and the page has a copy\nof the class, the page shows that copy and says that the copy can be\nold. Once a read of the class kind has no class of the name, the page\nsays that it no longer exists.",
       "docgen": {
         "$ref": "../services/core/docgen/setup-database-classes-classdetail.json#/components/setup-database-classes-classdetail"
       },
@@ -1234,7 +1234,7 @@
     "setup-database-classes-classlist": {
       "id": "setup-database-classes-classlist",
       "name": "ClassList",
-      "description": "ClassList is the list page of the database classes, read-only. Each of\nerrors, except one of CloudNativePGSettings, shows above the table, and\nthe rows stay. While the list of servers is not read, the number of\nservers is Not known. stale holds the kinds whose watch is not fresh\n(freshKey).",
+      "description": "ClassList is the list page of the classes of kind, read-only. Each of\nerrors, except one of the settings kind of kind, shows above the table,\nand the rows stay. While the list of servers is not read, the number of\nservers is Not known. stale holds the kinds whose watch is not fresh\n(freshKey).",
       "docgen": {
         "$ref": "../services/core/docgen/setup-database-classes-classlist.json#/components/setup-database-classes-classlist"
       },
@@ -1706,12 +1706,45 @@
     "setup-releases-rollouttab": {
       "id": "setup-releases-rollouttab",
       "name": "RolloutTab",
-      "description": "RolloutTab lists every cluster with its eligibility for a move to\nrelease, and moves one cluster, or every selected cluster in one write,\nby its claim. Nothing is selected at first, and only a cluster that can\nmove can be selected. errors and stale say which lists are not read:\nwhile a list that the move checks is not read, no cluster can move, and\nan open review closes, unless its write already runs. A review also\ncloses when a cluster of it no longer offers its move, or when the\nversion of release changes. The tab gives each new value of failed, a\nrefused move, to onFailed. Without mode the tab offers no move.",
+      "description": "RolloutTab lists every cluster with its eligibility for a move to\nrelease, and moves one cluster, or every selected cluster in one write,\nby its claim. Nothing is selected at first, and only a cluster that can\nmove can be selected. errors and stale say which lists are not read:\nwhile a list that the move checks is not read, no cluster can move, and\nan open review closes, unless its write already runs. A review also\ncloses when a cluster of it no longer offers its move, when the version\nof release changes, or when the lists change what the move does to a\ncluster of it. The tab gives each new value of failed, a\nrefused move, to onFailed. Without mode the tab offers no move.",
       "docgen": {
         "$ref": "../services/core/docgen/setup-releases-rollouttab.json#/components/setup-releases-rollouttab"
       },
       "stories": {
         "$ref": "../services/core/story-docs/setup-releases-rollouttab.json#/components/setup-releases-rollouttab"
+      }
+    },
+    "setup-search-classes-classdetail": {
+      "id": "setup-search-classes-classdetail",
+      "name": "ClassDetailPage",
+      "description": "ClassDetailPage is the read-only page of the class of kind called name.\nread is the read of a settings object of a kind that the fleet manager\ndoes not edit, made when the page opened. errors holds the error of each\nfailed watch, and stale the kind of each list that is not current\n(staleKinds). While the class kind is not read and the page has a copy\nof the class, the page shows that copy and says that the copy can be\nold. Once a read of the class kind has no class of the name, the page\nsays that it no longer exists.",
+      "docgen": {
+        "$ref": "../services/core/docgen/setup-search-classes-classdetail.json#/components/setup-search-classes-classdetail"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/setup-search-classes-classdetail.json#/components/setup-search-classes-classdetail"
+      }
+    },
+    "setup-search-classes-classlist": {
+      "id": "setup-search-classes-classlist",
+      "name": "ClassList",
+      "description": "ClassList is the list page of the classes of kind, read-only. Each of\nerrors, except one of the settings kind of kind, shows above the table,\nand the rows stay. While the list of servers is not read, the number of\nservers is Not known. stale holds the kinds whose watch is not fresh\n(freshKey).",
+      "docgen": {
+        "$ref": "../services/core/docgen/setup-search-classes-classlist.json#/components/setup-search-classes-classlist"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/setup-search-classes-classlist.json#/components/setup-search-classes-classlist"
+      }
+    },
+    "setup-search-classes-ecksettingseditor": {
+      "id": "setup-search-classes-ecksettingseditor",
+      "name": "ECKSettingsEditor",
+      "description": "ECKSettingsEditor edits the ECKSettings called name, with the form state\nof useSetupEditor and a review with a dry run before the save. It edits\nan existing object only, and never changes monitoring.exporter.resources.\nerrors holds the error of each failed watch, and stale the kind of each\nlist that is not current (staleKinds). While ECKSettings is not read, the\npage says that the settings can be old when the list has them, and shows\nno form and says that it has no current list of ECKSettings when the page\nhas no copy of them. The classes that use the settings, and the number of\ntheir servers, show only while their lists are read. Without mode the\nform is disabled.",
+      "docgen": {
+        "$ref": "../services/core/docgen/setup-search-classes-ecksettingseditor.json#/components/setup-search-classes-ecksettingseditor"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/setup-search-classes-ecksettingseditor.json#/components/setup-search-classes-ecksettingseditor"
       }
     },
     "ui-badge": {

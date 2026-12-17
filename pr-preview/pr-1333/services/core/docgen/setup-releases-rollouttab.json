@@ -4,7 +4,7 @@
       "id": "setup-releases-rollouttab",
       "path": "./src/components/setup/releases/rollout-tab.stories.tsx",
       "name": "RolloutTab",
-      "description": "RolloutTab lists every cluster with its eligibility for a move to\nrelease, and moves one cluster, or every selected cluster in one write,\nby its claim. Nothing is selected at first, and only a cluster that can\nmove can be selected. errors and stale say which lists are not read:\nwhile a list that the move checks is not read, no cluster can move, and\nan open review closes, unless its write already runs. A review also\ncloses when a cluster of it no longer offers its move, or when the\nversion of release changes. The tab gives each new value of failed, a\nrefused move, to onFailed. Without mode the tab offers no move.",
+      "description": "RolloutTab lists every cluster with its eligibility for a move to\nrelease, and moves one cluster, or every selected cluster in one write,\nby its claim. Nothing is selected at first, and only a cluster that can\nmove can be selected. errors and stale say which lists are not read:\nwhile a list that the move checks is not read, no cluster can move, and\nan open review closes, unless its write already runs. A review also\ncloses when a cluster of it no longer offers its move, when the version\nof release changes, or when the lists change what the move does to a\ncluster of it. The tab gives each new value of failed, a\nrefused move, to onFailed. Without mode the tab offers no move.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "RolloutTab",
