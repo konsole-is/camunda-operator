@@ -117,6 +117,7 @@ nav:
       - Claims: guides/claims.md
       - Write a plugin: guides/writing-a-plugin.md
       - Write a class controller: guides/writing-a-class-controller.md
+      - Write a search class controller: guides/writing-a-search-class-controller.md
   - CRD reference:
       - Overview: crds/index.md
       - Cluster:

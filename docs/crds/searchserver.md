@@ -435,3 +435,4 @@ spec:
 - [Secondary storage guide](../guides/secondary-storage.md): how to choose and connect secondary storage.
 - [Backup guide](../guides/backup.md): how the snapshot repository takes part in backups.
 - [Installation](../installation.md#requirements): ECK.
+- [Write a search class controller](../guides/writing-a-search-class-controller.md): provide a `SearchServer` through another provider.

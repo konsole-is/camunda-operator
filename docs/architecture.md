@@ -120,7 +120,17 @@ The class follows three rules:
 - The settings of a controller are an object of its own kind, which the class names in `spec.parametersRef`. No core kind reads a settings object. Only the controller of the class reads it.
 - A server publishes a `DatabaseServerConfig` or a `SearchConfig` like any other producer of a contract. Its consumers do not know which class provides it.
 
-[Write a class controller](guides/writing-a-class-controller.md) describes the duties of a controller.
+[Write a class controller](guides/writing-a-class-controller.md) describes the duties of a controller of a database class. [Write a search class controller](guides/writing-a-search-class-controller.md) describes what differs for a search class.
+
+### What a second engine must add
+
+The only search engine is `elasticsearch`. A second engine, such as OpenSearch, needs these parts:
+
+- The value `opensearch` of the engine enum on the `SearchServer`, the `SearchConfig`, and the `CamundaRelease`.
+- An entry in `pkg/searchengine` with the key set, the Optimize names, and the version floors.
+- In the same entry, the exporter class with its retention fields, and the snapshot request without `feature_states`.
+- A second form of credentials in the `SearchConfig`, for AWS request signing.
+- A class with its controller and its own parameters kind, as [Write a search class controller](guides/writing-a-search-class-controller.md) describes.
 
 ## References and namespaces
 

@@ -1,6 +1,6 @@
 # Write a class controller
 
-This guide is for the author of a controller that provides a [DatabaseServer](../crds/databaseserver.md) through another provider, for example a managed PostgreSQL service of a cloud. A [DatabaseServerClass](../crds/databaseserverclass.md) names such a controller in `spec.controller`. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language.
+This guide is for the author of a controller that provides a [DatabaseServer](../crds/databaseserver.md) through another provider, for example a managed PostgreSQL service of a cloud. A [DatabaseServerClass](../crds/databaseserverclass.md) names such a controller in `spec.controller`. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language. For a controller of a [SearchServerClass](../crds/searchserverclass.md), read [Write a search class controller](writing-a-search-class-controller.md) too.
 
 The operator brings one class controller, `camunda.io/cloudnative-pg`. It follows the rules of this guide. Where it helps, a section says what that controller does.
 
