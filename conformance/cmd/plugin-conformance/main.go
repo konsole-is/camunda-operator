@@ -15,8 +15,8 @@ limitations under the License.
 */
 
 // Command plugin-conformance runs the conformance checks of a plugin, or the
-// class checks of a database or search class controller, and writes a JUnit report, for the CI
-// of a plugin that is not written in Go.
+// class checks of a database or search class controller, and writes a JUnit
+// report, for the CI of a plugin that is not written in Go.
 package main
 
 import (

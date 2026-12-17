@@ -81,7 +81,7 @@ func checkSearchClassSnapshotRepository(ctx context.Context, s *searchClassSuite
 	}
 
 	what := fmt.Sprintf("the snapshot repository %s of %s", repositoryName(server), describe(server))
-	return waitFor(ctx, s.cfg.Timeouts.Ready, what, func(ctx context.Context) error {
+	return waitFor(ctx, s.settings.Timeouts.Ready, what, func(ctx context.Context) error {
 		server, err := s.server(ctx, server.Name)
 		if err != nil {
 			return err

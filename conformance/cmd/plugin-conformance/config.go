@@ -187,8 +187,8 @@ func (t fileTimeouts) parse() (conformance.Timeouts, error) {
 	return out, err
 }
 
-// fileClassConfig is the config file of a database class run. It holds the fields of
-// conformance.ClassConfig.
+// fileClassConfig is the config file of a database class run. It holds the
+// fields of conformance.ClassConfig.
 type fileClassConfig struct {
 	Class     string                `json:"class"`
 	Namespace string                `json:"namespace"`

@@ -194,6 +194,8 @@ timeouts:
 skip:
   - id: SEARCH-CLASS-CONTRACT-REACHABLE
     reason: The cluster of the test cannot reach the search network.
+  - id: SEARCH-CLASS-SNAPSHOT-REPOSITORY
+    reason: The cluster of the test cannot reach the search network.
 ```
 
 `searchClass` is the name of your class. `server` is the spec of the server that starts a search engine, without `class` and `searchConfig`. It needs `engine` and `version`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds one of `registration`, `class`, and `searchClass`.
@@ -248,10 +250,16 @@ func TestSearchClassConformance(t *testing.T) {
 		},
 		SizeForm: conformance.SizeFormInstanceClass,
 		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute},
-		Skip: []conformance.Skip{{
-			ID:     conformance.SearchClassContractReachable,
-			Reason: "The cluster of the test cannot reach the search network.",
-		}},
+		Skip: []conformance.Skip{
+			{
+				ID:     conformance.SearchClassContractReachable,
+				Reason: "The cluster of the test cannot reach the search network.",
+			},
+			{
+				ID:     conformance.SearchClassSnapshotRepository,
+				Reason: "The cluster of the test cannot reach the search network.",
+			},
+		},
 	})
 }
 ```
@@ -260,7 +268,7 @@ The fields of `SearchClassConfig` are the keys of the config file. A search run 
 
 ### Skip a check
 
-A run can skip only a check that has `Yes` in the column "Skippable" of [The checks](#the-checks). Each skip needs a reason, and the report shows it. Skip `SEARCH-CLASS-CONTRACT-REACHABLE` when the operator cannot reach your engine from the cluster of the test. Skip `SEARCH-CLASS-SNAPSHOT-REPOSITORY` for the same reason.
+A run can skip only a check that has `Yes` in the column "Skippable" of [The checks](#the-checks). Each skip needs a reason, and the report shows it. Skip `SEARCH-CLASS-CONTRACT-REACHABLE` when the operator cannot reach your engine from the cluster of the test. Skip `SEARCH-CLASS-SNAPSHOT-REPOSITORY` for the same reason, because the operator then cannot ask your engine for the repository. The examples above skip both.
 
 Three checks skip themselves, and the report shows the reason:
 

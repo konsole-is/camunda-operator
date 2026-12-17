@@ -46,8 +46,9 @@ type Options struct {
 	RestoreLag time.Duration
 	// RegisterRepository registers a snapshot repository called name on the
 	// engine, as a search class must. KindSearch needs it, and calls it for
-	// each server with spec.backupStorage before it publishes the name. The
-	// self-test passes a hook that records the name.
+	// each server with spec.backupStorage before it publishes the name.
+	// KindDatabase refuses it. The self-test passes a hook that records the
+	// name.
 	RegisterRepository func(ctx context.Context, name string) error
 	// CleanupDelay keeps the finalizer on a deleted server this long after
 	// its deletion started, as a provider that takes time to remove what it
@@ -164,6 +165,10 @@ func (o Options) validate() error {
 	}
 
 	errs = append(errs, o.defectProblem())
+
+	if o.Kind == KindDatabase && o.RegisterRepository != nil {
+		errs = append(errs, errors.New("option RegisterRepository applies only to a search class"))
+	}
 
 	if o.Kind == KindSearch {
 		if o.RestoreLag != 0 {

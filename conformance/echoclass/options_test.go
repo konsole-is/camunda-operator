@@ -26,7 +26,9 @@ import (
 )
 
 func TestNewAcceptsEachDefectOfItsKind(t *testing.T) {
-	register := func(context.Context, string) error { return nil }
+	register := map[Kind]func(context.Context, string) error{
+		KindSearch: func(context.Context, string) error { return nil },
+	}
 
 	for _, kind := range []Kind{KindDatabase, KindSearch} {
 		for _, defect := range slices.Concat(sharedDefects, kindDefects[kind]) {
@@ -34,7 +36,7 @@ func TestNewAcceptsEachDefectOfItsKind(t *testing.T) {
 				Controller:         "conformance.camunda.io/echo",
 				Kind:               kind,
 				Defect:             defect,
-				RegisterRepository: register,
+				RegisterRepository: register[kind],
 			})
 
 			assert.NoError(t, err, "kind %q, defect %q", kind, defect)
@@ -86,4 +88,10 @@ func TestNewServesADatabaseClassWithoutAKind(t *testing.T) {
 	_, err := New(Options{Controller: "c"})
 
 	assert.NoError(t, err)
+}
+
+func TestNewRefusesADatabaseClassWithRegisterRepository(t *testing.T) {
+	_, err := New(Options{Controller: "c", RegisterRepository: func(context.Context, string) error { return nil }})
+
+	assert.ErrorContains(t, err, "option RegisterRepository applies only to a search class")
 }

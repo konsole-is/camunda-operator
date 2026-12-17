@@ -246,10 +246,16 @@ func sampleSearchClassConfig() conformance.SearchClassConfig {
 		},
 		SizeForm: conformance.SizeFormInstanceClass,
 		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute},
-		Skip: []conformance.Skip{{
-			ID:     conformance.SearchClassContractReachable,
-			Reason: "The cluster of the test cannot reach the search network.",
-		}},
+		Skip: []conformance.Skip{
+			{
+				ID:     conformance.SearchClassContractReachable,
+				Reason: "The cluster of the test cannot reach the search network.",
+			},
+			{
+				ID:     conformance.SearchClassSnapshotRepository,
+				Reason: "The cluster of the test cannot reach the search network.",
+			},
+		},
 	}
 }
 

@@ -415,7 +415,8 @@ func closeServerClassRun[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObje
 	}
 }
 
-// listOf lists the objects of the kind called kind of the core group.
+// listOf lists the objects of the kind called kind in the group of the api
+// module (core.camunda.io/v1).
 func listOf(kind string, opts ...client.ListOption) []unstructured.Unstructured {
 	var list unstructured.UnstructuredList
 	list.SetGroupVersionKind(v1.GroupVersion.WithKind(kind + "List"))

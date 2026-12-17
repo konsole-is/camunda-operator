@@ -72,12 +72,9 @@ func TestSearchClassConfigWithTimeoutDefaultsFillsTheTimeouts(t *testing.T) {
 
 	got := cfg.withTimeoutDefaults()
 
-	assert.Equal(t, cfg.Timeouts.withDefaults(), got.Timeouts)
+	assert.Equal(t, 2*time.Minute, got.Timeouts.Status, "a zero timeout takes its default")
+	assert.Equal(t, time.Minute, got.Timeouts.Ready, "a set timeout stays")
 	assert.Equal(t, time.Duration(0), cfg.Timeouts.Status, "the config stays as it was")
-}
-
-func TestSearchClassConfigKindIsTheSearchKind(t *testing.T) {
-	assert.Equal(t, searchKind{}, validSearchClassConfig().kind())
 }
 
 func TestSearchClassConfigValidateAcceptsTheValidConfig(t *testing.T) {

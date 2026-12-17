@@ -309,7 +309,7 @@ skip:
     reason: The cluster of the test cannot reach the database network.
 ```
 
-`class` is the name of your class. `server` is the spec of the server that starts a database, without `class` and `databaseServerConfig`. It needs `version`. It needs `pitr` too, unless the run skips both `CLASS-RESTORE-SPAN` and `CLASS-RECOVERY`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds `class` or `registration`, never both.
+`class` is the name of your class. `server` is the spec of the server that starts a database, without `class` and `databaseServerConfig`. It needs `version`. It needs `pitr` too, unless the run skips both `CLASS-RESTORE-SPAN` and `CLASS-RECOVERY`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds one of `registration`, `class`, and `searchClass`.
 
 The `timeouts` are optional. Without them, the run waits for these times:
 

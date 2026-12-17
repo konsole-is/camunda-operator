@@ -15,3 +15,5 @@ timeouts:
 skip:
   - id: SEARCH-CLASS-CONTRACT-REACHABLE
     reason: The cluster of the test cannot reach the search network.
+  - id: SEARCH-CLASS-SNAPSHOT-REPOSITORY
+    reason: The cluster of the test cannot reach the search network.

@@ -25,6 +25,8 @@ limitations under the License.
 // Options picks the server kind. For a database class, it answers a recovery
 // request at once, and it starts the restore span at the creation of the
 // server. For a search class, it registers the snapshot repository of a
-// server through a hook of the Options. A Defect in the Options makes it break one duty of the guide for
-// class controllers.
+// server with spec.backupStorage through the RegisterRepository hook of the
+// Options. A Defect in the Options makes it break one duty of the guide for
+// its kind: the guide for class controllers or the guide for search class
+// controllers.
 package echoclass
