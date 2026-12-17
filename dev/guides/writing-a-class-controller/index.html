@@ -16,7 +16,7 @@
         <link rel="prev" href="../writing-a-plugin/">
       
       
-        <link rel="next" href="../../crds/">
+        <link rel="next" href="../writing-a-search-class-controller/">
       
       
         
@@ -486,6 +486,8 @@
       
         
       
+        
+      
     
     
     
@@ -785,6 +787,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -907,6 +937,8 @@
   
     
     
+      
+        
       
         
       
@@ -1549,6 +1581,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -3487,7 +3547,7 @@
 
 
 <h1 id="write-a-class-controller">Write a class controller<a class="headerlink" href="#write-a-class-controller" title="Permanent link">&para;</a></h1>
-<p>This guide is for the author of a controller that provides a <a href="../../crds/databaseserver/">DatabaseServer</a> through another provider, for example a managed PostgreSQL service of a cloud. A <a href="../../crds/databaseserverclass/">DatabaseServerClass</a> names such a controller in <code>spec.controller</code>. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language.</p>
+<p>This guide is for the author of a controller that provides a <a href="../../crds/databaseserver/">DatabaseServer</a> through another provider, for example a managed PostgreSQL service of a cloud. A <a href="../../crds/databaseserverclass/">DatabaseServerClass</a> names such a controller in <code>spec.controller</code>. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language. For a controller of a <a href="../../crds/searchserverclass/">SearchServerClass</a>, read <a href="../writing-a-search-class-controller/">Write a search class controller</a> too.</p>
 <p>The operator brings one class controller, <code>camunda.io/cloudnative-pg</code>. It follows the rules of this guide. Where it helps, a section says what that controller does.</p>
 <p>The examples use the controller <code>example.com/managed-postgres</code>. It reads settings of the kind <code>ManagedPostgresSettings</code> in the group <code>example.com</code>. It runs in the namespace <code>camunda-plugins</code> under the ServiceAccount <code>managed-postgres-controller</code>. A person creates its class:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
@@ -3785,7 +3845,7 @@
 </span><span id="__span-7-18"><a id="__codelineno-7-18" name="__codelineno-7-18" href="#__codelineno-7-18"></a><span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CLASS-CONTRACT-REACHABLE</span>
 </span><span id="__span-7-19"><a id="__codelineno-7-19" name="__codelineno-7-19" href="#__codelineno-7-19"></a><span class="w">    </span><span class="nt">reason</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The cluster of the test cannot reach the database network.</span>
 </span></code></pre></div>
-<p><code>class</code> is the name of your class. <code>server</code> is the spec of the server that starts a database, without <code>class</code> and <code>databaseServerConfig</code>. It needs <code>version</code>. It needs <code>pitr</code> too, unless the run skips both <code>CLASS-RESTORE-SPAN</code> and <code>CLASS-RECOVERY</code>. <code>sizeForm</code> is the form of <code>size</code> that your class reads: <code>resources</code> or <code>instanceClass</code>. Leave it out when your class reads either form. A file holds <code>class</code> or <code>registration</code>, never both.</p>
+<p><code>class</code> is the name of your class. <code>server</code> is the spec of the server that starts a database, without <code>class</code> and <code>databaseServerConfig</code>. It needs <code>version</code>. It needs <code>pitr</code> too, unless the run skips both <code>CLASS-RESTORE-SPAN</code> and <code>CLASS-RECOVERY</code>. <code>sizeForm</code> is the form of <code>size</code> that your class reads: <code>resources</code> or <code>instanceClass</code>. Leave it out when your class reads either form. A file holds one of <code>registration</code>, <code>class</code>, and <code>searchClass</code>.</p>
 <p>The <code>timeouts</code> are optional. Without them, the run waits for these times:</p>
 <table>
 <thead>
@@ -4088,13 +4148,13 @@
         
         
           
-          <a href="../../crds/" class="md-footer__link md-footer__link--next" aria-label="Next: Overview">
+          <a href="../writing-a-search-class-controller/" class="md-footer__link md-footer__link--next" aria-label="Next: Write a search class controller">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                Overview
+                Write a search class controller
               </div>
             </div>
             <div class="md-footer__button md-icon">

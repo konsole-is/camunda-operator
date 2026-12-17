@@ -486,6 +486,8 @@
       
         
       
+        
+      
     
     
     
@@ -785,6 +787,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -905,6 +935,8 @@
   
     
     
+      
+        
       
         
       
@@ -1233,6 +1265,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -3526,6 +3586,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li>The snapshot repository, once it is registered. See <a href="#snapshot-repository">Snapshot repository</a>.</li>
 </ul>
 <p>The contract appears only after the user Secret exists. Until then, <code>StorageContractReady</code> is <code>False</code> with reason <code>Blocked</code>.</p>
+<p>If you change <code>spec.searchConfig</code>, the server publishes the contract under the new name. After that, it removes the contract of the old name. A <code>SearchConfig</code> that this server does not control stays where it is. A <code>CamundaCluster</code> that still names the old contract reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>. Point it at the new name.</p>
 <p>The operator generates the password of the user <code>camunda</code> once and keeps it. To rotate it, delete the Secret <code>my-cluster-es-es-user</code>. The server then publishes a new password, and each <code>CamundaCluster</code> that uses the contract restarts its pods with it.</p>
 <p>The Elasticsearch pods and their data volumes carry the labels <code>camunda.io/search-server: my-cluster-es</code> and <code>camunda.io/component: elasticsearch</code>. See <a href="../../architecture/#discovery-labels">Discovery labels</a>.</p>
 <h2 id="snapshot-repository">Snapshot repository<a class="headerlink" href="#snapshot-repository" title="Permanent link">&para;</a></h2>
@@ -3935,6 +3996,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../../guides/secondary-storage/">Secondary storage guide</a>: how to choose and connect secondary storage.</li>
 <li><a href="../../guides/backup/">Backup guide</a>: how the snapshot repository takes part in backups.</li>
 <li><a href="../../installation/#requirements">Installation</a>: ECK.</li>
+<li><a href="../../guides/writing-a-search-class-controller/">Write a search class controller</a>: provide a <code>SearchServer</code> through another provider.</li>
 </ul>
 
 

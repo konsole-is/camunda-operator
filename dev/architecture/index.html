@@ -544,6 +544,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A class names who provides a server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-second-engine-must-add" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a second engine must add
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -688,6 +705,8 @@
   
     
     
+      
+        
       
         
       
@@ -1014,6 +1033,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -1134,6 +1181,8 @@
   
     
     
+      
+        
       
         
       
@@ -1462,6 +1511,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guides/writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -3209,6 +3286,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="A class names who provides a server">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-a-second-engine-must-add" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a second engine must add
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3518,7 +3612,16 @@ A <code>SearchServer</code> writes a <code>SearchConfig</code>. A <code>Database
 <li>The settings of a controller are an object of its own kind, which the class names in <code>spec.parametersRef</code>. No core kind reads a settings object. Only the controller of the class reads it.</li>
 <li>A server publishes a <code>DatabaseServerConfig</code> or a <code>SearchConfig</code> like any other producer of a contract. Its consumers do not know which class provides it.</li>
 </ul>
-<p><a href="../guides/writing-a-class-controller/">Write a class controller</a> describes the duties of a controller.</p>
+<p><a href="../guides/writing-a-class-controller/">Write a class controller</a> describes the duties of a controller of a database class. <a href="../guides/writing-a-search-class-controller/">Write a search class controller</a> describes what differs for a search class.</p>
+<h3 id="what-a-second-engine-must-add">What a second engine must add<a class="headerlink" href="#what-a-second-engine-must-add" title="Permanent link">&para;</a></h3>
+<p>The only search engine is <code>elasticsearch</code>. A second engine, such as OpenSearch, needs these parts:</p>
+<ul>
+<li>The value <code>opensearch</code> of the engine enum on the <code>SearchServer</code>, the <code>SearchConfig</code>, and the <code>CamundaRelease</code>.</li>
+<li>An entry in <code>pkg/searchengine</code> with the key set, the Optimize names, and the version floors.</li>
+<li>In the same entry, the exporter class with its retention fields, and the snapshot request without <code>feature_states</code>.</li>
+<li>A second form of credentials in the <code>SearchConfig</code>, for AWS request signing.</li>
+<li>A class with its controller and its own parameters kind, as <a href="../guides/writing-a-search-class-controller/">Write a search class controller</a> describes.</li>
+</ul>
 <h2 id="references-and-namespaces">References and namespaces<a class="headerlink" href="#references-and-namespaces" title="Permanent link">&para;</a></h2>
 <p>A reference by name points into the namespace of the resource that holds it. A <code>CamundaCluster</code> in <code>my-cluster-ns</code> reads the contract of <code>spec.storage</code> and the <code>ObjectStorageConfig</code> of <code>backupStorageRef</code> in <code>my-cluster-ns</code>. A reference to a cluster-scoped kind carries a plain name. <code>CamundaPlatformConfig</code>, <code>ManagementAuthConfig</code>, <code>CamundaRelease</code>, <code>DatabaseServerClass</code>, <code>CloudNativePGSettings</code>, <code>SearchServerClass</code>, <code>ECKSettings</code>, and the two preset kinds are cluster-scoped.</p>
 <p>The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. <code>CamundaPlatformConfig</code> and <code>ManagementAuthConfig</code> are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.</p>

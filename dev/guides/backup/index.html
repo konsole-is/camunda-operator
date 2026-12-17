@@ -486,6 +486,8 @@
       
         
       
+        
+      
     
     
     
@@ -785,6 +787,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -907,6 +937,8 @@
   
     
     
+      
+        
       
         
       
@@ -1481,6 +1513,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -3458,6 +3518,7 @@
 </span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="w">    </span><span class="nt">partitions</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
 </span></code></pre></div>
 <p>A <code>CamundaCluster</code> on Elasticsearch with a <code>backupStorageRef</code> and no repository name reports <code>Ready: InvalidReference</code> until the repository exists.</p>
+<p>For an Elasticsearch that you run yourself, register the repository and set <code>snapshotRepository</code> in the <code>SearchConfig</code>. The <code>SearchConfig</code> then reports whether the repository exists, see <a href="../../crds/searchconfig/#snapshot-repository">Snapshot repository</a>.</p>
 <h3 id="postgresql-backup-credentials">PostgreSQL: backup credentials<a class="headerlink" href="#postgresql-backup-credentials" title="Permanent link">&para;</a></h3>
 <p>The dump Job connects to the database with a separate backup user. A <code>Database</code> resource creates that user by default, as the SQL role <code>&lt;databaseName&gt;_backup</code>. It writes the credentials to the Secret <code>&lt;Database name&gt;-backup-credentials</code> and names it in the <code>DatabaseConfig</code> as <code>backupCredentialsSecretRef</code>. If you write the <code>DatabaseConfig</code> by hand, name the backup credentials yourself. Without them the backup reports <code>MissingSecret</code>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>

@@ -484,6 +484,8 @@
       
         
       
+        
+      
     
     
     
@@ -783,6 +785,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -903,6 +933,8 @@
   
     
     
+      
+        
       
         
       
@@ -1231,6 +1263,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -17258,7 +17318,7 @@ authenticate against it.</p>
 </tr>
 <tr>
 <td><code>snapshotRepository</code> <em>string</em></td>
-<td>SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. A SearchServer of the class eck with a<br />backupStorage registers the repository and sets this field in the<br />SearchConfig that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it, and reports<br />Ready reason InvalidReference without it. The name is part of a URL<br />path of the Elasticsearch API, so it permits only a small set of<br />characters.</td>
+<td>SnapshotRepository names the snapshot repository in this Elasticsearch<br />cluster that backups write to. A SearchServer of the class eck with a<br />backupStorage registers the repository and sets this field in the<br />SearchConfig that it publishes. For an Elasticsearch cluster that this<br />operator does not manage, register the repository yourself and then<br />set this field. A cluster that takes backups needs it, and reports<br />Ready reason InvalidReference without it. The operator asks the server<br />whether the repository is registered, and reports the answer in the<br />condition SnapshotRepositoryReady. The name is part of a URL path of<br />the Elasticsearch API, so it permits only a small set of characters.</td>
 <td></td>
 <td>MaxLength: 253 <br />Pattern: <code>^[a-zA-Z0-9][a-zA-Z0-9._-]*$</code> <br />Optional: {} <br /></td>
 </tr>
@@ -17310,7 +17370,7 @@ authenticate against it.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, InvalidReference, or<br />ConnectionFailed.</td>
+<td>Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, InvalidReference, or<br />ConnectionFailed. The SnapshotRepositoryReady condition reports whether<br />the repository of spec.snapshotRepository is registered in the server.<br />Its reason is Registered (True), Missing (False), or NotProbed<br />(Unknown) when the operator did not get an answer. The condition is<br />absent when spec.snapshotRepository is empty, and it never changes<br />Ready.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>

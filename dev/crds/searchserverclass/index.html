@@ -486,6 +486,8 @@
       
         
       
+        
+      
     
     
     
@@ -785,6 +787,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../fleet-manager/search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../fleet-manager/platform-and-connections/" class="md-nav__link">
         
   
@@ -905,6 +935,8 @@
   
     
     
+      
+        
       
         
       
@@ -1233,6 +1265,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -3229,7 +3289,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </div>
 </div>
 <h2 id="controller">Controller<a class="headerlink" href="#controller" title="Permanent link">&para;</a></h2>
-<p><code>spec.controller</code> names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves <code>camunda.io/eck</code>. A plugin can serve a controller of its own name, for example for a managed search service of a cloud. <code>spec.controller</code> cannot change after you create the class.</p>
+<p><code>spec.controller</code> names the controller that serves the servers of the class, as a name with a domain prefix. The operator serves <code>camunda.io/eck</code>. A plugin can serve a controller of its own name, for example for a managed search service of a cloud. <a href="../../guides/writing-a-search-class-controller/">Write a search class controller</a> describes what such a controller does. <code>spec.controller</code> cannot change after you create the class.</p>
 <p>Only the controller that the class names writes the status of the class and of its servers. A class that no controller serves has no status, and its servers have none either. When the controller stops later, the class and its servers keep their last status, and nothing updates it.</p>
 <div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>$ kubectl get searchserverclass
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>NAME   ACCEPTED   REASON     CONTROLLER       AGE
@@ -3373,6 +3433,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <li><a href="../ecksettings/">ECKSettings</a>: the settings of the controller <code>camunda.io/eck</code>.</li>
 <li><a href="../environment/#policy">Environment</a>: lists the classes that a claim can use in <code>spec.searchServerClasses</code>.</li>
 <li><a href="../databaseserverclass/">DatabaseServerClass</a>: the class kind of a database server.</li>
+<li><a href="../../guides/writing-a-search-class-controller/">Write a search class controller</a>: serve a class with a controller of your own.</li>
 </ul>
 
 

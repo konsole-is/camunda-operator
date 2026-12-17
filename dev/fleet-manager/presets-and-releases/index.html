@@ -488,6 +488,8 @@
       
         
       
+        
+      
     
     
     
@@ -767,6 +769,34 @@
     
   
     Database classes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../search-classes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Search classes
   
 
     
@@ -1097,6 +1127,8 @@
       
         
       
+        
+      
     
     
     
@@ -1404,6 +1436,34 @@
     
   
     Write a class controller
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../guides/writing-a-search-class-controller/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a search class controller
   
 
     
@@ -3336,7 +3396,7 @@
 </span><span id="__span-1-19"><a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a><span class="w">      </span><span class="nt">value</span><span class="p">:</span><span class="w"> </span><span class="s">"true"</span>
 </span></code></pre></div>
 <ul>
-<li><strong>Versions</strong>: only <strong>Camunda version</strong> is required. <strong>Elasticsearch version</strong> is the version of the search servers, a full version such as <code>9.2.8</code>. <strong>PostgreSQL version</strong> takes a major version such as <code>17</code>.</li>
+<li><strong>Versions</strong>: only <strong>Camunda version</strong> is required. <strong>Elasticsearch version</strong> is the version of the search servers, a full version such as <code>9.2.8</code>. The editor refuses a version that no Camunda minor of the operator supports, and the message names the lowest versions. If the Camunda minor of the release needs a higher version, the field shows a warning, and you can still save. A cluster of the release is then not Ready until its search server runs a version that the warning names. See <a href="../../crds/searchserver/#the-search-engine-version">The search engine version</a>. <strong>PostgreSQL version</strong> takes a major version such as <code>17</code>.</li>
 <li><strong>Images</strong>: a release can pin only the Camunda image and the Connectors image. Leave the field empty to use the default image for the version.</li>
 <li><strong>Environment variables</strong>: one group for every workload, and one for each process. A variable takes a value, or a key of a Secret.</li>
 </ul>
@@ -3397,6 +3457,8 @@
 </span><span id="__span-2-7"><a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="w">  </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">camunda-8-9-1</span>
 </span><span id="__span-2-8"><a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a><span class="w">  </span><span class="c1"># ... the rest of your claim</span>
 </span></code></pre></div>
+<p>The review warns for a cluster when its search server gets an Elasticsearch version below what the Camunda minor of the release needs. The version comes from the release, or from the search server when it sets its own. The warning names the versions that the minor needs. The cluster is not Ready until its search server runs such a version.</p>
+<p>The warning does not stop the move. To clear it, set <strong>Elasticsearch version</strong> of the release to a version that the warning names. If the search server sets its own version, change <code>spec.version</code> of the server.</p>
 <p>A move of many clusters is one change, or one commit in Git mode. If the move stops at a cluster, the tab shows <strong>The move did not finish</strong>. It names each cluster that moved and each that did not.</p>
 <p><strong>Confirm downgrade</strong> moves one cluster at a time. It also sets <code>allowVersionDowngrade</code> to the version of the release. <a href="../../crds/camundacluster/#downgrade-on-purpose">Downgrade on purpose</a> tells when a downgrade is safe.</p>
 <h3 id="delete-a-release">Delete a release<a class="headerlink" href="#delete-a-release" title="Permanent link">&para;</a></h3>
