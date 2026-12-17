@@ -1,0 +1,133 @@
+{
+  "components": {
+    "fleet-metricchart": {
+      "id": "fleet-metricchart",
+      "path": "./src/components/fleet/metric-chart.stories.tsx",
+      "name": "MetricChart",
+      "description": "MetricChart draws Prometheus range series as lines. It renders nothing\nfor \"unavailable\", so a page without Prometheus hides the chart. A range\nwithout points says \"No data for this range\". note shows under the title.\nIt draws the lines once the font of the app has loaded, or after\nFONT_WAIT_MS, so the axis labels fit that font.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "MetricChart",
+        "exportName": "MetricChart",
+        "filePath": "src/components/fleet/metric-chart.tsx",
+        "props": {
+          "title": {
+            "name": "title",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "unit": {
+            "name": "unit",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "note": {
+            "name": "note",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "series": {
+            "name": "series",
+            "required": true,
+            "type": {
+              "name": "\"unavailable\" | Series[]"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "title": {
+          "name": "title",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "unit": {
+          "name": "unit",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "note": {
+          "name": "note",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "series": {
+          "name": "series",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"unavailable\" | Series[]"
+          },
+          "table": {
+            "type": {
+              "summary": "\"unavailable\" | Series[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

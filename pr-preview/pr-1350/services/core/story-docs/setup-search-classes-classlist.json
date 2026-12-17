@@ -1,0 +1,132 @@
+{
+  "components": {
+    "setup-search-classes-classlist": {
+      "id": "setup-search-classes-classlist",
+      "name": "ClassList",
+      "path": "./src/components/setup/search-classes/class-list.stories.tsx",
+      "import": "import { ClassList } from '../server-classes/class-list';\nimport { SEARCH_CLASSES } from '@/lib/serverclass/kinds';\nimport { classRow } from '@/lib/serverclass/class-view';",
+      "stories": {
+        "setup-search-classes-classlist--classes": {
+          "id": "setup-search-classes-classlist--classes",
+          "name": "An accepted class, a refused class, and a class without a controller",
+          "snippet": "const Classes = () => (\n  <ClassList\n    kind={SEARCH_CLASSES}\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}\n    errors={[]}\n  />\n);",
+          "template": [
+            "const Classes = () => (\n  <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": "\n    kind={SEARCH_CLASSES}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        },
+        "setup-search-classes-classlist--no-class": {
+          "id": "setup-search-classes-classlist--no-class",
+          "name": "No class",
+          "snippet": "const NoClass = () => <ClassList kind={SEARCH_CLASSES} rows={[]} errors={[]} />;",
+          "template": [
+            "const NoClass = () => <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind={SEARCH_CLASSES}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "setup-search-classes-classlist--servers-not-read": {
+          "id": "setup-search-classes-classlist--servers-not-read",
+          "name": "The list of servers cannot be read",
+          "snippet": "const ServersNotRead = () => (\n  <ClassList\n    kind={SEARCH_CLASSES}\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}\n    errors={[{ kind: \"SearchServer\", message: \"searchservers is forbidden\" }]}\n  />\n);",
+          "template": [
+            "const ServersNotRead = () => (\n  <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": "\n    kind={SEARCH_CLASSES}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[{ kind: \"SearchServer\", message: \"searchservers is forbidden\" }]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

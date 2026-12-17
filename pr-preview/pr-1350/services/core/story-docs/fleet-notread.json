@@ -1,0 +1,95 @@
+{
+  "components": {
+    "fleet-notread": {
+      "id": "fleet-notread",
+      "name": "NotRead",
+      "path": "./src/components/fleet/not-read.stories.tsx",
+      "import": "import { NotRead } from './not-read';",
+      "stories": {
+        "fleet-notread--one-kind": {
+          "id": "fleet-notread--one-kind",
+          "name": "One kind",
+          "snippet": "const OneKind = () => <NotRead kinds={[\"PluginRequest\"]} />;",
+          "template": [
+            "const OneKind = () => <NotRead",
+            {
+              "kind": "attr",
+              "arg": "kinds",
+              "text": " kinds={[\"PluginRequest\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kinds"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-notread--two-kinds": {
+          "id": "fleet-notread--two-kinds",
+          "name": "Two kinds",
+          "snippet": "const TwoKinds = () => <NotRead kinds={[\"Namespace\", \"Environment\"]} />;",
+          "template": [
+            "const TwoKinds = () => <NotRead",
+            {
+              "kind": "attr",
+              "arg": "kinds",
+              "text": " kinds={[\"Namespace\", \"Environment\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kinds"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-notread--tab": {
+          "id": "fleet-notread--tab",
+          "name": "A tab that still shows what it has",
+          "snippet": "const Tab = () => <NotRead kinds={[\"CamundaOptimize\"]} tab />;",
+          "template": [
+            "const Tab = () => <NotRead",
+            {
+              "kind": "attr",
+              "arg": "kinds",
+              "text": " kinds={[\"CamundaOptimize\"]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": " tab",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kinds",
+                "tab"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

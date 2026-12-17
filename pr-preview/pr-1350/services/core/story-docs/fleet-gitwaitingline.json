@@ -1,0 +1,84 @@
+{
+  "components": {
+    "fleet-gitwaitingline": {
+      "id": "fleet-gitwaitingline",
+      "name": "GitWaitingLine",
+      "path": "./src/components/fleet/git-waiting-line.stories.tsx",
+      "import": "import { GitWaitingLine } from './git-waiting-line';",
+      "stories": {
+        "fleet-gitwaitingline--waiting": {
+          "id": "fleet-gitwaitingline--waiting",
+          "name": "Waiting",
+          "snippet": "const Waiting = () => (\n  <GitWaitingLine\n    now=\"2026-10-18T12:00:00Z\"\n    pushed={{\n      path: \"clusters/team-a/camundaclusterclaims/orders.yaml\",\n      revision: \"bbb\",\n      pushedAt: \"2026-10-18T11:58:00Z\",\n    }}\n    liveRevision=\"aaa\"\n  />\n);",
+          "template": [
+            "const Waiting = () => (\n  <GitWaitingLine",
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-10-18T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "pushed",
+              "text": "\n    pushed={{\n      path: \"clusters/team-a/camundaclusterclaims/orders.yaml\",\n      revision: \"bbb\",\n      pushedAt: \"2026-10-18T11:58:00Z\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "liveRevision",
+              "text": "\n    liveRevision=\"aaa\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "now",
+                "pushed",
+                "liveRevision"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-gitwaitingline--waiting-for-a-delete": {
+          "id": "fleet-gitwaitingline--waiting-for-a-delete",
+          "name": "Waiting for a delete",
+          "snippet": "const WaitingForADelete = () => (\n  <GitWaitingLine\n    now=\"2026-10-18T12:00:00Z\"\n    pushed={{\n      path: \"clusters/team-a/camundaclusterclaims/orders.yaml\",\n      pushedAt: \"2026-10-18T11:58:00Z\",\n      deleted: true,\n    }}\n  />\n);",
+          "template": [
+            "const WaitingForADelete = () => (\n  <GitWaitingLine",
+            {
+              "kind": "attr",
+              "arg": "now",
+              "text": "\n    now=\"2026-10-18T12:00:00Z\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "pushed",
+              "text": "\n    pushed={{\n      path: \"clusters/team-a/camundaclusterclaims/orders.yaml\",\n      pushedAt: \"2026-10-18T11:58:00Z\",\n      deleted: true,\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "now",
+                "pushed"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
