@@ -1,6 +1,6 @@
 # Write a class controller
 
-This guide is for the author of a controller that provides a [DatabaseServer](../crds/databaseserver.md) through another provider, for example a managed PostgreSQL service of a cloud. A [DatabaseServerClass](../crds/databaseserverclass.md) names such a controller in `spec.controller`. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language.
+This guide is for the author of a controller that provides a [DatabaseServer](../crds/databaseserver.md) through another provider, for example a managed PostgreSQL service of a cloud. A [DatabaseServerClass](../crds/databaseserverclass.md) names such a controller in `spec.controller`. The controller serves each class that names it and each server of those classes. A plugin chart usually installs the controller. You can write it in any language. For a controller of a [SearchServerClass](../crds/searchserverclass.md), read [Write a search class controller](writing-a-search-class-controller.md) too.
 
 The operator brings one class controller, `camunda.io/cloudnative-pg`. It follows the rules of this guide. Where it helps, a section says what that controller does.
 
@@ -309,7 +309,7 @@ skip:
     reason: The cluster of the test cannot reach the database network.
 ```
 
-`class` is the name of your class. `server` is the spec of the server that starts a database, without `class` and `databaseServerConfig`. It needs `version`. It needs `pitr` too, unless the run skips both `CLASS-RESTORE-SPAN` and `CLASS-RECOVERY`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds `class` or `registration`, never both.
+`class` is the name of your class. `server` is the spec of the server that starts a database, without `class` and `databaseServerConfig`. It needs `version`. It needs `pitr` too, unless the run skips both `CLASS-RESTORE-SPAN` and `CLASS-RECOVERY`. `sizeForm` is the form of `size` that your class reads: `resources` or `instanceClass`. Leave it out when your class reads either form. A file holds one of `registration`, `class`, and `searchClass`.
 
 The `timeouts` are optional. Without them, the run waits for these times:
 

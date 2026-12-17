@@ -41,6 +41,7 @@ const (
 	LabelClusterClaim              = "cluster-claim"
 	LabelPlaneClaim                = "plane-claim"
 	LabelClassConformance          = "class-conformance"
+	LabelSearchClassConformance    = "search-class-conformance"
 )
 
 // AllLabels is every label above. A name outside it names no flow, and both
@@ -62,6 +63,7 @@ var AllLabels = []string{
 	LabelClusterClaim,
 	LabelPlaneClaim,
 	LabelClassConformance,
+	LabelSearchClassConformance,
 }
 
 // LabelFilter turns a comma-separated list of Ginkgo labels into a label

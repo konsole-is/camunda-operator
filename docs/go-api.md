@@ -70,3 +70,6 @@ Plugin authors import the conformance module to test a plugin. See
 The authors of a class controller call `conformance.RunClass` from the same
 module. See
 [Run the conformance checks](guides/writing-a-class-controller.md#run-the-conformance-checks).
+The authors of a search class controller call `conformance.RunSearchClass`. See
+[Run the conformance checks](guides/writing-a-search-class-controller.md#run-the-conformance-checks)
+in the guide for search class controllers.

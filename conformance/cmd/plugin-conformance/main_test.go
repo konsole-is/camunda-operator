@@ -30,14 +30,15 @@ import (
 	"github.com/konsole-is/camunda-operator/conformance"
 )
 
-// fakeRun is a pair of executors that records the call and returns fixed
+// fakeRun is a set of executors that records the call and returns fixed
 // results.
 type fakeRun struct {
-	called   bool
-	cfg      conformance.Config
-	classCfg *conformance.ClassConfig
-	results  []conformance.Result
-	err      error
+	called         bool
+	cfg            conformance.Config
+	classCfg       *conformance.ClassConfig
+	searchClassCfg *conformance.SearchClassConfig
+	results        []conformance.Result
+	err            error
 }
 
 func (f *fakeRun) executors() executors {
@@ -48,6 +49,10 @@ func (f *fakeRun) executors() executors {
 		},
 		class: func(_ context.Context, cfg conformance.ClassConfig) ([]conformance.Result, error) {
 			f.called, f.classCfg = true, &cfg
+			return f.results, f.err
+		},
+		searchClass: func(_ context.Context, cfg conformance.SearchClassConfig) ([]conformance.Result, error) {
+			f.called, f.searchClassCfg = true, &cfg
 			return f.results, f.err
 		},
 	}
@@ -100,6 +105,25 @@ func TestRunRunsTheClassChecksOfAClassFileAndNamesTheReportAfterTheClass(t *test
 	assert.Contains(t, string(written), `<testsuite name="managed-postgres"`)
 }
 
+func TestRunRunsTheSearchClassChecksOfASearchClassFileAndNamesTheReportAfterTheClass(t *testing.T) {
+	report := filepath.Join(t.TempDir(), "report.xml")
+	fake := &fakeRun{results: []conformance.Result{
+		{ID: conformance.SearchClassAccepted, Outcome: conformance.OutcomePassed},
+		{ID: conformance.SearchClassContractReachable, Outcome: conformance.OutcomeSkipped, Message: "no network"},
+	}}
+
+	got := invoke(t, fake, "--config", filepath.Join("testdata", "search-class.yaml"), "--report", report)
+
+	assert.Equal(t, 0, got.code, got.stderr)
+	require.NotNil(t, fake.searchClassCfg)
+	assert.Equal(t, "managed-search", fake.searchClassCfg.Class)
+	assert.Nil(t, fake.classCfg)
+	assert.Contains(t, got.stdout, "PASS SEARCH-CLASS-ACCEPTED")
+	written, err := os.ReadFile(report)
+	require.NoError(t, err)
+	assert.Contains(t, string(written), `<testsuite name="managed-search"`)
+}
+
 func TestRunRefusesAFileWithBothRegistrationAndClass(t *testing.T) {
 	config := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(config, []byte("registration: echo\nclass: managed-postgres\n"), 0o600))
@@ -108,7 +132,7 @@ func TestRunRefusesAFileWithBothRegistrationAndClass(t *testing.T) {
 	got := invoke(t, fake, "--config", config, "--report", filepath.Join(t.TempDir(), "report.xml"))
 
 	assert.Equal(t, 2, got.code)
-	assert.Contains(t, got.stderr, "set exactly one of registration and class")
+	assert.Contains(t, got.stderr, "set exactly one of registration, class, and searchClass")
 	assert.False(t, fake.called)
 }
 

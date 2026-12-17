@@ -34,7 +34,8 @@ jobs:
       #
       # The postgres job also runs the class checks against the class
       # cloudnative-pg, because it installs CloudNativePG and the Barman
-      # Cloud plugin.
+      # Cloud plugin. The elasticsearch job also runs the class checks
+      # against the class eck, because it installs ECK.
       #
       # The example job installs both storage operators, because
       # config/example holds an inventory for each backend. Its specs run one
@@ -62,7 +63,7 @@ jobs:
         include:
           - minor: "8.9"
             suffix: " elasticsearch"
-            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations"
+            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations || search-class-conformance"
             eckInstallSkip: "false"
             cnpgInstallSkip: "true"
           - minor: "8.9"
@@ -97,7 +98,7 @@ jobs:
             cnpgInstallSkip: "false"
           - minor: "8.10"
             suffix: " elasticsearch"
-            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations"
+            labels: "manager || camundacluster || camundacluster-oidc || searchserver || camundaoptimize || builtin-registrations || search-class-conformance"
             eckInstallSkip: "false"
             cnpgInstallSkip: "true"
           - minor: "8.10"

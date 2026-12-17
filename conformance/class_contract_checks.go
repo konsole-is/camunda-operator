@@ -20,12 +20,59 @@ import (
 	"context"
 	"fmt"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // renamedSuffix ends the contract name that CLASS-CONTRACT-RENAME gives the
 // server of the template.
 const renamedSuffix = "-renamed"
+
+// checkContract waits for Ready on the server of the template, then waits
+// within the Status timeout until problems names no problem of its contract.
+// secretOf names the credentials Secret of a contract. problems gets a nil
+// Secret when that Secret does not exist.
+func checkContract[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
+	ctx context.Context,
+	s *serverClassSuite[Cfg, S, C, K],
+	secretOf func(contract K) string,
+	problems func(server S, contract K, secret *corev1.Secret) []string,
+) error {
+	server, err := s.waitReady(ctx)
+	if err != nil {
+		return err
+	}
+
+	what := fmt.Sprintf(
+		"the %s %s of %s",
+		s.kind.newContract().GetKind(),
+		s.kind.serverFacts(server).Contract,
+		describe(server),
+	)
+	return waitFor(ctx, s.settings.Timeouts.Status, what, func(ctx context.Context) error {
+		server, err := s.server(ctx, server.GetName())
+		if err != nil {
+			return err
+		}
+
+		contract, err := s.contract(ctx, s.kind.serverFacts(server).Contract)
+		if err != nil {
+			return err
+		}
+
+		var secret corev1.Secret
+		key := client.ObjectKey{Namespace: contract.GetNamespace(), Name: secretOf(contract)}
+		switch err := s.client.Get(ctx, key, &secret); {
+		case apierrors.IsNotFound(err):
+			return problemsError(problems(server, contract, nil))
+		case err != nil:
+			return fmt.Errorf("getting the Secret %s: %w", key, err)
+		}
+
+		return problemsError(problems(server, contract, &secret))
+	})
+}
 
 func checkClassContractReachable[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
 	ctx context.Context,
