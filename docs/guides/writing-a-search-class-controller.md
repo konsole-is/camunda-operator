@@ -112,7 +112,7 @@ spec:
   # ... the rest of your contract
 ```
 
-The operator asks the engine whether the repository exists, and writes the answer in the condition `SnapshotRepositoryReady` of the contract. The user of `credentialsSecretRef` needs the right to read the repository. See [Snapshot repository](../crds/searchconfig.md#snapshot-repository).
+The operator asks the engine whether the repository exists, and writes the answer in the condition `SnapshotRepositoryReady` of the contract. The user of `credentialsSecretRef` needs the right to read the repository. See [Snapshot repository](../crds/searchconfig.md#snapshot-repository). If the operator answers `Missing` for the current generation of the contract, `SEARCH-CLASS-SNAPSHOT-REPOSITORY` fails at once. The engine then has no repository of the name that you published.
 
 ```yaml
 status:

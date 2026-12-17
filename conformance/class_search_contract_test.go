@@ -17,6 +17,7 @@ limitations under the License.
 package conformance
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -212,6 +213,61 @@ func TestRepositoryProblemsReportsEachBrokenRule(t *testing.T) {
 			tt.mutate(server, contract)
 
 			assert.Equal(t, []string{tt.want}, repositoryProblems(server, contract))
+		})
+	}
+}
+
+// A Missing answer of the operator for the current generation of the contract
+// ends the check at once. Any other answer that is not yet True keeps the
+// wait, because a later probe of the operator can change it.
+func TestRepositoryAnswerFailsAtOnceOnlyOnAMissingRepositoryOfTheCurrentGeneration(t *testing.T) {
+	tests := []struct {
+		name   string
+		mutate func(ready *metav1.Condition)
+		want   string
+		stops  bool
+	}{
+		{name: "registered, for the current generation", mutate: func(*metav1.Condition) {}},
+		{
+			name: "missing, for the current generation",
+			mutate: func(ready *metav1.Condition) {
+				ready.Status, ready.Reason = metav1.ConditionFalse, v1.ReasonSnapshotRepositoryMissing
+			},
+			want: "the engine has no snapshot repository orders.orders-es, so the controller published the " +
+				"name before the repository existed, or never registered it",
+			stops: true,
+		},
+		{
+			name: "missing, for an older generation",
+			mutate: func(ready *metav1.Condition) {
+				ready.Status, ready.Reason = metav1.ConditionFalse, v1.ReasonSnapshotRepositoryMissing
+				ready.ObservedGeneration = 1
+			},
+			want: "SnapshotRepositoryReady=False with the reason Missing",
+		},
+		{
+			name: "not probed, for the current generation",
+			mutate: func(ready *metav1.Condition) {
+				ready.Status, ready.Reason = metav1.ConditionFalse, v1.ReasonSnapshotRepositoryNotProbed
+			},
+			want: "SnapshotRepositoryReady=False with the reason NotProbed",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server, contract := registeredRepository()
+			tt.mutate(&contract.Status.Conditions[0])
+
+			err := repositoryAnswer(server, contract)
+
+			if tt.want == "" {
+				assert.NoError(t, err)
+				return
+			}
+			assert.ErrorContains(t, err, tt.want)
+			var stop *stopError
+			assert.Equal(t, tt.stops, errors.As(err, &stop), "the error ends the wait")
 		})
 	}
 }

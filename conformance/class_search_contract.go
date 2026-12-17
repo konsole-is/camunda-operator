@@ -92,8 +92,29 @@ func checkSearchClassSnapshotRepository(ctx context.Context, s *searchClassSuite
 			return err
 		}
 
-		return problemsError(repositoryProblems(server, contract))
+		return repositoryAnswer(server, contract)
 	})
+}
+
+// repositoryAnswer returns nil when contract answers for a registered
+// snapshot repository of server. The error of a Missing answer for the
+// current generation of contract ends the wait, because the controller
+// publishes the name only after it registered the repository. Each other
+// error keeps the wait.
+func repositoryAnswer(server *v1.SearchServer, contract *v1.SearchConfig) error {
+	problems := repositoryProblems(server, contract)
+
+	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionSnapshotRepositoryReady)
+	if ready == nil || ready.Reason != v1.ReasonSnapshotRepositoryMissing ||
+		ready.ObservedGeneration != contract.Generation {
+		return problemsError(problems)
+	}
+
+	return stopWaiting(problemsError(append(problems, fmt.Sprintf(
+		"the engine has no snapshot repository %s, so the controller published the name before the repository "+
+			"existed, or never registered it",
+		contract.Spec.SnapshotRepository,
+	))))
 }
 
 // repositoryName returns the name of the snapshot repository of server,
