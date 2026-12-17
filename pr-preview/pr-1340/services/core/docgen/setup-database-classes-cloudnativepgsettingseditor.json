@@ -30,7 +30,7 @@
             "name": "sources",
             "required": true,
             "type": {
-              "name": "ClassSources"
+              "name": "ClassSources<\"database\">"
             },
             "description": "",
             "defaultValue": null,
@@ -140,11 +140,11 @@
           "type": {
             "required": true,
             "name": "other",
-            "value": "ClassSources"
+            "value": "ClassSources<\"database\">"
           },
           "table": {
             "type": {
-              "summary": "ClassSources"
+              "summary": "ClassSources<\"database\">"
             }
           }
         },

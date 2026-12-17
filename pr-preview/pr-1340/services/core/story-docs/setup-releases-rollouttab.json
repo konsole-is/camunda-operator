@@ -4,7 +4,7 @@
       "id": "setup-releases-rollouttab",
       "name": "RolloutTab",
       "path": "./src/components/setup/releases/rollout-tab.stories.tsx",
-      "import": "import { RolloutTab } from './rollout-tab';\nimport { targetRelease, rolloutData, cluster, clusterClaim } from './rollout-fixtures';\nimport { fn } from 'storybook/test';",
+      "import": "import { RolloutTab } from './rollout-tab';\nimport {\n  targetRelease,\n  rolloutData,\n  cluster,\n  clusterClaim,\n  releaseWithSearch,\n  ordersSearchServer,\n} from './rollout-fixtures';\nimport { fn } from 'storybook/test';",
       "stories": {
         "setup-releases-rollouttab--every-eligibility": {
           "id": "setup-releases-rollouttab--every-eligibility",
@@ -420,6 +420,55 @@
               "kind": "attr",
               "arg": "mode",
               "text": " mode={undefined}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n        previewMove: fn(async (c: Change) => ({\n          objects: c.apply.map(changed),\n          errors: [],\n        })),\n        applyMove: fn(async () => ({\n          ok: true as const,\n          mode: \"direct\" as const,\n        })),\n      }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "failed",
+                "onFailed",
+                "release",
+                "data",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n      failed={failed}\n      onFailed={(next) => {\n        args.onFailed(next);\n        setFailed(next);\n      }}\n    />\n  );\n};"
+          ],
+          "warning": "Incomplete snippet: `changed` could not be resolved statically."
+        },
+        "setup-releases-rollouttab--move-review-below-the-search-floor": {
+          "id": "setup-releases-rollouttab--move-review-below-the-search-floor",
+          "name": "Move review below the search floor",
+          "snippet": "const MoveReviewBelowTheSearchFloor = (args) => {\n  const [failed, setFailed] = useState<FailedMove>();\n  return (\n    <RolloutTab\n      release={releaseWithSearch(\"8.10.1\", \"9.2.4\")} data={rolloutData(ordersSearchServer())} mode=\"direct\" actions={{\n        previewMove: fn(async (c: Change) => ({\n          objects: c.apply.map(changed),\n          errors: [],\n        })),\n        applyMove: fn(async () => ({\n          ok: true as const,\n          mode: \"direct\" as const,\n        })),\n      }}\n      failed={failed}\n      onFailed={(next) => {\n        args.onFailed(next);\n        setFailed(next);\n      }}\n    />\n  );\n};",
+          "template": [
+            "const MoveReviewBelowTheSearchFloor = (args) => {\n  const [failed, setFailed] = useState<FailedMove>();\n  return (\n    <RolloutTab",
+            {
+              "kind": "attr",
+              "arg": "release",
+              "text": "\n      release={releaseWithSearch(\"8.10.1\", \"9.2.4\")}",
+              "space": "\n      "
+            },
+            {
+              "kind": "attr",
+              "arg": "data",
+              "text": " data={rolloutData(ordersSearchServer())}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
               "space": " "
             },
             {
