@@ -15,7 +15,7 @@ limitations under the License.
 */
 
 // Command plugin-conformance runs the conformance checks of a plugin, or the
-// class checks of a class controller, and writes a JUnit report, for the CI
+// class checks of a database or search class controller, and writes a JUnit report, for the CI
 // of a plugin that is not written in Go.
 package main
 
@@ -45,7 +45,8 @@ const usage = `Usage: plugin-conformance --config <file> [--report <file>]
 
 Runs the conformance checks of a plugin, or the class checks of a class
 controller, and writes a JUnit report. A config file with the key class
-runs the class checks.
+runs the class checks of a database class. A config file with the key
+searchClass runs the checks of a search class.
 
   --config <file>  the YAML config of the run (required)
   --report <file>  the JUnit report to write (default plugin-conformance-report.xml)
@@ -54,11 +55,12 @@ The binary reaches the cluster through KUBECONFIG, or the in-cluster
 config, or ~/.kube/config.
 `
 
-// executors run the checks of each mode. main passes conformance.Execute and
-// conformance.ExecuteClass.
+// executors run the checks of each mode. main passes conformance.Execute,
+// conformance.ExecuteClass, and conformance.ExecuteSearchClass.
 type executors struct {
 	registration func(ctx context.Context, cfg conformance.Config) ([]conformance.Result, error)
 	class        func(ctx context.Context, cfg conformance.ClassConfig) ([]conformance.Result, error)
+	searchClass  func(ctx context.Context, cfg conformance.SearchClassConfig) ([]conformance.Result, error)
 }
 
 func main() {
@@ -66,6 +68,7 @@ func main() {
 	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr, executors{
 		registration: conformance.Execute,
 		class:        conformance.ExecuteClass,
+		searchClass:  conformance.ExecuteSearchClass,
 	})
 	stop()
 	os.Exit(code)

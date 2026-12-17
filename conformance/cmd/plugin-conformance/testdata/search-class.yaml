@@ -1,0 +1,17 @@
+searchClass: managed-search
+namespace: conformance-managed-search
+server:
+  engine: elasticsearch
+  version: "9.2.4"
+  size:
+    instanceClass: search.m5.large
+  storage:
+    size: 20Gi
+  backupStorage:
+    objectStorageRef: conformance-bucket
+sizeForm: instanceClass
+timeouts:
+  ready: 30m
+skip:
+  - id: SEARCH-CLASS-CONTRACT-REACHABLE
+    reason: The cluster of the test cannot reach the search network.

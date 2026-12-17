@@ -179,10 +179,23 @@ func TestParseFileReadsTheClassSampleIntoTheClassConfig(t *testing.T) {
 	assert.Equal(t, want, cfg)
 }
 
-func TestParseFileRefusesAFileWithBothRegistrationAndClass(t *testing.T) {
-	_, err := parseFile([]byte("registration: echo\nclass: managed-postgres\n"))
+func TestParseFileRefusesAFileWithMoreThanOneMode(t *testing.T) {
+	tests := []struct {
+		name string
+		yaml string
+	}{
+		{"registration and class", "registration: echo\nclass: managed-postgres\n"},
+		{"registration and searchClass", "registration: echo\nsearchClass: managed-search\n"},
+		{"class and searchClass", "class: managed-postgres\nsearchClass: managed-search\n"},
+	}
 
-	assert.EqualError(t, err, "set exactly one of registration and class")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseFile([]byte(tt.yaml))
+
+			assert.EqualError(t, err, "set exactly one of registration, class, and searchClass")
+		})
+	}
 }
 
 func TestParseFileRefusesTheKeysOfTheOtherMode(t *testing.T) {
@@ -195,6 +208,13 @@ func TestParseFileRefusesTheKeysOfTheOtherMode(t *testing.T) {
 		{"server in a registration file", "registration: echo\nserver:\n  version: \"17\"\n", "server"},
 		{"a timeout of the other mode", "class: managed-postgres\ntimeouts:\n  outputsReady: 5m\n", "outputsReady"},
 		{"an unknown field of the server", "class: managed-postgres\nserver:\n  major: \"17\"\n", "major"},
+		{"pitr in a search class file", "searchClass: x\nserver:\n  pitr:\n    retentionDays: 1\n", "pitr"},
+		{"a recovery timeout in a search class file", "searchClass: x\ntimeouts:\n  recovery: 5m\n", "recovery"},
+		{
+			"databaseServerConfig in a search class file",
+			"searchClass: x\nserver:\n  databaseServerConfig: c\n",
+			"databaseServerConfig",
+		},
 	}
 
 	for _, tt := range tests {
@@ -208,6 +228,56 @@ func TestParseFileRefusesTheKeysOfTheOtherMode(t *testing.T) {
 
 func TestParseFileRefusesAClassTimeoutThatIsNotADuration(t *testing.T) {
 	_, err := parseFile([]byte("class: managed-postgres\ntimeouts:\n  quiet: 30\n"))
+
+	assert.ErrorContains(t, err, "timeouts.quiet")
+}
+
+// sampleSearchClassConfig is the library config of testdata/search-class.yaml.
+func sampleSearchClassConfig() conformance.SearchClassConfig {
+	return conformance.SearchClassConfig{
+		Class:     "managed-search",
+		Namespace: "conformance-managed-search",
+		Server: v1.SearchServerSpec{
+			Engine:        v1.SearchEngineElasticsearch,
+			Version:       "9.2.4",
+			Size:          &v1.ServerSize{InstanceClass: "search.m5.large"},
+			Storage:       &v1.ServerStorage{Size: new(resource.MustParse("20Gi"))},
+			BackupStorage: &v1.ServerBackupStorage{ObjectStorageRef: "conformance-bucket"},
+		},
+		SizeForm: conformance.SizeFormInstanceClass,
+		Timeouts: conformance.ClassTimeouts{Ready: 30 * time.Minute},
+		Skip: []conformance.Skip{{
+			ID:     conformance.SearchClassContractReachable,
+			Reason: "The cluster of the test cannot reach the search network.",
+		}},
+	}
+}
+
+func TestParseFileReadsTheSearchClassSampleIntoTheSearchClassConfig(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("testdata", "search-class.yaml"))
+	require.NoError(t, err)
+
+	got, err := parseFile(data)
+	require.NoError(t, err)
+
+	assert.Nil(t, got.registration)
+	assert.Nil(t, got.class)
+	require.NotNil(t, got.searchClass)
+	assert.Equal(t, "managed-search", got.name())
+
+	// A quantity keeps the text it was parsed from, which is not part of
+	// the contract.
+	want := sampleSearchClassConfig()
+	cfg := *got.searchClass
+	if assert.NotNil(t, cfg.Server.Storage) && assert.NotNil(t, cfg.Server.Storage.Size) {
+		assert.Zero(t, want.Server.Storage.Size.Cmp(*cfg.Server.Storage.Size))
+		want.Server.Storage, cfg.Server.Storage = nil, nil
+	}
+	assert.Equal(t, want, cfg)
+}
+
+func TestParseFileRefusesASearchClassTimeoutThatIsNotADuration(t *testing.T) {
+	_, err := parseFile([]byte("searchClass: managed-search\ntimeouts:\n  quiet: 30\n"))
 
 	assert.ErrorContains(t, err, "timeouts.quiet")
 }

@@ -32,17 +32,21 @@ import (
 	"github.com/konsole-is/camunda-operator/conformance"
 )
 
-// runFile is a parsed config file. It holds the run of a registration or the
-// run of a class, never both.
+// runFile is a parsed config file. It holds exactly one run: of a
+// registration, of a database class, or of a search class.
 type runFile struct {
 	registration *conformance.Config
 	class        *conformance.ClassConfig
+	searchClass  *conformance.SearchClassConfig
 }
 
 // name names the run in the report: the registration or the class.
 func (f runFile) name() string {
-	if f.class != nil {
+	switch {
+	case f.class != nil:
 		return f.class.Class
+	case f.searchClass != nil:
+		return f.searchClass.Class
 	}
 
 	return f.registration.Registration
@@ -50,16 +54,20 @@ func (f runFile) name() string {
 
 // execute runs the checks of the mode of the file.
 func (f runFile) execute(ctx context.Context, run executors) ([]conformance.Result, error) {
-	if f.class != nil {
+	switch {
+	case f.class != nil:
 		return run.class(ctx, *f.class)
+	case f.searchClass != nil:
+		return run.searchClass(ctx, *f.searchClass)
 	}
 
 	return run.registration(ctx, *f.registration)
 }
 
-// parseFile reads a config file. A file with the key class is a class run,
-// and any other file is a registration run. It refuses a file with both
-// registration and class.
+// parseFile reads a config file. A file with the key class is a database
+// class run, a file with the key searchClass is a search class run, and any
+// other file is a registration run. It refuses a file with more than one of
+// registration, class, and searchClass.
 func parseFile(data []byte) (runFile, error) {
 	raw, err := yaml.YAMLToJSONStrict(data)
 	if err != nil {
@@ -71,14 +79,24 @@ func parseFile(data []byte) (runFile, error) {
 		return runFile{}, fmt.Errorf("reading the YAML: %w", err)
 	}
 
-	_, hasRegistration := keys["registration"]
+	modes := 0
+	for _, key := range []string{"registration", "class", "searchClass"} {
+		if _, ok := keys[key]; ok {
+			modes++
+		}
+	}
+
 	_, hasClass := keys["class"]
+	_, hasSearchClass := keys["searchClass"]
 	switch {
-	case hasRegistration && hasClass:
-		return runFile{}, errors.New("set exactly one of registration and class")
+	case modes > 1:
+		return runFile{}, errors.New("set exactly one of registration, class, and searchClass")
 	case hasClass:
 		cfg, err := parseClassConfig(raw)
 		return runFile{class: &cfg}, err
+	case hasSearchClass:
+		cfg, err := parseSearchClassConfig(raw)
+		return runFile{searchClass: &cfg}, err
 	default:
 		cfg, err := parseConfig(raw)
 		return runFile{registration: &cfg}, err
@@ -169,7 +187,7 @@ func (t fileTimeouts) parse() (conformance.Timeouts, error) {
 	return out, err
 }
 
-// fileClassConfig is the config file of a class run. It holds the fields of
+// fileClassConfig is the config file of a database class run. It holds the fields of
 // conformance.ClassConfig.
 type fileClassConfig struct {
 	Class     string                `json:"class"`
@@ -221,6 +239,65 @@ func (t fileClassTimeouts) parse() (conformance.ClassTimeouts, error) {
 		{"status", t.Status, &out.Status},
 		{"ready", t.Ready, &out.Ready},
 		{"recovery", t.Recovery, &out.Recovery},
+		{"suspend", t.Suspend, &out.Suspend},
+		{"deletion", t.Deletion, &out.Deletion},
+		{"quiet", t.Quiet, &out.Quiet},
+	})
+
+	return out, err
+}
+
+// fileSearchClassConfig is the config file of a search class run. It holds
+// the fields of conformance.SearchClassConfig.
+type fileSearchClassConfig struct {
+	SearchClass string                  `json:"searchClass"`
+	Namespace   string                  `json:"namespace"`
+	Server      v1.SearchServerSpec     `json:"server"`
+	SizeForm    conformance.SizeForm    `json:"sizeForm"`
+	Timeouts    fileSearchClassTimeouts `json:"timeouts"`
+	Skip        []fileSkip              `json:"skip"`
+}
+
+// fileSearchClassTimeouts holds Go duration strings. An empty string takes
+// the default of the library. It has no recovery, because the search class
+// checks have no recovery check.
+type fileSearchClassTimeouts struct {
+	Status   string `json:"status"`
+	Ready    string `json:"ready"`
+	Suspend  string `json:"suspend"`
+	Deletion string `json:"deletion"`
+	Quiet    string `json:"quiet"`
+}
+
+// parseSearchClassConfig reads the JSON of a search class run into the
+// config of the library. It refuses a timeout that is not a duration. It
+// checks nothing that the library checks.
+func parseSearchClassConfig(raw []byte) (conformance.SearchClassConfig, error) {
+	var f fileSearchClassConfig
+	if err := strictUnmarshal(raw, &f); err != nil {
+		return conformance.SearchClassConfig{}, err
+	}
+
+	timeouts, err := f.Timeouts.parse()
+	if err != nil {
+		return conformance.SearchClassConfig{}, err
+	}
+
+	return conformance.SearchClassConfig{
+		Class:     f.SearchClass,
+		Namespace: f.Namespace,
+		Server:    f.Server,
+		SizeForm:  f.SizeForm,
+		Timeouts:  timeouts,
+		Skip:      skipsOf(f.Skip),
+	}, nil
+}
+
+func (t fileSearchClassTimeouts) parse() (conformance.ClassTimeouts, error) {
+	var out conformance.ClassTimeouts
+	err := parseDurations([]duration{
+		{"status", t.Status, &out.Status},
+		{"ready", t.Ready, &out.Ready},
 		{"suspend", t.Suspend, &out.Suspend},
 		{"deletion", t.Deletion, &out.Deletion},
 		{"quiet", t.Quiet, &out.Quiet},
