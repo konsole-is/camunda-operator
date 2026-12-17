@@ -6,10 +6,10 @@ import {
   previewSettingsChange,
 } from "@/app/setup/database-class-settings/actions";
 import {
-  draftOf,
-  type SettingsDraft,
-  updateChange,
-} from "@/components/setup/database-classes/settings-draft";
+  cloudNativePGDraftOf,
+  type CloudNativePGSettingsDraft,
+  cloudNativePGUpdateChange,
+} from "@/components/setup/database-classes/cloudnativepg-settings-draft";
 import type { CloudNativePGSettings } from "@/generated/crds/cloudnativepgsettings";
 import { requestJSON } from "@/lib/k8s/client";
 import {
@@ -77,11 +77,11 @@ const read = (name: string) =>
 
 const edit = (
   live: CloudNativePGSettings,
-  change: (draft: SettingsDraft) => void,
+  change: (draft: CloudNativePGSettingsDraft) => void,
 ) => {
-  const draft = draftOf(live);
+  const draft = cloudNativePGDraftOf(live);
   change(draft);
-  return updateChange(live, draft);
+  return cloudNativePGUpdateChange(live, draft);
 };
 
 describe("a save of the CloudNativePG settings editor against the API server", () => {
@@ -229,7 +229,7 @@ describe("a removal of an empty value that another tool set", () => {
     [
       "the empty StorageClass, back to the default",
       { storageClassName: "" },
-      (draft: SettingsDraft) => {
+      (draft: CloudNativePGSettingsDraft) => {
         draft.storageClassMode = "default";
       },
       "spec.storageClassName",
@@ -237,7 +237,7 @@ describe("a removal of an empty value that another tool set", () => {
     [
       "a parameter with an empty value",
       { parameters: { search_path: "", work_mem: "16MB" } },
-      (draft: SettingsDraft) => {
+      (draft: CloudNativePGSettingsDraft) => {
         draft.parameters = draft.parameters.filter(
           (p) => p.name !== "search_path",
         );
@@ -247,7 +247,7 @@ describe("a removal of an empty value that another tool set", () => {
     [
       "a pod label with an empty value",
       { podLabels: { tier: "", team: "data" } },
-      (draft: SettingsDraft) => {
+      (draft: CloudNativePGSettingsDraft) => {
         draft.podLabels = { team: "data" };
       },
       "spec.podLabels.tier",
@@ -255,7 +255,7 @@ describe("a removal of an empty value that another tool set", () => {
     [
       "a PodMonitor annotation with an empty value",
       { monitoring: { podMonitor: { annotations: { note: "" } } } },
-      (draft: SettingsDraft) => {
+      (draft: CloudNativePGSettingsDraft) => {
         draft.podMonitorAnnotations = undefined;
       },
       "spec.monitoring.podMonitor.annotations",

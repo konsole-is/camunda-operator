@@ -2,6 +2,7 @@ import type { V1ObjectMeta as ObjectMeta } from "@kubernetes/client-node";
 import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { LAST_APPLIED_ANNOTATION } from "@/lib/labels";
 import { equalJSON } from "@/lib/policy";
+import type { ClassSettings } from "@/lib/serverclass/kinds";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject } from "@/lib/write/types";
 
@@ -75,7 +76,7 @@ export function changeCount(before: object, after: object): number {
  * file of kubectl. intent is the intent of the change.
  */
 export function settingsUpdateChange(
-  kind: "CloudNativePGSettings" | "ECKSettings",
+  kind: ClassSettings["kind"],
   base: { metadata: ObjectMeta; spec: object },
   spec: object,
   intent: string,
