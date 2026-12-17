@@ -1,0 +1,142 @@
+{
+  "components": {
+    "cluster-componentsettings": {
+      "id": "cluster-componentsettings",
+      "path": "./src/components/cluster/component-settings.stories.tsx",
+      "name": "ComponentSettings",
+      "description": "ComponentSettings shows the fields of one component read only: each\ngroup as a table of the field with its help, the value, and where the\nvalue comes from, with the lock and a link to the field in the Claim tab.\ndocs holds the help of a field by its key.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ComponentSettings",
+        "exportName": "ComponentSettings",
+        "filePath": "src/components/cluster/component-settings.tsx",
+        "props": {
+          "groups": {
+            "name": "groups",
+            "required": true,
+            "type": {
+              "name": "readonly SettingsBlock[]",
+              "element": {
+                "name": "SettingsBlock"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-settings.tsx"
+              }
+            ]
+          },
+          "docs": {
+            "name": "docs",
+            "required": true,
+            "type": {
+              "name": "Record<string, FieldDoc>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-settings.tsx"
+              }
+            ]
+          },
+          "operatorVersion": {
+            "name": "operatorVersion",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-settings.tsx"
+              }
+            ]
+          },
+          "cluster": {
+            "name": "cluster",
+            "required": true,
+            "type": {
+              "name": "{ namespace: string; name: string; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/component-settings.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "groups": {
+          "name": "groups",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly SettingsBlock[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "SettingsBlock"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly SettingsBlock[]"
+            }
+          }
+        },
+        "docs": {
+          "name": "docs",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Record<string, FieldDoc>"
+          },
+          "table": {
+            "type": {
+              "summary": "Record<string, FieldDoc>"
+            }
+          }
+        },
+        "operatorVersion": {
+          "name": "operatorVersion",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "cluster": {
+          "name": "cluster",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ namespace: string; name: string; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ namespace: string; name: string; }"
+            }
+          }
+        }
+      }
+    }
+  }
+}
