@@ -25,7 +25,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: .tool-versions
 
       # The Go module proxy sometimes drops a connection. The retry keeps
       # one dropped download from failing the job.
