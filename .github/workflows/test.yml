@@ -26,7 +26,7 @@ jobs:
         id: setup-go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: .tool-versions
 
       # The Makefile builds its Go tools into bin/ with go install, and each
       # build downloads the sources of the tool from the Go module proxy. The

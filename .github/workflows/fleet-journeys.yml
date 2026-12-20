@@ -40,7 +40,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version-file: .tool-versions
 
       # pnpm refuses any Node.js version other than the one of this file.
       - name: Setup Node
