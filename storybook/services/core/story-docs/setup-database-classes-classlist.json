@@ -1,0 +1,132 @@
+{
+  "components": {
+    "setup-database-classes-classlist": {
+      "id": "setup-database-classes-classlist",
+      "name": "ClassList",
+      "path": "./src/components/setup/database-classes/class-list.stories.tsx",
+      "import": "import { ClassList } from '../server-classes/class-list';\nimport { DATABASE_CLASSES } from '@/lib/serverclass/kinds';\nimport { classRow } from '@/lib/serverclass/class-view';",
+      "stories": {
+        "setup-database-classes-classlist--classes": {
+          "id": "setup-database-classes-classlist--classes",
+          "name": "An accepted class, a refused class, and a class without a controller",
+          "snippet": "const Classes = () => (\n  <ClassList\n    kind={DATABASE_CLASSES}\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}\n    errors={[]}\n  />\n);",
+          "template": [
+            "const Classes = () => (\n  <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": "\n    kind={DATABASE_CLASSES}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        },
+        "setup-database-classes-classlist--no-class": {
+          "id": "setup-database-classes-classlist--no-class",
+          "name": "No class",
+          "snippet": "const NoClass = () => (\n  <ClassList kind={DATABASE_CLASSES} rows={[]} errors={[]} />\n);",
+          "template": [
+            "const NoClass = () => (\n  <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": " kind={DATABASE_CLASSES}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": " errors={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "setup-database-classes-classlist--servers-not-read": {
+          "id": "setup-database-classes-classlist--servers-not-read",
+          "name": "The list of servers cannot be read",
+          "snippet": "const ServersNotRead = () => (\n  <ClassList\n    kind={DATABASE_CLASSES}\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}\n    errors={[\n      { kind: \"DatabaseServer\", message: \"databaseservers is forbidden\" },\n    ]}\n  />\n);",
+          "template": [
+            "const ServersNotRead = () => (\n  <ClassList",
+            {
+              "kind": "attr",
+              "arg": "kind",
+              "text": "\n    kind={DATABASE_CLASSES}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={sources.classes.map((cls) => classRow(cls, sources.servers))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[\n      { kind: \"DatabaseServer\", message: \"databaseservers is forbidden\" },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "kind",
+                "rows",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
