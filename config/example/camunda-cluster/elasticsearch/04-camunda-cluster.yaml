@@ -12,7 +12,7 @@ metadata:
   namespace: my-cluster-ns
 spec:
   # renovate: datasource=docker depName=camunda/camunda
-  version: "8.10.13"
+  version: "8.10.14"
   platformConfigRef: my-platform-config
   storage:
     search: my-storage-config
