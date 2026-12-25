@@ -29,7 +29,7 @@ spec:
       databaseConfigRef: my-keycloak-db
   identity:
     # renovate: datasource=docker depName=camunda/identity
-    version: "8.10.7"
+    version: "8.10.9"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: my-identity-db
     admin:
