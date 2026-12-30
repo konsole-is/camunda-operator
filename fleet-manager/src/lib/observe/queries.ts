@@ -108,6 +108,23 @@ const ZEEBE: CoreQuery[] = [
   },
 ];
 
+const EXPORT_SAMPLES = `${SELECT}, partition=~"[1-9][0-9]*"`;
+
+/**
+ * EXPORTER_LAG measures the wait from record write to export attempt,
+ * including retries. In 8.10 each physical tenant numbers its own partitions.
+ * The count filter leaves a gap when the broker made no attempts in five minutes.
+ */
+export const EXPORTER_LAG: CoreQuery = {
+  label: "Exporter lag",
+  metric: "zeebe_exporting_latency_seconds",
+  unit: "seconds",
+  query: `sum by (partition, physicalTenant) (rate(zeebe_exporting_latency_seconds_sum{${EXPORT_SAMPLES}}[5m])) / (sum by (partition, physicalTenant) (rate(zeebe_exporting_latency_seconds_count{${EXPORT_SAMPLES}}[5m])) > 0)`,
+  source:
+    "https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/ExporterMetricsDoc.java#L79-L95",
+  versions: { min: "8.9.0", below: "8.11.0" },
+};
+
 /**
  * PARTITION_HEALTH gives one series for each partition, named by its
  * partition label, with the worst zeebe_health value of the pods: 1

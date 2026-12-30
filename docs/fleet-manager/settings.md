@@ -194,6 +194,7 @@ The **Metrics** tab of a component on [the cluster page](cluster-page.md) shows 
 | Memory | `container_memory_working_set_bytes` |
 | Disk used | `kubelet_volume_stats_used_bytes` |
 | Process instances activated | `zeebe_element_instance_events_total` |
+| Exporter lag | `zeebe_exporting_latency_seconds_sum` and `zeebe_exporting_latency_seconds_count` |
 | Records processed | `zeebe_stream_processor_records_total` |
 | Records exported | `zeebe_exporter_events_total` |
 | Requests dropped by backpressure | `zeebe_dropped_request_count_total` |
@@ -201,7 +202,11 @@ The **Metrics** tab of a component on [the cluster page](cluster-page.md) shows 
 
 The first three come from the kubelet and cAdvisor, the others from the brokers. Prometheus must keep the labels `namespace` and `pod`, and `persistentvolumeclaim` on the disk metric. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics. Camunda documents the broker metrics in [Camunda components metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics).
 
-The broker charts show for Camunda 8.9. For another version, the tab shows only CPU, Memory, and Disk used.
+The **Metrics** tab of **Brokers** shows **Exporter lag** for Camunda 8.9 and 8.10. The other charts that use broker metrics appear only for 8.9.
+
+The delay runs from the time the broker writes a record until the [export attempt](https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80) starts. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes. It includes retries and excludes the time to write to secondary storage.
+
+Scrape `/actuator/prometheus` on the broker management port. Keep the `partition` label and, on 8.10, `physicalTenant` to separate partitions with the same number. The chart leaves a gap when no export attempts occurred or Prometheus lacks enough samples.
 
 ## Secrets in Git mode
 

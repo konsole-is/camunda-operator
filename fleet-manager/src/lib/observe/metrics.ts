@@ -8,16 +8,19 @@ import { getSettings } from "@/lib/settings";
 import { requestPods } from "./kube";
 import { promRange } from "./prometheus";
 import {
+  EXPORTER_LAG,
   POD_QUERIES,
   coreMetricDefs,
   coreQueries,
   inVersionRange,
   queriesFor,
   registrationQueries,
+  renderCoreQuery,
 } from "./queries";
 import { componentPodSelector } from "./selectors";
 import type {
   ChartError,
+  ExporterLagData,
   MetricDef,
   MetricsAnswer,
   MetricsComponent,
@@ -59,8 +62,8 @@ export function podVolumes(pods: readonly Resource<"Pod">[]): string[] {
 
 /**
  * chartsOf returns the answer of defs, where answers[i] is the Prometheus
- * answer of defs[i]. It is "unavailable" when there is a def and no answer
- * is a list of series. Otherwise each def with at least one series that
+ * answer of defs[i]. It is "unavailable" when every query failed, including
+ * exporter lag if requested. Otherwise each def with at least one series that
  * has a finite point gives a chart, in the order of defs, without its
  * series that have none. A series named by one label, such as
  * pod="orders-zeebe-0", takes the value of that label as its name.
@@ -69,8 +72,13 @@ export function chartsOf(
   defs: readonly ChartDef[],
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
+  exporterLag?: ExporterLagData,
 ): MetricsAnswer {
-  if (defs.length > 0 && answers.every((a) => a === "unavailable")) {
+  if (
+    defs.length > 0 &&
+    answers.every((a) => a === "unavailable") &&
+    !Array.isArray(exporterLag?.series)
+  ) {
     return { prometheus: "unavailable" };
   }
   const charts = defs.flatMap((def, i) => {
@@ -95,13 +103,19 @@ export function chartsOf(
       },
     ];
   });
-  return { prometheus: "answered", charts, errors: [...errors] };
+  return {
+    prometheus: "answered",
+    charts,
+    errors: [...errors],
+    ...(exporterLag && { exporterLag }),
+  };
 }
 
 /**
  * componentMetrics returns the charts of one component of the CamundaCluster
  * cluster in namespace over range back from now: the queries of queriesFor
  * for the Camunda version of the cluster, for the pods of the component.
+ * Brokers also report exporter lag per partition on supported versions.
  * For "optimize" the pods are those of the CamundaOptimize of the cluster;
  * without one there are no charts. It is undefined when the cluster does
  * not exist, and "notConfigured", without a pod read, when the settings
@@ -138,11 +152,21 @@ export async function componentMetrics(
     ),
   });
   const version = live.status?.management?.version;
+  const names = podNames(pods);
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
-    pods: podNames(pods),
+    pods: names,
     volumes: podVolumes(pods),
   });
-  const result = await answer(defs, [], range, now);
+  const window = timeRange(range, now);
+  const [answers, lag] = await Promise.all([
+    answersFor(defs, window),
+    component === "zeebe" &&
+    names.length &&
+    inVersionRange(version, EXPORTER_LAG.versions)
+      ? exporterLag(namespace, names, window)
+      : undefined,
+  ]);
+  const result = chartsOf(defs, answers, [], lag);
   const hidden = coreQueries[component].some(
     (q) => !inVersionRange(version, q.versions),
   );
@@ -196,20 +220,34 @@ export async function requestMetrics(
       }
     }
   }
-  return answer(defs, errors, range, now);
+  return chartsOf(defs, await answersFor(defs, timeRange(range, now)), errors);
 }
 
-async function answer(
-  defs: readonly ChartDef[],
-  errors: readonly ChartError[],
-  range: MetricsRange,
-  now: number,
-): Promise<MetricsAnswer> {
-  const window = timeRange(range, now);
-  const answers = await Promise.all(
-    defs.map((def) => promRange(def.query, window)),
+function answersFor(defs: readonly ChartDef[], window: TimeRange) {
+  return Promise.all(defs.map((def) => promRange(def.query, window)));
+}
+
+async function exporterLag(
+  namespace: string,
+  pods: string[],
+  window: TimeRange,
+): Promise<ExporterLagData> {
+  const answer = await promRange(
+    renderCoreQuery(EXPORTER_LAG, namespace, pods),
+    window,
   );
-  return chartsOf(defs, answers, errors);
+  if (answer === "unavailable") return { window, series: answer };
+  const series = answer.flatMap(({ name, points }) => {
+    const labels = /^partition="(\d+)"(?:, physicalTenant="([^"]+)")?$/.exec(
+      name,
+    );
+    if (!labels || !points.length) return [];
+    const [, partition, tenant] = labels;
+    const suffix = tenant && tenant !== "default" ? ` (${tenant})` : "";
+    return [{ name: `Partition ${partition}${suffix}`, points }];
+  });
+  series.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  return { window, series };
 }
 
 async function prometheusConfigured(): Promise<boolean> {

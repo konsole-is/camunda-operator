@@ -48,6 +48,23 @@ const brokerCharts: MetricChartData[] = [
   },
 ];
 
+const lagWindow = { start, end: start + 3_600_000, stepSeconds: 30 };
+const lagSeries: Series[] = [1, 2, 3].map((partition) => ({
+  name: `Partition ${partition}`,
+  points: Array.from({ length: 121 }, (_, i) => [
+    start + i * 30_000,
+    partition * 2 +
+      Math.sin(i / 5) +
+      (partition === 2 ? Math.max(0, i - 100) * 2 : 0),
+  ]),
+}));
+const throughput = {
+  label: "Records processed",
+  unit: "records/s",
+  source: "",
+  series: sine(360, 40),
+};
+
 // DetailMetricsViewHarness keeps the picked range, as the Metrics tab does.
 // The charts stay the same, because the story has no Prometheus to ask.
 function DetailMetricsViewHarness(
@@ -78,7 +95,68 @@ type Story = StoryObj<typeof meta>;
 export const ChartsOfTheBrokers: Story = {
   name: "Charts of the brokers",
   args: {
-    charts: { prometheus: "answered", charts: brokerCharts, errors: [] },
+    charts: {
+      prometheus: "answered",
+      charts: [
+        ...brokerCharts,
+        throughput,
+        {
+          label: "Requests dropped by backpressure",
+          unit: "requests/s",
+          source: "",
+          series: sine(2, 2),
+        },
+        {
+          label: "Partition health",
+          source: "",
+          series: sine(1, 0).slice(0, 1),
+        },
+      ],
+      errors: [],
+      exporterLag: { window: lagWindow, series: lagSeries },
+    },
+  },
+};
+
+export const GapsInExporterLag: Story = {
+  args: {
+    charts: {
+      prometheus: "answered",
+      charts: [throughput],
+      errors: [],
+      exporterLag: {
+        window: lagWindow,
+        series: lagSeries.map(({ name, points }, n) => ({
+          name,
+          points: points.filter(
+            (_, i) => i < 40 || (i > 65 && (n !== 0 || i < 100)),
+          ),
+        })),
+      },
+    },
+  },
+};
+
+export const NoLagSamples: Story = {
+  args: {
+    charts: {
+      prometheus: "answered",
+      charts: brokerCharts.slice(0, 2),
+      errors: [],
+      hiddenForVersion: { version: "8.10.0" },
+      exporterLag: { window: lagWindow, series: [] },
+    },
+  },
+};
+
+export const ExporterLagUnavailable: Story = {
+  args: {
+    charts: {
+      prometheus: "answered",
+      charts: [throughput],
+      errors: [],
+      exporterLag: { window: lagWindow, series: "unavailable" },
+    },
   },
 };
 
@@ -94,7 +172,7 @@ export const NoCamundaChartsForTheVersion: Story = {
       prometheus: "answered",
       charts: brokerCharts.slice(0, 2),
       errors: [],
-      hiddenForVersion: { version: "8.10.0" },
+      hiddenForVersion: { version: "8.11.0" },
     },
   },
 };

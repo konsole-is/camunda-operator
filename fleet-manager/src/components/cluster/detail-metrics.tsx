@@ -25,6 +25,7 @@ import type {
   Unavailable,
 } from "@/lib/observe/types";
 import { useMetrics } from "@/lib/observe/use-observe";
+import { ExporterLag } from "./exporter-lag";
 
 /** METRICS_RANGE_LABELS names each range of the Range select, in order. */
 export const METRICS_RANGE_LABELS: Record<MetricsRange, string> = {
@@ -216,21 +217,36 @@ function HistoryBody({
       </p>
     );
   }
-  const version = charts.hiddenForVersion;
+  const { hiddenForVersion: version, exporterLag } = charts;
+  const order = [
+    "Records processed",
+    "Requests dropped by backpressure",
+    "Partition health",
+  ];
+  const rank = (label: string) => {
+    const index = order.indexOf(label);
+    return index < 0 ? order.length : index;
+  };
+  const visible = exporterLag
+    ? charts.charts.toSorted((a, b) => rank(a.label) - rank(b.label))
+    : charts.charts;
   return (
     <div className="flex flex-col gap-4">
       {version && (
         <p className="text-sm text-muted">
           {version.version
-            ? `The app has no Camunda charts for version ${version.version} yet.`
+            ? exporterLag
+              ? `The other Camunda charts do not support version ${version.version} yet.`
+              : `The app has no Camunda charts for version ${version.version} yet.`
             : "The cluster reports no Camunda version yet, so the Camunda charts do not show."}
         </p>
       )}
-      {charts.charts.length === 0 ? (
+      {!exporterLag && !visible.length ? (
         <p className="text-sm text-muted">No metric has data for this range.</p>
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {charts.charts.map((chart) => (
+          {exporterLag && <ExporterLag data={exporterLag} />}
+          {visible.map((chart) => (
             <MetricChart
               key={`${chart.declaredBy ?? ""}/${chart.label}`}
               title={chart.label}

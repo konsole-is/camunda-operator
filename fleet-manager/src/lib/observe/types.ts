@@ -106,6 +106,16 @@ export type MetricChartData = {
 export type ChartError = { label: string; declaredBy: string; error: string };
 
 /**
+ * ExporterLagData gives the five-minute mean delay in seconds per partition.
+ * The window identifies missing steps, including gaps at either end.
+ * An empty list means no samples. "unavailable" means the query failed.
+ */
+export type ExporterLagData = {
+  window: TimeRange;
+  series: Series[] | Unavailable;
+};
+
+/**
  * MetricsAnswer is the answer of the charts of a MetricsRef. "notConfigured"
  * means that the app has no Prometheus URL, and "unavailable" that
  * Prometheus answered no query. An answer leaves out the chart of a query
@@ -121,6 +131,7 @@ export type MetricsAnswer =
       prometheus: "answered";
       charts: MetricChartData[];
       errors: ChartError[];
+      exporterLag?: ExporterLagData;
       hiddenForVersion?: { version?: string };
     };
 
