@@ -222,6 +222,8 @@ spec:
 
 > **Caution:** Keep `maxUnavailable` of the brokers below half of `replicationFactor`. A partition stops when most of its copies are down. With a `replicationFactor` of 3, at most 1 broker can be down. With 4, also at most 1 can. With 5, at most 2 can. With 1 or 2, keep the default of 1. A partition then stops while a broker that holds one of its copies is down.
 
+Change the limit only in the spec, not in the budget of the operator. A budget can have only one of the two limits, `maxUnavailable` or `minAvailable`. If you set `minAvailable` on it by hand, Kubernetes refuses the next change of the operator, and `Ready` becomes `False`. Delete the budget, and the operator creates it again.
+
 A budget counts only evictions. It does not slow down an upgrade of Camunda, a change of `replicas`, or a suspension. It does not prevent the failure of a node.
 
 ### Use your own budget
