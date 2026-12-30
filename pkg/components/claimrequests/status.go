@@ -17,6 +17,9 @@ limitations under the License.
 package claimrequests
 
 import (
+	"encoding/json"
+	"fmt"
+
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -25,6 +28,45 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// ReleaseWait names the first required request that has not accepted a release move.
+// A request can still serve the old outputs while its backing server refuses a change.
+func ReleaseWait(claim client.Object, in Input) string {
+	for _, selection := range in.Order {
+		section := find(in.Sections, selection.Section)
+		registration := find(in.Registrations, selection.Registration)
+		usesRelease := registration != nil && declaresRelease(registration)
+		if section == nil || (section.Spec.Slot == "" && !usesRelease) {
+			continue
+		}
+		name := Name(claim.GetName(), selection, section.Spec.Selection)
+		waiting := fmt.Sprintf("Waiting for PluginRequest %s to accept release %s", name, in.ReleaseRef)
+		request := find(in.Requests, name)
+		if request == nil || !request.DeletionTimestamp.IsZero() ||
+			request.Spec.Registration != selection.Registration {
+			return waiting
+		}
+		if usesRelease {
+			var params struct {
+				ReleaseRef string `json:"releaseRef"`
+			}
+			raw := request.Spec.Parameters
+			if raw == nil || json.Unmarshal(raw.Raw, &params) != nil || params.ReleaseRef != in.ReleaseRef {
+				return waiting
+			}
+		}
+		for _, kind := range []string{v1.ConditionReady, pluginsv1alpha1.ConditionOutputsReady} {
+			c := meta.FindStatusCondition(request.Status.Conditions, kind)
+			if c == nil || c.ObservedGeneration != request.Generation {
+				return waiting
+			}
+			if c.Status != metav1.ConditionTrue {
+				return fmt.Sprintf("%s: %s %s", waiting, c.Reason, c.Message)
+			}
+		}
+	}
+	return ""
+}
 
 // Statuses returns status.requests: one item for each selection, in claim
 // order, with the status of the OutputsReady and Ready conditions of its

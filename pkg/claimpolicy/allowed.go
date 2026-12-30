@@ -42,7 +42,7 @@ type AllowedInput struct {
 	Sections []pluginsv1alpha1.PluginSection `json:"sections,omitempty"`
 	// Policy is the snapshot of the claim (Resolution.Policy).
 	Policy fleetv1alpha1.ResolvedPolicy `json:"policy"`
-	// PresetRef and ReleaseRef are empty for a plane claim.
+	// PresetRef is empty for a plane claim. ReleaseRef belongs to the claim kind.
 	PresetRef  string                          `json:"presetRef,omitempty"`
 	ReleaseRef string                          `json:"releaseRef,omitempty"`
 	Selections []fleetv1alpha1.PluginSelection `json:"selections,omitempty"`
@@ -98,7 +98,7 @@ var storageChoiceLists = map[string]choiceList{
 // policy does not allow, in this order:
 //  1. A preset that spec.presets.camundaCluster of the current Environment
 //     does not list. An empty list allows no preset.
-//  2. A release that spec.releases.allowed of the current Environment does
+//  2. A release that the release list for this claim kind does
 //     not list. An empty release passes, because the default of the
 //     Environment is one of allowed.
 //  3. A selection, in claim order, in a section whose spec.appliesTo does
@@ -182,6 +182,18 @@ func checkRefs(in AllowedInput) error {
 		)
 	}
 
+	if in.Kind == pluginsv1alpha1.ClaimKindCamundaManagementClusterClaim {
+		allowed := env.Spec.ManagementReleases
+		if in.ReleaseRef != "" && (allowed == nil || !slices.Contains(allowed.Allowed, in.ReleaseRef)) {
+			return refuse(
+				fleetv1alpha1.ReasonNotAllowed,
+				"CamundaManagementRelease %q is not in spec.managementReleases.allowed of Environment %q",
+				in.ReleaseRef,
+				env.Name,
+			)
+		}
+		return nil
+	}
 	if in.ReleaseRef != "" && (env.Spec.Releases == nil || !slices.Contains(env.Spec.Releases.Allowed, in.ReleaseRef)) {
 		return refuse(
 			fleetv1alpha1.ReasonNotAllowed,

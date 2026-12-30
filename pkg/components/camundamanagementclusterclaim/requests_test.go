@@ -189,6 +189,6 @@ func TestRequestsInputNamesThePlaneAsTheTarget(t *testing.T) {
 	assert.Equal(t, claimpolicy.KindCamundaManagementCluster, requests.TargetKind)
 	assert.Equal(t, fleetv1alpha1.ConditionPlaneRequestsReady, requests.ConditionType)
 	assert.Equal(t, pluginsv1alpha1.DeletionPolicyOrphan, requests.DeletionPolicy, "the snapshot default")
-	assert.Empty(t, requests.ReleaseRef, "a plane claim has no release")
+	assert.Equal(t, "plane", requests.ReleaseRef)
 	assert.Nil(t, requests.AdditionalServiceAccounts)
 }

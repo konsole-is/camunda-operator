@@ -30,6 +30,7 @@ const (
 	kindClusterPreset       = "CamundaClusterPreset"
 	kindDatabaseServerClass = "DatabaseServerClass"
 	kindSearchServerClass   = "SearchServerClass"
+	kindManagementRelease   = "CamundaManagementRelease"
 	kindRelease             = "CamundaRelease"
 	kindSection             = "PluginSection"
 	kindRegistration        = "PluginRegistration"
@@ -42,6 +43,7 @@ var kindOrder = []string{
 	kindClusterPreset,
 	kindDatabaseServerClass,
 	kindSearchServerClass,
+	kindManagementRelease,
 	kindRelease,
 	kindSection,
 	kindRegistration,
@@ -71,6 +73,10 @@ func references(spec *fleetv1alpha1.EnvironmentSpec) []reference {
 	add(kindClusterPreset, spec.Presets.CamundaCluster...)
 	add(kindDatabaseServerClass, spec.DatabaseServerClasses...)
 	add(kindSearchServerClass, spec.SearchServerClasses...)
+	if spec.ManagementReleases != nil {
+		add(kindManagementRelease, spec.ManagementReleases.Allowed...)
+		add(kindManagementRelease, spec.ManagementReleases.Default)
+	}
 	if spec.Releases != nil {
 		add(kindRelease, spec.Releases.Allowed...)
 		add(kindRelease, spec.Releases.Default)

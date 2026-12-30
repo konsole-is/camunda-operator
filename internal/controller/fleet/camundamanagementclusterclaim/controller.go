@@ -78,7 +78,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginrequests,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginsections;pluginregistrations,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementclusters,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
@@ -196,6 +196,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	in := components.Input{
 		Claim:             &claim,
 		PlatformConfigRef: res.platformConfig,
+		ReleaseRef:        res.release.Name,
+		Release:           &res.release.Spec,
 		Order:             res.order,
 		Parameters:        res.parameters,
 		Sections:          res.sections,

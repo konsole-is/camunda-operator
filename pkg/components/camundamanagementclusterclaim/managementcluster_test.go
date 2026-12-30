@@ -26,6 +26,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/meta/testrestmapper"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -37,6 +38,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/components/claimrequests"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/camundamanagementcluster"
 )
 
@@ -65,7 +67,8 @@ func TestManagementClusterCarriesHubFromTheClaim(t *testing.T) {
 	require.NotNil(t, plane.Spec.Hub)
 	assert.Nil(t, plane.Spec.Console)
 	assert.Nil(t, plane.Spec.WebModeler)
-	assert.Equal(t, "8.10.9", plane.Spec.Hub.Version)
+	assert.Equal(t, "hub", plane.Spec.ReleaseRef)
+	assert.Empty(t, plane.Spec.Hub.Version)
 	assert.Equal(t, in.Claim.Spec.Management.Hub.Mail, plane.Spec.Hub.Mail)
 	assert.Equal(t, in.Claim.Spec.Management.Hub.Restapi, plane.Spec.Hub.Restapi)
 	assert.Equal(t, in.Claim.Spec.Management.Hub.Websockets, plane.Spec.Hub.Websockets)
@@ -106,13 +109,52 @@ func TestManagementClusterPassesTheURLsOfTheClaimWithoutAccess(t *testing.T) {
 	assert.Equal(t, "https://modeler-ws.example.com", plane.Spec.WebModeler.WebsocketsExternalURL)
 }
 
-func TestManagementClusterPassesTheVersionsThrough(t *testing.T) {
+func TestClaimConfirmsOnlyTheNextDowngradeToItsTarget(t *testing.T) {
+	in := fullInput(t)
+	in.Live = &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{UID: "east"}}
+	in.Release = &v1.CamundaManagementReleaseSpec{
+		Identity:   v1.ManagementAppRelease{Version: "8.9.10"},
+		Keycloak:   &v1.ManagementKeycloakRelease{Version: "26.6.4"},
+		Console:    &v1.ManagementAppRelease{Version: "8.9.122"},
+		WebModeler: &v1.ManagementWebRelease{Version: "8.9.11"},
+	}
+	confirmation := &v1.ManagementDowngrade{
+		PlaneUID: "east",
+		Sequence: 1,
+		Versions: v1.ManagementVersions{
+			Identity:   "8.9.10",
+			Keycloak:   "26.6.4",
+			Console:    "8.9.122",
+			WebModeler: "8.9.11",
+		},
+	}
+	in.Claim.Spec.AllowVersionDowngrade = confirmation
+	annotation := func() string {
+		p, _, err := managementCluster(in)
+		require.NoError(t, err)
+		return p.Annotations["camunda.io/allow-version-downgrade"]
+	}
+	raw, err := json.Marshal(confirmation)
+	require.NoError(t, err)
+	assert.JSONEq(t, string(raw), annotation())
+	confirmation.PlaneUID = "west"
+	assert.Empty(t, annotation())
+	confirmation.PlaneUID = "east"
+	confirmation.Versions.Console = "8.9.123"
+	assert.Empty(t, annotation())
+	confirmation.Versions.Console = "8.9.122"
+	in.Live.Status.Downgrade = &v1.ManagementDowngradeStatus{Sequence: 1}
+	assert.Empty(t, annotation())
+}
+
+func TestManagementClusterPassesOnlyTheReleaseName(t *testing.T) {
 	plane := previewManagementCluster(t, fullInput(t))
 
-	assert.Equal(t, "8.9.10", plane.Spec.Identity.Version)
-	assert.Equal(t, "26.3.1", plane.Spec.IdentityProvider.Keycloak.Version)
-	assert.Equal(t, "8.9.122", plane.Spec.Console.Version)
-	assert.Equal(t, "8.9.11", plane.Spec.WebModeler.Version)
+	assert.Equal(t, "plane", plane.Spec.ReleaseRef)
+	assert.Empty(t, plane.Spec.Identity.Version)
+	assert.Empty(t, plane.Spec.IdentityProvider.Keycloak.Version)
+	assert.Empty(t, plane.Spec.Console.Version)
+	assert.Empty(t, plane.Spec.WebModeler.Version)
 }
 
 func TestManagementClusterSelectsTheNamespacesOfTheEnvironments(t *testing.T) {
@@ -242,8 +284,59 @@ func TestManagementClusterWaitsWhileARequiredFieldHasNoValue(t *testing.T) {
 // comes, and the API server refuses a plane without it.
 func TestManagementClusterComponentHoldsTheApplyWhileADatabaseIsMissing(t *testing.T) {
 	in := fullInput(t)
-	in.Claim.UID = "claim-uid"
 	notReady(in, databaseSection)
+	assertPlaneBlocked(t, in, "waiting for the outputs of management-database")
+}
+
+func TestReleaseMoveWaitsForRegistrationWithoutSlot(t *testing.T) {
+	in := fullInput(t)
+	in.ReleaseRef = "canary"
+	in.Sections = slices.Clone(in.Sections)
+	in.Registrations = slices.Clone(in.Registrations)
+	for i, section := range in.Sections {
+		if section.Name == accessSection {
+			in.Sections[i].Spec.Slot = ""
+		}
+	}
+	for i, registration := range in.Registrations {
+		if registration.Name == "test-access" {
+			in.Registrations[i].Spec.Parameters = &apiextensionsv1.JSON{
+				Raw: []byte(`{"properties":{"releaseRef":{"type":"string"}}}`),
+			}
+		}
+	}
+	for i := range in.Requests {
+		request := &in.Requests[i]
+		request.Status.Conditions = append(request.Status.Conditions, metav1.Condition{
+			Type: v1.ConditionReady, Status: metav1.ConditionTrue, ObservedGeneration: request.Generation,
+		})
+	}
+	assert.Contains(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)), "my-plane-access")
+}
+
+func TestReleaseMoveWaitsForDatabaseEvenWithOutputs(t *testing.T) {
+	in := fullInput(t)
+	in.ReleaseRef = "canary"
+	for i := range in.Requests {
+		request := &in.Requests[i]
+		ready := metav1.Condition{
+			Type:               v1.ConditionReady,
+			Status:             metav1.ConditionTrue,
+			ObservedGeneration: request.Generation,
+		}
+		if request.Spec.Section == databaseSection {
+			ready.Status = metav1.ConditionFalse
+			ready.Reason = "VersionChangeRefused"
+			ready.Message = "The running server uses PostgreSQL 17"
+		}
+		request.Status.Conditions = append(request.Status.Conditions, ready)
+	}
+	assertPlaneBlocked(t, in, "VersionChangeRefused")
+}
+
+func assertPlaneBlocked(t *testing.T, in Input, reason string) {
+	t.Helper()
+	in.Claim.UID = "claim-uid"
 	in.Claim.Status.Conditions = []metav1.Condition{{
 		Type:   fleetv1alpha1.ConditionPlaneRequestsReady,
 		Status: metav1.ConditionTrue,
@@ -262,6 +355,7 @@ func TestManagementClusterComponentHoldsTheApplyWhileADatabaseIsMissing(t *testi
 			}},
 		},
 		Spec: v1.CamundaManagementClusterSpec{
+			ReleaseRef: "plane",
 			IdentityProvider: v1.IdentityProviderSpec{
 				Keycloak: &v1.ManagedKeycloakSpec{DatabaseConfigRef: "my-plane-keycloak"},
 			},
@@ -313,7 +407,7 @@ func TestManagementClusterComponentHoldsTheApplyWhileADatabaseIsMissing(t *testi
 	condition := comps.ManagementCluster.GetCondition(in.Claim)
 	assert.Equal(t, metav1.ConditionFalse, condition.Status)
 	assert.Equal(t, "Blocked", condition.Reason)
-	assert.Contains(t, condition.Message, "waiting for the outputs of management-database")
+	assert.Contains(t, condition.Message, reason)
 	assert.Zero(t, writes, "the plane is not written")
 }
 
@@ -353,12 +447,12 @@ func TestManagementClusterApplySendsOnlyTheClaimAndOutputFields(t *testing.T) {
 	require.NoError(t, json.Unmarshal(sent, &applied))
 	assert.Equal(
 		t,
-		[]string{"identity", "identityProvider", "namespaceSelector", "platformConfigRef"},
+		[]string{"identity", "identityProvider", "namespaceSelector", "platformConfigRef", "releaseRef"},
 		slices.Sorted(maps.Keys(applied.Spec)),
 	)
 	assert.JSONEq(
 		t,
-		`{"version":"8.9.10","externalUrl":"https://plane.example.com/identity",`+
+		`{"externalUrl":"https://plane.example.com/identity",`+
 			`"databaseConfigRef":"my-plane-identity","admin":{"claimName":"groups","claimValue":"admins"}}`,
 		string(applied.Spec["identity"]),
 	)

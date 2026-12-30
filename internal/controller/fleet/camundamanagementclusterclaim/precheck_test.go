@@ -50,6 +50,27 @@ var _ = Describe("CamundaManagementClusterClaim precheck", func() {
 			}, consistently, interval).Should(Succeed())
 		},
 		Entry(
+			"a release allowed only by the served environment", func() *fleetv1alpha1.CamundaManagementClusterClaim {
+				served := planeEnvironment()
+				createEnvironment(served)
+				host := planeEnvironment()
+				host.Spec.ManagementReleases = &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"hub"}}
+				claim := newClaim(newEnvironmentNamespace(host), served.Name)
+				claim.Spec.ReleaseRef = "plane"
+				return claim
+			}, fleetv1alpha1.ReasonNotAllowed, "managementReleases.allowed",
+		),
+		Entry(
+			"a missing allowed management release", func() *fleetv1alpha1.CamundaManagementClusterClaim {
+				env := planeEnvironment()
+				env.Spec.ManagementReleases = &fleetv1alpha1.EnvironmentReleases{
+					Allowed: []string{"missing"},
+					Default: "missing",
+				}
+				return newClaim(newEnvironmentNamespace(env), env.Name)
+			}, v1.ReasonInvalidReference, "CamundaManagementRelease",
+		),
+		Entry(
 			"a namespace without the label while an Environment exists",
 			func() *fleetv1alpha1.CamundaManagementClusterClaim {
 				environment := planeEnvironment()

@@ -109,7 +109,6 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 
 		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) {
 			c.Spec.Management.WebModeler = nil
-			c.Spec.Versions.WebModeler = ""
 		})
 
 		expectDatabases(claim, "keycloak", "identity")
@@ -125,7 +124,7 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 			g.Expect(plane.Spec.Console).To(BeNil())
 			g.Expect(plane.Spec.WebModeler).To(BeNil())
 			g.Expect(plane.Spec.Hub).NotTo(BeNil())
-			g.Expect(plane.Spec.Hub.Version).To(Equal("8.10.9"))
+			g.Expect(plane.Spec.Hub.Version).To(BeEmpty())
 			g.Expect(plane.Spec.Hub.Mail.FromAddress).To(Equal("hub@example.com"))
 			g.Expect(plane.Spec.Hub.ExternalURL).To(Equal("https://" + managementHost + "/hub"))
 			g.Expect(plane.Spec.Hub.WebsocketsExternalURL).To(Equal("https://" + managementHost + "/hub-ws"))
@@ -159,7 +158,12 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		after, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
 		Expect(err).NotTo(HaveOccurred())
 		Expect(after.UID).To(Equal(request.UID))
-		Expect(after.Spec.Parameters).To(Equal(request.Spec.Parameters))
+		expectDatabases(claim, "keycloak", "identity", "webModeler")
+		var parameters struct {
+			ReleaseRef string `json:"releaseRef"`
+		}
+		Expect(json.Unmarshal(after.Spec.Parameters.Raw, &parameters)).To(Succeed())
+		Expect(parameters.ReleaseRef).To(Equal("hub"))
 	})
 
 	It("moves the plane to a new identity mode", func() {
@@ -174,7 +178,6 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 				OIDC: &v1.ManagementOIDCSpec{},
 			}
 			c.Spec.Management.Identity.Admin = v1.IdentityAdminSpec{ClaimName: "groups", ClaimValue: "admins"}
-			c.Spec.Versions.Keycloak = ""
 		})
 
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
@@ -214,15 +217,16 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 	})
 
-	It("passes the versions through, and the database references from the outputs", func() {
+	It("passes only the release name, and the database references from the outputs", func() {
 		claim := newPlaneClaim()
 		create(claim)
 
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
-			g.Expect(plane.Spec.Identity.Version).To(Equal("8.9.10"))
-			g.Expect(plane.Spec.IdentityProvider.Keycloak.Version).To(Equal("26.3.1"))
-			g.Expect(plane.Spec.Console.Version).To(Equal("8.9.122"))
-			g.Expect(plane.Spec.WebModeler.Version).To(Equal("8.9.11"))
+			g.Expect(plane.Spec.ReleaseRef).To(Equal("plane"))
+			g.Expect(plane.Spec.Identity.Version).To(BeEmpty())
+			g.Expect(plane.Spec.IdentityProvider.Keycloak.Version).To(BeEmpty())
+			g.Expect(plane.Spec.Console.Version).To(BeEmpty())
+			g.Expect(plane.Spec.WebModeler.Version).To(BeEmpty())
 			g.Expect(plane.Spec.IdentityProvider.Keycloak.DatabaseConfigRef).To(Equal("plane-keycloak"))
 			g.Expect(plane.Spec.Identity.DatabaseConfigRef).To(Equal("plane-identity"))
 			g.Expect(plane.Spec.WebModeler.DatabaseConfigRef).To(Equal("plane-webmodeler"))
@@ -231,6 +235,74 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 	})
 
+	It("holds the current plane until the database request accepts a new default", func() {
+		env := planeEnvironment()
+		claim := newClaim(newEnvironmentNamespace(env), env.Name)
+		create(claim)
+		first := eventuallyPlane(claim, nil)
+		Expect(first.Spec.ReleaseRef).To(Equal("plane"))
+
+		plugin.hold(pluginstartup.RegistrationManagementDatabaseServer)
+		DeferCleanup(plugin.release, pluginstartup.RegistrationManagementDatabaseServer)
+		env.Spec.ManagementReleases.Default = "canary"
+		Expect(k8sClient.Update(ctx, env)).To(Succeed())
+		Eventually(func(g Gomega) {
+			request, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(string(request.Spec.Parameters.Raw)).To(ContainSubstring("canary"))
+			ready := meta.FindStatusCondition(request.Status.Conditions, v1.ConditionReady)
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.ObservedGeneration).To(BeNumerically("<", request.Generation))
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			plane, err := planeOf(claim)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(plane.Spec.ReleaseRef).To(Equal("plane"))
+		}, consistently, interval).Should(Succeed())
+
+		plugin.release(pluginstartup.RegistrationManagementDatabaseServer)
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.ReleaseRef).To(Equal("canary"))
+		})
+	})
+
+	It("follows the namespace default and leaves the plane on a forbidden move", func() {
+		env := planeEnvironment()
+		claim := newClaim(newEnvironmentNamespace(env), env.Name)
+		create(claim)
+		expectRelease := func(name string) {
+			eventuallyPlane(
+				claim,
+				func(g Gomega, p *v1.CamundaManagementCluster) { g.Expect(p.Spec.ReleaseRef).To(Equal(name)) },
+			)
+		}
+		expectRelease("plane")
+		env.Spec.ManagementReleases.Default = "canary"
+		Expect(k8sClient.Update(ctx, env)).To(Succeed())
+		expectRelease("canary")
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.ReleaseRef = "canary" })
+		Eventually(func(g Gomega) {
+			current := latest(g, claim)
+			g.Expect(current.Status.ObservedGeneration).To(Equal(current.Generation))
+		}, timeout, interval).Should(Succeed())
+		env.Spec.ManagementReleases = &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"plane"}, Default: "plane"}
+		Expect(k8sClient.Update(ctx, env)).To(Succeed())
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.Suspend = true })
+		eventuallyPlane(claim, func(g Gomega, p *v1.CamundaManagementCluster) {
+			g.Expect(p.Spec.Suspend).To(BeTrue(), "claim status: %#v", latest(g, claim).Status.Conditions)
+			g.Expect(p.Spec.ReleaseRef).To(Equal("canary"))
+		})
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.ReleaseRef = "forbidden" })
+		expectNotReady(claim, fleetv1alpha1.ReasonNotAllowed, ContainSubstring("managementReleases.allowed"))
+		expectRelease("canary")
+	})
+	It("requires a release if the namespace has no default", func() {
+		env := planeEnvironment()
+		env.Spec.ManagementReleases.Default = ""
+		claim := newClaim(newEnvironmentNamespace(env), env.Name)
+		create(claim)
+		expectNotReady(claim, fleetv1alpha1.ReasonMissingInput, ContainSubstring("releaseRef"))
+	})
 	It("keeps a database server class that the Environment drops", func() {
 		environment := planeEnvironment()
 		fixDatabaseClass(environment, "small", "small")
@@ -241,10 +313,10 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(environment), environment)).To(Succeed())
 		environment.Spec.DatabaseServerClasses = []string{"medium"}
 		Expect(k8sClient.Update(ctx, environment)).To(Succeed())
-		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.Versions.Console = "8.9.123" })
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.ReleaseRef = "canary" })
 
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
-			g.Expect(plane.Spec.Console.Version).To(Equal("8.9.123"))
+			g.Expect(plane.Spec.ReleaseRef).To(Equal("canary"))
 		})
 	})
 
@@ -349,7 +421,6 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 				Admin: v1.IdentityAdminSpec{ClaimName: "groups", ClaimValue: "admins"},
 			},
 		}
-		claim.Spec.Versions = fleetv1alpha1.ManagementVersions{Identity: "8.9.10"}
 		create(claim)
 
 		plane := eventuallyPlane(claim, nil)

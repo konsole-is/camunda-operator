@@ -43,10 +43,10 @@ func Build(in Input) (Components, error) {
 }
 
 // RequestsInput returns the input of the requests component of the claim of
-// in. claimrequests.Statuses reads it too. A plane claim has no release and
-// trusts no other ServiceAccount.
+// in. A registration that declares releaseRef receives the management release.
 func RequestsInput(in Input) claimrequests.Input {
 	return claimrequests.Input{
+		ReleaseRef:     in.ReleaseRef,
 		ClaimKind:      pluginsv1alpha1.ClaimKindCamundaManagementClusterClaim,
 		TargetKind:     claimpolicy.KindCamundaManagementCluster,
 		ConditionType:  fleetv1alpha1.ConditionPlaneRequestsReady,

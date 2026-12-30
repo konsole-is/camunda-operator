@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "name": "A plane claim can select an allowed management release",
+  "input": {
+    "kind": "CamundaManagementClusterClaim",
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "managementReleases": {
+          "allowed": [
+            "plane"
+          ],
+          "default": "plane"
+        }
+      }
+    },
+    "policy": {},
+    "releaseRef": "plane"
+  },
+  "result": {
+    "value": {}
+  }
+}
