@@ -1,12 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AccountMenu } from "@/components/auth/account-menu";
+import { SessionEndedBanner } from "@/components/auth/session-ended-banner";
 import { Logo } from "./logo";
 import { ThemeSwitch } from "./theme-switch";
 import { TopNav } from "./top-nav";
 
 /**
- * AppShell is the frame of every page: the logo, the top navigation, and the
- * theme switch, an optional banner (the Git waiting banner), an optional side
+ * AppShell is the frame of every page: the logo, the top navigation, the
+ * theme switch, and the account menu of the person, the banner of a session
+ * that ended, an optional banner (the Git waiting banner), an optional side
  * navigation, and the page. A banner needs its own page gutter, because
  * AppShell adds none. A page without a side navigation is at most 1280 px
  * wide, and the CSS variable --page-gutter in it holds the width of the
@@ -31,10 +34,12 @@ export function AppShell({
           <Logo />
         </Link>
         <TopNav pathname={pathname} />
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-3">
           <ThemeSwitch />
+          <AccountMenu />
         </div>
       </header>
+      <SessionEndedBanner />
       {banner}
       {sideNav ? (
         <div className="mx-auto flex max-w-[1500px] flex-col md:flex-row md:items-start">

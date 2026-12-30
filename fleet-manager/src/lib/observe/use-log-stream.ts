@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { sessionEnded } from "@/lib/auth/browser-session";
 import { type LogFilter, filterLines, parseLogLine } from "./logs";
 import type { LogLine } from "./types";
 
@@ -207,6 +208,8 @@ function follow(
   events.addEventListener("error", () => {
     events.close();
     if (open.size === 0) return;
+    // The server closes the stream when the session ends.
+    void sessionEnded();
     on.broke(undefined, CONNECTION_BROKE);
     if (opened) return;
     void refusal(url, abort.signal).then(

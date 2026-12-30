@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import type { LogFilter } from "./logs";
 import { type LogSource, useLogStream, useLogStreams } from "./use-log-stream";
 
@@ -138,6 +139,20 @@ describe("useLogStream", () => {
 
     expect(result.current.error).toBe("The connection to the log stream broke");
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("asks for the session when the connection closes", () => {
+    const session = fakeSession();
+    renderHook(() => useLogStream(source));
+    last().emit("open", {});
+
+    last().fail(0);
+
+    expect(session.asked).toHaveBeenCalledWith(
+      "/auth/session",
+      expect.anything(),
+    );
+    session.stop();
   });
 
   it("opens no connection without a source", () => {

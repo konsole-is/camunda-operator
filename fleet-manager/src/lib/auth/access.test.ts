@@ -63,6 +63,7 @@ describe("without login", () => {
     expect(access?.person.role).toBe("admin");
     expect(isLocal(access!.person)).toBe(true);
     expect(access?.ended.aborted).toBe(false);
+    expect(access?.endsAt).toBeUndefined();
     expect(isLocal(await requirePage("admin"))).toBe(true);
     expect(isLocal(await requireAction("admin"))).toBe(true);
     expect(await requireRoute("admin")).not.toBeInstanceOf(Response);
@@ -109,6 +110,7 @@ describe("as a cluster manager", () => {
     expect(await requireAction("cluster-manager")).toEqual(carl);
     expect(await requireRoute("cluster-manager")).toEqual({
       person: carl,
+      endsAt: session.endsAt,
       ended: session.ended,
     });
     expect(isLocal(carl)).toBe(false);

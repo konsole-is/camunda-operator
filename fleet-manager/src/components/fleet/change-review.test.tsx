@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type {
   Change,
   KubeObject,
@@ -15,6 +16,7 @@ import type {
   WriteMode,
   WriteResult,
 } from "@/lib/write/types";
+import { fakeSession } from "../../../test/fakes/session";
 import { ChangeReview, keptPaths } from "./change-review";
 
 const base = {
@@ -168,6 +170,52 @@ const confirm = (name = "Save") => screen.getByRole("button", { name });
 afterEach(cleanup);
 
 describe("ChangeReview", () => {
+  describe("after the session ended", () => {
+    let session: ReturnType<typeof fakeSession>;
+    afterEach(() => {
+      session.stop();
+      vi.unstubAllGlobals();
+    });
+
+    it("asks for a new sign-in in place of the preview, and previews again after it", async () => {
+      session = fakeSession();
+      session.end();
+      let signedIn = false;
+      setup({
+        preview: () => {
+          if (!signedIn) throw new Error("An unexpected response");
+          return clean;
+        },
+      });
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        SESSION_ENDED,
+      );
+      expect(confirm()).toHaveProperty("disabled", true);
+      signedIn = true;
+      session.renew();
+      await session.focus();
+      await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
+      expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("says why a save is refused, and the save works after a new sign-in", async () => {
+      session = fakeSession();
+      const { apply, onWritten } = setup();
+      apply.mockRejectedValueOnce(new Error("An unexpected response"));
+      await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
+      session.end();
+      fireEvent.click(confirm());
+      expect((await screen.findByRole("alert")).textContent).toBe(
+        SESSION_ENDED,
+      );
+      session.renew();
+      await session.focus();
+      await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
+      fireEvent.click(confirm());
+      await waitFor(() => expect(onWritten).toHaveBeenCalled());
+    });
+  });
+
   it("previews the change once and enables the confirm when the preview is clean", async () => {
     const { preview } = setup();
     await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));

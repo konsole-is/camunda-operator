@@ -2,6 +2,11 @@
 
 import { CircleAlert } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  failedPreview,
+  failedWrite,
+  useSessionRenewals,
+} from "@/lib/auth/browser-session";
 import { byCodeUnit, equalJSON, isObject } from "@/lib/policy";
 import { withTakeOver } from "@/lib/write/ownership";
 import { refKey, refOf } from "@/lib/write/refs";
@@ -25,11 +30,11 @@ import {
 } from "./take-over-choice";
 
 /**
- * ChangeReview previews change once for each change object and shows the
- * diff of each object of the preview, also of each object that a field of
- * another tool stops, the first under diffLabel, with the effects and the
- * caution. The confirm stays disabled until the preview is clean and
- * writes something, and while hold is set.
+ * ChangeReview previews change once for each change object, and again after
+ * a new sign-in, and shows the diff of each object of the preview, also of
+ * each object that a field of another tool stops, the first under diffLabel,
+ * with the effects and the caution. The confirm stays disabled until the
+ * preview is clean and writes something, and while hold is set.
  *
  * In direct mode, unless offerTakeOver is false, it asks in TakeOverChoice
  * before the save takes over a field of another tool. The choice starts off
@@ -43,8 +48,9 @@ import {
  *
  * A confirm writes once, and Back is hidden while it runs. An ok write goes
  * to show with savedMessage, then onWritten. A refused write shows its
- * errors and keeps the confirm off, unless the API server did not answer.
- * onWriting gets true when the write starts and false when it settles.
+ * errors and keeps the confirm off, unless the API server did not answer or
+ * the session ended. onWriting gets true when the write starts and false
+ * when it settles.
  */
 export function ChangeReview({
   change,
@@ -104,6 +110,7 @@ export function ChangeReview({
   const [writing, setWriting] = useState(false);
   // A second click arrives before React disables the button.
   const writingNow = useRef(false);
+  const renewals = useSessionRenewals();
   const previewRef = useRef(preview);
   useEffect(() => {
     previewRef.current = preview;
@@ -125,7 +132,10 @@ export function ChangeReview({
   // write.
   const retaken = effective !== change || (otherWrite && chosen);
 
-  useEffect(() => previewOnce(previewRef, change, setPreviewed), [change]);
+  useEffect(
+    () => previewOnce(previewRef, change, setPreviewed),
+    [change, renewals],
+  );
   useEffect(() => {
     if (!retaken) return;
     return previewOnce(
@@ -134,7 +144,7 @@ export function ChangeReview({
       setTakenPreview,
       otherWrite ? ownership : undefined,
     );
-  }, [retaken, effective, otherWrite, ownership]);
+  }, [retaken, effective, otherWrite, ownership, renewals]);
 
   const checked = !retaken
     ? given
@@ -181,10 +191,7 @@ export function ChangeReview({
       const written = otherWrite
         ? apply(effective, chosen ? ownership : [])
         : apply(effective);
-      const result = await written.catch((error: unknown): WriteResult => ({
-        ok: false,
-        errors: [{ code: "Unavailable", message: String(error) }],
-      }));
+      const result = await written.catch(failedWrite);
       if (result.ok) {
         show(result, savedMessage);
         onWritten?.();
@@ -326,10 +333,7 @@ function previewOnce(
 ): () => void {
   let current = true;
   (taken ? previewRef.current(change, taken) : previewRef.current(change))
-    .catch((error: unknown): Preview => ({
-      objects: [],
-      errors: [{ code: "Unavailable", message: String(error) }],
-    }))
+    .catch(failedPreview)
     .then((result) => {
       if (current) set({ change, result });
     });

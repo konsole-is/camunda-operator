@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { type ComponentProps, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
 import type {
@@ -18,6 +19,7 @@ import type {
   KubeObject,
   WriteMode,
 } from "@/lib/write/types";
+import { fakeSession } from "../../../../test/fakes/session";
 import type { ReleaseActions } from "./release-detail";
 import { PARTIAL_MOVE_CAUTION, type RolloutData } from "./rollout";
 import {
@@ -381,6 +383,25 @@ describe("RolloutTab", () => {
     expect(
       within(result).getByText(/team-orders\/orders: not moved/),
     ).toBeTruthy();
+  });
+
+  it("asks for a new sign-in when the session ended before the move", async () => {
+    const session = fakeSession();
+    const { actions } = renderTab({ data: freshCanMove() });
+    actions.applyMove.mockRejectedValueOnce(new Error("connection lost"));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Select team-orders/orders" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Move selected" }),
+    );
+    const confirm = await screen.findByRole("button", { name: "Move" });
+    await waitFor(() => expect(confirm).toHaveProperty("disabled", false));
+    session.end();
+    await userEvent.click(confirm);
+    expect((await screen.findByRole("alert")).textContent).toBe(SESSION_ENDED);
+    session.stop();
+    vi.unstubAllGlobals();
   });
 
   it("says that the downgrade of a refused pick is not confirmed when the write fails", async () => {

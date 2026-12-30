@@ -2,6 +2,7 @@
 // The one connection to /api/watch of a QueryClient. It imports only types
 // from the server modules of src/lib/k8s, and the isomorphic deltas module.
 import type { QueryClient } from "@tanstack/react-query";
+import { sessionEnded } from "@/lib/auth/browser-session";
 import {
   applyDelta,
   type NamedObject,
@@ -244,6 +245,8 @@ class Connection implements SharedWatch {
     // body that is not text/event-stream. It then has readyState CLOSED.
     source.addEventListener("error", () => {
       if (this.source !== source) return;
+      // The server closes the stream when the session ends.
+      void sessionEnded();
       this.deadlines.forEach(clearTimeout);
       this.deadlines.clear();
       this.markOverdue(this.openIds);

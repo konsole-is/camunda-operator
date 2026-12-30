@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DELETION_LABELS } from "@/components/fleet/deletion-choice";
+import { failedPreview, failedWrite } from "@/lib/auth/browser-session";
 import { deleteClaimSteps, previewDeleteSteps } from "@/lib/claims/deletion";
 import {
   useGitSync,
@@ -245,7 +246,10 @@ export function useClaimDelete<C extends DeletableClaim>(input: {
       mode === "direct" && change === steps.remove && steps.policy
         ? withTakeOver(steps.policy, taken)
         : undefined;
-    const result = await previewDeleteSteps(change, policyWrite, actions);
+    const result = await previewDeleteSteps(change, policyWrite, {
+      preview: (c) => actions.preview(c).catch(failedPreview),
+      previewPolicy: (c) => actions.previewPolicy(c).catch(failedPreview),
+    });
     // The preview of an older review can answer after the current one.
     if (taken.length === 0 && change === latest.current.steps.remove)
       setOwners({ remove: change, ownership: result.ownership ?? [] });
@@ -329,17 +333,13 @@ export function useClaimDelete<C extends DeletableClaim>(input: {
       if (refused)
         return { ok: false, errors: [{ code: "Invalid", message: refused }] };
       const write = deleteClaimSteps(live, policy, intent, taken);
-      if (!write.policy) return actions.remove(change).catch(unavailable);
+      if (!write.policy) return actions.remove(change).catch(failedWrite);
       // A delete that would be refused must not leave the claim with a
       // new policy.
-      const checked = await actions
-        .preview(write.remove)
-        .catch((e: unknown) => ({
-          errors: [{ code: "Unavailable" as const, message: String(e) }],
-        }));
+      const checked = await actions.preview(write.remove).catch(failedPreview);
       if (checked.errors.length > 0)
         return { ok: false, errors: checked.errors };
-      const result = await actions.applyPolicy(write.policy).catch(unavailable);
+      const result = await actions.applyPolicy(write.policy).catch(failedWrite);
       if (!result.ok) return result;
       setSent({
         kind: "waiting",
@@ -448,7 +448,7 @@ export function useClaimDelete<C extends DeletableClaim>(input: {
     setSent({ kind: "deleting" });
     void actions
       .remove(deleteClaimSteps(live, sent.policy, intent).remove)
-      .catch(unavailable)
+      .catch(failedWrite)
       .then((result) => {
         if (result.ok) {
           if (result.mode === "git") show(result, pushedMessage);
@@ -591,13 +591,6 @@ function writtenOf(s: Written): Written {
   return {
     policy: s.policy,
     ...(s.revision !== undefined && { revision: s.revision }),
-  };
-}
-
-function unavailable(error: unknown): WriteResult {
-  return {
-    ok: false,
-    errors: [{ code: "Unavailable", message: String(error) }],
   };
 }
 

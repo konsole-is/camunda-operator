@@ -14,8 +14,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyBackupChange } from "@/app/fleet/clusters/[namespace]/[name]/actions";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type { WriteMode, WriteResult } from "@/lib/write/types";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import { fakeWriter } from "../../../test/fakes/writer";
 import type { BackupContext } from "./backup-actions";
 import { BackupHeaderActions, BackupRowActions } from "./backup-actions-view";
@@ -462,6 +464,21 @@ describe("a request that rejects", () => {
       "fetch failed",
     );
     expect(screen.getByLabelText("Name")).toHaveProperty("value", NAME);
+  });
+
+  it("a rejected backup asks for a new sign-in after the session ended", async () => {
+    const session = fakeSession();
+    session.end();
+    renderPage((show) => (
+      <BackupHeaderActions context={context()} apply={rejects} show={show} />
+    ));
+    await startBackup();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      SESSION_ENDED,
+    );
+    expect(screen.getByLabelText("Name")).toHaveProperty("value", NAME);
+    session.stop();
+    vi.unstubAllGlobals();
   });
 
   it("a rejected delete shows the error, and the next confirm sends the delete again", async () => {

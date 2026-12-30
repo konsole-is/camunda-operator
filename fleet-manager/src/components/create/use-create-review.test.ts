@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
+import { fakeSession } from "../../../test/fakes/session";
 import { useCreateReview } from "./use-create-review";
 
 const change = (intent: string): Change => ({
@@ -45,6 +47,46 @@ function setup(over: Partial<Parameters<typeof useCreateReview>[0]> = {}) {
 }
 
 describe("useCreateReview", () => {
+  describe("after the session ended", () => {
+    let session: ReturnType<typeof fakeSession>;
+    const refused = async () => {
+      throw new Error("An unexpected response");
+    };
+    afterEach(() => {
+      session.stop();
+      vi.unstubAllGlobals();
+    });
+
+    it("asks for a new sign-in in place of the preview, and previews again after it", async () => {
+      session = fakeSession();
+      session.end();
+      const preview = vi
+        .fn<(c: Change) => Promise<Preview>>()
+        .mockImplementationOnce(refused)
+        .mockResolvedValue(clean);
+      const { result } = setup({ preview: preview as never });
+      await waitFor(() =>
+        expect(result.current.refusals).toEqual([SESSION_ENDED]),
+      );
+      session.renew();
+      await session.focus();
+      await waitFor(() => expect(result.current.pending).toBe(false));
+      expect(result.current.refusals).toEqual([]);
+    });
+
+    it("gives a refused create to onWritten as the end of the session", async () => {
+      session = fakeSession();
+      const { input, result } = setup({ create: vi.fn(refused) });
+      await waitFor(() => expect(result.current.pending).toBe(false));
+      session.end();
+      await act(() => result.current.confirm());
+      expect(input.onWritten).toHaveBeenCalledWith({
+        ok: false,
+        errors: [{ code: "Unavailable", message: SESSION_ENDED }],
+      });
+    });
+  });
+
   it("previews the change once and turns pending off when the preview is clean", async () => {
     const { input, result, rerender } = setup();
     expect(result.current.pending).toBe(true);

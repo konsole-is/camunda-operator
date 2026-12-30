@@ -6,8 +6,8 @@ import { logEvent } from "./event-log";
 import { hasRole, LOCAL_PERSON, type Person, type Role } from "./person";
 import { SESSION_COOKIE, sessionOf } from "./sessions";
 
-/** Access is the person of a request, and a signal that aborts when their session ends. */
-export type Access = { person: Person; ended: AbortSignal };
+/** Access is the person of a request, and a signal that aborts when their session ends. endsAt is the time when it ends at the latest, unset without login. */
+export type Access = { person: Person; endsAt?: number; ended: AbortSignal };
 
 const LOCAL_ACCESS: Access = {
   person: LOCAL_PERSON,
@@ -26,7 +26,13 @@ export class AccessRefused extends Error {
 export async function currentAccess(): Promise<Access | undefined> {
   if (!authConfig()) return LOCAL_ACCESS;
   const session = sessionOf((await cookies()).get(SESSION_COOKIE)?.value);
-  return session && { person: session.person, ended: session.ended };
+  return (
+    session && {
+      person: session.person,
+      endsAt: session.endsAt,
+      ended: session.ended,
+    }
+  );
 }
 
 /**
