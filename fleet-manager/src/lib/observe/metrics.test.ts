@@ -469,14 +469,36 @@ describe("componentMetrics", () => {
     },
   );
 
-  it("answers no charts for a component without pods", async () => {
-    objects({ CamundaCluster: cluster("8.9.4") });
-    lists({});
+  it.each(["8.9.4", "8.10.0"])(
+    "omits charts and version warnings without broker pods on %s",
+    async (version) => {
+      objects({ CamundaCluster: cluster(version) });
+      lists({});
 
+      expect(
+        await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+      ).toEqual({ prometheus: "answered", charts: [], errors: [] });
+      expect(promRange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("distinguishes the default tenant from earlier samples during an upgrade", async () => {
+    objects({ CamundaCluster: cluster("8.10.0") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockResolvedValue([
+      { name: 'partition="1"', points: [[NOW - 30_000, 1]] },
+      { name: 'partition="1", physicalTenant="default"', points: [[NOW, 2]] },
+    ]);
     expect(
       await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
-    ).toEqual({ prometheus: "answered", charts: [], errors: [] });
-    expect(promRange).not.toHaveBeenCalled();
+    ).toMatchObject({
+      exporterLag: {
+        series: [
+          { name: "Partition 1", points: [[NOW - 30_000, 1]] },
+          { name: "Partition 1 (default)", points: [[NOW, 2]] },
+        ],
+      },
+    });
   });
 
   it("selects the pods of the CamundaOptimize of the cluster", async () => {

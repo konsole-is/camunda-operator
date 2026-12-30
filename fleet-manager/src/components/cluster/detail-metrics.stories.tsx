@@ -119,6 +119,7 @@ export const ChartsOfTheBrokers: Story = {
 };
 
 export const GapsInExporterLag: Story = {
+  name: "Gaps in exporter lag",
   args: {
     charts: {
       prometheus: "answered",
@@ -138,6 +139,7 @@ export const GapsInExporterLag: Story = {
 };
 
 export const NoLagSamples: Story = {
+  name: "No lag samples",
   args: {
     charts: {
       prometheus: "answered",
@@ -150,6 +152,7 @@ export const NoLagSamples: Story = {
 };
 
 export const ExporterLagUnavailable: Story = {
+  name: "Exporter lag unavailable",
   args: {
     charts: {
       prometheus: "answered",

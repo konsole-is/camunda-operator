@@ -238,13 +238,13 @@ describe("DetailMetricsView", () => {
         usage={usage}
         charts={{
           ...answered([chart("CPU")]),
-          hiddenForVersion: { version: "8.10.0" },
+          hiddenForVersion: { version: "8.11.0" },
         }}
         range="1h"
       />,
     );
     expect(
-      screen.getByText("The app has no Camunda charts for version 8.10.0 yet."),
+      screen.getByText("The app has no Camunda charts for version 8.11.0 yet."),
     ).toBeTruthy();
   });
 

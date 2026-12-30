@@ -153,6 +153,7 @@ export async function componentMetrics(
   });
   const version = live.status?.management?.version;
   const names = podNames(pods);
+  if (!names.length) return chartsOf([], [], []);
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
     pods: names,
     volumes: podVolumes(pods),
@@ -160,9 +161,7 @@ export async function componentMetrics(
   const window = timeRange(range, now);
   const [answers, lag] = await Promise.all([
     answersFor(defs, window),
-    component === "zeebe" &&
-    names.length &&
-    inVersionRange(version, EXPORTER_LAG.versions)
+    component === "zeebe" && inVersionRange(version, EXPORTER_LAG.versions)
       ? exporterLag(namespace, names, window)
       : undefined,
   ]);
@@ -237,13 +236,20 @@ async function exporterLag(
     window,
   );
   if (answer === "unavailable") return { window, series: answer };
+  // A range across an upgrade can include both 8.9 and 8.10 labels.
+  const hasLegacyPartitions = answer.some(({ name }) =>
+    /^partition="\d+"$/.test(name),
+  );
   const series = answer.flatMap(({ name, points }) => {
     const labels = /^partition="(\d+)"(?:, physicalTenant="([^"]+)")?$/.exec(
       name,
     );
     if (!labels || !points.length) return [];
     const [, partition, tenant] = labels;
-    const suffix = tenant && tenant !== "default" ? ` (${tenant})` : "";
+    const suffix =
+      tenant && (tenant !== "default" || hasLegacyPartitions)
+        ? ` (${tenant})`
+        : "";
     return [{ name: `Partition ${partition}${suffix}`, points }];
   });
   series.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
