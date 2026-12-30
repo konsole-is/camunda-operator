@@ -33,5 +33,8 @@ export default defineConfig({
     // the kubeconfig of an envtest from the global setup. The spec starts
     // its own envtest and its own server of the envtest build.
     { name: "watch", testMatch: "shared-watch.spec.ts" },
+    // The spec starts its own server too, because the address of its stub
+    // provider and of its TLS front are in the environment of the server.
+    { name: "login", testMatch: "login.spec.ts" },
   ],
 });
