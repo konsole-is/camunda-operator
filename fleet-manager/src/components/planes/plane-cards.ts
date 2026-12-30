@@ -28,7 +28,9 @@ export type PlaneCardId =
   | "identity"
   | "console"
   | "webModelerRestapi"
-  | "webModelerWebsockets";
+  | "webModelerWebsockets"
+  | "hubRestapi"
+  | "hubWebsockets";
 
 /**
  * PLANE_CARD_CONDITION is the place of the condition of each card in
@@ -44,6 +46,8 @@ export const PLANE_CARD_CONDITION: Readonly<
   console: "console",
   webModelerRestapi: "webModeler",
   webModelerWebsockets: "webModeler",
+  hubRestapi: "hub",
+  hubWebsockets: "hub",
 };
 
 const LABEL: Record<PlaneCardId, string> = {
@@ -53,6 +57,8 @@ const LABEL: Record<PlaneCardId, string> = {
   console: "Console",
   webModelerRestapi: "Web Modeler REST API",
   webModelerWebsockets: "Web Modeler websockets",
+  hubRestapi: "Hub REST API",
+  hubWebsockets: "Hub websockets",
 };
 
 const COMPONENT: Record<
@@ -80,8 +86,7 @@ type Condition = NonNullable<ComponentCardModel["condition"]>;
 /**
  * planeCards returns the cards of the components that run, in this order:
  * Keycloak (keycloak mode), the identity provider (externalKeycloak or oidc
- * mode), Management Identity, Console, Web Modeler REST API, Web Modeler
- * websockets. A card with pods shows the pods ready and the highest use. The
+ * mode), Management Identity, Console and the REST API and websockets of Web Modeler or Hub. A card with pods shows the pods ready and the highest use. The
  * identity provider card shows the mode and the issuer URL, counts no pods,
  * and has no condition. While the plane is unread, every other card is
  * unknown. While the pods are unread, a card says so in place of its pods.
@@ -99,6 +104,7 @@ export function planeCards(
       : []),
     "identity",
     ...(plane.spec.console ? (["console"] as const) : []),
+    ...(plane.spec.hub ? (["hubRestapi", "hubWebsockets"] as const) : []),
     ...(plane.spec.webModeler
       ? (["webModelerRestapi", "webModelerWebsockets"] as const)
       : []),
@@ -227,20 +233,28 @@ export function planeCardSelector(
 const WEB_MODELER_FIELDS = [
   "webModeler",
   "webModeler.mail",
-  "versions.webModeler",
+  "releaseRef",
   "url.webModeler",
   "url.webModelerWebsockets",
 ];
+const HUB_FIELDS = [
+  "hub",
+  "hub.mail",
+  "releaseRef",
+  "url.hub",
+  "url.hubWebsockets",
+];
 const CARD_FIELDS: Record<PlaneCardId, (key: string) => boolean> = {
-  keycloak: (key) => ["versions.keycloak", "url.keycloak"].includes(key),
+  keycloak: (key) => ["releaseRef", "url.keycloak"].includes(key),
   identityProvider: () => false,
   identity: (key) =>
     key === "identityProvider" ||
     key.startsWith("admin.") ||
-    key === "versions.identity" ||
+    key === "releaseRef" ||
     key === "url.identity",
-  console: (key) =>
-    ["console", "versions.console", "url.console"].includes(key),
+  console: (key) => ["console", "releaseRef", "url.console"].includes(key),
+  hubRestapi: (key) => HUB_FIELDS.includes(key),
+  hubWebsockets: (key) => HUB_FIELDS.includes(key),
   webModelerRestapi: (key) => WEB_MODELER_FIELDS.includes(key),
   webModelerWebsockets: (key) => WEB_MODELER_FIELDS.includes(key),
 };

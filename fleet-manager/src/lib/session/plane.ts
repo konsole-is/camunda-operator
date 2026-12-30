@@ -16,6 +16,7 @@ import {
 } from "@/lib/planes/identity";
 import {
   databaseApps,
+  databaseBlock,
   databaseConfigErrors,
   isDatabaseSection,
   planeControllerParameters,
@@ -23,8 +24,11 @@ import {
 import { planeUrlFields, urlErrors } from "@/lib/planes/urls";
 import {
   runningFields,
-  versionError,
-  type PlaneVersionField,
+  releaseErrors,
+  releaseMinor,
+  selectedRelease,
+  versionsOf,
+  VERSION_LABEL,
 } from "@/lib/planes/versions";
 import {
   IDENTITY_INITIAL_CLAIM_ANNOTATION,
@@ -37,6 +41,8 @@ import {
   checkSlotConflicts,
   deletionPolicyOf,
   equalJSON,
+  parseVersion,
+  versionBelow,
   type ResolvedPolicy,
 } from "@/lib/policy";
 import type { FieldError } from "./cluster";
@@ -74,6 +80,8 @@ export type PlaneClaimContext = {
   sections: readonly Resource<"PluginSection">[];
   registrations: readonly Resource<"PluginRegistration">[];
   requests: readonly Resource<"PluginRequest">[];
+  releases: readonly Resource<"CamundaManagementRelease">[];
+  databaseServers: readonly Resource<"DatabaseServer">[];
   registrationsRead: boolean;
 };
 
@@ -119,7 +127,7 @@ export function validatePlaneClaim(
       : []),
     ...(mode === "externalKeycloak" ? externalErrors(spec.management) : []),
     ...urlErrorsOf(s.claim, after, ctx),
-    ...versionErrorsOf(live, spec),
+    ...releaseErrorsOf(live, after, ctx),
     ...mailErrorsOf(live, spec),
   ];
 
@@ -158,10 +166,12 @@ export function validatePlaneClaim(
       added: planeControllerParameters(
         generated<PluginSection[]>(ctx.sections),
         runningOfClaim(spec.management),
+        releaseName(spec, ctx),
       ),
       addedBefore: planeControllerParameters(
         generated<PluginSection[]>(ctx.sections),
         runningOfClaim(live.management),
+        releaseName(live, ctx),
       ),
     }),
   );
@@ -280,11 +290,12 @@ function adminErrors(
           ),
         ]
       : []),
-    ...(management?.webModeler != null && !admin.email
+    ...((management?.webModeler != null || management?.hub != null) &&
+    !admin.email
       ? [
           error(
             "email",
-            "Web Modeler needs the email of the administrator in a Keycloak mode.",
+            `${management?.hub ? "Hub" : "Web Modeler"} needs the email of the administrator in a Keycloak mode.`,
           ),
         ]
       : []),
@@ -413,37 +424,112 @@ function hasAccess(claim: PlaneClaim, ctx: PlaneClaimContext): boolean {
   );
 }
 
-// A version that the change leaves as it is stays unchecked: the floor of
-// the operator can rise after the claim was written.
-function versionErrorsOf(live: Spec, spec: Spec): FieldError[] {
-  const before = runningOfClaim(live.management);
-  const versions = (spec.versions ?? {}) as Record<string, unknown>;
-  const old = (live.versions ?? {}) as Record<string, unknown>;
-  return runningFields(runningOfClaim(spec.management)).flatMap(
-    (field: PlaneVersionField) => {
-      const value = versions[field];
-      const turnedOn = field !== "identity" && !before[field];
-      if (value === old[field] && !turnedOn && value) return [];
-      const message = versionError(field, value as string | undefined);
-      return message === undefined
-        ? []
-        : [{ path: `spec.versions.${field}`, message }];
-    },
+type ReleaseContext = Pick<
+  PlaneClaimContext,
+  "plane" | "requests" | "databaseServers" | "environment" | "releases"
+>;
+function releaseName(spec: Spec, ctx: ReleaseContext) {
+  return spec.releaseRef || ctx.environment?.spec.managementReleases?.default;
+}
+
+export function releaseErrorsOf(
+  live: Spec,
+  after: PlaneClaim,
+  ctx: ReleaseContext,
+): FieldError[] {
+  const spec = after.spec ?? {};
+  const name = releaseName(spec, ctx);
+  const old = releaseName(live, ctx);
+  const running = runningOfClaim(spec.management);
+  if (
+    live.releaseRef === spec.releaseRef &&
+    equalJSON(running, runningOfClaim(live.management))
+  )
+    return [];
+  const release = selectedRelease(name, ctx.releases);
+  const fieldError = (message: string) => ({
+    path: "spec.releaseRef",
+    message,
+  });
+  const errors = releaseErrors(
+    name,
+    generated<Environment | undefined>(ctx.environment),
+    release,
+    running,
+    live.releaseRef === spec.releaseRef ? old : undefined,
   );
+  if (errors.length || !release || name === old) return errors.map(fieldError);
+
+  const status = ctx.plane?.status;
+  const target = versionsOf(release, running);
+  const current = { ...status?.versions, ...status?.downgrade?.observed };
+  const ambiguous =
+    status?.conditions?.some(
+      (c) => c.type === "Ready" && c.reason === "VersionDowngradeRefused",
+    ) && !parseVersion(status?.downgrade?.observed?.identity);
+  if (
+    (status?.hub?.migration && status.hub.migration !== "Completed") ||
+    status?.conditions?.some(
+      (c) => c.type === "HubReady" && c.reason === "AwaitingBackup",
+    )
+  ) {
+    return [fieldError("Wait for the Hub migration and its backup.")];
+  }
+  if (status?.downgrade?.target)
+    return [fieldError("A downgrade is in progress.")];
+  const source = selectedRelease(
+    ctx.plane?.spec?.releaseRef || old,
+    ctx.releases,
+  );
+  if (
+    parseVersion(target.identity)?.[1] === 9 &&
+    (ambiguous ||
+      parseVersion(current.identity)?.[1] === 10 ||
+      ctx.plane?.spec?.hub ||
+      (ctx.plane && releaseMinor(source) === "8.10"))
+  ) {
+    return [
+      fieldError(
+        "A return to 8.9 requires manual recovery. Suspend the plane and restore the databases first.",
+      ),
+    ];
+  }
+  for (const field of runningFields(running)) {
+    const have = parseVersion(current[field]);
+    const want = parseVersion(target[field]);
+    if (have && want && versionBelow(want, have)) {
+      errors.push(
+        `Confirm the ${VERSION_LABEL[field]} downgrade from ${current[field]} to ${target[field]} on the rollout page.`,
+      );
+    }
+  }
+  if (after.spec?.plugins?.length) {
+    const reason = databaseBlock(
+      after,
+      ctx.plane?.spec?.releaseRef || old,
+      release,
+      ctx,
+      !ctx.plane,
+    );
+    if (reason) errors.push(reason);
+  }
+  return errors.map(fieldError);
 }
 
 function mailErrorsOf(live: Spec, spec: Spec): FieldError[] {
-  const webModeler = spec.management?.webModeler;
-  if (
-    webModeler == null ||
-    equalJSON(webModeler.mail, live.management?.webModeler?.mail)
-  )
-    return [];
-  const path = "spec.management.webModeler.mail";
-  return mailErrors(mailDraftOf(webModeler.mail)).map((message) => ({
-    path,
-    message,
-  }));
+  return (["webModeler", "hub"] as const).flatMap((app) => {
+    const block = spec.management?.[app];
+    if (
+      !block ||
+      (live.management?.[app] &&
+        equalJSON(block.mail, live.management[app]?.mail))
+    )
+      return [];
+    const path = `spec.management.${app}.mail`;
+    return mailErrors(mailDraftOf(block.mail), VERSION_LABEL[app]).map(
+      (message) => ({ path, message }),
+    );
+  });
 }
 
 function stringsOf(value: unknown): string[] {

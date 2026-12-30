@@ -17,7 +17,7 @@ export type AdminDraft = {
   claimValue: string;
 };
 
-/** MailDraft is the SMTP server of Web Modeler. credentialsSecret is the name of a Secret, "" for none. */
+/** MailDraft is the SMTP server of Web Modeler or Hub. credentialsSecret is the name of a Secret, "" for none. */
 export type MailDraft = {
   smtpHost: string;
   smtpPort: number;
@@ -51,6 +51,7 @@ export function runningOf(draft: PlaneDraft): Running {
     keycloak: draft.mode === "keycloak",
     console: draft.console,
     webModeler: draft.webModeler,
+    hub: draft.hub,
   };
 }
 
@@ -62,6 +63,7 @@ export function runningOfClaim(
     keycloak: identityModeOf(management?.identityProvider) === "keycloak",
     console: management?.console != null,
     webModeler: management?.webModeler != null,
+    hub: management?.hub != null,
   };
 }
 
@@ -89,8 +91,10 @@ export function adminErrors(draft: PlaneDraft): string[] {
     ...(admin.email !== "" && admin.email.length < 3
       ? ["Enter a valid email address."]
       : []),
-    ...(admin.email === "" && draft.webModeler
-      ? ["Web Modeler needs the email of the first administrator."]
+    ...(admin.email === "" && (draft.webModeler || draft.hub)
+      ? [
+          `${draft.hub ? "Hub" : "Web Modeler"} needs the email of the first administrator.`,
+        ]
       : []),
   ];
 }
@@ -137,8 +141,7 @@ export function secretRefErrors(
       ];
 }
 
-/** mailErrors returns the errors of the mail of Web Modeler. */
-export function mailErrors(mail: MailDraft): string[] {
+export function mailErrors(mail: MailDraft, app = "Web Modeler"): string[] {
   const port = mail.smtpPort;
   return [
     ...(mail.smtpHost === "" ? ["Enter the SMTP host."] : []),
@@ -146,7 +149,7 @@ export function mailErrors(mail: MailDraft): string[] {
       ? ["Enter an SMTP port from 1 to 65535."]
       : []),
     ...(mail.fromAddress.length < 3
-      ? ["Enter the address that Web Modeler sends from."]
+      ? [`Enter the address that ${app} sends from.`]
       : []),
   ];
 }

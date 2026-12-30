@@ -41,7 +41,7 @@ export const IdentityOidc: Story = {
           lock: { reason: "immutableAfterStart" },
         },
       ),
-      field("versions.identity", "Management Identity version", "8.9.14"),
+      field("releaseRef", "Management release", "plane-8-9"),
       field(
         "url.identity",
         "Management Identity URL",
@@ -60,7 +60,7 @@ export const IdentityKeycloak: Story = {
         note: "A new username creates a second user.",
       }),
       field("admin.email", "Administrator email", "admin@example.com"),
-      field("versions.identity", "Management Identity version", "8.9.14"),
+      field("releaseRef", "Management release", "plane-8-9"),
     ],
   },
 };
@@ -74,7 +74,7 @@ export const WebModeler: Story = {
         fromAddress: "modeler@example.com",
         smtpHost: "smtp.example.com",
       }),
-      field("versions.webModeler", "Web Modeler version", "8.9.15"),
+      field("releaseRef", "Management release", "plane-8-9"),
       field(
         "url.webModeler",
         "Web Modeler URL",

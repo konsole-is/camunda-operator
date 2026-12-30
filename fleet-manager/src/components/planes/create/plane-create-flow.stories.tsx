@@ -38,7 +38,10 @@ const environment = (
     displayName,
     color,
     ...(platformConfigRef && { platformConfigRef }),
-    releases: { allowed: ["camunda-8-9-23"], default: "camunda-8-9-23" },
+    managementReleases: {
+      allowed: ["standard", "next", "warning"],
+      default: "standard",
+    },
     namespaceCreation: { allowed: true, requiredLabelKeys: ["team"] },
     sections: {
       "management-database": {
@@ -249,35 +252,38 @@ const data = {
   ],
   releases: [
     {
-      apiVersion: "core.camunda.io/v1",
-      kind: "CamundaRelease",
-      metadata: { name: "camunda-8-9-23" },
-      spec: { version: "8.9.23" },
-    },
-  ],
-  images: {
-    schemaVersion: 1,
-    minors: {
-      "8.9": {
-        identity: { repository: "camunda/identity", version: "8.9.10" },
-        console: { repository: "camunda/console", version: "8.9.122" },
-        "web-modeler-restapi": {
-          repository: "camunda/web-modeler-restapi",
-          version: "8.9.11",
-        },
-        keycloak: {
-          repository: "camunda/keycloak",
-          tagPrefix: "quay-optimized-",
-          version: "26.6.4",
-        },
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.14" },
+        console: { version: "8.9.133" },
+        webModeler: { version: "8.9.15" },
+        keycloak: { version: "26.6.4" },
+        databaseServer: { version: "17" },
       },
     },
-  },
+    {
+      metadata: { name: "next" },
+      spec: {
+        identity: { version: "8.10.7" },
+        hub: { version: "8.10.9" },
+        keycloak: { version: "26.6.4" },
+        databaseServer: { version: "17" },
+      },
+    },
+    {
+      metadata: { name: "warning" },
+      spec: {
+        identity: { version: "8.9.14" },
+        console: { version: "8.9.133" },
+        keycloak: { version: "26.7.0" },
+      },
+    },
+  ],
   sections: [
     pluginSection(
       "management-database",
       "Databases",
-      "The databases of Keycloak, Management Identity, and Web Modeler.",
+      "The databases of Keycloak, Management Identity, Web Modeler and Hub.",
       "managementDatabases",
       80,
     ),
@@ -300,9 +306,10 @@ const data = {
         controller: builtin,
         parameters: {
           type: "object",
-          required: ["class"],
+          required: ["class", "releaseRef"],
           properties: {
             class: { type: "string", minLength: 1, title: "Class" },
+            releaseRef: { type: "string" },
             databases: { type: "array", items: { type: "string" } },
             overrides: {
               type: "object",
@@ -427,7 +434,7 @@ const progressClaim = {
   spec: {
     environments: ["production"],
     management: { identityProvider: { keycloak: {} }, identity: { admin: {} } },
-    versions: { identity: "8.9.10" },
+    releaseRef: "standard",
     plugins: reviewStorage["management-database"],
   },
   status: {
@@ -493,7 +500,6 @@ function PlaneCreateHarness({
     },
     planes: planesOf(data.planes),
     sources: data.planes,
-    images: data.images,
   };
   const [selectorErrors, setSelectorErrors] = useState<ValidationError[]>([]);
   const [sectionErrors, setSectionErrors] = useState<
@@ -607,11 +613,28 @@ export const ComponentsAndVersionsInOidcMode: Story = {
   },
 };
 
+export const Hub: Story = {
+  args: {
+    step: "components",
+    initial: {
+      ...components,
+      console: false,
+      releaseRef: "next",
+      hub: true,
+      mail: {
+        ...components.mail,
+        smtpHost: "smtp.example.com",
+        fromAddress: "hub@example.com",
+      },
+    },
+  },
+};
+
 export const KeycloakVersionWithAWarning: Story = {
   name: "Keycloak version with a warning",
   args: {
     step: "components",
-    initial: { ...components, versions: { keycloak: "26.7.0" } },
+    initial: { ...components, releaseRef: "warning" },
   },
 };
 

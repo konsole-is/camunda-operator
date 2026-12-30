@@ -22,7 +22,6 @@ const keycloakSpec = {
       },
     },
   },
-  versions: { identity: "8.9.14", keycloak: "26.6.4" },
 } as PlaneClaimSpec;
 
 const oidcSpec = {
@@ -31,7 +30,6 @@ const oidcSpec = {
     identityProvider: { oidc: {} },
     identity: { admin: { claimName: "sub", claimValue: "42" } },
   },
-  versions: { identity: "8.9.14" },
 } as PlaneClaimSpec;
 
 describe("identityMoveEdits", () => {
@@ -55,7 +53,6 @@ describe("identityMoveEdits", () => {
         ),
         reset: true,
       },
-      { steps: at("spec", "versions", "keycloak"), reset: true },
     ]);
   });
 
@@ -94,7 +91,6 @@ describe("identityMoveEdits", () => {
           },
         },
       },
-      { steps: at("spec", "versions", "keycloak"), reset: true },
     ]);
   });
 
@@ -114,7 +110,6 @@ describe("identityMoveEdits", () => {
         ...keycloakSpec.management,
         identity: { admin: { username: "admin" } },
       },
-      versions: { identity: "8.9.14" },
     } as PlaneClaimSpec;
     expect(identityMoveEdits(noPassword, "oidc")).toEqual([
       {
@@ -145,19 +140,17 @@ describe("componentEdits", () => {
     ]);
   });
 
-  it("removes Console and its version when Console goes off", () => {
+  it("removes Console when Console goes off", () => {
     const spec = {
       ...keycloakSpec,
       management: { ...keycloakSpec.management, console: {} },
-      versions: { ...keycloakSpec.versions, console: "8.9.133" },
     } as PlaneClaimSpec;
     expect(componentEdits(spec, "console", false)).toEqual([
       { steps: at("spec", "management", "console"), reset: true },
-      { steps: at("spec", "versions", "console"), reset: true },
     ]);
   });
 
-  it("removes Web Modeler without a version that the claim does not hold", () => {
+  it("removes Web Modeler", () => {
     const spec = {
       ...keycloakSpec,
       management: {

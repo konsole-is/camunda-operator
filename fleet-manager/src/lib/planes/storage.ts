@@ -1,4 +1,6 @@
 // This module runs in the browser and on the server.
+import { POSTGRESQL_FLOOR } from "@/generated/versionfloors";
+import type { Resource } from "@/lib/k8s/kinds";
 import type { PluginSection } from "@/generated/crds/pluginsection";
 import {
   accessPatterns,
@@ -24,16 +26,19 @@ import {
   builtinOption,
   byCodeUnit,
   deletionChoice,
+  declaresRelease,
+  decodeObject,
   offeredSection,
   resolve,
   withMissingInputs,
 } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
 import { listOf } from "@/lib/text";
+import { currentCondition } from "./conditions";
 import { runningOf } from "./components";
 import type { PlaneContext, PlaneDraft } from "./draft";
 import { planeUrlFields, urlErrors } from "./urls";
-import { type Running, VERSION_LABEL } from "./versions";
+import { type Running, VERSION_LABEL, selectedRelease } from "./versions";
 
 /** EXISTING_DATABASE_CONFIGS is the built-in registration that names one DatabaseConfig for each app. */
 export const EXISTING_DATABASE_CONFIGS = "existing-database-configs";
@@ -150,7 +155,11 @@ function runningOption(option: OptionView, running: Running): OptionView {
   if (option.registration !== EXISTING_DATABASE_CONFIGS) return option;
   return {
     ...option,
-    parameters: option.parameters.filter((p) => runs(p.name, running)),
+    parameters: option.parameters
+      .filter((p) => runs(p.name, running))
+      .map((p) =>
+        p.name === "webModeler" && running.hub ? { ...p, label: "Hub" } : p,
+      ),
   };
 }
 
@@ -158,7 +167,7 @@ function runningOption(option: OptionView, running: Running): OptionView {
 // names runs. Management Identity always runs.
 function runs(app: string, running: Running): boolean {
   if (app === "keycloak") return running.keycloak;
-  if (app === "webModeler") return running.webModeler;
+  if (app === "webModeler") return running.webModeler || running.hub;
   return true;
 }
 
@@ -238,11 +247,13 @@ export function databaseConfigErrors(
   for (const app of DATABASE_APPS) {
     if (!runs(app, running)) continue;
     const name = parameters[app];
+    const label =
+      VERSION_LABEL[app === "webModeler" && running.hub ? "hub" : app];
     if (typeof name !== "string" || name === "") {
-      missing.push(`Pick a DatabaseConfig for ${VERSION_LABEL[app]}.`);
+      missing.push(`Pick a DatabaseConfig for ${label}.`);
       continue;
     }
-    apps.set(name, [...(apps.get(name) ?? []), VERSION_LABEL[app]]);
+    apps.set(name, [...(apps.get(name) ?? []), label]);
   }
   return [
     ...missing,
@@ -392,6 +403,14 @@ export function storageErrors(
     (p) => p.section === databases?.metadata.name,
   );
   if (!database) errors.push("Pick a database option.");
+  const name =
+    draft.releaseRef || storage.environment?.spec.managementReleases?.default;
+  if (database?.registration === "management-database-server") {
+    const problem = postgresError(
+      selectedRelease(name, ctx.releases)?.spec.databaseServer?.version,
+    );
+    if (problem) errors.push(problem);
+  }
   if (accessSelection(draft)) {
     const host = managementHost(draft, ctx);
     errors.push(
@@ -413,23 +432,26 @@ export function storageErrors(
     storage,
     shown,
     planeSelections(draft).map((p) => runningSelection(p, running)),
-    planeControllerParameters(ctx.sections, running),
+    planeControllerParameters(ctx.sections, running, name),
   );
 }
 
 /**
  * planeControllerParameters returns the ControllerParameters of a plane
- * claim that runs running: databases on each request in a section with the
- * slot managementDatabases, as WithDatabases of the claim controller sets it.
+ * claim. The controller adds the release name to requests that declare
+ * releaseRef and the database list to requests for managementDatabases.
  */
 export function planeControllerParameters(
   sections: readonly PluginSection[],
   running: Running,
+  releaseRef?: string,
 ): ControllerParameters {
-  return (request) =>
-    isDatabaseSection(sections, request.section)
-      ? { databases: databaseApps(running) }
-      : {};
+  return (request, registration) => ({
+    ...(isDatabaseSection(sections, request.section) && {
+      databases: databaseApps(running),
+    }),
+    ...(declaresRelease(registration) && { releaseRef }),
+  });
 }
 
 /** isDatabaseSection reports whether the section named name has the slot managementDatabases. */
@@ -444,6 +466,76 @@ export function isDatabaseSection(
 }
 
 /** databaseApps returns the apps of a plane that runs running that get a database, as Databases of camundamanagementclusterclaim does. */
-export function databaseApps(running: Running): string[] {
+export function databaseApps(
+  running: Running,
+): (typeof DATABASE_APPS)[number][] {
   return DATABASE_APPS.filter((app) => runs(app, running));
+}
+
+function postgresError(version: string | undefined) {
+  if (!version)
+    return "The built-in database needs a PostgreSQL major in the management release.";
+  if (!/^\d+$/.test(version) || Number(version) < POSTGRESQL_FLOOR)
+    return `The built-in database needs PostgreSQL ${POSTGRESQL_FLOOR} or later.`;
+}
+
+/** databaseBlock explains why the database cannot follow a release move. */
+export function databaseBlock(
+  claim: Resource<"CamundaManagementClusterClaim">,
+  source: string | undefined,
+  release: Resource<"CamundaManagementRelease">,
+  data: {
+    requests: readonly Resource<"PluginRequest">[];
+    databaseServers: readonly Resource<"DatabaseServer">[];
+  },
+  initialClaim = false,
+): string | undefined {
+  const option = claim.spec.plugins?.find(
+    (p) => p.section === "management-database",
+  );
+  if (!option) return "The database selection is missing.";
+  const namespace = claim.metadata.namespace;
+  const requests = data.requests.filter(
+    (r) =>
+      r.metadata.namespace === namespace &&
+      r.spec.claimRef.kind === claim.kind &&
+      r.spec.claimRef.name === claim.metadata.name,
+  );
+  if (initialClaim && requests.length === 0)
+    return option.registration === "management-database-server"
+      ? postgresError(release.spec.databaseServer?.version)
+      : undefined;
+  const request = requests.find(
+    (r) =>
+      r.spec.section === option.section &&
+      r.spec.registration === option.registration,
+  );
+  if (
+    !request ||
+    request.metadata.deletionTimestamp ||
+    currentCondition(request)?.status !== "True"
+  )
+    return "Wait for the database request to become ready.";
+  if (option.registration !== "management-database-server") return;
+  const names =
+    request.status?.resources?.filter((r) => r.kind === "DatabaseServer") ?? [];
+  const server = data.databaseServers.find(
+    (s) =>
+      s.metadata.namespace === namespace && s.metadata.name === names[0]?.name,
+  );
+  if (names.length !== 1 || !server?.status?.version)
+    return "The database server or its running version is unknown.";
+  const requested = decodeObject(request.spec.parameters)?.releaseRef;
+  if (
+    server.metadata.deletionTimestamp ||
+    currentCondition(server)?.status !== "True" ||
+    requested !== source ||
+    server.spec.managementReleaseRef !== source
+  )
+    return "Wait for the database to finish changing.";
+  const version = server.spec.version || release.spec.databaseServer?.version;
+  const problem = postgresError(version);
+  if (problem) return problem;
+  if (server.status.version !== version)
+    return `The database runs PostgreSQL ${server.status.version}. Move its data to another server before using PostgreSQL ${version}.`;
 }

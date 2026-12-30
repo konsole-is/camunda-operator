@@ -28,11 +28,7 @@ import { GitPushesProvider } from "./git-pushes";
 type PlaneClaim = Resource<"CamundaManagementClusterClaim">;
 
 const suspend: Step[] = [{ field: "spec" }, { field: "suspend" }];
-const identity: Step[] = [
-  { field: "spec" },
-  { field: "versions" },
-  { field: "identity" },
-];
+const release: Step[] = [{ field: "spec" }, { field: "releaseRef" }];
 const KEY = "CamundaManagementClusterClaim/platform/hub";
 
 // planeClaim is the plane claim hub in platform at resourceVersion.
@@ -54,7 +50,7 @@ function planeClaim(
     spec: {
       environments: ["prod"],
       management: {},
-      versions: { identity: "8.9.10" },
+      releaseRef: "plane-8-9",
       ...over.spec,
     },
   } as unknown as PlaneClaim;
@@ -115,7 +111,7 @@ function Probe() {
       <p>Pending {edit.pending}</p>
       <p>Refusal {refusal ?? "none"}</p>
       <p>Suspended {String(valueAt(after, suspend) ?? false)}</p>
-      <p>Identity {String(valueAt(after, identity))}</p>
+      <p>Release {String(valueAt(after, release))}</p>
       <ul aria-label="Field errors">
         {edit.errors.map((e, i) => (
           <li key={i}>
@@ -126,8 +122,10 @@ function Probe() {
       <button onClick={() => setRefusal(edit.set(suspend, true)?.reason)}>
         Suspend
       </button>
-      <button onClick={() => setRefusal(edit.set(identity, "8.9.11")?.reason)}>
-        Identity 8.9.11
+      <button
+        onClick={() => setRefusal(edit.set(release, "plane-8-10")?.reason)}
+      >
+        Release plane-8-10
       </button>
       <button onClick={() => setOpened(edit.review())}>Try review</button>
     </div>
@@ -222,13 +220,13 @@ describe("ClaimEditProvider", () => {
   });
 
   it("set returns the lock of the host and changes nothing", () => {
-    const locked = pathFrom("", identity);
+    const locked = pathFrom("", release);
     page(
       host({
         locks: (p) => (p === locked ? { reason: "atCreation" } : undefined),
       }),
     );
-    click("Identity 8.9.11");
+    click("Release plane-8-10");
     expect(screen.queryByText("Refusal atCreation")).toBeTruthy();
     expect(screen.queryByText("Pending 0")).toBeTruthy();
   });
@@ -319,19 +317,19 @@ describe("ClaimEditProvider", () => {
     page(
       host({
         prepare: (s) => {
-          const r = setValue(s, identity, "8.9.11");
+          const r = setValue(s, release, "plane-8-10");
           return "session" in r ? r.session : s;
         },
       }),
       actions,
     );
     click("Suspend");
-    expect(screen.queryByText("Identity 8.9.10")).toBeTruthy();
+    expect(screen.queryByText("Release plane-8-9")).toBeTruthy();
     openReview();
     await confirm("Save");
 
     await waitFor(() => expect(applied).toHaveLength(1));
-    expect(valueAt(applied[0].apply[0], identity)).toBe("8.9.11");
+    expect(valueAt(applied[0].apply[0], release)).toBe("plane-8-10");
     expect(valueAt(applied[0].apply[0], suspend)).toBe(true);
   });
 
@@ -361,7 +359,7 @@ describe("ClaimEditProvider", () => {
     await confirm("Push to Git");
     await waitFor(() => expect(dialog()).toBeNull());
     expect(screen.queryByText("Suspended true")).toBeTruthy();
-    click("Identity 8.9.11");
+    click("Release plane-8-10");
 
     const review = () =>
       within(bar()!).getByRole<HTMLButtonElement>("button", { name: "Review" });
@@ -391,7 +389,7 @@ describe("ClaimEditProvider", () => {
     await waitFor(() => expect(dialog()).toBeNull());
 
     remount();
-    click("Identity 8.9.11");
+    click("Release plane-8-10");
 
     expect(screen.queryByText("Suspended false")).toBeTruthy();
     expect(

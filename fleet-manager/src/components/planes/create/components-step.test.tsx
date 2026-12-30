@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { Environment } from "@/generated/crds/environment";
 import { useCreateFlow } from "@/components/create/use-create-flow";
 import { EMPTY_ADMIN } from "@/lib/planes/components";
@@ -21,7 +21,12 @@ const ctx: PlaneContext = {
   environments: [
     {
       metadata: { name: "production" },
-      spec: { releases: { default: "camunda-8-9-23" } },
+      spec: {
+        managementReleases: {
+          allowed: ["standard", "next", "warning"],
+          default: "standard",
+        },
+      },
     } as Environment,
   ],
   platformConfigs: [],
@@ -29,21 +34,31 @@ const ctx: PlaneContext = {
   namespaces: [],
   releases: [
     {
-      metadata: { name: "camunda-8-9-23" },
-      spec: { version: "8.9.23" },
-    } as CamundaRelease,
-  ],
-  images: {
-    schemaVersion: 1,
-    minors: {
-      "8.9": {
+      metadata: { name: "standard" },
+      spec: {
         identity: { version: "8.9.10" },
         console: { version: "8.9.122" },
-        "web-modeler-restapi": { version: "8.9.11" },
-        keycloak: { tagPrefix: "quay-optimized-", version: "26.6.4" },
+        webModeler: { version: "8.9.11" },
+        keycloak: { version: "26.6.4" },
       },
     },
-  },
+    {
+      metadata: { name: "warning" },
+      spec: {
+        identity: { version: "8.9.10" },
+        keycloak: { version: "26.7.0" },
+      },
+    },
+    {
+      metadata: { name: "next" },
+      spec: {
+        identity: { version: "8.10.7" },
+        hub: { version: "8.10.9" },
+        keycloak: { version: "26.6.4" },
+      },
+    },
+    { metadata: { name: "other" }, spec: { identity: { version: "8.10.8" } } },
+  ] as CamundaManagementRelease[],
   sections: [],
   registrations: [],
   accessRequests: [],
@@ -116,29 +131,54 @@ describe("ComponentsStep", () => {
     expect(screen.queryByLabelText("Claim name")).toBeNull();
   });
 
-  it("prefills each version from the images table with the note Tested with release 8.9", async () => {
+  it("selects the default and shows supplied versions without editing them", async () => {
     render(<Harness initial={keycloak} />);
-    expect(field("Management Identity version").value).toBe("8.9.10");
-    expect(field("Keycloak version").value).toBe("26.6.4");
-    expect(screen.queryByLabelText("Console version")).toBeNull();
-    await userEvent.click(
-      screen.getByRole("checkbox", { name: "Run Console" }),
+    expect(field("Management release").value).toBe("standard");
+    expect(screen.queryByRole("option", { name: /other/ })).toBeNull();
+    expect(screen.getByText("8.9.10")).toBeTruthy();
+    expect(screen.queryByLabelText("Management Identity version")).toBeNull();
+    expect(screen.queryByText("8.9.122")).toBeNull();
+    await userEvent.click(field("Run Console"));
+    expect(screen.getByText("8.9.122")).toBeTruthy();
+  });
+
+  it("keeps the existing apps until the user turns them off for Hub", async () => {
+    render(
+      <Harness initial={{ ...keycloak, console: true, webModeler: true }} />,
     );
-    expect(field("Console version").value).toBe("8.9.122");
-    expect(screen.getByText("Tested with release 8.9")).toBeTruthy();
+    await userEvent.selectOptions(field("Management release"), "next");
+    expect(draftOf()).toMatchObject({
+      console: true,
+      webModeler: true,
+      hub: false,
+    });
+    expect(field("Run Hub").disabled).toBe(true);
+    await userEvent.click(field("Run Console"));
+    await userEvent.click(field("Run Web Modeler"));
+    await userEvent.click(field("Run Hub"));
+    expect(draftOf()).toMatchObject({
+      console: false,
+      webModeler: false,
+      hub: true,
+    });
+  });
+  it("offers Hub with SMTP for 8.10", async () => {
+    render(<Harness initial={keycloak} />);
+    await userEvent.selectOptions(field("Management release"), "next");
+    expect(draftOf().releaseRef).toBe("next");
+    expect(screen.queryByLabelText("Run Console")).toBeNull();
+    expect(screen.queryByLabelText("Run Web Modeler")).toBeNull();
+    await userEvent.click(field("Run Hub"));
+    expect(field("SMTP port").value).toBe("587");
+    expect(screen.getByText("8.10.9")).toBeTruthy();
+    expect(componentsErrors(draftOf(), ctx).join(" ")).toMatch(
+      /Hub needs the email/,
+    );
   });
 
-  it("keeps a typed version in the draft", async () => {
+  it("warns about Keycloak 26.7 with Identity 8.9", async () => {
     render(<Harness initial={keycloak} />);
-    await userEvent.clear(field("Management Identity version"));
-    await userEvent.type(field("Management Identity version"), "8.9.12");
-    expect(draftOf().versions).toEqual({ identity: "8.9.12" });
-  });
-
-  it("shows the Keycloak warning for 26.7.0 with Identity 8.9 and keeps the step open", async () => {
-    render(<Harness initial={keycloak} />);
-    await userEvent.clear(field("Keycloak version"));
-    await userEvent.type(field("Keycloak version"), "26.7.0");
+    await userEvent.selectOptions(field("Management release"), "warning");
     expect(screen.getByRole("note").textContent).toContain(
       KEYCLOAK_REALM_WARNING,
     );
@@ -168,7 +208,7 @@ describe("ComponentsStep", () => {
       fromAddress: "modeler@example.com",
       credentialsSecret: "smtp",
     });
-    expect(field("Web Modeler version").value).toBe("8.9.11");
+    expect(screen.getByText("8.9.11")).toBeTruthy();
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Run Web Modeler" }),
     );

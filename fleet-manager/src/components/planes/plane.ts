@@ -63,6 +63,7 @@ type Settings = {
   };
   console?: unknown;
   webModeler?: unknown;
+  hub?: unknown;
 };
 
 /**
@@ -164,6 +165,7 @@ function settings(spec: Settings): Pick<Plane, "mode" | "components"> {
   const components = ["Identity"];
   if (spec.console) components.push("Console");
   if (spec.webModeler) components.push("Web Modeler");
+  if (spec.hub) components.push("Hub");
   return { mode, components };
 }
 

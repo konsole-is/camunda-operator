@@ -22,7 +22,9 @@ import {
 import { type PreviewRow, servedPreview } from "./preview";
 import { isDatabaseSection } from "./storage";
 import {
-  type PlaneVersions,
+  type ManagementRelease,
+  selectedRelease,
+  versionsOf,
   VERSION_LABEL,
   runningFields,
   versionChangeWarnings,
@@ -41,6 +43,7 @@ import {
  */
 export type PlaneChangeInput = {
   session: Session<PlaneClaim>;
+  releases?: readonly ManagementRelease[];
   plane?: Resource<"CamundaManagementCluster">;
   environment?: Resource<"Environment">;
   platformConfigs: readonly Resource<"CamundaPlatformConfig">[];
@@ -186,7 +189,7 @@ export function planeImpacts(input: PlaneChangeInput): string[] {
     spec.management?.webModeler == null
       ? [WEB_MODELER_OFF]
       : []),
-    ...versionLines(live, spec),
+    ...versionLines(input, live, spec),
   ];
 }
 
@@ -331,19 +334,37 @@ function basicAuth(row: PreviewRow, input: PlaneChangeInput): boolean {
   );
 }
 
-function versionLines(live: Spec, spec: Spec): string[] {
+function versions(spec: Spec, input: PlaneChangeInput) {
+  const name =
+    spec.releaseRef || input.environment?.spec.managementReleases?.default;
+  return versionsOf(
+    selectedRelease(name, input.releases ?? []),
+    runningOfClaim(spec.management),
+  );
+}
+
+function versionLines(
+  input: PlaneChangeInput,
+  live: Spec,
+  spec: Spec,
+): string[] {
   const running = runningOfClaim(spec.management);
-  const before = (live.versions ?? {}) as PlaneVersions;
-  const after = (spec.versions ?? {}) as PlaneVersions;
+  const before = versions(live, input);
+  const after = versions(spec, input);
   const fields = runningFields(running);
   const set = fields.filter((f) => after[f] != null && after[f] !== before[f]);
   const was = runningFields(runningOfClaim(live.management));
   const turnedOn = fields.some((f) => f !== "keycloak" && !was.includes(f));
   const matrix =
-    set.length > 0 || turnedOn
+    set.some((f) => f !== "keycloak") || turnedOn
       ? versionMatrixWarning(after, running)
       : undefined;
   return [
+    ...(live.management?.webModeler && spec.management?.hub
+      ? [
+          "Back up the Web Modeler database before you confirm the migration to Hub on the management plane.",
+        ]
+      : []),
     ...set.flatMap((f) =>
       before[f]
         ? [`${VERSION_LABEL[f]} moves from ${before[f]} to ${after[f]}.`]
@@ -551,13 +572,20 @@ function servesOptimize(input: PlaneChangeInput): boolean {
 }
 
 type App =
-  "keycloak" | "identity" | "console" | "webModeler" | "database" | "optimize";
+  | "keycloak"
+  | "identity"
+  | "console"
+  | "webModeler"
+  | "hub"
+  | "database"
+  | "optimize";
 
 const APPS: readonly App[] = [
   "keycloak",
   "identity",
   "console",
   "webModeler",
+  "hub",
   "database",
   "optimize",
 ];
@@ -601,14 +629,14 @@ function restartsOf(
   // The platform config is an input of every plane Deployment, and in OIDC
   // mode it gives the issuer of Optimize (precheck.go, input.go).
   if (effectiveConfig(live, input) !== effectiveConfig(spec, input)) {
-    add("identity", "console", "webModeler");
+    add("identity", "console", "webModeler", "hub");
     maybe(IMAGE_REASON, "keycloak");
     if (modeAfter === "oidc") add("optimize");
   }
   // A new mode or realm changes the issuer of every app and of Optimize
   // (keycloakenv.go, console.go, webmodeler.go).
   if (planeModeMove(input.session) || realmMoves(input.session))
-    add("identity", "console", "webModeler", "optimize");
+    add("identity", "console", "webModeler", "hub", "optimize");
   // The apps get the URL and the realm as written, less a trailing slash
   // (realm.go), so another spelling of one realm restarts them too.
   const written = (s: typeof before) => {
@@ -623,7 +651,7 @@ function restartsOf(
     identityModeOf(before?.identityProvider) === "externalKeycloak" &&
     differs(written(before), written(after))
   )
-    add("identity", "console", "webModeler");
+    add("identity", "console", "webModeler", "hub");
   if (
     modeAfter === "externalKeycloak" &&
     differs(
@@ -647,24 +675,28 @@ function restartsOf(
   // Web Modeler lists the served clusters in its env (clusters.go).
   const served = servedChanges(input);
   if (served && served.attach.length + served.detach.length > 0)
-    add("webModeler");
+    add("webModeler", "hub");
   if (
     !served &&
     (differs(live.environments, spec.environments) ||
       differs(live.clusterSelector, spec.clusterSelector))
   )
-    maybe(SERVED_REASON, "webModeler");
+    maybe(SERVED_REASON, "webModeler", "hub");
   // The Keycloak modes register a client for Console and Web Modeler in
   // the env of Identity (keycloakenv.go).
-  const turned = (app: "console" | "webModeler") =>
+  const turned = (app: "console" | "webModeler" | "hub") =>
     (before?.[app] != null) !== (after?.[app] != null);
-  if (keycloakFamily && (turned("console") || turned("webModeler")))
+  if (
+    keycloakFamily &&
+    (turned("console") || turned("webModeler") || turned("hub"))
+  )
     add("identity");
   if (differs(before?.webModeler?.mail, after?.webModeler?.mail))
     add("webModeler");
 
-  const versionsBefore = (live.versions ?? {}) as PlaneVersions;
-  const versionsAfter = (spec.versions ?? {}) as PlaneVersions;
+  if (differs(before?.hub?.mail, after?.hub?.mail)) add("hub");
+  const versionsBefore = versions(live, input);
+  const versionsAfter = versions(spec, input);
   for (const field of runningFields(runningOfClaim(after)))
     if (
       versionsAfter[field] != null &&
@@ -680,6 +712,7 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "optimize",
       );
     } else if (
@@ -695,6 +728,7 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "database",
       );
     } else {
@@ -704,6 +738,7 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "database",
       );
     }
@@ -722,20 +757,22 @@ function restartsOf(
   const moved = (...names: string[]) =>
     differs(url(before, ...names), url(after, ...names));
   if (moved("identityProvider", "keycloak", "externalUrl"))
-    add("keycloak", "identity", "console", "webModeler", "optimize");
+    add("keycloak", "identity", "console", "webModeler", "hub", "optimize");
   if (moved("identity", "externalUrl")) {
     add("identity", "optimize");
-    maybe(PATH_REASON, "console", "webModeler");
+    maybe(PATH_REASON, "console", "webModeler", "hub");
   }
   if (moved("console", "externalUrl")) {
     maybe(PATH_REASON, "console");
     if (keycloakFamily) add("identity");
   }
-  if (moved("webModeler", "externalUrl")) {
-    add("webModeler");
-    if (keycloakFamily) add("identity");
+  for (const app of ["webModeler", "hub"] as const) {
+    if (moved(app, "externalUrl")) {
+      add(app);
+      if (keycloakFamily) add("identity");
+    }
+    if (moved(app, "websocketsExternalUrl")) add(app);
   }
-  if (moved("webModeler", "websocketsExternalUrl")) add("webModeler");
   return { sure, may };
 }
 

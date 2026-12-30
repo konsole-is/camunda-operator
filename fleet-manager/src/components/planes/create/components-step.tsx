@@ -1,7 +1,7 @@
 "use client";
 
 import { type ReactNode, useId } from "react";
-import { TriangleAlert } from "lucide-react";
+import { ReleasePicker } from "../release-picker";
 import type { DraftPath } from "@/components/create/use-create-flow";
 import {
   SecretRefPicker,
@@ -21,24 +21,11 @@ import {
 import {
   type PlaneContext,
   type PlaneDraft,
-  planePrefill,
   planeRelease,
-  planeVersions,
+  planeReleaseName,
 } from "@/lib/planes/draft";
-import {
-  VERSION_LABEL,
-  prefillNote,
-  runningFields,
-  versionWarnings,
-} from "@/lib/planes/versions";
+import { releaseMinor } from "@/lib/planes/versions";
 
-/**
- * ComponentsStep is step 3 of the plane create flow: the first
- * administrator of the identity mode, the Console and Web Modeler
- * switches, the mail of Web Modeler, and the version of each app that
- * runs. secrets are the Secrets of the namespace of draft, none for a new
- * one.
- */
 export function ComponentsStep({
   draft,
   set,
@@ -52,13 +39,22 @@ export function ComponentsStep({
 }) {
   const id = useId();
   const running = runningOf(draft);
-  const versions = planeVersions(draft, ctx);
-  const warnings = versionWarnings(versions, running);
+  const minor = releaseMinor(planeRelease(draft, ctx));
+  const environment = ctx.environments.find(
+    (e) => e.metadata.name === draft.environment,
+  );
   const { admin } = draft;
   const text = (path: DraftPath) => (value: string) => set(path, value);
 
   return (
     <div className="flex min-w-0 flex-col gap-8">
+      <ReleasePicker
+        value={planeReleaseName(draft, ctx)}
+        releases={ctx.releases}
+        allowed={environment?.spec.managementReleases?.allowed}
+        running={running}
+        onChange={text(["releaseRef"])}
+      />
       <Section title="Management Identity" note="Always runs.">
         {draft.mode === "oidc" ? (
           <>
@@ -109,63 +105,49 @@ export function ComponentsStep({
           Read once at first start. Locked afterwards.
         </p>
       </Section>
-      <Section title="Console">
-        <Switch
-          id={`${id}-console`}
-          label="Run Console"
-          checked={draft.console}
-          onChange={(on) => set(["console"], on)}
-        />
-      </Section>
-      <Section title="Web Modeler">
-        <Switch
-          id={`${id}-modeler`}
-          label="Run Web Modeler"
-          checked={draft.webModeler}
-          onChange={(on) => set(["webModeler"], on)}
-        />
-        {draft.webModeler && (
-          <MailFields
-            mail={draft.mail}
-            secrets={secrets}
-            onChange={(key, value) => set(["mail", key], value)}
+      {(minor === "8.9" || draft.console) && (
+        <Section title="Console">
+          <Switch
+            id={`${id}-console`}
+            label="Run Console"
+            disabled={draft.hub && !draft.console}
+            checked={draft.console}
+            onChange={(on) => set(["console"], on)}
           />
-        )}
-      </Section>
-      <Section title="Versions">
-        {runningFields(running).map((field) => (
-          <TextField
-            key={field}
-            id={`${id}-version-${field}`}
-            label={`${VERSION_LABEL[field]} version`}
-            value={versions[field] ?? ""}
-            mono
-            onChange={text(["versions", field])}
-          />
-        ))}
-        <p className="text-sm text-muted">
-          {prefillNote(planePrefill(draft, ctx), planeRelease(draft, ctx))}
-        </p>
-        {warnings.map((warning) => (
-          <div
-            key={warning}
-            role="note"
-            className="flex gap-3 rounded-md border border-warn/40 bg-warn/10 p-3 text-sm text-text"
-          >
-            <TriangleAlert
-              aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-warn"
+        </Section>
+      )}
+      {(["webModeler", "hub"] as const).map((app) => {
+        if (!draft[app] && minor !== (app === "hub" ? "8.10" : "8.9"))
+          return null;
+        const label = app === "hub" ? "Hub" : "Web Modeler";
+        return (
+          <Section key={app} title={label}>
+            <Switch
+              id={`${id}-${app}`}
+              label={`Run ${label}`}
+              checked={draft[app]}
+              disabled={
+                !draft[app] &&
+                (app === "hub" ? draft.console || draft.webModeler : draft.hub)
+              }
+              onChange={(on) => set([app], on)}
             />
-            <p>{warning}</p>
-          </div>
-        ))}
-      </Section>
+            {draft[app] && (
+              <MailFields
+                mail={draft.mail}
+                secrets={secrets}
+                onChange={(key, value) => set(["mail", key], value)}
+              />
+            )}
+          </Section>
+        );
+      })}
     </div>
   );
 }
 
 /**
- * MailFields edits the mail of Web Modeler. secrets are the Secrets of the
+ * MailFields edits the mail of Web Modeler or Hub. secrets are the Secrets of the
  * namespace of the plane. A credentials Secret that secrets no longer offer
  * stays picked until the user picks another.
  */
@@ -280,7 +262,6 @@ function TextField({
   value,
   type = "text",
   placeholder,
-  mono = false,
   onChange,
 }: {
   id: string;
@@ -288,7 +269,6 @@ function TextField({
   value: string;
   type?: "text" | "email" | "number";
   placeholder?: string;
-  mono?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -303,7 +283,6 @@ function TextField({
         placeholder={placeholder}
         autoComplete="off"
         spellCheck={false}
-        className={mono ? "font-mono" : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>
@@ -314,11 +293,13 @@ function Switch({
   id,
   label,
   checked,
+  disabled,
   onChange,
 }: {
   id: string;
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -326,6 +307,7 @@ function Switch({
       <Checkbox
         id={id}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={(state) => onChange(state === true)}
       />
       <label htmlFor={id} className="text-sm text-text">

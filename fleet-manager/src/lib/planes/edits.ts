@@ -15,7 +15,7 @@ export type PlaneClaimSpec = CamundaManagementClusterClaimSpec;
 
 // The edits read only these fields, so the spec of a live claim from the
 // cache passes too.
-type EditedSpec = Pick<PlaneClaimSpec, "management" | "versions">;
+type EditedSpec = Pick<PlaneClaimSpec, "management">;
 
 /**
  * PlaneEdit is one edit of a claim session: a value at steps, or a reset
@@ -35,8 +35,7 @@ const EMPTY_EXTERNAL: ExternalKeycloakDraft = {
 /**
  * identityMoveEdits returns the edits that move the plane of spec to the
  * mode to: the new identity provider first, then a reset of each admin
- * field that the CRD refuses in that mode, then a reset of the Keycloak
- * version when the plane leaves the keycloak mode. A reset comes only for
+ * field that the CRD refuses in that mode. A reset comes only for
  * a field that spec holds. external gives the fields of an External
  * Keycloak, empty when it is unset. A move to the mode of spec gives no
  * edit.
@@ -61,22 +60,16 @@ export function identityMoveEdits(
   for (const name of refused) {
     if (admin[name] !== undefined) edits.push(reset(...ADMIN, name));
   }
-  if (to !== "keycloak" && spec.versions?.keycloak !== undefined) {
-    edits.push(reset("spec", "versions", "keycloak"));
-  }
   return edits;
 }
 
 /**
  * componentEdits returns the edits that turn app on or off in the plane of
- * spec. On sets the object of app, with the default mail for Web Modeler,
- * and leaves the version for the admin to enter. Off removes the object
- * and the version of app. An app that is already in that state gives no
- * edit. A null object counts as off.
+ * spec. Hub and Web Modeler start with the default mail.
  */
 export function componentEdits(
   spec: EditedSpec,
-  app: "console" | "webModeler",
+  app: "console" | "webModeler" | "hub",
   on: boolean,
 ): PlaneEdit[] {
   if ((spec.management?.[app] != null) === on) return [];
@@ -84,16 +77,11 @@ export function componentEdits(
     return [
       {
         steps: at("spec", "management", app),
-        value: app === "webModeler" ? { mail: mailOf(EMPTY_MAIL) } : {},
+        value: app !== "console" ? { mail: mailOf(EMPTY_MAIL) } : {},
       },
     ];
   }
-  return [
-    reset("spec", "management", app),
-    ...(spec.versions?.[app] !== undefined
-      ? [reset("spec", "versions", app)]
-      : []),
-  ];
+  return [reset("spec", "management", app)];
 }
 
 function providerOf(

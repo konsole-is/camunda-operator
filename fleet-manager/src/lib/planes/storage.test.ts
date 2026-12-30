@@ -12,6 +12,7 @@ import {
   DATABASE_SUFFIX,
   contractNameErrors,
   contractNameOf,
+  databaseApps,
   databaseConfigErrors,
   databaseSection,
   managementHost,
@@ -115,7 +116,7 @@ const plane = (namespace: string, name: string, contract?: string) =>
     spec: {
       environments: ["production"],
       management: {},
-      versions: { identity: "8.9.10" },
+      releaseRef: "standard",
       ...(contract && { managementAuthConfigName: contract }),
     },
   }) as unknown as CamundaManagementClusterClaim;
@@ -125,8 +126,15 @@ const ctx: PlaneContext = {
   platformConfigs: [],
   takenNames: [],
   namespaces: [{ name: "platform", environment: "production" }],
-  releases: [],
-  images: { schemaVersion: 1, minors: {} },
+  releases: [
+    {
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.14" },
+        databaseServer: { version: "17" },
+      },
+    },
+  ] as PlaneContext["releases"],
   sections,
   registrations,
   accessRequests: [],
@@ -147,6 +155,7 @@ const urls = {
 
 const draft = (over: Partial<PlaneDraft> = {}): PlaneDraft => ({
   ...EMPTY_PLANE_DRAFT,
+  releaseRef: "standard",
   environment: "production",
   name: "plane-a",
   namespace: { kind: "existing", name: "platform" },
@@ -157,7 +166,12 @@ const draft = (over: Partial<PlaneDraft> = {}): PlaneDraft => ({
   ...over,
 });
 
-const all: Running = { keycloak: true, console: true, webModeler: true };
+const all: Running = {
+  keycloak: true,
+  console: true,
+  webModeler: true,
+  hub: false,
+};
 const configs = (parameters: Record<string, string>) => ({
   section: "management-database",
   registration: "existing-database-configs",
@@ -174,6 +188,20 @@ describe("databaseSection", () => {
 });
 
 describe("databaseConfigErrors", () => {
+  it("uses the Web Modeler database slot for Hub and labels it Hub", () => {
+    const running = { ...all, webModeler: false, console: false, hub: true };
+    expect(databaseApps(running)).toEqual([
+      "keycloak",
+      "identity",
+      "webModeler",
+    ]);
+    expect(
+      databaseConfigErrors(
+        configs({ identity: "id", keycloak: "keycloak" }),
+        running,
+      ),
+    ).toEqual(["Pick a DatabaseConfig for Hub."]);
+  });
   it("refuses two equal DatabaseConfig names", () => {
     expect(
       databaseConfigErrors(
@@ -297,6 +325,32 @@ describe("contractNameErrors", () => {
 });
 
 describe("storageErrors", () => {
+  it("refuses a PostgreSQL major below the operator minimum on a built-in server", () => {
+    const releases = [
+      {
+        metadata: { name: "standard" },
+        spec: {
+          identity: { version: "8.9.14" },
+          databaseServer: { version: "13" },
+        },
+      },
+    ];
+    expect(
+      storageErrors(draft(), { ...ctx, releases }, {}, {}).join(" "),
+    ).toMatch(/PostgreSQL 14 or later/);
+  });
+  it("requires a PostgreSQL major for the built-in server", () => {
+    const releases = [
+      {
+        metadata: { name: "standard" },
+        spec: { identity: { version: "8.9.14" } },
+      },
+    ] as PlaneContext["releases"];
+    expect(storageErrors(draft(), { ...ctx, releases }, {}, {})).toContain(
+      "The built-in database needs a PostgreSQL major in the management release.",
+    );
+  });
+
   it("passes a draft with a database option, its URLs, and a free contract", () => {
     expect(storageErrors(draft(), ctx, {}, {})).toEqual([]);
   });
@@ -847,9 +901,10 @@ describe("storageErrors and a live choice that is gone", () => {
         "New PostgreSQL server",
         {
           class: { type: "string", title: "Class" },
-          version: {
+          releaseRef: { type: "string", minLength: 1 },
+          storage: {
             type: "string",
-            title: "PostgreSQL version",
+            title: "Storage",
             pattern: "^\\d+$",
           },
           zones: {
@@ -859,7 +914,7 @@ describe("storageErrors and a live choice that is gone", () => {
             items: { type: "string" },
           },
         },
-        ["class"],
+        ["class", "releaseRef"],
       ),
     ],
   });
@@ -1074,19 +1129,19 @@ describe("storageErrors and a live choice that is gone", () => {
       },
     });
     const objects = { DatabaseServerClass: [serverClass("large")] };
-    const withVersion = (value: string) =>
+    const withStorage = (value: string) =>
       live({
         parameters: {
           "management-database-server": {
             class: editable,
-            version: { claimEditable: true, value },
+            storage: { claimEditable: true, value },
           },
         },
         databaseServerClasses: ["large"],
       });
-    expect(errorsOf(d, withVersion("17"), objects)).toEqual([]);
-    expect(errorsOf(d, withVersion("not-a-version"), objects)).toEqual([
-      "Fix the PostgreSQL version of New PostgreSQL server.",
+    expect(errorsOf(d, withStorage("17"), objects)).toEqual([]);
+    expect(errorsOf(d, withStorage("not-a-size"), objects)).toEqual([
+      "Fix the Storage of New PostgreSQL server.",
     ]);
   });
 
@@ -1102,14 +1157,14 @@ describe("storageErrors and a live choice that is gone", () => {
       parameters: {
         "management-database-server": {
           class: editable,
-          version: { claimEditable: true, value: "" },
+          storage: { claimEditable: true, value: "" },
         },
       },
       databaseServerClasses: ["large"],
     });
     expect(
       errorsOf(d, c, { DatabaseServerClass: [serverClass("large")] }),
-    ).toEqual(["Fix the PostgreSQL version of New PostgreSQL server."]);
+    ).toEqual(["Fix the Storage of New PostgreSQL server."]);
   });
 
   it("passes a database registration whose schema requires the databases that the controller sets", () => {
@@ -1182,21 +1237,21 @@ describe("storageErrors and a live choice that is gone", () => {
         ],
       },
     });
-    const withVersion = (value: string) =>
+    const withStorage = (value: string) =>
       live({
         parameters: {
           "management-database-server": {
             class: editable,
-            version: { value },
+            storage: { value },
           },
         },
         databaseServerClasses: ["large"],
       });
     const objects = { DatabaseServerClass: [serverClass("large")] };
-    expect(errorsOf(d, withVersion("17"), objects)).toEqual([]);
-    expect(errorsOf(d, withVersion("not-a-version"), objects)).toEqual([
+    expect(errorsOf(d, withStorage("17"), objects)).toEqual([]);
+    expect(errorsOf(d, withStorage("not-a-size"), objects)).toEqual([
       expect.stringMatching(
-        /^The policy gives New PostgreSQL server a value that its schema refuses: version .+\. Pick another option, or ask your admin to change the policy of the Environment\.$/,
+        /^The policy gives New PostgreSQL server a value that its schema refuses: storage .+\. Pick another option, or ask your admin to change the policy of the Environment\.$/,
       ),
     ]);
   });

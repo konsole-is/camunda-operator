@@ -41,6 +41,7 @@ import { PlaneClaimEditor } from "./claim/plane-claim-editor";
 import { PlaneContractTab } from "./contract-tab";
 import { OptimizeTab } from "./optimize-tab";
 import { planesOf } from "./plane";
+import { PlaneReleaseStatus } from "./plane-release-status";
 import { PlaneActions } from "./plane-actions";
 import {
   type PlaneCardId,
@@ -80,6 +81,7 @@ export type PlanePageData = {
   claim?: Resource<"CamundaManagementClusterClaim">;
   namespaces: Resource<"Namespace">[];
   environments: Resource<"Environment">[];
+  releases?: Resource<"CamundaManagementRelease">[];
   optimizes: Resource<"CamundaOptimize">[];
   managementAuthConfigs: Resource<"ManagementAuthConfig">[];
   pods: Resource<"Pod">[];
@@ -168,6 +170,11 @@ export function PlaneView({
     {},
     data.platformConfigs,
   );
+  const releases = useResources(
+    "CamundaManagementRelease",
+    {},
+    data.releases ?? [],
+  );
   const registrations = useResources(
     "PluginRegistration",
     {},
@@ -186,6 +193,7 @@ export function PlaneView({
     ["Pod", pods],
     ["CamundaPlatformConfig", platformConfigs],
     ["PluginRegistration", registrations],
+    ["CamundaManagementRelease", releases],
   ] as const;
   const liveErrors = watched.flatMap(([kind, result]) =>
     result.error ? [{ kind, message: result.error }] : [],
@@ -200,6 +208,7 @@ export function PlaneView({
     { kind: "Pod", opts: inPlane },
     { kind: "CamundaPlatformConfig", opts: {} },
     { kind: "PluginRegistration", opts: {} },
+    { kind: "CamundaManagementRelease", opts: {} },
   ] as const;
   const answered = useAnswered(followed);
   const fresh = useWatchesFresh(followed);
@@ -374,6 +383,7 @@ export function PlaneView({
         claim={claim}
         namespaces={namespaces.items}
         environments={environments.items}
+        releases={releases.items}
         optimizes={optimizes.items}
         pageUnread={unreadKinds(reads)}
         pageStale={stale}
@@ -413,6 +423,16 @@ export function PlaneView({
               </div>
             ) : (
               <div className="flex flex-col gap-4">
+                {(plane || claim) && !planeUnknown && (
+                  <PlaneReleaseStatus
+                    plane={plane}
+                    claim={claim}
+                    releases={releases.items}
+                    defaultName={environment?.spec.managementReleases?.default}
+                    unread={unreadAll.includes("CamundaManagementRelease")}
+                    planeUnread={unreadAll.includes("CamundaManagementCluster")}
+                  />
+                )}
                 {!plane && objectUnread.length === 0 && (
                   <p className="text-sm text-muted">
                     The claim controller has not created the management plane

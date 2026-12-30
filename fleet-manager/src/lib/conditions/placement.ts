@@ -2,7 +2,8 @@
 import type { CoreComponent } from "@/lib/observe/types";
 
 /** PlaneComponent is a component of a management plane. */
-export type PlaneComponent = "keycloak" | "identity" | "console" | "webModeler";
+export type PlaneComponent =
+  "keycloak" | "identity" | "console" | "webModeler" | "hub";
 
 /**
  * Placement is where a condition shows on a page: the page header, a

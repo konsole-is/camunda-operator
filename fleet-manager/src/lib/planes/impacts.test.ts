@@ -54,7 +54,7 @@ function planeClaim(spec: Partial<PlaneClaim["spec"]> = {}): PlaneClaim {
         identityProvider: { keycloak: {} },
         identity: { admin: { username: "admin" } },
       },
-      versions: { identity: "8.9.14", keycloak: "26.6.4" },
+      releaseRef: "standard",
       ...spec,
     },
   } as PlaneClaim;
@@ -71,7 +71,6 @@ const externalClaim = (spec: Partial<PlaneClaim["spec"]> = {}) =>
       },
       identity: { admin: { username: "admin" } },
     },
-    versions: { identity: "8.9.14" },
     ...spec,
   });
 
@@ -124,6 +123,53 @@ function input(
       metadata: { name: "production" },
       spec: { platformConfigRef: "basic" },
     },
+    releases: [
+      {
+        metadata: { name: "standard" },
+        spec: {
+          identity: { version: "8.9.14" },
+          console: { version: "8.9.133" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+      {
+        metadata: { name: "previous" },
+        spec: {
+          identity: { version: "8.9.10" },
+          keycloak: { version: "26.6.5" },
+        },
+      },
+      {
+        metadata: { name: "invalid" },
+        spec: {
+          identity: { version: "8.9.14" },
+          console: { version: "8.10.1" },
+          keycloak: { version: "26.7.0" },
+        },
+      },
+      {
+        metadata: { name: "identity-patch" },
+        spec: {
+          identity: { version: "8.9.15" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+      {
+        metadata: { name: "keycloak-patch" },
+        spec: {
+          identity: { version: "8.9.14" },
+          keycloak: { version: "26.6.5" },
+        },
+      },
+      {
+        metadata: { name: "mixed" },
+        spec: {
+          identity: { version: "8.10.1" },
+          console: { version: "8.9.133" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+    ],
     platformConfigs,
     clusters: [cluster("team-orders", "orders"), cluster("team-qa", "qa")],
     namespaces: [
@@ -143,7 +189,6 @@ const consoleClaim = (spec: Partial<PlaneClaim["spec"]> = {}) =>
       identity: { admin: { username: "admin" } },
       console: {},
     },
-    versions: { identity: "8.9.14", keycloak: "26.6.4", console: "8.9.133" },
     ...spec,
   });
 
@@ -282,7 +327,6 @@ describe("planeImpacts", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "console", true).map(asEdit),
-      [at("spec", "versions", "console"), "8.9.133"],
     );
     expect(planeImpacts(input(s))).toEqual([CONSOLE_ON]);
   });
@@ -493,7 +537,6 @@ describe("planeImpacts", () => {
         identityProvider: { oidc: {} },
         identity: { admin: { claimName: "sub", claimValue: "42" } },
       },
-      versions: { identity: "8.9.14" },
     });
     const configs = {
       platformConfigs: [
@@ -522,12 +565,6 @@ describe("planeImpacts", () => {
         console: {},
         webModeler: { mail: mailOf(EMPTY_MAIL) },
       },
-      versions: {
-        identity: "8.9.14",
-        keycloak: "26.6.4",
-        console: "8.9.133",
-        webModeler: "8.9.15",
-      },
     });
     const s = changed(
       live,
@@ -538,11 +575,7 @@ describe("planeImpacts", () => {
   });
 
   it("lists a version move with its warnings", () => {
-    const s = changed(
-      planeClaim(),
-      [at("spec", "versions", "identity"), "8.9.10"],
-      [at("spec", "versions", "keycloak"), "26.6.5"],
-    );
+    const s = changed(planeClaim(), [at("spec", "releaseRef"), "previous"]);
     expect(planeImpacts(input(s))).toEqual([
       "Management Identity moves from 8.9.14 to 8.9.10.",
       "Keycloak moves from 26.6.4 to 26.6.5.",
@@ -558,13 +591,8 @@ describe("planeImpacts", () => {
         identity: { admin: { username: "admin" } },
         console: {},
       },
-      versions: { identity: "8.9.14", keycloak: "26.6.4", console: "8.9.133" },
     });
-    const s = changed(
-      live,
-      [at("spec", "versions", "console"), "8.10.1"],
-      [at("spec", "versions", "keycloak"), "26.7.0"],
-    );
+    const s = changed(live, [at("spec", "releaseRef"), "invalid"]);
     expect(planeImpacts(input(s))).toEqual([
       "Console moves from 8.9.133 to 8.10.1.",
       "Keycloak moves from 26.6.4 to 26.7.0.",
@@ -694,7 +722,7 @@ describe("planeImpacts", () => {
         identity: { admin: { username: "admin" } },
         console: {},
       },
-      versions: { identity: "8.10.1", console: "8.9.133" },
+      releaseRef: "mixed",
     });
     const s = changed(
       live,
@@ -707,7 +735,7 @@ describe("planeImpacts", () => {
 
   it("warns on two minors when the change turns on an app with a version from before", () => {
     const live = planeClaim({
-      versions: { identity: "8.10.1", keycloak: "26.6.4", console: "8.9.133" },
+      releaseRef: "mixed",
     });
     const s = changed(
       live,
@@ -777,9 +805,9 @@ describe("planeImpacts with a null value in the claim", () => {
     ]);
   });
 
-  it("lists no version move and no restart while a version is null", () => {
+  it("lists no version move and no restart while the release name is null", () => {
     const live = withNull(planeClaim(), (spec) => {
-      (spec.versions as Record<string, unknown>).identity = null;
+      spec.releaseRef = null;
     });
     const s = changed(live, [at("spec", "deletionPolicy"), "Orphan"]);
     expect(planeImpacts(input(s))).toEqual([]);
@@ -875,12 +903,6 @@ describe("planeRestarts", () => {
         console: {},
         webModeler: { mail: mailOf({ ...EMPTY_MAIL, smtpHost: "smtp" }) },
       },
-      versions: {
-        identity: "8.9.14",
-        keycloak: "26.6.4",
-        console: "8.9.133",
-        webModeler: "8.9.15",
-      },
     });
 
   it("names no restart for a change that reaches no pod", () => {
@@ -890,16 +912,16 @@ describe("planeRestarts", () => {
 
   it("restarts the app whose version moves", () => {
     const s = changed(planeClaim(), [
-      at("spec", "versions", "identity"),
-      "8.9.15",
+      at("spec", "releaseRef"),
+      "identity-patch",
     ]);
     expect(planeRestarts(input(s))).toEqual(["Management Identity restarts."]);
   });
 
   it("restarts Keycloak when its version moves", () => {
     const s = changed(planeClaim(), [
-      at("spec", "versions", "keycloak"),
-      "26.6.5",
+      at("spec", "releaseRef"),
+      "keycloak-patch",
     ]);
     expect(planeRestarts(input(s))).toEqual(["Keycloak restarts."]);
   });
@@ -922,7 +944,6 @@ describe("planeRestarts", () => {
         identityProvider: { oidc: {} },
         identity: { admin: { claimName: "sub", claimValue: "42" } },
       },
-      versions: { identity: "8.9.14" },
     });
     const s = changed(live, [at("spec", "platformConfigRef"), "sso-2"]);
     expect(planeRestarts(input(s, { plane: servesOptimize }))).toEqual([
@@ -938,7 +959,6 @@ describe("planeRestarts", () => {
         identityProvider: { oidc: {} },
         identity: { admin: { claimName: "sub", claimValue: "42" } },
       },
-      versions: { identity: "8.9.14" },
     });
     const s = changed(live, [at("spec", "platformConfigRef"), "sso-2"]);
     expect(planeImpacts(input(s))).toEqual([
@@ -967,7 +987,6 @@ describe("planeRestarts", () => {
         identityProvider: { oidc: {} },
         identity: { admin: { claimName: "sub", claimValue: "42" } },
       },
-      versions: { identity: "8.9.14" },
     });
     const s = changed(live, [at("spec", "platformConfigRef"), "sso-2"]);
     const plane = {
@@ -1062,7 +1081,6 @@ describe("planeRestarts", () => {
         identityProvider: { oidc: {} },
         identity: { admin: { claimName: "sub", claimValue: "42" } },
       },
-      versions: { identity: "8.9.14" },
     });
     const s = changed(live, [
       at("spec", "management", "identity", "admin", "claimValue"),
@@ -1104,7 +1122,6 @@ describe("planeRestarts", () => {
         identity: { admin: { claimName: "sub", claimValue: "42" } },
         webModeler: { mail: mailOf(EMPTY_MAIL) },
       },
-      versions: { identity: "8.9.14", webModeler: "8.9.15" },
     });
     const s = changed(oidc, [
       at("spec", "environments"),
@@ -1199,7 +1216,6 @@ describe("planeRestarts", () => {
         identity: { admin: { claimName: "sub", claimValue: "42" } },
         console: { externalUrl: "https://a.example.com/console" },
       },
-      versions: { identity: "8.9.14", console: "8.9.133" },
     });
     const s = changed(live, [
       at("spec", "management", "console", "externalUrl"),

@@ -1,24 +1,25 @@
 // This module runs in the browser and on the server.
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
+import type { Running } from "@/lib/fields/plane-urls";
 import type { Environment } from "@/generated/crds/environment";
-import { newestConsoleMinor } from "@/lib/merge";
-import { parseVersion, versionBelow } from "@/lib/policy";
+import {
+  managementReleaseAllowed,
+  parseVersion,
+  versionBelow,
+} from "@/lib/policy";
 import { listOf } from "@/lib/text";
-import type { ImagesTable } from "@/startup/bundled-data";
 
-/** PlaneVersionField is a field of spec.versions of a plane claim. */
+export type { Running } from "@/lib/fields/plane-urls";
+
 export type PlaneVersionField =
-  "identity" | "console" | "webModeler" | "keycloak";
-
-/** PlaneVersions holds a version for each field that has one. */
+  "identity" | "console" | "webModeler" | "hub" | "keycloak";
 export type PlaneVersions = Partial<Record<PlaneVersionField, string>>;
-
-/** PLANE_IMAGES is the image of the images table that gives each version. */
-export const PLANE_IMAGES: Record<PlaneVersionField, string> = {
-  identity: "identity",
-  console: "console",
-  webModeler: "web-modeler-restapi",
-  keycloak: "keycloak",
+export type ManagementRelease = {
+  metadata: { name?: string; deletionTimestamp?: unknown };
+  spec: Pick<
+    CamundaManagementRelease["spec"],
+    PlaneVersionField | "databaseServer"
+  >;
 };
 
 /** VERSION_LABEL is the name of each app in the copy. */
@@ -26,21 +27,8 @@ export const VERSION_LABEL: Record<PlaneVersionField, string> = {
   identity: "Management Identity",
   console: "Console",
   webModeler: "Web Modeler",
+  hub: "Hub",
   keycloak: "Keycloak",
-};
-
-/** Running says which of the optional apps run. Identity always runs. */
-export type Running = {
-  keycloak: boolean;
-  console: boolean;
-  webModeler: boolean;
-};
-
-/** VersionPrefill is the release whose minor gave the versions, and the versions of the table for that minor. */
-export type VersionPrefill = {
-  release: string;
-  minor: string;
-  versions: PlaneVersions;
 };
 
 /** KEYCLOAK_REALM_WARNING is the warning of Keycloak 26.7.0 or later with Management Identity 8.9. */
@@ -61,6 +49,7 @@ const FIELDS: readonly PlaneVersionField[] = [
   "identity",
   "console",
   "webModeler",
+  "hub",
   "keycloak",
 ];
 
@@ -69,86 +58,64 @@ export function runningFields(running: Running): PlaneVersionField[] {
   return FIELDS.filter((field) => field === "identity" || running[field]);
 }
 
-/**
- * defaultRelease returns the default release of the first environment of
- * served. It is undefined when that environment or its default is unset,
- * or when no release has that name.
- */
-export function defaultRelease(
-  served: readonly string[],
-  environments: readonly Environment[],
-  releases: readonly CamundaRelease[],
-): CamundaRelease | undefined {
-  const name = environments.find((e) => e.metadata.name === served[0])?.spec
-    .releases?.default;
-  return name === undefined
-    ? undefined
-    : releases.find((r) => r.metadata.name === name);
+export function selectedRelease<T extends ManagementRelease>(
+  name: string | undefined,
+  releases: readonly T[],
+): T | undefined {
+  return releases.find(
+    (r) => name && r.metadata.name === name && !r.metadata.deletionTimestamp,
+  );
 }
 
-/**
- * hubOnlyMinor returns the minor of release when the images table holds
- * that minor without a Console image. A plane of that minor runs Hub,
- * which the create flow cannot set up. It is undefined otherwise.
- */
-export function hubOnlyMinor(
-  table: ImagesTable,
-  release: CamundaRelease | undefined,
-): string | undefined {
-  const minor = wellFormedMinor(release?.spec.version);
-  return minor !== undefined &&
-    Object.hasOwn(table.minors, minor) &&
-    !Object.hasOwn(table.minors[minor], PLANE_IMAGES.console)
-    ? minor
-    : undefined;
-}
-
-/**
- * versionPrefill returns the version of each plane image in the row of the
- * images table for the minor of release. For a minor whose row has no
- * Console image, it takes the row of newestConsoleMinor, and the minor of
- * the result is that minor. It is undefined without a release, for a minor
- * that the table does not hold, and when no minor has Console.
- */
-export function versionPrefill(
-  table: ImagesTable,
-  release: CamundaRelease | undefined,
-): VersionPrefill | undefined {
-  const released = wellFormedMinor(release?.spec.version);
-  if (released === undefined || !Object.hasOwn(table.minors, released)) {
-    return undefined;
-  }
-  const minor = Object.hasOwn(table.minors[released], PLANE_IMAGES.console)
-    ? released
-    : newestConsoleMinor(table);
-  if (minor === undefined) return undefined;
-  const row = table.minors[minor];
-  const versions: PlaneVersions = {};
-  for (const field of FIELDS) {
-    const image = PLANE_IMAGES[field];
-    if (Object.hasOwn(row, image)) versions[field] = row[image].version;
-  }
-  return { release: release?.metadata.name ?? "", minor, versions };
-}
-
-/**
- * versionsOf returns the version of each running app: the typed one, also
- * when it is empty, else the one of prefill. An app without either gets no
- * entry.
- */
 export function versionsOf(
-  typed: PlaneVersions,
-  prefill: VersionPrefill | undefined,
+  release: ManagementRelease | undefined,
   running: Running,
 ): PlaneVersions {
   const versions: PlaneVersions = {};
-  for (const field of runningFields(running)) {
-    const value = Object.hasOwn(typed, field)
-      ? typed[field]
-      : prefill?.versions[field];
-    if (value !== undefined) versions[field] = value;
+  for (const app of runningFields(running)) {
+    const version = release?.spec[app]?.version;
+    if (version) versions[app] = version;
   }
   return versions;
+}
+
+export function releaseMinor(release: ManagementRelease | undefined) {
+  return wellFormedMinor(release?.spec.identity?.version);
+}
+
+/** An unchanged selection can remain after the environment removes it from the list. */
+export function releaseErrors(
+  name: string | undefined,
+  environment: Environment | undefined,
+  release: ManagementRelease | undefined,
+  running: Running,
+  current?: string,
+): string[] {
+  if (!name) return ["Pick a management release."];
+  if (
+    !environment ||
+    (name !== current && !managementReleaseAllowed(name, environment))
+  )
+    return [`The environment does not allow management release ${name}.`];
+  if (!release) return [`Management release ${name} does not exist.`];
+  const versions = versionsOf(release, running);
+  const errors = versionErrors(versions, running);
+  const minor = releaseMinor(release);
+  if (minor && minor !== "8.9" && minor !== "8.10")
+    errors.push("Pick a management release with Identity 8.9 or 8.10.");
+  for (const app of ["hub", "console", "webModeler"] as const) {
+    const expected = app === "hub" ? "8.10" : "8.9";
+    if (
+      running[app] &&
+      (minor !== expected ||
+        (versions[app] && wellFormedMinor(versions[app]) !== expected))
+    ) {
+      errors.push(
+        `${VERSION_LABEL[app]} needs version ${expected} of both the app and Management Identity.`,
+      );
+    }
+  }
+  return errors;
 }
 
 /** versionErrors returns one error for each running app whose version is missing, malformed, or outside the operator limits. */
@@ -167,7 +134,7 @@ export function versionError(
   value: string | undefined,
 ): string | undefined {
   const label = VERSION_LABEL[field];
-  if (!value) return `Enter the ${label} version.`;
+  if (!value) return `The management release needs a ${label} version.`;
   const parsed = parseVersion(value);
   const keycloak = field === "keycloak";
   if (!parsed) {
@@ -261,19 +228,6 @@ export function versionWarnings(
     !versionBelow(keycloak, KEYCLOAK_REALM_BREAK)
     ? [KEYCLOAK_REALM_WARNING]
     : [];
-}
-
-/** prefillNote is the line under the versions: where they come from, or why none came. */
-export function prefillNote(
-  prefill: VersionPrefill | undefined,
-  release: CamundaRelease | undefined,
-): string {
-  if (prefill) return `Tested with release ${prefill.minor}`;
-  const minor = wellFormedMinor(release?.spec.version);
-  if (minor === undefined) {
-    return "The first served environment has no default release. Enter each version.";
-  }
-  return `The images table has no versions for Camunda ${minor}. Enter each version.`;
 }
 
 // wellFormedMinor gives the minor only of a version of the form

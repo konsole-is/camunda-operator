@@ -1,71 +1,24 @@
 // This module runs in the browser and on the server.
 import { PLANE_URL_FIELDS } from "@/lib/fields/slots";
 import type { Resource } from "@/lib/k8s/kinds";
-import type { Running } from "./versions";
-
-/** PlaneUrlId names one URL of a plane. */
-export type PlaneUrlId =
-  "keycloak" | "identity" | "console" | "webModeler" | "webModelerWebsockets";
-
-/**
- * PlaneUrlField is one URL of a running app: names is its path under
- * spec.management of the claim, suffix the fixed path that an access
- * option gives it, and label and placeholder its copy.
- */
-export type PlaneUrlField = {
-  id: PlaneUrlId;
-  label: string;
-  names: readonly string[];
-  suffix: string;
-  placeholder: string;
-};
-
-/** PLANE_URL_LABEL is the name of the app of each URL of a plane. */
-export const PLANE_URL_LABEL: Record<PlaneUrlId, string> = {
-  keycloak: "Keycloak",
-  identity: "Management Identity",
-  console: "Console",
-  webModeler: "Web Modeler",
-  webModelerWebsockets: "Web Modeler websockets",
-};
-
-const EXAMPLE_HOST = "https://management.example.com";
+import {
+  type PlaneUrlId,
+  type PlaneUrlField,
+  planeUrlIdOf,
+  EXAMPLE_HOST,
+} from "@/lib/fields/plane-urls";
+export {
+  type PlaneUrlId,
+  type PlaneUrlField,
+  PLANE_URL_LABEL,
+  planeUrlFields,
+} from "@/lib/fields/plane-urls";
 
 // DOT_SEGMENT is the rule of the CRD: browsers remove a . or .. segment,
 // and the operator does not.
 const DOT_SEGMENT = /^[^?#]*\/[.][.]?([/?#]|$)/;
 
 const RAW_URL = /^(https?):\/\/[^/?#]+(.*)$/i;
-
-/**
- * planeUrlFields returns the URL fields of the running apps, from
- * PLANE_URL_FIELDS, in their order.
- */
-export function planeUrlFields(running: Running): PlaneUrlField[] {
-  return PLANE_URL_FIELDS.flatMap((row) => {
-    // The rows name the field of the CamundaManagementCluster. The claim
-    // holds it under spec.management.
-    const names = row.names.slice(1);
-    const id = idOf(names);
-    const runs =
-      id === "keycloak"
-        ? running.keycloak
-        : id === "console"
-          ? running.console
-          : id === "identity" || running.webModeler;
-    if (!runs) return [];
-    const suffix = row.suffix ?? "";
-    return [
-      {
-        id,
-        label: PLANE_URL_LABEL[id],
-        names,
-        suffix,
-        placeholder: `${EXAMPLE_HOST}${suffix}`,
-      },
-    ];
-  });
-}
 
 /**
  * planeExternalUrls returns the external URL of each app as the spec of
@@ -86,7 +39,7 @@ export function planeExternalUrls(
       plane,
     );
     if (typeof value === "string" && value !== "") {
-      urls[idOf(row.names.slice(1))] = value;
+      urls[planeUrlIdOf(row.names.slice(1))] = value;
     }
   }
   return urls;
@@ -149,10 +102,4 @@ function urlError(value: string, field: PlaneUrlField): string | undefined {
       : `${name} needs https when it has a path.`;
   }
   return undefined;
-}
-
-function idOf(names: readonly string[]): PlaneUrlId {
-  if (names[0] === "identityProvider") return "keycloak";
-  if (names.at(-1) === "websocketsExternalUrl") return "webModelerWebsockets";
-  return names[0] as PlaneUrlId;
 }

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { Environment } from "@/generated/crds/environment";
@@ -53,7 +53,6 @@ import type {
   WriteMode,
   WriteResult,
 } from "@/lib/write/types";
-import type { ImagesTable } from "@/startup/bundled-data";
 import { ComponentsStep } from "./components-step";
 import { PlaneBasicsStep } from "./plane-basics-step";
 import { PlaneProgress } from "./plane-progress";
@@ -64,15 +63,14 @@ import { StorageAccessStep } from "./storage-access-step";
 /**
  * PlaneCreateData is the first snapshot of the new plane page, from every
  * namespace. planes are the lists of planesOf. accessRequests are the
- * requests of the access section. images is the images table of the fleet
- * manager.
+ * requests of the access section.
  */
 export type PlaneCreateData = {
   environments: Resource<"Environment">[];
   namespaces: Resource<"Namespace">[];
   clusters: Resource<"CamundaCluster">[];
   platformConfigs: Resource<"CamundaPlatformConfig">[];
-  releases: Resource<"CamundaRelease">[];
+  releases: Resource<"CamundaManagementRelease">[];
   sections: Resource<"PluginSection">[];
   registrations: Resource<"PluginRegistration">[];
   accessRequests: Resource<"PluginRequest">[];
@@ -80,7 +78,6 @@ export type PlaneCreateData = {
   databaseServerClasses: Resource<"DatabaseServerClass">[];
   databaseConfigs: Resource<"DatabaseConfig">[];
   planes: PlaneSources;
-  images: ImagesTable;
 };
 
 // usePlanes follows these lists. Before its first answer, a list can be the
@@ -88,6 +85,7 @@ export type PlaneCreateData = {
 const PLANE_LISTS: readonly KindName[] = [
   "CamundaManagementCluster",
   "CamundaManagementClusterClaim",
+  "CamundaManagementRelease",
   "Namespace",
   "Environment",
 ];
@@ -137,7 +135,7 @@ export type PlaneModels = {
   namespaces: V1Namespace[];
   clusters: CamundaCluster[];
   platformConfigs: CamundaPlatformConfig[];
-  releases: CamundaRelease[];
+  releases: CamundaManagementRelease[];
   sections: PluginSection[];
   registrations: PluginRegistration[];
   accessRequests: PluginRequest[];
@@ -145,7 +143,6 @@ export type PlaneModels = {
   objects: BuiltinObjects;
   planes: Plane[];
   sources: PlaneSources;
-  images: ImagesTable;
 };
 
 /**
@@ -174,7 +171,6 @@ export function planeContextOf(
         .name,
     })),
     releases: models.releases,
-    images: models.images,
     sections: models.sections,
     registrations: models.registrations,
     accessRequests: models.accessRequests,
@@ -348,7 +344,11 @@ export function PlaneCreateFlow({
     {},
     initial.platformConfigs,
   );
-  const releases = useResources("CamundaRelease", {}, initial.releases);
+  const releases = useResources(
+    "CamundaManagementRelease",
+    {},
+    initial.releases,
+  );
   const sections = useResources("PluginSection", {}, initial.sections);
   const registrations = useResources(
     "PluginRegistration",
@@ -391,7 +391,7 @@ export function PlaneCreateFlow({
       [
         ["CamundaCluster", clusters],
         ["CamundaPlatformConfig", platformConfigs],
-        ["CamundaRelease", releases],
+        ["CamundaManagementRelease", releases],
         ["PluginSection", sections],
         ["PluginRegistration", registrations],
         ["PluginRequest", accessRequests],
@@ -416,7 +416,7 @@ export function PlaneCreateFlow({
     namespaces: modelsOf<V1Namespace>(namespaces.items),
     clusters: modelsOf<CamundaCluster>(clusters.items),
     platformConfigs: modelsOf<CamundaPlatformConfig>(platformConfigs.items),
-    releases: modelsOf<CamundaRelease>(releases.items),
+    releases: modelsOf<CamundaManagementRelease>(releases.items),
     sections: modelsOf<PluginSection>(sections.items),
     registrations: modelsOf<PluginRegistration>(registrations.items),
     accessRequests: modelsOf<PluginRequest>(accessRequests.items),
@@ -432,7 +432,6 @@ export function PlaneCreateFlow({
       namespaces: namespaces.items,
       environments: environments.items,
     },
-    images: initial.images,
   };
   const [selectorErrors, setSelectorErrors] = useState<ValidationError[]>([]);
   // The errors that each section of the storage step last reported, by

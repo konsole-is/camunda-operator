@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { Environment } from "@/generated/crds/environment";
-import { parseImagesTable } from "@/startup/bundled-data";
 import { EMPTY_ADMIN, EMPTY_MAIL } from "./components";
 import {
   EMPTY_PLANE_DRAFT,
@@ -30,28 +29,26 @@ const environment = (
     ...extra,
   }) as Environment;
 
-const images = parseImagesTable({
-  schemaVersion: 1,
-  minors: {
-    "8.9": {
-      identity: { version: "8.9.10" },
-      console: { version: "8.9.122" },
-      "web-modeler-restapi": { version: "8.9.11" },
-      "web-modeler-websockets": { version: "8.9.9" },
-      keycloak: { tagPrefix: "quay-optimized-", version: "26.6.4" },
-    },
-  },
-});
-
 const ctx: PlaneContext = {
   environments: [
     environment("production", "default-platform", {
       spec: {
         platformConfigRef: "default-platform",
-        releases: { default: "camunda-8-9-23" },
+        managementReleases: {
+          allowed: ["plane-8-9", "plane-8-10", "missing", "invalid"],
+          default: "plane-8-9",
+        },
       },
     }),
-    environment("staging", "default-platform"),
+    environment("staging", "default-platform", {
+      spec: {
+        platformConfigRef: "default-platform",
+        managementReleases: {
+          allowed: ["plane-8-10", "canary"],
+          default: "plane-8-10",
+        },
+      },
+    }),
     environment("bare"),
     environment("dangling", "gone"),
     environment("open", "default-platform", {
@@ -96,11 +93,32 @@ const ctx: PlaneContext = {
   takenNames: ["taken"],
   releases: [
     {
-      metadata: { name: "camunda-8-9-23" },
-      spec: { version: "8.9.23" },
-    } as CamundaRelease,
-  ],
-  images,
+      metadata: { name: "plane-8-9" },
+      spec: {
+        identity: { version: "8.9.10" },
+        console: { version: "8.9.122" },
+        webModeler: { version: "8.9.11" },
+        keycloak: { version: "26.6.4" },
+      },
+    },
+    {
+      metadata: { name: "plane-8-10" },
+      spec: {
+        identity: { version: "8.10.7" },
+        hub: { version: "8.10.9" },
+        keycloak: { version: "26.6.4" },
+      },
+    },
+    { metadata: { name: "canary" }, spec: { identity: { version: "8.10.8" } } },
+    {
+      metadata: { name: "invalid" },
+      spec: {
+        identity: { version: "8.9.10" },
+        webModeler: { version: "8.9.11" },
+        keycloak: { version: "27.0.0" },
+      },
+    },
+  ] as CamundaManagementRelease[],
   sections: [],
   registrations: [],
   accessRequests: [],
@@ -355,43 +373,15 @@ describe("servedErrors", () => {
     ).toEqual(["Fix the cluster labels."]);
   });
 
-  it("refuses an environment whose default release is on a minor without Console", () => {
-    const hub: PlaneContext = {
-      ...ctx,
-      environments: [
-        ...ctx.environments,
-        environment("next", "default-platform", {
-          spec: {
-            platformConfigRef: "default-platform",
-            releases: { default: "camunda-8-10-13" },
-          },
-        }),
-      ],
-      releases: [
-        ...ctx.releases,
-        {
-          metadata: { name: "camunda-8-10-13" },
-          spec: { version: "8.10.13" },
-        } as CamundaRelease,
-      ],
-      images: parseImagesTable({
-        schemaVersion: 1,
-        minors: {
-          ...images.minors,
-          "8.10": { identity: { version: "8.10.7" } },
-        },
-      }),
+  it("uses the hosting environment even when the first served environment defaults to 8.10", () => {
+    const draft = {
+      ...ready(),
+      served: ["staging", "production"],
+      console: true,
     };
-    const refused =
-      "Environment next defaults to Camunda 8.10, and the app cannot create a management plane for 8.10 yet. Pick environments on an earlier minor, or create the plane with Hub outside the app.";
-
-    expect(servedErrors({ ...ready(), served: ["next"] }, hub, [])).toEqual([
-      refused,
-    ]);
-    expect(
-      servedErrors({ ...ready(), served: ["production", "next"] }, hub, []),
-    ).toEqual([refused]);
-    expect(servedErrors(ready(), hub, [])).toEqual([]);
+    expect(servedErrors(draft, ctx, [])).toEqual([]);
+    expect(componentsErrors(draft, ctx)).toEqual([]);
+    expect(planeClaimOf(draft, ctx).spec.releaseRef).toBe("plane-8-9");
   });
 });
 
@@ -503,7 +493,7 @@ describe("planeClaimOf", () => {
 });
 
 describe("componentsErrors", () => {
-  it("passes a Keycloak draft with a username and the prefilled versions", () => {
+  it("passes a Keycloak draft with a username and a compatible release", () => {
     expect(componentsErrors(ready(), ctx)).toEqual([]);
   });
 
@@ -518,7 +508,7 @@ describe("componentsErrors", () => {
       ...ready(),
       admin: EMPTY_ADMIN,
       webModeler: true,
-      versions: { keycloak: "27.0.0" },
+      releaseRef: "invalid",
     };
     expect(componentsErrors(d, ctx)).toEqual([
       "Enter the username of the first administrator.",
@@ -583,11 +573,34 @@ describe("componentsErrors", () => {
     ).toEqual(refused);
   });
 
-  it("asks for each version when the served environment has no default release", () => {
-    expect(componentsErrors({ ...ready(), served: ["staging"] }, ctx)).toEqual([
-      "Enter the Management Identity version.",
-      "Enter the Keycloak version.",
-    ]);
+  it("requires a release when the hosting environment has no default", () => {
+    expect(
+      componentsErrors({ ...ready(), environment: "bare" }, ctx),
+    ).toContain("Pick a management release.");
+  });
+
+  it("refuses an allowed release that does not exist", () => {
+    expect(
+      componentsErrors({ ...ready(), releaseRef: "missing" }, ctx),
+    ).toContain("Management release missing does not exist.");
+  });
+
+  it("refuses a release allowed only by a served environment", () => {
+    expect(
+      componentsErrors(
+        { ...ready(), served: ["staging"], releaseRef: "canary" },
+        ctx,
+      ),
+    ).toContain("The environment does not allow management release canary.");
+  });
+
+  it("refuses a layout that the selected release does not support", () => {
+    expect(
+      componentsErrors(
+        { ...ready(), releaseRef: "plane-8-10", console: true },
+        ctx,
+      ).join(" "),
+    ).toMatch(/Console/);
   });
 });
 
@@ -622,19 +635,16 @@ describe("planeClaimOf and the components", () => {
     });
   });
 
-  it("writes console {} and its version only when Console is on", () => {
-    const on = planeClaimOf({ ...ready(), console: true }, ctx).spec;
-    expect(on.management.console).toEqual({});
-    expect(on.versions.console).toBe("8.9.122");
-    const off = planeClaimOf(
-      { ...ready(), versions: { console: "8.9.1" } },
-      ctx,
-    ).spec;
-    expect(off.management).not.toHaveProperty("console");
-    expect(off.versions).not.toHaveProperty("console");
+  it("writes Console only when it runs", () => {
+    expect(
+      planeClaimOf({ ...ready(), console: true }, ctx).spec.management.console,
+    ).toEqual({});
+    expect(planeClaimOf(ready(), ctx).spec.management).not.toHaveProperty(
+      "console",
+    );
   });
 
-  it("writes webModeler with mail and its version only when Web Modeler is on", () => {
+  it("writes webModeler with mail only when Web Modeler is on", () => {
     const d: PlaneDraft = {
       ...ready(),
       webModeler: true,
@@ -657,27 +667,44 @@ describe("planeClaimOf and the components", () => {
         credentialsSecretRef: { name: "smtp" },
       },
     });
-    expect(spec.versions.webModeler).toBe("8.9.11");
     const off = planeClaimOf({ ...d, webModeler: false }, ctx).spec;
     expect(off.management).not.toHaveProperty("webModeler");
-    expect(off.versions).not.toHaveProperty("webModeler");
   });
 
-  it("writes versions.keycloak only in Keycloak mode", () => {
-    expect(planeClaimOf(ready(), ctx).spec.versions.keycloak).toBe("26.6.4");
-    expect(
-      planeClaimOf({ ...ready(), mode: "oidc" }, ctx).spec.versions,
-    ).not.toHaveProperty("keycloak");
-  });
-
-  it("writes the prefilled versions of the default release minor, and a typed version over it", () => {
-    expect(
-      planeClaimOf({ ...ready(), console: true }, ctx).spec.versions,
-    ).toEqual({ identity: "8.9.10", console: "8.9.122", keycloak: "26.6.4" });
-    expect(
-      planeClaimOf({ ...ready(), versions: { identity: "8.9.11" } }, ctx).spec
-        .versions.identity,
-    ).toBe("8.9.11");
+  it("writes the selected release and Hub with mail, URLs and the shared database slot", () => {
+    const d: PlaneDraft = {
+      ...ready(),
+      releaseRef: "plane-8-10",
+      hub: true,
+      admin: { ...EMPTY_ADMIN, username: "admin", email: "a@b.c" },
+      mail: { ...EMPTY_MAIL, smtpHost: "smtp", fromAddress: "hub@example.com" },
+      urls: { hub: "https://h/hub", hubWebsockets: "https://h/hub-ws" },
+      storage: {
+        db: [
+          {
+            section: "db",
+            registration: "existing-database-configs",
+            parameters: {
+              identity: "identity",
+              keycloak: "keycloak",
+              webModeler: "modeler",
+            },
+          },
+        ],
+      },
+    };
+    expect(componentsErrors(d, ctx)).toEqual([]);
+    const { spec } = planeClaimOf(d, ctx);
+    expect(spec.releaseRef).toBe("plane-8-10");
+    expect(spec).not.toHaveProperty("versions");
+    expect(spec.management.hub).toMatchObject({
+      mail: { smtpHost: "smtp", fromAddress: "hub@example.com" },
+      externalUrl: "https://h/hub",
+      websocketsExternalUrl: "https://h/hub-ws",
+    });
+    expect(spec.plugins?.[0].parameters).toMatchObject({
+      webModeler: "modeler",
+    });
   });
 });
 

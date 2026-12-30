@@ -220,7 +220,10 @@ describe("loadPlanePage", () => {
       namespace: "platform",
       labelSelector: `${CLAIM_LABEL}=plane-a`,
     });
+    expect(listOf("CamundaManagementRelease")).toEqual({});
+    expect(listOf("DatabaseServer")).toEqual({ namespace: "platform" });
     expect(data?.claimTab).toEqual({
+      databaseServers: [],
       clusters: [],
       platformConfigs: [],
       sections: [],
