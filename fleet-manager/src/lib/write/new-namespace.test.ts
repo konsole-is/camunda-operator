@@ -27,6 +27,10 @@ beforeEach(() => {
       labels: { "cost-center": "4712" },
       requiredLabelKeys: ["team", "cost-center"],
     }),
+    environment("inherited", {
+      allowed: true,
+      requiredLabelKeys: ["constructor"],
+    }),
     environment("production"),
     environment("closed", { allowed: false }),
   ];
@@ -92,6 +96,10 @@ describe("newNamespaceRefusals", () => {
     [
       "without a required label",
       change({ [LABEL]: "staging", "cost-center": "4712" }),
+    ],
+    [
+      "without a required label that has the name of an object member",
+      change({ [LABEL]: "inherited" }),
     ],
     ["with an empty required label", change({ ...good, team: "" })],
     [

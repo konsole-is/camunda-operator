@@ -56,7 +56,9 @@ async function fitsEnvironment(object: KubeObject): Promise<boolean> {
   return (
     syncedNamespace(choice, environment) === choice &&
     (creation.requiredLabelKeys ?? []).every(
-      (key) => Object.hasOwn(creation.labels ?? {}, key) || labels[key],
+      (key) =>
+        Object.hasOwn(creation.labels ?? {}, key) ||
+        (Object.hasOwn(labels, key) && labels[key]),
     )
   );
 }
