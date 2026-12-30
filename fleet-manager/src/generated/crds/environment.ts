@@ -53,6 +53,22 @@ export interface EnvironmentSpec {
    */
   displayName?: string;
   /**
+   * ManagementReleases lists the CamundaManagementReleases that a plane claim can select.
+   */
+  managementReleases?: {
+    /**
+     * Allowed lists the names of the releases that a claim can use.
+     *
+     * @maxItems 64
+     */
+    allowed?: string[];
+    /**
+     * Default is the release of a claim that names none. It is one of
+     * allowed.
+     */
+    default?: string;
+  };
+  /**
    * NamespaceCreation lets the create flow of the fleet manager create a
    * namespace in the environment. Unset, the create flow cannot create a
    * namespace.
@@ -167,7 +183,7 @@ export interface EnvironmentSpec {
    */
   releases?: {
     /**
-     * Allowed are the names of the CamundaReleases that a claim can use.
+     * Allowed lists the names of the releases that a claim can use.
      *
      * @maxItems 64
      */

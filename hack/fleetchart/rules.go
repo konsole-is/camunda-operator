@@ -39,6 +39,7 @@ var appRules = []grant{
 	{"core.camunda.io", "camundaclusterpresets", writeVerbs},
 	{"providers.camunda.io", "cloudnativepgsettings", editVerbs},
 	{"core.camunda.io", "camundareleases", writeVerbs},
+	{"core.camunda.io", "camundamanagementreleases", writeVerbs},
 	{"core.camunda.io", "camundaplatformconfigs", writeVerbs},
 	{"core.camunda.io", "objectstorageconfigs", writeVerbs},
 	{"core.camunda.io", "searchconfigs", writeVerbs},
@@ -76,6 +77,10 @@ var deniedRules = []struct {
 
 	reason string
 }{
+	{
+		grant{"core.camunda.io", "camundamanagementclusters", []string{"create", "update", "patch", "delete"}},
+		"which the app changes through claims",
+	},
 	{
 		grant{"external-secrets.io", "externalsecrets", []string{"create", "update", "patch", "delete"}},
 		"which the app only reads",

@@ -23,6 +23,48 @@ export interface CamundaManagementClusterClaim {
  */
 export interface CamundaManagementClusterClaimSpec {
   /**
+   * AllowVersionDowngrade confirms one move to lower versions. Clear it after the move.
+   */
+  allowVersionDowngrade?: {
+    /**
+     * PlaneUID identifies the plane, even after a replacement with the same name.
+     */
+    planeUID: string;
+    /**
+     * Sequence is one more than status.downgrade.sequence, starting at one.
+     */
+    sequence: number;
+    /**
+     * Versions lists the exact targets for all enabled apps.
+     */
+    versions: {
+      /**
+       * Console is the Console version. It is required while
+       * spec.console is set.
+       */
+      console?: string;
+      /**
+       * Hub is the Hub version, for example 8.10.9. It is required while
+       * spec.hub is set.
+       */
+      hub?: string;
+      /**
+       * Identity is the Management Identity version, for example 8.9.10.
+       */
+      identity: string;
+      /**
+       * Keycloak is the Keycloak version. It is required in the keycloak mode.
+       * Camunda 8.9 supports only Keycloak 26.
+       */
+      keycloak?: string;
+      /**
+       * WebModeler is the Web Modeler version. It is required while
+       * spec.webModeler is set.
+       */
+      webModeler?: string;
+    };
+  };
+  /**
    * ClusterSelector selects the CamundaClusters that Console and Web
    * Modeler, or Hub, serve, in the namespaces of the environments. An
    * unset selector selects no cluster. An empty selector ({}) selects
@@ -85,7 +127,7 @@ export interface CamundaManagementClusterClaimSpec {
   /**
    * Management holds the settings of the plane that the claim can set: the
    * identity provider, Management Identity, Console, Web Modeler, and Hub.
-   * The versions are in versions. The database references come from the
+   * The release supplies the versions. The database references come from the
    * management-database section.
    */
   management: {
@@ -840,7 +882,7 @@ export interface CamundaManagementClusterClaimSpec {
     /**
      * Hub configures Camunda Hub, which replaces Console and Web Modeler in
      * Camunda 8.10. While it is unset, the plane has no Hub. It excludes
-     * console and webModeler, and it needs versions.identity 8.10 or later.
+     * console and webModeler, and it needs Management Identity 8.10 or later.
      */
     hub?: {
       /**
@@ -3248,8 +3290,7 @@ export interface CamundaManagementClusterClaimSpec {
       };
       /**
        * Keycloak runs Keycloak through the Keycloak Operator. The Keycloak
-       * Operator must be installed on the Kubernetes cluster. versions.keycloak
-       * is required in this mode.
+       * Operator must be installed on the Kubernetes cluster. The release must supply keycloak.version.
        */
       keycloak?: {
         /**
@@ -5373,42 +5414,15 @@ export interface CamundaManagementClusterClaimSpec {
     section: string;
   }[];
   /**
+   * ReleaseRef names a CamundaManagementRelease allowed by the Environment of the claim namespace.
+   * Leave it unset to follow the current default.
+   */
+  releaseRef?: string;
+  /**
    * Suspend scales every workload of the plane to zero. The PluginRequests
    * do not change.
    */
   suspend?: boolean;
-  /**
-   * Versions holds the version of each component of the plane. The fleet
-   * manager fills them from its images table, because Identity, Console,
-   * Web Modeler, and Hub have their own version lines. For example, with
-   * Camunda 8.9.23, Identity is 8.9.10.
-   */
-  versions: {
-    /**
-     * Console is the Console version. It is required while
-     * management.console is set.
-     */
-    console?: string;
-    /**
-     * Hub is the Hub version, for example 8.10.9. It is required while
-     * management.hub is set.
-     */
-    hub?: string;
-    /**
-     * Identity is the Management Identity version, for example 8.9.10.
-     */
-    identity: string;
-    /**
-     * Keycloak is the Keycloak version. It is required in the keycloak mode.
-     * Camunda 8.9 supports only Keycloak 26.
-     */
-    keycloak?: string;
-    /**
-     * WebModeler is the Web Modeler version. It is required while
-     * management.webModeler is set.
-     */
-    webModeler?: string;
-  };
 }
 /**
  * status is the state of the claim

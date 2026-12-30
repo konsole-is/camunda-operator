@@ -862,7 +862,7 @@ export interface CamundaManagementClusterSpec {
      * Version is the Console version, as a full semantic version. The
      * operator refuses a version whose minor it does not support.
      */
-    version: string;
+    version?: string;
   };
   /**
    * Hub configures Camunda Hub, which replaces Console and Web Modeler in
@@ -1716,7 +1716,7 @@ export interface CamundaManagementClusterSpec {
      * refuses a version below 8.10.0 and a version whose minor it does not
      * support.
      */
-    version: string;
+    version?: string;
     /**
      * Websockets configures the workload of the websockets process.
      */
@@ -3315,7 +3315,7 @@ export interface CamundaManagementClusterSpec {
      * Version is the Management Identity version, as a full semantic version.
      * The operator refuses a version whose minor it does not support.
      */
-    version: string;
+    version?: string;
   };
   /**
    * IdentityProvider selects where users authenticate. Exactly one of
@@ -3982,7 +3982,7 @@ export interface CamundaManagementClusterSpec {
        * camunda/keycloak:quay-optimized-<version>, unless the platform config
        * sets another repository.
        */
-      version: string;
+      version?: string;
     };
     /**
      * OIDC connects Management Identity to the identity provider of the
@@ -4043,6 +4043,11 @@ export interface CamundaManagementClusterSpec {
    * holds the identity provider and every client of the management plane.
    */
   platformConfigRef: string;
+  /**
+   * ReleaseRef names a CamundaManagementRelease. Each inline version takes precedence.
+   * Without a release, set every enabled version on this plane.
+   */
+  releaseRef?: string;
   /**
    * ServiceAccount configures the ServiceAccount of every workload of this
    * management plane, except a component that sets a serviceAccount block of
@@ -4947,7 +4952,7 @@ export interface CamundaManagementClusterSpec {
      * Version is the Web Modeler version, as a full semantic version. The
      * operator refuses a version whose minor it does not support.
      */
-    version: string;
+    version?: string;
     /**
      * Websockets configures the workload of the websockets process.
      */
@@ -5864,6 +5869,57 @@ export interface CamundaManagementClusterStatus {
     type: string;
   }[];
   /**
+   * Downgrade records the last confirmation and any move still in progress.
+   */
+  downgrade?: {
+    /**
+     * Inactive keeps the last applied version of each disabled app. Re-enabling it can reuse the same database.
+     */
+    inactive?: {
+      [k: string]: string;
+    };
+    /**
+     * Observed gives the highest version seen for each app on a refused downgrade.
+     * A partial rollout can be ahead of status.versions.
+     */
+    observed?: {
+      [k: string]: string;
+    };
+    /**
+     * Sequence is the last confirmation number that the plane accepted.
+     */
+    sequence: number;
+    /**
+     * Target holds the approved versions until the apply succeeds or the target changes.
+     */
+    target?: {
+      /**
+       * Console is the Console version. It is required while
+       * spec.console is set.
+       */
+      console?: string;
+      /**
+       * Hub is the Hub version, for example 8.10.9. It is required while
+       * spec.hub is set.
+       */
+      hub?: string;
+      /**
+       * Identity is the Management Identity version, for example 8.9.10.
+       */
+      identity: string;
+      /**
+       * Keycloak is the Keycloak version. It is required in the keycloak mode.
+       * Camunda 8.9 supports only Keycloak 26.
+       */
+      keycloak?: string;
+      /**
+       * WebModeler is the Web Modeler version. It is required while
+       * spec.webModeler is set.
+       */
+      webModeler?: string;
+    };
+  };
+  /**
    * Endpoints lists the routes of this management plane, sorted by name.
    * Each entry is a path on an external URL, with the Service and the port
    * that serve it. An access extension reads it and does not derive a
@@ -5986,4 +6042,33 @@ export interface CamundaManagementClusterStatus {
    * derive the name itself.
    */
   serviceAccountName?: string;
+  /**
+   * Versions holds the last set of versions that the operator applied to the plane.
+   */
+  versions?: {
+    /**
+     * Console is the Console version. It is required while
+     * spec.console is set.
+     */
+    console?: string;
+    /**
+     * Hub is the Hub version, for example 8.10.9. It is required while
+     * spec.hub is set.
+     */
+    hub?: string;
+    /**
+     * Identity is the Management Identity version, for example 8.9.10.
+     */
+    identity: string;
+    /**
+     * Keycloak is the Keycloak version. It is required in the keycloak mode.
+     * Camunda 8.9 supports only Keycloak 26.
+     */
+    keycloak?: string;
+    /**
+     * WebModeler is the Web Modeler version. It is required while
+     * spec.webModeler is set.
+     */
+    webModeler?: string;
+  };
 }
