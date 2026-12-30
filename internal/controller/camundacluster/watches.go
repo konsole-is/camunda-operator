@@ -24,6 +24,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -40,6 +41,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
@@ -125,7 +127,9 @@ var indexers = map[string]client.IndexerFunc{
 // SetupWithManager registers the controller, the reference indexes of the
 // clusters, the Secret index of the presets, and the watches. It owns the
 // workloads, Services, ServiceAccounts, and Secrets (metadata only) it
-// applies, and watches the broker claims by the camunda.io/cluster label.
+// applies, and watches the broker claims by the camunda.io/cluster label. A
+// PodDisruptionBudget reaches every cluster of its namespace, because one of
+// another owner takes the place of the budget of a process.
 // Every reference is watched: platform configs, presets, releases,
 // SearchConfigs, and object storage configs through the indexes,
 // DatabaseConfigs by namespace, DatabaseServerConfigs for every cluster, and
@@ -213,6 +217,7 @@ func (r *CamundaClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			refindex.Enqueue(cached, clusters, objectStorageRefsField, refindex.ObjectNamespacedName),
 		).
 		Watches(&v1.DatabaseConfig{}, r.enqueueInNamespace()).
+		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Watches(&v1.DatabaseServerConfig{}, r.enqueueAll()).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
 		Watches(

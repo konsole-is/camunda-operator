@@ -281,3 +281,25 @@ spec:
             port: management
           periodSeconds: 5
       serviceAccountName: my-management-management
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/component: web-modeler-restapi
+    camunda.io/management-cluster: my-management
+  name: my-management-web-modeler-restapi
+  namespace: camunda
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/component: web-modeler-restapi
+      camunda.io/management-cluster: my-management
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0

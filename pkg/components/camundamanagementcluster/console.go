@@ -99,6 +99,13 @@ func consoleComponents(in Input) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentConsole, err)
 	}
 
+	budget, err := workloadBudget(
+		in, ComponentConsole, ConsoleName(in.Cluster), podLabels(in, ComponentConsole), deployed,
+	)
+	if err != nil {
+		return Built{}, err
+	}
+
 	comp, err := component.NewComponentBuilder().
 		WithName(ComponentConsole).
 		WithConditionType(component.ConditionType(v1.ConditionConsoleReady)).
@@ -111,6 +118,7 @@ func consoleComponents(in Input) (Built, error) {
 		WithPrerequisite(component.DependsOn(component.ConditionType(v1.ConditionIdentityReady))).
 		WithResource(workload, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(svc, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -122,6 +130,7 @@ func consoleComponents(in Input) (Built, error) {
 	if deployed {
 		built.Ready = built.Components
 	}
+	built.addBudgetYield(budget)
 
 	return built, nil
 }

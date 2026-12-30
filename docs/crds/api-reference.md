@@ -1036,6 +1036,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### ConsoleSpec
@@ -1061,6 +1062,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### CredentialsSpec
@@ -1956,6 +1958,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### HubMigrationPhase
@@ -2103,6 +2106,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### ImagesSpec
@@ -2733,6 +2737,7 @@ _Appears in:_
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the Keycloak container. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Keycloak pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-keycloak, or under name, and they do not get the access that a<br />plugin grants to the account of spec.serviceAccount. The name default<br />needs create false. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling constraints of the Keycloak pods. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many Keycloak pods the drain of a node<br />can stop at the same time. By default, a Keycloak with two or more<br />replicas loses at most one pod at a time. |  | Optional: \{\} <br /> |
 
 
 #### ManagementAuth
@@ -3223,6 +3228,41 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `method` _[AuthenticationMethod](#authenticationmethod)_ | Method is the authentication method. An unset auth block and an unset<br />method both mean basic. | basic | Enum: [basic oidc] <br />Optional: \{\} <br /> |
 | `oidc` _[OIDCSpec](#oidcspec)_ | OIDC is the identity provider connection. Required when method is<br />oidc. Forbidden with other methods. |  | Optional: \{\} <br /> |
+
+
+#### PodDisruptionBudgetSpec
+
+
+
+PodDisruptionBudgetSpec configures the PodDisruptionBudget of one workload. It
+limits how many pods of the workload an eviction, such as the drain of a
+node, can stop at the same time. The operator creates the budget only while
+the workload has two or more replicas.
+
+Kubernetes refuses to evict a pod that two budgets match. So if another
+PodDisruptionBudget in the namespace selects the pods of the workload, or has
+the name of the workload, the operator creates none and deletes the one that
+it created. It never changes the other budget.
+
+
+
+_Appears in:_
+- [ConnectorsSpec](#connectorsspec)
+- [ConsoleOverrides](#consoleoverrides)
+- [ConsoleSpec](#consolespec)
+- [GatewaySpec](#gatewayspec)
+- [IdentityOverrides](#identityoverrides)
+- [IdentitySpec](#identityspec)
+- [KeycloakOverrides](#keycloakoverrides)
+- [ManagedKeycloakSpec](#managedkeycloakspec)
+- [WebAppSpec](#webappspec)
+- [WorkloadSpec](#workloadspec)
+- [ZeebeSpec](#zeebespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `enabled` _boolean_ | Enabled creates the PodDisruptionBudget. Defaults to true. |  | Optional: \{\} <br /> |
+| `maxUnavailable` _integer_ | MaxUnavailable is how many pods of the workload can be unavailable<br />during an eviction. Defaults to 1. Zeebe brokers need a majority of the<br />copies of each partition. With a replicationFactor of 3, at most 1<br />broker can be unavailable. With 5, at most 2 can. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 
 
 #### PodMonitorSpec
@@ -4388,6 +4428,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### WebModelerAPIClientSpec
@@ -4494,6 +4535,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### ZeebeSpec
@@ -4517,6 +4559,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 | `partitions` _integer_ | Partitions is the number of partitions. Defaults to 1. Once set, it can<br />neither be decreased nor removed. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `replicationFactor` _integer_ | ReplicationFactor is the number of brokers that hold a copy of each<br />partition. Defaults to 1. It must not exceed replicas. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `storageClassName` _string_ | StorageClassName is the StorageClass of the broker volumes. Defaults to<br />the default StorageClass of the Kubernetes cluster. The class cannot<br />change after the broker StatefulSet exists. The API server refuses a<br />change of a value that the CamundaCluster sets itself. A preset can<br />change the class, and a cluster that got its class from a preset can<br />set another one. A cluster whose broker StatefulSet exists, also a<br />suspended one, then keeps its class and records a<br />StorageClassChangeIgnored event. A cluster without a broker StatefulSet<br />takes the new class. Volumes that whenDeleted Retain kept from a<br />deleted cluster of the same name keep their class. |  | Optional: \{\} <br /> |
@@ -4745,6 +4788,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### Environment
@@ -4897,6 +4941,7 @@ _Appears in:_
 | `podLabels` _object (keys:string, values:string)_ | PodLabels are extra labels of the pods of this process. |  | Optional: \{\} <br /> |
 | `podAnnotations` _object (keys:string, values:string)_ | PodAnnotations are extra annotations of the pods of this process. In a<br />CamundaCluster, the keys camunda.io/config-hash and<br />camunda.io/service-account-hash belong to the operator, and a value for<br />them does not reach the pods. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod. |  | Optional: \{\} <br /> |
 
 
 #### KeycloakOverrides
@@ -4917,6 +4962,7 @@ _Appears in:_
 | `replicas` _integer_ | Replicas is the number of Keycloak instances. Defaults to 1. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the Keycloak container. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling constraints of the Keycloak pods. |  | Optional: \{\} <br /> |
+| `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many Keycloak pods the drain of a node<br />can stop at the same time. By default, a Keycloak with two or more<br />replicas loses at most one pod at a time. |  | Optional: \{\} <br /> |
 
 
 #### LabelValue

@@ -17,11 +17,14 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"fmt"
+
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -31,6 +34,16 @@ type Built struct {
 	Components []*component.Component
 	// Ready are the components that the Ready condition aggregates over.
 	Ready []*component.Component
+	// BudgetYields are the PodDisruptionBudgets that take the place of the
+	// ones that the operator creates for the workloads.
+	BudgetYields []disruptionbudget.Yield
+}
+
+// addBudgetYield records the budget that takes the place of budget, if any.
+func (b *Built) addBudgetYield(budget disruptionbudget.Budget) {
+	if budget.YieldsTo != nil {
+		b.BudgetYields = append(b.BudgetYields, *budget.YieldsTo)
+	}
 }
 
 // The probe timings of the management plane. The startup probe allows five
@@ -75,9 +88,43 @@ func Build(in Input) (Built, error) {
 		}
 		built.Components = append(built.Components, rendered.Components...)
 		built.Ready = append(built.Ready, rendered.Ready...)
+		built.BudgetYields = append(built.BudgetYields, rendered.BudgetYields...)
 	}
 
 	return built, nil
+}
+
+// workloadBudget builds the PodDisruptionBudget of the workload comp, which
+// the operator applies under the name of the workload. podLabels are the
+// labels that the operator sets on the pods. The labels of the workload block
+// join them.
+func workloadBudget(
+	in Input,
+	comp, name string,
+	podLabels map[string]string,
+	runs bool,
+) (disruptionbudget.Budget, error) {
+	spec := in.workload(comp)
+	budgetSpec := spec.PodDisruptionBudget
+	if keycloak := in.Cluster.Spec.IdentityProvider.Keycloak; comp == ComponentKeycloak && keycloak != nil {
+		budgetSpec = keycloak.PodDisruptionBudget
+	}
+
+	budget, err := disruptionbudget.Build(disruptionbudget.Workload{
+		Namespace: in.Cluster.Namespace,
+		Name:      name,
+		Labels:    managedLabels(in, comp),
+		Selector:  discoveryLabels(in, comp),
+		PodLabels: labels.Merge(spec.PodLabels, podLabels),
+		Runs:      runs,
+		Replicas:  in.replicas(comp),
+		Spec:      budgetSpec,
+	}, in.OtherBudgets)
+	if err != nil {
+		return disruptionbudget.Budget{}, fmt.Errorf("building the %s component: %w", comp, err)
+	}
+
+	return budget, nil
 }
 
 // managedLabels returns the labels of an object that the operator applies for
@@ -96,11 +143,11 @@ func discoveryLabels(in Input, comp string) map[string]string {
 // discovery labels, the config hash, what the ServiceAccount of the pods asks
 // for, and the container.
 func podTemplate(in Input, comp string, container corev1.Container) corev1.PodTemplateSpec {
-	accountLabels, accountAnnotations := podAccountMetadata(in.Cluster, comp)
+	_, accountAnnotations := podAccountMetadata(in.Cluster, comp)
 
 	return corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
-			Labels: labels.Merge(accountLabels, discoveryLabels(in, comp)),
+			Labels: podLabels(in, comp),
 			Annotations: labels.Merge(
 				accountAnnotations, map[string]string{ConfigHashAnnotation: ConfigHash(in, comp)},
 			),
@@ -110,6 +157,14 @@ func podTemplate(in Input, comp string, container corev1.Container) corev1.PodTe
 			Containers:         []corev1.Container{container},
 		},
 	}
+}
+
+// podLabels returns the labels that the operator sets on the pods of the
+// workload comp.
+func podLabels(in Input, comp string) map[string]string {
+	accountLabels, _ := podAccountMetadata(in.Cluster, comp)
+
+	return labels.Merge(accountLabels, discoveryLabels(in, comp))
 }
 
 // probe builds an HTTP probe on a health endpoint of a named port. A zero

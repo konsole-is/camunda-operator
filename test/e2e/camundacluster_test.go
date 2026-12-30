@@ -32,6 +32,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
@@ -327,6 +328,52 @@ var _ = Describe("CamundaCluster", Ordered, Label(utils.LabelCamundaCluster), fu
 			resp, err := camundaREST(cluster, "webapp", http.MethodGet, "/operate/", nil)
 			g.Expect(err).NotTo(HaveOccurred())
 			g.Expect(resp.Status).To(Equal(http.StatusOK), resp.Body)
+		}, ccReadyTimeout, 5*time.Second).Should(Succeed())
+	})
+
+	It("lets a drain evict one gateway at a time", func() {
+		gateway := components.WorkloadName(cluster, components.ComponentGateway)
+
+		By("scaling the gateway to two replicas")
+		_, err := utils.Kubectl(
+			"patch", ccResource, ccName, "-n", ccNamespace,
+			"--type=merge", "-p", `{"spec":{"gateway":{"replicas":2}}}`,
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		By("waiting for two ready gateways and a budget that allows one eviction")
+		var deployment appsv1.Deployment
+		Eventually(func(g Gomega) {
+			g.Expect(utils.Get("deployment", gateway, ccNamespace, &deployment)).To(Succeed())
+			g.Expect(deployment.Spec.Replicas).To(HaveValue(BeEquivalentTo(2)))
+			expectRolledOut(g, deployment)
+
+			var budget policyv1.PodDisruptionBudget
+			g.Expect(utils.Get("poddisruptionbudget", gateway, ccNamespace, &budget)).To(Succeed())
+			g.Expect(budget.Status.ObservedGeneration).To(Equal(budget.Generation))
+			g.Expect(budget.Status.CurrentHealthy).To(BeEquivalentTo(2))
+			g.Expect(budget.Status.DisruptionsAllowed).To(BeEquivalentTo(1))
+		}, ccReadyTimeout, 5*time.Second).Should(Succeed())
+
+		var pods corev1.PodList
+		Expect(utils.List("pod", ccNamespace, podSelector(deployment.Spec.Selector.MatchLabels), &pods)).To(Succeed())
+		Expect(pods.Items).To(HaveLen(2))
+
+		By("evicting the first gateway")
+		Expect(evict(pods.Items[0])).To(Succeed())
+
+		By("refusing to evict the second one while the first is down")
+		Expect(evict(pods.Items[1])).To(MatchError(ContainSubstring("disruption budget")))
+
+		By("scaling the gateway back to one replica, which gets no budget")
+		_, err = utils.Kubectl(
+			"patch", ccResource, ccName, "-n", ccNamespace,
+			"--type=merge", "-p", `{"spec":{"gateway":{"replicas":null}}}`,
+		)
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(func(g Gomega) {
+			expectGone(g, "poddisruptionbudget", gateway, ccNamespace)
+			expectReady(g, ccResource, ccName, ccNamespace, v1.ReasonHealthy)
 		}, ccReadyTimeout, 5*time.Second).Should(Succeed())
 	})
 
@@ -1010,6 +1057,24 @@ func expectRolledOut(g Gomega, deployment appsv1.Deployment) {
 	g.Expect(deployment.Status.AvailableReplicas).To(
 		Equal(replicas), "the rolled replicas are not available",
 	)
+}
+
+// evict asks the API server to evict pod, as kubectl drain does. It returns
+// the refusal of a PodDisruptionBudget as an error.
+func evict(pod corev1.Pod) error {
+	eviction := policyv1.Eviction{
+		TypeMeta:   metav1.TypeMeta{APIVersion: policyv1.SchemeGroupVersion.String(), Kind: "Eviction"},
+		ObjectMeta: metav1.ObjectMeta{Name: pod.Name, Namespace: pod.Namespace},
+	}
+	manifest, err := json.Marshal(eviction)
+	if err != nil {
+		return fmt.Errorf("encoding the eviction of pod %q: %w", pod.Name, err)
+	}
+
+	path := fmt.Sprintf("/api/v1/namespaces/%s/pods/%s/eviction", pod.Namespace, pod.Name)
+	_, err = utils.KubectlWithStdin(string(manifest), "create", "--raw", path, "-f", "-")
+
+	return err
 }
 
 // expectScaledToZero asserts that the workload asks for zero replicas and

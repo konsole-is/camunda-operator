@@ -58,6 +58,7 @@ The cluster starts from `spec.cluster` of the preset. The [CamundaRelease](camun
 | `extraEnvFrom` | Concatenated: preset entries first, then release entries, then cluster entries. |
 | `podLabels`, `podAnnotations` | Merged by key. The cluster wins on a conflict. |
 | `connectors.serviceAccount` | `create` replaces the preset value when the cluster sets it. `annotations` merge by key, and the cluster wins on a conflict. `name` is instance-bound. |
+| per-component `podDisruptionBudget` | Each of its two fields overrides individually. A cluster that sets only `enabled` keeps the `maxUnavailable` of the preset. |
 | `scheduling` (top-level, per component, and `backup.dump.scheduling`) | Never merged. A block set on the cluster replaces the preset block at that level entirely. |
 | `auth.clientId`, `auth.audience`, `auth.clientSecretRef` | A cluster that sets `clientId` replaces the whole client. Its audience and its secret come from the cluster only, and the audience defaults to its client id. A cluster without `clientId` keeps the client id of the preset. Its `audience` and `clientSecretRef` each replace the preset value. When the preset sets `clientId` and neither layer sets `audience`, the audience is that client id. |
 | `auth.admin` | Never merged. A block set on the cluster replaces the whole preset block, so one manifest names every administrator. |

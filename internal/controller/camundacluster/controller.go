@@ -38,10 +38,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 )
 
@@ -110,6 +112,10 @@ type CamundaClusterReconciler struct {
 	// for each cluster, so it records the Warning once and not once per
 	// reconcile.
 	refusals refusalMemo
+
+	// budgets records an event when a PodDisruptionBudget of another owner
+	// takes the place of one of this controller.
+	budgets disruptionbudgets.Reporter
 }
 
 // concurrentReconciles bounds the parallel reconciles. A rotation and an
@@ -143,6 +149,7 @@ const defaultRetryInterval = 30 * time.Second
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges a CamundaCluster. A paused cluster that is not being
@@ -159,6 +166,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
 			r.refusals.forget(req.NamespacedName)
+			r.budgets.Forget(req.NamespacedName)
 			observability.Forget(r.Metrics, new(v1.CamundaCluster).GetKind(), req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
@@ -299,10 +307,17 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	in.AdminPasswordHash = components.PasswordHash(cred.published)
 	in.GracePeriod = r.GracePeriods.Workload
 
+	in.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &cluster)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
 	built, err := r.buildComponents(&cluster, in, mirrors, cred)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	r.budgets.Report(r.EventRecorder, &cluster, built.budgetYields)
+
 	// Read before the components stage their own conditions: stageFailure
 	// needs the AdminSecretReady that the server holds, not the healthy one
 	// that the Secret component is about to write over it.
@@ -514,11 +529,13 @@ func (r *CamundaClusterReconciler) retryInterval() time.Duration {
 }
 
 // clusterComponents are the components of one cluster: all of them are
-// reconciled in order, and the ready ones make up Ready.
+// reconciled in order, and the ready ones make up Ready. budgetYields are the
+// PodDisruptionBudgets that take the place of the ones of the processes.
 type clusterComponents struct {
-	all       []*component.Component
-	ready     []*component.Component
-	processes map[string]*component.Component
+	all          []*component.Component
+	ready        []*component.Component
+	processes    map[string]*component.Component
+	budgetYields []disruptionbudget.Yield
 }
 
 // anyFailed reports whether the process component of one of names is in
@@ -585,6 +602,9 @@ func (r *CamundaClusterReconciler) buildComponents(
 	for _, pc := range processes {
 		add(pc.Component, pc.Process.Enabled)
 		comps.processes[pc.Process.Component] = pc.Component
+		if pc.BudgetYield != nil {
+			comps.budgetYields = append(comps.budgetYields, *pc.BudgetYield)
+		}
 	}
 
 	return comps, nil

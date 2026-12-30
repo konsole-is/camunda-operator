@@ -17,6 +17,7 @@ limitations under the License.
 package camundacluster
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -82,7 +83,8 @@ const defaultRoleEnvPrefix = "CAMUNDA_SECURITY_INITIALIZATION_DEFAULTROLES_"
 // the same name replaces it. ExtraEnvFrom concatenates, lower layer first.
 // PodLabels and podAnnotations merge by key with the higher layer winning.
 // Connectors.serviceAccount merges the same way: create overrides
-// individually, and its annotations merge by key. Scheduling never merges: a
+// individually, and its annotations merge by key. The two fields of
+// podDisruptionBudget override individually. Scheduling never merges: a
 // block set on the cluster replaces the block of the preset at that level
 // (top-level, per component, or under backup.dump) entirely. Auth.admin and
 // auth.basic never merge either, and they exist at the top level only: a
@@ -424,7 +426,8 @@ func mergeZeebe(base, over *v1.ZeebeSpec) *v1.ZeebeSpec {
 
 // mergeWorkload applies the shared merge rules of one component block:
 // replicas by pointer, resources per entry, extraEnv by name, extraEnvFrom
-// concatenated, the maps by key, and scheduling wholesale.
+// concatenated, the maps by key, scheduling wholesale, and the fields of
+// podDisruptionBudget by pointer.
 func mergeWorkload(base, over v1.WorkloadSpec) v1.WorkloadSpec {
 	if over.Replicas != nil {
 		base.Replicas = over.Replicas
@@ -437,8 +440,20 @@ func mergeWorkload(base, over v1.WorkloadSpec) v1.WorkloadSpec {
 	if over.Scheduling != nil {
 		base.Scheduling = over.Scheduling
 	}
+	base.PodDisruptionBudget = mergeDisruptionBudget(base.PodDisruptionBudget, over.PodDisruptionBudget)
 
 	return base
+}
+
+func mergeDisruptionBudget(base, over *v1.PodDisruptionBudgetSpec) *v1.PodDisruptionBudgetSpec {
+	if base == nil || over == nil {
+		return cmp.Or(over, base)
+	}
+
+	return &v1.PodDisruptionBudgetSpec{
+		Enabled:        cmp.Or(over.Enabled, base.Enabled),
+		MaxUnavailable: cmp.Or(over.MaxUnavailable, base.MaxUnavailable),
+	}
 }
 
 func mergeGateway(base, over *v1.GatewaySpec) *v1.GatewaySpec {

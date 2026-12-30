@@ -282,6 +282,26 @@ export interface CamundaManagementClusterSpec {
       [k: string]: string;
     };
     /**
+     * PodDisruptionBudget limits how many pods of this process the drain of a
+     * node can stop at the same time. By default, a process with two or more
+     * replicas loses at most one pod at a time. It has no effect on an
+     * embedded web application, and none on the importer of a CamundaOptimize,
+     * which runs one pod.
+     */
+    podDisruptionBudget?: {
+      /**
+       * Enabled creates the PodDisruptionBudget. Defaults to true.
+       */
+      enabled?: boolean;
+      /**
+       * MaxUnavailable is how many pods of the workload can be unavailable
+       * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+       * copies of each partition. With a replicationFactor of 3, at most 1
+       * broker can be unavailable. With 5, at most 2 can.
+       */
+      maxUnavailable?: number;
+    };
+    /**
      * PodLabels are extra labels of the pods of this process.
      */
     podLabels?: {
@@ -1134,6 +1154,26 @@ export interface CamundaManagementClusterSpec {
         [k: string]: string;
       };
       /**
+       * PodDisruptionBudget limits how many pods of this process the drain of a
+       * node can stop at the same time. By default, a process with two or more
+       * replicas loses at most one pod at a time. It has no effect on an
+       * embedded web application, and none on the importer of a CamundaOptimize,
+       * which runs one pod.
+       */
+      podDisruptionBudget?: {
+        /**
+         * Enabled creates the PodDisruptionBudget. Defaults to true.
+         */
+        enabled?: boolean;
+        /**
+         * MaxUnavailable is how many pods of the workload can be unavailable
+         * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+         * copies of each partition. With a replicationFactor of 3, at most 1
+         * broker can be unavailable. With 5, at most 2 can.
+         */
+        maxUnavailable?: number;
+      };
+      /**
        * PodLabels are extra labels of the pods of this process.
        */
       podLabels?: {
@@ -1924,6 +1964,26 @@ export interface CamundaManagementClusterSpec {
        */
       podAnnotations?: {
         [k: string]: string;
+      };
+      /**
+       * PodDisruptionBudget limits how many pods of this process the drain of a
+       * node can stop at the same time. By default, a process with two or more
+       * replicas loses at most one pod at a time. It has no effect on an
+       * embedded web application, and none on the importer of a CamundaOptimize,
+       * which runs one pod.
+       */
+      podDisruptionBudget?: {
+        /**
+         * Enabled creates the PodDisruptionBudget. Defaults to true.
+         */
+        enabled?: boolean;
+        /**
+         * MaxUnavailable is how many pods of the workload can be unavailable
+         * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+         * copies of each partition. With a replicationFactor of 3, at most 1
+         * broker can be unavailable. With 5, at most 2 can.
+         */
+        maxUnavailable?: number;
       };
       /**
        * PodLabels are extra labels of the pods of this process.
@@ -2735,6 +2795,26 @@ export interface CamundaManagementClusterSpec {
       [k: string]: string;
     };
     /**
+     * PodDisruptionBudget limits how many pods of this process the drain of a
+     * node can stop at the same time. By default, a process with two or more
+     * replicas loses at most one pod at a time. It has no effect on an
+     * embedded web application, and none on the importer of a CamundaOptimize,
+     * which runs one pod.
+     */
+    podDisruptionBudget?: {
+      /**
+       * Enabled creates the PodDisruptionBudget. Defaults to true.
+       */
+      enabled?: boolean;
+      /**
+       * MaxUnavailable is how many pods of the workload can be unavailable
+       * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+       * copies of each partition. With a replicationFactor of 3, at most 1
+       * broker can be unavailable. With 5, at most 2 can.
+       */
+      maxUnavailable?: number;
+    };
+    /**
      * PodLabels are extra labels of the pods of this process.
      */
     podLabels?: {
@@ -3409,6 +3489,24 @@ export interface CamundaManagementClusterSpec {
        * query and no fragment.
        */
       externalUrl: string;
+      /**
+       * PodDisruptionBudget limits how many Keycloak pods the drain of a node
+       * can stop at the same time. By default, a Keycloak with two or more
+       * replicas loses at most one pod at a time.
+       */
+      podDisruptionBudget?: {
+        /**
+         * Enabled creates the PodDisruptionBudget. Defaults to true.
+         */
+        enabled?: boolean;
+        /**
+         * MaxUnavailable is how many pods of the workload can be unavailable
+         * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+         * copies of each partition. With a replicationFactor of 3, at most 1
+         * broker can be unavailable. With 5, at most 2 can.
+         */
+        maxUnavailable?: number;
+      };
       /**
        * Replicas is the number of Keycloak instances. Defaults to 1.
        */
@@ -4366,6 +4464,26 @@ export interface CamundaManagementClusterSpec {
         [k: string]: string;
       };
       /**
+       * PodDisruptionBudget limits how many pods of this process the drain of a
+       * node can stop at the same time. By default, a process with two or more
+       * replicas loses at most one pod at a time. It has no effect on an
+       * embedded web application, and none on the importer of a CamundaOptimize,
+       * which runs one pod.
+       */
+      podDisruptionBudget?: {
+        /**
+         * Enabled creates the PodDisruptionBudget. Defaults to true.
+         */
+        enabled?: boolean;
+        /**
+         * MaxUnavailable is how many pods of the workload can be unavailable
+         * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+         * copies of each partition. With a replicationFactor of 3, at most 1
+         * broker can be unavailable. With 5, at most 2 can.
+         */
+        maxUnavailable?: number;
+      };
+      /**
        * PodLabels are extra labels of the pods of this process.
        */
       podLabels?: {
@@ -5155,6 +5273,26 @@ export interface CamundaManagementClusterSpec {
        */
       podAnnotations?: {
         [k: string]: string;
+      };
+      /**
+       * PodDisruptionBudget limits how many pods of this process the drain of a
+       * node can stop at the same time. By default, a process with two or more
+       * replicas loses at most one pod at a time. It has no effect on an
+       * embedded web application, and none on the importer of a CamundaOptimize,
+       * which runs one pod.
+       */
+      podDisruptionBudget?: {
+        /**
+         * Enabled creates the PodDisruptionBudget. Defaults to true.
+         */
+        enabled?: boolean;
+        /**
+         * MaxUnavailable is how many pods of the workload can be unavailable
+         * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+         * copies of each partition. With a replicationFactor of 3, at most 1
+         * broker can be unavailable. With 5, at most 2 can.
+         */
+        maxUnavailable?: number;
       };
       /**
        * PodLabels are extra labels of the pods of this process.

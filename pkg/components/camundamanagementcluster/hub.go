@@ -106,7 +106,7 @@ func hubComponents(in Input) (Built, error) {
 		return Built{}, err
 	}
 
-	restapi, err := processDeployment(in, process{
+	restapi := process{
 		comp:      ComponentHubRestapi,
 		name:      HubRestapiName(in.Cluster),
 		container: hubRestapiContainerSpec(in),
@@ -115,19 +115,13 @@ func hubComponents(in Input) (Built, error) {
 		// The migration needs one pod that no Service selects, whatever the
 		// workload block asks for, so it goes after the overrides.
 		mutations: []deployment.Mutation{hubMigrationRestapi(in)},
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
-	websockets, err := processDeployment(in, process{
+	websockets := process{
 		comp:      ComponentHubWebsockets,
 		name:      HubWebsocketsName(in.Cluster),
 		container: hubWebsocketsContainerSpec(in),
 		mutations: []deployment.Mutation{hubMigrationWebsockets(in)},
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
 	restapiSvc := restapiService(

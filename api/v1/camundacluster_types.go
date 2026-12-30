@@ -169,6 +169,13 @@ type WorkloadSpec struct {
 	// block of a preset.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
+	// PodDisruptionBudget limits how many pods of this process the drain of a
+	// node can stop at the same time. By default, a process with two or more
+	// replicas loses at most one pod at a time. It has no effect on an
+	// embedded web application, and none on the importer of a CamundaOptimize,
+	// which runs one pod.
+	// +optional
+	PodDisruptionBudget *PodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
 }
 
 // ZeebeSpec configures the brokers. Zeebe is always a standalone StatefulSet

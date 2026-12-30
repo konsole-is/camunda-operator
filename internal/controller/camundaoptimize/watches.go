@@ -23,6 +23,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -37,6 +38,7 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/managementauthconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/searchconfig"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -79,7 +81,9 @@ var indexers = map[string]client.IndexerFunc{
 // the rendered input without changing the CamundaCluster object. It also
 // watches its own kind a second time, so the
 // CamundaOptimizes that wait for an attached cluster hear that the holder of
-// the attachment went. ServiceMonitors are not watched: the operator only
+// the attachment went. A PodDisruptionBudget reaches every CamundaOptimize of
+// its namespace, because one of another owner takes the place of the budget of
+// the webapp. ServiceMonitors are not watched: the operator only
 // checks whether the Kubernetes cluster serves the kind. It also sets
 // EventRecorder, Metrics, and the uncached component client when they are nil.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
@@ -153,8 +157,20 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			})),
 		).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
+		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Named(controllerName).
 		Complete(r)
+}
+
+// enqueueInNamespace maps an event to every CamundaOptimize of the namespace of
+// the event object.
+func (r *Reconciler) enqueueInNamespace() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		set := requestSet{}
+		set.addList(ctx, r.Client, client.InNamespace(o.GetNamespace()))
+
+		return set.requests()
+	})
 }
 
 // enqueueSiblings maps an event on one CamundaOptimize to the others attached

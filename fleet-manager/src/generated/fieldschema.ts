@@ -65,6 +65,17 @@ export const fieldSchemas: FieldSchemas = {
     "admin.podAnnotations": {
       "type": "object"
     },
+    "admin.podDisruptionBudget": {
+      "type": "object"
+    },
+    "admin.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "admin.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
     "admin.podLabels": {
       "type": "object"
     },
@@ -243,6 +254,17 @@ export const fieldSchemas: FieldSchemas = {
     "connectors.podAnnotations": {
       "type": "object"
     },
+    "connectors.podDisruptionBudget": {
+      "type": "object"
+    },
+    "connectors.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "connectors.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
     "connectors.podLabels": {
       "type": "object"
     },
@@ -327,6 +349,17 @@ export const fieldSchemas: FieldSchemas = {
     "gateway.podAnnotations": {
       "type": "object"
     },
+    "gateway.podDisruptionBudget": {
+      "type": "object"
+    },
+    "gateway.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "gateway.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
     "gateway.podLabels": {
       "type": "object"
     },
@@ -397,6 +430,17 @@ export const fieldSchemas: FieldSchemas = {
     },
     "operate.podAnnotations": {
       "type": "object"
+    },
+    "operate.podDisruptionBudget": {
+      "type": "object"
+    },
+    "operate.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "operate.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
     },
     "operate.podLabels": {
       "type": "object"
@@ -571,6 +615,17 @@ export const fieldSchemas: FieldSchemas = {
     "tasklist.podAnnotations": {
       "type": "object"
     },
+    "tasklist.podDisruptionBudget": {
+      "type": "object"
+    },
+    "tasklist.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "tasklist.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
     "tasklist.podLabels": {
       "type": "object"
     },
@@ -633,6 +688,17 @@ export const fieldSchemas: FieldSchemas = {
     "zeebe.podAnnotations": {
       "type": "object"
     },
+    "zeebe.podDisruptionBudget": {
+      "type": "object"
+    },
+    "zeebe.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "zeebe.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
+    },
     "zeebe.podLabels": {
       "type": "object"
     },
@@ -692,6 +758,17 @@ export const fieldSchemas: FieldSchemas = {
     },
     "importer.podAnnotations": {
       "type": "object"
+    },
+    "importer.podDisruptionBudget": {
+      "type": "object"
+    },
+    "importer.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "importer.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
     },
     "importer.podLabels": {
       "type": "object"
@@ -759,6 +836,17 @@ export const fieldSchemas: FieldSchemas = {
     },
     "webapp.podAnnotations": {
       "type": "object"
+    },
+    "webapp.podDisruptionBudget": {
+      "type": "object"
+    },
+    "webapp.podDisruptionBudget.enabled": {
+      "type": "boolean"
+    },
+    "webapp.podDisruptionBudget.maxUnavailable": {
+      "type": "integer",
+      "minimum": 1,
+      "format": "int32"
     },
     "webapp.podLabels": {
       "type": "object"

@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -119,9 +120,10 @@ func TestCamundaClusterGoldens(t *testing.T) {
 	}
 }
 
-// The status of a cluster trusts a component that reconciled without an
-// error to have applied its workload, so the workload is registered last.
-func TestEachProcessRegistersItsWorkloadLast(t *testing.T) {
+// The API server can refuse a PodDisruptionBudget, for example through an
+// admission policy. The workload is applied before it, and after everything
+// that its pods need.
+func TestOnlyTheBudgetIsRegisteredAfterTheWorkload(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range goldenFixtures(t) {
@@ -129,6 +131,10 @@ func TestEachProcessRegistersItsWorkloadLast(t *testing.T) {
 		require.NoError(t, err)
 		for _, comp := range enabledComponents(comps) {
 			objects := previewObjects(t, comp)
+			require.NotEmpty(t, objects)
+			if _, ok := objects[len(objects)-1].(*policyv1.PodDisruptionBudget); ok {
+				objects = objects[:len(objects)-1]
+			}
 			require.NotEmpty(t, objects)
 			switch last := objects[len(objects)-1].(type) {
 			case *appsv1.StatefulSet, *appsv1.Deployment:

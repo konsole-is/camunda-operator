@@ -47,6 +47,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/apikind"
@@ -128,6 +129,10 @@ type Reconciler struct {
 	// Keycloak kind of the Keycloak Operator. SetupWithManager probes the
 	// RESTMapper once and sets it.
 	keycloakServed bool
+
+	// budgets records an event when a PodDisruptionBudget of another owner
+	// takes the place of one of this controller.
+	budgets disruptionbudgets.Reporter
 }
 
 // New builds the reconciler of the management plane. SetupWithManager fills
@@ -157,6 +162,7 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=list;delete
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges one management plane. A CR under deletion withdraws its
@@ -198,6 +204,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var mc v1.CamundaManagementCluster
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &mc); err != nil {
 		if apierrors.IsNotFound(err) {
+			r.budgets.Forget(req.NamespacedName)
 			observability.Forget(r.Metrics, new(v1.CamundaManagementCluster).GetKind(), req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
@@ -297,10 +304,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	mc.Status.ManagementAuthConfig = res.ContractName
 
 	res.Input.GracePeriod = r.GracePeriods.Workload
+	res.Input.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &mc)
+	if err != nil {
+		return ctrl.Result{}, stepFindBudgets.stop(&mc, err)
+	}
+
 	built, err := components.Build(res.Input)
 	if err != nil {
 		return ctrl.Result{}, stepBuildComponents.stop(&mc, err)
 	}
+	r.budgets.Report(r.EventRecorder, &mc, built.BudgetYields)
+
 	// The routes describe Services, which outlive a suspension. A pass that
 	// stops before the build keeps the routes of the last one.
 	mc.Status.Endpoints = components.Endpoints(&mc)

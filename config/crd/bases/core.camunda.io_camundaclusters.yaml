@@ -310,6 +310,28 @@ spec:
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
                     type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
                   podLabels:
                     additionalProperties:
                       type: string
@@ -2400,6 +2422,28 @@ spec:
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
                     type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
                   podLabels:
                     additionalProperties:
                       type: string
@@ -3637,6 +3681,28 @@ spec:
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
                     type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
                   podLabels:
                     additionalProperties:
                       type: string
@@ -4608,6 +4674,28 @@ spec:
                       CamundaCluster, the keys camunda.io/config-hash and
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
+                    type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
                     type: object
                   podLabels:
                     additionalProperties:
@@ -6436,6 +6524,28 @@ spec:
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
                     type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
                   podLabels:
                     additionalProperties:
                       type: string
@@ -7391,6 +7501,28 @@ spec:
                       CamundaCluster, the keys camunda.io/config-hash and
                       camunda.io/service-account-hash belong to the operator, and a value for
                       them does not reach the pods.
+                    type: object
+                  podDisruptionBudget:
+                    description: |-
+                      PodDisruptionBudget limits how many pods of this process the drain of a
+                      node can stop at the same time. By default, a process with two or more
+                      replicas loses at most one pod at a time. It has no effect on an
+                      embedded web application, and none on the importer of a CamundaOptimize,
+                      which runs one pod.
+                    properties:
+                      enabled:
+                        description: Enabled creates the PodDisruptionBudget. Defaults
+                          to true.
+                        type: boolean
+                      maxUnavailable:
+                        description: |-
+                          MaxUnavailable is how many pods of the workload can be unavailable
+                          during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+                          copies of each partition. With a replicationFactor of 3, at most 1
+                          broker can be unavailable. With 5, at most 2 can.
+                        format: int32
+                        minimum: 1
+                        type: integer
                     type: object
                   podLabels:
                     additionalProperties:

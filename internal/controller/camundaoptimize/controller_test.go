@@ -26,10 +26,12 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	coordinationv1 "k8s.io/api/coordination/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -282,10 +284,10 @@ func unreconciledOptimize(name, namespace string) *v1.CamundaOptimize {
 	}
 }
 
-// stageWorkload creates the Deployment and the Service that the renderer gives
-// a component of named, under the control of owner, and returns their shared
-// key. The two are separate so that a spec can stage an object at the name of
-// one CamundaOptimize that another one controls.
+// stageWorkload creates the Deployment, the Service, and the budget that the
+// renderer gives a component of named, under the control of owner, and returns
+// their shared key. named and owner are separate so that a spec can stage an
+// object at the name of one CamundaOptimize that another one controls.
 func stageWorkload(named, owner *v1.CamundaOptimize, comp string) client.ObjectKey {
 	GinkgoHelper()
 	key := client.ObjectKey{
@@ -314,7 +316,15 @@ func stageWorkload(named, owner *v1.CamundaOptimize, comp string) client.ObjectK
 		},
 	}
 
-	for _, obj := range []client.Object{deployment, svc} {
+	budget := &policyv1.PodDisruptionBudget{
+		ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
+		Spec: policyv1.PodDisruptionBudgetSpec{
+			MaxUnavailable: new(intstr.FromInt32(1)),
+			Selector:       &metav1.LabelSelector{MatchLabels: selector},
+		},
+	}
+
+	for _, obj := range []client.Object{deployment, svc, budget} {
 		Expect(controllerutil.SetControllerReference(owner, obj, k8sClient.Scheme())).To(Succeed())
 		Expect(k8sClient.Create(ctx, obj)).To(Succeed())
 	}
@@ -1065,13 +1075,16 @@ var _ = Describe("CamundaOptimize controller", func() {
 			r := &Reconciler{Client: k8sClient, APIReader: k8sClient, Scheme: k8sClient.Scheme()}
 			Expect(r.releaseWorkloads(ctx, deposed)).To(Succeed())
 
-			By("leaving no Deployment and no Service of the deposed holder")
+			By("leaving no Deployment, no Service, and no PodDisruptionBudget of the deposed holder")
 			for _, key := range []client.ObjectKey{webappKey, importerKey} {
 				var deployment appsv1.Deployment
 				Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, &deployment))).To(BeTrue(), key.Name)
 
 				var svc corev1.Service
 				Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, &svc))).To(BeTrue(), key.Name)
+
+				var budget policyv1.PodDisruptionBudget
+				Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, &budget))).To(BeTrue(), key.Name)
 			}
 
 			By("keeping the workloads of another CamundaOptimize")

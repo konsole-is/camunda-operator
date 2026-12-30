@@ -146,6 +146,13 @@ func identityComponents(in Input) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
 
+	budget, err := workloadBudget(
+		in, ComponentIdentity, IdentityName(in.Cluster), podLabels(in, ComponentIdentity), true,
+	)
+	if err != nil {
+		return Built{}, err
+	}
+
 	builder := component.NewComponentBuilder().
 		WithName(ComponentIdentity).
 		WithConditionType(component.ConditionType(v1.ConditionIdentityReady)).
@@ -161,6 +168,7 @@ func identityComponents(in Input) (Built, error) {
 		).
 		WithResource(workload).
 		WithResource(svc).
+		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended)
 	if in.Provider.Mode == ModeKeycloak {
@@ -178,8 +186,10 @@ func identityComponents(in Input) (Built, error) {
 	}
 
 	comps := []*component.Component{comp}
+	built := Built{Components: comps, Ready: comps}
+	built.addBudgetYield(budget)
 
-	return Built{Components: comps, Ready: comps}, nil
+	return built, nil
 }
 
 // identityOptimizeURLs renders the ConfigMap that carries the Optimize root

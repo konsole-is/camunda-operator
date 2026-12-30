@@ -178,3 +178,25 @@ spec:
           - key: ca.crt
             path: ca.crt
           secretName: es-ca
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: my-cluster
+    camunda.io/component: optimize-webapp
+  name: my-optimize-webapp
+  namespace: camunda
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/cluster: my-cluster
+      camunda.io/component: optimize-webapp
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0

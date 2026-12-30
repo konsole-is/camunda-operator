@@ -49,6 +49,8 @@ The operator creates two Deployments in the namespace of the resource, and one S
 
 A name that is too long for the suffix is cut, and a hash of the full name is added. Both Deployments carry the label `camunda.io/cluster` with the name of the cluster, so `kubectl get deploy,svc -l camunda.io/cluster=my-cluster` lists them next to the workloads of the cluster.
 
+When `spec.webapp.replicas` is 2 or more, the operator also creates a PodDisruptionBudget named `<name>-webapp`, so a node drain stops one webapp pod at a time. `spec.webapp.podDisruptionBudget` changes the limit or removes the budget. The importer runs as one pod and gets no budget, so the import stops until its new pod runs. See [Drain a node](../guides/operations.md#drain-a-node).
+
 The operator creates no Ingress. To open the user interface, publish `<name>-webapp` yourself, or reach it for a moment with a port forward:
 
 ```bash

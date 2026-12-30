@@ -54,6 +54,24 @@ The operator creates these Deployments in the namespace of the resource, and one
 
 In the `keycloak` mode the operator also creates a `Keycloak` resource named `my-management-keycloak`. The Keycloak Operator runs it behind the Service `my-management-keycloak-service`, on port 8080.
 
+Each Deployment with two or more replicas, and a Keycloak with two or more, gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of the component changes the limit or removes the budget:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementCluster
+metadata:
+  name: my-management
+  namespace: my-management-ns
+spec:
+  identity:
+    replicas: 3
+    podDisruptionBudget:
+      maxUnavailable: 2
+  # ... the rest of your management cluster
+```
+
+For Keycloak, the block is `spec.identityProvider.keycloak.podDisruptionBudget`. See [Drain a node](../guides/operations.md#drain-a-node).
+
 A component runs while its block is set. Remove `spec.console`, `spec.webModeler`, or `spec.hub` to remove its workloads.
 
 The minor of `spec.identity.version` decides which web applications the plane can run:

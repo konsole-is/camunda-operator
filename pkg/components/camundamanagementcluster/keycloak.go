@@ -26,7 +26,6 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
@@ -94,12 +93,20 @@ func keycloakComponents(in Input) (Built, error) {
 	}
 
 	managed := in.Provider.Mode == ModeKeycloak
+	budget, err := workloadBudget(
+		in, ComponentKeycloak, KeycloakName(in.Cluster), podLabels(in, ComponentKeycloak), managed,
+	)
+	if err != nil {
+		return Built{}, err
+	}
+
 	gate := feature.NewBooleanGate(managed)
 	comp, err := component.NewComponentBuilder().
 		WithName(ComponentKeycloak).
 		WithConditionType(component.ConditionType(v1.ConditionKeycloakReady)).
 		WithFeatureGate(gate).
 		WithResource(resource, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
+		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -111,6 +118,7 @@ func keycloakComponents(in Input) (Built, error) {
 	if managed {
 		built.Ready = built.Components
 	}
+	built.addBudgetYield(budget)
 
 	return built, nil
 }
@@ -133,7 +141,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 	}
 
 	spec := in.Cluster.Spec.IdentityProvider.Keycloak
-	accountLabels, accountAnnotations := podAccountMetadata(in.Cluster, ComponentKeycloak)
+	_, accountAnnotations := podAccountMetadata(in.Cluster, ComponentKeycloak)
 
 	cr := &keycloak.Keycloak{
 		ObjectMeta: meta,
@@ -157,7 +165,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 			Unsupported: &keycloak.KeycloakUnsupportedSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					ObjectMeta: metav1.ObjectMeta{
-						Labels:      labels.Merge(accountLabels, discoveryLabels(in, ComponentKeycloak)),
+						Labels:      podLabels(in, ComponentKeycloak),
 						Annotations: accountAnnotations,
 					},
 					Spec: corev1.PodSpec{ServiceAccountName: PodServiceAccountName(in.Cluster, ComponentKeycloak)},

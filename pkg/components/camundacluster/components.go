@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
 )
@@ -100,6 +101,9 @@ const camundaUID int64 = 1001
 type ProcessComponent struct {
 	Process   Process
 	Component *component.Component
+	// BudgetYield is the PodDisruptionBudget that takes the place of the one
+	// of the process, or nil.
+	BudgetYield *disruptionbudget.Yield
 }
 
 // namedPort is one port of a process, shared by the container and the
@@ -127,27 +131,45 @@ func Build(in Input) ([]ProcessComponent, error) {
 	comps := make([]ProcessComponent, 0, len(processes))
 
 	for _, p := range processes {
+		budget, err := disruptionbudget.Build(budgetWorkload(in, p), in.OtherBudgets)
+		if err != nil {
+			return nil, fmt.Errorf("building %s component: %w", p.Component, err)
+		}
+
 		var comp *component.Component
-		var err error
 		if p.Kind == ProcessStatefulSet {
-			comp, err = zeebeComponent(in, p)
+			comp, err = zeebeComponent(in, p, budget)
 		} else {
-			comp, err = deploymentComponent(in, p)
+			comp, err = deploymentComponent(in, p, budget)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("building %s component: %w", p.Component, err)
 		}
-		comps = append(comps, ProcessComponent{Process: p, Component: comp})
+		comps = append(comps, ProcessComponent{Process: p, Component: comp, BudgetYield: budget.YieldsTo})
 	}
 
 	return comps, nil
 }
 
+// budgetWorkload describes the workload of p to its PodDisruptionBudget.
+func budgetWorkload(in Input, p Process) disruptionbudget.Workload {
+	return disruptionbudget.Workload{
+		Namespace: in.Cluster.Namespace,
+		Name:      WorkloadName(in.Cluster, p.Component),
+		Labels:    managedLabels(in.Cluster, p.Component),
+		Selector:  discoveryLabels(in.Cluster, p.Component),
+		PodLabels: labels.Merge(userPodLabels(in, p), podLabels(in, p)),
+		Runs:      p.Enabled,
+		Replicas:  p.Replicas,
+		Spec:      in.Effective.Workload(p.Component).PodDisruptionBudget,
+	}
+}
+
 // zeebeComponent builds the brokers: the optional ServiceAccount, the
 // StatefulSet, the headless Service, the client Service while the brokers
-// run the gateway, and the optional ServiceMonitor. It is gated on p.Enabled
-// like every process component.
-func zeebeComponent(in Input, p Process) (*component.Component, error) {
+// run the gateway, the optional ServiceMonitor, and budget. It is gated on
+// p.Enabled like every process component.
+func zeebeComponent(in Input, p Process, budget disruptionbudget.Budget) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(serviceAccountFor(in)).Build()
 	if err != nil {
 		return nil, err
@@ -194,9 +216,12 @@ func zeebeComponent(in Input, p Process) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
-		// The workload goes last: a component that reconciled without an
-		// error then also applied its workload, which the status relies on.
+		// The workload goes after what its pods need, and the budget after
+		// the workload: a budget that the API server refuses then never holds
+		// back a change of the workload. The status relies on the workload to
+		// be applied once the component reconciled without an error.
 		WithResource(sts).
+		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()
@@ -338,11 +363,7 @@ func podTemplate(in Input, p Process) corev1.PodTemplateSpec {
 
 	return corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
-			Labels: labels.Merge(
-				identityPodLabels(in, p),
-				StoragePodLabels(in.Cluster.Name, in.Cluster.UID, in.Storage.Claim),
-				discoveryLabels(in.Cluster, p.Component),
-			),
+			Labels:      podLabels(in, p),
 			Annotations: map[string]string{ConfigHashAnnotation: configHash(in, p, r)},
 		},
 		Spec: corev1.PodSpec{
@@ -352,6 +373,16 @@ func podTemplate(in Input, p Process) corev1.PodTemplateSpec {
 			SecurityContext:    podSecurityContext(),
 		},
 	}
+}
+
+// podLabels returns the labels that the operator sets on the pods of p. The
+// labels of the user join them in workloadMutations.
+func podLabels(in Input, p Process) map[string]string {
+	return labels.Merge(
+		identityPodLabels(in, p),
+		StoragePodLabels(in.Cluster.Name, in.Cluster.UID, in.Storage.Claim),
+		discoveryLabels(in.Cluster, p.Component),
+	)
 }
 
 // baseServiceAccountName returns the account that the pods of p name before
@@ -631,10 +662,10 @@ func monitoringGate(in Input) component.ResourceOption {
 
 // deploymentComponent builds a Deployment-backed process (the gateway, a web
 // application, or connectors): the ServiceAccount that the operator creates
-// for the connectors, the Deployment, its Service, and the optional
-// ServiceMonitor. It is gated on p.Enabled, so an embedded or disabled
-// process deletes its resources.
-func deploymentComponent(in Input, p Process) (*component.Component, error) {
+// for the connectors, the Deployment, its Service, the optional
+// ServiceMonitor, and budget. It is gated on p.Enabled, so an embedded or
+// disabled process deletes its resources.
+func deploymentComponent(in Input, p Process, budget disruptionbudget.Budget) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(connectorsServiceAccountFor(in)).Build()
 	if err != nil {
 		return nil, err
@@ -674,8 +705,9 @@ func deploymentComponent(in Input, p Process) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
-		// Last, for the reason zeebeComponent gives.
+		// In this order for the reasons zeebeComponent gives.
 		WithResource(workload, component.DeleteOnlyIfOwned()).
+		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()

@@ -184,6 +184,56 @@ The Services stay stable, so clients find the cluster this way:
 | `<name>-connectors` | `8080` | The connectors runtime. |
 | Every Service of a unified process | `9600` | The management API: health, metrics, and backups. |
 
+## Drain a node
+
+A drain (`kubectl drain`) evicts the pods of a node so that you can upgrade or replace it. A PodDisruptionBudget limits how many pods of one workload evictions can stop at the same time. The operator creates one for each workload that has two or more replicas, with the name of the workload. While one broker is down, Kubernetes refuses to evict the next one, and the drain waits:
+
+```
+$ kubectl get poddisruptionbudgets -n my-cluster-ns
+NAME                 MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+my-cluster-gateway   N/A             1                 1                     6m
+my-cluster-zeebe     N/A             1                 1                     6m
+```
+
+This applies to the workloads of a `CamundaCluster` and a `CamundaManagementCluster`, and to the webapp of a `CamundaOptimize`. A workload with one replica gets no budget, because a budget cannot keep a single pod running through a drain. The importer of Optimize always runs as one pod, so it never gets one.
+
+Kubernetes always evicts a pod that is not ready, for example a broker in `CrashLoopBackOff`. That broker still counts as down, so the ready brokers stay on their nodes until it is ready again.
+
+To let more pods stop at the same time, raise `maxUnavailable`. It defaults to 1. To run a workload without a budget, set `enabled` to `false`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    replicas: 5
+    replicationFactor: 5
+    podDisruptionBudget:
+      maxUnavailable: 2
+  gateway:
+    replicas: 3
+    podDisruptionBudget:
+      enabled: false
+  # ... the rest of your cluster
+```
+
+> **Caution:** Keep `maxUnavailable` of the brokers below half of `replicationFactor`. A partition stops when most of its copies are down. With a `replicationFactor` of 3, at most 1 broker can be down. With 4, also at most 1 can. With 5, at most 2 can. With 1 or 2, keep the default of 1. A partition then stops while a broker that holds one of its copies is down.
+
+A budget counts only evictions. It does not slow down an upgrade of Camunda, a change of `replicas`, or a suspension. It does not prevent the failure of a node.
+
+### Use your own budget
+
+You can create a PodDisruptionBudget yourself. The operator then removes its own budget and leaves yours unchanged, because Kubernetes refuses to evict a pod that two budgets select. This happens when your budget selects the pods of a workload, or when it has the name of a workload. An event on the resource names the budget that it found:
+
+```
+Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget for "my-cluster-zeebe", because the existing PodDisruptionBudget "my-budget" selects its pods
+```
+
+When you delete your budget, the operator creates its own again.
+
 ## Suspend and resume
 
 To stop a cluster and keep its data, suspend it:

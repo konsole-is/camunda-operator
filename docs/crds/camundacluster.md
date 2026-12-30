@@ -59,6 +59,27 @@ spec:
   # ... the rest of your cluster
 ```
 
+## Node drains
+
+Each StatefulSet or Deployment with two or more replicas gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of a component changes the limit or removes the budget. The cluster in this example has five copies of each partition, so two brokers can be down at the same time:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    replicas: 5
+    replicationFactor: 5
+    podDisruptionBudget:
+      maxUnavailable: 2
+  # ... the rest of your cluster
+```
+
+See [Drain a node](../guides/operations.md#drain-a-node) for the highest safe value, and for a budget that you create yourself.
+
 ## Endpoints
 
 Each enabled process gets a workload and a Service named `<name>-<component>`. A standalone gateway serves on the Service `<name>-gateway`, with gRPC on port `26500` and HTTP on port `8080`. An embedded gateway serves the same ports on `<name>-zeebe`. HTTP serves the REST API under `/v2/` and the embedded web applications under `/operate/`, `/tasklist/`, and `/admin/`. A standalone web application serves on its own Service on port `8080`.

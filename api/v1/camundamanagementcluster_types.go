@@ -314,6 +314,11 @@ type ManagedKeycloakSpec struct {
 	// Scheduling constraints of the Keycloak pods.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
+	// PodDisruptionBudget limits how many Keycloak pods the drain of a node
+	// can stop at the same time. By default, a Keycloak with two or more
+	// replicas loses at most one pod at a time.
+	// +optional
+	PodDisruptionBudget *PodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
 }
 
 // ExternalKeycloakSpec connects Management Identity to a Keycloak that you

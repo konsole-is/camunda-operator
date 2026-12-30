@@ -28,6 +28,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -78,9 +79,10 @@ func previewedPodTemplate(t *testing.T, objects []client.Object) corev1.PodTempl
 	return corev1.PodTemplateSpec{}
 }
 
-// The status of an Optimize trusts a component that reconciled without an
-// error to have applied its Deployment, so the Deployment is registered last.
-func TestEachComponentRegistersItsDeploymentLast(t *testing.T) {
+// The API server can refuse a PodDisruptionBudget, for example through an
+// admission policy. The Deployment is applied before it, and after everything
+// that its pods need.
+func TestOnlyTheBudgetIsRegisteredAfterTheDeployment(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range matrixFixtures(t) {
@@ -89,6 +91,10 @@ func TestEachComponentRegistersItsDeploymentLast(t *testing.T) {
 			require.NoError(t, err)
 			for _, comp := range comps {
 				objects := previewObjects(t, comp)
+				require.NotEmpty(t, objects)
+				if _, ok := objects[len(objects)-1].(*policyv1.PodDisruptionBudget); ok {
+					objects = objects[:len(objects)-1]
+				}
 				require.NotEmpty(t, objects)
 				assert.IsType(
 					t,
@@ -165,7 +171,9 @@ func TestResourcesCarryTheReferencedClusterLabel(t *testing.T) {
 			assert.Equal(t, "camunda-operator", obj.GetLabels()["app.kubernetes.io/managed-by"], obj.GetName())
 		}
 	}
-	assert.Equal(t, 6, seen, "two components with a Deployment, a Service, and a ServiceMonitor each")
+	assert.Equal(
+		t, 7, seen, "two components with a Deployment, a Service, and a ServiceMonitor each, and the budget of the webapp",
+	)
 }
 
 // The workload names come from the CamundaOptimize, so two instances attached
