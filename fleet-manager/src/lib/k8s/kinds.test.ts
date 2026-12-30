@@ -157,3 +157,29 @@ describe("pathSegment", () => {
   it("a .. namespace never leaves its segment of an object path", () =>
     expect(() => objectPath(KindMap.Secret, "..", "git")).toThrow());
 });
+
+it("can manage management releases while planes stay read-only", () => {
+  const verbs = (plural: string) =>
+    clusterRoleRules()
+      .filter(
+        (r) =>
+          r.apiGroups.includes("core.camunda.io") &&
+          r.resources.includes(plural),
+      )
+      .flatMap((r) => r.verbs)
+      .sort();
+  expect(verbs("camundamanagementclusters")).toEqual(["get", "list", "watch"]);
+  expect(verbs("camundamanagementreleases")).toEqual([
+    "create",
+    "delete",
+    "get",
+    "list",
+    "patch",
+    "update",
+    "watch",
+  ]);
+  expect(KindMap.CamundaManagementRelease).toMatchObject({
+    scope: "Cluster",
+    plural: "camundamanagementreleases",
+  });
+});

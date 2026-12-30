@@ -48,6 +48,7 @@ describe("EnvironmentsPage", () => {
       "CamundaClusterPreset",
       "CamundaManagementCluster",
       "CamundaManagementClusterClaim",
+      "CamundaManagementRelease",
       "CamundaPlatformConfig",
       "CamundaRelease",
       "DatabaseServerClass",

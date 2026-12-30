@@ -43,7 +43,7 @@ export function draftOf(
 
 /**
  * specOf drops each empty string, list, and map of the draft spec, and
- * spec.releases when it has neither allowed nor default. It drops
+ * each release policy without an allowed or default value. It drops
  * namespaceCreation.allowed when it is false, because unset means the same.
  * It keeps sections and parameters as they are.
  */
@@ -51,6 +51,7 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
   const {
     presets,
     releases,
+    managementReleases,
     namespaceCreation,
     databaseServerClasses,
     searchServerClasses,
@@ -69,11 +70,16 @@ export function specOf(draft: EnvironmentDraft): Environment["spec"] {
     spec.databaseServerClasses = databaseServerClasses;
   if (searchServerClasses?.length)
     spec.searchServerClasses = searchServerClasses;
-  const compactReleases = compact({
-    allowed: releases?.allowed,
-    default: releases?.default,
-  });
-  if (compactReleases) spec.releases = compactReleases;
+  for (const [field, policy] of Object.entries({
+    releases,
+    managementReleases,
+  })) {
+    const compactReleases = compact({
+      allowed: policy?.allowed,
+      default: policy?.default,
+    });
+    if (compactReleases) Object.assign(spec, { [field]: compactReleases });
+  }
   const compactCreation = compact({
     allowed: namespaceCreation?.allowed || undefined,
     labels: namespaceCreation?.labels,
@@ -103,20 +109,21 @@ export function draftErrors(
     add("spec.displayName", "The display name has at most 64 characters.");
   if (spec.color && !isHexColor(spec.color))
     add("spec.color", "The color is a hex color such as #2E7D32.");
-  if ((spec.releases?.allowed ?? []).length > MAX_ALLOWED_RELEASES)
-    add(
-      "spec.releases.allowed",
-      `At most ${MAX_ALLOWED_RELEASES} allowed releases.`,
-    );
-  const defaultRelease = spec.releases?.default;
-  if (
-    defaultRelease &&
-    !(spec.releases?.allowed ?? []).includes(defaultRelease)
-  )
-    add(
-      "spec.releases.default",
-      "The default release must be one of the allowed releases.",
-    );
+  for (const field of ["releases", "managementReleases"] as const) {
+    const policy = spec[field];
+    const label = field === "releases" ? "release" : "management release";
+    const allowed = policy?.allowed ?? [];
+    if (allowed.length > MAX_ALLOWED_RELEASES)
+      add(
+        `spec.${field}.allowed`,
+        `At most ${MAX_ALLOWED_RELEASES} allowed ${label}s.`,
+      );
+    if (policy?.default && !allowed.includes(policy.default))
+      add(
+        `spec.${field}.default`,
+        `The default ${label} must be one of the allowed ${label}s.`,
+      );
+  }
 
   for (const [section, policy] of Object.entries(spec.sections ?? {})) {
     if (policy.required && (policy.allowed ?? []).length === 0)

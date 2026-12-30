@@ -14,6 +14,7 @@ import path from "node:path";
 import git, { type HttpClient } from "isomorphic-git";
 import gitHttp from "isomorphic-git/http/node";
 import { parse } from "yaml";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
 import { inOrder } from "@/lib/serial";
 import { apiErrorsOf, existsError, reasonOf, staleError } from "./errors";
@@ -232,7 +233,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
 
   const staleErrors = async (change: Change): Promise<ApiError[]> => {
     const errors: ApiError[] = [];
-    for (const ref of refsOf(change)) {
+    for (const ref of checkedRefs(change)) {
       const expected = change.preconditions?.[refKey(ref)];
       const uid = change.uids?.[refKey(ref)];
       const generation = change.generations?.[refKey(ref)];
@@ -329,7 +330,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
     change: Change,
   ): Promise<ApiError[]> => {
     const errors: ApiError[] = [];
-    for (const ref of refsOf(change)) {
+    for (const ref of checkedRefs(change)) {
       const expected = change.preconditions?.[refKey(ref)];
       const generation = change.generations?.[refKey(ref)];
       const uid = change.uids?.[refKey(ref)];
@@ -358,7 +359,8 @@ export function gitWriter(options: GitWriterOptions): Writer {
           // holds, so a write would undo a pushed delete.
           if (
             live !== undefined &&
-            appliedRef(change, ref) &&
+            (appliedRef(change, ref) ||
+              ref.kind === "CamundaManagementRelease") &&
             !(await exists(path.join(dir, file)))
           )
             errors.push({
@@ -690,6 +692,26 @@ async function exists(file: string): Promise<boolean> {
 function isRejected(error: unknown): boolean {
   const code = (error as { code?: string }).code;
   return code === "PushRejectedError" || code === "GitPushError";
+}
+
+// A plane move writes only claims, but a pending edit to its target can change
+// the versions that GitOps applies after the move.
+function checkedRefs(change: Change): ObjectRef[] {
+  const refs = refsOf(change);
+  if (
+    !refs.length ||
+    !refs.every((r) => r.kind === "CamundaManagementClusterClaim")
+  )
+    return refs;
+  const kind = "CamundaManagementRelease";
+  const prefix = kind + "//";
+  for (const key of Object.keys(change.preconditions ?? {})) {
+    if (!key.startsWith(prefix)) continue;
+    const name = key.slice(prefix.length);
+    if (isDNSSubdomain(name))
+      refs.push({ kind, apiVersion: apiVersionOf(KindMap[kind]), name });
+  }
+  return refs;
 }
 
 // takeOverRefusalsOf refuses each object of a take-over list of change.

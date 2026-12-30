@@ -1,0 +1,163 @@
+"use server";
+
+import {
+  SOURCE_KINDS,
+  USAGE_KINDS,
+} from "@/components/setup/management-releases/model";
+import {
+  planMove,
+  rolloutRows,
+} from "@/components/setup/management-releases/rollout";
+import { equalJSON } from "@/lib/policy";
+import { messageOf } from "@/lib/text";
+import { deleteRefusalText, managementReleaseDeleteBlock } from "@/lib/usage";
+import { refOf } from "@/lib/write/refs";
+import {
+  adminChangeSchema,
+  changeSchema,
+  issuesOf,
+  runChange,
+  runPreview,
+} from "@/lib/write/run-change";
+import type { ApiError, Change, Preview, WriteResult } from "@/lib/write/types";
+import { liveLists } from "@/lib/write/live-lists";
+
+const releaseSchema = adminChangeSchema(["CamundaManagementRelease"]);
+const moveSchema = changeSchema.refine(
+  (c) =>
+    c.apply.length > 0 &&
+    c.apply.every(
+      (o) => o.kind === "CamundaManagementClusterClaim" && o.metadata.namespace,
+    ) &&
+    c.delete === undefined &&
+    c.create === undefined &&
+    c.force === undefined &&
+    c.directOnly === undefined &&
+    c.keep === undefined &&
+    c.remove === undefined,
+  { message: "A rollout changes only management plane claims." },
+);
+
+async function releaseErrors(change: Change): Promise<ApiError[]> {
+  const parsed = releaseSchema.safeParse(change);
+  if (!parsed.success) return issuesOf(parsed.error);
+  if (!parsed.data.delete?.length) return [];
+  try {
+    const live = await liveLists(USAGE_KINDS);
+    return parsed.data.delete.flatMap((ref): ApiError[] => {
+      const block = managementReleaseDeleteBlock(ref.name, live, []);
+      return block
+        ? [{ code: "Forbidden", message: deleteRefusalText(block), ref }]
+        : [];
+    });
+  } catch (error) {
+    return [
+      {
+        code: "Unavailable",
+        message: `Could not read the users of the management release. ${messageOf(error)}`,
+      },
+    ];
+  }
+}
+
+export async function previewManagementReleaseChange(
+  change: Change,
+): Promise<Preview> {
+  const errors = await releaseErrors(change);
+  return errors.length
+    ? { objects: [], errors }
+    : runPreview(change, releaseSchema);
+}
+
+export async function applyManagementReleaseChange(
+  change: Change,
+): Promise<WriteResult> {
+  const errors = await releaseErrors(change);
+  return errors.length
+    ? { ok: false, errors }
+    : runChange(change, releaseSchema);
+}
+
+async function moveErrors(input: Change): Promise<ApiError[]> {
+  const parsed = moveSchema.safeParse(input);
+  if (!parsed.success) return issuesOf(parsed.error);
+  const change = parsed.data;
+  const targets = Object.keys(change.preconditions ?? {}).filter((key) =>
+    key.startsWith("CamundaManagementRelease//"),
+  );
+  if (targets.length !== 1)
+    return [{ code: "Invalid", message: "Select one management release." }];
+  try {
+    const data = await liveLists(SOURCE_KINDS);
+    const release = data.releases.find(
+      (r) => `CamundaManagementRelease//${r.metadata.name}` === targets[0],
+    );
+    if (!release)
+      return [
+        { code: "Stale", message: "The target management release is gone." },
+      ];
+    const rows = rolloutRows(release, data);
+    const picked = [];
+    for (const object of change.apply) {
+      const ref = refOf(object);
+      const row = rows.find((r) => r.key === `${ref.namespace}/${ref.name}`);
+      if (!row?.action)
+        return [
+          {
+            code: "Stale",
+            message: row?.reason ?? "The management plane is gone.",
+            ref,
+          },
+        ];
+      picked.push(row);
+    }
+    const expected = planMove(picked, picked[0].action === "downgrade");
+    if (!expected)
+      return [
+        {
+          code: "Invalid",
+          message:
+            "Move each plane once and confirm each downgrade separately.",
+        },
+      ];
+    if (!equalJSON(expected.preconditions, change.preconditions))
+      return [
+        {
+          code: "Stale",
+          message:
+            "The management release, a plane or a claim changed. Review the move again.",
+        },
+      ];
+    if (!equalJSON(expected.apply, change.apply))
+      return [
+        {
+          code: "Invalid",
+          message:
+            "A move can change only the release and its exact downgrade confirmation.",
+        },
+      ];
+    return [];
+  } catch (error) {
+    return [
+      {
+        code: "Unavailable",
+        message: `Could not check the move. ${messageOf(error)}`,
+      },
+    ];
+  }
+}
+
+export async function previewManagementMove(change: Change): Promise<Preview> {
+  const errors = await moveErrors(change);
+  return errors.length
+    ? { objects: [], errors }
+    : runPreview(change, moveSchema);
+}
+
+/** Recheck every selection before passing the whole batch to the direct or Git writer. */
+export async function applyManagementMove(
+  change: Change,
+): Promise<WriteResult> {
+  const errors = await moveErrors(change);
+  return errors.length ? { ok: false, errors } : runChange(change, moveSchema);
+}

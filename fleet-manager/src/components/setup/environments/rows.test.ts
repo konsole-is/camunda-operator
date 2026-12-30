@@ -83,6 +83,7 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     databaseServerClasses: [],
     searchServerClasses: [],
     releases: [],
+    managementReleases: [],
     platformConfigs: [],
     ...s,
   };

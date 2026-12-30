@@ -51,6 +51,7 @@ export const SETUP_ITEMS: readonly SetupItem[] = [
   classesItem(DATABASE_CLASSES),
   classesItem(SEARCH_CLASSES),
   item("releases", "Releases", "release"),
+  item("management-releases", "Management releases", "management-release"),
   item("platform", "Platform", "platform-config"),
   item("connections", "Connections", "connection-contract"),
   item("plugins", "Plugins"),

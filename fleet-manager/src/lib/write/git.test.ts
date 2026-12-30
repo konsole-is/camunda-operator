@@ -2044,3 +2044,86 @@ describe("the credentials of the Git writer", slow, () => {
     });
   });
 });
+
+describe("management release Git writes", slow, () => {
+  it("writes releases into their own folder and multiple plane claims in one commit", async () => {
+    repo = await serveBareRepository();
+    const release = {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      metadata: { name: "next" },
+      spec: { identity: { version: "8.10.8" } },
+    };
+    const created = ok(
+      await writerFor().apply({ intent: "Create next", apply: [release] }),
+    );
+    expect(created.paths["CamundaManagementRelease//next"]).toBe(
+      "_cluster/camundamanagementreleases/next.yaml",
+    );
+    const claims = ["east", "west"].map((name) => ({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "CamundaManagementClusterClaim",
+      metadata: { name, namespace: "prod" },
+      spec: { releaseRef: "next" },
+    }));
+    for (const c of claims)
+      live.set(refKey(refOf(c)), {
+        ...c,
+        metadata: { ...c.metadata, resourceVersion: "2" },
+        spec: { releaseRef: "old" },
+      });
+    const move = {
+      intent: "Move planes",
+      apply: claims,
+      preconditions: {
+        "CamundaManagementClusterClaim/prod/east": "2",
+        "CamundaManagementClusterClaim/prod/west": "2",
+        "CamundaManagementRelease//next": "1",
+      },
+    };
+    live.set("CamundaManagementRelease//next", {
+      ...release,
+      metadata: { ...release.metadata, resourceVersion: "1" },
+    });
+    expect(await writerFor().apply(move)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict" }],
+    });
+    expect(await repo.log()).toEqual(["Create next", "Initial commit"]);
+    live.set("CamundaManagementRelease//next", {
+      ...release,
+      metadata: {
+        ...release.metadata,
+        resourceVersion: "1",
+        annotations: {
+          [REVISION_ANNOTATION]:
+            created.revisions["CamundaManagementRelease//next"],
+        },
+      },
+    });
+    const result = ok(await writerFor().apply(move));
+    expect(result.paths).toEqual({
+      "CamundaManagementClusterClaim/prod/east":
+        "prod/camundamanagementclusterclaims/east.yaml",
+      "CamundaManagementClusterClaim/prod/west":
+        "prod/camundamanagementclusterclaims/west.yaml",
+    });
+    expect(await repo.log()).toEqual([
+      "Move planes",
+      "Create next",
+      "Initial commit",
+    ]);
+  });
+  it("refuses a plane write before pushing a commit", async () => {
+    repo = await serveBareRepository();
+    const plane = {
+      kind: "CamundaManagementCluster",
+      apiVersion: "core.camunda.io/v1",
+      metadata: { name: "east", namespace: "prod" },
+    };
+    expect(
+      await writerFor().apply({ intent: "edit", apply: [plane] }),
+    ).toMatchObject({ ok: false, errors: [{ code: "Invalid" }] });
+    expect(await repo.log()).toEqual(["Initial commit"]);
+  });
+});
