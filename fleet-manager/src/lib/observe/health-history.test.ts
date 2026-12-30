@@ -499,6 +499,11 @@ describe("healthHistory", () => {
       },
     );
     const fetch = answer(
+      sample("Ready", "False", [0], -10, {
+        kind: "PluginRequest",
+        id: "team-a/orders.endpoint-1",
+        name: "orders.endpoint-1",
+      }),
       sample("Ready", "True", [0], -10, {
         kind: "PluginRequest",
         id: "team-a/orders.endpoint-0",
@@ -513,6 +518,7 @@ describe("healthHistory", () => {
     expect(labels[0]).toBe("Access (gateway-0)");
     expect(labels[1]).toBe("Access (gateway-1)");
     expect(history.rows[3].intervals[0].state).toBe("Ready");
+    expect(history.rows[4].intervals[0].state).toBe("Not ready");
     const url = new URL(fetch.mock.calls[0][0]);
     expect(url.href.length).toBeLessThan(8192);
     expect(url.searchParams.get("query")).toContain("orders[.]endpoint-31");
