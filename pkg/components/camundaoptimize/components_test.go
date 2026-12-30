@@ -79,9 +79,6 @@ func previewedPodTemplate(t *testing.T, objects []client.Object) corev1.PodTempl
 	return corev1.PodTemplateSpec{}
 }
 
-// The API server can refuse a PodDisruptionBudget, for example through an
-// admission policy. The Deployment is applied before it, and after everything
-// that its pods need.
 func TestOnlyTheBudgetIsRegisteredAfterTheDeployment(t *testing.T) {
 	t.Parallel()
 
@@ -92,6 +89,8 @@ func TestOnlyTheBudgetIsRegisteredAfterTheDeployment(t *testing.T) {
 			for _, comp := range comps {
 				objects := previewObjects(t, comp)
 				require.NotEmpty(t, objects)
+				// The API server can refuse a budget, for example through an
+				// admission policy, so it comes after the workload.
 				if _, ok := objects[len(objects)-1].(*policyv1.PodDisruptionBudget); ok {
 					objects = objects[:len(objects)-1]
 				}

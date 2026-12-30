@@ -107,9 +107,7 @@ var indexers = map[string]client.IndexerFunc{
 // DatabaseConfigs that name them, and Secrets (metadata only) through the
 // namespace and the contracts that reach them. The orchestration clusters are watched too, because the claim follows
 // their labels, and the CamundaOptimizes, because the login callbacks of the
-// realm follow their URLs. A PodDisruptionBudget reaches every management
-// cluster of its namespace, because one of another owner takes the place of
-// the budget of a workload.
+// realm follow their URLs.
 func (r *Reconciler) setupWatches(mgr ctrl.Manager) error {
 	for field, indexer := range indexers {
 		if err := mgr.GetFieldIndexer().IndexField(
@@ -168,6 +166,7 @@ func (r *Reconciler) setupWatches(mgr ctrl.Manager) error {
 		Watches(&v1.CamundaCluster{}, r.enqueueForCluster()).
 		Watches(&corev1.Namespace{}, r.enqueueForNamespace(), builder.OnlyMetadata).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
+		// A budget of another owner can take the place of the one of a workload.
 		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Named(controllerName).
 		Complete(r)

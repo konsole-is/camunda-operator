@@ -81,9 +81,7 @@ var indexers = map[string]client.IndexerFunc{
 // the rendered input without changing the CamundaCluster object. It also
 // watches its own kind a second time, so the
 // CamundaOptimizes that wait for an attached cluster hear that the holder of
-// the attachment went. A PodDisruptionBudget reaches every CamundaOptimize of
-// its namespace, because one of another owner takes the place of the budget of
-// the webapp. ServiceMonitors are not watched: the operator only
+// the attachment went. ServiceMonitors are not watched: the operator only
 // checks whether the Kubernetes cluster serves the kind. It also sets
 // EventRecorder, Metrics, and the uncached component client when they are nil.
 func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
@@ -157,6 +155,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 			})),
 		).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
+		// A budget of another owner can take the place of the one of the webapp.
 		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Named(controllerName).
 		Complete(r)

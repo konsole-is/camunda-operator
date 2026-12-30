@@ -127,9 +127,7 @@ var indexers = map[string]client.IndexerFunc{
 // SetupWithManager registers the controller, the reference indexes of the
 // clusters, the Secret index of the presets, and the watches. It owns the
 // workloads, Services, ServiceAccounts, and Secrets (metadata only) it
-// applies, and watches the broker claims by the camunda.io/cluster label. A
-// PodDisruptionBudget reaches every cluster of its namespace, because one of
-// another owner takes the place of the budget of a process.
+// applies, and watches the broker claims by the camunda.io/cluster label.
 // Every reference is watched: platform configs, presets, releases,
 // SearchConfigs, and object storage configs through the indexes,
 // DatabaseConfigs by namespace, DatabaseServerConfigs for every cluster, and
@@ -217,6 +215,7 @@ func (r *CamundaClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			refindex.Enqueue(cached, clusters, objectStorageRefsField, refindex.ObjectNamespacedName),
 		).
 		Watches(&v1.DatabaseConfig{}, r.enqueueInNamespace()).
+		// A budget of another owner can take the place of the one of a process.
 		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Watches(&v1.DatabaseServerConfig{}, r.enqueueAll()).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).

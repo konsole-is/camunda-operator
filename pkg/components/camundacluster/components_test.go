@@ -120,9 +120,6 @@ func TestCamundaClusterGoldens(t *testing.T) {
 	}
 }
 
-// The API server can refuse a PodDisruptionBudget, for example through an
-// admission policy. The workload is applied before it, and after everything
-// that its pods need.
 func TestOnlyTheBudgetIsRegisteredAfterTheWorkload(t *testing.T) {
 	t.Parallel()
 
@@ -132,6 +129,8 @@ func TestOnlyTheBudgetIsRegisteredAfterTheWorkload(t *testing.T) {
 		for _, comp := range enabledComponents(comps) {
 			objects := previewObjects(t, comp)
 			require.NotEmpty(t, objects)
+			// The API server can refuse a budget, for example through an
+			// admission policy, so it comes after the workload.
 			if _, ok := objects[len(objects)-1].(*policyv1.PodDisruptionBudget); ok {
 				objects = objects[:len(objects)-1]
 			}

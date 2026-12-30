@@ -336,8 +336,7 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // optimizeComponents are the components of one CamundaOptimize: all of them
-// are reconciled in order, and the ready ones make up Ready. budgetYields are
-// the PodDisruptionBudgets that take the place of the ones of the workloads.
+// are reconciled in order, and the ready ones make up Ready.
 type optimizeComponents struct {
 	all          []*component.Component
 	ready        []*component.Component

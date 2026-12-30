@@ -543,8 +543,7 @@ func (r *CamundaClusterReconciler) retryInterval() time.Duration {
 }
 
 // clusterComponents are the components of one cluster: all of them are
-// reconciled in order, and the ready ones make up Ready. budgetYields are the
-// PodDisruptionBudgets that take the place of the ones of the processes.
+// reconciled in order, and the ready ones make up Ready.
 type clusterComponents struct {
 	all          []*component.Component
 	ready        []*component.Component

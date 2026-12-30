@@ -88,8 +88,7 @@ func (r *Reconciler) attachmentHolder(
 // one reports ClusterAlreadyAttached and stops. Without this call its pods keep
 // running, and they carry the discovery labels of the new holder, so the
 // Services of both route to the pods of both and two importers write the same
-// indices. A budget that stays selects the pods of the new holder too, and
-// Kubernetes evicts no pod that two budgets select.
+// indices.
 //
 // The objects carry an owner reference, so deleting the CamundaOptimize
 // collects them. This path is for the CamundaOptimize that stays.
@@ -105,6 +104,7 @@ func (r *Reconciler) releaseWorkloads(ctx context.Context, optimize *v1.CamundaO
 			Name:      components.WorkloadName(optimize, comp),
 		}
 
+		// A budget that stays selects the pods of the new holder too.
 		owned := []client.Object{&appsv1.Deployment{}, &corev1.Service{}, &policyv1.PodDisruptionBudget{}}
 		if served {
 			owned = append(owned, &monitoringv1.ServiceMonitor{})
