@@ -104,12 +104,26 @@ seed:
       images:
         camunda: "registry.example.com/camunda/camunda"
         optimize: "registry.example.com/camunda/optimize"
+  - apiVersion: core.camunda.io/v1
+    kind: CamundaManagementRelease
+    metadata:
+      name: plane-8-9
+    spec:
+      identity:
+        version: "8.9.14"
+      console:
+        version: "8.9.133"
+      webModeler:
+        version: "8.9.15"
   - apiVersion: fleet.camunda.io/v1alpha1
     kind: Environment
     metadata:
       name: platform
     spec:
       displayName: Platform
+      managementReleases:
+        allowed: [plane-8-9]
+        default: plane-8-9
       platformConfigRef: oidc-platform
       sections:
         management-database:
@@ -210,10 +224,7 @@ seed:
           mail:
             fromAddress: modeler@example.com
             smtpHost: smtp.example.com
-      versions:
-        identity: "8.9.14"
-        console: "8.9.133"
-        webModeler: "8.9.15"
+      releaseRef: plane-8-9
       plugins:
         - section: management-database
           registration: existing-database-configs
