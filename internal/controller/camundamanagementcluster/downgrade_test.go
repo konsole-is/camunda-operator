@@ -175,9 +175,11 @@ func TestPartialRolloutUsesHigherWorkloadVersion(t *testing.T) {
 	mc.Spec.Suspend = false
 	check("", true)
 	observed := map[string]string{"hub": "8.10.10"}
-	require.Equal(t, &v1.ManagementDowngradeStatus{
-		Sequence: 1, Target: &versions, Observed: observed,
-	}, mc.Status.Downgrade)
+	require.Equal(
+		t, &v1.ManagementDowngradeStatus{
+			Sequence: 1, Target: &versions, Observed: observed,
+		}, mc.Status.Downgrade,
+	)
 	delete(mc.Annotations, components.AllowVersionDowngradeAnnotation)
 	check("", false)
 	approved := mc.DeepCopy()

@@ -73,7 +73,8 @@ type CamundaManagementClusterClaimSpec struct {
 	// The release supplies the versions. The database references come from the
 	// management-database section.
 	Management ManagementOverrides `json:"management"`
-	// ReleaseRef names a CamundaManagementRelease allowed by the Environment of the claim namespace.
+	// ReleaseRef names a CamundaManagementRelease.
+	// The Environment of the claim namespace must allow each new selection.
 	// Leave it unset to follow the current default.
 	// +kubebuilder:validation:MaxLength=253
 	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
@@ -301,8 +302,10 @@ type CamundaManagementClusterClaimStatus struct {
 	// reason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,
 	// InvalidReference, SlotConflict, or WiringCycle when the plane claim
 	// controller refuses the claim. The message names the cause. Otherwise
-	// Ready follows RequestsReady and ManagementClusterReady. When
-	// ManagementClusterReady has the reason Creating, Updating, Failing,
+	// Ready follows RequestsReady and ManagementClusterReady. If both are
+	// True but the database request reports Ready=False for its current
+	// generation, the claim reports Ready=False with that reason and message.
+	// When ManagementClusterReady has the reason Creating, Updating, Failing,
 	// Degraded, or Down, its message holds the Ready reason and message of
 	// the CamundaManagementCluster. If the CamundaManagementCluster has no
 	// Ready condition yet, the message says so. With other reasons, such as

@@ -241,7 +241,7 @@ The claim always deletes the `CamundaManagementCluster` `<claim>` first. Then it
 
 A refused claim keeps the requests and the plane that it created before. The claim checks itself again when the namespace, an `Environment`, a management release, the platform config, a section, or a registration changes.
 
-When the check passes, `Ready` follows two conditions:
+When the check passes, the claim reports two conditions.
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
@@ -254,7 +254,11 @@ When the check passes, `Ready` follows two conditions:
 | `ManagementClusterReady` | `Error` | The API server refused the `CamundaManagementCluster`. The message holds its answer. | Correct the claim. |
 | `ManagementClusterReady` | `Healthy` | The plane is ready. | Nothing. |
 
-`Ready` is `True` only when both are `True`. Otherwise, it takes the reason of the condition that blocks it, and its message starts with `requests:` or `managementcluster:`:
+If either condition blocks the claim, `Ready` takes its reason. The message starts with `requests:` or `managementcluster:`.
+
+Even when both conditions are `True`, the database request can report `Ready=False`. The claim then reports the reason and message from the request. For example, a server that refuses a PostgreSQL major change can keep serving its current databases. Restore the release's previous major or move the data to a new server.
+
+An access plugin can publish its outputs before the plane has endpoints. The claim uses those outputs to update the plane while the plugin waits for the endpoints.
 
 ```yaml
 status:

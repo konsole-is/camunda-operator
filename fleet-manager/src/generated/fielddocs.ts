@@ -2017,7 +2017,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identityProvider.keycloak.version": {
-        "description": "Version is the Keycloak version, as a full semantic version. Camunda\n8.9 supports only Keycloak 26. The image is\ncamunda/keycloak:quay-optimized-<version>, unless the platform config\nsets another repository.",
+        "description": "Version is the Keycloak version, as a full semantic version. Camunda\n8.9 supports only Keycloak 26. The default image is\ncamunda/keycloak:quay-optimized-<version>. A matching release pin\ntakes precedence over the platform repository.",
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.oidc": {
@@ -6761,7 +6761,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#pluginselection"
       },
       "spec.releaseRef": {
-        "description": "ReleaseRef names a CamundaManagementRelease allowed by the Environment of the claim namespace.\nLeave it unset to follow the current default.",
+        "description": "ReleaseRef names a CamundaManagementRelease.\nThe Environment of the claim namespace must allow each new selection.\nLeave it unset to follow the current default.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.suspend": {
@@ -6773,7 +6773,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaim"
       },
       "status.conditions": {
-        "description": "Conditions report the state of the claim. Ready is False with the\nreason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,\nInvalidReference, SlotConflict, or WiringCycle when the plane claim\ncontroller refuses the claim. The message names the cause. Otherwise\nReady follows RequestsReady and ManagementClusterReady. When\nManagementClusterReady has the reason Creating, Updating, Failing,\nDegraded, or Down, its message holds the Ready reason and message of\nthe CamundaManagementCluster. If the CamundaManagementCluster has no\nReady condition yet, the message says so. With other reasons, such as\nError or PrerequisiteNotMet, the message gives that cause. While the\nclaim is deleted and waits for objects, Ready is False with the reason\nDeleting, and the message names those objects.",
+        "description": "Conditions report the state of the claim. Ready is False with the\nreason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,\nInvalidReference, SlotConflict, or WiringCycle when the plane claim\ncontroller refuses the claim. The message names the cause. Otherwise\nReady follows RequestsReady and ManagementClusterReady. If both are\nTrue but the database request reports Ready=False for its current\ngeneration, the claim reports Ready=False with that reason and message.\nWhen ManagementClusterReady has the reason Creating, Updating, Failing,\nDegraded, or Down, its message holds the Ready reason and message of\nthe CamundaManagementCluster. If the CamundaManagementCluster has no\nReady condition yet, the message says so. With other reasons, such as\nError or PrerequisiteNotMet, the message gives that cause. While the\nclaim is deleted and waits for objects, Ready is False with the reason\nDeleting, and the message names those objects.",
         "anchor": "#camundamanagementclusterclaimstatus"
       },
       "status.environment": {

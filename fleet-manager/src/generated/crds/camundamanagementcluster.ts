@@ -3978,9 +3978,9 @@ export interface CamundaManagementClusterSpec {
       };
       /**
        * Version is the Keycloak version, as a full semantic version. Camunda
-       * 8.9 supports only Keycloak 26. The image is
-       * camunda/keycloak:quay-optimized-<version>, unless the platform config
-       * sets another repository.
+       * 8.9 supports only Keycloak 26. The default image is
+       * camunda/keycloak:quay-optimized-<version>. A matching release pin
+       * takes precedence over the platform repository.
        */
       version?: string;
     };

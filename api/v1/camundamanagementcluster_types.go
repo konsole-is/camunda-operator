@@ -279,9 +279,9 @@ type IdentityProviderSpec struct {
 // the Keycloak Operator.
 type ManagedKeycloakSpec struct {
 	// Version is the Keycloak version, as a full semantic version. Camunda
-	// 8.9 supports only Keycloak 26. The image is
-	// camunda/keycloak:quay-optimized-<version>, unless the platform config
-	// sets another repository.
+	// 8.9 supports only Keycloak 26. The default image is
+	// camunda/keycloak:quay-optimized-<version>. A matching release pin
+	// takes precedence over the platform repository.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`

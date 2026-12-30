@@ -274,6 +274,8 @@ func TestManagementDatabasesUseThePlaneRelease(t *testing.T) {
 	assert.Empty(t, server.Spec.ReleaseRef)
 }
 
+// With Orphan, garbage collection follows an owner reference that stays, so
+// the finalizer waits until no object references the request.
 func TestManagementDatabasesCleanupWaitsForEveryObjectThatTheRequestCanOwn(t *testing.T) {
 	for _, policy := range []pluginsv1alpha1.DeletionPolicy{
 		pluginsv1alpha1.DeletionPolicyDelete,
