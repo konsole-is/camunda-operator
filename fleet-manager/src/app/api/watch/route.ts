@@ -23,7 +23,8 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
-  return new Response(watchStream(defaultCache(), watches, request.signal), {
+  const ended = AbortSignal.any([request.signal, access.ended]);
+  return new Response(watchStream(defaultCache(), watches, ended), {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the compression of Next.js from buffering the stream.

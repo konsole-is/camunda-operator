@@ -27,7 +27,10 @@ export async function GET(request: Request): Promise<Response> {
   }
   let lines: ReadableStream<string>;
   try {
-    lines = await followPodLog(req, request.signal);
+    lines = await followPodLog(
+      req,
+      AbortSignal.any([request.signal, access.ended]),
+    );
   } catch (error) {
     if (error instanceof PodLogNotFound) {
       return new Response(error.message, { status: 404 });
