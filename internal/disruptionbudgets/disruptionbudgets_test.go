@@ -42,7 +42,11 @@ func TestOthersLeavesOutTheBudgetsOfTheOwnerAndOfOtherNamespaces(t *testing.T) {
 		obj := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: name}}
 		if controller != "" {
 			obj.OwnerReferences = []metav1.OwnerReference{{
-				APIVersion: "core.camunda.io/v1", Kind: "CamundaCluster", Name: "demo", UID: controller, Controller: new(true),
+				APIVersion: "core.camunda.io/v1",
+				Kind:       "CamundaCluster",
+				Name:       "demo",
+				UID:        controller,
+				Controller: new(true),
 			}}
 		}
 		return obj

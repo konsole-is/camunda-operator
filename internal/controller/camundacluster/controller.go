@@ -327,19 +327,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
 
 	cred.stageFailure(&cluster, priorAdminSecret)
-	// The claim reason is the gate that Suspended reports to extensions and
-	// backups, so it stays while the apply fails. The message carries the
-	// error, and the component conditions carry the state of each workload.
-	switch {
-	case len(cluster.SuspensionHolds()) > 0:
-		conditions.Stage(&cluster, suspensionHeld(&cluster, reconcileErr))
-	case in.Storage.Holder != nil:
-		conditions.Stage(&cluster, storageHeld(&cluster, in.Storage.Holder, reconcileErr))
-	case in.Storage.Handover != nil:
-		conditions.Stage(&cluster, storageHandover(&cluster, in.Storage.Handover, reconcileErr))
-	default:
-		conditions.Stage(&cluster, conditions.Aggregate(&cluster, built.ready...))
-	}
+	stageReady(&cluster, in, built.ready, reconcileErr)
 	cluster.Status.Volumes = storage.volumes()
 	// A refused apply leaves the processes on what they run.
 	if !built.anyFailed(failed, components.ManagementComponents(in.Effective)...) {
@@ -385,6 +373,30 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 
 	return ctrl.Result{RequeueAfter: wait}, nil
+}
+
+// stageReady stages Ready after an apply of the components: the hold on the
+// cluster or on its backend when there is one, and otherwise the aggregate of
+// the components in ready. reconcileErr is the error of the apply, or nil.
+func stageReady(
+	cluster *v1.CamundaCluster,
+	in components.Input,
+	ready []*component.Component,
+	reconcileErr error,
+) {
+	// The claim reason is the gate that Suspended reports to extensions and
+	// backups, so it stays while the apply fails. The message carries the
+	// error, and the component conditions carry the state of each workload.
+	switch {
+	case len(cluster.SuspensionHolds()) > 0:
+		conditions.Stage(cluster, suspensionHeld(cluster, reconcileErr))
+	case in.Storage.Holder != nil:
+		conditions.Stage(cluster, storageHeld(cluster, in.Storage.Holder, reconcileErr))
+	case in.Storage.Handover != nil:
+		conditions.Stage(cluster, storageHandover(cluster, in.Storage.Handover, reconcileErr))
+	default:
+		conditions.Stage(cluster, conditions.Aggregate(cluster, ready...))
+	}
 }
 
 // reportFailedPreCheck stages the failure of a pre-check on Ready, holds at

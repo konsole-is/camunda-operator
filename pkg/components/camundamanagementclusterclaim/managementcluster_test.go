@@ -130,7 +130,7 @@ func TestManagementClusterCarriesTheClaimFields(t *testing.T) {
 	in := fullInput(t)
 	in.Claim.Spec.Suspend = true
 	in.Claim.Spec.ManagementAuthConfigName = "team-auth"
-	budget := &v1.PodDisruptionBudgetSpec{Enabled: ptr.To(false)}
+	budget := &v1.PodDisruptionBudgetSpec{Enabled: new(false)}
 	in.Claim.Spec.Management.IdentityProvider.Keycloak.PodDisruptionBudget = budget
 	in.Claim.Spec.ClusterSelector = &metav1.LabelSelector{MatchLabels: map[string]string{"team": "a"}}
 

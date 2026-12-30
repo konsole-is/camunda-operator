@@ -103,7 +103,10 @@ func (r *Reporter) Report(recorder events.EventRecorder, owner client.Object, yi
 		recorder.Eventf(
 			owner,
 			&policyv1.PodDisruptionBudget{
-				TypeMeta:   metav1.TypeMeta{APIVersion: policyv1.SchemeGroupVersion.String(), Kind: "PodDisruptionBudget"},
+				TypeMeta: metav1.TypeMeta{
+					APIVersion: policyv1.SchemeGroupVersion.String(),
+					Kind:       "PodDisruptionBudget",
+				},
 				ObjectMeta: metav1.ObjectMeta{Namespace: owner.GetNamespace(), Name: yield.Budget},
 			},
 			corev1.EventTypeNormal,

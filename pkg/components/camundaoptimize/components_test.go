@@ -172,7 +172,10 @@ func TestResourcesCarryTheReferencedClusterLabel(t *testing.T) {
 		}
 	}
 	assert.Equal(
-		t, 7, seen, "two components with a Deployment, a Service, and a ServiceMonitor each, and the budget of the webapp",
+		t,
+		7,
+		seen,
+		"two components with a Deployment, a Service, and a ServiceMonitor each, and the budget of the webapp",
 	)
 }
 
