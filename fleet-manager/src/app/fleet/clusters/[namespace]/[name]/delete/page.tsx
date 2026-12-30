@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { requirePage } from "@/lib/auth/access";
 import { writeMode } from "@/lib/write/writer";
 import { DeletePage } from "./delete-page";
 import { loadDeleteClusterPage } from "./load";
@@ -6,6 +7,7 @@ import { loadDeleteClusterPage } from "./load";
 export default async function DeleteClusterPage({
   params,
 }: PageProps<"/fleet/clusters/[namespace]/[name]/delete">) {
+  await requirePage("cluster-manager");
   const { namespace, name } = await params;
   const data = await loadDeleteClusterPage(namespace, name);
   if (!data) notFound();

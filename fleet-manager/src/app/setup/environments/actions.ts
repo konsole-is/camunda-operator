@@ -1,6 +1,7 @@
 "use server";
 
 import type { V1Namespace } from "@kubernetes/client-node";
+import { requireAction } from "@/lib/auth/access";
 import { environmentDeleteBlock } from "@/lib/usage";
 import { type DeleteRule, deleteRefusals } from "@/lib/write/delete-refusals";
 import {
@@ -17,13 +18,14 @@ const environmentSchema = adminChangeSchema(["Environment"]);
 export async function previewEnvironmentChange(
   change: Change,
 ): Promise<Preview> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(
     change,
     environmentSchema,
     environmentRule,
   );
   if (errors.length > 0) return { objects: [], errors };
-  return runPreview(change, environmentSchema);
+  return runPreview(person, change, environmentSchema);
 }
 
 /**
@@ -36,25 +38,28 @@ export async function previewEnvironmentChange(
 export async function applyEnvironmentChange(
   change: Change,
 ): Promise<WriteResult> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(
     change,
     environmentSchema,
     environmentRule,
   );
   if (errors.length > 0) return { ok: false, errors };
-  return runChange(change, environmentSchema);
+  return runChange(person, change, environmentSchema);
 }
 
 /** previewNamespaceLabel is the dry run of the environment label of one namespace. */
 export async function previewNamespaceLabel(change: Change): Promise<Preview> {
-  return runPreview(change, namespaceLabelChangeSchema);
+  const person = await requireAction("admin");
+  return runPreview(person, change, namespaceLabelChangeSchema);
 }
 
 /** applyNamespaceLabel sets the environment label of one namespace on the cluster, also in Git mode. */
 export async function applyNamespaceLabel(
   change: Change,
 ): Promise<WriteResult> {
-  return runChange(change, namespaceLabelChangeSchema);
+  const person = await requireAction("admin");
+  return runChange(person, change, namespaceLabelChangeSchema);
 }
 
 const ENVIRONMENT_DELETE_KINDS = { namespaces: "Namespace" } as const;

@@ -1,12 +1,14 @@
 "use server";
 
+import { requireAction } from "@/lib/auth/access";
 import { runChange, runPreview } from "@/lib/write/run-change";
 import { settingsChangeSchema } from "@/lib/write/settings-schema";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
 
 /** previewSettingsChange is the dry run of a change of ECKSettings, under the rules of applySettingsChange. */
 export async function previewSettingsChange(change: Change): Promise<Preview> {
-  return runPreview(change, settingsChangeSchema("ECKSettings"));
+  const person = await requireAction("admin");
+  return runPreview(person, change, settingsChangeSchema("ECKSettings"));
 }
 
 /**
@@ -18,5 +20,6 @@ export async function previewSettingsChange(change: Change): Promise<Preview> {
 export async function applySettingsChange(
   change: Change,
 ): Promise<WriteResult> {
-  return runChange(change, settingsChangeSchema("ECKSettings"));
+  const person = await requireAction("admin");
+  return runChange(person, change, settingsChangeSchema("ECKSettings"));
 }

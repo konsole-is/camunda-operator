@@ -3,6 +3,7 @@
 import { planeContractHolder } from "@/components/setup/connections/draft";
 import type { ConnectionPageData } from "@/components/setup/connections/sources";
 import { contractsOf } from "@/components/setup/connections/tabs";
+import { requireAction } from "@/lib/auth/access";
 import { unreadChangeText, unreadDeleteText } from "@/lib/k8s/unread";
 import {
   CONTRACT_KINDS,
@@ -39,9 +40,10 @@ import { loadConnections } from "./load";
  * of one connection contract, under the rules of applyContractChange.
  */
 export async function previewContractChange(change: Change): Promise<Preview> {
+  const person = await requireAction("admin");
   const checked = await check(change);
   if ("errors" in checked) return { objects: [], errors: checked.errors };
-  return runPreview(checked.change, checked.schema);
+  return runPreview(person, checked.change, checked.schema);
 }
 
 /**
@@ -68,9 +70,10 @@ export async function previewContractChange(change: Change): Promise<Preview> {
 export async function applyContractChange(
   change: Change,
 ): Promise<WriteResult> {
+  const person = await requireAction("admin");
   const checked = await check(change);
   if ("errors" in checked) return { ok: false, errors: checked.errors };
-  return runChange(checked.change, checked.schema);
+  return runChange(person, checked.change, checked.schema);
 }
 
 async function check(

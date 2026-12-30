@@ -1,4 +1,5 @@
 import { PresetCreateLive } from "@/components/setup/presets/preset-create";
+import { requirePage } from "@/lib/auth/access";
 import { writeMode } from "@/lib/write/writer";
 import { applyPresetChange, previewPresetChange } from "../presets/actions";
 import { loadPresets } from "../presets/load";
@@ -8,6 +9,7 @@ import { loadPresets } from "../presets/load";
 export const dynamic = "force-dynamic";
 
 export default async function NewPresetPage() {
+  await requirePage("admin");
   const [initial, mode] = await Promise.all([
     loadPresets(),
     writeMode().catch(() => undefined),

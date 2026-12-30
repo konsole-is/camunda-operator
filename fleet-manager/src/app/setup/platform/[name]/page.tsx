@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { PlatformDetailLive } from "@/components/setup/platform/platform-detail";
+import { requirePage } from "@/lib/auth/access";
 import { loadImagesTable } from "@/lib/bundled/images";
 import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function PlatformConfigPage({
   params,
 }: PageProps<"/setup/platform/[name]">) {
+  await requirePage("admin");
   const { name } = await params;
   const [sources, mode, imagesTable] = await Promise.all([
     loadPlatformSources(),

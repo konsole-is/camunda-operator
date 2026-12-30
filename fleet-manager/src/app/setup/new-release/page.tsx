@@ -1,4 +1,5 @@
 import { ReleaseCreateLive } from "@/components/setup/releases/release-create";
+import { requirePage } from "@/lib/auth/access";
 import { loadImagesTable } from "@/lib/bundled/images";
 import { writeMode } from "@/lib/write/writer";
 import {
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function NewReleasePage({
   searchParams,
 }: PageProps<"/setup/new-release">) {
+  await requirePage("admin");
   const { from } = await searchParams;
   const [sources, mode, imagesTable] = await Promise.all([
     loadReleases(),

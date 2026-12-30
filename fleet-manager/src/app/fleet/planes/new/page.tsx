@@ -1,4 +1,5 @@
 import { PlaneCreateFlow } from "@/components/planes/create/plane-create-flow";
+import { requirePage } from "@/lib/auth/access";
 import { loadImagesTable } from "@/lib/bundled/images";
 import { list } from "@/lib/k8s/read";
 import { ACCESS_SECTION, SECTION_LABEL } from "@/lib/labels";
@@ -10,6 +11,7 @@ import { createPlane, previewPlaneCreate } from "./actions";
 export const dynamic = "force-dynamic";
 
 export default async function NewPlanePage() {
+  await requirePage("cluster-manager");
   // A failed read gives no objects of that kind. The watch of the kind
   // then shows its error above the steps.
   const [

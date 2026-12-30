@@ -1,4 +1,7 @@
-export default function SetupPage() {
+import { requirePage } from "@/lib/auth/access";
+
+export default async function SetupPage() {
+  await requirePage("admin");
   return (
     <h1 className="font-heading text-3xl font-bold tracking-[-0.02em]">
       Setup

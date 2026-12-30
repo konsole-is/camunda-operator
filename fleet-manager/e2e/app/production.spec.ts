@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -32,4 +33,22 @@ test("a production build holds none of the test readers", async () => {
     }
   }
   expect(holding).toEqual([]);
+});
+
+test("a production build does not start with half of a login configuration", () => {
+  const { status, stdout, stderr } = spawnSync(
+    "./node_modules/.bin/next",
+    ["start", "--hostname", "127.0.0.1", "--port", "0"],
+    {
+      env: {
+        ...process.env,
+        FLEET_ENVTEST_BUILD: "0",
+        FLEET_AUTH_ADMIN_GROUP: "platform-admins",
+      },
+      encoding: "utf8",
+      timeout: 60_000,
+    },
+  );
+  expect(stdout + stderr).toContain("FLEET_AUTH_ISSUER_URL is not set");
+  expect(status).toBe(1);
 });

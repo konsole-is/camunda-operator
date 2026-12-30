@@ -1,4 +1,5 @@
 import { PlatformCreateLive } from "@/components/setup/platform/platform-create";
+import { requirePage } from "@/lib/auth/access";
 import { loadImagesTable } from "@/lib/bundled/images";
 import { writeMode } from "@/lib/write/writer";
 import {
@@ -12,6 +13,7 @@ import { loadPlatformSources } from "../platform/load";
 export const dynamic = "force-dynamic";
 
 export default async function NewPlatformConfigPage() {
+  await requirePage("admin");
   const [sources, mode, imagesTable] = await Promise.all([
     loadPlatformSources(),
     writeMode().catch(() => undefined),

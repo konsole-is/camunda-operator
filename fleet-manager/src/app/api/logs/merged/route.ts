@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { MAX_LOG_STREAMS } from "@/lib/observe/logs";
 import {
   PodLogNotFound,
@@ -17,6 +18,8 @@ export const dynamic = "force-dynamic";
 class BadParameter extends Error {}
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   let reqs: PodLogRequest[];
   try {
     reqs = parseRequests(new URL(request.url).searchParams);

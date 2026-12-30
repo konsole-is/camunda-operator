@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { ReleaseDetailLive } from "@/components/setup/releases/release-detail";
 import { releaseTabOf } from "@/components/setup/releases/release-tabs";
+import { requirePage } from "@/lib/auth/access";
 import { loadImagesTable } from "@/lib/bundled/images";
 import { knownAbsent } from "@/lib/k8s/snapshot";
 import { listSecretRefsIn } from "@/lib/secrets";
@@ -22,6 +23,7 @@ export default async function ReleasePage({
   params,
   searchParams,
 }: PageProps<"/setup/releases/[name]">) {
+  await requirePage("admin");
   const { name } = await params;
   const { tab } = await searchParams;
   const [sources, rollout, mode, imagesTable] = await Promise.all([

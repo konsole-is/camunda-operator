@@ -2,6 +2,7 @@
 
 import { RELEASE_SOURCE_KINDS } from "@/components/setup/releases/source-kinds";
 import type { ReleasesData } from "@/components/setup/releases/sources";
+import { requireAction } from "@/lib/auth/access";
 import { RELEASE_DELETE_KINDS, releaseDeleteBlock } from "@/lib/usage";
 import { type DeleteRule, deleteRefusals } from "@/lib/write/delete-refusals";
 import {
@@ -17,9 +18,10 @@ const releaseSchema = adminChangeSchema(["CamundaRelease"]);
 
 /** previewReleaseChange is the dry run of a create, an update, or a delete of CamundaReleases, under the rules of applyReleaseChange. */
 export async function previewReleaseChange(change: Change): Promise<Preview> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(change, releaseSchema, releaseRule);
   if (errors.length > 0) return { objects: [], errors };
-  return runPreview(change, releaseSchema);
+  return runPreview(person, change, releaseSchema);
 }
 
 /**
@@ -30,9 +32,10 @@ export async function previewReleaseChange(change: Change): Promise<Preview> {
  * one, with each user named, or any delete while a list cannot be read.
  */
 export async function applyReleaseChange(change: Change): Promise<WriteResult> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(change, releaseSchema, releaseRule);
   if (errors.length > 0) return { ok: false, errors };
-  return runChange(change, releaseSchema);
+  return runChange(person, change, releaseSchema);
 }
 
 const releaseRule: DeleteRule<typeof RELEASE_SOURCE_KINDS> = {
@@ -46,7 +49,8 @@ const releaseRule: DeleteRule<typeof RELEASE_SOURCE_KINDS> = {
 
 /** previewReleaseMove is the dry run of a move of cluster claims to a release, with the checks of runClaimMove. */
 export async function previewReleaseMove(change: Change): Promise<Preview> {
-  return previewClaimMove(change);
+  const person = await requireAction("admin");
+  return previewClaimMove(person, change);
 }
 
 /**
@@ -54,5 +58,6 @@ export async function previewReleaseMove(change: Change): Promise<Preview> {
  * writer of the settings, as one change. runClaimMove says what it refuses.
  */
 export async function applyReleaseMove(change: Change): Promise<WriteResult> {
-  return runClaimMove(change);
+  const person = await requireAction("admin");
+  return runClaimMove(person, change);
 }
