@@ -64,11 +64,6 @@ const SuffixDatabaseServerAccount = "-postgres"
 // spec.identity.serviceAccountName.
 const SuffixSearchServerAccount = "-es"
 
-// ManagementDatabaseServerVersion is the PostgreSQL major version of the
-// server of management-database-server when its parameters set none. Management
-// Identity supports PostgreSQL 14 to 17.
-const ManagementDatabaseServerVersion = "17"
-
 // The output keys of the core sections. A registration that serves a
 // section writes the outputs of the section. The outputs of the section
 // management-database are the outputs of planedatabases.All.

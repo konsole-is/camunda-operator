@@ -196,9 +196,9 @@ var _ = Describe("Writer", Ordered, func() {
 		}),
 		Entry("management-database-server", "management-database-server", wantRegistration{
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeDefault,
-			required: []string{"class"},
+			required: []string{"class", "releaseRef"},
 			properties: []string{
-				"class", "version", "databases", "size", "instances", "storageSize", "parameters", "overrides",
+				"class", "releaseRef", "databases", "size", "instances", "storageSize", "parameters", "overrides",
 			},
 			claimEditable: []string{"class", "overrides"},
 			inputs:        map[string]string{"storageClassName": "volume-encryption/storageClassName"},

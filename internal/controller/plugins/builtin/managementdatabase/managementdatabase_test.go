@@ -21,6 +21,8 @@ import (
 	"strings"
 	"testing"
 
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/component/concepts"
 	"github.com/stretchr/testify/assert"
@@ -95,8 +97,8 @@ func TestManagementDatabasesWaitForAMissingDatabaseConfig(t *testing.T) {
 
 func TestManagementDatabasesWithoutDatabasesWritesTheServerOnly(t *testing.T) {
 	for name, parameters := range map[string]string{
-		"empty list":   `{"class":"cloudnative-pg","storageSize":"20Gi","databases":[]}`,
-		"no databases": `{"class":"cloudnative-pg","storageSize":"20Gi"}`,
+		"empty list":   `{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"20Gi","databases":[]}`,
+		"no databases": `{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"20Gi"}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			request := planeRequest(`[]`)
@@ -257,19 +259,21 @@ func TestManagementDatabasesTakeTheStorageClassInput(t *testing.T) {
 	assert.Equal(t, "encrypted", *server.Spec.Storage.ClassName)
 }
 
-func TestManagementDatabasesSetThePostgreSQLVersion(t *testing.T) {
-	request := planeRequest(`["identity"]`)
-	assert.Equal(
-		t, pluginstartup.ManagementDatabaseServerVersion, previewServer(t, buildFor(t, request)).Spec.Version,
-		"an absent version takes the default of the schema",
-	)
-
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","storageSize":"20Gi","version":"16"}`)
-	assert.Equal(t, "16", previewServer(t, buildFor(t, request)).Spec.Version)
+func TestManagementDatabasesRequireRelease(t *testing.T) {
+	for _, raw := range []string{`{"class":"pg"}`, `{"class":"pg","version":"17","releaseRef":"plane"}`} {
+		_, err := decodeManagementParameters(&apiextensionsv1.JSON{Raw: []byte(raw)})
+		require.Error(t, err)
+	}
 }
 
-// With Orphan, garbage collection follows an owner reference that stays, so
-// the finalizer waits until no object references the request.
+func TestManagementDatabasesUseThePlaneRelease(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	server := previewServer(t, buildFor(t, request))
+	assert.Equal(t, "plane", server.Spec.ManagementReleaseRef)
+	assert.Empty(t, server.Spec.Version)
+	assert.Empty(t, server.Spec.ReleaseRef)
+}
+
 func TestManagementDatabasesCleanupWaitsForEveryObjectThatTheRequestCanOwn(t *testing.T) {
 	for _, policy := range []pluginsv1alpha1.DeletionPolicy{
 		pluginsv1alpha1.DeletionPolicyDelete,
@@ -295,7 +299,7 @@ func TestManagementDatabasesCleanupWaitsForEveryObjectThatTheRequestCanOwn(t *te
 func TestManagementDatabasesRefuseAnUnknownParameter(t *testing.T) {
 	request := planeRequest(`["identity"]`)
 	request.Spec.Parameters.Raw = []byte(
-		`{"class":"cloudnative-pg","storageSize":"20Gi","databases":["identity"],"Databases":[]}`,
+		`{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"20Gi","databases":["identity"],"Databases":[]}`,
 	)
 
 	_, err := Handler{}.Build(request, nil)
@@ -320,7 +324,7 @@ func TestManagementDatabasesRefuseParametersThatMergeOverTheLimitOfTheServer(t *
 		return "{" + strings.Join(out, ",") + "}"
 	}
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"],` +
 		`"parameters":` + members(0, 40) + `,"overrides":{"parameters":` + members(40, 65) + `}}`)
 
 	_, err := Handler{}.Build(request, nil)
@@ -349,7 +353,9 @@ func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			request := planeRequest(`["identity"]`)
-			request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` + tt.size + `}`)
+			request.Spec.Parameters.Raw = []byte(
+				`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"],` + tt.size + `}`,
+			)
 
 			_, err := Handler{}.Build(request, nil)
 
@@ -366,7 +372,7 @@ func TestManagementDatabasesRefuseASizeThatTheServerRefuses(t *testing.T) {
 // server never gets that size.
 func TestManagementDatabasesCheckOnlyTheSizeThatTheServerGets(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"],` +
 		`"size":{"resources":{"requests":{"memory":"2Gi"},"limits":{"memory":"1Gi"}}},` +
 		`"overrides":{"size":{"instanceClass":"db.t4g.large"}}}`)
 
@@ -419,7 +425,7 @@ var removedItem = pluginsv1alpha1.SummaryItem{
 func planeRequest(databases string) *pluginsv1alpha1.PluginRequest {
 	request := requestFor(
 		pluginstartup.RegistrationManagementDatabaseServer,
-		`{"class":"cloudnative-pg","storageSize":"20Gi","databases":`+databases+`}`,
+		`{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"20Gi","databases":`+databases+`}`,
 	)
 	request.Spec.ClaimRef = pluginsv1alpha1.ClaimRef{
 		Kind: pluginsv1alpha1.ClaimKindCamundaManagementClusterClaim,
@@ -476,7 +482,7 @@ func databaseConfig(name string) *v1.DatabaseConfig {
 
 func TestManagementDatabasesSetTheClassAndTheSize(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"],` +
 		`"size":{"resources":{"requests":{"cpu":"1"}}},"instances":2,"storageSize":"20Gi",` +
 		`"overrides":{"storageSize":"30Gi"}}`)
 
@@ -493,7 +499,7 @@ func TestManagementDatabasesSetTheClassAndTheSize(t *testing.T) {
 // of the registration one name at a time, unlike overrides.size.
 func TestManagementDatabasesMergeTheOverrideParametersOverTheRegistrationOnes(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"],` +
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"],` +
 		`"parameters":{"work_mem":"8MB","max_connections":"200"},` +
 		`"overrides":{"parameters":{"work_mem":"32MB","log_min_duration_statement":"1s"}}}`)
 
@@ -518,7 +524,7 @@ func TestManagementDatabasesSetNoParametersWithoutOne(t *testing.T) {
 // none on.
 func TestManagementDatabasesSetNoStorageSizeWithoutOne(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg"}`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane"}`)
 
 	server := previewServer(t, buildFor(t, request))
 	assert.Nil(t, server.Spec.Storage)
@@ -528,7 +534,7 @@ func TestManagementDatabasesSetNoStorageSizeWithoutOne(t *testing.T) {
 // without one keeps the live size.
 func TestManagementDatabasesKeepTheLiveStorageSizeOfARequestWithoutOne(t *testing.T) {
 	request := planeRequest(`["identity"]`)
-	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","databases":["identity"]}`)
+	request.Spec.Parameters.Raw = []byte(`{"class":"cloudnative-pg","releaseRef":"plane","databases":["identity"]}`)
 
 	s, err := Handler{}.Build(request, liveServer("cloudnative-pg", "encrypted", "50Gi"))
 	require.NoError(t, err)

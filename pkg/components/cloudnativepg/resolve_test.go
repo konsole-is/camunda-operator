@@ -112,7 +112,7 @@ func TestResolveDefaultsTheServiceAccountName(t *testing.T) {
 func TestResolveTakesTheReleaseVersionUnderTheServer(t *testing.T) {
 	t.Parallel()
 
-	release := &v1.CamundaReleaseSpec{DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "16"}}
+	release := &v1.ReleaseDatabaseServerSpec{Version: "16"}
 
 	values, err := Resolve(resolveServer(), nil, release)
 	require.NoError(t, err)

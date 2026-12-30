@@ -2549,6 +2549,38 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("resolves the management release independently and refuses a change of major", func() {
+		server, _, clusterRelease := serverOnSettings("")
+		writeSuperuserSecret(server)
+		makeClusterHealthy(server, "7000000000000000014")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &current)).To(Succeed())
+			current.Spec.ReleaseRef = ""
+			current.Spec.ManagementReleaseRef = clusterRelease.Name
+			g.Expect(k8sClient.Update(ctx, &current)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(conditionOf(server, v1.ConditionReady)).To(HaveField("Reason", v1.ReasonInvalidReference))
+		}, timeout, interval).Should(Succeed())
+		release := &v1.CamundaManagementRelease{
+			ObjectMeta: metav1.ObjectMeta{Name: clusterRelease.Name},
+			Spec: v1.CamundaManagementReleaseSpec{
+				Identity:       v1.ManagementAppRelease{Version: "8.10.7"},
+				DatabaseServer: &v1.ManagementDatabaseRelease{Version: "17"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, release)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		release.Spec.DatabaseServer.Version = "18"
+		Expect(k8sClient.Update(ctx, release)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(conditionOf(server, v1.ConditionReady)).To(HaveField("Reason", v1.ReasonVersionChangeRefused))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	// Admission cannot catch this either: a release can raise the version, and
 	// the major the data directory runs is on the CloudNativePG cluster rather
 	// than on the spec.

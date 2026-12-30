@@ -71,7 +71,7 @@ const goldenServerUID = "b7e4d2a1-3c58-4f60-9a1d-2e5f8c0b4d71"
 type goldenFixture struct {
 	server   *v1.DatabaseServer
 	settings *providersv1.CloudNativePGSettingsSpec
-	release  *v1.CamundaReleaseSpec
+	release  *v1.ReleaseDatabaseServerSpec
 }
 
 // resolve returns the server of f and the values that it renders from.
@@ -110,10 +110,7 @@ func goldenMinimalDatabaseServer() goldenFixture {
 			},
 		},
 		settings: &providersv1.CloudNativePGSettingsSpec{ImageRepository: DefaultImageRepository},
-		release: &v1.CamundaReleaseSpec{
-			Version:        "8.9.18",
-			DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"},
-		},
+		release:  &v1.ReleaseDatabaseServerSpec{Version: "17"},
 	}
 }
 
