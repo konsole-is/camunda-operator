@@ -68,13 +68,28 @@ func TestKeycloakDowngradeWithLeadingZero(t *testing.T) {
 }
 
 func TestMissingWorkloadKeepsObservedVersion(t *testing.T) {
-	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test"}}
+	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test", UID: "plane"}}
 	mc.Spec.Identity.Version = "8.9.15"
 	mc.Status.Versions = &v1.ManagementVersions{Identity: "8.9.14"}
 	mc.Status.Downgrade = &v1.ManagementDowngradeStatus{Observed: map[string]string{"identity": "8.9.16"}}
 	r := &Reconciler{APIReader: fake.NewClientBuilder().Build()}
-	_, err := r.guardVersions(context.Background(), mc)
+	ctx := context.Background()
+	_, err := r.guardVersions(ctx, mc)
 	require.ErrorContains(t, err, "8.9.16 to 8.9.15")
+	approval, err := json.Marshal(v1.ManagementDowngrade{
+		PlaneUID: mc.UID, Sequence: 1, Versions: components.Versions(mc.Spec),
+	})
+	require.NoError(t, err)
+	mc.Annotations = map[string]string{components.AllowVersionDowngradeAnnotation: string(approval)}
+	hold, err := r.guardVersions(ctx, mc)
+	require.NoError(t, err)
+	require.True(t, hold)
+	mc.Spec.Identity.Version = "8.9.14"
+	hold, err = r.guardVersions(ctx, mc)
+	require.NoError(t, err)
+	require.True(t, hold)
+	_, err = r.guardVersions(ctx, mc)
+	require.ErrorContains(t, err, "8.9.16 to 8.9.14")
 }
 
 func TestReenableAtLowerVersion(t *testing.T) {
@@ -159,13 +174,16 @@ func TestPartialRolloutUsesHigherWorkloadVersion(t *testing.T) {
 	assert.Equal(t, "mirror/hub@sha256:abc", old.Spec.Template.Spec.Containers[0].Image)
 	mc.Spec.Suspend = false
 	check("", true)
-	require.Equal(t, &v1.ManagementDowngradeStatus{Sequence: 1, Target: &versions}, mc.Status.Downgrade)
+	observed := map[string]string{"hub": "8.10.10"}
+	require.Equal(t, &v1.ManagementDowngradeStatus{
+		Sequence: 1, Target: &versions, Observed: observed,
+	}, mc.Status.Downgrade)
 	delete(mc.Annotations, components.AllowVersionDowngradeAnnotation)
 	check("", false)
 	approved := mc.DeepCopy()
 	mc.Spec.Hub.Version = "8.10.11"
 	check("", true)
-	require.Equal(t, &v1.ManagementDowngradeStatus{Sequence: 1}, mc.Status.Downgrade)
+	require.Equal(t, &v1.ManagementDowngradeStatus{Sequence: 1, Observed: observed}, mc.Status.Downgrade)
 	mc.Status = approved.Status
 	check("", true)
 	check("", false)
