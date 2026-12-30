@@ -108,8 +108,12 @@ export async function healthHistory(
     }
   }
 
-  const rows = targets.map(({ label }, i) => ({
-    label,
+  const byLabel = Map.groupBy(targets, (target) => target.label);
+  const rows = targets.map(({ label, resource }, i) => ({
+    label:
+      resource.kind === "PluginRequest" && byLabel.get(label)!.length > 1
+        ? `${label} (${resource.spec.registration})`
+        : label,
     intervals: intervalsOf(window, samples[i], samples[0]),
   }));
   const known = rows.some((row) =>

@@ -508,7 +508,10 @@ describe("healthHistory", () => {
     const history = await read();
     if (history?.prometheus !== "answered") throw new Error("Missing history");
     expect(history.rows).toHaveLength(35);
-    expect(history.rows[3].label).toBe("Access");
+    const labels = history.rows.slice(3).map((row) => row.label);
+    expect(new Set(labels).size).toBe(32);
+    expect(labels[0]).toBe("Access (gateway-0)");
+    expect(labels[1]).toBe("Access (gateway-1)");
     expect(history.rows[3].intervals[0].state).toBe("Ready");
     const url = new URL(fetch.mock.calls[0][0]);
     expect(url.href.length).toBeLessThan(8192);
