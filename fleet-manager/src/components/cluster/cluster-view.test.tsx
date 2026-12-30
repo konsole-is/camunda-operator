@@ -53,6 +53,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/lib/observe/use-observe", () => ({
+  useHealthHistory: (...args: string[]) => {
+    live.observed.push({ hook: "useHealthHistory", args });
+    return {
+      prometheus: "answered",
+      range: { start: 0, end: 21600000 },
+      rows: [],
+    };
+  },
   usePodUsage: (...args: string[]) => {
     live.observed.push({ hook: "usePodUsage", args });
     return live.usage;
@@ -229,6 +237,30 @@ const filled: ActionSlots = Object.fromEntries(
 );
 
 describe("ClusterView", () => {
+  it("places health history between the cards and Conditions for a cluster with a claim", async () => {
+    render(view());
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
+    const cards = headings.indexOf("Components");
+    expect(headings.slice(cards, cards + 3)).toEqual([
+      "Components",
+      "Health history",
+      "Conditions",
+    ]);
+    expect(live.observed).toContainEqual({
+      hook: "useHealthHistory",
+      args: ["team-a", "orders", "6h"],
+    });
+    await userEvent.click(screen.getByRole("link", { name: "Brokers" }));
+    expect(window.location.search).toContain("component=zeebe");
+    expect(screen.queryByRole("region", { name: "Health history" })).toBeNull();
+  });
+
+  it("does not ask for health history for a claim alone", () => {
+    render(view({ initial: data({ cluster: undefined }) }));
+    expect(live.observed.map((o) => o.hook)).not.toContain("useHealthHistory");
+    expect(screen.queryByRole("region", { name: "Health history" })).toBeNull();
+  });
+
   it("a managed cluster shows the header, the four tabs, and empty action slots", async () => {
     const { container } = render(view());
     expect(

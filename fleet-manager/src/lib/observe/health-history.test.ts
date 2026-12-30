@@ -1,0 +1,481 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { get, list } from "@/lib/k8s/read";
+import { CLAIM_LABEL } from "@/lib/labels";
+import { getSettings, type Settings } from "@/lib/settings";
+import { healthHistory } from "./health-history";
+import type { MetricsRange } from "./types";
+
+vi.mock("@/lib/k8s/read", () => ({ get: vi.fn(), list: vi.fn() }));
+vi.mock("@/lib/settings", () => ({ getSettings: vi.fn() }));
+
+const start = Date.parse("2026-10-30T06:00:00Z");
+const now = start + 3600000;
+const metadata = { name: "orders", namespace: "team-a" };
+const cluster = { kind: "CamundaCluster", metadata, spec: {} };
+const identity = {
+  kind: "CamundaCluster",
+  name: "orders",
+  id: "team-a/orders",
+  namespace: "manager",
+  exported_namespace: "team-a",
+};
+
+function sample(
+  condition: string,
+  status: string,
+  times: number[],
+  since = -60,
+  labels: Record<string, string> = {},
+) {
+  return {
+    metric: { ...identity, condition, status, ...labels },
+    values: times.map((t) => [start / 1000 + t, String(start / 1000 + since)]),
+  };
+}
+
+function answer(...result: ReturnType<typeof sample>[]) {
+  const fetch = vi.fn<(url: URL) => Promise<Response>>(async () =>
+    Response.json({
+      status: "success",
+      data: { resultType: "matrix", result },
+    }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+function resources(
+  found: Record<string, unknown>,
+  lists: Record<string, unknown[]> = {},
+) {
+  vi.mocked(get).mockImplementation(
+    async (kind: string) => found[kind] as never,
+  );
+  vi.mocked(list).mockImplementation(
+    async (kind: string) => (lists[kind] ?? []) as never,
+  );
+}
+
+const read = (range: MetricsRange = "1h") =>
+  healthHistory("team-a", "orders", range, now);
+const interval = (from: number, to: number, state: string) => ({
+  start: start + from * 1000,
+  end: start + to * 1000,
+  state,
+});
+
+beforeEach(() => {
+  vi.mocked(getSettings).mockResolvedValue({
+    "prometheus.url": "http://prom:9090",
+  } as Settings);
+  resources({ CamundaCluster: cluster });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("healthHistory", () => {
+  it("reads only the live cluster in the requested namespace", async () => {
+    resources({});
+    const fetch = answer();
+    expect(await read()).toBeUndefined();
+    expect(get).toHaveBeenCalledWith("CamundaCluster", "team-a", "orders");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("skips discovery and Prometheus without a URL", async () => {
+    vi.mocked(getSettings).mockResolvedValue({} as Settings);
+    const fetch = answer();
+    expect(await read()).toEqual({ prometheus: "notConfigured" });
+    expect(list).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["1h", 3600, 30],
+    ["6h", 21600, 120],
+    ["24h", 86400, 300],
+  ] as const)(
+    "asks once for the exact resource and the active conditions over %s",
+    async (range, seconds, step) => {
+      const fetch = answer();
+      expect(await read(range)).toMatchObject({
+        prometheus: "answered",
+        rows: [],
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const params = new URL(fetch.mock.calls[0][0]).searchParams;
+      expect(params.get("start")).toBe(String(now / 1000 - seconds));
+      expect(params.get("end")).toBe(String(now / 1000));
+      expect(params.get("step")).toBe(String(step));
+      const query = params.get("query");
+      for (const part of [
+        "camunda_operator_controller_condition",
+        'kind="CamundaCluster"',
+        'id="team-a/orders"',
+        "exported_namespace",
+        "ZeebeReady",
+        "GatewayReady",
+      ]) {
+        expect(query).toContain(part);
+      }
+      expect(query).not.toMatch(
+        /ConnectorsReady|OperateReady|AdminSecretReady/,
+      );
+    },
+  );
+
+  it("distinguishes an unavailable Prometheus from an empty answer", async () => {
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 503 }));
+    expect(await read()).toEqual({ prometheus: "unavailable" });
+  });
+
+  it("uses the newest transition at each sample and leaves gaps for absent or unknown status", async () => {
+    answer(
+      sample("Ready", "False", [30, 60], 17),
+      sample("Ready", "True", [0, 30, 60], -300),
+      sample("Ready", "True", [90], 82),
+      sample("Ready", "Unknown", [150], 125),
+      sample("Ready", "True", [180], 156),
+    );
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          label: "Cluster",
+          intervals: [
+            interval(0, 17, "Ready"),
+            interval(17, 82, "Not ready"),
+            interval(82, 120, "Ready"),
+            interval(120, 156, "No data"),
+            interval(156, 210, "Ready"),
+            interval(210, 3600, "No data"),
+          ],
+        },
+        { label: "Brokers", intervals: [interval(0, 3600, "No data")] },
+        { label: "Gateway", intervals: [interval(0, 3600, "No data")] },
+      ],
+    });
+  });
+
+  it.each([
+    ["1h", 30],
+    ["6h", 120],
+    ["24h", 300],
+  ] as const)(
+    "ends an outage at the transition to unknown in %s",
+    async (range, step) => {
+      const last = 3600 - step;
+      answer(
+        sample("Ready", "False", [last], last - 10),
+        sample("Ready", "Unknown", [3600], last + 12),
+      );
+      const history = await read(range);
+      if (history?.prometheus !== "answered")
+        throw new Error("Missing history");
+      expect(history.rows[0].intervals).toContainEqual(
+        interval(last - 10, last + 12, "Not ready"),
+      );
+    },
+  );
+
+  it("excludes suspension from downtime even when a component stays false", async () => {
+    answer(
+      sample("Ready", "True", [0]),
+      sample("Ready", "False", [30], 25, { reason: "Suspending" }),
+      sample("Ready", "True", [60], 48, { reason: "Suspended" }),
+      sample("Ready", "True", [90], 48, { reason: "Healthy" }),
+      sample("ZeebeReady", "False", [0, 30, 60, 90]),
+      sample("GatewayReady", "True", [0], -60, { reason: "Suspended" }),
+    );
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          intervals: [
+            interval(0, 25, "Ready"),
+            interval(25, 90, "Suspended"),
+            interval(90, 120, "Ready"),
+            interval(120, 3600, "No data"),
+          ],
+        },
+        {
+          intervals: [
+            interval(0, 25, "Not ready"),
+            interval(25, 90, "Suspended"),
+            interval(90, 120, "Not ready"),
+            interval(120, 3600, "No data"),
+          ],
+        },
+        {
+          intervals: [
+            interval(0, 30, "Suspended"),
+            interval(30, 3600, "No data"),
+          ],
+        },
+      ],
+    });
+  });
+
+  it.each(["SuspensionHeld", "StorageAlreadyAttached", "WaitingForHandover"])(
+    "shows the cluster suspension for %s",
+    async (reason) => {
+      answer(sample("Ready", "False", [0], -60, { reason }));
+      expect(await read()).toMatchObject({
+        rows: [
+          {
+            intervals: [
+              interval(0, 30, "Suspended"),
+              interval(30, 3600, "No data"),
+            ],
+          },
+          {},
+          {},
+        ],
+      });
+    },
+  );
+
+  it("rejects other kinds, identities, namespaces and conditions, including a scrape target namespace", async () => {
+    answer(
+      sample("Ready", "False", [0], -10, { kind: "CamundaOptimize" }),
+      sample("Ready", "False", [0], -10, {
+        namespace: "team-a",
+        exported_namespace: "team-b",
+      }),
+      sample("Ready", "False", [0], -10, { id: "team-b/orders" }),
+      sample("Ready", "False", [0], -10, { name: "other" }),
+      sample("AdminSecretReady", "False", [0]),
+      sample("Ready", "True", [0], -100, {
+        namespace: "team-a",
+        exported_namespace: "",
+      }),
+    );
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          intervals: [interval(0, 30, "Ready"), interval(30, 3600, "No data")],
+        },
+        {},
+        {},
+      ],
+    });
+  });
+
+  it("ignores the previous cluster with the same name and future transitions", async () => {
+    resources({
+      CamundaCluster: {
+        ...cluster,
+        metadata: {
+          ...metadata,
+          creationTimestamp: new Date(start).toISOString(),
+        },
+      },
+    });
+    answer(
+      sample("Ready", "False", [0, 30]),
+      sample("ZeebeReady", "False", [0], 10),
+    );
+    expect(await read()).toMatchObject({ rows: [] });
+  });
+
+  it("uses the last sample for a transition inside the last step", async () => {
+    answer(sample("Ready", "False", [3600], 3594));
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          intervals: [
+            interval(0, 3594, "No data"),
+            interval(3594, 3600, "Not ready"),
+          ],
+        },
+        {},
+        {},
+      ],
+    });
+  });
+
+  it("does not paint an earlier disabled component as ready", async () => {
+    answer(sample("GatewayReady", "True", [0], -100, { reason: "Disabled" }));
+    expect(await read()).toMatchObject({ rows: [] });
+  });
+
+  it("uses the selected storage contract once for a cluster with a claim", async () => {
+    const selection = { section: "storage", registration: "search" };
+    resources(
+      {
+        CamundaCluster: {
+          ...cluster,
+          metadata: { ...metadata, labels: { [CLAIM_LABEL]: "claim" } },
+          spec: { storage: { search: "store" } },
+        },
+        SearchConfig: {
+          kind: "SearchConfig",
+          metadata: { ...metadata, name: "store" },
+        },
+        CamundaClusterClaim: {
+          metadata,
+          spec: { plugins: [selection] },
+          status: { requests: [{ ...selection, name: "storage-request" }] },
+        },
+      },
+      {
+        PluginSection: [
+          {
+            metadata: { name: "storage" },
+            spec: { label: "Secondary storage", slot: "secondaryStorage" },
+          },
+        ],
+        PluginRequest: [
+          {
+            kind: "PluginRequest",
+            metadata: { ...metadata, name: "storage-request" },
+            spec: {
+              registration: "search",
+              claimRef: { name: "claim", kind: "CamundaClusterClaim" },
+            },
+          },
+        ],
+      },
+    );
+    const fetch = answer(
+      sample("Ready", "True", [0], -10, {
+        kind: "SearchConfig",
+        id: "team-a/store",
+        name: "store",
+      }),
+    );
+    expect(await read()).toMatchObject({
+      rows: [{}, {}, {}, { label: "Secondary storage" }],
+    });
+    expect(
+      new URL(fetch.mock.calls[0][0]).searchParams.get("query"),
+    ).not.toContain("storage-request");
+  });
+
+  it.each([
+    ["database", "DatabaseConfig"],
+    ["search", "SearchConfig"],
+  ])(
+    "follows %s storage, the preset topology and the attached Optimize",
+    async (key, kind) => {
+      const attachment = { ...metadata, name: "reports" };
+      resources(
+        {
+          CamundaCluster: {
+            ...cluster,
+            spec: { presetRef: "large", storage: { [key]: "store" } },
+          },
+          CamundaClusterPreset: {
+            spec: {
+              cluster: {
+                gateway: { mode: "Embedded" },
+                connectors: { enabled: true },
+              },
+            },
+          },
+          [kind]: { kind, metadata: { ...metadata, name: "store" } },
+        },
+        {
+          CamundaOptimize: [
+            { metadata, spec: { clusterRef: { name: "other" } } },
+            {
+              kind: "CamundaOptimize",
+              metadata: attachment,
+              spec: { clusterRef: { name: "orders" } },
+            },
+          ],
+        },
+      );
+      const fetch = answer(
+        sample("Ready", "True", [0], -10, {
+          kind,
+          name: "store",
+          id: "team-a/store",
+        }),
+        sample("Ready", "False", [0], -10, {
+          kind: "CamundaOptimize",
+          name: "reports",
+          id: "team-a/reports",
+        }),
+      );
+      const result = await read();
+      expect(get).toHaveBeenCalledWith(kind, "team-a", "store");
+      expect(list).toHaveBeenCalledWith("CamundaOptimize", {
+        namespace: "team-a",
+      });
+      expect(
+        new URL(fetch.mock.calls[0][0]).searchParams.get("query"),
+      ).toContain('id="team-a/reports"');
+      expect(result).toMatchObject({
+        rows: [
+          { label: "Cluster" },
+          { label: "Brokers" },
+          { label: "Connectors" },
+          {
+            label: "Optimize",
+            intervals: [
+              interval(0, 30, "Not ready"),
+              interval(30, 3600, "No data"),
+            ],
+          },
+          {
+            label: "Secondary storage",
+            intervals: [
+              interval(0, 30, "Ready"),
+              interval(30, 3600, "No data"),
+            ],
+          },
+        ],
+      });
+    },
+  );
+
+  it("keeps the query scoped and short for all 32 selections of a claim", async () => {
+    const requests = Array.from({ length: 32 }, (_, i) => ({
+      section: "access",
+      registration: `gateway-${i}`,
+      name: `orders.endpoint-${i}`,
+    }));
+    resources(
+      {
+        CamundaCluster: {
+          ...cluster,
+          metadata: { ...metadata, labels: { [CLAIM_LABEL]: "claim" } },
+        },
+        CamundaClusterClaim: {
+          metadata,
+          spec: { plugins: requests },
+          status: { requests },
+        },
+      },
+      {
+        PluginSection: [
+          {
+            metadata: { name: "access" },
+            spec: { label: "Access", selection: "Many" },
+          },
+        ],
+        PluginRequest: requests.map(({ name, registration }) => ({
+          kind: "PluginRequest",
+          metadata: { ...metadata, name },
+          spec: {
+            registration,
+            claimRef: { name: "claim", kind: "CamundaClusterClaim" },
+          },
+        })),
+      },
+    );
+    const fetch = answer(
+      sample("Ready", "True", [0], -10, {
+        kind: "PluginRequest",
+        id: "team-a/orders.endpoint-0",
+        name: "orders.endpoint-0",
+      }),
+    );
+    const history = await read();
+    if (history?.prometheus !== "answered") throw new Error("Missing history");
+    expect(history.rows).toHaveLength(35);
+    expect(history.rows[3].label).toBe("Access");
+    expect(history.rows[3].intervals[0].state).toBe("Ready");
+    const url = new URL(fetch.mock.calls[0][0]);
+    expect(url.href.length).toBeLessThan(8192);
+    expect(url.searchParams.get("query")).toContain("orders[.]endpoint-31");
+  });
+});

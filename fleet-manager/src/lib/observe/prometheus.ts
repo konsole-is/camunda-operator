@@ -25,12 +25,13 @@ type MatrixAnswer = {
  * PromQL refuses. It rejects when the settings or the Secret cannot be
  * read. A series is named by its labels other than __name__, else by its
  * metric name, else by query. A point that is not a finite number is left
- * out.
+ * out. Set withLabels to read the original labels on the server.
  */
 export async function promRange(
   query: string,
   range: TimeRange,
-): Promise<Series[] | Unavailable> {
+  withLabels = false,
+): Promise<(Series & { labels?: Record<string, string> })[] | Unavailable> {
   const settings = await getSettings();
   const address = settings["prometheus.url"];
   if (!address) return "unavailable";
@@ -71,6 +72,7 @@ export async function promRange(
     return "unavailable";
   }
   return body.data.result.map(({ metric = {}, values = [] }) => ({
+    ...(withLabels && { labels: metric }),
     name: seriesName(metric, query),
     points: values
       .map(([time, value]): [number, number] => [time * 1000, Number(value)])

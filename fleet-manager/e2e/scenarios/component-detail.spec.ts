@@ -10,6 +10,59 @@ const BROKERS =
 // Fixed times, so the axis labels of the chart are the same on each run.
 const RANGE_START = Date.parse("2026-10-30T11:00:00Z") / 1000;
 
+test("Overview shows cluster health from Prometheus and opens the brokers", async ({
+  page,
+  scenario,
+}) => {
+  scenario.prometheus.respond((url) => {
+    const query = url.searchParams.get("query");
+    if (
+      !query?.includes("camunda_operator_controller_condition") ||
+      !query.includes('id="team-a/camundacluster-sample"')
+    )
+      return;
+    const end = Number(url.searchParams.get("end"));
+    const suspended = url.searchParams.get("step") !== "30";
+    const name = "camundacluster-sample";
+    return {
+      status: "success",
+      data: {
+        resultType: "matrix",
+        result: [
+          {
+            metric: {
+              kind: "CamundaCluster",
+              name,
+              exported_namespace: "team-a",
+              id: `team-a/${name}`,
+              condition: "Ready",
+              status: suspended ? "True" : "False",
+              reason: suspended ? "Suspended" : "NotReady",
+            },
+            values: [[end, String(Math.ceil(end) - 1)]],
+          },
+        ],
+      },
+    };
+  });
+  await page.goto("/fleet/clusters/team-a/camundacluster-sample");
+  const history = page.getByRole("region", { name: "Health history" });
+  await expect(
+    history.getByRole("img", { name: /Cluster.*Suspended/ }),
+  ).toBeVisible();
+  await history.getByRole("combobox").selectOption("1h");
+  await expect(
+    history.getByRole("img", { name: /Cluster.*Not ready/ }),
+  ).toBeVisible();
+  await history.getByRole("combobox").selectOption("24h");
+  await expect(
+    history.getByRole("img", { name: /Cluster.*Suspended/ }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Brokers", exact: true }).click();
+  await expect(page).toHaveURL(BROKERS);
+  await expect(history).toHaveCount(0);
+});
+
 function brokersRange(url: URL): unknown {
   if (
     url.pathname !== "/api/v1/query_range" ||

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   useControllerPods,
+  useHealthHistory,
   useMetrics,
   usePartitions,
   usePodUsage,
@@ -31,6 +32,23 @@ const usage = [
 const partitions = [{ partition: 1, followers: [], health: "unknown" }];
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("asks only for the cluster identity and range for health history", async () => {
+  const history = { prometheus: "notConfigured" };
+  const fetchMock = stubFetch(async () => Response.json({ history }));
+  const { result } = renderHook(
+    () => useHealthHistory("team-a", "orders", "6h"),
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current).toEqual(history));
+  const url = new URL(fetchMock.mock.calls[0][0], "http://x");
+  expect(url.pathname).toBe("/api/health-history");
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    namespace: "team-a",
+    cluster: "orders",
+    range: "6h",
+  });
+});
 
 describe("usePodUsage", () => {
   it("asks /api/usage for the namespace and the selector", async () => {

@@ -16,6 +16,14 @@ A cluster that has a claim also has **Change topology**, as [Change the topology
 
 ![The Overview tab of the cluster orders with the topology, the component cards, and the Secondary storage card.](images/cluster-page-overview.png)
 
+## Health history
+
+On **Overview**, look below **Components** for **Health history**. The first row shows when the cluster was ready. Compare it with the rows for the components in use. In **Range**, select the last hour, 6 hours, or 24 hours. Times are in UTC.
+
+Only **Not ready** counts toward the time that the cluster was not ready. During a [suspension](../crds/camundacluster.md#suspend-and-pause), **Suspended** takes precedence over a component failure. **No data** marks a gap in the readings or an unknown state.
+
+Without `prometheus.url` in [Settings](settings.md), the page omits **Health history**. If Prometheus does not answer, the panel says so. If you see **No health data**, make sure that Prometheus collects the [condition metric](../observability.md#metrics) from the operator.
+
 ## Before the cluster exists
 
 The cluster appears when each option that fills a setting of the cluster gives its values, as the **Outputs** box of that option shows. For a built-in option, this takes seconds. For a cloud option, it can take minutes.

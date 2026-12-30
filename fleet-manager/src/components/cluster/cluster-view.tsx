@@ -68,6 +68,7 @@ import { ComponentCards } from "./component-card";
 import { ComponentSettings } from "./component-settings";
 import { endpointRows } from "./endpoints";
 import { EndpointsTab } from "./endpoints-tab";
+import { HealthHistory } from "./health-history";
 import { launchLinks } from "./launch";
 import { clusterOptimize } from "./optimize";
 import { OverviewConditions } from "./overview-conditions";
@@ -872,6 +873,7 @@ export function ClusterView({
                 hrefOf={overviewHref}
                 onOpen={openComponent}
               />
+              {live && <HealthHistory namespace={ns} cluster={name} />}
               {/* Without a cluster, ClusterWaiting already names the claim kind. */}
               {claimUnread && live && (
                 <NotRead kinds={["CamundaClusterClaim"]} />

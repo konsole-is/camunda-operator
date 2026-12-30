@@ -81,6 +81,23 @@ export type CoreQuery = {
 /** MetricsRange is a time range of the charts, back from now. */
 export type MetricsRange = "1h" | "6h" | "24h";
 
+/** HealthInterval spans Unix milliseconds. No data includes an unknown condition. */
+export type HealthInterval = {
+  start: number;
+  end: number;
+  state: "Ready" | "Not ready" | "Suspended" | "No data";
+};
+
+/** The cluster comes first. An empty list means no row had a known state. */
+export type HealthHistoryAnswer =
+  | { prometheus: "notConfigured" }
+  | { prometheus: "unavailable" }
+  | {
+      prometheus: "answered";
+      range: TimeRange;
+      rows: { label: string; intervals: HealthInterval[] }[];
+    };
+
 /**
  * MetricsRef names the pods and the queries of a set of charts: a
  * component of a cluster, or a PluginRequest. The namespace is a separate
