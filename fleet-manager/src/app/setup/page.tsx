@@ -1,5 +1,8 @@
 import { requirePage } from "@/lib/auth/access";
 
+// A prerender has no person, so the guard must run on each request.
+export const dynamic = "force-dynamic";
+
 export default async function SetupPage() {
   await requirePage("admin");
   return (

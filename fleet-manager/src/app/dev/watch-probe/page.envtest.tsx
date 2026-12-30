@@ -2,6 +2,9 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/access";
 import { WatchProbe } from "./watch-probe";
 
+// A prerender has no person, so the guard must run on each request.
+export const dynamic = "force-dynamic";
+
 // The watch check of make fleet-app-test opens this page against envtest. It
 // mounts 8 data hooks, so over HTTP/1.1 a connection per hook would leave
 // the browser no connection for the link and the action.

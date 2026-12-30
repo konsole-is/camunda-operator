@@ -14,7 +14,10 @@ const src = fileURLToPath(new URL("..", import.meta.url));
 const OPEN = [/^app\/api\/healthz\/route\.ts$/, /^app\/auth\//];
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
-const SETTINGS = ["dynamic", "metadata"];
+
+// The only modules of src/lib that a layout can use. Next.js renders a layout
+// next to its page, so a guard in the page does not cover what it reads.
+const LAYOUT_LIB = ["@/lib/theme"];
 
 type Guard = "requirePage" | "requireAction" | "requireRoute";
 
@@ -29,6 +32,8 @@ function problemsOf(file: string, text: string): string[] {
   );
   const base = path.basename(file);
   const inApp = file.startsWith("app/");
+  // The address of a page does not hold the names of its route groups.
+  const address = file.replace(/\/\([^/)]*\)(?=\/)/g, "");
   const actions = isUseServer(source.statements[0]);
   const problems: string[] = [];
 
@@ -38,6 +43,25 @@ function problemsOf(file: string, text: string): string[] {
     ts.forEachChild(node, inline);
   };
   inline(source);
+
+  if (/^pages\//.test(file))
+    return [
+      ...problems,
+      `${file}: this test does not know how to check this file`,
+    ];
+  if (inApp && /^(layout|template)\.[jt]sx?$/.test(base)) {
+    for (const s of source.statements)
+      if (
+        ts.isImportDeclaration(s) &&
+        /^(@\/lib\/|\.)/.test((s.moduleSpecifier as ts.StringLiteral).text) &&
+        !/\.css$/.test((s.moduleSpecifier as ts.StringLiteral).text) &&
+        !LAYOUT_LIB.includes((s.moduleSpecifier as ts.StringLiteral).text)
+      )
+        problems.push(
+          `${file}: a layout must not import ${s.moduleSpecifier.getText()}`,
+        );
+    return problems;
+  }
 
   let guard: Guard;
   if (actions) guard = "requireAction";
@@ -58,7 +82,7 @@ function problemsOf(file: string, text: string): string[] {
     return [...problems, `${file}: an action must be under app/`];
   if (OPEN.some((open) => open.test(file))) return problems;
 
-  const role = file.startsWith("app/setup/") ? "admin" : "cluster-manager";
+  const role = address.startsWith("app/setup/") ? "admin" : "cluster-manager";
   if (
     !source.statements.some(
       (s) =>
@@ -69,6 +93,16 @@ function problemsOf(file: string, text: string): string[] {
   )
     problems.push(`${file}: ${guard} must come from @/lib/auth/access`);
 
+  // The build has no login, so its local admin passes every guard. A page
+  // that it renders ahead would then go out to everyone.
+  if (
+    !actions &&
+    !source.statements.some(
+      (s) => s.getText() === 'export const dynamic = "force-dynamic";',
+    )
+  )
+    problems.push(`${file}: dynamic must be "force-dynamic"`);
+
   for (const statement of source.statements) {
     if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement)) {
       problems.push(`${file}: export each entry point where it is declared`);
@@ -77,7 +111,7 @@ function problemsOf(file: string, text: string): string[] {
     if (!isExported(statement) || isType(statement)) continue;
     if (ts.isVariableStatement(statement)) {
       for (const { name } of statement.declarationList.declarations)
-        if (actions || !SETTINGS.includes(name.getText()))
+        if (actions || !["dynamic", "metadata"].includes(name.getText()))
           problems.push(`${file}: ${name.getText()} must be a function`);
       continue;
     }
@@ -149,13 +183,15 @@ it("each page, server action, and route handler first asks for its role", () => 
 
 describe("the check of the entry points", () => {
   const imports = (guard: Guard) =>
-    `import { ${guard} } from "@/lib/auth/access";\n`;
+    `import { ${guard} } from "@/lib/auth/access";\n` +
+    (guard === "requireAction"
+      ? ""
+      : 'export const dynamic = "force-dynamic";\n');
 
   it.each([
     [
       "app/fleet/page.tsx",
-      `${imports("requirePage")}export const dynamic = "force-dynamic";
-       export default async function Page() { await requirePage("cluster-manager"); return null; }`,
+      `${imports("requirePage")}export default async function Page() { await requirePage("cluster-manager"); return null; }`,
     ],
     [
       "app/setup/a/actions.ts",
@@ -169,6 +205,14 @@ describe("the check of the entry points", () => {
          if (access instanceof Response) return access;
          return new Response("ok");
        }`,
+    ],
+    [
+      "app/(admin)/setup/a/page.tsx",
+      `${imports("requirePage")}export default async function Page() { await requirePage("admin"); return null; }`,
+    ],
+    [
+      "app/layout.tsx",
+      `import { themeOf } from "@/lib/theme";\nimport "./globals.css";\nexport default function Layout() { return themeOf(); }`,
     ],
     ["app/api/healthz/route.ts", "export function GET() {}"],
     ["app/auth/sign-in/route.ts", "export async function GET() {}"],
@@ -258,7 +302,32 @@ describe("the check of the entry points", () => {
     [
       "a guard of another module",
       "app/fleet/page.tsx",
-      `import { requirePage } from "./mine";\nexport default async function Page() { await requirePage("cluster-manager"); return null; }`,
+      `import { requirePage } from "./mine";\nexport const dynamic = "force-dynamic";\nexport default async function Page() { await requirePage("cluster-manager"); return null; }`,
+    ],
+    [
+      "a Setup page in a route group that asks for the role cluster-manager",
+      "app/(admin)/setup/a/page.tsx",
+      `${imports("requirePage")}export default async function Page() { await requirePage("cluster-manager"); return null; }`,
+    ],
+    [
+      "a page that the build can render ahead",
+      "app/fleet/page.tsx",
+      `import { requirePage } from "@/lib/auth/access";\nexport default async function Page() { await requirePage("cluster-manager"); return null; }`,
+    ],
+    [
+      "a page that the build renders ahead",
+      "app/fleet/page.tsx",
+      `import { requirePage } from "@/lib/auth/access";\nexport const dynamic = "force-static";\nexport default async function Page() { await requirePage("cluster-manager"); return null; }`,
+    ],
+    [
+      "a route of the Pages Router",
+      "pages/api/export.ts",
+      "export default function handler() {}",
+    ],
+    [
+      "a layout that reads the cluster",
+      "app/fleet/layout.tsx",
+      `import { list } from "@/lib/k8s/read";\nexport default async function Layout() { return list("Secret"); }`,
     ],
     [
       "a file that Next.js serves as a route of its own",
