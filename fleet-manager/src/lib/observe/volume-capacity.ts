@@ -61,29 +61,30 @@ export async function storageVolumes(
   const claims = podVolumes(pods);
   if (!claims.length) return;
   const clusters = await list("CamundaCluster", { namespace });
-  let shared = clusters.some(
-    (c) =>
-      c.metadata.name !== cluster.metadata.name &&
-      c.spec.storage?.[ref.key] === ref.name,
+  const otherContracts = new Set(
+    clusters
+      .filter((c) => c.metadata.name !== cluster.metadata.name)
+      .map((c) => c.spec.storage?.[ref.key]),
   );
+  let shared = otherContracts.has(ref.name);
   if (
     !shared &&
     storage.kind === "DatabaseConfig" &&
     managed.contract.kind === "DatabaseServerConfig"
   ) {
-    const use = serverUseOf(
-      { databases: await list("Database") },
-      storage,
-      managed.contract,
-    );
+    const configs = await list("DatabaseConfig", { namespace });
     shared =
-      use.state === "shared" ||
-      (use.state === "unprobed" &&
-        (await list("DatabaseConfig", { namespace })).some(
-          (c) =>
-            c.spec.serverRef === storage.spec.serverRef &&
-            c.spec.databaseName !== storage.spec.databaseName,
-        ));
+      configs.some(
+        (c) =>
+          c.spec.serverRef === storage.spec.serverRef &&
+          (c.spec.databaseName !== storage.spec.databaseName ||
+            otherContracts.has(c.metadata.name)),
+      ) ||
+      serverUseOf(
+        { databases: await list("Database") },
+        storage,
+        managed.contract,
+      ).state === "shared";
   }
   return { backend: managed.backend, shared, claims };
 }
@@ -121,12 +122,13 @@ export async function volumeCapacity(
 ): Promise<VolumeCapacityData | Unavailable | undefined> {
   if (!target.claims.length) return;
   const claims = `persistentvolumeclaim=~"${podsPattern(target.claims)}"`;
-  function read(stat: string) {
+  function read(stat: "used" | "available" | "capacity") {
     const metric = `kubelet_volume_stats_${stat}_bytes`;
+    const aggregate = stat === "available" ? "min" : "max";
     // A scrape target can supply its own namespace. In that case Prometheus
     // moves the namespace of the claim to exported_namespace.
     return promRange(
-      `max by (persistentvolumeclaim) (${metric}{namespace="${namespace}", exported_namespace="", ${claims}} or ${metric}{exported_namespace="${namespace}", ${claims}})`,
+      `${aggregate} by (persistentvolumeclaim) (${metric}{namespace="${namespace}", exported_namespace="", ${claims}} or ${metric}{exported_namespace="${namespace}", ${claims}})`,
       window,
     );
   }

@@ -174,7 +174,8 @@ describe("Volume capacity", () => {
       expect(query).toContain(
         '{exported_namespace="team-a", persistentvolumeclaim=~"data[.]es"}',
       );
-      expect(query).toContain("by (persistentvolumeclaim)");
+      const aggregate = query.includes("available_bytes") ? "min" : "max";
+      expect(query).toContain(aggregate + " by (persistentvolumeclaim)");
     }
   });
 
@@ -246,12 +247,8 @@ describe("Volume capacity", () => {
     });
   });
 
-  it("distinguishes renamed contracts from another database on the same PostgreSQL instance", async () => {
+  function probedPostgres() {
     postgres();
-    objects.DatabaseConfig = ["db", "old"].map((name) => ({
-      metadata: { namespace, name },
-      spec: { serverRef: "contract", databaseName: "orders" },
-    }));
     objects.DatabaseServerConfig = [
       {
         ...published("contract", "DatabaseServer", "pg"),
@@ -273,6 +270,33 @@ describe("Volume capacity", () => {
         },
       },
     ];
+  }
+
+  it.each(["payments", "db"])(
+    "recognises hand-created contracts for %s on a shared server after a successful probe",
+    async (databaseName) => {
+      probedPostgres();
+      objects.CamundaCluster!.push(
+        cluster("payments", { database: "payments" }),
+      );
+      objects.DatabaseConfig![1] = {
+        metadata: { namespace, name: "payments" },
+        spec: { serverRef: "contract", databaseName },
+      };
+      expect(
+        await componentMetrics(namespace, "orders", "storage", "1h", now),
+      ).toMatchObject({
+        volumeCapacity: { shared: true },
+      });
+    },
+  );
+
+  it("distinguishes renamed contracts from another database on the same PostgreSQL instance", async () => {
+    probedPostgres();
+    objects.DatabaseConfig = ["db", "old"].map((name) => ({
+      metadata: { namespace, name },
+      spec: { serverRef: "contract", databaseName: "orders" },
+    }));
     const placed = (name: string, ns: string, id: string) => ({
       metadata: { namespace: ns, name },
       spec: { databaseName: name },
