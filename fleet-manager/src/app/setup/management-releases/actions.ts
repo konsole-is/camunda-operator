@@ -82,19 +82,27 @@ async function moveErrors(input: Change): Promise<ApiError[]> {
   const parsed = moveSchema.safeParse(input);
   if (!parsed.success) return issuesOf(parsed.error);
   const change = parsed.data;
+  const prefix = "CamundaManagementRelease//";
   const targets = Object.keys(change.preconditions ?? {}).filter((key) =>
-    key.startsWith("CamundaManagementRelease//"),
+    key.startsWith(prefix),
   );
   if (targets.length !== 1)
     return [{ code: "Invalid", message: "Select one management release." }];
   try {
     const data = await liveLists(SOURCE_KINDS);
-    const release = data.releases.find(
-      (r) => `CamundaManagementRelease//${r.metadata.name}` === targets[0],
-    );
+    const name = targets[0].slice(prefix.length);
+    const release = data.releases.find((r) => r.metadata.name === name);
     if (!release)
       return [
-        { code: "Stale", message: "The target management release is gone." },
+        {
+          code: "Stale",
+          message: "The target management release is gone.",
+          ref: {
+            apiVersion: "core.camunda.io/v1",
+            kind: "CamundaManagementRelease",
+            name,
+          },
+        },
       ];
     const rows = rolloutRows(release, data);
     const picked = [];
