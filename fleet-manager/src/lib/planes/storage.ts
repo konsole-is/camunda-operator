@@ -535,7 +535,9 @@ export function databaseBlock(
     server.metadata.deletionTimestamp ||
     server.spec.managementReleaseRef !== requested ||
     (reverting
-      ? health?.reason !== "VersionChangeRefused"
+      ? health?.status !== "False" ||
+        (health.reason !== "VersionChangeRefused" &&
+          health.reason !== "InvalidReference")
       : health?.status !== "True" || requested !== source)
   )
     return "Wait for the database to finish changing.";

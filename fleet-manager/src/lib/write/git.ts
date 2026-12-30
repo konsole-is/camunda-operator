@@ -14,6 +14,7 @@ import path from "node:path";
 import git, { type HttpClient } from "isomorphic-git";
 import gitHttp from "isomorphic-git/http/node";
 import { parse } from "yaml";
+import { z } from "zod";
 import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
 import { inOrder } from "@/lib/serial";
@@ -535,7 +536,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
         singleBranch: true,
         ...(target.branch ? { ref: target.branch } : {}),
       });
-      const errors: ApiError[] = [];
+      const errors = await releaseDeleteErrors(dir, base, refs);
       for (const ref of refs) {
         const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
         if (await throughLink(dir, file)) errors.push(linkError(file, ref));
@@ -583,7 +584,8 @@ async function writeFiles(
   const paths: Record<RefKey, string> = {};
   const deleted: Record<RefKey, string> = {};
   const files: string[] = [];
-  const errors: ApiError[] = [];
+  const errors = await releaseDeleteErrors(dir, base, change.delete ?? []);
+  if (errors.length) return { ok: false, errors };
   for (const object of change.apply) {
     const ref = refOf(object);
     const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
@@ -618,6 +620,79 @@ async function writeFiles(
   }
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, revisions, paths, deleted, files };
+}
+
+const releaseConsumers = [
+  "Environment",
+  "CamundaManagementClusterClaim",
+  "CamundaManagementCluster",
+  "DatabaseServer",
+] as const;
+const consumerSpec = z.object({
+  releaseRef: z.string().nullish(),
+  managementReleaseRef: z.string().nullish(),
+  managementReleases: z
+    .object({
+      default: z.string().nullish(),
+      allowed: z.array(z.string()).nullish(),
+    })
+    .nullish(),
+});
+
+// Git can hold references that the live lists do not show until GitOps applies them.
+async function releaseDeleteErrors(
+  dir: string,
+  base: string,
+  refs: readonly ObjectRef[],
+): Promise<ApiError[]> {
+  const releases = refs.filter(
+    (ref) => ref.kind === "CamundaManagementRelease",
+  );
+  if (!releases.length) return [];
+  const prefix = base ? base + "/" : "";
+  for (const file of await git.listFiles({ fs, dir })) {
+    if (!file.startsWith(prefix) || !file.endsWith(".yaml")) continue;
+    const parts = file.slice(prefix.length).split("/");
+    if (parts.length !== 3) continue;
+    const kind = releaseConsumers.find((k) => KindMap[k].plural === parts[1]);
+    if (!kind) continue;
+    try {
+      if (await throughLink(dir, file)) return [linkError(file, releases[0])];
+      const object = parse(await readFile(path.join(dir, file), "utf8"));
+      if (object?.kind !== kind) throw new Error("Unexpected kind");
+      const spec = consumerSpec.parse(object.spec);
+      const ref = releases.find(({ name }) => {
+        switch (kind) {
+          case "Environment":
+            return (
+              spec.managementReleases?.default === name ||
+              spec.managementReleases?.allowed?.includes(name)
+            );
+          case "DatabaseServer":
+            return spec.managementReleaseRef === name;
+          default:
+            return spec.releaseRef === name;
+        }
+      });
+      if (ref)
+        return [
+          {
+            code: "Conflict",
+            message: `${file} still references management release ${ref.name}. Remove the reference before deleting the release.`,
+            ref,
+          },
+        ];
+    } catch {
+      return [
+        {
+          code: "Unavailable",
+          message: `Could not check management release references in ${file}.`,
+          ref: releases[0],
+        },
+      ];
+    }
+  }
+  return [];
 }
 
 // revisionOf returns the revision annotation of the file in the clone at

@@ -2046,6 +2046,60 @@ describe("the credentials of the Git writer", slow, () => {
 });
 
 describe("management release Git writes", slow, () => {
+  it.each(["preview", "apply", "retry"])(
+    "refuses a release deletion on %s if Git already references it",
+    async (step) => {
+      const ref = {
+        apiVersion: "core.camunda.io/v1",
+        kind: "CamundaManagementRelease",
+        name: "next",
+      };
+      const file = "_cluster/camundamanagementreleases/next.yaml";
+      const env = "_cluster/environments/prod.yaml";
+      const addReference = () =>
+        repo.commitFromOtherClone(
+          {
+            [env]: JSON.stringify({
+              apiVersion: "fleet.camunda.io/v1alpha1",
+              kind: "Environment",
+              metadata: { name: "prod" },
+              spec: {
+                managementReleases: { allowed: ["next"], default: "next" },
+              },
+            }),
+          },
+          "Select next",
+        );
+      repo = await serveBareRepository(
+        step === "retry" ? { beforeFirstPush: addReference } : {},
+      );
+      await repo.commitFromOtherClone(
+        { [file]: "spec: {identity: {version: 8.10.8}}" },
+        "Add next",
+      );
+      if (step !== "retry") await addReference();
+      live.set(refKey(ref), {
+        apiVersion: ref.apiVersion,
+        kind: ref.kind,
+        metadata: { name: ref.name, uid: "u", generation: 1 },
+        spec: { identity: { version: "8.10.8" } },
+      });
+      const change = {
+        intent: "Delete next",
+        apply: [],
+        delete: [ref],
+        uids: { [refKey(ref)]: "u" },
+        generations: { [refKey(ref)]: 1 },
+      };
+      const result =
+        await writerFor()[step === "preview" ? "preview" : "apply"](change);
+      expect(result).toMatchObject({
+        errors: [{ code: "Conflict", message: expect.stringContaining(env) }],
+      });
+      expect(await repo.show(file)).toBeDefined();
+    },
+  );
+
   it("stops a rollout when another writer changes the target during the push", async () => {
     const file = "_cluster/camundamanagementreleases/next.yaml";
     repo = await serveBareRepository({

@@ -641,65 +641,67 @@ describe("validatePlaneClaim", () => {
     },
   );
 
-  it("can select the current plane release after a refused change of the default database major", () => {
-    const live = planeClaim({
-      releaseRef: undefined,
-      plugins: [
+  it.each(["VersionChangeRefused", "InvalidReference"])(
+    "can return to the plane release after the default database reports %s",
+    (reason) => {
+      const live = planeClaim({
+        releaseRef: undefined,
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const edit = changed(live, [at("spec", "releaseRef"), "standard"]);
+      const context = ctx();
+      context.environment!.spec.managementReleases!.default = "next";
+      context.releases[0].spec.databaseServer = { version: "17" };
+      context.releases[1].spec.databaseServer =
+        reason === "InvalidReference" ? undefined : { version: "18" };
+      const plane = {
+        spec: { releaseRef: "standard" },
+        status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+      } as PlaneClaimContext["plane"];
+      const requests = [
         {
-          section: "management-database",
-          registration: "management-database-server",
+          metadata: { namespace: "mgmt-ns", generation: 2 },
+          spec: {
+            parameters: { releaseRef: "next" },
+            section: "management-database",
+            registration: "management-database-server",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            observedGeneration: 2,
+            conditions: [{ type: "Ready", status: "False" }],
+            resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+          },
         },
-      ],
-    });
-    const edit = changed(live, [at("spec", "releaseRef"), "standard"]);
-    const context = ctx();
-    context.environment!.spec.managementReleases!.default = "next";
-    context.releases[0].spec.databaseServer = { version: "17" };
-    context.releases[1].spec.databaseServer = { version: "18" };
-    const plane = {
-      spec: { releaseRef: "standard" },
-      status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
-    } as PlaneClaimContext["plane"];
-    const requests = [
-      {
-        metadata: { namespace: "mgmt-ns", generation: 2 },
-        spec: {
-          parameters: { releaseRef: "next" },
-          section: "management-database",
-          registration: "management-database-server",
-          claimRef: { name: "mgmt", kind: live.kind },
+      ] as unknown as PlaneClaimContext["requests"];
+      const databaseServers = [
+        {
+          metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 2 },
+          spec: { managementReleaseRef: "next" },
+          status: {
+            observedGeneration: 2,
+            version: "17",
+            conditions: [{ type: "Ready", status: "False", reason }],
+          },
         },
-        status: {
-          observedGeneration: 2,
-          conditions: [{ type: "Ready", status: "False" }],
-          resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
-        },
-      },
-    ] as unknown as PlaneClaimContext["requests"];
-    const databaseServers = [
-      {
-        metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 2 },
-        spec: { managementReleaseRef: "next" },
-        status: {
-          observedGeneration: 2,
-          version: "17",
-          conditions: [
-            { type: "Ready", status: "False", reason: "VersionChangeRefused" },
-          ],
-        },
-      },
-    ] as unknown as PlaneClaimContext["databaseServers"];
-    const errors = () =>
-      validatePlaneClaim(edit, {
-        ...context,
-        plane,
-        requests,
-        databaseServers,
-      }).filter((e) => e.path === "spec.releaseRef");
-    expect(errors()).toEqual([]);
-    context.releases[0].spec.databaseServer = { version: "18" };
-    expect(errors()).not.toEqual([]);
-  });
+      ] as unknown as PlaneClaimContext["databaseServers"];
+      const errors = () =>
+        validatePlaneClaim(edit, {
+          ...context,
+          plane,
+          requests,
+          databaseServers,
+        }).filter((e) => e.path === "spec.releaseRef");
+      expect(errors()).toEqual([]);
+      context.releases[0].spec.databaseServer = { version: "18" };
+      expect(errors()).not.toEqual([]);
+    },
+  );
 
   it("requires Hub mail, both URLs and administrator email on 8.10", () => {
     const live = planeClaim();
