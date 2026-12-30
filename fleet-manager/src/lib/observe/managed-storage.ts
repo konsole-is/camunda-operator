@@ -58,6 +58,7 @@ export function managedStorage(
   const component = search ? "elasticsearch" : "postgres";
   return {
     server,
+    contract,
     backend: search ? ("Elasticsearch" as const) : ("PostgreSQL" as const),
     selector: `${label}=${ownerName(owner.name)},${COMPONENT_LABEL}=${component}`,
   };

@@ -397,8 +397,9 @@ function databaseOf(
   return view;
 }
 
-function serverUseOf(
-  input: BackupStorageInput,
+/** serverUseOf checks the server against Database resources from every namespace. */
+export function serverUseOf(
+  input: Pick<BackupStorageInput, "databases">,
   databaseConfig: Resource<"DatabaseConfig">,
   serverConfig: Resource<"DatabaseServerConfig">,
 ): ServerUse {

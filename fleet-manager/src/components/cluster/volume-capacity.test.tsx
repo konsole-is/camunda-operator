@@ -1,10 +1,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VolumeCapacityData } from "@/lib/observe/types";
 import { DetailMetricsView } from "./detail-metrics";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const GiB = 1024 ** 3;
 const end = 3600000;
@@ -67,11 +71,22 @@ describe("Volume capacity", () => {
   });
 
   it("expands one claim to its used and free history and explains gaps", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 480, 200),
+    );
     const panel = show(data);
     expect(panel.queryByRole("figure")).toBeNull();
     await userEvent.click(panel.getByText("pg-wal"));
     expect(await panel.findAllByRole("figure")).toHaveLength(1);
-    expect(panel.getByRole("img", { name: "pg-wal, Used, Free" })).toBeTruthy();
+    const chart = panel.getByRole("img", { name: "pg-wal, Used, Free" });
+    expect(chart.querySelectorAll("circle")).toHaveLength(4);
     expect(panel.getByText(/gaps/i)).toBeTruthy();
   });
 

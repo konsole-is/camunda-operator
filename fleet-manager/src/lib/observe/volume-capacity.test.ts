@@ -206,7 +206,7 @@ describe("Volume capacity", () => {
     expect(queries.join(" ")).not.toMatch(/exporter|other|arbitrary/);
   });
 
-  it("counts data, WAL and tablespace claims once across instances on a shared PostgreSQL server", async () => {
+  function postgres() {
     objects.CamundaCluster = [cluster("orders", { database: "db" })];
     objects.DatabaseConfig = ["db", "payments"].map((name) => ({
       metadata: { namespace, name },
@@ -230,6 +230,10 @@ describe("Volume capacity", () => {
         "other",
       ),
     ];
+  }
+
+  it("counts data, WAL and tablespace claims once across instances on a shared PostgreSQL server", async () => {
+    postgres();
     expect(
       await componentMetrics(namespace, "orders", "storage", "1h", now),
     ).toMatchObject({
@@ -237,6 +241,60 @@ describe("Volume capacity", () => {
         backend: "PostgreSQL",
         shared: true,
         window: { stepSeconds: 30 },
+        volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
+      },
+    });
+  });
+
+  it("distinguishes renamed contracts from another database on the same PostgreSQL instance", async () => {
+    postgres();
+    objects.DatabaseConfig = ["db", "old"].map((name) => ({
+      metadata: { namespace, name },
+      spec: { serverRef: "contract", databaseName: "orders" },
+    }));
+    objects.DatabaseServerConfig = [
+      {
+        ...published("contract", "DatabaseServer", "pg"),
+        spec: {
+          host: "pg",
+          port: 5432,
+          adminCredentialsSecretRef: {
+            name: "login",
+            usernameKey: "user",
+            passwordKey: "password",
+          },
+        },
+        status: {
+          systemIdentifier: "123",
+          probedAt: "2026-01-01T00:00:00Z",
+          probedEndpoint: "pg:5432",
+          probedSecretName: "login",
+          probedSecretKeys: "user/password",
+        },
+      },
+    ];
+    const placed = (name: string, ns: string, id: string) => ({
+      metadata: { namespace: ns, name },
+      spec: { databaseName: name },
+      status: {
+        collisionKey: id + "/" + name,
+        conditions: [{ type: "Ready", status: "True" }],
+      },
+    });
+    objects.Database = [
+      placed("orders", namespace, "123"),
+      placed("other", "team-b", "456"),
+    ];
+    const read = () =>
+      componentMetrics(namespace, "orders", "storage", "1h", now);
+    expect
+      .soft(await read())
+      .toMatchObject({ volumeCapacity: { shared: false } });
+    objects.DatabaseConfig.pop();
+    objects.Database.push(placed("payments", "team-b", "123"));
+    expect(await read()).toMatchObject({
+      volumeCapacity: {
+        shared: true,
         volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
       },
     });
@@ -267,6 +325,16 @@ describe("Volume capacity", () => {
         volumes: [{ name: "data.es" }],
       },
     });
+    objects.CamundaCluster = [
+      {
+        ...cluster("orders", { search: "contract" }),
+        metadata: { name: "orders", namespace },
+      },
+    ];
+    expect(
+      await requestMetrics(namespace, "selection", "1h", now),
+    ).not.toHaveProperty("volumeCapacity");
+    objects.CamundaCluster = [cluster("orders", { search: "contract" })];
     objects.PluginSection = [
       { metadata: { name: "store" }, spec: { slot: "backupStorage" } },
     ];

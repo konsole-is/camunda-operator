@@ -108,15 +108,13 @@ export function chartsOf(
 }
 
 /**
- * componentMetrics returns the charts of one component of the CamundaCluster
- * cluster in namespace over range back from now: the queries of queriesFor
- * for the Camunda version of the cluster, for the pods of the component.
- * Brokers and managed storage include the capacity of their mounted volumes.
- * For "optimize" the pods are those of the CamundaOptimize of the cluster;
- * without one there are no charts. It is undefined when the cluster does
- * not exist, and "notConfigured", without a pod read, when the settings
- * have no Prometheus URL. It rejects when the cache or the settings
- * cannot be read.
+ * componentMetrics returns charts for the component over the range ending
+ * at now. Camunda charts depend on the cluster version. Brokers and managed
+ * storage include volume capacity. Optimize has no charts unless the
+ * cluster has a CamundaOptimize, whose pods supply the metrics.
+ * A missing cluster gives undefined. Without a Prometheus URL it returns
+ * "notConfigured" without reading pods. Cache and settings errors reject
+ * the call.
  */
 export async function componentMetrics(
   namespace: string,
@@ -183,16 +181,13 @@ export async function componentMetrics(
 }
 
 /**
- * requestMetrics returns the charts of the PluginRequest request in
- * namespace over range back from now: the CPU and memory of the pods of
- * the request, and the metricQueries of its registration, each with
- * declaredBy set to the label of the registration, or its name. A query of
- * the registration that does not render is a ChartError. Without the
- * registration it omits those queries. A secondary storage request also
- * shows capacity for its live cluster. It is undefined when the request
- * does not exist, and "notConfigured", without a pod read, when the
- * settings have no Prometheus URL. It rejects when the cache or the
- * settings cannot be read.
+ * requestMetrics returns pod CPU and memory for the PluginRequest over
+ * the range ending at now. Secondary storage includes volume capacity for
+ * the live cluster. A registration adds its metricQueries with declaredBy
+ * set to its label or name. A query that fails to render gives a ChartError.
+ * A missing request gives undefined. Without a Prometheus URL it returns
+ * "notConfigured" without reading pods. Cache and settings errors reject
+ * the call.
  */
 export async function requestMetrics(
   namespace: string,

@@ -1,4 +1,5 @@
 import "server-only";
+import { serverUseOf } from "@/components/cluster/backups";
 import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { get, list } from "@/lib/k8s/read";
@@ -60,18 +61,30 @@ export async function storageVolumes(
   const claims = podVolumes(pods);
   if (!claims.length) return;
   const clusters = await list("CamundaCluster", { namespace });
-  const shared =
-    clusters.some(
-      (c) =>
-        c.metadata.name !== cluster.metadata.name &&
-        c.spec.storage?.[ref.key] === ref.name,
-    ) ||
-    (storage.kind === "DatabaseConfig" &&
-      (await list("DatabaseConfig", { namespace })).some(
-        (c) =>
-          c.spec.serverRef === storage.spec.serverRef &&
-          c.metadata.name !== ref.name,
-      ));
+  let shared = clusters.some(
+    (c) =>
+      c.metadata.name !== cluster.metadata.name &&
+      c.spec.storage?.[ref.key] === ref.name,
+  );
+  if (
+    !shared &&
+    storage.kind === "DatabaseConfig" &&
+    managed.contract.kind === "DatabaseServerConfig"
+  ) {
+    const use = serverUseOf(
+      { databases: await list("Database") },
+      storage,
+      managed.contract,
+    );
+    shared =
+      use.state === "shared" ||
+      (use.state === "unprobed" &&
+        (await list("DatabaseConfig", { namespace })).some(
+          (c) =>
+            c.spec.serverRef === storage.spec.serverRef &&
+            c.spec.databaseName !== storage.spec.databaseName,
+        ));
+  }
   return { backend: managed.backend, shared, claims };
 }
 

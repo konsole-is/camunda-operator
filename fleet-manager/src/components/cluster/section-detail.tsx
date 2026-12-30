@@ -8,14 +8,12 @@ import { conditionsOf } from "@/lib/policy";
 import { ComponentDetail } from "./component-detail";
 
 /**
- * SectionComponentDetail is the component detail of a selection of the
- * claim. It shows the request of the selection with its conditions, the
- * pods of its pod selector, its metrics, the lines of its controller about
- * it, and its events. A selection whose request does not exist yet shows
- * none of them, and says why. With storageCluster its Metrics tab can
- * still show the capacity of the live cluster. requestsError means the
- * read of PluginRequests failed. requestsStale means their list is out of
- * date. With either, the detail shows the state and the conditions of the
+ * SectionComponentDetail shows a claim selection's request, conditions,
+ * pods, metrics, controller logs and events. Without a request it explains
+ * why they are absent. With storageCluster the Metrics tab can still show
+ * the capacity of the live cluster. requestsError means the read of
+ * PluginRequests failed. requestsStale means their list is out of date.
+ * With either, the detail shows the state and the conditions of the
  * request as not known, and says why in place of children. A request
  * whose pod selector has an operator that is not valid shows no pods, and
  * says so. Conditions of the wrong type show as an error, not as
