@@ -294,7 +294,7 @@ The operator creates them only when the Kubernetes cluster serves the `ServiceMo
 
 ## Deletion
 
-When you delete the `CamundaOptimize`, the operator removes its exporter entries from the cluster and records the event `ExporterRemoved`. Entries that you own stay. Kubernetes removes the Deployments, the Services, the ServiceMonitors, and the copies of Secrets.
+When you delete the `CamundaOptimize`, the operator removes its exporter entries from the cluster and records the event `ExporterRemoved`. Entries that you own stay. Kubernetes removes the Deployments, the PodDisruptionBudget, the Services, the ServiceMonitors, and the copies of Secrets.
 
 The analytics indices in Elasticsearch stay. Delete them yourself if you want the storage back. A new `CamundaOptimize` on the same cluster reads the indices that are already there.
 

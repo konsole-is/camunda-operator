@@ -838,7 +838,7 @@ In the `keycloak` mode, an orchestration cluster that uses OIDC signs in at the 
 
 Deleting the `CamundaManagementCluster` removes:
 
-- Every Deployment, Service, and generated Secret.
+- Every Deployment, PodDisruptionBudget, Service, and generated Secret.
 - Every ServiceAccount that the operator created. An account with `create: false` stays.
 - The `Keycloak` resource in the `keycloak` mode, and its pods.
 - The `ManagementAuthConfig`. A `CamundaOptimize` that reads it then reports `InvalidReference`.

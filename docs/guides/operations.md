@@ -234,6 +234,12 @@ Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget 
 
 When you delete your budget, the operator creates its own again. The operator also leaves a budget unchanged that had the name of the workload first. It then creates none.
 
+While `Ready` is `False` with a reason such as `InvalidReference` or `MissingSecret`, the operator changes none of its budgets. If you create your own budget in that time, delete the one of the operator yourself:
+
+```bash
+kubectl delete poddisruptionbudget my-cluster-zeebe -n my-cluster-ns
+```
+
 ## Suspend and resume
 
 To stop a cluster and keep its data, suspend it:
@@ -606,7 +612,7 @@ kubectl get pod,pvc -n my-cluster-ns -l camunda.io/cluster=my-cluster,camunda.io
 kubectl delete camundacluster my-cluster -n my-cluster-ns
 ```
 
-Kubernetes garbage-collects everything that the cluster owns: the workloads, the Services, the admin Secret, the copied Secrets, and the ServiceMonitors. A ServiceAccount that the operator created goes too, unless you switched its `create` to `false`. The broker volumes follow the retention policy of the cluster. With `Delete`, the default, they go with the cluster. With `Retain`, they stay, and a later cluster with the same name attaches them again. Set the policy before you delete:
+Kubernetes garbage-collects everything that the cluster owns: the workloads, the PodDisruptionBudgets, the Services, the admin Secret, the copied Secrets, and the ServiceMonitors. A ServiceAccount that the operator created goes too, unless you switched its `create` to `false`. The broker volumes follow the retention policy of the cluster. With `Delete`, the default, they go with the cluster. With `Retain`, they stay, and a later cluster with the same name attaches them again. Set the policy before you delete:
 
 ```yaml
 apiVersion: core.camunda.io/v1
