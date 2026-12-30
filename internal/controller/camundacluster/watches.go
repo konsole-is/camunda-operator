@@ -162,8 +162,10 @@ func (r *CamundaClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			return fmt.Errorf("building the component client: %w", err)
 		}
 		// The apply wrapper enforces the precondition of a reused admin
-		// password, so a delete of the admin Secret rotates it.
-		r.componentClient = credentials.NewApplyClient(componentClient)
+		// password, so a delete of the admin Secret rotates it. Through the
+		// budgets wrapper, an apply changes no field that a user set on their
+		// own budget.
+		r.componentClient = disruptionbudgets.NewApplyClient(credentials.NewApplyClient(componentClient))
 	}
 
 	if err := refindex.EnsureObjectStorageConfigSecretIndex(mgr); err != nil {

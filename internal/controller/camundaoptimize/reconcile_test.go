@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -176,6 +177,32 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	applied := h.latest(t).Status
 	assert.Equal(t, "8.9.5", applied.Version)
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
+}
+
+// The API server can refuse the budget of the webapp and accept its Deployment.
+// The status then names what the Deployment runs.
+func TestReconcileFollowsTheWebappWhenOnlyItsBudgetApplyFails(t *testing.T) {
+	h := newReconcileHarness(t)
+	h.start(t)
+
+	optimize := h.latest(t)
+	optimize.Spec.Version = "8.9.5"
+	optimize.Spec.ExternalURL = "https://next.example.com"
+	optimize.Spec.Webapp = &v1.WorkloadSpec{Replicas: new(int32(2))}
+	require.NoError(t, h.client.Update(t.Context(), optimize))
+	h.failApply = func(obj client.Object) error {
+		if _, ok := obj.(*policyv1.PodDisruptionBudget); ok {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	require.ErrorContains(t, h.reconcile(t), "admission webhook denied the request")
+
+	status := h.latest(t).Status
+	assert.Equal(t, "8.9.5", status.Version)
+	assert.Equal(t, "https://next.example.com", status.ExternalURL)
+	assert.False(t, meta.IsStatusConditionTrue(status.Conditions, v1.ConditionReady))
 }
 
 // TestReconcileKeepsTheWebappWhenItsServiceApplyFails covers a change whose

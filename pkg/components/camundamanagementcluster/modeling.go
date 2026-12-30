@@ -215,8 +215,8 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 	// The restapi Deployment, which writes the database, goes after
 	// everything else that the application needs. The budgets follow, so that
 	// a budget that the API server refuses never holds back a Deployment.
-	// While the Deployments run, a component that reconciled without an error
-	// has applied them.
+	// The status relies on this order: it counts the Deployments as applied
+	// when only the apply of a budget failed.
 	comp, err := component.NewComponentBuilder().
 		WithName(app.component).
 		WithConditionType(component.ConditionType(app.condition)).

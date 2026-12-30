@@ -17,6 +17,9 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"context"
+	"errors"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	eventsv1 "k8s.io/api/events/v1"
@@ -26,8 +29,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
+
 	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
 var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
@@ -73,4 +79,57 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 		Expect(k8sClient.Delete(ctx, mine)).To(Succeed())
 		expectOwn()
 	})
+
+	It("counts the workload as applied when only its budget is refused", func() {
+		mc := newManagementCluster("default", "database")
+		mc.UID = "applier"
+		budget, err := disruptionbudget.Build(disruptionbudget.Workload{
+			Namespace: mc.Namespace,
+			Name:      "refused",
+			Runs:      true,
+			Replicas:  2,
+		}, nil)
+		Expect(err).NotTo(HaveOccurred())
+		comp, err := component.NewComponentBuilder().
+			WithName("refused").
+			WithConditionType("RefusedReady").
+			WithResource(budget.Resource, budget.Options...).
+			Build()
+		Expect(err).NotTo(HaveOccurred())
+
+		rec := component.ReconcileContext{
+			Client: disruptionbudgets.NewApplyClient(&hookedClient{
+				Client: k8sClient,
+				beforePatch: func() error {
+					return errors.New("admission webhook denied the request")
+				},
+			}),
+			Scheme:    k8sClient.Scheme(),
+			APIReader: k8sClient,
+			Owner:     mc,
+		}
+		failed, err := reconcileComponents(ctx, rec, []*component.Component{comp})
+		Expect(err).To(MatchError(ContainSubstring("admission webhook denied the request")))
+		Expect(failed).To(BeEmpty())
+	})
 })
+
+// hookedClient calls beforePatch before each patch. An error of it takes the
+// place of the patch.
+type hookedClient struct {
+	client.Client
+	beforePatch func() error
+}
+
+func (c *hookedClient) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.PatchOption,
+) error {
+	if err := c.beforePatch(); err != nil {
+		return err
+	}
+
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}

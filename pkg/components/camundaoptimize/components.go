@@ -164,8 +164,8 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 		).
 		// The budget goes after the workload: a budget that the API server
 		// refuses then never holds back a change of the workload. The status
-		// relies on the workload to be applied once the component reconciled
-		// without an error.
+		// relies on this order: it counts the workload as applied when only
+		// the apply of the budget failed.
 		WithResource(workload).
 		// The importer runs one pod at most, so it never has a budget.
 		IncludeWhen(

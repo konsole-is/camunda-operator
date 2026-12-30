@@ -773,7 +773,9 @@ func (r *Reconciler) withdrawFromDeselected(
 
 // reconcileComponents reconciles comps in order. It continues past a failing
 // component, so one failure does not stall the rest. It returns the names of
-// the components that failed, and the first error.
+// the components that failed, and the first error. A component that failed
+// only in the apply of a budget is not in the map, because its workloads are
+// applied.
 func reconcileComponents(
 	ctx context.Context,
 	rec component.ReconcileContext,
@@ -783,7 +785,9 @@ func reconcileComponents(
 	var firstErr error
 	for _, comp := range comps {
 		if err := comp.Reconcile(ctx, rec); err != nil {
-			failed[comp.GetName()] = true
+			if !disruptionbudgets.IsApplyError(err) {
+				failed[comp.GetName()] = true
+			}
 			if firstErr == nil {
 				firstErr = err
 			}
@@ -849,7 +853,11 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// generated credential, so a delete of its Secret rotates it. The
 		// Keycloak wrapper sanitizes the apply of the Keycloak custom
 		// resource, whose CRD schema refuses what the typed struct serializes.
-		r.componentClient = keycloak.NewApplyClient(credentials.NewApplyClient(componentClient))
+		// Through the budgets wrapper, an apply changes no field that a user
+		// set on their own budget.
+		r.componentClient = disruptionbudgets.NewApplyClient(
+			keycloak.NewApplyClient(credentials.NewApplyClient(componentClient)),
+		)
 	}
 	served, err := keycloakKindServed(mgr.GetRESTMapper())
 	if err != nil {

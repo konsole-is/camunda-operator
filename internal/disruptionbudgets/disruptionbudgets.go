@@ -51,8 +51,8 @@ const (
 // Others returns the PodDisruptionBudgets in the namespace of owner that owner
 // does not control.
 //
-// reader must read without the cache. An apply takes over a budget that has the
-// name of a workload, so a budget that a user just created must be in the list.
+// reader must read without the cache, so that the list has a budget that a user
+// just created.
 func Others(
 	ctx context.Context,
 	reader client.Reader,

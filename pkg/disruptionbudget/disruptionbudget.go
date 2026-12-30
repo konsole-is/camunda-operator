@@ -135,7 +135,7 @@ func render(w Workload) *policyv1.PodDisruptionBudget {
 //
 // A budget that selects the pods comes first, because Kubernetes refuses to
 // evict a pod that two budgets match. A budget with the name of the workload
-// counts too, because an apply takes it over.
+// counts too, because the budget of the operator needs that name.
 func YieldFor(w Workload, others []policyv1.PodDisruptionBudget) *Yield {
 	if !wanted(w) {
 		return nil

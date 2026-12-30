@@ -38,6 +38,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/pkg/clusterstorage"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
@@ -165,7 +166,7 @@ func newReconcileHarness(t *testing.T) *reconcileHarness {
 		Scheme:          scheme,
 		EventRecorder:   h.recorder,
 		ClaimNamespace:  harnessClaimNamespace,
-		componentClient: h.client,
+		componentClient: disruptionbudgets.NewApplyClient(h.client),
 		restMapper:      mapper,
 	}
 

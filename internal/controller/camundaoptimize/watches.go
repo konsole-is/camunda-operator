@@ -105,7 +105,9 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		if err != nil {
 			return fmt.Errorf("building the component client: %w", err)
 		}
-		r.componentClient = componentClient
+		// Through the wrapper, an apply changes no field that a user set on
+		// their own budget.
+		r.componentClient = disruptionbudgets.NewApplyClient(componentClient)
 	}
 
 	for field, indexer := range indexers {

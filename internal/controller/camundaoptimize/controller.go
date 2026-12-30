@@ -378,7 +378,8 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 
 // reconcileComponents reconciles comps in order. It continues past a failing
 // component, so one failure does not stall the rest. It returns the
-// components that failed, and the first error.
+// components that failed, and the first error. A component that failed only in
+// the apply of its budget is not in the map, because its workload is applied.
 func reconcileComponents(
 	ctx context.Context,
 	rec component.ReconcileContext,
@@ -388,7 +389,9 @@ func reconcileComponents(
 	var firstErr error
 	for _, comp := range comps {
 		if err := comp.Reconcile(ctx, rec); err != nil {
-			failed[comp] = true
+			if !disruptionbudgets.IsApplyError(err) {
+				failed[comp] = true
+			}
 			if firstErr == nil {
 				firstErr = err
 			}
