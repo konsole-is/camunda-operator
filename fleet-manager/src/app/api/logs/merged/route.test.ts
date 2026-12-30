@@ -63,7 +63,7 @@ describe("GET /api/logs/merged", () => {
     expect(followPodLog).not.toHaveBeenCalled();
   });
 
-  it("follows each log with the shared parameters and the signal of the request", async () => {
+  it("follows each log with the shared parameters", async () => {
     vi.mocked(followPodLog).mockImplementation(async () => lines());
 
     const request = new Request(
@@ -88,9 +88,6 @@ describe("GET /api/logs/merged", () => {
         sinceSeconds: 60,
       },
     ]);
-    for (const [, signal] of vi.mocked(followPodLog).mock.calls) {
-      expect(signal).toBe(request.signal);
-    }
   });
 
   it("sends the lines of each log with the index of its log, then an end for each", async () => {

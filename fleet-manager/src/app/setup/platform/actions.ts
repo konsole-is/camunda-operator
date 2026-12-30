@@ -2,6 +2,7 @@
 
 import { PLATFORM_SOURCE_KINDS } from "@/components/setup/platform/source-kinds";
 import type { PlatformSources } from "@/components/setup/platform/sources";
+import { requireAction } from "@/lib/auth/access";
 import { PLATFORM_USER_KINDS, platformDeleteBlock } from "@/lib/usage";
 import { type DeleteRule, deleteRefusals } from "@/lib/write/delete-refusals";
 import {
@@ -17,13 +18,14 @@ const platformConfigSchema = adminChangeSchema(["CamundaPlatformConfig"]);
 export async function previewPlatformConfigChange(
   change: Change,
 ): Promise<Preview> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(
     change,
     platformConfigSchema,
     platformRule,
   );
   if (errors.length > 0) return { objects: [], errors };
-  return runPreview(change, platformConfigSchema);
+  return runPreview(person, change, platformConfigSchema);
 }
 
 /**
@@ -36,13 +38,14 @@ export async function previewPlatformConfigChange(
 export async function applyPlatformConfigChange(
   change: Change,
 ): Promise<WriteResult> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(
     change,
     platformConfigSchema,
     platformRule,
   );
   if (errors.length > 0) return { ok: false, errors };
-  return runChange(change, platformConfigSchema);
+  return runChange(person, change, platformConfigSchema);
 }
 
 const platformRule: DeleteRule<typeof PLATFORM_SOURCE_KINDS> = {

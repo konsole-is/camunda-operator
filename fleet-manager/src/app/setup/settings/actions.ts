@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAction } from "@/lib/auth/access";
 import {
   type Settings,
   type TestResult,
@@ -14,15 +15,18 @@ export async function saveSettings(
   patch: Partial<Settings>,
   resourceVersion: string,
 ): Promise<WriteResult> {
+  await requireAction("admin");
   return updateSettings(patch, resourceVersion);
 }
 
 /** testGitConnection tests the saved Git settings. */
 export async function testGitConnection(): Promise<TestResult> {
+  await requireAction("admin");
   return testGit();
 }
 
 /** testPrometheusQuery tests the saved Prometheus settings. */
 export async function testPrometheusQuery(): Promise<TestResult> {
+  await requireAction("admin");
   return testPrometheus();
 }

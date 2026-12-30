@@ -1,5 +1,6 @@
 "use server";
 
+import { requireAction } from "@/lib/auth/access";
 import {
   claimChangeSchema,
   previewClaimDelete,
@@ -15,26 +16,30 @@ const KIND = "CamundaManagementClusterClaim";
 export async function previewPlaneClaimChange(
   change: Change,
 ): Promise<Preview> {
-  return runPreview(change, claimChangeSchema(KIND));
+  const person = await requireAction("cluster-manager");
+  return runPreview(person, change, claimChangeSchema(KIND));
 }
 
 /** applyPlaneClaimChange writes a change of one plane claim with the writer of the settings. */
 export async function applyPlaneClaimChange(
   change: Change,
 ): Promise<WriteResult> {
-  return runChange(change, claimChangeSchema(KIND));
+  const person = await requireAction("cluster-manager");
+  return runChange(person, change, claimChangeSchema(KIND));
 }
 
 /** previewPlaneClaimDelete is the dry run of the delete of one plane claim, as previewClaimDelete of run-change gives it. */
 export async function previewPlaneClaimDelete(
   change: Change,
 ): Promise<Preview> {
-  return previewClaimDelete(change, KIND);
+  const person = await requireAction("cluster-manager");
+  return previewClaimDelete(person, change, KIND);
 }
 
 /** applyPlaneClaimDelete deletes one plane claim with runClaimDelete. */
 export async function applyPlaneClaimDelete(
   change: Change,
 ): Promise<WriteResult> {
-  return runClaimDelete(change, KIND);
+  const person = await requireAction("cluster-manager");
+  return runClaimDelete(person, change, KIND);
 }

@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { MAX_LOG_STREAMS } from "@/lib/observe/logs";
 import {
   PodLogNotFound,
@@ -17,6 +18,8 @@ export const dynamic = "force-dynamic";
 class BadParameter extends Error {}
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   let reqs: PodLogRequest[];
   try {
     reqs = parseRequests(new URL(request.url).searchParams);
@@ -26,7 +29,8 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
-  return new Response(merged(reqs, request.signal), {
+  const ended = AbortSignal.any([request.signal, access.ended]);
+  return new Response(merged(reqs, ended), {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the compression of Next.js from buffering the stream.

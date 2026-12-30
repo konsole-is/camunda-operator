@@ -1,6 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ada, carl } from "../../../test/fakes/people";
+import type { Person } from "@/lib/auth/person";
 import { deleteClaimSteps } from "@/lib/claims/deletion";
-import type { KubeObject, ObjectRef, WriteMode, Writer } from "./types";
+import { CLEANUP_FINALIZER } from "@/lib/policy";
+import type {
+  KubeObject,
+  ObjectRef,
+  Preview,
+  WriteMode,
+  Writer,
+  WriteResult,
+} from "./types";
 
 const fake = {
   mode: "direct" as WriteMode,
@@ -20,6 +30,7 @@ const listObjects = vi.fn(async (kind: string, namespace: string) =>
 );
 vi.mock("./writer", () => ({
   getWriter: async () => fake,
+  firstExisting: async () => undefined,
   readLive,
   listObjects,
 }));
@@ -36,6 +47,7 @@ const {
   createClaim,
   namespaceLabelChangeSchema,
   previewClaimDelete,
+  runBackupChange,
   runChange,
   runClaimDelete,
   runPreview,
@@ -75,12 +87,15 @@ describe("runChange", () => {
   it("applies a valid change with the writer and returns its result", async () => {
     fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
 
-    expect(await runChange(validChange)).toEqual({ ok: true, mode: "direct" });
+    expect(await runChange(ada, validChange)).toEqual({
+      ok: true,
+      mode: "direct",
+    });
     expect(fake.apply).toHaveBeenCalledWith(validChange);
   });
 
   it("refuses input that does not match the schema and writes nothing", async () => {
-    const result = await runChange({
+    const result = await runChange(ada, {
       intent: "",
       apply: [{ kind: "Environment", metadata: { name: "prod" } }],
     });
@@ -99,7 +114,7 @@ describe("runChange", () => {
   });
 
   it("refuses a change with nothing to apply or delete", async () => {
-    const result = await runChange({ intent: "Nothing", apply: [] });
+    const result = await runChange(ada, { intent: "Nothing", apply: [] });
 
     expect(result).toMatchObject({
       ok: false,
@@ -116,6 +131,7 @@ describe("runChange", () => {
 
     expect(
       await runChange(
+        ada,
         {
           intent: "x",
           apply: [
@@ -136,7 +152,7 @@ describe("runChange", () => {
   it("returns Unavailable when the writer throws", async () => {
     fake.apply.mockRejectedValue(new Error("boom"));
 
-    expect(await runChange(validChange)).toEqual({
+    expect(await runChange(ada, validChange)).toEqual({
       ok: false,
       errors: [{ code: "Unavailable", message: "boom" }],
     });
@@ -148,12 +164,12 @@ describe("runPreview", () => {
     const preview = { objects: [], errors: [] };
     fake.preview.mockResolvedValue(preview);
 
-    expect(await runPreview(validChange)).toEqual(preview);
+    expect(await runPreview(ada, validChange)).toEqual(preview);
     expect(fake.preview).toHaveBeenCalledWith(validChange);
   });
 
   it("refuses input that the schema refuses and previews nothing", async () => {
-    const result = await runPreview({ intent: "", apply: [] });
+    const result = await runPreview(ada, { intent: "", apply: [] });
 
     expect(result.objects).toEqual([]);
     expect(result.errors.length).toBeGreaterThan(0);
@@ -163,6 +179,7 @@ describe("runPreview", () => {
 
   it("uses the schema of the action", async () => {
     const result = await runPreview(
+      ada,
       validChange,
       claimChangeSchema("CamundaClusterClaim"),
     );
@@ -176,7 +193,7 @@ describe("runPreview", () => {
   it("returns Unavailable when the writer throws", async () => {
     fake.preview.mockRejectedValue(new Error("settings unreadable"));
 
-    expect(await runPreview(validChange)).toEqual({
+    expect(await runPreview(ada, validChange)).toEqual({
       objects: [],
       errors: [{ code: "Unavailable", message: "settings unreadable" }],
     });
@@ -505,7 +522,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     listed = [request("orders-backup-storage", "Delete")];
     fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -519,7 +536,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
       request("orders-access", "Orphan"),
     ];
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [
         {
@@ -545,7 +562,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     ];
     listed = [request("orders-backup-storage", "Delete")];
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [
         {
@@ -572,7 +589,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
       request("orders-borrowed", "Delete", { controller: false }),
     ];
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toMatchObject({
+    expect(
+      await runClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toMatchObject({
       ok: false,
       errors: [
         {
@@ -593,7 +612,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
       fake.mode = "git";
       reads = [set("Orphan", { observedGeneration })];
 
-      expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+      expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
         ok: false,
         errors: [
           {
@@ -613,7 +632,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [{ ...bare, spec: { deletionPolicy: "Orphan" } }];
     listed = [request("orders-backup-storage", "Delete")];
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toMatchObject({
+    expect(
+      await runClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toMatchObject({
       ok: false,
       errors: [{ code: "Stale" }],
     });
@@ -625,7 +646,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [set("Orphan")];
     listObjects.mockRejectedValueOnce(new Error("forbidden"));
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [{ code: "Unavailable", message: "forbidden" }],
     });
@@ -640,7 +661,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
     listed = [request("orders-backup-storage", "Delete")];
     fake.preview.mockResolvedValue({ objects: [], errors: [] });
 
-    expect(await previewClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(
+      await previewClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toEqual({
       objects: [],
       errors: [],
     });
@@ -655,16 +678,18 @@ describe("runClaimDelete and previewClaimDelete", () => {
         "The CamundaClusterClaim orders has no finalizer fleet.camunda.io/cleanup now. The operator adds it back on its next pass of the claim. Delete the claim again after that.",
       ref,
     };
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [refusal],
     });
-    expect(await previewClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(
+      await previewClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toEqual({
       objects: [],
       errors: [refusal],
     });
     fake.mode = "git";
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [refusal],
     });
@@ -681,7 +706,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [deleting];
     fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -691,7 +716,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [live("45")];
     fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -710,7 +735,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
   ])("refuses with Stale and deletes nothing when %s", async (_, object) => {
     reads = [object];
 
-    const result = await runClaimDelete(remove, "CamundaClusterClaim");
+    const result = await runClaimDelete(ada, remove, "CamundaClusterClaim");
 
     expect(result).toEqual({
       ok: false,
@@ -725,7 +750,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
       .mockResolvedValueOnce(stale)
       .mockResolvedValueOnce({ ok: true, mode: "direct" });
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -739,7 +764,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [live("45"), live("46", { generation: 4 })];
     fake.apply.mockResolvedValue(stale);
 
-    const result = await runClaimDelete(remove, "CamundaClusterClaim");
+    const result = await runClaimDelete(ada, remove, "CamundaClusterClaim");
 
     expect(result).toEqual({
       ok: false,
@@ -752,7 +777,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [live("45")];
     fake.apply.mockResolvedValue(stale);
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [
         {
@@ -774,7 +799,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
     };
     fake.apply.mockResolvedValue(forbidden);
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual(
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual(
       forbidden,
     );
     expect(fake.apply).toHaveBeenCalledTimes(1);
@@ -785,7 +810,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [live("45")];
     fake.apply.mockResolvedValue(stale);
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual(stale);
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual(
+      stale,
+    );
     expect(fake.apply).toHaveBeenCalledTimes(1);
     expect(fake.apply).toHaveBeenCalledWith(remove);
   });
@@ -802,12 +829,14 @@ describe("runClaimDelete and previewClaimDelete", () => {
       },
     ],
   ])("refuses input with %s as Invalid and reads nothing", async (_, input) => {
-    expect(await runClaimDelete(input, "CamundaClusterClaim")).toMatchObject({
+    expect(
+      await runClaimDelete(ada, input, "CamundaClusterClaim"),
+    ).toMatchObject({
       ok: false,
       errors: [expect.objectContaining({ code: "Invalid" })],
     });
     expect(
-      await previewClaimDelete(input, "CamundaClusterClaim"),
+      await previewClaimDelete(ada, input, "CamundaClusterClaim"),
     ).toMatchObject({
       objects: [],
       errors: [expect.objectContaining({ code: "Invalid" })],
@@ -818,7 +847,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
   it("returns Unavailable when the read fails", async () => {
     readLive.mockRejectedValueOnce(new Error("boom"));
 
-    expect(await runClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(await runClaimDelete(ada, remove, "CamundaClusterClaim")).toEqual({
       ok: false,
       errors: [{ code: "Unavailable", message: "boom" }],
     });
@@ -828,7 +857,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
     reads = [live("45")];
     fake.preview.mockResolvedValue({ objects: [], errors: [] });
 
-    expect(await previewClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(
+      await previewClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toEqual({
       objects: [],
       errors: [],
     });
@@ -836,7 +867,9 @@ describe("runClaimDelete and previewClaimDelete", () => {
 
     fake.preview.mockClear();
     reads = [live("46", { generation: 4 })];
-    expect(await previewClaimDelete(remove, "CamundaClusterClaim")).toEqual({
+    expect(
+      await previewClaimDelete(ada, remove, "CamundaClusterClaim"),
+    ).toEqual({
       objects: [],
       errors: [expect.objectContaining({ code: "Stale", ref })],
     });
@@ -1367,8 +1400,11 @@ describe("createClaim", () => {
       create: [planeKey],
     };
 
-    expect(await createClaim(change)).toEqual({ ok: true, mode: "direct" });
-    expect(await createClaim(validChange)).toMatchObject({
+    expect(await createClaim(ada, change)).toEqual({
+      ok: true,
+      mode: "direct",
+    });
+    expect(await createClaim(ada, validChange)).toMatchObject({
       ok: false,
       errors: [{ code: "Invalid" }],
     });
@@ -1992,5 +2028,147 @@ describe("take-over lists", () => {
         remove: { [envKey]: ["spec.color"] },
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("the namespace of the fleet manager", () => {
+  beforeEach(() => vi.stubEnv("FLEET_NAMESPACE", "platform"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  const update = {
+    intent: "Change plane-a",
+    apply: [planeClaim],
+    preconditions: { [planeKey]: "41" },
+  };
+  const remove = {
+    intent: "Delete plane-a",
+    apply: [],
+    delete: [
+      {
+        apiVersion: planeClaim.apiVersion,
+        kind: planeClaim.kind,
+        namespace: "platform",
+        name: "plane-a",
+      },
+    ],
+    uids: { [planeKey]: "uid-1" },
+    generations: { [planeKey]: 3 },
+  };
+  const backup = {
+    intent: "Back up orders",
+    apply: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "LogicalBackupSearch",
+        metadata: { name: "orders-1", namespace: "platform" },
+        spec: { clusterRef: { name: "orders" } },
+      },
+    ],
+    create: ["LogicalBackupSearch/platform/orders-1"],
+    directOnly: true,
+  };
+  const orders = { namespace: "platform", name: "orders" };
+  const kind = "CamundaManagementClusterClaim" as const;
+
+  const writes: [string, (person: Person) => Promise<WriteResult | Preview>][] =
+    [
+      ["runChange", (p) => runChange(p, update)],
+      ["runPreview", (p) => runPreview(p, update)],
+      ["runClaimDelete", (p) => runClaimDelete(p, remove, kind)],
+      ["previewClaimDelete", (p) => previewClaimDelete(p, remove, kind)],
+      ["runBackupChange", (p) => runBackupChange(p, orders, backup)],
+    ];
+
+  it.each(writes)(
+    "%s refuses a cluster manager and reads and writes nothing",
+    async (_, write) => {
+      expect(await write(carl)).toMatchObject({
+        errors: [{ code: "Forbidden" }],
+      });
+      expect(fake.apply).not.toHaveBeenCalled();
+      expect(fake.preview).not.toHaveBeenCalled();
+      expect(readLive).not.toHaveBeenCalled();
+      expect(listObjects).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(writes)("%s does not refuse an admin there", async (_, write) => {
+    fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
+    fake.preview.mockResolvedValue({ objects: [], errors: [] });
+    reads = [
+      {
+        ...planeClaim,
+        metadata: {
+          ...planeClaim.metadata,
+          uid: "uid-1",
+          generation: 3,
+          resourceVersion: "41",
+          finalizers: [CLEANUP_FINALIZER],
+        },
+      },
+    ];
+    await write(ada);
+    expect(fake.apply.mock.calls.length + fake.preview.mock.calls.length).toBe(
+      1,
+    );
+  });
+
+  it("refuses with Unavailable when the app does not know its namespace", async () => {
+    vi.stubEnv("FLEET_NAMESPACE", "");
+    expect(await runChange(carl, update)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Unavailable" }],
+    });
+    expect(fake.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("a new namespace of a cluster manager", () => {
+  beforeEach(() => vi.stubEnv("FLEET_NAMESPACE", "camunda-system"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  const change = {
+    intent: "Create plane-a",
+    apply: [
+      {
+        apiVersion: "v1",
+        kind: "Namespace",
+        metadata: { name: "platform", labels: STAGING },
+      },
+      planeClaim,
+    ],
+    create: ["Namespace//platform", planeKey],
+  };
+
+  it("is written when its environment allows it", async () => {
+    fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
+    reads = [
+      { ...environmentObject, spec: { namespaceCreation: { allowed: true } } },
+    ];
+    expect(await createClaim(carl, change)).toEqual({
+      ok: true,
+      mode: "direct",
+    });
+    expect(readLive).toHaveBeenCalledWith(environmentRef);
+  });
+
+  it("is refused in the write and in the preview when its environment does not allow it", async () => {
+    reads = [environmentObject];
+    const refused = { errors: [{ code: "Forbidden" }] };
+    expect(await createClaim(carl, change)).toMatchObject(refused);
+    expect(await runPreview(carl, change, createChangeSchema)).toMatchObject(
+      refused,
+    );
+    expect(fake.apply).not.toHaveBeenCalled();
+    expect(fake.preview).not.toHaveBeenCalled();
+  });
+
+  it("gives Unavailable when the environment cannot be read", async () => {
+    readLive.mockRejectedValueOnce(new Error("no answer"));
+    expect(await createClaim(carl, change)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Unavailable", message: "no answer" }],
+    });
+    expect(fake.apply).not.toHaveBeenCalled();
   });
 });

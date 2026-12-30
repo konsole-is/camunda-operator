@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Change } from "@/lib/write/types";
+import { ada } from "./people";
 import { FakeWriter, fakeWriter, getWriter, writeMode } from "./writer";
 
 vi.mock("@/lib/write/writer", () => import("./writer"));
@@ -194,7 +195,10 @@ describe("FakeWriter", () => {
   });
 
   it("runChange writes through it when it stands in for the writer module", async () => {
-    expect(await runChange(change())).toEqual({ ok: true, mode: "direct" });
+    expect(await runChange(ada, change())).toEqual({
+      ok: true,
+      mode: "direct",
+    });
     expect(fakeWriter.applied).toEqual([change()]);
   });
 });

@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import {
   PodLogNotFound,
   type PodLogRequest,
@@ -13,6 +14,8 @@ export const dynamic = "force-dynamic";
 class BadParameter extends Error {}
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   let req: PodLogRequest;
   try {
     req = parseRequest(new URL(request.url).searchParams);
@@ -24,7 +27,10 @@ export async function GET(request: Request): Promise<Response> {
   }
   let lines: ReadableStream<string>;
   try {
-    lines = await followPodLog(req, request.signal);
+    lines = await followPodLog(
+      req,
+      AbortSignal.any([request.signal, access.ended]),
+    );
   } catch (error) {
     if (error instanceof PodLogNotFound) {
       return new Response(error.message, { status: 404 });

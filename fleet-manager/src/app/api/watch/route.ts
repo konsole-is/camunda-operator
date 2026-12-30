@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { defaultCache } from "@/lib/k8s/cache";
 import {
   parseWatchRequests,
@@ -10,7 +11,9 @@ import {
 // reads the shared informer cache of the server.
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request): Response {
+export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   let watches;
   try {
     watches = parseWatchRequests(new URL(request.url).searchParams);
@@ -20,7 +23,8 @@ export function GET(request: Request): Response {
     }
     throw error;
   }
-  return new Response(watchStream(defaultCache(), watches, request.signal), {
+  const ended = AbortSignal.any([request.signal, access.ended]);
+  return new Response(watchStream(defaultCache(), watches, ended), {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the compression of Next.js from buffering the stream.

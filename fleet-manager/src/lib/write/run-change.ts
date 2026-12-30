@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { Person } from "@/lib/auth/person";
 import {
   apiVersionOf,
   isKindName,
@@ -22,7 +23,9 @@ import {
 } from "@/lib/policy";
 import { existsError, staleError } from "./errors";
 import { MAX_KEEP_PATHS } from "./ownership";
+import { newNamespaceRefusals } from "./new-namespace";
 import { refKey, refOf } from "./refs";
+import { releaseNamespaceRefusals } from "./release-namespace";
 import type {
   ApiError,
   Change,
@@ -289,12 +292,13 @@ export const CLAIM_DELETE_ATTEMPTS = 5;
  * and the generation. A failed read gives Unavailable.
  */
 export async function runClaimDelete(
+  person: Person,
   input: unknown,
   kind: ClaimKind,
 ): Promise<WriteResult> {
-  const parsed = claimDeleteSchema(kind).safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
-  const change = parsed.data;
+  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
+  if ("errors" in checked) return { ok: false, errors: checked.errors };
+  const { change } = checked;
   const ref = change.delete![0];
   try {
     const writer = await getWriter();
@@ -333,12 +337,13 @@ export async function runClaimDelete(
  * another UID or generation, or lost its cleanup finalizer.
  */
 export async function previewClaimDelete(
+  person: Person,
   input: unknown,
   kind: ClaimKind,
 ): Promise<Preview> {
-  const parsed = claimDeleteSchema(kind).safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
-  const change = parsed.data;
+  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
+  const { change } = checked;
   const ref = change.delete![0];
   try {
     const live = await readLive(ref);
@@ -457,32 +462,38 @@ export const claimBatchChangeSchema: z.ZodType<Change> = changeSchema.refine(
  * ref. When these checks cannot read the claims or the backups, it gives
  * Unavailable.
  */
-export async function runClaimMove(input: unknown): Promise<WriteResult> {
-  const parsed = claimBatchChangeSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
+export async function runClaimMove(
+  person: Person,
+  input: unknown,
+): Promise<WriteResult> {
+  const checked = await checkedChange(person, input, claimBatchChangeSchema);
+  if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
-    const refusals = await moveRefusalsOf(parsed.data);
+    const refusals = await moveRefusalsOf(checked.change);
     if (refusals.length > 0) return { ok: false, errors: refusals };
   } catch (error) {
     return { ok: false, errors: [unavailable(error)] };
   }
-  return runChange(parsed.data, claimBatchChangeSchema);
+  return runChange(person, checked.change, claimBatchChangeSchema);
 }
 
 /**
  * previewClaimMove is runPreview with claimBatchChangeSchema. It gives no
  * objects and the errors of runClaimMove when that refuses the change.
  */
-export async function previewClaimMove(input: unknown): Promise<Preview> {
-  const parsed = claimBatchChangeSchema.safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
+export async function previewClaimMove(
+  person: Person,
+  input: unknown,
+): Promise<Preview> {
+  const checked = await checkedChange(person, input, claimBatchChangeSchema);
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
-    const refusals = await moveRefusalsOf(parsed.data);
+    const refusals = await moveRefusalsOf(checked.change);
     if (refusals.length > 0) return { objects: [], errors: refusals };
   } catch (error) {
     return { objects: [], errors: [unavailable(error)] };
   }
-  return runPreview(parsed.data, claimBatchChangeSchema);
+  return runPreview(person, checked.change, claimBatchChangeSchema);
 }
 
 const MOVE_FIELDS = ["releaseRef", "allowVersionDowngrade"];
@@ -652,19 +663,20 @@ export function backupChangeSchema(cluster: {
  * nothing.
  */
 export async function runBackupChange(
+  person: Person,
   cluster: { namespace: string; name: string },
   input: unknown,
 ): Promise<WriteResult> {
   const schema = backupChangeSchema(cluster);
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
+  const checked = await checkedChange(person, input, schema);
+  if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
-    const refusal = await backupRefusalOf(cluster, parsed.data);
+    const refusal = await backupRefusalOf(cluster, checked.change);
     if (refusal !== undefined) return { ok: false, errors: [refusal] };
   } catch (error) {
     return { ok: false, errors: [unavailable(error)] };
   }
-  return runChange(parsed.data, schema);
+  return runChange(person, checked.change, schema);
 }
 
 const RESTORE_OF = {
@@ -871,8 +883,11 @@ export const createChangeSchema: z.ZodType<Change> = changeSchema.refine(
 );
 
 /** createClaim writes a create change: runChange with createChangeSchema. */
-export async function createClaim(input: unknown): Promise<WriteResult> {
-  return runChange(input, createChangeSchema);
+export async function createClaim(
+  person: Person,
+  input: unknown,
+): Promise<WriteResult> {
+  return runChange(person, input, createChangeSchema);
 }
 
 /**
@@ -985,18 +1000,21 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
 
 /**
  * runChange is the one helper that a server action calls to write. It
- * checks input with schema, applies it with the writer of getWriter, and
- * returns the result. It never throws: input that schema refuses gives one
- * Invalid per issue, and a writer that throws gives Unavailable.
+ * checks input with schema, applies it for person with the writer of
+ * getWriter, and returns the result. It never throws: input that schema
+ * refuses gives one Invalid per issue, an object that
+ * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden, and a writer that throws
+ * gives Unavailable.
  */
 export async function runChange(
+  person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
 ): Promise<WriteResult> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
+  const checked = await checkedChange(person, input, schema);
+  if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
-    return await (await getWriter()).apply(parsed.data);
+    return await (await getWriter()).apply(checked.change);
   } catch (error) {
     return { ok: false, errors: [unavailable(error)] };
   }
@@ -1009,15 +1027,34 @@ export async function runChange(
  * no objects and the errors of runChange.
  */
 export async function runPreview(
+  person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
 ): Promise<Preview> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
+  const checked = await checkedChange(person, input, schema);
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
-    return await (await getWriter()).preview(parsed.data);
+    return await (await getWriter()).preview(checked.change);
   } catch (error) {
     return { objects: [], errors: [unavailable(error)] };
+  }
+}
+
+// checkedChange gives the change of input, or why person cannot write it.
+async function checkedChange(
+  person: Person,
+  input: unknown,
+  schema: z.ZodType<Change>,
+): Promise<{ change: Change } | { errors: ApiError[] }> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { errors: issuesOf(parsed.error) };
+  try {
+    const errors = releaseNamespaceRefusals(person, parsed.data);
+    if (errors.length === 0)
+      errors.push(...(await newNamespaceRefusals(person, parsed.data)));
+    return errors.length > 0 ? { errors } : { change: parsed.data };
+  } catch (error) {
+    return { errors: [unavailable(error)] };
   }
 }
 

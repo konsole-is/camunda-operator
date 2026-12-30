@@ -262,7 +262,7 @@ afterAll(async () => {
 // writes a key to it, reads until a frame names that key, and then stops.
 async function watchText(watch: string): Promise<string> {
   const abort = new AbortController();
-  const response = watchRoute(
+  const response = await watchRoute(
     new Request(
       `http://localhost/api/watch?${new URLSearchParams({ watch })}`,
       {
