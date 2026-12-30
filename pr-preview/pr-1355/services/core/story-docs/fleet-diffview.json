@@ -1,0 +1,109 @@
+{
+  "components": {
+    "fleet-diffview": {
+      "id": "fleet-diffview",
+      "name": "DiffView",
+      "path": "./src/components/fleet/diff-view.stories.tsx",
+      "import": "import { DiffView } from './diff-view';\nimport { scaleDiff, ordersClaim } from './fixtures';\nimport { objectDiff } from '@/lib/diff';",
+      "stories": {
+        "fleet-diffview--changed-field": {
+          "id": "fleet-diffview--changed-field",
+          "name": "Changed field",
+          "snippet": "const ChangedField = () => <DiffView label=\"Claim orders\" lines={scaleDiff} />;",
+          "template": [
+            "const ChangedField = () => <DiffView",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Claim orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": " lines={scaleDiff}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "lines"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "fleet-diffview--new-object": {
+          "id": "fleet-diffview--new-object",
+          "name": "New object",
+          "snippet": "const NewObject = () => (\n  <DiffView label=\"Claim orders\" lines={objectDiff(undefined, ordersClaim)} />\n);",
+          "template": [
+            "const NewObject = () => (\n  <DiffView",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Claim orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": " lines={objectDiff(undefined, ordersClaim)}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "lines"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-diffview--no-changes": {
+          "id": "fleet-diffview--no-changes",
+          "name": "No changes",
+          "snippet": "const NoChanges = () => (\n  <DiffView label=\"Claim orders\" lines={objectDiff(ordersClaim, ordersClaim)} />\n);",
+          "template": [
+            "const NoChanges = () => (\n  <DiffView",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Claim orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": " lines={objectDiff(ordersClaim, ordersClaim)}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "lines"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
