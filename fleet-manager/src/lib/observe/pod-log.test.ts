@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { kubeConfig } from "@/lib/k8s/client";
 import { get } from "@/lib/k8s/read";
 import { PodLogNotFound, PodLogUnavailable, followPodLog } from "./pod-log";
+import { isShownPod } from "./shown-pods";
 
 vi.mock("@/lib/k8s/client", async (real) => ({
   ...(await real<typeof import("@/lib/k8s/client")>()),
   kubeConfig: vi.fn(),
 }));
 vi.mock("@/lib/k8s/read", () => ({ get: vi.fn() }));
+vi.mock("./shown-pods", () => ({ isShownPod: vi.fn() }));
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void;
 let server: http.Server | undefined;
@@ -55,6 +57,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(isShownPod).mockResolvedValue(true);
   asked.length = 0;
 });
 afterEach(async () => {
@@ -154,6 +157,31 @@ describe("followPodLog", () => {
     ).rejects.toBeInstanceOf(PodLogNotFound);
     expect(asked).toEqual([]);
   });
+
+  it.each([
+    ["the container that it has", "main"],
+    ["a container that it does not have", "x"],
+    ["no container", undefined],
+  ])(
+    "answers for a pod that no page shows as for a missing pod, with %s",
+    async (_, container) => {
+      const req = { namespace: "n", pod: "p", ...(container && { container }) };
+      await serve((_req, res) => res.end("a line"));
+      const failure = () =>
+        followPodLog(req, new AbortController().signal).catch(
+          (error: unknown) => error,
+        );
+      vi.mocked(get).mockResolvedValue(undefined);
+      const missing = await failure();
+
+      vi.mocked(get).mockResolvedValue(pod("main"));
+      vi.mocked(isShownPod).mockResolvedValue(false);
+
+      expect(await failure()).toEqual(missing);
+      expect(missing).toEqual(new PodLogNotFound("The pod n/p does not exist"));
+      expect(asked).toEqual([]);
+    },
+  );
 
   it("throws PodLogNotFound when the API server answers 404", async () => {
     vi.mocked(get).mockResolvedValue(pod("main"));
