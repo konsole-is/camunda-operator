@@ -16,6 +16,7 @@ Package v1 contains API Schema definitions for the core v1 API group.
 - [CamundaCluster](#camundacluster)
 - [CamundaClusterPreset](#camundaclusterpreset)
 - [CamundaManagementCluster](#camundamanagementcluster)
+- [CamundaManagementRelease](#camundamanagementrelease)
 - [CamundaOptimize](#camundaoptimize)
 - [CamundaPlatformConfig](#camundaplatformconfig)
 - [CamundaRelease](#camundarelease)
@@ -596,6 +597,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
+| `releaseRef` _string_ | ReleaseRef names a CamundaManagementRelease. Each inline version takes precedence.<br />Without a release, set every enabled version on this plane. |  | MinLength: 1 <br />Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that<br />holds the license and the image settings. In the oidc mode, it also<br />holds the identity provider and every client of the management plane. |  | MinLength: 1 <br /> |
 | `suspend` _boolean_ | Suspend scales every workload of this management cluster to zero. The<br />ManagementAuthConfig, the claims on the orchestration clusters, and the<br />Console ping settings stay. Thus nothing else must change while the<br />management plane is down. |  | Optional: \{\} <br /> |
 | `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler, or Hub, serve, in every namespace that namespaceSelector<br />permits. An unset selector selects no cluster. An empty selector (\{\})<br />selects every cluster. |  | Optional: \{\} <br /> |
@@ -623,6 +625,8 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
+| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the last set of versions that the operator applied to the plane. |  | Optional: \{\} <br /> |
+| `downgrade` _[ManagementDowngradeStatus](#managementdowngradestatus)_ | Downgrade records the last confirmation and any move still in progress. |  | Optional: \{\} <br /> |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the operator processed. |  | Optional: \{\} <br /> |
 | `managementAuthConfig` _string_ | ManagementAuthConfig is the name of the ManagementAuthConfig that this<br />management cluster writes. A CamundaOptimize reads it through its<br />managementAuthRef. |  | Optional: \{\} <br /> |
 | `serviceAccountName` _string_ | ServiceAccountName is the ServiceAccount that the workloads of this<br />management plane run under, except a component that sets a<br />serviceAccount block of its own. A PluginRequest of the plane targets<br />it. An extension that runs a pod for this plane reads it and does not<br />derive the name itself. |  | Optional: \{\} <br /> |
@@ -632,6 +636,47 @@ _Appears in:_
 | `callbackRealm` _[KeycloakRealmTarget](#keycloakrealmtarget)_ | CallbackRealm is the Keycloak realm that this management plane last<br />gave to Management Identity, in the externalKeycloak mode. Identity<br />registers the login callbacks of Optimize in this realm when it starts.<br />Thus the field appears with the realm, not with the first registration.<br />A value does not mean that the callbacks are still in the realm. When<br />the spec names another realm or the oidc mode, the operator first<br />removes the callbacks from this realm. The field stays until no<br />configuration of the old realm can write them back. That is the case<br />when no Management Identity pod of the old realm can run, and no<br />Deployment or ReplicaSet of it can start one. The field then disappears<br />or moves to the new realm. This change shows that the move is complete.<br />The field is absent after a move into the keycloak or the oidc mode.<br />It is also absent while no login callback of this operator is<br />registered anywhere and nothing can write one back. The operator runs the<br />Keycloak of the keycloak mode, and deletes it with the management plane<br />or when the plane leaves that mode. Thus the field never names the<br />realm of that Keycloak. During a move into either mode, the field still<br />names the realm that the plane leaves.<br />A Keycloak that is permanently gone never answers. To release its realm<br />with the callbacks in it, set the annotation<br />camunda.io/forget-callback-realm. Use the value that the<br />OptimizeCallbacksReady message names. |  | Optional: \{\} <br /> |
 | `hub` _[HubStatus](#hubstatus)_ | Hub records the move of this management plane from Web Modeler to Hub.<br />It is absent while the plane ran neither of them. |  | Optional: \{\} <br /> |
 | `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows the conditions of the deployed components. When<br />all of them are True, a failed OptimizeCallbacksReady makes Ready False<br />with its reason. The per-component conditions (KeycloakReady,<br />IdentityReady, ConsoleReady, WebModelerReady, HubReady,<br />ManagementAuthReady, SecretsReady, MirroredSecretsReady,<br />ServiceAccountsReady) and<br />OptimizeCallbacksReady also appear here. |  | Optional: \{\} <br /> |
+
+
+#### CamundaManagementRelease
+
+
+
+CamundaManagementRelease supplies a tested set of versions to any number of management planes.
+
+
+
+
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `apiVersion` _string_ | `core.camunda.io/v1` | | |
+| `kind` _string_ | `CamundaManagementRelease` | | |
+| `metadata` _[ObjectMeta](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#objectmeta-v1-meta)_ | Refer to Kubernetes API documentation for fields of `metadata`. |  | Optional: \{\} <br /> |
+| `spec` _[CamundaManagementReleaseSpec](#camundamanagementreleasespec)_ | spec defines the desired state of CamundaManagementRelease |  | Required: \{\} <br /> |
+
+
+#### CamundaManagementReleaseSpec
+
+
+
+CamundaManagementReleaseSpec gives the versions and environment of a
+management plane. Only the apps that the plane selects run.
+
+
+
+_Appears in:_
+- [CamundaManagementRelease](#camundamanagementrelease)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `identity` _[ManagementAppRelease](#managementapprelease)_ | Identity sets the Management Identity version. Its minor determines which web apps the plane can run. |  |  |
+| `keycloak` _[ManagementKeycloakRelease](#managementkeycloakrelease)_ | Keycloak applies only to Keycloak that the operator runs. Install the matching Keycloak Operator. |  | Optional: \{\} <br /> |
+| `console` _[ManagementAppRelease](#managementapprelease)_ | Console supplies Console on 8.9. |  | Optional: \{\} <br /> |
+| `webModeler` _[ManagementWebRelease](#managementwebrelease)_ | WebModeler supplies Web Modeler on 8.9. |  | Optional: \{\} <br /> |
+| `hub` _[ManagementWebRelease](#managementwebrelease)_ | Hub supplies Camunda Hub on 8.10. |  | Optional: \{\} <br /> |
+| `databaseServer` _[ManagementDatabaseRelease](#managementdatabaserelease)_ | DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it. |  | Optional: \{\} <br /> |
+| `images` _[ManagementReleaseImages](#managementreleaseimages)_ | Images pins a full image by tag or digest. An inline version that differs from this release skips its pin. |  | Optional: \{\} <br /> |
 
 
 #### CamundaOptimize
@@ -1051,7 +1096,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Console version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Console version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Console. Console serves<br />under the path of this URL. Every selected CamundaCluster reports to<br />Console through its Kubernetes Service. Thus the clusters do not need<br />an Ingress in front of Console. |  |  |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Console pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-console, or under name, and they do not get the access<br />that a plugin grants to the account of spec.serviceAccount. The name<br />default needs create false. |  | Optional: \{\} <br /> |
 | `replicas` _integer_ | Replicas is the number of pods of this process. Defaults to 1. On a<br />CamundaCluster it has no effect on an embedded web application. |  | Minimum: 0 <br />Optional: \{\} <br /> |
@@ -1622,6 +1667,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
+| `managementReleaseRef` _string_ | ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.<br />An explicit version on this server wins. |  | MinLength: 1 <br />Optional: \{\} <br /> |
 | `class` _string_ | Class names the cluster-scoped DatabaseServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
 | `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. A version on the server wins over the<br />release. |  | Optional: \{\} <br /> |
 | `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". The server refuses a version below 14, also when it comes from<br />the release. 14 is the lowest PostgreSQL major of the Camunda minors<br />that the operator supports. A CamundaCluster on a minor with a higher<br />floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL<br />15 or later. Required unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
@@ -1992,7 +2038,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Hub version, as a full semantic version. The operator<br />refuses a version below 8.10.0 and a version whose minor it does not<br />support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Hub version, as a full semantic version. The operator<br />refuses a version below 8.10.0 and a version whose minor it does not<br />support. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Hub. Hub builds its login<br />redirects and the links in its notification emails from it. |  |  |
 | `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers reach the websockets<br />process. Hub sends live updates through it. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Hub database, in the<br />namespace of this resource. Hub needs its own PostgreSQL database. |  | MinLength: 1 <br /> |
@@ -2091,7 +2137,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Management Identity version, as a full semantic version.<br />The operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Management Identity version, as a full semantic version.<br />The operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Management Identity.<br />Identity registers it as the redirect URI of its own client. Identity<br />serves under the path of this URL, so it can share one host with<br />Keycloak, Console, and Web Modeler. A URL with a path other than "/"<br />must use https, because Camunda requires https for Identity under a<br />path. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Management Identity<br />database, in the namespace of this resource. Identity needs its own<br />PostgreSQL database. |  | MinLength: 1 <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Management Identity pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-identity, or under name, and they do not get the access that a<br />plugin grants to the account of spec.serviceAccount. The name default<br />needs create false. |  | Optional: \{\} <br /> |
@@ -2726,13 +2772,31 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Keycloak version, as a full semantic version. Camunda<br />8.9 supports only Keycloak 26. The image is<br />camunda/keycloak:quay-optimized-&lt;version&gt;, unless the platform config<br />sets another repository. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Keycloak version, as a full semantic version. Camunda<br />8.9 supports only Keycloak 26. The image is<br />camunda/keycloak:quay-optimized-&lt;version&gt;, unless the platform config<br />sets another repository. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Keycloak, with the /auth<br />path. It is the front-channel issuer of every token. Management<br />Identity uses the front-channel URL since 8.5.3, so the Identity pods<br />must also reach it. Management Identity administers Keycloak through<br />the Service that the Keycloak Operator creates, not through this URL.<br />The operator appends /realms/&lt;realm&gt; to this URL, so the URL has no<br />query and no fragment. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Keycloak database, in<br />the namespace of this resource. Keycloak needs its own PostgreSQL<br />database. |  | MinLength: 1 <br /> |
 | `replicas` _integer_ | Replicas is the number of Keycloak instances. Defaults to 1. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the Keycloak container. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Keycloak pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-keycloak, or under name, and they do not get the access that a<br />plugin grants to the account of spec.serviceAccount. The name default<br />needs create false. |  | Optional: \{\} <br /> |
 | `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling constraints of the Keycloak pods. |  | Optional: \{\} <br /> |
+
+
+#### ManagementAppRelease
+
+
+
+ManagementAppRelease sets a version and environment for a single process.
+
+
+
+_Appears in:_
+- [CamundaManagementReleaseSpec](#camundamanagementreleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `version` _string_ | Version is the full version of the app. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of the container of this<br />process. An entry here wins over a top-level entry of the release with<br />the same name. |  | Optional: \{\} <br /> |
+| `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the<br />container of this process. |  | Optional: \{\} <br /> |
 
 
 #### ManagementAuth
@@ -2885,6 +2949,76 @@ _Appears in:_
 | `console` _[PublicClientSpec](#publicclientspec)_ | Console is the client of Console. The browser holds no secret, so it is<br />a public client. |  | Optional: \{\} <br /> |
 
 
+#### ManagementDatabaseRelease
+
+
+
+ManagementDatabaseRelease sets the version of a new PostgreSQL server.
+
+
+
+_Appears in:_
+- [CamundaManagementReleaseSpec](#camundamanagementreleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `version` _string_ | Version is a PostgreSQL major such as "17". A running server refuses a major change. |  | Pattern: `^\d+$` <br /> |
+
+
+#### ManagementDowngrade
+
+
+
+ManagementDowngrade confirms one downgrade on a specific plane.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterClaimSpec](#camundamanagementclusterclaimspec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `planeUID` _[UID](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#uid-types-pkg)_ | PlaneUID identifies the plane, even after a replacement with the same name. |  | MinLength: 1 <br />Type: string <br /> |
+| `sequence` _integer_ | Sequence is one more than status.downgrade.sequence, starting at one. |  | Minimum: 1 <br /> |
+| `versions` _[ManagementVersions](#managementversions)_ | Versions lists the exact targets for all enabled apps. |  |  |
+
+
+#### ManagementDowngradeStatus
+
+
+
+ManagementDowngradeStatus records a confirmation before any workload changes.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterStatus](#camundamanagementclusterstatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `sequence` _integer_ | Sequence is the last confirmation number that the plane accepted. |  |  |
+| `inactive` _object (keys:string, values:string)_ | Inactive keeps the last applied version of each disabled app. Re-enabling it can reuse the same database. |  | Optional: \{\} <br /> |
+| `observed` _object (keys:string, values:string)_ | Observed gives the highest version seen for each app on a refused downgrade.<br />A partial rollout can be ahead of status.versions. |  | Optional: \{\} <br /> |
+| `target` _[ManagementVersions](#managementversions)_ | Target holds the approved versions until the apply succeeds or the target changes. |  | Optional: \{\} <br /> |
+
+
+#### ManagementKeycloakRelease
+
+
+
+ManagementKeycloakRelease sets the managed Keycloak image version and environment.
+
+
+
+_Appears in:_
+- [CamundaManagementReleaseSpec](#camundamanagementreleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `version` _string_ | Version is the Keycloak version without the image tag prefix. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv accepts literal values and Secret keys in the plane namespace. |  | Optional: \{\} <br /> |
+
+
 #### ManagementOIDCClientsSpec
 
 
@@ -2917,6 +3051,69 @@ _Appears in:_
 - [IdentityProviderSpec](#identityproviderspec)
 - [ManagementIdentityProvider](#managementidentityprovider)
 
+
+
+#### ManagementReleaseImages
+
+
+
+ManagementReleaseImages holds full image references for individual processes.
+
+
+
+_Appears in:_
+- [CamundaManagementReleaseSpec](#camundamanagementreleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `identity` _string_ | Identity is the image of Management Identity. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `keycloak` _string_ | Keycloak is the image of managed Keycloak. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `console` _string_ | Console is the image of Console. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `webModelerRestapi` _string_ | WebModelerRestapi is the image of the Web Modeler REST API. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `webModelerWebsockets` _string_ | WebModelerWebsockets is the image of the Web Modeler WebSocket server. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `hubRestapi` _string_ | HubRestapi is the image of the Hub REST API. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+| `hubWebsockets` _string_ | HubWebsockets is the image of the Hub WebSocket server. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]\{32,\})$` <br />Optional: \{\} <br /> |
+
+
+#### ManagementVersions
+
+
+
+ManagementVersions holds the version of each component of a plane,
+each as a full semantic version.
+
+
+
+_Appears in:_
+- [CamundaManagementClusterStatus](#camundamanagementclusterstatus)
+- [ManagementDowngrade](#managementdowngrade)
+- [ManagementDowngradeStatus](#managementdowngradestatus)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `identity` _string_ | Identity is the Management Identity version, for example 8.9.10. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `keycloak` _string_ | Keycloak is the Keycloak version. It is required in the keycloak mode.<br />Camunda 8.9 supports only Keycloak 26. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `console` _string_ | Console is the Console version. It is required while<br />spec.console is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `webModeler` _string_ | WebModeler is the Web Modeler version. It is required while<br />spec.webModeler is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `hub` _string_ | Hub is the Hub version, for example 8.10.9. It is required while<br />spec.hub is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+
+
+#### ManagementWebRelease
+
+
+
+ManagementWebRelease sets a shared version and separate environments for the two processes.
+
+
+
+_Appears in:_
+- [CamundaManagementReleaseSpec](#camundamanagementreleasespec)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `version` _string_ | Version tags both images. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `restapi` _[ReleaseEnvSpec](#releaseenvspec)_ | Restapi adds environment variables to the REST API. |  | Optional: \{\} <br /> |
+| `websockets` _[ReleaseEnvSpec](#releaseenvspec)_ | Websockets adds environment variables to the WebSocket server. |  | Optional: \{\} <br /> |
 
 
 #### OIDCProviderType
@@ -3594,6 +3791,8 @@ ReleaseEnvSpec is the environment of one component that a release adds.
 
 _Appears in:_
 - [CamundaReleaseSpec](#camundareleasespec)
+- [ManagementAppRelease](#managementapprelease)
+- [ManagementWebRelease](#managementwebrelease)
 - [ReleaseConnectorsSpec](#releaseconnectorsspec)
 
 | Field | Description | Default | Validation |
@@ -4449,7 +4648,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the Web Modeler version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
+| `version` _string_ | Version is the Web Modeler version, as a full semantic version. The<br />operator refuses a version whose minor it does not support. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
 | `externalUrl` _string_ | ExternalURL is the URL where browsers reach Web Modeler. |  |  |
 | `websocketsExternalUrl` _string_ | WebsocketsExternalURL is the URL where browsers reach the websockets<br />process. Web Modeler sends live updates through it. |  |  |
 | `databaseConfigRef` _string_ | DatabaseConfigRef names the DatabaseConfig of the Web Modeler database,<br />in the namespace of this resource. Web Modeler needs its own PostgreSQL<br />database. |  | MinLength: 1 <br /> |
@@ -4676,8 +4875,9 @@ _Appears in:_
 | `environments` _string array_ | Environments are the names of the Environments that the plane serves.<br />The plane serves the CamundaClusters in the namespaces of these<br />environments. The claim controller refuses a name that no Environment<br />has, with the reason InvalidReference. |  | MaxItems: 64 <br />MinItems: 1 <br />items:MaxLength: 63 <br />items:MinLength: 1 <br /> |
 | `clusterSelector` _[LabelSelector](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#labelselector-v1-meta)_ | ClusterSelector selects the CamundaClusters that Console and Web<br />Modeler, or Hub, serve, in the namespaces of the environments. An<br />unset selector selects no cluster. An empty selector (\{\}) selects<br />every cluster. |  | Optional: \{\} <br /> |
 | `platformConfigRef` _string_ | PlatformConfigRef names the CamundaPlatformConfig of the plane. Empty<br />means the platformConfigRef of the Environment of the namespace of the<br />claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
-| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, Web Modeler, and Hub.<br />The versions are in versions. The database references come from the<br />management-database section. |  |  |
-| `versions` _[ManagementVersions](#managementversions)_ | Versions holds the version of each component of the plane. The fleet<br />manager fills them from its images table, because Identity, Console,<br />Web Modeler, and Hub have their own version lines. For example, with<br />Camunda 8.9.23, Identity is 8.9.10. |  |  |
+| `management` _[ManagementOverrides](#managementoverrides)_ | Management holds the settings of the plane that the claim can set: the<br />identity provider, Management Identity, Console, Web Modeler, and Hub.<br />The release supplies the versions. The database references come from the<br />management-database section. |  |  |
+| `releaseRef` _string_ | ReleaseRef names a CamundaManagementRelease allowed by the Environment of the claim namespace.<br />Leave it unset to follow the current default. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Optional: \{\} <br /> |
+| `allowVersionDowngrade` _[ManagementDowngrade](#managementdowngrade)_ | AllowVersionDowngrade confirms one move to lower versions. Clear it after the move. |  | Optional: \{\} <br /> |
 | `plugins` _[PluginSelection](#pluginselection) array_ | Plugins holds the registration that the claim selects for each<br />section, for example access and management-database. The sections and<br />their registrations are fixed after creation. Only the parameters can<br />change. |  | MaxItems: 32 <br />Optional: \{\} <br /> |
 | `managementAuthConfigName` _string_ | ManagementAuthConfigName is the name of the cluster-scoped<br />ManagementAuthConfig that the plane writes. A CamundaOptimize reads it<br />through its managementAuthRef. Empty means the name of the claim. |  | MaxLength: 253 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?$` <br />Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy says what happens to the resources of the<br />PluginRequests of the claim when the claim is deleted. Delete deletes<br />them. Orphan keeps them. Empty means the deletion default that the<br />claim recorded from its Environment at creation, or Delete when it<br />recorded none. The claim controller refuses Orphan with the reason<br />NotAllowed when a selected registration does not support it. The<br />CamundaManagementCluster is always deleted with the claim. |  | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
@@ -4727,8 +4927,7 @@ _Appears in:_
 
 
 
-ConsoleOverrides configures Console for a plane claim. versions.console is
-required while it is set.
+ConsoleOverrides configures Console for a plane claim.
 
 
 
@@ -4803,7 +5002,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `allowed` _string array_ | Allowed are the names of the CamundaReleases that a claim can use. |  | MaxItems: 64 <br />items:MaxLength: 253 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
+| `allowed` _string array_ | Allowed lists the names of the releases that a claim can use. |  | MaxItems: 64 <br />items:MaxLength: 253 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `default` _string_ | Default is the release of a claim that names none. It is one of<br />allowed. |  | MaxLength: 253 <br />Optional: \{\} <br /> |
 
 
@@ -4829,6 +5028,7 @@ _Appears in:_
 | `databaseServerClasses` _string array_ | DatabaseServerClasses are the names of the DatabaseServerClasses that<br />the built-in PostgreSQL of a claim can use: the parameter class of the<br />registrations database-server and management-database-server. The<br />claim controller checks a new claim, and a class change of an existing<br />claim, against the current list. A list that is empty or not set<br />allows no class. A class that an existing claim already uses stays<br />allowed when the list drops it. |  | MaxItems: 64 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `searchServerClasses` _string array_ | SearchServerClasses are the names of the SearchServerClasses that the<br />built-in search server of a claim can use: the parameter class of the<br />registration search-server. The claim controller checks a new claim,<br />and a class change of an existing claim, against the current list. A<br />list that is empty or not set allows no class. A class that an existing<br />claim already uses stays allowed when the list drops it. |  | MaxItems: 64 <br />items:MinLength: 1 <br />Optional: \{\} <br /> |
 | `releases` _[EnvironmentReleases](#environmentreleases)_ | Releases lists the CamundaReleases that a claim of the environment can<br />use. The claim controller checks a new claim, and a release change of<br />an existing claim, against the current list. |  | Optional: \{\} <br /> |
+| `managementReleases` _[EnvironmentReleases](#environmentreleases)_ | ManagementReleases lists the CamundaManagementReleases that a plane claim can select. |  | Optional: \{\} <br /> |
 | `sections` _object (keys:string, values:[SectionPolicy](#sectionpolicy))_ | Sections holds the policy of each PluginSection, by section name. A<br />claim of the environment can select only a registration that the<br />policy of its section allows. A section that is not listed offers<br />only the empty option. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `parameters` _object (keys:string, values:[ParameterPolicies](#parameterpolicies))_ | Parameters holds the policy of the parameters of each<br />PluginRegistration, by registration name and then by parameter name.<br />A parameter without a policy keeps the value of its registration, and<br />a claim cannot change it. A change applies to new claims only. |  | MaxProperties: 64 <br />Optional: \{\} <br /> |
 | `deletionPolicy` _[DeletionPolicy](#deletionpolicy)_ | DeletionPolicy is the deletion policy of a claim of the environment<br />that sets none itself. Delete deletes the resources of its plugin<br />requests with the claim. Orphan keeps them. Unset means Delete. A<br />change applies to new claims only. | Delete | Enum: [Delete Orphan] <br />Optional: \{\} <br /> |
@@ -4858,8 +5058,7 @@ _Appears in:_
 
 
 
-HubOverrides configures Hub for a plane claim. versions.hub is required
-while it is set.
+HubOverrides configures Hub for a plane claim.
 
 
 
@@ -4965,7 +5164,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `keycloak` _[KeycloakOverrides](#keycloakoverrides)_ | Keycloak runs Keycloak through the Keycloak Operator. The Keycloak<br />Operator must be installed on the Kubernetes cluster. versions.keycloak<br />is required in this mode. |  | Optional: \{\} <br /> |
+| `keycloak` _[KeycloakOverrides](#keycloakoverrides)_ | Keycloak runs Keycloak through the Keycloak Operator. The Keycloak<br />Operator must be installed on the Kubernetes cluster. The release must supply keycloak.version. |  | Optional: \{\} <br /> |
 | `externalKeycloak` _[ExternalKeycloakSpec](#externalkeycloakspec)_ | ExternalKeycloak connects Management Identity to a Keycloak that you<br />run. |  | Optional: \{\} <br /> |
 | `oidc` _[ManagementOIDCSpec](#managementoidcspec)_ | OIDC connects Management Identity to the identity provider of the<br />CamundaPlatformConfig of the plane. |  | Optional: \{\} <br /> |
 
@@ -4989,28 +5188,7 @@ _Appears in:_
 | `identity` _[IdentityOverrides](#identityoverrides)_ | Identity configures Management Identity. The plane always runs it. |  |  |
 | `console` _[ConsoleOverrides](#consoleoverrides)_ | Console configures Console. While it is unset, the plane has no<br />Console. |  | Optional: \{\} <br /> |
 | `webModeler` _[WebModelerOverrides](#webmodeleroverrides)_ | WebModeler configures Web Modeler. While it is unset, the plane has no<br />Web Modeler. |  | Optional: \{\} <br /> |
-| `hub` _[HubOverrides](#huboverrides)_ | Hub configures Camunda Hub, which replaces Console and Web Modeler in<br />Camunda 8.10. While it is unset, the plane has no Hub. It excludes<br />console and webModeler, and it needs versions.identity 8.10 or later. |  | Optional: \{\} <br /> |
-
-
-#### ManagementVersions
-
-
-
-ManagementVersions holds the version of each component of a plane claim,
-each as a full semantic version.
-
-
-
-_Appears in:_
-- [CamundaManagementClusterClaimSpec](#camundamanagementclusterclaimspec)
-
-| Field | Description | Default | Validation |
-| --- | --- | --- | --- |
-| `identity` _string_ | Identity is the Management Identity version, for example 8.9.10. |  | Pattern: `^\d+\.\d+\.\d+$` <br /> |
-| `keycloak` _string_ | Keycloak is the Keycloak version. It is required in the keycloak mode.<br />Camunda 8.9 supports only Keycloak 26. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
-| `console` _string_ | Console is the Console version. It is required while<br />management.console is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
-| `webModeler` _string_ | WebModeler is the Web Modeler version. It is required while<br />management.webModeler is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
-| `hub` _string_ | Hub is the Hub version, for example 8.10.9. It is required while<br />management.hub is set. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Optional: \{\} <br /> |
+| `hub` _[HubOverrides](#huboverrides)_ | Hub configures Camunda Hub, which replaces Console and Web Modeler in<br />Camunda 8.10. While it is unset, the plane has no Hub. It excludes<br />console and webModeler, and it needs Management Identity 8.10 or later. |  | Optional: \{\} <br /> |
 
 
 #### NamedValue
@@ -5193,7 +5371,6 @@ _Appears in:_
 
 
 WebModelerOverrides configures Web Modeler for a plane claim.
-versions.webModeler is required while it is set.
 
 
 

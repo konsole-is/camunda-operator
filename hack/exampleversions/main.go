@@ -147,19 +147,19 @@ var pins = []pin{
 		marker: "datasource=docker depName=camunda/camunda",
 	},
 	{
-		file:   "camunda-management-cluster/keycloak/06-management-cluster.yaml",
-		path:   "spec.identityProvider.keycloak.version",
+		file:   "releases/management-release.yaml",
+		path:   "spec.keycloak.version",
 		env:    "KEYCLOAK_VERSION",
 		marker: keycloakMarker,
 	},
 	{
-		file:   "camunda-management-cluster/keycloak/06-management-cluster.yaml",
+		file:   "releases/management-release.yaml",
 		path:   "spec.identity.version",
 		env:    "CAMUNDA_IDENTITY_VERSION",
 		marker: "datasource=docker depName=camunda/identity",
 	},
 	{
-		file:   "camunda-management-cluster/keycloak/06-management-cluster.yaml",
+		file:   "releases/management-release.yaml",
 		path:   "spec.hub.version",
 		env:    "CAMUNDA_HUB_VERSION",
 		marker: "datasource=docker depName=camunda/hub",
@@ -171,16 +171,9 @@ var pins = []pin{
 		marker: "datasource=docker depName=camunda/optimize",
 	},
 	{
-		file:   "camunda-management-cluster/oidc/06-management-cluster.yaml",
-		path:   "spec.identity.version",
-		env:    "CAMUNDA_IDENTITY_VERSION",
-		marker: "datasource=docker depName=camunda/identity",
-	},
-	{
-		file:   "camunda-management-cluster/oidc/06-management-cluster.yaml",
-		path:   "spec.hub.version",
-		env:    "CAMUNDA_HUB_VERSION",
-		marker: "datasource=docker depName=camunda/hub",
+		file: "releases/management-release.yaml",
+		path: "spec.databaseServer.version",
+		env:  "POSTGRES_VERSION",
 	},
 }
 

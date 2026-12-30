@@ -20,7 +20,7 @@ The documentation is at **[konsole-is.github.io/camunda-operator](https://konsol
 | Area | What you get | Kinds |
 | --- | --- | --- |
 | Orchestration | Zeebe, the gateway, Operate, Tasklist, Admin, and optionally Connectors, in any [topology configuration](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/#topology) | `CamundaCluster` |
-| Management plane | Management Identity, Console, Web Modeler, and optionally Keycloak | `CamundaManagementCluster` |
+| Management plane | Management Identity, Hub or Console and Web Modeler, and optional Keycloak | `CamundaManagementCluster`, [`CamundaManagementRelease`](docs/crds/camundamanagementrelease.md) |
 | Optimize | One Optimize for each cluster that needs it | `CamundaOptimize` |
 | Storage | Search servers of a class such as `eck`, PostgreSQL servers of a class such as CloudNativePG, and logical databases on any PostgreSQL server | `SearchServer`, `SearchServerClass`, `DatabaseServer`, `DatabaseServerClass`, `Database` |
 | Backup and restore | Backups to a bucket, on demand or on a schedule, restores into a suspended cluster, and point-in-time restore of PostgreSQL | `LogicalBackup*`, `BackupSchedule`, `LogicalRestore*`, `PointInTimeRestore` |

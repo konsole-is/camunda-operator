@@ -10,7 +10,7 @@ The manifests use the names of
 
 The `DatabaseServer` names the class `cloudnative-pg`, which the operator
 creates when it starts, and sets its own size. It takes its PostgreSQL version
-from the release `camunda-8-10` in [`config/example/releases`](../../releases).
+from the management release `plane-8-10` in [`config/example/releases`](../../releases).
 `CamundaManagementCluster` has no preset kind, so every value on it is its
 own.
 
@@ -62,7 +62,7 @@ in their number order:
    license Secret.
 4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
    class `cloudnative-pg`, which takes its version from the release
-   `camunda-8-10`. Wait for it:
+   `plane-8-10`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \

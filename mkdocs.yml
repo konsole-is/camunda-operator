@@ -125,6 +125,7 @@ nav:
           - CamundaPlatformConfig: crds/camundaplatformconfig.md
           - CamundaClusterPreset: crds/camundaclusterpreset.md
           - CamundaRelease: crds/camundarelease.md
+          - CamundaManagementRelease: crds/camundamanagementrelease.md
       - Storage backends:
           - SearchServer: crds/searchserver.md
           - SearchServerClass: crds/searchserverclass.md

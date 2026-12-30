@@ -23,9 +23,9 @@ Pick the environment, the name, and the namespace of the plane. The **Platform c
 
 The plane serves the clusters of the environments that you select. **Cluster labels** narrow the clusters. Leave them empty to serve every cluster in these environments. **Expected clusters** shows what each cluster can expect.
 
-The plane form cannot create a plane for Camunda 8.10 yet. A plane of 8.10 runs Hub. If the default release of an environment is on 8.10, the step shows an error. To serve that environment, create a `CamundaManagementCluster` with Hub. See [Hub](../crds/camundamanagementcluster.md#hub).
-
 ### Components and versions
+
+Select a [management release](../crds/camundamanagementrelease.md) allowed by the environment of the claim namespace. The form selects its default when available. It saves the selected name on the claim. A change to the default leaves that choice in place. The environments served by the plane do not pick the release.
 
 Management Identity always runs. Enter its first administrator:
 
@@ -34,15 +34,15 @@ Management Identity always runs. Enter its first administrator:
 
 Management Identity reads the first administrator once, at its first start.
 
-Select **Run Console** and **Run Web Modeler** to run them. Web Modeler sends mail, so it needs an SMTP server. Enter the host, the port, and the sender address. If the server needs a sign-in, pick a **Credentials Secret** with the keys `username` and `password`.
+On 8.9 you can enable Console and Web Modeler. On 8.10 you can enable Hub. Each enabled app needs a version in the selected release. Web Modeler and Hub need an SMTP host, port and sender address. Supply a credentials Secret if the server requires authentication.
 
-The step fills one version for each component, for the Camunda minor of the default release of the first environment that the plane serves. You can type another version. Management Identity, Console, and Web Modeler need `8.9.0` or later. Keycloak needs a version from `26.0.0`, below `27.0.0`. Management Identity 8.9 cannot create its realm in Keycloak `26.7.0` or later, and the step shows a warning. [The operator runs Keycloak](../crds/camundamanagementcluster.md#the-operator-runs-keycloak) gives the reason.
+For an existing Web Modeler database, follow the [Hub migration steps](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub). A release move never confirms a backup.
 
 ### Storage and access
 
 **Databases** offers the database options that the environment allows:
 
-- **New PostgreSQL server** creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a [new cluster](create-a-cluster.md#storage-and-access).
+- **New PostgreSQL server** takes the major version from the management release. It creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a [new cluster](create-a-cluster.md#storage-and-access).
 - **Existing databases** uses a `DatabaseConfig` of the namespace for each component. Two components cannot use the same one.
 
 **Access** offers the access options that the environment allows, and **No access from outside**. An access option gives the plane one host, for example `my-plane.my-plane-ns.example.com`. Each component serves under its own path on that host:
@@ -54,6 +54,8 @@ The step fills one version for each component, for the Camunda minor of the defa
 | Console | `/console` |
 | Web Modeler | `/modeler` |
 | Web Modeler websockets | `/modeler-ws` |
+| Hub | `/hub` |
+| Hub websockets | `/hub-ws` |
 
 With **No access from outside**, enter the URL where browsers reach each component. The Keycloak URL must have the path `/auth`.
 
@@ -92,10 +94,7 @@ spec:
         keycloak: my-keycloak-db
       registration: existing-database-configs
       section: management-database
-  versions:
-    console: 8.9.130
-    identity: 8.9.12
-    keycloak: 26.6.4
+  releaseRef: plane-8-9
 ```
 
 Select **Create**, or **Push to Git** in Git mode.
@@ -153,7 +152,7 @@ The **Claim** tab shows the choices of the plane. Select **Edit** on a part to c
 | Other environments or cluster labels | The page lists each cluster that the change attaches or detaches. With Console, each such cluster restarts once. |
 | Console off | The served clusters lose their Console settings and restart once. |
 | Web Modeler off | The database of Web Modeler stays. Each served cluster with basic authentication loses the Web Modeler user of the plane. |
-| Other versions | The page warns when a version goes down or skips a minor, or when the apps run on different minors. |
+| Another management release | Check the target apps, the PostgreSQL major and [any downgrade](presets-and-releases.md#management-releases). |
 
 The bar at the bottom of the page counts your changes. **Review** shows the change and the apps that restart. A change of where users sign in asks you to type the name of the plane before **Save**. In Git mode, the button is **Push to Git**.
 

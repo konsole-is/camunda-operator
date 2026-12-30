@@ -1,6 +1,6 @@
 # CamundaManagementClusterClaim
 
-A `CamundaManagementClusterClaim` asks for one management plane. It names the environments that the plane serves, the version of each component, and one option for the databases and for the access from outside. The [fleet manager](../fleet-manager/install.md) writes claims, and you can also apply one with `kubectl`. The operator creates a [PluginRequest](pluginrequest.md) for each option and a [CamundaManagementCluster](camundamanagementcluster.md) with the name of the claim. The [Environment](environment.md) of the namespace of the claim sets what the claim can use.
+A `CamundaManagementClusterClaim` asks for one management plane. It names the environments that the plane serves, a management release, and one option for the databases and for the access from outside. The [fleet manager](../fleet-manager/install.md) writes claims, and you can also apply one with `kubectl`. The operator creates a [PluginRequest](pluginrequest.md) for each option and a [CamundaManagementCluster](camundamanagementcluster.md) with the name of the claim. The [Environment](environment.md) of the namespace of the claim sets what the claim can use.
 
 !!! note
     `fleet.camunda.io/v1alpha1` is an alpha API. Its fields can change in a later release.
@@ -25,8 +25,7 @@ spec:
       admin:
         claimName: groups
         claimValue: camunda-admins
-  versions:
-    identity: 8.9.10
+  releaseRef: plane-8-9
   plugins:
     - section: management-database
       registration: existing-database-configs
@@ -50,7 +49,7 @@ graph LR
 
 ## Environment and policy
 
-A plane claim follows the `Environment` of its own namespace, as a [CamundaClusterClaim](camundaclusterclaim.md#environment-and-policy) does. The label `fleet.camunda.io/environment` of the namespace names it. The claim records the policy of that `Environment` in `status.resolvedPolicy` on its first check. A later change of the `Environment` does not change the policy of the claim.
+A plane claim follows the `Environment` of its own namespace, as a [CamundaClusterClaim](camundaclusterclaim.md#environment-and-policy) does. The label `fleet.camunda.io/environment` of the namespace names it. The claim records the policy of that `Environment` in `status.resolvedPolicy` on its first check. This snapshot covers plugin choices. The current environment still controls new release and server class choices.
 
 The class of the built-in PostgreSQL, the parameter `class` of `management-database-server`, must be in `spec.databaseServerClasses` of the current `Environment`. The class comes from the claim or from the policy. Otherwise the claim is refused with `NotAllowed`. When the policy sets the class, the message names `spec.parameters.management-database-server.class` of the `Environment`. You cannot change that class in the claim, so ask the admin of the `Environment` to correct the value or the list. A class that the database server already uses stays allowed when the `Environment` drops it.
 
@@ -138,11 +137,23 @@ spec:
 
 ## Versions
 
-`spec.versions` holds the version of each component: `identity`, and `keycloak` in the `keycloak` mode. It also holds `console`, `webModeler`, or `hub` while the claim sets that component. The plane gets them as written. The operator does not look them up. The fleet manager fills them from its images table.
+Set `spec.releaseRef` to a [CamundaManagementRelease](camundamanagementrelease.md). Find the allowed names and the default for the namespace of the claim.
+
+```bash
+env=$(kubectl get namespace my-plane-ns -o jsonpath='{.metadata.labels.fleet\.camunda\.io/environment}')
+kubectl get environment "$env" -o jsonpath='{.spec.managementReleases}{"\n"}'
+kubectl get camundamanagementrelease plane-8-9 -o yaml
+```
+
+Omit `releaseRef` to follow the current default. A change to that default moves the claim. Without either value the claim reports `MissingInput`. The environments the plane serves have no say in this choice.
+
+The claim passes the release name to the plane. It also supplies `releaseRef` to registrations that declare this string parameter. The built-in `management-database-server` takes the PostgreSQL major from `spec.databaseServer.version` of the release. A running server refuses a major change. The existing database option leaves that decision to the database owner.
+
+The alpha claim no longer accepts inline `spec.versions`. Recreate old claims with the new field. Check the [deletion policy](#deletion) first to protect the databases. Only a direct plane can override app versions. See [Confirm a downgrade](camundamanagementrelease.md#confirm-a-downgrade) before selecting lower versions.
 
 ## Hub
 
-On Camunda 8.10, Hub replaces Console and Web Modeler. Set `management.hub` and `versions.hub`, and remove `console` and `webModeler`. Management Identity must also be on 8.10:
+On Camunda 8.10, Hub replaces Console and Web Modeler. Set `management.hub` and select a release with Hub, and remove `console` and `webModeler`. Management Identity must also be on 8.10:
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -157,15 +168,13 @@ spec:
         smtpHost: smtp.example.com
         fromAddress: hub@example.com
     # ... the rest of management
-  versions:
-    identity: 8.10.7
-    hub: 8.10.9
+  releaseRef: plane-8-10
   # ... the rest of your claim
 ```
 
 The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`. When the versions move to 8.10 and the claim keeps `console` or `webModeler`, the plane reports `UnsupportedVersion`. Its message names `spec.hub`, which is `spec.management.hub` in the claim.
 
-Hub uses the management database of Web Modeler. When a claim moves from `webModeler` to `hub`, the request of `management-database` does not change, and Hub gets the `DatabaseConfig` that Web Modeler used. On a plane that runs Hub, that database still carries the name of Web Modeler, for example the `Database` `my-plane-web-modeler`.
+Hub uses the management database of Web Modeler. When a claim moves from `webModeler` to `hub`, the request keeps the same database list, and Hub gets the `DatabaseConfig` that Web Modeler used. On a plane that runs Hub, that database still carries the name of Web Modeler, for example the `Database` `my-plane-web-modeler`.
 
 The plane migrates the database of Hub as [Move from Web Modeler to Hub](camundamanagementcluster.md#move-from-web-modeler-to-hub) describes. Hub always starts as one migration pod on a database with no completed migration, also on a new plane. A plane that ran Web Modeler waits for a backup of that database first, with `HubReady` reason `AwaitingBackup`.
 
@@ -189,7 +198,7 @@ The claim creates the `CamundaManagementCluster` `<claim>` when the request of e
 | `spec.namespaceSelector` | `spec.environments`, see [Served environments](#served-environments) |
 | `spec.clusterSelector`, `spec.suspend`, `spec.managementAuthConfigName` | the same fields of the claim |
 | `spec.identityProvider`, `spec.identity`, `spec.console`, `spec.webModeler`, `spec.hub` | `spec.management` of the claim |
-| every `version` | `spec.versions` of the claim |
+| `spec.releaseRef` | The claim selection or the management release default of its namespace |
 | every `databaseConfigRef` | the outputs of `management-database` |
 | every `externalUrl` | the outputs of `access`, or `spec.management` |
 
@@ -225,12 +234,12 @@ The claim always deletes the `CamundaManagementCluster` `<claim>` first. Then it
 | `NoEnvironment` | The namespace has no label `fleet.camunda.io/environment`, and an `Environment` exists. | Label the namespace. |
 | `UnknownEnvironment` | The label names no `Environment`. | Create the `Environment`, or fix the label. |
 | `InvalidReference` | An entry of `spec.environments`, the platform config, a section, or a registration does not exist. The message names each one. | Create the object, or fix the name. |
-| `NotAllowed` | The `Environment` does not allow the class of the built-in PostgreSQL or a registration, or a required section has no option. A parameter is not claim-editable, or it is not a JSON object. A selected section does not apply to a plane claim. A selected registration does not serve its section. The deletion policy is `Orphan`, and a selected registration does not list `Orphan`. After the claim recorded its policy, the same holds for a selected registration that does not exist. The message names the value. | Pick an allowed value, or change the `Environment`. For `Orphan`, set `spec.deletionPolicy: Delete`, or pick a registration that supports `Orphan`. |
+| `NotAllowed` | The `Environment` does not allow the new release, the class of the built-in PostgreSQL or a registration, or a required section has no option. A parameter is not claim-editable, or it is not a JSON object. A selected section does not apply to a plane claim. A selected registration does not serve its section. The deletion policy is `Orphan`, and a selected registration does not list `Orphan`. After the claim recorded its policy, the same holds for a selected registration that does not exist. The message names the value. | Pick an allowed value, or change the `Environment`. For `Orphan`, set `spec.deletionPolicy: Delete`, or pick a registration that supports `Orphan`. |
 | `SlotConflict` | `spec.management` sets a URL, and the claim selects an option of `access`. | Remove the URL from the claim. |
-| `MissingInput` | The claim selects no option of `management-database`, no platform config applies, or the claim selects no option of `access` and leaves a URL empty. An option can also need an output of a section without an option. The message says which. | Select the option, set `spec.platformConfigRef`, or set the URLs that the message names. |
+| `MissingInput` | The claim lacks a `management-database` option, a release or a platform config. A claim without an `access` option also needs every URL. An option can also need an output of a section without an option. The message says which. | Select the option, set `spec.platformConfigRef`, or set the URLs that the message names. |
 | `WiringCycle` | The options read the outputs of each other in a cycle. The message names the sections. | Pick other options. |
 
-A refused claim keeps the requests and the plane that it created before. The claim checks itself again when the namespace, an `Environment`, the platform config, a section, or a registration changes.
+A refused claim keeps the requests and the plane that it created before. The claim checks itself again when the namespace, an `Environment`, a management release, the platform config, a section, or a registration changes.
 
 When the check passes, `Ready` follows two conditions:
 
@@ -302,11 +311,12 @@ The API server refuses a claim when:
 
 - The name is not a DNS-1035 label of at most 40 characters: `metadata.name must be a DNS-1035 label of at most 40 characters, because the claim adds a suffix to it in the names of the resources that it writes`.
 - An update adds, removes, or changes a section or a registration of `spec.plugins`: `sections and their registrations are fixed after creation`.
-- A component has no version: `versions.keycloak is required with the keycloak identity provider`, `versions.console is required when management.console is set`, `versions.webModeler is required when management.webModeler is set`, or `versions.hub is required when management.hub is set`.
 - `management.hub` is set next to `management.console` or `management.webModeler`: `hub replaces console and webModeler; remove them`.
 - `spec.management` breaks a rule of the `CamundaManagementCluster`, for example `exactly one identity provider: keycloak, externalKeycloak, or oidc`.
 
 ## A production-shaped example
+
+Create the [8.9 management release](camundamanagementrelease.md#create-a-release) first. Allow `plane-8-9` in the environment of `my-plane-ns`. This claim uses the Keycloak and PostgreSQL versions from that release.
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -333,11 +343,7 @@ spec:
       mail:
         smtpHost: smtp.example.com
         fromAddress: modeler@example.com
-  versions:
-    identity: 8.9.10
-    keycloak: 26.3.1
-    console: 8.9.122
-    webModeler: 8.9.11
+  releaseRef: plane-8-9
   plugins:
     - section: management-database
       registration: management-database-server
