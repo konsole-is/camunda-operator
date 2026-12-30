@@ -154,6 +154,13 @@ var _ = Describe("CamundaManagementRelease schema", func() {
 			}, "spec.images.identity",
 		),
 		Entry(
+			"rejects a truncated SHA256 digest", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{
+					Identity: "mirror/identity@sha256:0123456789abcdef0123456789abcdef",
+				}
+			}, "spec.images.identity",
+		),
+		Entry(
 			"accepts a pinned image digest", func(s *v1.CamundaManagementReleaseSpec) {
 				s.Images = &v1.ManagementReleaseImages{
 					Identity: "registry.example:5000/identity@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

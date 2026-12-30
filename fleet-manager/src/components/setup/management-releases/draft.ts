@@ -137,7 +137,7 @@ export function draftErrors(
     const pin = spec.images?.[image];
     if (
       pin &&
-      !/^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$/.test(
+      !/^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$/.test(
         pin,
       )
     )

@@ -96,31 +96,31 @@ type ManagementKeycloakRelease struct {
 // ManagementReleaseImages holds full image references for individual processes.
 type ManagementReleaseImages struct {
 	// Identity is the image of Management Identity.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	Identity string `json:"identity,omitempty"`
 	// Keycloak is the image of managed Keycloak.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	Keycloak string `json:"keycloak,omitempty"`
 	// Console is the image of Console.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	Console string `json:"console,omitempty"`
 	// WebModelerRestapi is the image of the Web Modeler REST API.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	WebModelerRestapi string `json:"webModelerRestapi,omitempty"`
 	// WebModelerWebsockets is the image of the Web Modeler WebSocket server.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	WebModelerWebsockets string `json:"webModelerWebsockets,omitempty"`
 	// HubRestapi is the image of the Hub REST API.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	HubRestapi string `json:"hubRestapi,omitempty"`
 	// HubWebsockets is the image of the Hub WebSocket server.
-	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$`
+	// +kubebuilder:validation:Pattern=`^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
 	// +optional
 	HubWebsockets string `json:"hubWebsockets,omitempty"`
 }

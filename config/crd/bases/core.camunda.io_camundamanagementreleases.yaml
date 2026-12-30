@@ -987,33 +987,33 @@ spec:
                 properties:
                   console:
                     description: Console is the image of Console.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   hubRestapi:
                     description: HubRestapi is the image of the Hub REST API.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   hubWebsockets:
                     description: HubWebsockets is the image of the Hub WebSocket server.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   identity:
                     description: Identity is the image of Management Identity.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   keycloak:
                     description: Keycloak is the image of managed Keycloak.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   webModelerRestapi:
                     description: WebModelerRestapi is the image of the Web Modeler
                       REST API.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                   webModelerWebsockets:
                     description: WebModelerWebsockets is the image of the Web Modeler
                       WebSocket server.
-                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@[a-zA-Z][a-zA-Z0-9_+.-]*:[a-fA-F0-9]{32,})$
+                    pattern: ^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$
                     type: string
                 type: object
               keycloak:

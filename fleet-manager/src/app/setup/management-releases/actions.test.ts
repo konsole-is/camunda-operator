@@ -156,6 +156,35 @@ it("rechecks policy, database major and Hub migration at write time", async () =
   expect(fakeWriter.applied).toEqual([]);
 });
 
+it("allows only obsolete app versions to be removed during a confirmed downgrade", async () => {
+  data.releases[1].spec.hub = { version: "8.10.8" };
+  data.claims[0].spec.allowVersionDowngrade = {
+    planeUID: "previous",
+    sequence: 1,
+    versions: { identity: "8.9.14", console: "8.9.133" },
+  };
+  const rows = rolloutRows(data.releases[1], data);
+  const approved = planMove(rows.slice(0, 1), true)!;
+  const key = "CamundaManagementClusterClaim/prod/east";
+  for (const field of [
+    "spec.management",
+    "spec.allowVersionDowngrade.versions.identity",
+  ]) {
+    expect(
+      await applyManagementMove({ ...approved, remove: { [key]: [field] } }),
+    ).toMatchObject({
+      ok: false,
+      errors: [{ code: "Invalid" }],
+    });
+  }
+  const change = {
+    ...approved,
+    remove: { [key]: ["spec.allowVersionDowngrade.versions.console"] },
+  };
+  expect((await previewManagementMove(change)).errors).toEqual([]);
+  expect(await applyManagementMove(change)).toMatchObject({ ok: true });
+});
+
 it("accepts a single downgrade only with its current sequence and full target", async () => {
   data.releases[1].spec.hub = { version: "8.10.8" };
   const rows = rolloutRows(data.releases[1], data);

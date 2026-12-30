@@ -81,7 +81,7 @@ files in their number order:
 8. `07-search-server.yaml` creates the `SearchServer` `my-cluster-es` of the
    class `eck`, which takes its version from the release `camunda-8-10`.
 9. `08-camunda-cluster.yaml` creates the `CamundaCluster` `my-cluster`, which
-   inherits the preset `small` and the release `plane-8-10`. Wait for it:
+   inherits the preset `small` and the release `camunda-8-10`. Wait for it:
 
     ```sh
     kubectl wait camundacluster/my-cluster -n my-cluster-ns \

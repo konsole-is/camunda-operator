@@ -58,7 +58,11 @@ it("requires a tag or digest on a pin and permits dotted release names", () => {
   expect(draftErrors(draft, [])).toEqual({
     "image.identity": expect.stringMatching(/tag or digest/),
   });
-  draft.spec.images.identity += "@sha256:" + "a".repeat(64);
+  draft.spec.images.identity += "@sha256:" + "a".repeat(32);
+  expect(draftErrors(draft, [])).toEqual({
+    "image.identity": expect.stringMatching(/tag or digest/),
+  });
+  draft.spec.images.identity += "a".repeat(32);
   expect(draftErrors(draft, [])).toEqual({});
 });
 

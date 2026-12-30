@@ -1,6 +1,7 @@
 "use server";
 
 import {
+  APPS,
   SOURCE_KINDS,
   USAGE_KINDS,
 } from "@/components/setup/management-releases/model";
@@ -11,7 +12,7 @@ import {
 import { equalJSON } from "@/lib/policy";
 import { messageOf } from "@/lib/text";
 import { deleteRefusalText, managementReleaseDeleteBlock } from "@/lib/usage";
-import { refOf } from "@/lib/write/refs";
+import { refKey, refOf } from "@/lib/write/refs";
 import {
   adminChangeSchema,
   changeSchema,
@@ -33,8 +34,7 @@ const moveSchema = changeSchema.refine(
     c.create === undefined &&
     c.force === undefined &&
     c.directOnly === undefined &&
-    c.keep === undefined &&
-    c.remove === undefined,
+    c.keep === undefined,
   { message: "A rollout changes only management plane claims." },
 );
 
@@ -114,6 +114,21 @@ async function moveErrors(input: Change): Promise<ApiError[]> {
           {
             code: "Stale",
             message: row?.reason ?? "The management plane is gone.",
+            ref,
+          },
+        ];
+      const removals = change.remove?.[refKey(ref)] ?? [];
+      const previous = row.claim?.spec.allowVersionDowngrade?.versions;
+      const obsolete = APPS.filter(
+        (app) =>
+          row.action === "downgrade" && previous?.[app] && !row.target[app],
+      ).map((app) => `spec.allowVersionDowngrade.versions.${app}`);
+      if (removals.some((path) => !obsolete.includes(path)))
+        return [
+          {
+            code: "Invalid",
+            message:
+              "Only obsolete versions in the previous downgrade confirmation can be removed.",
             ref,
           },
         ];
