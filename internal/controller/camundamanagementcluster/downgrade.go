@@ -141,6 +141,54 @@ func workloadBaseline(obj client.Object, w workloadVersion) string {
 	return ""
 }
 
+func (r *Reconciler) observeVersions(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+	workloads []workloadVersion,
+) (map[string]*semver.Version, bool, error) {
+	highest := map[string]*semver.Version{}
+	changed := false
+	for _, w := range workloads {
+		if w.target == "" && w.container == "" && !r.keycloakServed {
+			continue
+		}
+		if w.target != "" && parseVersion(w.target) == nil {
+			return nil, false, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonUnsupportedVersion,
+				Message: fmt.Sprintf("Cannot verify the target version of %s: %q", w.name, w.target),
+			}
+		}
+		obj, err := r.ownedWorkload(ctx, mc, w)
+		if err != nil {
+			return nil, false, err
+		}
+		if obj == nil && w.previous == "" {
+			continue
+		}
+		v := parseVersion(workloadBaseline(obj, w))
+		if w.target == "" {
+			if obj != nil && v != nil && rememberInactive(mc, w, v) {
+				changed = true
+			}
+			continue
+		}
+		if v == nil {
+			return nil, false, &conditions.PreCheckFailure{
+				Reason: v1.ReasonInvalidReference,
+				Message: fmt.Sprintf(
+					"Cannot verify the version of %s. Set %s to its verified version on that workload.",
+					w.name,
+					components.ManagementVersionAnnotation,
+				),
+			}
+		}
+		if prev := highest[w.app]; prev == nil || v.GreaterThan(prev) {
+			highest[w.app] = v
+		}
+	}
+	return highest, changed, nil
+}
+
 // guardVersions checks both halves of a split app before any component writes.
 // A new approval must survive the status flush before it can authorize an apply.
 func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagementCluster) (bool, error) {
@@ -154,49 +202,10 @@ func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagement
 			return true, nil
 		}
 	}
-	highest := map[string]*semver.Version{}
 	workloads := planeWorkloads(mc)
-	changed := false
-	for _, w := range workloads {
-		if w.target == "" && w.container == "" && !r.keycloakServed {
-			continue
-		}
-		if w.target != "" && parseVersion(w.target) == nil {
-			return false, &conditions.PreCheckFailure{
-				Reason:  v1.ReasonUnsupportedVersion,
-				Message: fmt.Sprintf("Cannot verify the target version of %s: %q", w.name, w.target),
-			}
-		}
-		obj, err := r.ownedWorkload(ctx, mc, w)
-		if err != nil {
-			return false, err
-		}
-		if obj == nil && w.previous == "" {
-			continue
-		}
-		v := parseVersion(workloadBaseline(obj, w))
-		if w.target == "" {
-			if obj != nil && v != nil && rememberInactive(mc, w, v) {
-				changed = true
-			}
-			continue
-		}
-		if v == nil {
-			return false, &conditions.PreCheckFailure{
-				Reason: v1.ReasonInvalidReference,
-				Message: fmt.Sprintf(
-					"Cannot verify the version of %s. Set %s to its verified version on that workload.",
-					w.name,
-					components.ManagementVersionAnnotation,
-				),
-			}
-		}
-		if prev := highest[w.app]; prev == nil || v.GreaterThan(prev) {
-			highest[w.app] = v
-		}
-	}
-	if changed {
-		return true, nil
+	highest, changed, err := r.observeVersions(ctx, mc, workloads)
+	if err != nil || changed {
+		return changed, err
 	}
 	observed := make(map[string]string, len(highest))
 	for app, version := range highest {

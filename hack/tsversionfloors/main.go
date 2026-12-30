@@ -52,7 +52,12 @@ func main() {
 func render() string {
 	var b strings.Builder
 	b.WriteString(header)
-	fmt.Fprintf(&b, "\n/** POSTGRESQL_FLOOR is the lowest major for a built-in database server. */\nexport const POSTGRESQL_FLOOR = %d;\n", camundaversion.LowestPostgresMajor())
+	fmt.Fprintf(
+		&b,
+		"\n/** POSTGRESQL_FLOOR is the lowest major for a built-in database server. */\n"+
+			"export const POSTGRESQL_FLOOR = %d;\n",
+		camundaversion.LowestPostgresMajor(),
+	)
 
 	b.WriteString("\n/** SEARCH_FLOORS holds the floor of each search engine, by Camunda minor. */\n")
 	b.WriteString("export const SEARCH_FLOORS: Readonly<Record<string, Readonly<Record<string, SearchFloor>>>> = {\n")
