@@ -377,6 +377,37 @@ func TestPreCheckHashInputsOfTheSearchContract(t *testing.T) {
 	)
 }
 
+// The pods of Optimize take only the partition count from a preset, and it is
+// in their environment. No other change of the preset restarts them.
+func TestPreCheckHashesNoPreset(t *testing.T) {
+	resolve := func(t *testing.T, generation int64, budget *v1.PodDisruptionBudgetSpec) components.Input {
+		t.Helper()
+
+		scheme, cluster, objects := storageClaimGateFixture(t)
+		cluster.Spec.PresetRef = "my-preset"
+		preset := &v1.CamundaClusterPreset{ObjectMeta: metav1.ObjectMeta{Name: "my-preset", Generation: generation}}
+		preset.Spec.Cluster.Zeebe = &v1.ZeebeSpec{Partitions: new(int32(5))}
+		preset.Spec.Cluster.Zeebe.PodDisruptionBudget = budget
+		c := storageClaimPodClient(t, scheme, append(objects, preset)...)
+		r := &Reconciler{Client: c, APIReader: c, Scheme: scheme, ClaimNamespace: "camunda-system"}
+
+		var optimize v1.CamundaOptimize
+		require.NoError(t, c.Get(
+			context.Background(), client.ObjectKey{Namespace: gateNamespace, Name: "my-optimize"}, &optimize,
+		))
+		out, err := r.preCheck(context.Background(), &optimize)
+		require.NoError(t, err)
+
+		return out.Input
+	}
+
+	before := resolve(t, 1, nil)
+	after := resolve(t, 2, &v1.PodDisruptionBudgetSpec{Enabled: new(false)})
+
+	assert.EqualValues(t, 5, before.Partitions)
+	assert.Equal(t, before.HashInputs, after.HashInputs)
+}
+
 // Optimize reads no relational database, so a cluster on one reports the
 // wrong kind of storage, also when the chain behind its contract is broken.
 func TestPreCheckReportsStorageTypeMismatchForABrokenDatabaseChain(t *testing.T) {

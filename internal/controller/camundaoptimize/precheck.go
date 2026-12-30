@@ -372,7 +372,7 @@ func (res *resolver) resolveEffective(
 	var preset *v1.CamundaClusterPresetSpec
 	if cluster.Spec.PresetRef != "" {
 		var obj v1.CamundaClusterPreset
-		if err := res.get(ctx, client.ObjectKey{Name: cluster.Spec.PresetRef}, &obj); err != nil {
+		if err := res.exists(ctx, client.ObjectKey{Name: cluster.Spec.PresetRef}, &obj); err != nil {
 			return clustercomponents.Effective{}, err
 		}
 		preset = &obj.Spec
@@ -543,7 +543,7 @@ func checkExporterConflicts(cluster *v1.CamundaCluster, desired []corev1.EnvVar)
 // a hash input, so a change to that object rolls the pods.
 //
 // Use it only for an object that this controller never writes. The referenced
-// CamundaCluster goes through exists instead.
+// CamundaCluster and its preset go through exists instead.
 func (res *resolver) get(ctx context.Context, key client.ObjectKey, obj client.Object) error {
 	if err := res.exists(ctx, key, obj); err != nil {
 		return err
@@ -574,8 +574,7 @@ func (res *resolver) recordGeneration(obj client.Object) {
 // edit of the cluster, such as a replica count or a label. Nothing is lost. The
 // pods read no field of the cluster spec: the partition count and the version
 // are already in the rendered environment and the image, which the hash covers
-// through the rendered output, and the preset that can supply the partition
-// count is hashed through get.
+// through the rendered output. The same holds for the preset of the cluster.
 func (res *resolver) exists(ctx context.Context, key client.ObjectKey, obj client.Object) error {
 	if err := res.reader.Get(ctx, key, obj); err != nil {
 		if apierrors.IsNotFound(err) {
