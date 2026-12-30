@@ -20,7 +20,4 @@ spec:
       mail:
         smtpHost: smtp.example.com
         fromAddress: camunda@example.com
-  versions:
-    identity: "8.10.7"
-    keycloak: "26.6.4"
-    hub: "8.10.9"
+  releaseRef: camundamanagementrelease-sample

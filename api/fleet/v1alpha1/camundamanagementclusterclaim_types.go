@@ -44,10 +44,6 @@ const (
 // for. The plane claim controller writes one PluginRequest for each selected
 // section and one CamundaManagementCluster with the name of the claim.
 // +kubebuilder:validation:XValidation:rule="(has(self.plugins) ? size(self.plugins) : 0) == (has(oldSelf.plugins) ? size(oldSelf.plugins) : 0) && (!has(oldSelf.plugins) || oldSelf.plugins.all(o, self.plugins.exists(n, n.section == o.section && n.registration == o.registration)))",message="sections and their registrations are fixed after creation"
-// +kubebuilder:validation:XValidation:rule="!has(self.management.identityProvider.keycloak) || has(self.versions.keycloak)",message="versions.keycloak is required with the keycloak identity provider"
-// +kubebuilder:validation:XValidation:rule="!has(self.management.console) || has(self.versions.console)",message="versions.console is required when management.console is set"
-// +kubebuilder:validation:XValidation:rule="!has(self.management.webModeler) || has(self.versions.webModeler)",message="versions.webModeler is required when management.webModeler is set"
-// +kubebuilder:validation:XValidation:rule="!has(self.management.hub) || has(self.versions.hub)",message="versions.hub is required when management.hub is set"
 type CamundaManagementClusterClaimSpec struct {
 	// Environments are the names of the Environments that the plane serves.
 	// The plane serves the CamundaClusters in the namespaces of these
@@ -74,14 +70,18 @@ type CamundaManagementClusterClaimSpec struct {
 	PlatformConfigRef string `json:"platformConfigRef,omitempty"`
 	// Management holds the settings of the plane that the claim can set: the
 	// identity provider, Management Identity, Console, Web Modeler, and Hub.
-	// The versions are in versions. The database references come from the
+	// The release supplies the versions. The database references come from the
 	// management-database section.
 	Management ManagementOverrides `json:"management"`
-	// Versions holds the version of each component of the plane. The fleet
-	// manager fills them from its images table, because Identity, Console,
-	// Web Modeler, and Hub have their own version lines. For example, with
-	// Camunda 8.9.23, Identity is 8.9.10.
-	Versions ManagementVersions `json:"versions"`
+	// ReleaseRef names a CamundaManagementRelease allowed by the Environment of the claim namespace.
+	// Leave it unset to follow the current default.
+	// +kubebuilder:validation:MaxLength=253
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$`
+	// +optional
+	ReleaseRef string `json:"releaseRef,omitempty"`
+	// AllowVersionDowngrade confirms one move to lower versions. Clear it after the move.
+	// +optional
+	AllowVersionDowngrade *v1.ManagementDowngrade `json:"allowVersionDowngrade,omitempty"`
 	// Plugins holds the registration that the claim selects for each
 	// section, for example access and management-database. The sections and
 	// their registrations are fixed after creation. Only the parameters can
@@ -139,7 +139,7 @@ type ManagementOverrides struct {
 	WebModeler *WebModelerOverrides `json:"webModeler,omitempty"`
 	// Hub configures Camunda Hub, which replaces Console and Web Modeler in
 	// Camunda 8.10. While it is unset, the plane has no Hub. It excludes
-	// console and webModeler, and it needs versions.identity 8.10 or later.
+	// console and webModeler, and it needs Management Identity 8.10 or later.
 	// +optional
 	Hub *HubOverrides `json:"hub,omitempty"`
 }
@@ -148,8 +148,7 @@ type ManagementOverrides struct {
 // of a plane claim.
 type ManagementIdentityProvider struct {
 	// Keycloak runs Keycloak through the Keycloak Operator. The Keycloak
-	// Operator must be installed on the Kubernetes cluster. versions.keycloak
-	// is required in this mode.
+	// Operator must be installed on the Kubernetes cluster. The release must supply keycloak.version.
 	// +optional
 	Keycloak *KeycloakOverrides `json:"keycloak,omitempty"`
 	// ExternalKeycloak connects Management Identity to a Keycloak that you
@@ -209,8 +208,7 @@ type IdentityOverrides struct {
 	v1.WorkloadSpec `json:",inline"`
 }
 
-// ConsoleOverrides configures Console for a plane claim. versions.console is
-// required while it is set.
+// ConsoleOverrides configures Console for a plane claim.
 type ConsoleOverrides struct {
 	// ExternalURL is the URL where browsers reach Console. The claim
 	// controller refuses this field with the reason SlotConflict when the
@@ -226,7 +224,6 @@ type ConsoleOverrides struct {
 }
 
 // WebModelerOverrides configures Web Modeler for a plane claim.
-// versions.webModeler is required while it is set.
 type WebModelerOverrides struct {
 	// ExternalURL is the URL where browsers reach Web Modeler. The claim
 	// controller refuses this field with the reason SlotConflict when the
@@ -260,8 +257,7 @@ type WebModelerOverrides struct {
 	Websockets *v1.WorkloadSpec `json:"websockets,omitempty"`
 }
 
-// HubOverrides configures Hub for a plane claim. versions.hub is required
-// while it is set.
+// HubOverrides configures Hub for a plane claim.
 type HubOverrides struct {
 	// ExternalURL is the URL where browsers reach Hub. The claim controller
 	// refuses this field with the reason SlotConflict when the access section
@@ -292,34 +288,6 @@ type HubOverrides struct {
 	// Websockets configures the workload of the websockets process.
 	// +optional
 	Websockets *v1.WorkloadSpec `json:"websockets,omitempty"`
-}
-
-// ManagementVersions holds the version of each component of a plane claim,
-// each as a full semantic version.
-type ManagementVersions struct {
-	// Identity is the Management Identity version, for example 8.9.10.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Identity string `json:"identity"`
-	// Keycloak is the Keycloak version. It is required in the keycloak mode.
-	// Camunda 8.9 supports only Keycloak 26.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	// +optional
-	Keycloak string `json:"keycloak,omitempty"`
-	// Console is the Console version. It is required while
-	// management.console is set.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	// +optional
-	Console string `json:"console,omitempty"`
-	// WebModeler is the Web Modeler version. It is required while
-	// management.webModeler is set.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	// +optional
-	WebModeler string `json:"webModeler,omitempty"`
-	// Hub is the Hub version, for example 8.10.9. It is required while
-	// management.hub is set.
-	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	// +optional
-	Hub string `json:"hub,omitempty"`
 }
 
 // CamundaManagementClusterClaimStatus is the state of a plane claim. The

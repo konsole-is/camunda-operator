@@ -33,4 +33,5 @@ resources:
 - core_v1_searchserverclass.yaml
 - providers_v1_ecksettings.yaml
 - core_v1_searchserver.yaml
+- core_v1_camundamanagementrelease.yaml
 # +kubebuilder:scaffold:manifestskustomizesamples

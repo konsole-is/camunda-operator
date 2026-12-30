@@ -10,6 +10,9 @@ spec:
     camundaCluster:
       - small
       - large
+  managementReleases:
+    allowed: [camundamanagementrelease-sample]
+    default: camundamanagementrelease-sample
   releases:
     allowed:
       - camunda-8-10

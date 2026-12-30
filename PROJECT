@@ -291,4 +291,11 @@ resources:
   kind: LogicalRestoreSearch
   path: github.com/konsole-is/camunda-operator/api/v1
   version: v1
+- api:
+    crdVersion: v1
+  domain: camunda.io
+  group: core
+  kind: CamundaManagementRelease
+  path: github.com/konsole-is/camunda-operator/api/v1
+  version: v1
 version: "3"

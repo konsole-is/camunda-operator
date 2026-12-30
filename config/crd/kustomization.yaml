@@ -35,6 +35,7 @@ resources:
 - bases/core.camunda.io_searchservers.yaml
 - bases/core.camunda.io_searchserverclasses.yaml
 - bases/providers.camunda.io_ecksettings.yaml
+- bases/core.camunda.io_camundamanagementreleases.yaml
 # +kubebuilder:scaffold:crdkustomizeresource
 
 patches:

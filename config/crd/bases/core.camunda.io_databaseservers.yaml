@@ -140,6 +140,12 @@ spec:
                 format: int32
                 minimum: 1
                 type: integer
+              managementReleaseRef:
+                description: |-
+                  ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.
+                  An explicit version on this server wins.
+                minLength: 1
+                type: string
               parameters:
                 additionalProperties:
                   type: string
@@ -378,6 +384,8 @@ spec:
                 ? self.identity.serviceAccountName : '''') == (has(oldSelf.identity)
                 && has(oldSelf.identity.serviceAccountName) ? oldSelf.identity.serviceAccountName
                 : '''')'
+            - message: set only one of releaseRef or managementReleaseRef
+              rule: '!has(self.releaseRef) || !has(self.managementReleaseRef)'
           status:
             description: status defines the observed state of DatabaseServer
             properties:

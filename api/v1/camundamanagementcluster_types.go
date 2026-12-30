@@ -189,6 +189,11 @@ const (
 // +kubebuilder:validation:XValidation:rule="!has(self.hub) || (!has(self.console) && !has(self.webModeler))",message="hub replaces console and webModeler; remove them"
 // +kubebuilder:validation:XValidation:rule="!has(self.hub) || has(self.identityProvider.oidc) || has(self.identity.admin.email)",message="identity.admin.email is required when hub is set in a keycloak mode"
 type CamundaManagementClusterSpec struct {
+	// ReleaseRef names a CamundaManagementRelease. Each inline version takes precedence.
+	// Without a release, set every enabled version on this plane.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	ReleaseRef string `json:"releaseRef,omitempty"`
 	// PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that
 	// holds the license and the image settings. In the oidc mode, it also
 	// holds the identity provider and every client of the management plane.
@@ -278,7 +283,8 @@ type ManagedKeycloakSpec struct {
 	// camunda/keycloak:quay-optimized-<version>, unless the platform config
 	// sets another repository.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Version string `json:"version"`
+	// +optional
+	Version string `json:"version,omitempty"`
 	// ExternalURL is the URL where browsers reach Keycloak, with the /auth
 	// path. It is the front-channel issuer of every token. Management
 	// Identity uses the front-channel URL since 8.5.3, so the Identity pods
@@ -379,7 +385,8 @@ type IdentitySpec struct {
 	// Version is the Management Identity version, as a full semantic version.
 	// The operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Version string `json:"version"`
+	// +optional
+	Version string `json:"version,omitempty"`
 	// ExternalURL is the URL where browsers reach Management Identity.
 	// Identity registers it as the redirect URI of its own client. Identity
 	// serves under the path of this URL, so it can share one host with
@@ -460,7 +467,8 @@ type ConsoleSpec struct {
 	// Version is the Console version, as a full semantic version. The
 	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Version string `json:"version"`
+	// +optional
+	Version string `json:"version,omitempty"`
 	// ExternalURL is the URL where browsers reach Console. Console serves
 	// under the path of this URL. Every selected CamundaCluster reports to
 	// Console through its Kubernetes Service. Thus the clusters do not need
@@ -487,7 +495,8 @@ type WebModelerSpec struct {
 	// Version is the Web Modeler version, as a full semantic version. The
 	// operator refuses a version whose minor it does not support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Version string `json:"version"`
+	// +optional
+	Version string `json:"version,omitempty"`
 	// ExternalURL is the URL where browsers reach Web Modeler.
 	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="externalUrl must be a valid http or https URL"
 	// +kubebuilder:validation:XValidation:rule="!self.contains('%')",message="externalUrl must carry no percent-encoded character: the operator passes the decoded path to Web Modeler"
@@ -532,7 +541,8 @@ type HubSpec struct {
 	// refuses a version below 8.10.0 and a version whose minor it does not
 	// support.
 	// +kubebuilder:validation:Pattern=`^\d+\.\d+\.\d+$`
-	Version string `json:"version"`
+	// +optional
+	Version string `json:"version,omitempty"`
 	// ExternalURL is the URL where browsers reach Hub. Hub builds its login
 	// redirects and the links in its notification emails from it.
 	// +kubebuilder:validation:XValidation:rule="isURL(self) && (url(self).getScheme() == 'http' || url(self).getScheme() == 'https') && url(self).getHostname() != ''",message="externalUrl must be a valid http or https URL"
@@ -599,6 +609,12 @@ type WebModelerMailSpec struct {
 // CamundaManagementClusterStatus is the observed state of a
 // CamundaManagementCluster.
 type CamundaManagementClusterStatus struct {
+	// Versions holds the last set of versions that the operator applied to the plane.
+	// +optional
+	Versions *ManagementVersions `json:"versions,omitempty"`
+	// Downgrade records the last confirmation and any move still in progress.
+	// +optional
+	Downgrade *ManagementDowngradeStatus `json:"downgrade,omitempty"`
 	// ObservedGeneration is the last generation that the operator processed.
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`

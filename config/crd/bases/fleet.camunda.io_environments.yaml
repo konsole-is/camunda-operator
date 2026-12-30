@@ -101,6 +101,27 @@ spec:
                   environment, at most 64 characters. It changes nothing for a claim.
                 maxLength: 64
                 type: string
+              managementReleases:
+                description: ManagementReleases lists the CamundaManagementReleases
+                  that a plane claim can select.
+                properties:
+                  allowed:
+                    description: Allowed lists the names of the releases that a claim
+                      can use.
+                    items:
+                      maxLength: 253
+                      minLength: 1
+                      type: string
+                    maxItems: 64
+                    type: array
+                    x-kubernetes-list-type: set
+                  default:
+                    description: |-
+                      Default is the release of a claim that names none. It is one of
+                      allowed.
+                    maxLength: 253
+                    type: string
+                type: object
               namespaceCreation:
                 description: |-
                   NamespaceCreation lets the create flow of the fleet manager create a
@@ -257,8 +278,8 @@ spec:
                   an existing claim, against the current list.
                 properties:
                   allowed:
-                    description: Allowed are the names of the CamundaReleases that
-                      a claim can use.
+                    description: Allowed lists the names of the releases that a claim
+                      can use.
                     items:
                       maxLength: 253
                       minLength: 1
@@ -338,6 +359,10 @@ spec:
             - message: releases.default must be one of releases.allowed
               rule: '!has(self.releases) || !has(self.releases.default) || size(self.releases.default)
                 == 0 || (has(self.releases.allowed) && self.releases.default in self.releases.allowed)'
+            - message: managementReleases.default must be one of managementReleases.allowed
+              rule: '!has(self.managementReleases) || !has(self.managementReleases.default)
+                || size(self.managementReleases.default) == 0 || (has(self.managementReleases.allowed)
+                && self.managementReleases.default in self.managementReleases.allowed)'
           status:
             description: status is the state of the environment
             properties:
