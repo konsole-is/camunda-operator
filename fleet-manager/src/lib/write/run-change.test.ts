@@ -2122,3 +2122,53 @@ describe("the namespace of the fleet manager", () => {
     expect(fake.apply).not.toHaveBeenCalled();
   });
 });
+
+describe("a new namespace of a cluster manager", () => {
+  beforeEach(() => vi.stubEnv("FLEET_NAMESPACE", "camunda-system"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  const change = {
+    intent: "Create plane-a",
+    apply: [
+      {
+        apiVersion: "v1",
+        kind: "Namespace",
+        metadata: { name: "platform", labels: STAGING },
+      },
+      planeClaim,
+    ],
+    create: ["Namespace//platform", planeKey],
+  };
+
+  it("is written when its environment allows it", async () => {
+    fake.apply.mockResolvedValue({ ok: true, mode: "direct" });
+    reads = [
+      { ...environmentObject, spec: { namespaceCreation: { allowed: true } } },
+    ];
+    expect(await createClaim(carl, change)).toEqual({
+      ok: true,
+      mode: "direct",
+    });
+    expect(readLive).toHaveBeenCalledWith(environmentRef);
+  });
+
+  it("is refused in the write and in the preview when its environment does not allow it", async () => {
+    reads = [environmentObject];
+    const refused = { errors: [{ code: "Forbidden" }] };
+    expect(await createClaim(carl, change)).toMatchObject(refused);
+    expect(await runPreview(carl, change, createChangeSchema)).toMatchObject(
+      refused,
+    );
+    expect(fake.apply).not.toHaveBeenCalled();
+    expect(fake.preview).not.toHaveBeenCalled();
+  });
+
+  it("gives Unavailable when the environment cannot be read", async () => {
+    readLive.mockRejectedValueOnce(new Error("no answer"));
+    expect(await createClaim(carl, change)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Unavailable", message: "no answer" }],
+    });
+    expect(fake.apply).not.toHaveBeenCalled();
+  });
+});

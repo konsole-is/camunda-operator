@@ -23,6 +23,7 @@ import {
 } from "@/lib/policy";
 import { existsError, staleError } from "./errors";
 import { MAX_KEEP_PATHS } from "./ownership";
+import { newNamespaceRefusals } from "./new-namespace";
 import { refKey, refOf } from "./refs";
 import { releaseNamespaceRefusals } from "./release-namespace";
 import type {
@@ -295,7 +296,7 @@ export async function runClaimDelete(
   input: unknown,
   kind: ClaimKind,
 ): Promise<WriteResult> {
-  const checked = checkedChange(person, input, claimDeleteSchema(kind));
+  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
   if ("errors" in checked) return { ok: false, errors: checked.errors };
   const { change } = checked;
   const ref = change.delete![0];
@@ -340,7 +341,7 @@ export async function previewClaimDelete(
   input: unknown,
   kind: ClaimKind,
 ): Promise<Preview> {
-  const checked = checkedChange(person, input, claimDeleteSchema(kind));
+  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
   if ("errors" in checked) return { objects: [], errors: checked.errors };
   const { change } = checked;
   const ref = change.delete![0];
@@ -465,7 +466,7 @@ export async function runClaimMove(
   person: Person,
   input: unknown,
 ): Promise<WriteResult> {
-  const checked = checkedChange(person, input, claimBatchChangeSchema);
+  const checked = await checkedChange(person, input, claimBatchChangeSchema);
   if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
     const refusals = await moveRefusalsOf(checked.change);
@@ -484,7 +485,7 @@ export async function previewClaimMove(
   person: Person,
   input: unknown,
 ): Promise<Preview> {
-  const checked = checkedChange(person, input, claimBatchChangeSchema);
+  const checked = await checkedChange(person, input, claimBatchChangeSchema);
   if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
     const refusals = await moveRefusalsOf(checked.change);
@@ -667,7 +668,7 @@ export async function runBackupChange(
   input: unknown,
 ): Promise<WriteResult> {
   const schema = backupChangeSchema(cluster);
-  const checked = checkedChange(person, input, schema);
+  const checked = await checkedChange(person, input, schema);
   if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
     const refusal = await backupRefusalOf(cluster, checked.change);
@@ -1002,7 +1003,7 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
  * checks input with schema, applies it for person with the writer of
  * getWriter, and returns the result. It never throws: input that schema
  * refuses gives one Invalid per issue, an object that
- * releaseNamespaceRefusals names gives Forbidden, and a writer that throws
+ * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden, and a writer that throws
  * gives Unavailable.
  */
 export async function runChange(
@@ -1010,7 +1011,7 @@ export async function runChange(
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
 ): Promise<WriteResult> {
-  const checked = checkedChange(person, input, schema);
+  const checked = await checkedChange(person, input, schema);
   if ("errors" in checked) return { ok: false, errors: checked.errors };
   try {
     return await (await getWriter()).apply(checked.change);
@@ -1030,7 +1031,7 @@ export async function runPreview(
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
 ): Promise<Preview> {
-  const checked = checkedChange(person, input, schema);
+  const checked = await checkedChange(person, input, schema);
   if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
     return await (await getWriter()).preview(checked.change);
@@ -1040,15 +1041,17 @@ export async function runPreview(
 }
 
 // checkedChange gives the change of input, or why person cannot write it.
-function checkedChange(
+async function checkedChange(
   person: Person,
   input: unknown,
   schema: z.ZodType<Change>,
-): { change: Change } | { errors: ApiError[] } {
+): Promise<{ change: Change } | { errors: ApiError[] }> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) return { errors: issuesOf(parsed.error) };
   try {
     const errors = releaseNamespaceRefusals(person, parsed.data);
+    if (errors.length === 0)
+      errors.push(...(await newNamespaceRefusals(person, parsed.data)));
     return errors.length > 0 ? { errors } : { change: parsed.data };
   } catch (error) {
     return { errors: [unavailable(error)] };

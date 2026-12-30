@@ -15,9 +15,19 @@ const OPEN = [/^app\/api\/healthz\/route\.ts$/, /^app\/auth\//];
 
 const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 
-// The only modules of src/lib that a layout can use. Next.js renders a layout
-// next to its page, so a guard in the page does not cover what it reads.
-const LAYOUT_LIB = ["@/lib/theme"];
+// Next.js renders a layout and an error page without the guard of a page, so
+// what they import must not read the cluster. Look at a module before you add
+// it here.
+const UNGUARDED = [
+  "@/components/fleet/app-shell",
+  "@/components/fleet/git-banner",
+  "@/components/fleet/git-pushes",
+  "@/components/fleet/query-provider",
+  "@/components/fleet/setup-breadcrumb",
+  "@/components/fleet/setup-nav",
+  "@/components/fleet/theme-switch",
+  "@/lib/theme",
+];
 
 type Guard = "requirePage" | "requireAction" | "requireRoute";
 
@@ -49,17 +59,22 @@ function problemsOf(file: string, text: string): string[] {
       ...problems,
       `${file}: this test does not know how to check this file`,
     ];
-  if (inApp && /^(layout|template)\.[jt]sx?$/.test(base)) {
-    for (const s of source.statements)
+  if (
+    inApp &&
+    /^(layout|template|loading|error|global-error|not-found|default)\.[jt]sx?$/.test(
+      base,
+    )
+  ) {
+    for (const s of source.statements) {
+      if (!ts.isImportDeclaration(s)) continue;
+      const from = (s.moduleSpecifier as ts.StringLiteral).text;
       if (
-        ts.isImportDeclaration(s) &&
-        /^(@\/lib\/|\.)/.test((s.moduleSpecifier as ts.StringLiteral).text) &&
-        !/\.css$/.test((s.moduleSpecifier as ts.StringLiteral).text) &&
-        !LAYOUT_LIB.includes((s.moduleSpecifier as ts.StringLiteral).text)
+        /^(@\/|\.)/.test(from) &&
+        !from.endsWith(".css") &&
+        !UNGUARDED.includes(from)
       )
-        problems.push(
-          `${file}: a layout must not import ${s.moduleSpecifier.getText()}`,
-        );
+        problems.push(`${file}: this file must not import ${from}`);
+    }
     return problems;
   }
 
@@ -323,6 +338,11 @@ describe("the check of the entry points", () => {
       "a route of the Pages Router",
       "pages/api/export.ts",
       "export default function handler() {}",
+    ],
+    [
+      "an error page with a component that can read the cluster",
+      "app/setup/not-found.tsx",
+      `import { ClassListRoute } from "@/components/setup/server-classes/routes";\nexport default function NotFound() { return ClassListRoute; }`,
     ],
     [
       "a layout that reads the cluster",
