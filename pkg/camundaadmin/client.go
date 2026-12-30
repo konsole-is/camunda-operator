@@ -222,6 +222,7 @@ func (c *Client) exporting(ctx context.Context, path string) error {
 	if err != nil {
 		return err
 	}
+
 	if status == http.StatusNoContent {
 		return nil
 	}
@@ -240,10 +241,13 @@ func (c *Client) exporting(ctx context.Context, path string) error {
 
 	message := envelopeMessage(envelope.Body)
 	if message == "" {
-		message = strings.TrimSpace(string(payload))
+		message = string(payload)
 	}
 
-	return fmt.Errorf("%w: POST %s reported status %d: %s", ErrRejected, path, envelope.Status, message)
+	return fmt.Errorf(
+		"%w: POST %s reported status %d: %s",
+		ErrRejected, path, envelope.Status, adminhttp.ErrorBody([]byte(message)),
+	)
 }
 
 // envelopeMessage returns the failure reason in the body of an exporting

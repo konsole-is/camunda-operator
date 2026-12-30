@@ -17,7 +17,6 @@ limitations under the License.
 package camundaadmin_test
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -469,19 +468,25 @@ func TestDeleteRuntimeBackupIsIdempotent(t *testing.T) {
 // that is far larger than a condition allows must not travel whole into the
 // error, or every status flush that carries it is refused.
 func TestRejectedErrorBoundsTheBody(t *testing.T) {
-	ctx := context.Background()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write(bytes.Repeat([]byte("x"), 100_000))
-	}))
-	t.Cleanup(server.Close)
-	client, err := camundaadmin.New(camundaadmin.Binding{Endpoint: server.URL, Version: "8.9.9"})
-	require.NoError(t, err)
+	reason := strings.Repeat("x", 100_000)
+	answers := map[string]struct {
+		status int
+		body   string
+	}{
+		"HTTP status": {http.StatusInternalServerError, reason},
+		"envelope":    {http.StatusOK, `{"body":"` + reason + `","status":500,"contentType":null}`},
+	}
 
-	err = client.ResumeExporting(ctx)
-	require.ErrorIs(t, err, camundaadmin.ErrRejected)
-	assert.Less(t, len(err.Error()), 2_000)
-	assert.Contains(t, err.Error(), "(truncated, 100000 bytes)")
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			client := answeringClient(t, answer.status, answer.body)
+
+			err := client.ResumeExporting(context.Background())
+			require.ErrorIs(t, err, camundaadmin.ErrRejected)
+			assert.Less(t, len(err.Error()), 2_000)
+			assert.Contains(t, err.Error(), "(truncated, 100000 bytes)")
+		})
+	}
 }
 
 func TestRejectedErrorKeepsASmallBodyWhole(t *testing.T) {
