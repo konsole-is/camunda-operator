@@ -25,6 +25,7 @@ import type {
   Unavailable,
 } from "@/lib/observe/types";
 import { useMetrics } from "@/lib/observe/use-observe";
+import { VolumeCapacity } from "./volume-capacity";
 
 /** METRICS_RANGE_LABELS names each range of the Range select, in order. */
 export const METRICS_RANGE_LABELS: Record<MetricsRange, string> = {
@@ -180,14 +181,16 @@ function History({
           </NativeSelect>
         </div>
       </div>
-      <HistoryBody charts={charts} />
+      <HistoryBody charts={charts} range={range} />
     </section>
   );
 }
 
 function HistoryBody({
   charts,
+  range,
 }: {
+  range: MetricsRange;
   charts: MetricsAnswer | "failed" | "loading";
 }) {
   if (charts === "loading") {
@@ -226,9 +229,13 @@ function HistoryBody({
             : "The cluster reports no Camunda version yet, so the Camunda charts do not show."}
         </p>
       )}
-      {charts.charts.length === 0 ? (
+      {charts.volumeCapacity && (
+        <VolumeCapacity data={charts.volumeCapacity} range={range} />
+      )}
+      {charts.charts.length === 0 && !charts.volumeCapacity && (
         <p className="text-sm text-muted">No metric has data for this range.</p>
-      ) : (
+      )}
+      {charts.charts.length > 0 && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {charts.charts.map((chart) => (
             <MetricChart

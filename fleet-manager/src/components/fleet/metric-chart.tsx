@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Series, Unavailable } from "@/lib/observe/types";
+import type { Series, TimeRange, Unavailable } from "@/lib/observe/types";
 import { dateTime, formatAxis, formatClock } from "./units";
 
 const COLORS = ["var(--info)", "var(--accent)", "var(--ok)", "var(--warn)"];
@@ -30,6 +30,7 @@ export const FONT_WAIT_MS = 3000;
  * MetricChart draws Prometheus range series as lines. It renders nothing
  * for "unavailable", so a page without Prometheus hides the chart. A range
  * without points says "No data for this range". note shows under the title.
+ * With a query window, missing steps leave gaps in every line.
  * It draws the lines once the font of the app has loaded, or after
  * FONT_WAIT_MS, so the axis labels fit that font.
  */
@@ -38,17 +39,19 @@ export function MetricChart({
   unit,
   note,
   series,
+  window,
 }: {
   title: string;
   unit?: string;
   note?: string;
   series: Series[] | Unavailable;
+  window?: TimeRange;
 }) {
   const captionId = useId();
   const fontReady = useChartFont();
   if (series === "unavailable") return null;
   const empty = series.every((s) => s.points.length === 0);
-  const rows = toRows(series);
+  const rows = toRows(series, window);
   return (
     <figure
       aria-labelledby={captionId}
@@ -155,8 +158,20 @@ function fontWait() {
   };
 }
 
-function toRows(series: Series[]): Record<string, number>[] {
+function toRows(
+  series: Series[],
+  window?: TimeRange,
+): Record<string, number>[] {
   const byTime = new Map<number, Record<string, number>>();
+  if (window && window.stepSeconds > 0) {
+    for (
+      let time = window.start;
+      time <= window.end;
+      time += window.stepSeconds * 1000
+    ) {
+      byTime.set(time, { time });
+    }
+  }
   series.forEach((s, i) => {
     for (const [time, value] of s.points) {
       byTime.set(time, {

@@ -57,6 +57,26 @@ vi.mock("@/lib/observe/use-observe", () => ({
     live.observed.push({ hook: "usePodUsage", args });
     return live.usage;
   },
+  useMetrics: (
+    _namespace: string,
+    ref?: { cluster?: string; component?: string; request?: string },
+  ) => {
+    if (
+      (ref?.cluster === "orders" && ref.component === "storage") ||
+      ref?.request === "orders-secondary-storage"
+    )
+      return {
+        prometheus: "answered",
+        charts: [],
+        errors: [],
+        volumeCapacity: {
+          backend: "Elasticsearch",
+          shared: false,
+          window: { start: 0, end: 3600000, stepSeconds: 30 },
+          volumes: [{ name: "data-es-0", used: [], free: [] }],
+        },
+      };
+  },
   usePartitions: (...args: string[]) => {
     live.observed.push({ hook: "usePartitions", args });
     return live.partitions;
@@ -1732,6 +1752,79 @@ describe("Component detail", () => {
     pod.status!.conditions = [{ type: "Ready", status: "False" }];
     return pod;
   };
+
+  const managed = {
+    cluster: cluster({ spec: { storage: { search: "orders-storage" } } }),
+    searchConfigs: [
+      nsObject(
+        "SearchConfig",
+        "orders-storage",
+        { engine: "elasticsearch" },
+        {},
+        {
+          ownerReferences: [
+            {
+              apiVersion: "core.camunda.io/v1",
+              kind: "SearchServer",
+              name: "orders-es",
+              uid: "uid-es",
+              controller: true,
+            },
+          ],
+        },
+      ),
+    ],
+    searchServers: [
+      nsObject(
+        "SearchServer",
+        "orders-es",
+        { class: "eck", searchConfig: "orders-storage" },
+        {},
+        { uid: "uid-es" },
+      ),
+    ],
+  };
+
+  it.each([false, true])(
+    "opens one Secondary storage card with volume metrics, with a claim selection %s",
+    async (selection) => {
+      render(
+        view({
+          initial: data({
+            ...managed,
+            ...(selection && {
+              claims: [fixtureClaim()],
+              sections: coreSections,
+              requests: fixtureRequests,
+              registrations: fixtureRegistrations,
+            }),
+          }),
+        }),
+      );
+      await open("Secondary storage");
+      const storage = detail("Secondary storage");
+      await userEvent.click(
+        within(storage).getByRole("tab", { name: "Metrics" }),
+      );
+      expect(within(storage).getByText("data-es-0")).toBeTruthy();
+    },
+  );
+
+  it("adds no storage card for an external search engine", () => {
+    render(
+      view({
+        initial: data({
+          ...managed,
+          searchConfigs: [fixtureContract("orders-storage")],
+        }),
+      }),
+    );
+    expect(
+      within(components()).queryByRole("article", {
+        name: "Secondary storage",
+      }),
+    ).toBeNull();
+  });
 
   it("a degraded broker shows the right card, conditions, and partitions", async () => {
     live.objects.Pod = [brokerPod(0), brokerPod(1), notReady(2)];

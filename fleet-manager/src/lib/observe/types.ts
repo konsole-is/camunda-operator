@@ -87,7 +87,8 @@ export type MetricsRange = "1h" | "6h" | "24h";
  * parameter.
  */
 export type MetricsRef =
-  { cluster: string; component: MetricsComponent } | { request: string };
+  | { cluster: string; component: MetricsComponent | "storage" }
+  | { request: string };
 
 /**
  * MetricChartData is one chart that has data. It has at least one series.
@@ -106,6 +107,23 @@ export type MetricChartData = {
 export type ChartError = { label: string; declaredBy: string; error: string };
 
 /**
+ * VolumeCapacityData holds the used and available bytes of each mounted
+ * claim over the query window. Capacity is the size in bytes at the end
+ * of the window, absent when the kubelet gave no reading at that time.
+ */
+export type VolumeCapacityData = {
+  backend: "Brokers" | "Elasticsearch" | "PostgreSQL";
+  shared: boolean;
+  window: TimeRange;
+  volumes: {
+    name: string;
+    used: Series["points"];
+    free: Series["points"];
+    capacity?: number;
+  }[];
+};
+
+/**
  * MetricsAnswer is the answer of the charts of a MetricsRef. "notConfigured"
  * means that the app has no Prometheus URL, and "unavailable" that
  * Prometheus answered no query. An answer leaves out the chart of a query
@@ -121,6 +139,7 @@ export type MetricsAnswer =
       prometheus: "answered";
       charts: MetricChartData[];
       errors: ChartError[];
+      volumeCapacity?: VolumeCapacityData | Unavailable;
       hiddenForVersion?: { version?: string };
     };
 

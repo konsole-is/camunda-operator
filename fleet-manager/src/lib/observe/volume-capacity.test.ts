@@ -1,0 +1,361 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { GET } from "@/app/api/metrics/route";
+import type { KindName } from "@/lib/k8s/kinds";
+import { componentMetrics, requestMetrics } from "./metrics";
+
+const objects = vi.hoisted(() => ({}) as Partial<Record<KindName, unknown[]>>);
+vi.mock("@/lib/k8s/cache", () => ({
+  defaultCache: () => ({
+    objects: async (kind: KindName) =>
+      (objects[kind] ?? []).map((object) => ({ kind, ...(object as object) })),
+  }),
+}));
+vi.mock("@/lib/settings", () => ({
+  getSettings: async () => ({ "prometheus.url": url }),
+}));
+
+const now = 1700000000000;
+const namespace = "team-a";
+const queries: string[] = [];
+let url: string;
+const cluster = (name: string, storage: object) => ({
+  metadata: { namespace, name, labels: { "fleet.camunda.io/claim": name } },
+  spec: { storage },
+});
+
+function pod(
+  name: string,
+  labels: Record<string, string>,
+  ...claims: string[]
+) {
+  return {
+    metadata: { namespace, name, labels },
+    spec: {
+      containers: [
+        {
+          name: "server",
+          volumeMounts: claims.map((name) => ({ name, mountPath: "/" + name })),
+        },
+      ],
+      volumes: [
+        ...claims.map((claimName) => ({
+          name: claimName,
+          persistentVolumeClaim: { claimName },
+        })),
+        { name: "unused", persistentVolumeClaim: { claimName: "unused" } },
+        { name: "settings", configMap: { name: "settings" } },
+      ],
+    },
+  };
+}
+
+function published(
+  name: string,
+  kind: string,
+  server: string,
+  uid = "server-id",
+) {
+  return {
+    metadata: {
+      namespace,
+      name,
+      ownerReferences: [
+        {
+          apiVersion: "core.camunda.io/v1",
+          kind,
+          name: server,
+          uid,
+          controller: true,
+        },
+      ],
+    },
+    spec: {},
+  };
+}
+
+function matrix(name: string, ...values: [number, string][]) {
+  return Response.json({
+    status: "success",
+    data: {
+      resultType: "matrix",
+      result: [{ metric: { persistentvolumeclaim: name }, values }],
+    },
+  });
+}
+
+const brokers = {
+  "camunda.io/cluster": "orders",
+  "camunda.io/component": "zeebe",
+};
+const search = {
+  "camunda.io/search-server": "es",
+  "camunda.io/component": "elasticsearch",
+};
+const database = {
+  "camunda.io/database-server": "pg",
+  "camunda.io/component": "postgres",
+};
+
+beforeEach(() => {
+  url = "http://prometheus:9090";
+  queries.length = 0;
+  objects.CamundaCluster = [cluster("orders", { search: "contract" })];
+  objects.SearchConfig = [published("contract", "SearchServer", "es")];
+  objects.SearchServer = [
+    {
+      metadata: { namespace, name: "es", uid: "server-id" },
+      spec: { searchConfig: "contract", class: "eck" },
+    },
+  ];
+  objects.Pod = [pod("es-0", search, "data.es")];
+  vi.stubGlobal("fetch", async (input: URL) => {
+    const query = input.searchParams.get("query")!;
+    queries.push(query);
+    if (query.includes("used_bytes"))
+      return matrix("data.es", [now / 1000, "81"]);
+    if (query.includes("available_bytes"))
+      return matrix("data.es", [now / 1000, "16"]);
+    if (query.includes("capacity_bytes"))
+      return matrix("data.es", [now / 1000, "100"]);
+    return Response.json({
+      status: "success",
+      data: { resultType: "matrix", result: [] },
+    });
+  });
+});
+
+afterEach(() => {
+  for (const key of Object.keys(objects)) delete objects[key as KindName];
+  vi.unstubAllGlobals();
+});
+
+describe("Volume capacity", () => {
+  it("reads only the mounted claims of brokers of this cluster and namespace", async () => {
+    const other = pod("orders-zeebe-0", brokers, "other-namespace");
+    objects.Pod = [
+      pod("orders-zeebe-0", brokers, "data.es"),
+      pod("orders-zeebe-1", brokers, "data.es"),
+      pod(
+        "orders-zeebe-00",
+        { ...brokers, "camunda.io/cluster": "orders-2" },
+        "other-cluster",
+      ),
+      { ...other, metadata: { ...other.metadata, namespace: "team-b" } },
+    ];
+    const result = await componentMetrics(
+      namespace,
+      "orders",
+      "zeebe",
+      "6h",
+      now,
+    );
+    expect(result).toMatchObject({
+      volumeCapacity: {
+        backend: "Brokers",
+        window: { start: now - 21600000, end: now, stepSeconds: 120 },
+        volumes: [
+          {
+            name: "data.es",
+            used: [[now, 81]],
+            free: [[now, 16]],
+            capacity: 100,
+          },
+        ],
+      },
+    });
+    const volumeQueries = queries.filter((q) =>
+      q.includes("kubelet_volume_stats_"),
+    );
+    expect(volumeQueries).toHaveLength(3);
+    for (const query of volumeQueries) {
+      expect(query).toContain(
+        'namespace="team-a", exported_namespace="", persistentvolumeclaim=~"data[.]es"',
+      );
+      expect(query).toContain(
+        '{exported_namespace="team-a", persistentvolumeclaim=~"data[.]es"}',
+      );
+      expect(query).toContain("by (persistentvolumeclaim)");
+    }
+  });
+
+  it("resolves the search server through its contract and excludes exporter and unrelated server pods", async () => {
+    objects.Pod!.push(
+      pod(
+        "es-exporter",
+        { ...search, "camunda.io/component": "elasticsearch-exporter" },
+        "exporter",
+      ),
+      pod("es-1-0", { ...search, "camunda.io/search-server": "es-1" }, "other"),
+    );
+    const response = await GET(
+      new Request(
+        "http://localhost/api/metrics?namespace=team-a&cluster=orders&component=storage&range=24h&claim=other&query=arbitrary",
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      metrics: {
+        volumeCapacity: {
+          backend: "Elasticsearch",
+          shared: false,
+          window: { stepSeconds: 300 },
+          volumes: [{ name: "data.es" }],
+        },
+      },
+    });
+    expect(queries.join(" ")).not.toMatch(/exporter|other|arbitrary/);
+  });
+
+  it("counts data, WAL and tablespace claims once across instances on a shared PostgreSQL server", async () => {
+    objects.CamundaCluster = [cluster("orders", { database: "db" })];
+    objects.DatabaseConfig = ["db", "payments"].map((name) => ({
+      metadata: { namespace, name },
+      spec: { serverRef: "contract", databaseName: name },
+    }));
+    objects.DatabaseServerConfig = [
+      published("contract", "DatabaseServer", "pg"),
+    ];
+    objects.DatabaseServer = [
+      {
+        metadata: { namespace, name: "pg", uid: "server-id" },
+        spec: { databaseServerConfig: "contract", class: "cloudnative-pg" },
+      },
+    ];
+    objects.Pod = [
+      pod("pg-1", database, "data", "wal", "tablespace"),
+      pod("pg-2", database, "tablespace"),
+      pod(
+        "pg-1-old",
+        { ...database, "camunda.io/database-server": "pg-1" },
+        "other",
+      ),
+    ];
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).toMatchObject({
+      volumeCapacity: {
+        backend: "PostgreSQL",
+        shared: true,
+        window: { stepSeconds: 30 },
+        volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
+      },
+    });
+  });
+
+  it("uses the live cluster behind a secondary storage selection and identifies other users of its server", async () => {
+    objects.CamundaCluster!.push(cluster("other", { search: "contract" }));
+    objects.PluginRequest = [
+      {
+        metadata: { namespace, name: "selection" },
+        spec: {
+          registration: "existing",
+          section: "store",
+          claimRef: { kind: "CamundaClusterClaim", name: "orders" },
+          target: { kind: "CamundaCluster", name: "orders" },
+        },
+      },
+    ];
+    objects.PluginSection = [
+      { metadata: { name: "store" }, spec: { slot: "secondaryStorage" } },
+    ];
+    expect(
+      await requestMetrics(namespace, "selection", "1h", now),
+    ).toMatchObject({
+      volumeCapacity: {
+        backend: "Elasticsearch",
+        shared: true,
+        volumes: [{ name: "data.es" }],
+      },
+    });
+    objects.PluginSection = [
+      { metadata: { name: "store" }, spec: { slot: "backupStorage" } },
+    ];
+    expect(
+      await requestMetrics(namespace, "selection", "1h", now),
+    ).not.toHaveProperty("volumeCapacity");
+  });
+
+  it.each([
+    ["an external contract", { metadata: { namespace, name: "contract" } }],
+    ["a replaced server", published("contract", "SearchServer", "es", "old")],
+    ["another server", published("contract", "SearchServer", "other")],
+  ])("omits capacity for %s", async (_, contract) => {
+    objects.SearchConfig = [contract];
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).not.toHaveProperty("volumeCapacity");
+    expect(queries).toEqual([]);
+  });
+
+  it("shows failed volume queries alongside other available broker metrics", async () => {
+    objects.Pod = [pod("orders-zeebe-0", brokers, "data")];
+    vi.stubGlobal("fetch", async (input: URL) =>
+      input.searchParams.get("query")?.includes("kubelet_volume_stats_")
+        ? new Response("", { status: 503 })
+        : Response.json({
+            status: "success",
+            data: {
+              resultType: "matrix",
+              result: [
+                {
+                  metric: { pod: "orders-zeebe-0" },
+                  values: [[now / 1000, "1"]],
+                },
+              ],
+            },
+          }),
+    );
+    expect(
+      await componentMetrics(namespace, "orders", "zeebe", "1h", now),
+    ).toMatchObject({
+      prometheus: "answered",
+      charts: [{ label: "CPU" }, { label: "Memory" }],
+      volumeCapacity: "unavailable",
+    });
+  });
+
+  it("omits a server without pods and never queries an empty claim pattern", async () => {
+    objects.Pod = [];
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).not.toHaveProperty("volumeCapacity");
+    expect(queries).toEqual([]);
+  });
+
+  it("keeps earlier samples and missing readings separate from a real zero", async () => {
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const query = input.searchParams.get("query")!;
+      if (query.includes("used_bytes"))
+        return matrix("data.es", [now / 1000 - 60, "17"], [now / 1000, "NaN"]);
+      if (query.includes("available_bytes"))
+        return matrix("data.es", [now / 1000, "0"]);
+      return new Response("", { status: 503 });
+    });
+    const answer = await componentMetrics(
+      namespace,
+      "orders",
+      "storage",
+      "1h",
+      now,
+    );
+    expect(answer).toMatchObject({
+      prometheus: "answered",
+      volumeCapacity: {
+        volumes: [{ used: [[now - 60000, 17]], free: [[now, 0]] }],
+      },
+    });
+  });
+
+  it("distinguishes no URL from a failed scrape", async () => {
+    url = "";
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).toEqual({ prometheus: "notConfigured" });
+    expect(queries).toEqual([]);
+    url = "http://prometheus:9090";
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).toEqual({ prometheus: "unavailable" });
+  });
+});

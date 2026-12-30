@@ -44,6 +44,7 @@ import { type SectionClaim, sectionComponents } from "@/lib/claims/sections";
 import { clusterFields } from "@/lib/fields";
 import type { WriteMode } from "@/lib/write/types";
 import { mergeCluster } from "@/lib/merge";
+import { managedStorage } from "@/lib/observe/managed-storage";
 import { usePartitions, usePodUsage } from "@/lib/observe/use-observe";
 import { runningBackup, runningRestore } from "@/lib/policy/backups";
 import { ActionSlot, rowActionsOf } from "./action-slot";
@@ -61,6 +62,7 @@ import {
 import { claimNameOf, claimView } from "./claim";
 import { ClaimTab } from "./claim-tab";
 import { BuiltinStorage } from "./builtin-storage";
+import { ComponentDetail } from "./component-detail";
 import { ClusterComponentDetail } from "./cluster-detail";
 import { ClusterHeader } from "./cluster-header";
 import { ClusterWaiting } from "./cluster-waiting";
@@ -554,6 +556,23 @@ export function ClusterView({
         requests: claimRequests,
       })
     : [];
+  const storage =
+    live &&
+    managedStorage(storageObject, {
+      searchServers: searchServers.items,
+      databaseServers: databaseServers.items,
+      databaseServerConfigs: databaseServerConfigs.items,
+    });
+  const storageSection = sectionList.find((s) =>
+    sections.items.some(
+      (section) =>
+        section.metadata.name === s.section &&
+        section.spec.slot === "secondaryStorage",
+    ),
+  );
+  const storageConditions =
+    conditionRows(storage?.server.status?.conditions) ?? [];
+  const storageReady = storageConditions.find((c) => c.type === "Ready");
   const cards = [
     ...(live
       ? componentCards({
@@ -572,10 +591,24 @@ export function ClusterView({
         requestsError === undefined,
     ),
   ];
+  if (storage && !storageSection) {
+    cards.push({
+      id: "storage",
+      label: "Secondary storage",
+      used: true,
+      condition: storageReady,
+      embedded: [],
+      pods: [],
+      numbers: [{ label: "Backend", value: storage.backend }],
+    });
+  }
   const processConditions: Partial<Record<Process, ConditionLike>> =
     Object.fromEntries(
       cards.flatMap((c) =>
-        c.id !== "optimize" && !isSectionId(c.id) && c.condition
+        c.id !== "optimize" &&
+        c.id !== "storage" &&
+        !isSectionId(c.id) &&
+        c.condition
           ? [[c.id, c.condition]]
           : [],
       ),
@@ -787,10 +820,36 @@ export function ClusterView({
               >
                 All components
               </a>
-              {isSectionId(openId) ? (
+              {openId === "storage" ? (
+                storage && (
+                  <ComponentDetail
+                    title="Secondary storage"
+                    subtitle={storage.backend}
+                    namespace={ns}
+                    podSelector={storage.selector}
+                    metrics={{ cluster: name, component: "storage" }}
+                    now={clock}
+                    conditions={storageConditions}
+                    ready={storageReady}
+                    eventRefs={[
+                      {
+                        kind: storage.server.kind,
+                        name: storage.server.metadata.name ?? "",
+                        namespace: ns,
+                        uid: storage.server.metadata.uid,
+                      },
+                    ]}
+                  />
+                )
+              ) : isSectionId(openId) ? (
                 openSection && (
                   <SectionComponentDetail
                     component={openSection}
+                    storageCluster={
+                      storage && storageSection === openSection
+                        ? name
+                        : undefined
+                    }
                     registrations={registrations.items}
                     namespace={ns}
                     requestsError={requestsError}

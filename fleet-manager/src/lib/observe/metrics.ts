@@ -25,7 +25,15 @@ import type {
   Series,
   TimeRange,
   Unavailable,
+  VolumeCapacityData,
 } from "./types";
+import {
+  type VolumeTarget,
+  podVolumes,
+  storageVolumes,
+  requestVolumes,
+  volumeCapacity,
+} from "./volume-capacity";
 
 type ChartDef = MetricDef & { declaredBy?: string };
 
@@ -47,20 +55,10 @@ export function timeRange(range: MetricsRange, now: number): TimeRange {
   return { start: now - seconds * 1000, end: now, stepSeconds };
 }
 
-/** podVolumes returns the PersistentVolumeClaim names of the volumes of pods, unique and sorted. */
-export function podVolumes(pods: readonly Resource<"Pod">[]): string[] {
-  const claims = pods.flatMap((pod) =>
-    (pod.spec?.volumes ?? []).flatMap((v) =>
-      v.persistentVolumeClaim ? [v.persistentVolumeClaim.claimName] : [],
-    ),
-  );
-  return [...new Set(claims)].sort();
-}
-
 /**
  * chartsOf returns the answer of defs, where answers[i] is the Prometheus
- * answer of defs[i]. It is "unavailable" when there is a def and no answer
- * is a list of series. Otherwise each def with at least one series that
+ * answer of defs[i]. It is "unavailable" when none of the chart or volume
+ * queries answered. Otherwise each def with at least one series that
  * has a finite point gives a chart, in the order of defs, without its
  * series that have none. A series named by one label, such as
  * pod="orders-zeebe-0", takes the value of that label as its name.
@@ -69,8 +67,14 @@ export function chartsOf(
   defs: readonly ChartDef[],
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
+  capacity?: VolumeCapacityData | Unavailable,
 ): MetricsAnswer {
-  if (defs.length > 0 && answers.every((a) => a === "unavailable")) {
+  const noVolumeAnswer = capacity === "unavailable" || !capacity;
+  if (
+    (defs.length > 0 || capacity) &&
+    noVolumeAnswer &&
+    answers.every((a) => a === "unavailable")
+  ) {
     return { prometheus: "unavailable" };
   }
   const charts = defs.flatMap((def, i) => {
@@ -95,13 +99,19 @@ export function chartsOf(
       },
     ];
   });
-  return { prometheus: "answered", charts, errors: [...errors] };
+  return {
+    prometheus: "answered",
+    charts,
+    errors: [...errors],
+    ...(capacity && { volumeCapacity: capacity }),
+  };
 }
 
 /**
  * componentMetrics returns the charts of one component of the CamundaCluster
  * cluster in namespace over range back from now: the queries of queriesFor
  * for the Camunda version of the cluster, for the pods of the component.
+ * Brokers and managed storage include the capacity of their mounted volumes.
  * For "optimize" the pods are those of the CamundaOptimize of the cluster;
  * without one there are no charts. It is undefined when the cluster does
  * not exist, and "notConfigured", without a pod read, when the settings
@@ -111,13 +121,24 @@ export function chartsOf(
 export async function componentMetrics(
   namespace: string,
   cluster: string,
-  component: MetricsComponent,
+  component: MetricsComponent | "storage",
   range: MetricsRange,
   now: number,
 ): Promise<MetricsAnswer | undefined> {
   const live = await get("CamundaCluster", namespace, cluster);
   if (!live) return undefined;
   if (!(await prometheusConfigured())) return { prometheus: "notConfigured" };
+
+  if (component === "storage") {
+    return answer(
+      [],
+      [],
+      range,
+      now,
+      namespace,
+      await storageVolumes(namespace, live),
+    );
+  }
 
   const name = live.metadata?.name ?? cluster;
   let optimizeUid: string | undefined;
@@ -138,11 +159,21 @@ export async function componentMetrics(
     ),
   });
   const version = live.status?.management?.version;
+  const volumes = podVolumes(pods);
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
     pods: podNames(pods),
-    volumes: podVolumes(pods),
+    volumes,
   });
-  const result = await answer(defs, [], range, now);
+  const result = await answer(
+    defs,
+    [],
+    range,
+    now,
+    namespace,
+    component === "zeebe"
+      ? { backend: "Brokers", shared: false, claims: volumes }
+      : undefined,
+  );
   const hidden = coreQueries[component].some(
     (q) => !inVersionRange(version, q.versions),
   );
@@ -157,7 +188,8 @@ export async function componentMetrics(
  * the request, and the metricQueries of its registration, each with
  * declaredBy set to the label of the registration, or its name. A query of
  * the registration that does not render is a ChartError. Without the
- * registration, only the pod charts show. It is undefined when the request
+ * registration it omits those queries. A secondary storage request also
+ * shows capacity for its live cluster. It is undefined when the request
  * does not exist, and "notConfigured", without a pod read, when the
  * settings have no Prometheus URL. It rejects when the cache or the
  * settings cannot be read.
@@ -173,8 +205,6 @@ export async function requestMetrics(
   if (!(await prometheusConfigured())) return { prometheus: "notConfigured" };
 
   const pods = await requestPods(live);
-  // The disk query needs the claim names of the pods. A registration that
-  // wants a disk chart declares its own query.
   const defs: ChartDef[] = coreMetricDefs(POD_QUERIES, namespace, {
     pods,
     volumes: [],
@@ -196,7 +226,14 @@ export async function requestMetrics(
       }
     }
   }
-  return answer(defs, errors, range, now);
+  return answer(
+    defs,
+    errors,
+    range,
+    now,
+    namespace,
+    await requestVolumes(namespace, live),
+  );
 }
 
 async function answer(
@@ -204,12 +241,15 @@ async function answer(
   errors: readonly ChartError[],
   range: MetricsRange,
   now: number,
+  namespace: string,
+  target?: VolumeTarget,
 ): Promise<MetricsAnswer> {
   const window = timeRange(range, now);
-  const answers = await Promise.all(
-    defs.map((def) => promRange(def.query, window)),
-  );
-  return chartsOf(defs, answers, errors);
+  const [answers, capacity] = await Promise.all([
+    Promise.all(defs.map((def) => promRange(def.query, window))),
+    target && volumeCapacity(namespace, target, window),
+  ]);
+  return chartsOf(defs, answers, errors, capacity);
 }
 
 async function prometheusConfigured(): Promise<boolean> {

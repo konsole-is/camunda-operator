@@ -44,6 +44,16 @@ An app that runs inside another process, such as Operate inside the gateway, sho
 
 The CPU and memory of the pods need metrics-server. The charts need Prometheus at `prometheus.url` of the [settings](settings.md).
 
+### Volume capacity
+
+Open **Brokers** or **Secondary storage** and select **Metrics**. **Volume capacity** lists the persistent volumes of the brokers or the managed Elasticsearch or PostgreSQL server. The fullest volume comes first, by percentage of capacity in use.
+
+Each row shows one claim, even when several pods use it. On a shared server, the figures include all users of the server. Separate PostgreSQL volumes for the write-ahead log (WAL) and tablespaces have their own rows.
+
+Select the last hour, 6 hours, or 24 hours in **Range**. Expand a row to compare used and free space over that time. The change in used space needs readings at both ends of the range.
+
+The panel stays hidden without a Prometheus URL or a mounted volume. An external server has no panel. Gaps mean that Prometheus has no reading for that time. If readings are missing, make sure that Prometheus collects the [volume metrics](settings.md#metrics-of-the-charts) from the kubelet.
+
 ## Storage and access cards
 
 The cluster has a card for each storage and access option, for example **Backup storage** or **Access**. A card shows the first line that the option reports, and a dot with the state of the option, for example **Not ready (GrantRejected)**. A warning or an error shows in its color.

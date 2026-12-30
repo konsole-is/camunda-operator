@@ -4,13 +4,9 @@ import { get, list } from "@/lib/k8s/read";
 import { requestPods } from "@/lib/observe/kube";
 import { promRange } from "@/lib/observe/prometheus";
 import { type Settings, getSettings } from "@/lib/settings";
-import {
-  chartsOf,
-  componentMetrics,
-  podVolumes,
-  requestMetrics,
-} from "./metrics";
+import { chartsOf, componentMetrics, requestMetrics } from "./metrics";
 import type { Series } from "./types";
+import { podVolumes } from "./volume-capacity";
 
 vi.mock("@/lib/k8s/read", () => ({ get: vi.fn(), list: vi.fn() }));
 vi.mock("@/lib/observe/prometheus", () => ({ promRange: vi.fn() }));
@@ -32,6 +28,12 @@ const broker = (n: number) =>
   ({
     metadata: { name: `orders-zeebe-${n}` },
     spec: {
+      containers: [
+        {
+          name: "broker",
+          volumeMounts: [{ name: "data", mountPath: "/data" }],
+        },
+      ],
       volumes: [
         {
           name: "data",
@@ -261,7 +263,7 @@ describe("componentMetrics", () => {
       namespace: "team-a",
       labelSelector: "camunda.io/cluster=orders,camunda.io/component=zeebe",
     });
-    expect(queries()).toHaveLength(8);
+    expect(queries()).toHaveLength(10);
     expect(queries()).toContainEqual(
       expect.stringContaining('pod=~"orders-zeebe-0|orders-zeebe-1"'),
     );
@@ -301,7 +303,7 @@ describe("componentMetrics", () => {
     expect(
       await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
     ).toMatchObject({ hiddenForVersion: {} });
-    expect(vi.mocked(promRange).mock.calls).toHaveLength(3);
+    expect(vi.mocked(promRange).mock.calls).toHaveLength(5);
   });
 
   it("names the version for which the Camunda queries are left out", async () => {
