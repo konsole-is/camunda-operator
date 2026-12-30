@@ -1,0 +1,80 @@
+{
+  "components": {
+    "cluster-reviewpanel": {
+      "id": "cluster-reviewpanel",
+      "name": "ReviewPanel",
+      "path": "./src/components/cluster/review-panel.stories.tsx",
+      "import": "import { ReviewPanel } from '@/components/fleet/review-panel';\nimport { fn } from 'storybook/test';\nimport { objectDiff } from '@/lib/diff';",
+      "stories": {
+        "cluster-reviewpanel--typed-confirm": {
+          "id": "cluster-reviewpanel--typed-confirm",
+          "name": "Typed confirm",
+          "snippet": "const TypedConfirm = () => (\n  <ReviewPanel\n    onConfirm={fn()}\n    lines={objectDiff(\n      { spec: { cluster: { zeebe: { replicas: 3 } } } },\n      { spec: { cluster: { zeebe: { replicas: 5 } } } },\n    )}\n    mode=\"direct\"\n    confirmLabel=\"Change anyway\"\n    danger\n    typed=\"orders\"\n    effects={[\"Broker pods restart.\"]}\n  />\n);",
+          "template": [
+            "const TypedConfirm = () => (\n  <ReviewPanel",
+            {
+              "kind": "attr",
+              "arg": "onConfirm",
+              "text": "\n    onConfirm={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "lines",
+              "text": "\n    lines={objectDiff(\n      { spec: { cluster: { zeebe: { replicas: 3 } } } },\n      { spec: { cluster: { zeebe: { replicas: 5 } } } },\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "confirmLabel",
+              "text": "\n    confirmLabel=\"Change anyway\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "danger",
+              "text": "\n    danger",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "typed",
+              "text": "\n    typed=\"orders\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "effects",
+              "text": "\n    effects={[\"Broker pods restart.\"]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "onConfirm",
+                "lines",
+                "mode",
+                "confirmLabel",
+                "danger",
+                "typed",
+                "effects"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
