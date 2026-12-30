@@ -298,16 +298,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 	res.Input.HubPhase = migration.Phase
 
+	res.Input.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &mc)
+	if err != nil {
+		return ctrl.Result{}, stepFindBudgets.stop(&mc, err)
+	}
+
 	// A renamed contract leaves the old name behind until the new contract is
 	// written, so the status keeps naming the old one until then.
 	previousContract := mc.Status.ManagementAuthConfig
 	mc.Status.ManagementAuthConfig = res.ContractName
 
 	res.Input.GracePeriod = r.GracePeriods.Workload
-	res.Input.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &mc)
-	if err != nil {
-		return ctrl.Result{}, stepFindBudgets.stop(&mc, err)
-	}
 
 	built, err := components.Build(res.Input)
 	if err != nil {

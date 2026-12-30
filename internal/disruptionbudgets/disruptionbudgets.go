@@ -28,6 +28,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -35,6 +36,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 const (
@@ -66,14 +68,24 @@ func Others(
 	}), nil
 }
 
-// WatchOptions are the options of a watch on PodDisruptionBudgets. Kubernetes
-// writes the status of a budget on each change of its pods, and those events
-// do not pass.
+// WatchOptions are the options of a watch on PodDisruptionBudgets.
 func WatchOptions() []builder.WatchesOption {
-	return []builder.WatchesOption{
-		builder.OnlyMetadata,
-		builder.WithPredicates(predicate.GenerationChangedPredicate{}),
-	}
+	return []builder.WatchesOption{builder.OnlyMetadata, builder.WithPredicates(changed())}
+}
+
+// changed passes the changes of the spec of every budget, and the status writes
+// of the budgets of the operator. A status write between the read and the delete
+// of such a budget makes ocf skip the delete without an error, and only the
+// event of that write starts another try.
+func changed() predicate.Predicate {
+	managed := labels.ManagedSelector()
+
+	return predicate.Or(
+		predicate.GenerationChangedPredicate{},
+		predicate.NewPredicateFuncs(func(budget client.Object) bool {
+			return managed.Matches(k8slabels.Set(budget.GetLabels()))
+		}),
+	)
 }
 
 // Reporter records an event when another budget takes the place of one of the

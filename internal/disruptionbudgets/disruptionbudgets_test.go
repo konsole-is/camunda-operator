@@ -28,9 +28,11 @@ import (
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 func cluster(uid types.UID) *v1.CamundaCluster {
@@ -120,4 +122,26 @@ func TestTheReporterTakesARecreatedOwnerAsNew(t *testing.T) {
 	reporter.Forget(client.ObjectKeyFromObject(cluster("b")))
 	reporter.Report(recorder, cluster("b"), yields)
 	assert.Len(t, drain(recorder), 1, "forgotten")
+}
+
+// A delete that conflicts with a status write is not repeated in the same
+// reconcile, so that write must cause the next one.
+func TestTheWatchFollowsTheStatusOfTheBudgetsOfTheOperatorOnly(t *testing.T) {
+	statusWrite := func(budgetLabels map[string]string) event.UpdateEvent {
+		old := &policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{
+			Namespace: "ns", Name: "demo-zeebe", Generation: 1, ResourceVersion: "1", Labels: budgetLabels,
+		}}
+		written := old.DeepCopy()
+		written.ResourceVersion = "2"
+
+		return event.UpdateEvent{ObjectOld: old, ObjectNew: written}
+	}
+
+	own := labels.Managed(labels.Cluster("demo"), "zeebe")
+	assert.True(t, changed().Update(statusWrite(own)))
+	assert.False(t, changed().Update(statusWrite(map[string]string{"team": "payments"})))
+
+	edited := statusWrite(nil)
+	edited.ObjectNew.SetGeneration(2)
+	assert.True(t, changed().Update(edited), "a new selector of any budget counts")
 }

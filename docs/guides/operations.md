@@ -226,7 +226,7 @@ A budget counts only evictions. It does not slow down an upgrade of Camunda, a c
 
 ### Use your own budget
 
-You can create a PodDisruptionBudget yourself. Give it a name of its own, such as `my-budget`. The budget of the operator already has the name of the workload. When your budget selects the pods of a workload, the operator removes its own budget and leaves yours unchanged. Kubernetes refuses to evict a pod that two budgets select. An event on the resource names the budget that it found:
+You can create a PodDisruptionBudget yourself. Give it a name of its own, such as `my-budget`. The budget of the operator already has the name of the workload. When your budget selects the pods of a workload, the operator removes its own budget and leaves yours unchanged. Kubernetes refuses to evict a pod that two budgets select. In the selector, use labels that the operator or your spec sets, such as `camunda.io/cluster` and `camunda.io/component`. The operator cannot see a label that another tool adds to the pods, for example a service mesh. An event on the resource names the budget that it found:
 
 ```
 Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget for "my-cluster-zeebe", because the existing PodDisruptionBudget "my-budget" selects its pods
@@ -234,7 +234,7 @@ Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget 
 
 When you delete your budget, the operator creates its own again. The operator also leaves a budget unchanged that had the name of the workload first. It then creates none.
 
-While `Ready` is `False` with a reason such as `InvalidReference` or `MissingSecret`, the operator changes none of its budgets. If you create your own budget in that time, delete the one of the operator yourself:
+While `Ready` is `False` with a reason such as `InvalidReference` or `Error`, the operator can be unable to remove its budget. If you create your own budget in that time and both exist, delete the one of the operator yourself:
 
 ```bash
 kubectl delete poddisruptionbudget my-cluster-zeebe -n my-cluster-ns

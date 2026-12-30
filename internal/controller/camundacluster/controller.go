@@ -300,17 +300,19 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	r.recordIgnoredClassChange(&cluster, storage, in.Effective.StorageClassName())
 	r.recordUnplaceableReplicas(&cluster, in)
 
+	// Read before the credential: a rotation sets the new password in the
+	// cluster, and a failed list after it leaves the old one in the Secret.
+	in.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &cluster)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
 	cred, err := r.resolveAdminCredential(ctx, &cluster, in, storage)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
 	in.AdminPasswordHash = components.PasswordHash(cred.published)
 	in.GracePeriod = r.GracePeriods.Workload
-
-	in.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &cluster)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
 
 	built, err := r.buildComponents(&cluster, in, mirrors, cred)
 	if err != nil {

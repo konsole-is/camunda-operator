@@ -50,6 +50,13 @@ const (
 	keycloakProxyHeadersValue = "xforwarded"
 )
 
+// The label that tells a server pod of the Keycloak Operator from the pod of a
+// realm import, which carries every other label of the server.
+const (
+	keycloakAppLabel = "app"
+	keycloakApp      = "keycloak"
+)
+
 // keycloakDBVendor is the database that the operator runs Keycloak on, and
 // keycloakDBSchema is the schema it opens there. Keycloak needs a PostgreSQL
 // database of its own. The reference deployment of Camunda names the schema
@@ -130,7 +137,7 @@ func keycloakComponents(in Input) (Built, error) {
 // Keycloak Operator 26.7.2.
 func keycloakPodLabels(in Input) map[string]string {
 	return labels.Merge(podLabels(in, ComponentKeycloak), map[string]string{
-		"app":                         "keycloak",
+		keycloakAppLabel:              keycloakApp,
 		labels.ManagedByKey:           "keycloak-operator",
 		"app.kubernetes.io/instance":  KeycloakName(in.Cluster),
 		"app.kubernetes.io/component": "server",

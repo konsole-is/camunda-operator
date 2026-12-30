@@ -106,15 +106,18 @@ func workloadBudget(
 ) (disruptionbudget.Budget, error) {
 	spec := in.workload(comp)
 	budgetSpec := spec.PodDisruptionBudget
+	selector := discoveryLabels(in, comp)
 	if keycloak := in.Cluster.Spec.IdentityProvider.Keycloak; comp == ComponentKeycloak && keycloak != nil {
 		budgetSpec = keycloak.PodDisruptionBudget
+		// The pods of a KeycloakRealmImport carry the discovery labels too.
+		selector[keycloakAppLabel] = keycloakApp
 	}
 
 	budget, err := disruptionbudget.Build(disruptionbudget.Workload{
 		Namespace: in.Cluster.Namespace,
 		Name:      name,
 		Labels:    managedLabels(in, comp),
-		Selector:  discoveryLabels(in, comp),
+		Selector:  selector,
 		PodLabels: labels.Merge(spec.PodLabels, podLabels),
 		Runs:      runs,
 		Replicas:  in.replicas(comp),

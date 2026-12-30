@@ -23,6 +23,7 @@ import (
 	"github.com/stretchr/testify/require"
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
@@ -79,8 +80,24 @@ func TestEachWorkloadWithTwoReplicasHasABudget(t *testing.T) {
 		WebModelerWebsocketsName(in.Cluster): ComponentWebModelerWebsockets,
 	} {
 		require.Contains(t, budgets, name)
-		assert.Equal(t, discoveryLabels(in, comp), budgets[name].Spec.Selector.MatchLabels, name)
+		assert.Subset(t, budgets[name].Spec.Selector.MatchLabels, discoveryLabels(in, comp), name)
 	}
+}
+
+// The pods of a realm import carry every label of the server pods but another
+// app. Kubernetes allows no eviction for a budget that selects the pod of a Job.
+func TestTheBudgetOfTheKeycloakLeavesOutTheRealmImports(t *testing.T) {
+	in := scaledPlane(t)
+
+	budgets, _ := appliedBudgets(t, in)
+
+	require.Contains(t, budgets, KeycloakName(in.Cluster))
+	selector, err := metav1.LabelSelectorAsSelector(budgets[KeycloakName(in.Cluster)].Spec.Selector)
+	require.NoError(t, err)
+	server := keycloakPodLabels(in)
+	assert.True(t, selector.Matches(k8slabels.Set(server)))
+	server["app"] = "keycloak-realm-import"
+	assert.False(t, selector.Matches(k8slabels.Set(server)))
 }
 
 func TestAPlaneWithOneReplicaOfEachWorkloadHasNoBudget(t *testing.T) {
