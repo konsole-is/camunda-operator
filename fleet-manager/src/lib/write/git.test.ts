@@ -8,12 +8,14 @@ import type { HttpClient } from "isomorphic-git";
 import gitHttp from "isomorphic-git/http/node";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { LOCAL_PERSON } from "@/lib/auth/person";
 import { LAST_APPLIED_ANNOTATION, REVISION_ANNOTATION } from "@/lib/labels";
 import { readSecretValues } from "@/lib/secrets/values";
 import {
   type BareRepository,
   serveBareRepository,
 } from "../../../test/git/server";
+import { ada } from "../../../test/fakes/people";
 import { type GitTarget, gitWriter } from "./git";
 import type {
   Change,
@@ -136,10 +138,13 @@ describe("the Git writer", slow, () => {
   it("one change is one commit with the intent as subject", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Create the claims orders and billing",
-      apply: [claim("team-a", "orders"), claim("team-a", "billing")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create the claims orders and billing",
+        apply: [claim("team-a", "orders"), claim("team-a", "billing")],
+      },
+      ada,
+    );
 
     expect(ok(result).deleted).toEqual({});
     expect(await repo.log()).toEqual([
@@ -148,14 +153,79 @@ describe("the Git writer", slow, () => {
     ]);
   });
 
+  // headOf formats the head commit of main as git log does.
+  const headOf = async (format: string) =>
+    (
+      await promisify(execFile)(
+        "git",
+        ["log", "-1", `--format=${format}`, "main"],
+        { cwd: repo.dir },
+      )
+    ).stdout.trim();
+
+  it("the commit names the person in one trailer, and the author stays the fleet manager", async () => {
+    repo = await serveBareRepository();
+
+    ok(
+      await writerFor().apply(
+        {
+          intent: "Create orders\n\nChanged-by: Mallory <mallory@evil.example>",
+          apply: [claim("team-a", "orders")],
+        },
+        ada,
+      ),
+    );
+
+    expect(await headOf("%(trailers)")).toBe(
+      "Changed-by: Ada Admin <ada@example.com>",
+    );
+    expect(await headOf("%an <%ae>")).toBe(
+      "fleet-manager <fleet-manager@noreply.invalid>",
+    );
+  });
+
+  it("the commit has no trailer without login", async () => {
+    repo = await serveBareRepository();
+
+    ok(
+      await writerFor().apply(
+        { intent: "Create orders", apply: [claim("team-a", "orders")] },
+        LOCAL_PERSON,
+      ),
+    );
+
+    expect(await headOf("%B")).toBe("Create orders");
+  });
+
+  it("the commit names the person also when another push landed first", async () => {
+    repo = await serveBareRepository({
+      beforeFirstPush: () =>
+        repo.commitFromOtherClone({ "other.txt": "x" }, "Other admin"),
+    });
+
+    ok(
+      await writerFor().apply(
+        { intent: "Create orders", apply: [claim("team-a", "orders")] },
+        ada,
+      ),
+    );
+
+    expect(await headOf("%B")).toBe(
+      "Create orders\n\nChanged-by: Ada Admin <ada@example.com>",
+    );
+  });
+
   it("writes each object at its contract path with the revision annotation", async () => {
     repo = await serveBareRepository();
 
     const result = ok(
-      await writerFor({ path: "clusters/prod" }).apply({
-        intent: "Create",
-        apply: [claim("team-a", "orders"), environment("prod")],
-      }),
+      await writerFor({ path: "clusters/prod" }).apply(
+        {
+          intent: "Create",
+          apply: [claim("team-a", "orders"), environment("prod")],
+        },
+        ada,
+      ),
     );
 
     const claimPath = "clusters/prod/team-a/camundaclusterclaims/orders.yaml";
@@ -179,10 +249,13 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
 
     ok(
-      await writerFor().apply({
-        intent: "Create team-b with the claim orders",
-        apply: [namespace("team-b"), claim("team-b", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Create team-b with the claim orders",
+          apply: [namespace("team-b"), claim("team-b", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(await repo.log()).toHaveLength(2);
@@ -232,11 +305,14 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
     live.set("CamundaClusterClaim/team-a/orders", claim("team-a", "orders"));
 
-    const result = await writerFor().apply({
-      intent: "Create orders",
-      apply: [claim("team-a", "orders")],
-      create: ["CamundaClusterClaim/team-a/orders"],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create orders",
+        apply: [claim("team-a", "orders")],
+        create: ["CamundaClusterClaim/team-a/orders"],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -261,11 +337,14 @@ describe("the Git writer", slow, () => {
       "Other admin",
     );
 
-    const result = await writerFor().apply({
-      intent: "Create orders",
-      apply: [claim("team-a", "orders")],
-      create: ["CamundaClusterClaim/team-a/orders"],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create orders",
+        apply: [claim("team-a", "orders")],
+        create: ["CamundaClusterClaim/team-a/orders"],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -285,11 +364,14 @@ describe("the Git writer", slow, () => {
   it("a create of a new namespace and its claim makes one commit", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Create team-b with the claim orders",
-      apply: [namespace("team-b"), claim("team-b", "orders")],
-      create: ["Namespace//team-b", "CamundaClusterClaim/team-b/orders"],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create team-b with the claim orders",
+        apply: [namespace("team-b"), claim("team-b", "orders")],
+        create: ["Namespace//team-b", "CamundaClusterClaim/team-b/orders"],
+      },
+      ada,
+    );
 
     ok(result);
     expect(await repo.log()).toEqual([
@@ -307,10 +389,13 @@ describe("the Git writer", slow, () => {
       spec: { refreshInterval: "1h" },
     };
 
-    const result = await writerFor().apply({
-      intent: "Set the secret db",
-      apply: [externalSecret],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Set the secret db",
+        apply: [externalSecret],
+      },
+      ada,
+    );
 
     ok(result);
     expect(directPreview).not.toHaveBeenCalled();
@@ -325,11 +410,11 @@ describe("the Git writer", slow, () => {
       apply: [environment("prod")],
     };
 
-    expect(await writerFor().apply(change)).toEqual({
+    expect(await writerFor().apply(change, ada)).toEqual({
       ok: true,
       mode: "direct",
     });
-    expect(directApply).toHaveBeenCalledWith(change);
+    expect(directApply).toHaveBeenCalledWith(change, ada);
     expect(await repo.log()).toEqual(["Initial commit"]);
   });
 
@@ -419,7 +504,7 @@ describe("the Git writer", slow, () => {
       objects: [],
       errors: [refusal],
     });
-    expect(await writerFor().apply(change)).toEqual({
+    expect(await writerFor().apply(change, ada)).toEqual({
       ok: false,
       errors: [refusal],
     });
@@ -436,10 +521,13 @@ describe("the Git writer", slow, () => {
     directPreview.mockResolvedValue({ objects: [], errors: [refusal] });
 
     expect(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     ).toEqual({ ok: false, errors: [refusal] });
     expect(await repo.log()).toEqual(["Initial commit"]);
   });
@@ -451,11 +539,14 @@ describe("the Git writer", slow, () => {
       metadata: { name: "orders", namespace: "team-a", resourceVersion: "8" },
     });
 
-    const result = await writerFor().apply({
-      intent: "Change",
-      apply: [claim("team-a", "orders", "large")],
-      preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Change",
+        apply: [claim("team-a", "orders", "large")],
+        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -473,18 +564,24 @@ describe("the Git writer", slow, () => {
     });
     const preconditions = { "CamundaClusterClaim/team-a/orders": "7" };
     ok(
-      await writerFor().apply({
-        intent: "First",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions,
-      }),
+      await writerFor().apply(
+        {
+          intent: "First",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions,
+        },
+        ada,
+      ),
     );
 
-    const second = await writerFor().apply({
-      intent: "Second",
-      apply: [claim("team-a", "orders", "medium")],
-      preconditions,
-    });
+    const second = await writerFor().apply(
+      {
+        intent: "Second",
+        apply: [claim("team-a", "orders", "medium")],
+        preconditions,
+      },
+      ada,
+    );
 
     expect(second).toEqual({
       ok: false,
@@ -509,21 +606,27 @@ describe("the Git writer", slow, () => {
       metadata: { name: "orders", namespace: "team-a", resourceVersion: "7" },
     });
     ok(
-      await writerFor().apply({
-        intent: "Never applied",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "Never applied",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+        },
+        ada,
+      ),
     );
 
     const fresh = live.get("CamundaClusterClaim/team-a/orders")!;
-    const result = await writerFor().apply({
-      intent: "Later",
-      apply: [claim("team-a", "orders", "medium")],
-      preconditions: {
-        "CamundaClusterClaim/team-a/orders": fresh.metadata.resourceVersion!,
+    const result = await writerFor().apply(
+      {
+        intent: "Later",
+        apply: [claim("team-a", "orders", "medium")],
+        preconditions: {
+          "CamundaClusterClaim/team-a/orders": fresh.metadata.resourceVersion!,
+        },
       },
-    });
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -549,11 +652,14 @@ describe("the Git writer", slow, () => {
       metadata: { name: "orders", namespace: "team-a", resourceVersion: "7" },
     });
     const saved = ok(
-      await writerFor().apply({
-        intent: "Save",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "Save",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+        },
+        ada,
+      ),
     );
     const revision = saved.revisions["CamundaClusterClaim/team-a/orders"];
     live.set("CamundaClusterClaim/team-a/orders", {
@@ -568,24 +674,30 @@ describe("the Git writer", slow, () => {
       },
     });
     ok(
-      await writerFor().apply({
-        intent: "Delete",
-        apply: [],
-        delete: [claimRef("team-a", "orders")],
-        uids: { "CamundaClusterClaim/team-a/orders": "uid-1" },
-        generations: { "CamundaClusterClaim/team-a/orders": 2 },
-      }),
+      await writerFor().apply(
+        {
+          intent: "Delete",
+          apply: [],
+          delete: [claimRef("team-a", "orders")],
+          uids: { "CamundaClusterClaim/team-a/orders": "uid-1" },
+          generations: { "CamundaClusterClaim/team-a/orders": 2 },
+        },
+        ada,
+      ),
     );
   };
 
   it("a save of an object whose pushed delete GitOps has not applied fails with Conflict and does not write the file again", async () => {
     await pushedThenDeleted();
 
-    const result = await writerFor().apply({
-      intent: "Suspend",
-      apply: [claim("team-a", "orders", "medium")],
-      preconditions: { "CamundaClusterClaim/team-a/orders": "8" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Suspend",
+        apply: [claim("team-a", "orders", "medium")],
+        preconditions: { "CamundaClusterClaim/team-a/orders": "8" },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -608,13 +720,16 @@ describe("the Git writer", slow, () => {
   it("a second push of the delete keeps the refusal of a delete without a file", async () => {
     await pushedThenDeleted();
 
-    const result = await writerFor().apply({
-      intent: "Delete again",
-      apply: [],
-      delete: [claimRef("team-a", "orders")],
-      uids: { "CamundaClusterClaim/team-a/orders": "uid-1" },
-      generations: { "CamundaClusterClaim/team-a/orders": 2 },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Delete again",
+        apply: [],
+        delete: [claimRef("team-a", "orders")],
+        uids: { "CamundaClusterClaim/team-a/orders": "uid-1" },
+        generations: { "CamundaClusterClaim/team-a/orders": 2 },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -635,11 +750,14 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "First save",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "First save",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+        },
+        ada,
+      ),
     );
 
     expect(
@@ -655,11 +773,14 @@ describe("the Git writer", slow, () => {
     });
     const preconditions = { "CamundaClusterClaim/team-a/orders": "7" };
     const first = ok(
-      await writerFor().apply({
-        intent: "First",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions,
-      }),
+      await writerFor().apply(
+        {
+          intent: "First",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions,
+        },
+        ada,
+      ),
     );
     let applied = false;
     const gitOpsAppliesOnClone: HttpClient = {
@@ -683,11 +804,14 @@ describe("the Git writer", slow, () => {
       },
     };
 
-    const second = await writerFor({}, gitOpsAppliesOnClone).apply({
-      intent: "Second",
-      apply: [claim("team-a", "orders", "medium")],
-      preconditions,
-    });
+    const second = await writerFor({}, gitOpsAppliesOnClone).apply(
+      {
+        intent: "Second",
+        apply: [claim("team-a", "orders", "medium")],
+        preconditions,
+      },
+      ada,
+    );
 
     expect(second).toEqual({
       ok: false,
@@ -703,11 +827,14 @@ describe("the Git writer", slow, () => {
       metadata: { name: "orders", namespace: "team-a", resourceVersion: "7" },
     });
     const first = ok(
-      await writerFor().apply({
-        intent: "First",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "First",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+        },
+        ada,
+      ),
     );
     live.set("CamundaClusterClaim/team-a/orders", {
       ...claim("team-a", "orders", "large"),
@@ -723,11 +850,14 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Second",
-        apply: [claim("team-a", "orders", "medium")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "8" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "Second",
+          apply: [claim("team-a", "orders", "medium")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "8" },
+        },
+        ada,
+      ),
     );
 
     expect(await repo.log()).toEqual(["Second", "First", "Initial commit"]);
@@ -736,11 +866,14 @@ describe("the Git writer", slow, () => {
   it("a precondition for a deleted object returns Stale", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Change",
-      apply: [claim("team-a", "orders", "large")],
-      preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Change",
+        apply: [claim("team-a", "orders", "large")],
+        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -752,17 +885,20 @@ describe("the Git writer", slow, () => {
   it("refuses a Secret and commits nothing", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Set",
-      apply: [
-        {
-          apiVersion: "v1",
-          kind: "Secret",
-          metadata: { name: "db", namespace: "team-a" },
-          stringData: { password: "pw-123" },
-        },
-      ],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Set",
+        apply: [
+          {
+            apiVersion: "v1",
+            kind: "Secret",
+            metadata: { name: "db", namespace: "team-a" },
+            stringData: { password: "pw-123" },
+          },
+        ],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -775,17 +911,23 @@ describe("the Git writer", slow, () => {
 
   it("a delete removes the file in one commit and returns the file of the deleted object", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     const result = ok(
-      await writerFor().apply({
-        intent: "Delete the claim orders",
-        apply: [],
-        delete: [claimRef("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Delete the claim orders",
+          apply: [],
+          delete: [claimRef("team-a", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(await repo.log()).toEqual([
@@ -804,21 +946,27 @@ describe("the Git writer", slow, () => {
 
   it("a delete whose UID is not the UID of the live object makes no commit and returns Stale", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
     live.set("CamundaClusterClaim/team-a/orders", {
       ...claim("team-a", "orders"),
       metadata: { name: "orders", namespace: "team-a", uid: "new" },
     });
 
-    const result = await writerFor().apply({
-      intent: "Delete the claim orders",
-      apply: [],
-      delete: [claimRef("team-a", "orders")],
-      uids: { "CamundaClusterClaim/team-a/orders": "old" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Delete the claim orders",
+        apply: [],
+        delete: [claimRef("team-a", "orders")],
+        uids: { "CamundaClusterClaim/team-a/orders": "old" },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -829,17 +977,23 @@ describe("the Git writer", slow, () => {
 
   it("a delete with a UID of an object that is gone from the cluster makes no commit and returns Stale", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
-    const result = await writerFor().apply({
-      intent: "Delete the claim orders",
-      apply: [],
-      delete: [claimRef("team-a", "orders")],
-      uids: { "CamundaClusterClaim/team-a/orders": "old" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Delete the claim orders",
+        apply: [],
+        delete: [claimRef("team-a", "orders")],
+        uids: { "CamundaClusterClaim/team-a/orders": "old" },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -850,22 +1004,28 @@ describe("the Git writer", slow, () => {
 
   it("a delete with the UID of the live object removes the file", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
     live.set("CamundaClusterClaim/team-a/orders", {
       ...claim("team-a", "orders"),
       metadata: { name: "orders", namespace: "team-a", uid: "same" },
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Delete the claim orders",
-        apply: [],
-        delete: [claimRef("team-a", "orders")],
-        uids: { "CamundaClusterClaim/team-a/orders": "same" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "Delete the claim orders",
+          apply: [],
+          delete: [claimRef("team-a", "orders")],
+          uids: { "CamundaClusterClaim/team-a/orders": "same" },
+        },
+        ada,
+      ),
     );
 
     expect(await repo.files()).toEqual(["README.md"]);
@@ -895,10 +1055,13 @@ describe("the Git writer", slow, () => {
   it("a delete with the generation of the live object removes the file, also after a status write", async () => {
     repo = await serveBareRepository();
     const created = ok(
-      await writerFor().apply({
-        intent: "Create",
-        apply: [claim("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Create",
+          apply: [claim("team-a", "orders")],
+        },
+        ada,
+      ),
     );
     const applied = liveClaim(3, "99");
     applied.metadata = {
@@ -910,20 +1073,23 @@ describe("the Git writer", slow, () => {
     };
     live.set("CamundaClusterClaim/team-a/orders", applied);
 
-    ok(await writerFor().apply(removeAt(3)));
+    ok(await writerFor().apply(removeAt(3), ada));
 
     expect(await repo.files()).toEqual(["README.md"]);
   });
 
   it("a delete whose generation is not the generation of the live object makes no commit and returns Stale", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
     live.set("CamundaClusterClaim/team-a/orders", liveClaim(4, "99"));
 
-    const result = await writerFor().apply(removeAt(3));
+    const result = await writerFor().apply(removeAt(3), ada);
 
     expect(result).toEqual({
       ok: false,
@@ -935,10 +1101,13 @@ describe("the Git writer", slow, () => {
   it("a delete makes no commit and returns Stale when the claim is made again during the clone", async () => {
     repo = await serveBareRepository();
     const created = ok(
-      await writerFor().apply({
-        intent: "Create",
-        apply: [claim("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Create",
+          apply: [claim("team-a", "orders")],
+        },
+        ada,
+      ),
     );
     const annotated = (uid: string): KubeObject => {
       const object = liveClaim(3, "99");
@@ -962,7 +1131,7 @@ describe("the Git writer", slow, () => {
       },
     };
 
-    const result = await writerFor({}, replacing).apply(removeAt(3));
+    const result = await writerFor({}, replacing).apply(removeAt(3), ada);
 
     expect(result).toEqual({
       ok: false,
@@ -975,14 +1144,17 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
     live.set("CamundaClusterClaim/team-a/orders", liveClaim(3, "7"));
     ok(
-      await writerFor().apply({
-        intent: "First",
-        apply: [claim("team-a", "orders", "large")],
-        preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
-      }),
+      await writerFor().apply(
+        {
+          intent: "First",
+          apply: [claim("team-a", "orders", "large")],
+          preconditions: { "CamundaClusterClaim/team-a/orders": "7" },
+        },
+        ada,
+      ),
     );
 
-    const result = await writerFor().apply(removeAt(3));
+    const result = await writerFor().apply(removeAt(3), ada);
 
     expect(result).toEqual({
       ok: false,
@@ -998,17 +1170,23 @@ describe("the Git writer", slow, () => {
 
   it("a change that writes and deletes returns the revision of the written object and the file of the deleted one", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     const result = ok(
-      await writerFor().apply({
-        intent: "Replace orders with prod",
-        apply: [environment("prod")],
-        delete: [claimRef("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Replace orders with prod",
+          apply: [environment("prod")],
+          delete: [claimRef("team-a", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(Object.keys(result.revisions)).toEqual(["Environment//prod"]);
@@ -1023,17 +1201,23 @@ describe("the Git writer", slow, () => {
 
   it("an object that the change applies and deletes is only in deleted", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     const result = ok(
-      await writerFor().apply({
-        intent: "Apply and delete orders",
-        apply: [claim("team-a", "orders")],
-        delete: [claimRef("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Apply and delete orders",
+          apply: [claim("team-a", "orders")],
+          delete: [claimRef("team-a", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(result.revisions).toEqual({});
@@ -1047,11 +1231,14 @@ describe("the Git writer", slow, () => {
   it("a delete of an object without a file fails and commits nothing", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Delete",
-      apply: [],
-      delete: [claimRef("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Delete",
+        apply: [],
+        delete: [claimRef("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1091,10 +1278,13 @@ describe("the Git writer", slow, () => {
 
   it("the preview of a delete of an object with a file has no error", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     const preview = await writerFor().preview({
       intent: "Delete",
@@ -1107,10 +1297,13 @@ describe("the Git writer", slow, () => {
 
   it("the preview of a delete refuses when the clone fails, and does not report the file as there", async () => {
     repo = await serveBareRepository();
-    await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     const preview = await writerFor({ branch: "release" }).preview({
       intent: "Delete",
@@ -1130,8 +1323,8 @@ describe("the Git writer", slow, () => {
       apply: [claim("team-a", "orders")],
     };
 
-    const first = ok(await writerFor().apply(change));
-    const second = ok(await writerFor().apply(change));
+    const first = ok(await writerFor().apply(change, ada));
+    const second = ok(await writerFor().apply(change, ada));
 
     expect(await repo.log()).toEqual(["Create", "Initial commit"]);
     expect(second.revisions).toEqual(first.revisions);
@@ -1145,10 +1338,13 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Create",
-        apply: [claim("team-a", "orders")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Create",
+          apply: [claim("team-a", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(await repo.log()).toEqual([
@@ -1171,10 +1367,13 @@ describe("the Git writer", slow, () => {
         ),
     });
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1195,7 +1394,7 @@ describe("the Git writer", slow, () => {
       apply: [claim("team-a", "orders")],
     };
     repo = await serveBareRepository();
-    ok(await writerFor().apply(change));
+    ok(await writerFor().apply(change, ada));
     const same = (await repo.show(file))!;
     await repo.close();
     repo = await serveBareRepository({
@@ -1203,7 +1402,7 @@ describe("the Git writer", slow, () => {
         repo.commitFromOtherClone({ [file]: same }, "Other admin"),
     });
 
-    const result = await writerFor().apply(change);
+    const result = await writerFor().apply(change, ada);
 
     expect(result).toEqual({
       ok: false,
@@ -1227,10 +1426,13 @@ describe("the Git writer", slow, () => {
     const fetches: string[] = [];
 
     ok(
-      await writerFor({}, recordingFetches(fetches)).apply({
-        intent: "Create",
-        apply: [claim("team-a", "orders")],
-      }),
+      await writerFor({}, recordingFetches(fetches)).apply(
+        {
+          intent: "Create",
+          apply: [claim("team-a", "orders")],
+        },
+        ada,
+      ),
     );
 
     expect(fetches).toHaveLength(2);
@@ -1255,10 +1457,13 @@ describe("the Git writer", slow, () => {
     await repo.commitFromOtherClone({ "a.txt": "a" }, "Older commit");
     await repo.commitFromOtherClone({ "b.txt": "b" }, "Newer commit");
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1275,10 +1480,13 @@ describe("the Git writer", slow, () => {
     await writeFile(hook, "#!/bin/sh\nexit 1\n");
     await chmod(hook, 0o755);
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1295,16 +1503,19 @@ describe("the Git writer", slow, () => {
   it("refuses a name with a path separator and writes nothing", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Set the secret",
-      apply: [
-        {
-          apiVersion: "external-secrets.io/v1",
-          kind: "ExternalSecret",
-          metadata: { name: "../../../escaped", namespace: "team-a" },
-        },
-      ],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Set the secret",
+        apply: [
+          {
+            apiVersion: "external-secrets.io/v1",
+            kind: "ExternalSecret",
+            metadata: { name: "../../../escaped", namespace: "team-a" },
+          },
+        ],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1329,10 +1540,13 @@ describe("the Git writer", slow, () => {
         metadata: { name, namespace: ns },
       };
 
-      const result = await writerFor().apply({
-        intent: "Set the secret",
-        apply: [object],
-      });
+      const result = await writerFor().apply(
+        {
+          intent: "Set the secret",
+          apply: [object],
+        },
+        ada,
+      );
 
       expect(result).toEqual({
         ok: false,
@@ -1352,10 +1566,13 @@ describe("the Git writer", slow, () => {
   it("refuses an object in a namespace that the change creates when the namespace is not a DNS-1123 label", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor().apply({
-      intent: "Create .git with the claim orders",
-      apply: [namespace(".git"), claim(".git", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create .git with the claim orders",
+        apply: [namespace(".git"), claim(".git", "orders")],
+      },
+      ada,
+    );
 
     expect(!result.ok && result.errors.map((e) => e.code)).toEqual([
       "Invalid",
@@ -1394,7 +1611,7 @@ describe("the Git writer", slow, () => {
       };
 
       const preview = await writerFor().preview(change);
-      const result = await writerFor().apply(change);
+      const result = await writerFor().apply(change, ada);
 
       expect(preview.errors).toEqual([tooLong(object, bytes)]);
       expect(result).toEqual({ ok: false, errors: [tooLong(object, bytes)] });
@@ -1407,10 +1624,13 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
     const name = "r".repeat(250);
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [release(name)],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [release(name)],
+      },
+      ada,
+    );
 
     expect(ok(result).paths).toEqual({
       [refKey(refOf(release(name)))]: `_cluster/camundareleases/${name}.yaml`,
@@ -1449,10 +1669,13 @@ describe("the Git writer", slow, () => {
     ]);
     await git(["update-ref", "refs/heads/main", commit]);
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1474,10 +1697,13 @@ describe("the Git writer", slow, () => {
     const outside = await mkdtemp(path.join(os.tmpdir(), "fleet-outside-"));
     await repo.linkFromOtherClone("team-a", outside, "Link team-a");
 
-    const result = await writerFor().apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1497,10 +1723,13 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1531,10 +1760,13 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1567,10 +1799,13 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1615,10 +1850,13 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1642,10 +1880,13 @@ describe("the Git writer", slow, () => {
     });
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [namespace("team")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [namespace("team")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1665,10 +1906,13 @@ describe("the Git writer", slow, () => {
     );
 
     ok(
-      await writerFor().apply({
-        intent: "Change",
-        apply: [environment("prod")],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Change",
+          apply: [environment("prod")],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).toHaveBeenCalledWith(
@@ -1692,10 +1936,13 @@ describe("the Git writer", slow, () => {
       },
     });
 
-    const result = await writer.apply({
-      intent: "Change",
-      apply: [environment("prod")],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Change",
+        apply: [environment("prod")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1712,23 +1959,29 @@ describe("the Git writer", slow, () => {
       namespace: "team-a",
       name: "db",
     };
-    await writerFor().apply({
-      intent: "Set",
-      apply: [
-        {
-          apiVersion: ref.apiVersion,
-          kind: ref.kind,
-          metadata: { name: "db", namespace: "team-a" },
-        },
-      ],
-    });
+    await writerFor().apply(
+      {
+        intent: "Set",
+        apply: [
+          {
+            apiVersion: ref.apiVersion,
+            kind: ref.kind,
+            metadata: { name: "db", namespace: "team-a" },
+          },
+        ],
+      },
+      ada,
+    );
 
     ok(
-      await writerFor().apply({
-        intent: "Remove the secret db",
-        apply: [],
-        delete: [ref],
-      }),
+      await writerFor().apply(
+        {
+          intent: "Remove the secret db",
+          apply: [],
+          delete: [ref],
+        },
+        ada,
+      ),
     );
 
     expect(directPreview).not.toHaveBeenCalled();
@@ -1738,10 +1991,13 @@ describe("the Git writer", slow, () => {
   it("a missing branch gives Unavailable and commits nothing", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor({ branch: "release" }).apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor({ branch: "release" }).apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1758,10 +2014,13 @@ describe("the Git writer", slow, () => {
     repo = await serveBareRepository();
     await promisify(execFile)("git", ["-C", repo.dir, "tag", "v1", "main"]);
 
-    const result = await writerFor({ branch: "v1" }).apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor({ branch: "v1" }).apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1775,10 +2034,13 @@ describe("the Git writer", slow, () => {
   it("refuses a git.path that leaves the repository", async () => {
     repo = await serveBareRepository();
 
-    const result = await writerFor({ path: "../x" }).apply({
-      intent: "Create",
-      apply: [claim("team-a", "orders")],
-    });
+    const result = await writerFor({ path: "../x" }).apply(
+      {
+        intent: "Create",
+        apply: [claim("team-a", "orders")],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -1814,7 +2076,7 @@ describe("the credentials of the Git writer", slow, () => {
       await writerFor(
         { url, credentialsSecretRef: "git-token" },
         overHttp,
-      ).apply(change),
+      ).apply(change, ada),
     );
     expect(readSecretValues).toHaveBeenCalledWith("fleet", "git-token");
 
@@ -1825,7 +2087,7 @@ describe("the credentials of the Git writer", slow, () => {
     const refused = await writerFor(
       { url, credentialsSecretRef: "git-token" },
       overHttp,
-    ).apply({ ...change, apply: [claim("team-a", "billing")] });
+    ).apply({ ...change, apply: [claim("team-a", "billing")] }, ada);
 
     expect(refused).toEqual({
       ok: false,
@@ -1847,7 +2109,7 @@ describe("the credentials of the Git writer", slow, () => {
     const result = await writerFor(
       { credentialsSecretRef: "git-token" },
       { request },
-    ).apply({ intent: "Create", apply: [claim("team-a", "orders")] });
+    ).apply({ intent: "Create", apply: [claim("team-a", "orders")] }, ada);
 
     expect(result).toEqual({
       ok: false,
@@ -1867,7 +2129,7 @@ describe("the credentials of the Git writer", slow, () => {
         credentialsSecretRef: "git-token",
       },
       overHttp,
-    ).apply({ intent: "Create", apply: [claim("team-a", "orders")] });
+    ).apply({ intent: "Create", apply: [claim("team-a", "orders")] }, ada);
 
     expect(result).toEqual({
       ok: false,
@@ -1940,7 +2202,10 @@ describe("the credentials of the Git writer", slow, () => {
           credentialsSecretRef: "git",
         },
         overHttp,
-      ).apply({ intent: `Create ${name}`, apply: [claim("team-a", name)] });
+      ).apply(
+        { intent: `Create ${name}`, apply: [claim("team-a", name)] },
+        ada,
+      );
 
     afterEach(() => {
       vi.restoreAllMocks();

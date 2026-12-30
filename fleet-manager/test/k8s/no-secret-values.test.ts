@@ -92,6 +92,7 @@ import type {
   Preview,
   WriteResult,
 } from "@/lib/write/types";
+import { ada } from "../fakes/people";
 import { kubeRequest } from "../scenarios/kube";
 
 // The data layer reads KUBECONFIG through kubeConfig, on its first call.
@@ -960,7 +961,8 @@ const LIBRARY_CALLS: Record<string, () => Promise<unknown>> = {
   "settings#appPermissions": () => settings.appPermissions(),
   "settings#getSettings": () => settings.getSettings(),
   "settings#readSettings": () => settings.readSettings(),
-  "settings#updateSettings": () => settings.updateSettings({ "git.path": "x" }),
+  "settings#updateSettings": () =>
+    settings.updateSettings(ada, { "git.path": "x" }),
   "settings#testGit": () => settings.testGit(),
   "settings#testPrometheus": () => settings.testPrometheus(),
   "secrets#listSecretRefs": () => secrets.listSecretRefs(namespace),

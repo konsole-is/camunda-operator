@@ -8,6 +8,7 @@ import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import type { PresetKind } from "@/lib/usage";
 import type { Change, WriteResult } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
+import { captureWriteLog } from "../../../../test/fakes/write-log";
 import { applyPresetChange, previewPresetChange } from "./actions";
 
 vi.mock("@/lib/write/writer", () => import("../../../../test/fakes/writer"));
@@ -206,6 +207,20 @@ describe("the delete guard of applyPresetChange", () => {
       mode: "direct",
     });
     expect(fakeWriter.applied).toEqual([change]);
+  });
+
+  it("gives a refused delete one log line, and its preview none", async () => {
+    const change = remove(["CamundaClusterPreset", "medium"]);
+    const lines = captureWriteLog();
+    await previewPresetChange(change);
+    expect(lines()).toEqual([]);
+    await applyPresetChange(change);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        intent: change.intent,
+        result: ["Forbidden"],
+      }),
+    ]);
   });
 });
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { LOCAL_PERSON } from "@/lib/auth/person";
 import { KubernetesRequestError } from "@/lib/k8s/client";
 import { list } from "@/lib/k8s/read";
 import { inOrder } from "@/lib/serial";
@@ -128,16 +129,19 @@ async function writeDirect(
         data,
       };
   const resourceVersion = live?.metadata.resourceVersion;
-  return writer.apply({
-    intent: `Set the key ${ref.key} of the Secret ${ref.namespace}/${ref.name}`,
-    force: true,
-    apply: [object],
-    ...(resourceVersion && {
-      preconditions: {
-        [refKey({ kind: "Secret", ...object.metadata })]: resourceVersion,
-      },
-    }),
-  });
+  return writer.apply(
+    {
+      intent: `Set the key ${ref.key} of the Secret ${ref.namespace}/${ref.name}`,
+      force: true,
+      apply: [object],
+      ...(resourceVersion && {
+        preconditions: {
+          [refKey({ kind: "Secret", ...object.metadata })]: resourceVersion,
+        },
+      }),
+    },
+    LOCAL_PERSON,
+  );
 }
 
 async function writeToGit(
@@ -162,8 +166,11 @@ async function writeToGit(
       ],
     };
   }
-  return writer.apply({
-    intent: `Set the Secret ${ref.namespace}/${ref.name} from the store`,
-    apply: [externalSecretFor(ref, store)],
-  });
+  return writer.apply(
+    {
+      intent: `Set the Secret ${ref.namespace}/${ref.name} from the store`,
+      apply: [externalSecretFor(ref, store)],
+    },
+    LOCAL_PERSON,
+  );
 }

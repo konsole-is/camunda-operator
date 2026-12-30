@@ -1,3 +1,4 @@
+import type { Person } from "@/lib/auth/person";
 import type { DiffLine } from "@/lib/diff";
 import type { FieldPath, ManagerKind, OwnedStep } from "@/lib/merge";
 
@@ -187,9 +188,9 @@ export type WriteResult =
     }
   | { ok: false; errors: ApiError[]; createdNamespace?: string };
 
-/** Writer saves a Change. preview writes nothing. */
+/** Writer saves a Change of person. preview writes nothing. */
 export interface Writer {
   mode: WriteMode;
   preview(change: Change): Promise<Preview>;
-  apply(change: Change): Promise<WriteResult>;
+  apply(change: Change, person: Person): Promise<WriteResult>;
 }
