@@ -72,6 +72,7 @@ import {
   testPrometheusQuery,
 } from "@/app/setup/settings/actions";
 import { GET as controllerPodsRoute } from "@/app/api/controller-pods/route";
+import { GET as healthHistoryRoute } from "@/app/api/health-history/route";
 import { GET as healthz } from "@/app/api/healthz/route";
 import { GET as logsRoute } from "@/app/api/logs/route";
 import { GET as mergedLogsRoute } from "@/app/api/logs/merged/route";
@@ -312,6 +313,19 @@ const ROUTE_CALLS: Record<string, () => Promise<string>> = {
         ),
       )
     ).text(),
+  "api/health-history": async () => {
+    const before = echoed.length;
+    const response = await healthHistoryRoute(
+      new Request(
+        `http://localhost/api/health-history?namespace=${namespace}&cluster=leak`,
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(
+      echoed.slice(before).some((url) => url.includes("controller_condition")),
+    ).toBe(true);
+    return response.text();
+  },
   "api/healthz": async () => healthz().text(),
   // envtest runs no kubelet, so no pod has a log: the call reads a pod that
   // does not exist.
