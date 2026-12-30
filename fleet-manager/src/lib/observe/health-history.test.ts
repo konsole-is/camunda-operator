@@ -213,24 +213,60 @@ describe("healthHistory", () => {
     });
   });
 
-  it.each(["SuspensionHeld", "StorageAlreadyAttached", "WaitingForHandover"])(
-    "shows the cluster suspension for %s",
-    async (reason) => {
-      answer(sample("Ready", "False", [0], -60, { reason }));
-      expect(await read()).toMatchObject({
-        rows: [
-          {
-            intervals: [
-              interval(0, 30, "Suspended"),
-              interval(30, 3600, "No data"),
-            ],
-          },
-          {},
-          {},
-        ],
-      });
-    },
-  );
+  it("recognizes suspension when a failed reference check masks it on Ready", async () => {
+    answer(
+      sample("Ready", "False", [0, 30, 60], -90, { reason: "MissingSecret" }),
+      sample("GatewayReady", "True", [0]),
+      sample("GatewayReady", "False", [30], 15, { reason: "Suspending" }),
+      sample("GatewayReady", "True", [60], 45, { reason: "Suspended" }),
+      sample("ZeebeReady", "False", [0, 30, 60]),
+    );
+    const intervals = [
+      interval(0, 15, "Not ready"),
+      interval(15, 90, "Suspended"),
+      interval(90, 3600, "No data"),
+    ];
+    expect(await read()).toMatchObject({
+      rows: [{ intervals }, { intervals }, {}],
+    });
+  });
+
+  it("uses the brokers for a suspension with an embedded gateway", async () => {
+    resources({
+      CamundaCluster: {
+        ...cluster,
+        spec: { gateway: { mode: "Embedded" } },
+      },
+    });
+    answer(
+      sample("Ready", "False", [0], -10, { reason: "InvalidReference" }),
+      sample("ZeebeReady", "True", [0], -10, { reason: "Suspended" }),
+    );
+    const history = await read();
+    if (history?.prometheus !== "answered") throw new Error("Missing history");
+    expect(history.rows[0].intervals[0].state).toBe("Suspended");
+  });
+
+  it.each([
+    "PendingSuspension",
+    "SuspensionHeld",
+    "StorageAlreadyAttached",
+    "WaitingForHandover",
+  ])("shows the cluster suspension for %s", async (reason) => {
+    answer(sample("Ready", "False", [0], -60, { reason }));
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          intervals: [
+            interval(0, 30, "Suspended"),
+            interval(30, 3600, "No data"),
+          ],
+        },
+        {},
+        {},
+      ],
+    });
+  });
 
   it("rejects other kinds, identities, namespaces and conditions, including a scrape target namespace", async () => {
     answer(

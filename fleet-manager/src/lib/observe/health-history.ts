@@ -91,6 +91,23 @@ export async function healthHistory(
     }
   }
 
+  // A reference failure can mask an explicit suspension on Ready. As in
+  // endpointsStopped, check the gateway, or the brokers when it is embedded.
+  const gateway = targets.findIndex((t) => t.condition === "GatewayReady");
+  const serving =
+    gateway >= 0
+      ? gateway
+      : targets.findIndex((t) => t.condition === "ZeebeReady");
+  for (const [at, workload] of samples[serving]) {
+    const ready = samples[0].get(at);
+    if (workload.state === "Suspended" && ready?.state === "Not ready") {
+      samples[0].set(at, {
+        state: "Suspended",
+        since: Math.max(ready.since, workload.since),
+      });
+    }
+  }
+
   const rows = targets.map(({ label }, i) => ({
     label,
     intervals: intervalsOf(window, samples[i], samples[0]),
@@ -199,7 +216,8 @@ function healthState({
   condition,
   kind,
 }: Record<string, string>): HealthInterval["state"] {
-  if (reason === "Suspended" || reason === "Suspending") return "Suspended";
+  if (["PendingSuspension", "Suspending", "Suspended"].includes(reason))
+    return "Suspended";
   if (
     kind === "CamundaCluster" &&
     condition === "Ready" &&
