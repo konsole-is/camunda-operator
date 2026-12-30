@@ -200,11 +200,13 @@ The **Metrics** tab of a component on [the cluster page](cluster-page.md) shows 
 | Requests dropped by backpressure | `zeebe_dropped_request_count_total` |
 | Partition health | `zeebe_health` |
 
-The first four come from the kubelet and cAdvisor. The others come from the brokers. For volume capacity, collect the kubelet metrics at `/metrics`. Keep `persistentvolumeclaim` and the namespace of the claim in `namespace` or `exported_namespace`. Free space comes from the available bytes that the kubelet reports.
+CPU, memory and volume readings come from the kubelet and cAdvisor for every Camunda version. Brokers show **Volume capacity** in place of **Disk used**. Other Camunda components with mounted persistent volume claims still show **Disk used**.
 
-For pod metrics, Prometheus must keep the labels `namespace` and `pod`. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics. Camunda documents the broker metrics in [Camunda components metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics).
+For the volume charts, collect the kubelet metrics at `/metrics`. Keep `persistentvolumeclaim` and the namespace of the claim in `namespace`. If the scrape target sets `namespace`, **Volume capacity** can read the namespace of the claim from `exported_namespace`. Free space comes from the available bytes that the kubelet reports.
 
-The broker charts show for Camunda 8.9. For another version, the tab shows only CPU, Memory, and Volume capacity.
+For pod metrics, Prometheus must keep the labels `namespace` and `pod`. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics.
+
+The charts for [Camunda broker metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics) show for Camunda 8.9.
 
 ## Secrets in Git mode
 

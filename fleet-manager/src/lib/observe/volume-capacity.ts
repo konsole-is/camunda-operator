@@ -1,5 +1,5 @@
 import "server-only";
-import { serverUseOf } from "@/components/cluster/backups";
+import { identityOfServer } from "@/components/cluster/backups";
 import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { get, list } from "@/lib/k8s/read";
@@ -46,12 +46,13 @@ export async function storageVolumes(
   const storage = await get(ref.kind, namespace, ref.name);
   if (!storage) return;
   const search = storage.kind === "SearchConfig";
+  const databaseServerConfigs = search
+    ? []
+    : await list("DatabaseServerConfig");
   const managed = managedStorage(storage, {
     searchServers: search ? await list("SearchServer", { namespace }) : [],
     databaseServers: search ? [] : await list("DatabaseServer", { namespace }),
-    databaseServerConfigs: search
-      ? []
-      : await list("DatabaseServerConfig", { namespace }),
+    databaseServerConfigs,
   });
   if (!managed) return;
   const pods = await list("Pod", {
@@ -60,33 +61,62 @@ export async function storageVolumes(
   });
   const claims = podVolumes(pods);
   if (!claims.length) return;
-  const clusters = await list("CamundaCluster", { namespace });
-  const otherContracts = new Set(
-    clusters
-      .filter((c) => c.metadata.name !== cluster.metadata.name)
-      .map((c) => c.spec.storage?.[ref.key]),
-  );
-  let shared = otherContracts.has(ref.name);
-  if (
-    !shared &&
+  const shared =
     storage.kind === "DatabaseConfig" &&
     managed.contract.kind === "DatabaseServerConfig"
-  ) {
-    const configs = await list("DatabaseConfig", { namespace });
-    shared =
-      configs.some(
-        (c) =>
-          c.spec.serverRef === storage.spec.serverRef &&
-          (c.spec.databaseName !== storage.spec.databaseName ||
-            otherContracts.has(c.metadata.name)),
-      ) ||
-      serverUseOf(
-        { databases: await list("Database") },
-        storage,
-        managed.contract,
-      ).state === "shared";
-  }
+      ? await sharedDatabase(
+          cluster,
+          storage,
+          managed.contract,
+          databaseServerConfigs,
+        )
+      : (await list("CamundaCluster", { namespace })).some(
+          (c) =>
+            c.metadata.name !== cluster.metadata.name &&
+            c.spec.storage?.search === ref.name,
+        );
   return { backend: managed.backend, shared, claims };
+}
+
+async function sharedDatabase(
+  cluster: Resource<"CamundaCluster">,
+  storage: Resource<"DatabaseConfig">,
+  server: Resource<"DatabaseServerConfig">,
+  contracts: readonly Resource<"DatabaseServerConfig">[],
+) {
+  const identity = identityOfServer(server);
+  const servers = new Set([
+    `${storage.metadata.namespace}/${storage.spec.serverRef}`,
+  ]);
+  if (identity) {
+    for (const contract of contracts) {
+      if (identityOfServer(contract) === identity)
+        servers.add(`${contract.metadata.namespace}/${contract.metadata.name}`);
+    }
+  }
+  const aliases = new Set<string>();
+  for (const config of await list("DatabaseConfig")) {
+    if (!servers.has(`${config.metadata.namespace}/${config.spec.serverRef}`))
+      continue;
+    if (config.spec.databaseName !== storage.spec.databaseName) return true;
+    aliases.add(`${config.metadata.namespace}/${config.metadata.name}`);
+  }
+  for (const other of await list("CamundaCluster")) {
+    if (
+      other.metadata.namespace === cluster.metadata.namespace &&
+      other.metadata.name === cluster.metadata.name
+    )
+      continue;
+    const ref = other.spec.storage?.database;
+    if (ref && aliases.has(`${other.metadata.namespace}/${ref}`)) return true;
+  }
+  if (!identity) return false;
+  return (await list("Database")).some(
+    ({ status }) =>
+      status?.collisionKey?.startsWith(identity + "/") &&
+      status.collisionKey !== identity + "/" + storage.spec.databaseName &&
+      status.conditions?.some((c) => c.type === "Ready" && c.status === "True"),
+  );
 }
 
 /** requestVolumes reads storage only for the secondary storage selection of a live cluster. */

@@ -182,12 +182,12 @@ export async function componentMetrics(
 
 /**
  * requestMetrics returns pod CPU and memory for the PluginRequest over
- * the range ending at now. Secondary storage includes volume capacity for
- * the live cluster. A registration adds its metricQueries with declaredBy
- * set to its label or name. A query that fails to render gives a ChartError.
+ * the range ending at now. Secondary storage adds volume capacity when
+ * its resources can be read. A registration adds its metricQueries with
+ * declaredBy set to its label or name. A bad template gives a ChartError.
  * A missing request gives undefined. Without a Prometheus URL it returns
- * "notConfigured" without reading pods. Cache and settings errors reject
- * the call.
+ * "notConfigured" without reading pods. Other cache and settings errors
+ * reject the call.
  */
 export async function requestMetrics(
   namespace: string,
@@ -227,7 +227,7 @@ export async function requestMetrics(
     range,
     now,
     namespace,
-    await requestVolumes(namespace, live),
+    await requestVolumes(namespace, live).catch(() => undefined),
   );
 }
 

@@ -4,10 +4,16 @@ import type { KindName } from "@/lib/k8s/kinds";
 import { componentMetrics, requestMetrics } from "./metrics";
 
 const objects = vi.hoisted(() => ({}) as Partial<Record<KindName, unknown[]>>);
+let stale: KindName | undefined;
 vi.mock("@/lib/k8s/cache", () => ({
   defaultCache: () => ({
-    objects: async (kind: KindName) =>
-      (objects[kind] ?? []).map((object) => ({ kind, ...(object as object) })),
+    objects: async (kind: KindName) => {
+      if (kind === stale) throw new Error("watch is stale");
+      return (objects[kind] ?? []).map((object) => ({
+        kind,
+        ...(object as object),
+      }));
+    },
   }),
 }));
 vi.mock("@/lib/settings", () => ({
@@ -97,6 +103,7 @@ const database = {
 };
 
 beforeEach(() => {
+  stale = undefined;
   url = "http://prometheus:9090";
   queries.length = 0;
   objects.CamundaCluster = [cluster("orders", { search: "contract" })];
@@ -321,6 +328,78 @@ describe("Volume capacity", () => {
         shared: true,
         volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
       },
+    });
+  });
+
+  it("detects one placed database alongside a manual database on the same instance", async () => {
+    probedPostgres();
+    objects.DatabaseConfig!.pop();
+    objects.Database = [
+      {
+        metadata: { namespace: "team-b", name: "payments" },
+        spec: { databaseName: "payments" },
+        status: {
+          collisionKey: "123/payments",
+          conditions: [{ type: "Ready", status: "True" }],
+        },
+      },
+    ];
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).toMatchObject({
+      volumeCapacity: { shared: true },
+    });
+  });
+
+  it("identifies manual contracts on the same probed instance across namespaces", async () => {
+    probedPostgres();
+    objects.DatabaseConfig![1] = {
+      metadata: { namespace: "team-b", name: "payments" },
+      spec: { serverRef: "alias", databaseName: "payments" },
+    };
+    const alias = {
+      ...(objects.DatabaseServerConfig![0] as object),
+      metadata: { namespace: "team-b", name: "alias" },
+    };
+    objects.DatabaseServerConfig!.push(alias);
+    const read = () =>
+      componentMetrics(namespace, "orders", "storage", "1h", now);
+    expect
+      .soft(await read())
+      .toMatchObject({ volumeCapacity: { shared: true } });
+    objects.DatabaseServerConfig![1] = {
+      ...alias,
+      status: { systemIdentifier: "123" },
+    };
+    expect(await read()).toMatchObject({ volumeCapacity: { shared: false } });
+  });
+
+  it("keeps request charts when the section watch is stale", async () => {
+    stale = "PluginSection";
+    objects.PluginRequest = [
+      {
+        metadata: { namespace, name: "backup" },
+        spec: {
+          registration: "backup",
+          section: "bucket",
+          claimRef: { kind: "CamundaClusterClaim", name: "orders" },
+          target: { kind: "CamundaCluster", name: "orders" },
+        },
+        status: { podSelector: { matchLabels: search } },
+      },
+    ];
+    vi.stubGlobal("fetch", async () =>
+      Response.json({
+        status: "success",
+        data: {
+          resultType: "matrix",
+          result: [{ metric: { pod: "es-0" }, values: [[now / 1000, "1"]] }],
+        },
+      }),
+    );
+    expect(await requestMetrics(namespace, "backup", "1h", now)).toMatchObject({
+      prometheus: "answered",
+      charts: [{ label: "CPU" }, { label: "Memory" }],
     });
   });
 

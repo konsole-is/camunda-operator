@@ -48,7 +48,7 @@ The CPU and memory of the pods need metrics-server. The charts need Prometheus a
 
 Open **Brokers** or **Secondary storage** and select **Metrics**. **Volume capacity** lists the persistent volumes of the brokers or the managed Elasticsearch or PostgreSQL server. The fullest volume comes first, by percentage of capacity in use.
 
-Each row shows one claim, even when several pods use it. On a shared server, the figures include all users of the server. Separate PostgreSQL volumes for the write-ahead log (WAL) and tablespaces have their own rows.
+Each row shows one persistent volume claim, even when several pods mount it. On a shared server, the figures include all users of the server. Separate PostgreSQL volumes for the write-ahead log (WAL) and tablespaces have their own rows.
 
 Select the last hour, 6 hours, or 24 hours in **Range**. Expand a row to compare used and free space over that time. The change in used space needs readings at both ends of the range.
 
