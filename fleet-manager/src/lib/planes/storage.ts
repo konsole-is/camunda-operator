@@ -479,8 +479,8 @@ function postgresError(version: string | undefined) {
     return `The built-in database needs PostgreSQL ${POSTGRESQL_FLOOR} or later.`;
 }
 
-/** databaseBlock explains why the database cannot follow a release move. */
-export function databaseBlock(
+/** A move can resolve a refused PostgreSQL change if it keeps the running major. */
+export function checkDatabaseMove(
   claim: Resource<"CamundaManagementClusterClaim">,
   source: string | undefined,
   release: Resource<"CamundaManagementRelease">,
@@ -489,11 +489,11 @@ export function databaseBlock(
     databaseServers: readonly Resource<"DatabaseServer">[];
   },
   initialClaim = false,
-): string | undefined {
+): { block?: string; recoveryReason?: string } {
   const option = claim.spec.plugins?.find(
     (p) => p.section === "management-database",
   );
-  if (!option) return "The database selection is missing.";
+  if (!option) return { block: "The database selection is missing." };
   const namespace = claim.metadata.namespace;
   const requests = data.requests.filter(
     (r) =>
@@ -503,25 +503,25 @@ export function databaseBlock(
   );
   if (initialClaim && requests.length === 0)
     return option.registration === "management-database-server"
-      ? postgresError(release.spec.databaseServer?.version)
-      : undefined;
+      ? { block: postgresError(release.spec.databaseServer?.version) }
+      : {};
   const request = requests.find(
     (r) =>
       r.spec.section === option.section &&
       r.spec.registration === option.registration,
   );
   const waiting = "Wait for the database request to become ready.";
-  if (!request || request.metadata.deletionTimestamp) return waiting;
-  const ready = currentCondition(request)?.status;
+  if (!request || request.metadata.deletionTimestamp) return { block: waiting };
+  const ready = currentCondition(request);
   if (option.registration !== "management-database-server")
-    return ready === "True" ? undefined : waiting;
+    return ready?.status === "True" ? {} : { block: waiting };
   const requested = decodeObject(request.spec.parameters)?.releaseRef;
-  const reverting =
-    ready === "False" &&
-    source === release.metadata.name &&
+  const recovering =
+    ready?.status === "False" &&
     typeof requested === "string" &&
-    requested !== source;
-  if (!reverting && ready !== "True") return waiting;
+    requested !== release.metadata.name &&
+    (requested === source || source === release.metadata.name);
+  if (!recovering && ready?.status !== "True") return { block: waiting };
   const names =
     request.status?.resources?.filter((r) => r.kind === "DatabaseServer") ?? [];
   const server = data.databaseServers.find(
@@ -529,21 +529,24 @@ export function databaseBlock(
       s.metadata.namespace === namespace && s.metadata.name === names[0]?.name,
   );
   if (names.length !== 1 || !server?.status?.version)
-    return "The database server or its running version is unknown.";
+    return { block: "The database server or its running version is unknown." };
   const health = currentCondition(server);
   if (
     server.metadata.deletionTimestamp ||
     server.spec.managementReleaseRef !== requested ||
-    (reverting
+    (recovering
       ? health?.status !== "False" ||
         (health.reason !== "VersionChangeRefused" &&
           health.reason !== "InvalidReference")
       : health?.status !== "True" || requested !== source)
   )
-    return "Wait for the database to finish changing.";
+    return { block: "Wait for the database to finish changing." };
   const version = server.spec.version || release.spec.databaseServer?.version;
   const problem = postgresError(version);
-  if (problem) return problem;
+  if (problem) return { block: problem };
   if (server.status.version !== version)
-    return `The database runs PostgreSQL ${server.status.version}. Move its data to another server before using PostgreSQL ${version}.`;
+    return {
+      block: `The database runs PostgreSQL ${server.status.version}. Move its data to another server before using PostgreSQL ${version}.`,
+    };
+  return recovering ? { recoveryReason: ready.reason } : {};
 }

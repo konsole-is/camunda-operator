@@ -16,7 +16,7 @@ import {
 } from "@/lib/planes/identity";
 import {
   databaseApps,
-  databaseBlock,
+  checkDatabaseMove,
   databaseConfigErrors,
   isDatabaseSection,
   planeControllerParameters,
@@ -525,14 +525,14 @@ export function releaseErrorsOf(
     }
   }
   if (after.spec?.plugins?.length) {
-    const reason = databaseBlock(
+    const { block } = checkDatabaseMove(
       after,
       ctx.plane?.spec?.releaseRef || old,
       release,
       ctx,
       !ctx.plane,
     );
-    if (reason) errors.push(reason);
+    if (block) errors.push(block);
   }
   return errors.map(fieldError);
 }

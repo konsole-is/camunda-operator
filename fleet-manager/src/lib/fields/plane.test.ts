@@ -267,6 +267,37 @@ describe("planeFields", () => {
     expect(mail.lock).toBeUndefined();
   });
 
+  it("only hides the computed databases parameter for the managementDatabases slot", () => {
+    const claim = claimOf({
+      plugins: [
+        {
+          section: "custom",
+          registration: "custom",
+          parameters: { databases: ["audit"] },
+        },
+      ],
+    });
+    const registration = {
+      metadata: { name: "custom" },
+      spec: {
+        section: "custom",
+        parameters: { properties: { databases: { type: "array" } } },
+      },
+    } as unknown as PluginRegistration;
+    const fields = (slot?: string) =>
+      planeFields({
+        claim,
+        registrations: [registration],
+        sections: [
+          { metadata: { name: "custom" }, spec: { slot } },
+        ] as PluginSection[],
+      }).map((field) => field.key);
+    expect(fields()).toContain("plugins.custom.custom.databases");
+    expect(fields("managementDatabases")).not.toContain(
+      "plugins.custom.custom.databases",
+    );
+  });
+
   it("locks the option of a selection at creation and keeps its claim-editable parameters open", () => {
     const fields = planeFields({
       claim: oidcClaim,

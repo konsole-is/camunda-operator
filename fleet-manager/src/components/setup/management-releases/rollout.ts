@@ -7,7 +7,7 @@ import {
   versionBelow,
 } from "@/lib/policy";
 import { currentCondition } from "@/lib/planes/conditions";
-import { databaseBlock } from "@/lib/planes/storage";
+import { checkDatabaseMove } from "@/lib/planes/storage";
 import { versionWarnings } from "@/lib/planes/versions";
 import { precheckOf } from "@/lib/session/precheck";
 import { refKey } from "@/lib/write/refs";
@@ -171,17 +171,23 @@ function block(row: RolloutRow, data: ManagementData): string | undefined {
   const ready = currentCondition(plane);
   const refused = ready?.reason === "VersionDowngradeRefused";
   const claimReady = currentCondition(claim);
-  if (
-    !claimReady ||
-    precheckOf(claim) ||
-    (claimReady.status !== "True" &&
-      !(
-        refused &&
-        currentCondition(claim, "RequestsReady")?.status === "True" &&
-        currentCondition(claim, "ManagementClusterReady")?.reason ===
-          claimReady.reason
-      ))
-  )
+  const database = checkDatabaseMove(claim, source, release, data);
+  const requestsReady =
+    currentCondition(claim, "RequestsReady")?.status === "True";
+  const cluster = currentCondition(claim, "ManagementClusterReady");
+  const recovering =
+    database.recoveryReason &&
+    claimReady?.status === "False" &&
+    claimReady.reason === database.recoveryReason &&
+    requestsReady &&
+    cluster?.status === "True";
+  const confirming =
+    refused &&
+    requestsReady &&
+    !precheckOf(claim) &&
+    claimReady?.status === "False" &&
+    cluster?.reason === claimReady.reason;
+  if (claimReady?.status !== "True" && !recovering && !confirming)
     return "Wait for the operator to accept the claim.";
   const management = claim.spec.management;
   if (
@@ -225,8 +231,7 @@ function block(row: RolloutRow, data: ManagementData): string | undefined {
     )
   )
     return "Wait for the plane to report all applied versions.";
-  const db = databaseBlock(claim, source, release, data);
-  if (db) return db;
+  if (database.block) return database.block;
   if (!ready || (ready.status !== "True" && !refused))
     return "Wait for the plane to become ready.";
   if (source === name && !refused) return "Already on this release.";

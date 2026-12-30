@@ -81,13 +81,11 @@ export function planeFields(input: {
   sections?: readonly PluginSection[];
 }): PlaneField[] {
   const { claim, plane, registrations, environment, sections } = input;
-  // The access section is the one of the externalAccess slot. Without the
-  // sections, only its usual name is known.
-  const isAccess = (s: PluginSelection) => {
+  const slotOf = (s: PluginSelection) => {
     const section = sections?.find((x) => x.metadata?.name === s.section);
-    return section
-      ? section.spec.slot === "externalAccess"
-      : s.section === ACCESS_SECTION;
+    if (section) return section.spec.slot;
+    if (s.section === ACCESS_SECTION) return "externalAccess";
+    if (s.section === "management-database") return "managementDatabases";
   };
   const spec = claim.spec;
   // Another tool can write null where the CRD expects an object.
@@ -270,11 +268,11 @@ export function planeFields(input: {
 
   for (const s of selections) {
     fields.push(
-      ...selectionFields(s, isAccess(s), recorded, registrations, environment),
+      ...selectionFields(s, slotOf(s), recorded, registrations, environment),
     );
   }
 
-  const accessLock = selections.some(isAccess)
+  const accessLock = selections.some((s) => slotOf(s) === "externalAccess")
     ? { lock: { reason: "section" } as const }
     : {};
   for (const { id, label, names: path } of planeUrlFields(running)) {
@@ -315,12 +313,13 @@ const GROUPS: readonly PlaneFieldGroup[] = [
 
 function selectionFields(
   s: PluginSelection,
-  access: boolean,
+  slot: PluginSection["spec"]["slot"],
   recorded: ResolvedPolicy | undefined,
   registrations: readonly PluginRegistration[],
   environment: Environment | undefined,
 ): PlaneField[] {
-  const group: PlaneFieldGroup = access ? "access" : "databases";
+  const group: PlaneFieldGroup =
+    slot === "externalAccess" ? "access" : "databases";
   const item: Step[] = [
     { field: "spec" },
     { field: "plugins" },
@@ -353,7 +352,7 @@ function selectionFields(
           registration &&
           declaresRelease(registration)
         ) &&
-        (access || name !== "databases"),
+        (slot !== "managementDatabases" || name !== "databases"),
     )
     .sort();
   const key = `plugins.${s.section}.${s.registration}`;
