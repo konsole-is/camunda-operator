@@ -44,6 +44,17 @@ describe("MetricChart", () => {
     expect(screen.getByText("No data for this range")).toBeTruthy();
   });
 
+  it("draws the recorded samples even when the query step is zero", () => {
+    const { container } = render(
+      <MetricChart
+        title="Exporter lag"
+        series={series}
+        window={{ start: 0, end: 60_000, stepSeconds: 0 }}
+      />,
+    );
+    expect(drawn(container)).toBe(true);
+  });
+
   it("shows the note under the title", () => {
     render(
       <MetricChart

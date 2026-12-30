@@ -173,7 +173,7 @@ function toRows(
   window?: TimeRange,
 ): Record<string, number>[] {
   const byTime = new Map<number, Record<string, number>>();
-  if (window) {
+  if (window && window.stepSeconds > 0) {
     for (
       let time = window.start;
       time <= window.end;
