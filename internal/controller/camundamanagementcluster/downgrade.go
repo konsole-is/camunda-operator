@@ -162,12 +162,19 @@ func (r *Reconciler) observeVersions(
 		if err != nil {
 			return nil, false, err
 		}
-		if obj == nil && w.previous == "" {
-			continue
-		}
 		v := parseVersion(workloadBaseline(obj, w))
+		if obj == nil {
+			if state := mc.Status.Downgrade; state != nil {
+				if seen := parseVersion(state.Observed[w.app]); seen != nil && (v == nil || seen.GreaterThan(v)) {
+					v = seen
+				}
+			}
+			if v == nil && w.previous == "" {
+				continue
+			}
+		}
 		if w.target == "" {
-			if obj != nil && v != nil && rememberInactive(mc, w, v) {
+			if v != nil && rememberInactive(mc, w, v) {
 				changed = true
 			}
 			continue
@@ -195,7 +202,6 @@ func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagement
 	target := components.Versions(mc.Spec)
 	state := mc.Status.Downgrade
 	if state != nil {
-		state.Observed = nil
 		if state.Target != nil && *state.Target != target {
 			// Persist cancellation before any higher version can reach a workload.
 			state.Target = nil
@@ -306,6 +312,7 @@ func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagement
 	}
 	if state := mc.Status.Downgrade; state != nil {
 		state.Inactive = inactive
+		state.Observed = nil
 		state.Target = nil
 	}
 	return nil

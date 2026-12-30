@@ -221,11 +221,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// caps the message of a condition.
 	conditions.BoundMessages(claim.Status.Conditions)
 
-	// The plane goes first: on a tie of priority the first component gives
-	// the reason, so a claim that waits for outputs reports
+	requests := components.RequestsInput(in)
+	// The plane wins ties so a claim waiting for outputs reports
 	// PrerequisiteNotMet with the message of RequestsReady.
-	conditions.Stage(&claim, conditions.Aggregate(&claim, comps.ManagementCluster, comps.Requests))
-	claim.Status.Requests = claimrequests.Statuses(&claim, components.RequestsInput(in))
+	ready := conditions.Aggregate(&claim, comps.ManagementCluster, comps.Requests)
+	if ready.Status == metav1.ConditionTrue {
+		if failure := claimrequests.DatabaseFailure(&claim, requests); failure != nil {
+			ready = conditions.Ready(metav1.ConditionFalse, failure.Reason, failure.Message, claim.Generation)
+		}
+	}
+	conditions.Stage(&claim, ready)
+	claim.Status.Requests = claimrequests.Statuses(&claim, requests)
 	claim.Status.ManagementCluster = nil
 	if res.live != nil && metav1.IsControlledBy(res.live, &claim) {
 		claim.Status.ManagementCluster = &fleetv1alpha1.ManagementClusterRef{Name: claim.Name}

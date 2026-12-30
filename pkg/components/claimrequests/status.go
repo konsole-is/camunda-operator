@@ -56,6 +56,9 @@ func ReleaseWait(claim client.Object, in Input) string {
 			}
 		}
 		for _, kind := range []string{v1.ConditionReady, pluginsv1alpha1.ConditionOutputsReady} {
+			if kind == v1.ConditionReady && section.Spec.Slot == pluginsv1alpha1.SlotExternalAccess {
+				continue
+			}
 			c := meta.FindStatusCondition(request.Status.Conditions, kind)
 			if c == nil || c.ObservedGeneration != request.Generation {
 				return waiting
@@ -66,6 +69,26 @@ func ReleaseWait(claim client.Object, in Input) string {
 		}
 	}
 	return ""
+}
+
+// DatabaseFailure reports a backing database refusal even while its outputs remain usable.
+func DatabaseFailure(claim client.Object, in Input) *metav1.Condition {
+	for _, selection := range in.Order {
+		section := find(in.Sections, selection.Section)
+		if section == nil || section.Spec.Slot != pluginsv1alpha1.SlotManagementDatabases {
+			continue
+		}
+		name := Name(claim.GetName(), selection, section.Spec.Selection)
+		request := find(in.Requests, name)
+		if request == nil || request.Spec.Registration != selection.Registration {
+			continue
+		}
+		c := meta.FindStatusCondition(request.Status.Conditions, v1.ConditionReady)
+		if c != nil && c.ObservedGeneration == request.Generation && c.Status == metav1.ConditionFalse {
+			return c
+		}
+	}
+	return nil
 }
 
 // Statuses returns status.requests: one item for each selection, in claim

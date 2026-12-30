@@ -61,9 +61,20 @@ func TestKeycloakDowngradeWithLeadingZero(t *testing.T) {
 	mc.Status.Versions = &v1.ManagementVersions{Keycloak: "26.6.5"}
 	scheme := runtime.NewScheme()
 	require.NoError(t, keycloak.AddToScheme(scheme))
+	require.NoError(t, appsv1.AddToScheme(scheme))
 	r := &Reconciler{APIReader: fake.NewClientBuilder().WithScheme(scheme).Build()}
 	_, err := r.guardVersions(context.Background(), mc)
 	require.ErrorContains(t, err, "26.6.5 to 26.06.4")
+}
+
+func TestMissingWorkloadKeepsObservedVersion(t *testing.T) {
+	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test"}}
+	mc.Spec.Identity.Version = "8.9.15"
+	mc.Status.Versions = &v1.ManagementVersions{Identity: "8.9.14"}
+	mc.Status.Downgrade = &v1.ManagementDowngradeStatus{Observed: map[string]string{"identity": "8.9.16"}}
+	r := &Reconciler{APIReader: fake.NewClientBuilder().Build()}
+	_, err := r.guardVersions(context.Background(), mc)
+	require.ErrorContains(t, err, "8.9.16 to 8.9.15")
 }
 
 func TestReenableAtLowerVersion(t *testing.T) {

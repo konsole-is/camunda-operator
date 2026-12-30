@@ -320,6 +320,29 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 	})
 
+	It("surfaces a refused database major on the claim while the plane stays healthy", func() {
+		claim := newPlaneClaim()
+		create(claim)
+		eventuallyPlane(claim, nil)
+		setPlaneReady(claim, metav1.ConditionTrue, v1.ReasonHealthy, "The plane is ready")
+		expectCondition(claim, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy, Not(BeEmpty()))
+
+		request, err := requestOf(claim, pluginstartup.SectionManagementDatabase)
+		Expect(err).NotTo(HaveOccurred())
+		ready := meta.FindStatusCondition(request.Status.Conditions, v1.ConditionReady)
+		Expect(ready).NotTo(BeNil())
+		ready.Status = metav1.ConditionFalse
+		ready.Reason = "Unhealthy"
+		ready.Message = "VersionChangeRefused: the server runs PostgreSQL 17"
+		Expect(k8sClient.Status().Update(ctx, request)).To(Succeed())
+
+		expectNotReady(claim, "Unhealthy", ContainSubstring("VersionChangeRefused"))
+		expectCondition(
+			claim, fleetv1alpha1.ConditionManagementClusterReady,
+			metav1.ConditionTrue, v1.ReasonHealthy, Not(BeEmpty()),
+		)
+	})
+
 	It("shows the Ready reason and message of the plane on ManagementClusterReady", func() {
 		claim := newPlaneClaim()
 		create(claim)

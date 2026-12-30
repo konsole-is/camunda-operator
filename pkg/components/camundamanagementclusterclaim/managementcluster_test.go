@@ -314,6 +314,25 @@ func TestReleaseMoveWaitsForRegistrationWithoutSlot(t *testing.T) {
 	assert.Contains(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)), "my-plane-access")
 }
 
+func TestReleaseMoveCanPublishEndpointsAfterAccessOutputs(t *testing.T) {
+	in := fullInput(t)
+	in.ReleaseRef = "canary"
+	for i := range in.Requests {
+		request := &in.Requests[i]
+		ready := metav1.Condition{
+			Type:               v1.ConditionReady,
+			Status:             metav1.ConditionTrue,
+			ObservedGeneration: request.Generation,
+		}
+		if request.Spec.Section == accessSection {
+			ready.Status = metav1.ConditionFalse
+			ready.Reason = "WaitingForEndpoints"
+		}
+		request.Status.Conditions = append(request.Status.Conditions, ready)
+	}
+	assert.Empty(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)))
+}
+
 func TestReleaseMoveWaitsForDatabaseEvenWithOutputs(t *testing.T) {
 	in := fullInput(t)
 	in.ReleaseRef = "canary"
