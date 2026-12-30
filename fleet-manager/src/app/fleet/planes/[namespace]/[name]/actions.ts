@@ -9,9 +9,12 @@ import {
   runPreview,
 } from "@/lib/write/run-change";
 import { ENVIRONMENT_LABEL } from "@/lib/labels";
-import { runningOfClaim } from "@/lib/planes/components";
 import { equalJSON } from "@/lib/policy";
-import { releaseErrorsOf, type PlaneClaim } from "@/lib/session/plane";
+import {
+  needsReleaseCheck,
+  releaseErrorsOf,
+  type PlaneClaim,
+} from "@/lib/session/plane";
 import { messageOf } from "@/lib/text";
 import { liveLists } from "@/lib/write/live-lists";
 import { refKey, refOf } from "@/lib/write/refs";
@@ -48,14 +51,7 @@ async function checkedEdit(input: Change): Promise<Change | ApiError[]> {
           ref,
         },
       ];
-    if (
-      live.spec.releaseRef === after.spec.releaseRef &&
-      equalJSON(
-        runningOfClaim(live.spec.management),
-        runningOfClaim(after.spec.management),
-      )
-    )
-      return change;
+    if (!needsReleaseCheck(live.spec, after.spec)) return change;
     if (
       !live.metadata.resourceVersion ||
       change.preconditions?.[refKey(ref)] !== live.metadata.resourceVersion
@@ -110,14 +106,16 @@ async function checkedEdit(input: Change): Promise<Change | ApiError[]> {
           ref,
         },
       ];
-    return {
-      ...change,
-      preconditions: {
-        ...change.preconditions,
-        [refKey({ kind: release.kind, name: target! })]:
-          release.metadata.resourceVersion,
-      },
-    };
+    const key = refKey({ kind: release.kind, name: target! });
+    if (change.preconditions?.[key] !== release.metadata.resourceVersion)
+      return [
+        {
+          code: "Stale",
+          message: "The management release changed. Review it again.",
+          ref,
+        },
+      ];
+    return change;
   } catch (error) {
     return [
       {

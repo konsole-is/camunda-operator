@@ -730,6 +730,31 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
     expect(screen.getByText(WEB_MODELER_OFF)).toBeTruthy();
   });
 
+  it("sends the management release version the user reviewed", async () => {
+    const data = dataOf();
+    const target = data.releases![1];
+    target.metadata.resourceVersion = "14";
+    target.spec.identity.version = "8.9.16";
+    const preview = vi
+      .spyOn(actions, "preview")
+      .mockResolvedValueOnce({ objects: [], errors: [] });
+    try {
+      editor({ data });
+      open("Versions");
+      fireEvent.change(screen.getByLabelText("Management release"), {
+        target: { value: "previous" },
+      });
+      fireEvent.click(reviewButton());
+      await waitFor(() => expect(preview).toHaveBeenCalled());
+      expect(preview.mock.calls[0][0].preconditions).toEqual({
+        "CamundaManagementClusterClaim/mgmt-ns/mgmt": "7",
+        "CamundaManagementRelease//previous": "14",
+      });
+    } finally {
+      preview.mockRestore();
+    }
+  });
+
   it("asks the user to confirm a downgrade from the rollout page", () => {
     const plane = planeOf();
     plane.status = { versions: { identity: "8.9.14", console: "8.9.133" } };

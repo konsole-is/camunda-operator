@@ -60,6 +60,7 @@ import {
   planeLocks,
   type Session,
   savedOf,
+  preparePlaneClaim,
   validatePlaneClaim,
   valueAt,
 } from "@/lib/session";
@@ -304,6 +305,7 @@ export function PlaneClaimEditProvider({
       (claim ? { metadata: { labels: { [CLAIM_LABEL]: name } } } : undefined),
     writeMode: actions ? writeMode : undefined,
     locks,
+    prepare: (s) => preparePlaneClaim(s, context),
     validate,
     review,
   };

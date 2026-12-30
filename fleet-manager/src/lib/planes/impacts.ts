@@ -20,6 +20,7 @@ import {
   planeIssuer,
 } from "./identity";
 import { type PreviewRow, servedPreview } from "./preview";
+import { envOf, PROCESSES, type Process } from "./release-processes";
 import { isDatabaseSection } from "./storage";
 import {
   type ManagementRelease,
@@ -334,13 +335,28 @@ function basicAuth(row: PreviewRow, input: PlaneChangeInput): boolean {
   );
 }
 
-function versions(spec: Spec, input: PlaneChangeInput) {
+function releaseOf(spec: Spec, input: PlaneChangeInput) {
   const name =
     spec.releaseRef || input.environment?.spec.managementReleases?.default;
-  return versionsOf(
-    selectedRelease(name, input.releases ?? []),
-    runningOfClaim(spec.management),
-  );
+  return selectedRelease(name, input.releases ?? []);
+}
+
+function versions(spec: Spec, input: PlaneChangeInput) {
+  return versionsOf(releaseOf(spec, input), runningOfClaim(spec.management));
+}
+
+function processSettings(
+  release: ManagementRelease | undefined,
+  process: Process,
+) {
+  if (!release) return;
+  const { extraEnv, extraEnvFrom } = envOf(release.spec, process);
+  return {
+    version: release.spec[process.app]?.version,
+    image: release.spec.images?.[process.image],
+    extraEnv: extraEnv ?? [],
+    extraEnvFrom: extraEnvFrom ?? [],
+  };
 }
 
 function versionLines(
@@ -695,14 +711,19 @@ function restartsOf(
     add("webModeler");
 
   if (differs(before?.hub?.mail, after?.hub?.mail)) add("hub");
-  const versionsBefore = versions(live, input);
-  const versionsAfter = versions(spec, input);
-  for (const field of runningFields(runningOfClaim(after)))
+  const previous = releaseOf(live, input);
+  const target = releaseOf(spec, input);
+  const running = runningFields(runningOfClaim(after));
+  for (const process of PROCESSES)
     if (
-      versionsAfter[field] != null &&
-      versionsAfter[field] !== versionsBefore[field]
+      running.includes(process.app) &&
+      target?.spec[process.app]?.version &&
+      differs(
+        processSettings(previous, process),
+        processSettings(target, process),
+      )
     )
-      add(field);
+      add(process.app);
 
   for (const selection of changedSelections(live, spec)) {
     if (isAccess(selection, input)) {

@@ -918,6 +918,35 @@ describe("planeRestarts", () => {
     expect(planeRestarts(input(s))).toEqual(["Management Identity restarts."]);
   });
 
+  it("names the running apps whose release pins or environment change at the same version", () => {
+    const s = changed(withWebModeler(), [at("spec", "releaseRef"), "custom"]);
+    const versions = {
+      identity: { version: "8.9.14" },
+      console: { version: "8.9.133" },
+      webModeler: { version: "8.9.15" },
+      keycloak: { version: "26.6.4" },
+    };
+    const custom = {
+      ...versions,
+      keycloak: {
+        ...versions.keycloak,
+        extraEnv: [{ name: "KC_LOG_LEVEL", value: "warn" }],
+      },
+      images: {
+        identity: "mirror/identity:8.9.14",
+        webModelerWebsockets: "mirror/ws:8.9.15",
+        hubRestapi: "mirror/hub:8.10.9",
+      },
+    };
+    const releases = [
+      { metadata: { name: "standard" }, spec: versions },
+      { metadata: { name: "custom" }, spec: custom },
+    ];
+    expect(planeRestarts(input(s, { releases }))).toEqual([
+      "Keycloak, Management Identity, and Web Modeler restart.",
+    ]);
+  });
+
   it("restarts Keycloak when its version moves", () => {
     const s = changed(planeClaim(), [
       at("spec", "releaseRef"),

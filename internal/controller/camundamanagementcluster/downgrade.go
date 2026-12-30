@@ -241,6 +241,7 @@ func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagement
 				mc.Status.Downgrade = state
 			}
 			state.Sequence = approval.Sequence
+			state.Observed = observed
 			state.Target = &target
 			return true, nil
 		}

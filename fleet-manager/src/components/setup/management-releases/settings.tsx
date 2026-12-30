@@ -19,6 +19,7 @@ import { OTHER_SOURCE_REASON } from "@/components/setup/releases/env-scopes";
 import { useSetupEditor } from "@/components/setup/use-setup-editor";
 import { fullSchemaOf } from "@/lib/fields/schema";
 import { deleteWaits, unreadKinds } from "@/lib/k8s/unread";
+import { envOf, PROCESSES } from "@/lib/planes/release-processes";
 import { equalJSON } from "@/lib/policy";
 import { managementReleaseDeleteBlock, pendingDeleteBlock } from "@/lib/usage";
 import { deleteChangeOf } from "@/lib/write/delete";
@@ -27,8 +28,6 @@ import {
   draftErrors,
   draftOf,
   effectsOf,
-  envOf,
-  PROCESSES,
   saveChange,
   withEnv,
   withPin,

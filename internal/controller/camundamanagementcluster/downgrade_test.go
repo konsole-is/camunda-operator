@@ -192,6 +192,7 @@ func TestPartialRolloutUsesHigherWorkloadVersion(t *testing.T) {
 	assert.Zero(t, *old.Spec.Replicas)
 	assert.Equal(t, "mirror/hub@sha256:abc", old.Spec.Template.Spec.Containers[0].Image)
 	mc.Spec.Suspend = false
+	mc.Status.Downgrade = nil
 	check("", true)
 	observed := map[string]string{"hub": "8.10.10"}
 	require.Equal(

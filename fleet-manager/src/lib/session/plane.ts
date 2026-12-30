@@ -45,6 +45,7 @@ import {
   versionBelow,
   type ResolvedPolicy,
 } from "@/lib/policy";
+import { refKey } from "@/lib/write/refs";
 import type { FieldError } from "./cluster";
 import {
   changedParameterErrors,
@@ -432,6 +433,30 @@ function releaseName(spec: Spec, ctx: ReleaseContext) {
   return spec.releaseRef || ctx.environment?.spec.managementReleases?.default;
 }
 
+export function needsReleaseCheck(live: Spec, spec: Spec) {
+  return (
+    live.releaseRef !== spec.releaseRef ||
+    !equalJSON(runningOfClaim(live.management), runningOfClaim(spec.management))
+  );
+}
+
+export function preparePlaneClaim(
+  s: Session<PlaneClaim>,
+  ctx: ReleaseContext,
+): Session<PlaneClaim> {
+  const spec = claimAfter(s).spec ?? {};
+  const name = releaseName(spec, ctx);
+  const release = selectedRelease(name, ctx.releases);
+  const version = release?.metadata.resourceVersion;
+  return {
+    ...s,
+    reviewPreconditions:
+      name && version && needsReleaseCheck(s.claim.spec, spec)
+        ? { [refKey({ kind: "CamundaManagementRelease", name })]: version }
+        : undefined,
+  };
+}
+
 export function releaseErrorsOf(
   live: Spec,
   after: PlaneClaim,
@@ -440,12 +465,8 @@ export function releaseErrorsOf(
   const spec = after.spec ?? {};
   const name = releaseName(spec, ctx);
   const old = releaseName(live, ctx);
+  if (!needsReleaseCheck(live, spec)) return [];
   const running = runningOfClaim(spec.management);
-  if (
-    live.releaseRef === spec.releaseRef &&
-    equalJSON(running, runningOfClaim(live.management))
-  )
-    return [];
   const release = selectedRelease(name, ctx.releases);
   const fieldError = (message: string) => ({
     path: "spec.releaseRef",

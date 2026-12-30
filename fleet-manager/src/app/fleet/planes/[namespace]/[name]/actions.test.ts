@@ -100,10 +100,25 @@ describe("release edits", () => {
           spec,
         },
       ],
-      preconditions: { "CamundaManagementClusterClaim/prod/east": "2" },
+      preconditions: {
+        "CamundaManagementClusterClaim/prod/east": "2",
+        "CamundaManagementRelease//next": "1",
+      },
     };
     return { data, spec, proposed };
   }
+
+  it("refuses a compatible release edited after preview", async () => {
+    const { data, proposed } = edit();
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+    data.releases[1].metadata.resourceVersion = "22";
+    data.releases[1].spec.identity.version = "8.10.11";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Stale" }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
 
   it("rechecks the database after preview and before writing a release change", async () => {
     const { data, proposed } = edit();

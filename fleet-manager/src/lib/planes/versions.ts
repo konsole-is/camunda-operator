@@ -18,7 +18,7 @@ export type ManagementRelease = {
   metadata: { name?: string; deletionTimestamp?: unknown };
   spec: Pick<
     CamundaManagementRelease["spec"],
-    PlaneVersionField | "databaseServer"
+    PlaneVersionField | "databaseServer" | "images"
   >;
 };
 
