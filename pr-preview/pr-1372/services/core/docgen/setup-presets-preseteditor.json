@@ -1,0 +1,257 @@
+{
+  "components": {
+    "setup-presets-preseteditor": {
+      "id": "setup-presets-preseteditor",
+      "path": "./src/components/setup/presets/preset-editor.stories.tsx",
+      "name": "PresetEditor",
+      "description": "PresetEditor edits draft, the body and the description of a preset of kind.\nIt edits each field that the preset can set with the field editors of the\ncluster page, and each group shows the merge rules of the fields that the\ndraft sets. It edits the env lists of each scope with EnvScopes. secrets\nare the Secret refs of each namespace whose Secrets the body can name, and\na Secret key that one of them lacks shows as missing there. The editor\nnames each list of secretsUnread: the lists that secrets needs and that\nwere not read. onDraft gets a function that applies each valid edit to a\ndraft. onErrors gets every error that the editors show, and an empty list\nonce they show none. While an editor shows an error, the draft keeps the\nlast valid value of its field. The editors read draft once, so a caller\ngives the component a new key when it replaces the draft. noSecretsText\nreplaces the text of a Secret reference setting that has no Secret to pick.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PresetEditor",
+        "exportName": "PresetEditor",
+        "filePath": "src/components/setup/presets/preset-editor.tsx",
+        "props": {
+          "kind": {
+            "name": "kind",
+            "required": true,
+            "type": {
+              "name": "\"CamundaClusterPreset\""
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "draft": {
+            "name": "draft",
+            "required": true,
+            "type": {
+              "name": "PresetDraft"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "live": {
+            "name": "live",
+            "required": false,
+            "type": {
+              "name": "Record<string, unknown>"
+            },
+            "description": "live is the body of the preset before the pending changes.",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "secrets": {
+            "name": "secrets",
+            "required": true,
+            "type": {
+              "name": "Readonly<Record<string, SecretRefs>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "secretsUnread": {
+            "name": "secretsUnread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "noSecretsText": {
+            "name": "noSecretsText",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "onDraft": {
+            "name": "onDraft",
+            "required": true,
+            "type": {
+              "name": "(update: (draft: PresetDraft) => PresetDraft) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          },
+          "onErrors": {
+            "name": "onErrors",
+            "required": true,
+            "type": {
+              "name": "(errors: string[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/preset-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "kind": {
+          "name": "kind",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"CamundaClusterPreset\""
+          },
+          "table": {
+            "type": {
+              "summary": "\"CamundaClusterPreset\""
+            }
+          }
+        },
+        "draft": {
+          "name": "draft",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PresetDraft"
+          },
+          "table": {
+            "type": {
+              "summary": "PresetDraft"
+            }
+          }
+        },
+        "live": {
+          "name": "live",
+          "description": "live is the body of the preset before the pending changes.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Record<string, unknown>"
+          },
+          "table": {
+            "type": {
+              "summary": "Record<string, unknown>"
+            }
+          }
+        },
+        "secrets": {
+          "name": "secrets",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Readonly<Record<string, SecretRefs>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Readonly<Record<string, SecretRefs>>"
+            }
+          }
+        },
+        "secretsUnread": {
+          "name": "secretsUnread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "noSecretsText": {
+          "name": "noSecretsText",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onDraft": {
+          "name": "onDraft",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(update: (draft: PresetDraft) => PresetDraft) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(update: (draft: PresetDraft) => PresetDraft) => void"
+            }
+          }
+        },
+        "onErrors": {
+          "name": "onErrors",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(errors: string[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(errors: string[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
