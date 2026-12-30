@@ -1,0 +1,8 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{i as t,r as n}from"./class-view-C45G-rYB.js";import{i as r,n as i}from"./kinds-DU948QE0.js";import{n as a,t as o}from"./class-list-B2mNt7VT.js";import{a as s,r as c}from"./fixtures-COPFBynC.js";var l,u,d,f,p,m,h;function g(){return(g=e((()=>{t(),r(),a(),c(),l=s(),u=l.classes.map(e=>n(e,l.servers)),d={title:`setup/search-classes/ClassList`,component:o,args:{kind:i,rows:u,errors:[]}},f={name:`An accepted class, a refused class, and a class without a controller`},p={name:`No class`,args:{rows:[]}},m={name:`The list of servers cannot be read`,args:{errors:[{kind:`SearchServer`,message:`searchservers is forbidden`}]}},h=[`Classes`,`NoClass`,`ServersNotRead`],f.parameters={...f.parameters,docs:{...f.parameters?.docs,source:{originalSource:`{
+  name: "An accepted class, a refused class, and a class without a controller",
+}`,...f.parameters?.docs?.source}}},p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{ name: "No class", args: { rows: [] } }`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{
+  name: "The list of servers cannot be read",
+  args: {
+    errors: [{ kind: "SearchServer", message: "searchservers is forbidden" }],
+  },
+}`,...m.parameters?.docs?.source}}}})))()}g();export{f as Classes,p as NoClass,m as ServersNotRead,h as __namedExportsOrder,d as default};
