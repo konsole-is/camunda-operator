@@ -139,8 +139,9 @@ func PasswordHash(value string) string {
 // through the admin Secret. Neither may restart a workload, so neither may
 // reach the fingerprint. connectors.serviceAccount is left out too: its
 // changes reach the connectors pod template directly, and must not roll the
-// other processes. Every other change of a preset still moves it and rolls
-// the workloads that inherit it.
+// other processes. The podDisruptionBudget of each process is left out,
+// because it renders into an object of its own. Every other change of a preset
+// still moves it and rolls the workloads that inherit it.
 func PresetFingerprint(spec v1.CamundaClusterPresetSpec) (string, error) {
 	rendered := spec.DeepCopy()
 	// The wrappers go with the value. The first rotation of a preset adds
@@ -160,10 +161,16 @@ func PresetFingerprint(spec v1.CamundaClusterPresetSpec) (string, error) {
 	}
 	if connectors := rendered.Cluster.Connectors; connectors != nil {
 		connectors.ServiceAccount = nil
-		if equality.Semantic.DeepEqual(*connectors, v1.ConnectorsSpec{}) {
-			rendered.Cluster.Connectors = nil
-		}
 	}
+
+	c := &rendered.Cluster
+	c.Zeebe = withoutBudget(c.Zeebe, func(b *v1.ZeebeSpec) *v1.WorkloadSpec { return &b.WorkloadSpec })
+	c.Gateway = withoutBudget(c.Gateway, func(b *v1.GatewaySpec) *v1.WorkloadSpec { return &b.WorkloadSpec })
+	c.Connectors = withoutBudget(c.Connectors, func(b *v1.ConnectorsSpec) *v1.WorkloadSpec { return &b.WorkloadSpec })
+	webApp := func(b *v1.WebAppSpec) *v1.WorkloadSpec { return &b.WorkloadSpec }
+	c.Operate = withoutBudget(c.Operate, webApp)
+	c.Tasklist = withoutBudget(c.Tasklist, webApp)
+	c.Admin = withoutBudget(c.Admin, webApp)
 
 	encoded, err := json.Marshal(rendered)
 	if err != nil {
@@ -172,4 +179,19 @@ func PresetFingerprint(spec v1.CamundaClusterPresetSpec) (string, error) {
 
 	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])[:configHashLength], nil
+}
+
+// withoutBudget clears the podDisruptionBudget of a process block, and returns
+// nil for a block that is then empty.
+func withoutBudget[T any](block *T, workload func(*T) *v1.WorkloadSpec) *T {
+	if block == nil {
+		return nil
+	}
+
+	workload(block).PodDisruptionBudget = nil
+	if equality.Semantic.DeepEqual(*block, *new(T)) {
+		return nil
+	}
+
+	return block
 }

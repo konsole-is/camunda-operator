@@ -132,11 +132,44 @@ func TestABudgetOfTheUserTakesThePlaceOfEachOneThatItOverlaps(t *testing.T) {
 		assert.Equal(t, "mine", yield.Budget)
 		workloads = append(workloads, yield.Workload)
 	}
-	assert.ElementsMatch(t, []string{
-		IdentityName(in.Cluster),
-		ConsoleName(in.Cluster),
-		KeycloakName(in.Cluster),
-		WebModelerRestapiName(in.Cluster),
-		WebModelerWebsocketsName(in.Cluster),
-	}, workloads)
+	assert.ElementsMatch(
+		t,
+		[]string{
+			IdentityName(in.Cluster),
+			ConsoleName(in.Cluster),
+			KeycloakName(in.Cluster),
+			WebModelerRestapiName(in.Cluster),
+			WebModelerWebsocketsName(in.Cluster),
+		},
+		workloads,
+	)
+}
+
+// The Keycloak Operator adds labels of its own to the pods, and a user finds
+// those on the pods as well.
+func TestABudgetOnTheLabelsOfTheKeycloakOperatorTakesThePlaceOfTheOneOfTheKeycloak(t *testing.T) {
+	in := scaledPlane(t)
+	name := KeycloakName(in.Cluster)
+
+	for key, value := range map[string]string{
+		"app":                          "keycloak",
+		"app.kubernetes.io/managed-by": "keycloak-operator",
+		"app.kubernetes.io/instance":   name,
+		"app.kubernetes.io/component":  "server",
+	} {
+		t.Run(key, func(t *testing.T) {
+			in.OtherBudgets = []policyv1.PodDisruptionBudget{{
+				ObjectMeta: metav1.ObjectMeta{Name: "mine", Namespace: in.Cluster.Namespace},
+				Spec: policyv1.PodDisruptionBudgetSpec{
+					Selector: &metav1.LabelSelector{MatchLabels: map[string]string{key: value}},
+				},
+			}}
+
+			budgets, yields := appliedBudgets(t, in)
+
+			assert.NotContains(t, budgets, name)
+			assert.Contains(t, budgets, IdentityName(in.Cluster))
+			assert.Equal(t, []disruptionbudget.Yield{{Workload: name, Budget: "mine", SelectsPods: true}}, yields)
+		})
+	}
 }

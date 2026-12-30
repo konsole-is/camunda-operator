@@ -26,6 +26,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/images"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
@@ -94,7 +95,7 @@ func keycloakComponents(in Input) (Built, error) {
 
 	managed := in.Provider.Mode == ModeKeycloak
 	budget, err := workloadBudget(
-		in, ComponentKeycloak, KeycloakName(in.Cluster), podLabels(in, ComponentKeycloak), managed,
+		in, ComponentKeycloak, KeycloakName(in.Cluster), keycloakPodLabels(in), managed,
 	)
 	if err != nil {
 		return Built{}, err
@@ -121,6 +122,19 @@ func keycloakComponents(in Input) (Built, error) {
 	built.addBudgetYield(budget)
 
 	return built, nil
+}
+
+// keycloakPodLabels returns the labels of the running Keycloak pods: the ones
+// of the pod template, and the ones that the Keycloak Operator adds. Those
+// come from KeycloakDeploymentDependentResource and Utils.allInstanceLabels of
+// Keycloak Operator 26.7.2.
+func keycloakPodLabels(in Input) map[string]string {
+	return labels.Merge(podLabels(in, ComponentKeycloak), map[string]string{
+		"app":                         "keycloak",
+		labels.ManagedByKey:           "keycloak-operator",
+		"app.kubernetes.io/instance":  KeycloakName(in.Cluster),
+		"app.kubernetes.io/component": "server",
+	})
 }
 
 // keycloakCR renders the Keycloak custom resource. The Ingress of the

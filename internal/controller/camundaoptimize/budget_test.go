@@ -19,6 +19,7 @@ package camundaoptimize
 import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	eventsv1 "k8s.io/api/events/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -26,6 +27,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 )
 
@@ -66,6 +68,17 @@ var _ = Describe("PodDisruptionBudgets of a CamundaOptimize", func() {
 		Eventually(func() bool {
 			return apierrors.IsNotFound(k8sClient.Get(ctx, key, &policyv1.PodDisruptionBudget{}))
 		}, timeout, interval).Should(BeTrue())
+
+		By("naming the other budget in an event")
+		Eventually(func(g Gomega) {
+			var events eventsv1.EventList
+			g.Expect(k8sClient.List(ctx, &events, client.InNamespace(s.namespace))).To(Succeed())
+			g.Expect(events.Items).To(ContainElement(And(
+				HaveField("Reason", disruptionbudgets.EventReasonSkipped),
+				HaveField("Regarding.Name", s.optimize.Name),
+				HaveField("Related.Name", "mine"),
+			)))
+		}, timeout, interval).Should(Succeed())
 
 		By("creating its own again when the other one is deleted")
 		Expect(k8sClient.Delete(ctx, mine)).To(Succeed())

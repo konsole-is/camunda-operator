@@ -226,13 +226,13 @@ A budget counts only evictions. It does not slow down an upgrade of Camunda, a c
 
 ### Use your own budget
 
-You can create a PodDisruptionBudget yourself. The operator then removes its own budget and leaves yours unchanged, because Kubernetes refuses to evict a pod that two budgets select. This happens when your budget selects the pods of a workload, or when it has the name of a workload. An event on the resource names the budget that it found:
+You can create a PodDisruptionBudget yourself. Give it a name of its own, such as `my-budget`. The budget of the operator already has the name of the workload. When your budget selects the pods of a workload, the operator removes its own budget and leaves yours unchanged. Kubernetes refuses to evict a pod that two budgets select. An event on the resource names the budget that it found:
 
 ```
 Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget for "my-cluster-zeebe", because the existing PodDisruptionBudget "my-budget" selects its pods
 ```
 
-When you delete your budget, the operator creates its own again.
+When you delete your budget, the operator creates its own again. The operator also leaves a budget unchanged that had the name of the workload first. It then creates none.
 
 ## Suspend and resume
 

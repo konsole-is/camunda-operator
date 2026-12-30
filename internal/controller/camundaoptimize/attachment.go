@@ -77,9 +77,9 @@ func (r *Reconciler) attachmentHolder(
 
 // releaseWorkloads deletes the Deployment, the Service, the ServiceMonitor, and
 // the PodDisruptionBudget of each component that optimize controls, and the
-// copies of referenced Secrets that it made. A parked CamundaOptimize renders nothing, and a copy of
-// a credential in a namespace that nothing reads is the part of "nothing" that
-// is easiest to forget.
+// copies of referenced Secrets that it made. A parked CamundaOptimize renders
+// nothing, and a copy of a credential in a namespace that nothing reads is the
+// part of "nothing" that is easiest to forget.
 //
 // The attachment can move to a CamundaOptimize that was created later. The
 // election breaks a tie on the name, and a creationTimestamp carries whole

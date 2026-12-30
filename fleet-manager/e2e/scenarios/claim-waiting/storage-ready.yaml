@@ -2694,6 +2694,52 @@ metadata:
     manager: manager
     operation: Update
     time: "2026-01-01T00:00:00Z"
+  name: orders.56b6d55e4827446e
+  namespace: team-orders
+  uid: c33d5358-64f8-544c-86ca-5b5961099799
+note: Created PodDisruptionBudget 'orders-gateway'
+reason: CreatedPodDisruptionBudget
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: orders
+  namespace: team-orders
+  uid: 2810522a-07cb-52ab-926e-443b927a774b
+related:
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  name: orders-gateway
+  namespace: team-orders
+  uid: a364f3c4-53ed-5230-b169-6b59af56a262
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Create
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:related: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
   name: orders.6ca8875d20180fd4
   namespace: team-orders
   uid: 9402dba1-1cb5-5676-be1f-9da0e630b3d3
@@ -2981,6 +3027,52 @@ related:
   name: orders-connectors
   namespace: team-orders
   uid: 4a08a3cc-9749-5960-b100-16ce7aa9a582
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Create
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:related: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: orders.e388039677c0a2a5
+  namespace: team-orders
+  uid: 51b7dc9a-669b-5f07-a28f-eff7ab02abed
+note: Created PodDisruptionBudget 'orders-zeebe'
+reason: CreatedPodDisruptionBudget
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: orders
+  namespace: team-orders
+  uid: 2810522a-07cb-52ab-926e-443b927a774b
+related:
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  name: orders-zeebe
+  namespace: team-orders
+  uid: 972e709f-a5fd-5de7-be83-9855014fd0e4
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -5737,6 +5829,106 @@ spec:
     key: storageClassName
   selection: One
   slot: volumeEncryption
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: orders
+    camunda.io/component: gateway
+  managedFields:
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:labels:
+          f:app.kubernetes.io/managed-by: {}
+          f:camunda.io/cluster: {}
+          f:camunda.io/component: {}
+        f:ownerReferences:
+          k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
+      f:spec:
+        f:maxUnavailable: {}
+        f:selector: {}
+        f:unhealthyPodEvictionPolicy: {}
+    manager: CamundaCluster/gateway/2810522a-07cb-52ab-926e-443b927a774b
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: orders-gateway
+  namespace: team-orders
+  ownerReferences:
+  - apiVersion: core.camunda.io/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: CamundaCluster
+    name: orders
+    uid: 2810522a-07cb-52ab-926e-443b927a774b
+  uid: a364f3c4-53ed-5230-b169-6b59af56a262
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/cluster: orders
+      camunda.io/component: gateway
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: orders
+    camunda.io/component: zeebe
+  managedFields:
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:labels:
+          f:app.kubernetes.io/managed-by: {}
+          f:camunda.io/cluster: {}
+          f:camunda.io/component: {}
+        f:ownerReferences:
+          k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
+      f:spec:
+        f:maxUnavailable: {}
+        f:selector: {}
+        f:unhealthyPodEvictionPolicy: {}
+    manager: CamundaCluster/zeebe/2810522a-07cb-52ab-926e-443b927a774b
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: orders-zeebe
+  namespace: team-orders
+  ownerReferences:
+  - apiVersion: core.camunda.io/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: CamundaCluster
+    name: orders
+    uid: 2810522a-07cb-52ab-926e-443b927a774b
+  uid: 972e709f-a5fd-5de7-be83-9855014fd0e4
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/cluster: orders
+      camunda.io/component: zeebe
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0
 ---
 apiVersion: providers.camunda.io/v1
 kind: CloudNativePGSettings

@@ -109,8 +109,8 @@ func ConditionTypes() []string {
 // Build returns one component per Optimize workload, in reconcile order: the
 // webapp, then the importer. Each carries a Deployment, its Service, and,
 // where the Kubernetes cluster serves the kind and the spec asks for it, a
-// ServiceMonitor. The webapp also carries its PodDisruptionBudget. The copies of referenced Secrets are a separate component,
-// see MirroredSecretComponent.
+// ServiceMonitor. The webapp also carries its PodDisruptionBudget. The copies
+// of referenced Secrets are a separate component, see MirroredSecretComponent.
 func Build(in Input) ([]*component.Component, error) {
 	comps := make([]*component.Component, 0, len(components))
 	for _, name := range components {

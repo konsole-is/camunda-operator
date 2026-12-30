@@ -65,14 +65,13 @@ func (in *ServiceAccountSpec) Creates() bool {
 }
 
 // PodDisruptionBudgetSpec configures the PodDisruptionBudget of one workload. It
-// limits how many pods of the workload an eviction, such as the drain of a
-// node, can stop at the same time. The operator creates the budget only while
+// limits how many pods of the workload evictions, such as those of a node
+// drain, can stop at the same time. The operator creates the budget only while
 // the workload has two or more replicas.
 //
-// Kubernetes refuses to evict a pod that two budgets match. So if another
-// PodDisruptionBudget in the namespace selects the pods of the workload, or has
-// the name of the workload, the operator creates none and deletes the one that
-// it created. It never changes the other budget.
+// Kubernetes refuses to evict a pod that two budgets match. So the operator
+// deletes its budget when another PodDisruptionBudget in the namespace selects
+// the pods of the workload or has its name. It never changes the other budget.
 type PodDisruptionBudgetSpec struct {
 	// Enabled creates the PodDisruptionBudget. Defaults to true.
 	// +optional

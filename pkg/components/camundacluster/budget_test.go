@@ -126,13 +126,17 @@ func TestABudgetOfTheUserTakesThePlaceOfTheOneOfTheProcess(t *testing.T) {
 
 			assert.NotContains(t, budgets, ComponentZeebe)
 			assert.Contains(t, budgets, ComponentConnectors)
-			assert.Equal(t, map[string]*disruptionbudget.Yield{
-				ComponentZeebe: {
-					Workload:    WorkloadName(in.Cluster, ComponentZeebe),
-					Budget:      "mine",
-					SelectsPods: true,
+			assert.Equal(
+				t,
+				map[string]*disruptionbudget.Yield{
+					ComponentZeebe: {
+						Workload:    WorkloadName(in.Cluster, ComponentZeebe),
+						Budget:      "mine",
+						SelectsPods: true,
+					},
 				},
-			}, yields)
+				yields,
+			)
 		})
 	}
 }

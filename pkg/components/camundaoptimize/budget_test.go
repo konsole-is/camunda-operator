@@ -71,9 +71,13 @@ func TestABudgetOfTheUserTakesThePlaceOfTheOneOfTheWebapp(t *testing.T) {
 	}}
 
 	assert.Empty(t, appliedBudgets(t, in))
-	assert.Equal(t, &disruptionbudget.Yield{
-		Workload:    WorkloadName(in.Optimize, ComponentWebapp),
-		Budget:      "mine",
-		SelectsPods: true,
-	}, BudgetYield(in))
+	assert.Equal(
+		t,
+		&disruptionbudget.Yield{
+			Workload:    WorkloadName(in.Optimize, ComponentWebapp),
+			Budget:      "mine",
+			SelectsPods: true,
+		},
+		BudgetYield(in),
+	)
 }

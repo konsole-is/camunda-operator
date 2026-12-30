@@ -70,11 +70,15 @@ func TestTheBudgetAllowsOneUnavailablePodByDefault(t *testing.T) {
 	assert.Equal(t, "ns", got.Namespace)
 	assert.Equal(t, "demo-zeebe", got.Name)
 	assert.Equal(t, brokers().Labels, got.Labels)
-	assert.Equal(t, policyv1.PodDisruptionBudgetSpec{
-		MaxUnavailable:             new(intstr.FromInt32(1)),
-		Selector:                   &metav1.LabelSelector{MatchLabels: brokers().Selector},
-		UnhealthyPodEvictionPolicy: new(policyv1.AlwaysAllow),
-	}, got.Spec)
+	assert.Equal(
+		t,
+		policyv1.PodDisruptionBudgetSpec{
+			MaxUnavailable:             new(intstr.FromInt32(1)),
+			Selector:                   &metav1.LabelSelector{MatchLabels: brokers().Selector},
+			UnhealthyPodEvictionPolicy: new(policyv1.AlwaysAllow),
+		},
+		got.Spec,
+	)
 }
 
 func TestTheBudgetTakesMaxUnavailableOfTheSpec(t *testing.T) {
