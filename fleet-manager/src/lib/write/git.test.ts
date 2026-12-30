@@ -2046,6 +2046,40 @@ describe("the credentials of the Git writer", slow, () => {
 });
 
 describe("management release Git writes", slow, () => {
+  it("stops a rollout when another writer changes the target during the push", async () => {
+    const file = "_cluster/camundamanagementreleases/next.yaml";
+    repo = await serveBareRepository({
+      beforeFirstPush: () =>
+        repo.commitFromOtherClone(
+          { [file]: "spec: {identity: {version: 8.10.9}}" },
+          "Edit next",
+        ),
+    });
+    live.set("CamundaManagementRelease//next", {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      metadata: { name: "next", resourceVersion: "1" },
+      spec: { identity: { version: "8.10.8" } },
+    });
+    const result = await writerFor().apply({
+      intent: "Move east",
+      apply: [
+        {
+          apiVersion: "fleet.camunda.io/v1alpha1",
+          kind: "CamundaManagementClusterClaim",
+          metadata: { name: "east", namespace: "prod" },
+          spec: { releaseRef: "next" },
+        },
+      ],
+      preconditions: { "CamundaManagementRelease//next": "1" },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+    });
+    expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+  });
+
   it("writes releases into their own folder and multiple plane claims in one commit", async () => {
     repo = await serveBareRepository();
     const release = {

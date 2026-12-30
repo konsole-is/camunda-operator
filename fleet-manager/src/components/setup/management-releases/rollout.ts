@@ -8,6 +8,7 @@ import {
 } from "@/lib/policy";
 import { currentCondition } from "@/lib/planes/conditions";
 import { databaseBlock } from "@/lib/planes/storage";
+import { versionWarnings } from "@/lib/planes/versions";
 import { precheckOf } from "@/lib/session/precheck";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject, RefKey } from "@/lib/write/types";
@@ -94,9 +95,16 @@ export function projectVersions(
 }
 
 export function versionChanges(projection: Projection): string[] {
-  return APPS.filter((app) => Object.hasOwn(projection.target, app)).map(
+  const changes = APPS.filter((app) =>
+    Object.hasOwn(projection.target, app),
+  ).map(
     (app) =>
       `${APP_LABELS[app]} ${projection.current[app] ?? "unknown"} → ${projection.target[app] ?? "missing"}${projection.inline.includes(app) ? " (inline)" : ""}`,
+  );
+  return changes.concat(
+    versionWarnings(projection.target, {
+      keycloak: Boolean(projection.target.keycloak),
+    }),
   );
 }
 

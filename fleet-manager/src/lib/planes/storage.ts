@@ -510,13 +510,18 @@ export function databaseBlock(
       r.spec.section === option.section &&
       r.spec.registration === option.registration,
   );
-  if (
-    !request ||
-    request.metadata.deletionTimestamp ||
-    currentCondition(request)?.status !== "True"
-  )
-    return "Wait for the database request to become ready.";
-  if (option.registration !== "management-database-server") return;
+  const waiting = "Wait for the database request to become ready.";
+  if (!request || request.metadata.deletionTimestamp) return waiting;
+  const ready = currentCondition(request)?.status;
+  if (option.registration !== "management-database-server")
+    return ready === "True" ? undefined : waiting;
+  const requested = decodeObject(request.spec.parameters)?.releaseRef;
+  const reverting =
+    ready === "False" &&
+    source === release.metadata.name &&
+    typeof requested === "string" &&
+    requested !== source;
+  if (!reverting && ready !== "True") return waiting;
   const names =
     request.status?.resources?.filter((r) => r.kind === "DatabaseServer") ?? [];
   const server = data.databaseServers.find(
@@ -525,12 +530,13 @@ export function databaseBlock(
   );
   if (names.length !== 1 || !server?.status?.version)
     return "The database server or its running version is unknown.";
-  const requested = decodeObject(request.spec.parameters)?.releaseRef;
+  const health = currentCondition(server);
   if (
     server.metadata.deletionTimestamp ||
-    currentCondition(server)?.status !== "True" ||
-    requested !== source ||
-    server.spec.managementReleaseRef !== source
+    server.spec.managementReleaseRef !== requested ||
+    (reverting
+      ? health?.reason !== "VersionChangeRefused"
+      : health?.status !== "True" || requested !== source)
   )
     return "Wait for the database to finish changing.";
   const version = server.spec.version || release.spec.databaseServer?.version;

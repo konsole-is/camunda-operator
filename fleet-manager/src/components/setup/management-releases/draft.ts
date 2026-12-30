@@ -1,6 +1,7 @@
 import type { ScopeEnv } from "@/components/setup/releases/env";
 import { LAST_APPLIED_ANNOTATION, isDNSSubdomain } from "@/lib/labels";
 import { parseVersion } from "@/lib/policy";
+import { versionWarnings } from "@/lib/planes/versions";
 import { managementReleaseUsers } from "@/lib/usage";
 import { refKey } from "@/lib/write/refs";
 import type { Change } from "@/lib/write/types";
@@ -210,5 +211,9 @@ export function effectsOf(
         ? `${key} stays on PostgreSQL ${target}.`
         : `${key} runs PostgreSQL ${running} and refuses ${target}. Move its data to another server. App changes can still apply.`;
     });
-  return [...users, ...changes, ...databases];
+  const warnings = versionWarnings(
+    { identity: spec.identity.version, keycloak: spec.keycloak?.version },
+    { keycloak: Boolean(spec.keycloak) },
+  );
+  return [...warnings, ...users, ...changes, ...databases];
 }

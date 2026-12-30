@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { managementFixtures } from "./fixtures";
-import { planMove, rolloutRows } from "./rollout";
+import { planMove, rolloutRows, versionChanges } from "./rollout";
+import { effectsOf } from "./draft";
 import type { ManagementData } from "./model";
 
 function row(data: ManagementData) {
@@ -8,6 +9,21 @@ function row(data: ManagementData) {
 }
 
 describe("management rollout", () => {
+  it("warns about the Identity 8.9 realm limit in release edits and rollout reviews", () => {
+    const data = managementFixtures();
+    const spec = data.releases[1].spec;
+    spec.identity.version = "8.9.16";
+    spec.keycloak = { version: "26.7.0" };
+    delete spec.hub;
+    delete data.planes[0].spec.hub;
+    expect(versionChanges(row(data)).join(" ")).toMatch(
+      /cannot create its realm/,
+    );
+    expect(effectsOf({ name: "unused", spec }, data).join(" ")).toMatch(
+      /cannot create its realm/,
+    );
+  });
+
   it("moves only claims and preserves their settings and resource versions", () => {
     const data = managementFixtures(["east", "west"]);
     const rows = rolloutRows(data.releases[1], data);

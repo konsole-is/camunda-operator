@@ -217,7 +217,7 @@ export function versionMatrixWarning(
  */
 export function versionWarnings(
   versions: PlaneVersions,
-  running: Running,
+  running: Pick<Running, "keycloak">,
 ): string[] {
   if (!running.keycloak) return [];
   const identity = parseVersion(versions.identity);

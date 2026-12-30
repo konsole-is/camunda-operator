@@ -463,15 +463,12 @@ describe("validatePlaneClaim", () => {
   it("requires manual recovery even when only a partially applied version reached 8.10", () => {
     const s = changed(planeClaim(), [at("spec", "releaseRef"), "previous"]);
     const plane = {
-      apiVersion: "core.camunda.io/v1",
-      kind: "CamundaManagementCluster",
-      metadata: { name: "test-plane" },
       spec: { releaseRef: "standard" },
       status: {
         versions: { identity: "8.9.14" },
         downgrade: { sequence: 0, observed: { identity: "8.10.7" } },
       },
-    } as PlaneClaimContext["plane"];
+    } as unknown as PlaneClaimContext["plane"];
     expect(validatePlaneClaim(s, ctx({ plane }))).toContainEqual({
       path: "spec.releaseRef",
       message: expect.stringMatching(/manual recovery/),
@@ -643,6 +640,66 @@ describe("validatePlaneClaim", () => {
       ).toMatch(expected);
     },
   );
+
+  it("can select the current plane release after a refused change of the default database major", () => {
+    const live = planeClaim({
+      releaseRef: undefined,
+      plugins: [
+        {
+          section: "management-database",
+          registration: "management-database-server",
+        },
+      ],
+    });
+    const edit = changed(live, [at("spec", "releaseRef"), "standard"]);
+    const context = ctx();
+    context.environment!.spec.managementReleases!.default = "next";
+    context.releases[0].spec.databaseServer = { version: "17" };
+    context.releases[1].spec.databaseServer = { version: "18" };
+    const plane = {
+      spec: { releaseRef: "standard" },
+      status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+    } as PlaneClaimContext["plane"];
+    const requests = [
+      {
+        metadata: { namespace: "mgmt-ns", generation: 2 },
+        spec: {
+          parameters: { releaseRef: "next" },
+          section: "management-database",
+          registration: "management-database-server",
+          claimRef: { name: "mgmt", kind: live.kind },
+        },
+        status: {
+          observedGeneration: 2,
+          conditions: [{ type: "Ready", status: "False" }],
+          resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+        },
+      },
+    ] as unknown as PlaneClaimContext["requests"];
+    const databaseServers = [
+      {
+        metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 2 },
+        spec: { managementReleaseRef: "next" },
+        status: {
+          observedGeneration: 2,
+          version: "17",
+          conditions: [
+            { type: "Ready", status: "False", reason: "VersionChangeRefused" },
+          ],
+        },
+      },
+    ] as unknown as PlaneClaimContext["databaseServers"];
+    const errors = () =>
+      validatePlaneClaim(edit, {
+        ...context,
+        plane,
+        requests,
+        databaseServers,
+      }).filter((e) => e.path === "spec.releaseRef");
+    expect(errors()).toEqual([]);
+    context.releases[0].spec.databaseServer = { version: "18" };
+    expect(errors()).not.toEqual([]);
+  });
 
   it("requires Hub mail, both URLs and administrator email on 8.10", () => {
     const live = planeClaim();

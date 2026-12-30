@@ -479,7 +479,8 @@ export function gitWriter(options: GitWriterOptions): Writer {
         message: `${target.url} refused the push to the branch ${branch}.`,
       });
     }
-    for (const file of files) {
+    for (const ref of checkedRefs(change)) {
+      const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
       if (
         (await blobOf(dir, cloned, file)) !== (await blobOf(dir, fetched, file))
       ) {
