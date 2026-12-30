@@ -229,8 +229,11 @@ function answersFor(defs: readonly ChartDef[], window: TimeRange) {
 async function exporterLag(
   namespace: string,
   pods: string[],
-  window: TimeRange,
+  range: TimeRange,
 ): Promise<ExporterLagData> {
+  // Without overlap, a counter increase between scrapes on either side
+  // of a five-minute boundary can fall outside both rate calculations.
+  const window = { ...range, stepSeconds: Math.min(range.stepSeconds, 150) };
   const answer = await promRange(
     renderCoreQuery(EXPORTER_LAG, namespace, pods),
     window,

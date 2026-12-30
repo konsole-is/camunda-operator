@@ -373,9 +373,25 @@ describe("componentMetrics", () => {
       prometheus: "answered",
       exporterLag: {
         series: [],
-        window: { start: NOW - 86_400_000, end: NOW, stepSeconds: 300 },
+        window: { start: NOW - 86_400_000, end: NOW, stepSeconds: 150 },
       },
     });
+  });
+
+  it("overlaps five-minute lag windows on the 24-hour chart without changing throughput", async () => {
+    objects({ CamundaCluster: cluster("8.9.4") });
+    lists({ Pod: [broker(0)] });
+    await componentMetrics("team-a", "orders", "zeebe", "24h", NOW);
+
+    const range = { start: NOW - 86_400_000, end: NOW };
+    expect(promRange).toHaveBeenCalledWith(
+      expect.stringContaining("zeebe_exporting_latency"),
+      { ...range, stepSeconds: 150 },
+    );
+    expect(promRange).toHaveBeenCalledWith(
+      expect.stringContaining("zeebe_stream_processor_records_total"),
+      { ...range, stepSeconds: 300 },
+    );
   });
 
   it("distinguishes a failed lag query from an idle partition", async () => {
