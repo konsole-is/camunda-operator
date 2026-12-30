@@ -204,7 +204,7 @@ The first three come from the kubelet and cAdvisor, the others from the brokers.
 
 The **Metrics** tab of **Brokers** shows **Exporter lag** for Camunda 8.9 and 8.10. The other charts that use broker metrics appear only for 8.9.
 
-The delay runs from the time the broker writes a record until the [export attempt](https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80) starts. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes. It includes retries and excludes the time to write to secondary storage.
+The delay runs from the time the broker writes a record until the [export attempt](https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80) starts. Each retry counts as a separate observation. The delay excludes the time to write to secondary storage. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes.
 
 Scrape `/actuator/prometheus` on the broker management port. Keep the `partition` label and, on 8.10, `physicalTenant` to separate partitions with the same number. The chart leaves a gap when no export attempts occurred or Prometheus lacks enough samples.
 

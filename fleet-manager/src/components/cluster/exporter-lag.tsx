@@ -27,10 +27,12 @@ export function ExporterLag({ data }: { data: ExporterLagData }) {
     }
   }
   const time = `${formatClock(window.end)} UTC`;
+  const measure =
+    "Five-minute mean delay from record write to the start of an export attempt. Each retry counts separately.";
   const note = highest
-    ? `Five-minute mean wait for export. ${highest.name} had the longest wait at ${time} (${formatAxis(highest.value)} s).`
+    ? `${measure} ${highest.name} had the longest wait at ${time} (${formatAxis(highest.value)} s).`
     : series.length
-      ? `Five-minute mean wait for export. No samples at ${time}.`
+      ? `${measure} No samples at ${time}.`
       : "Prometheus returned no lag samples. Idle partitions leave gaps.";
 
   return (
