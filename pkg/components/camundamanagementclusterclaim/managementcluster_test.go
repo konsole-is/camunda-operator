@@ -38,6 +38,7 @@ import (
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 	"github.com/konsole-is/camunda-operator/pkg/components/claimrequests"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/camundamanagementcluster"
 )
@@ -312,6 +313,23 @@ func TestReleaseMoveWaitsForRegistrationWithoutSlot(t *testing.T) {
 		})
 	}
 	assert.Contains(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)), "my-plane-access")
+}
+
+func TestReleaseMoveWaitsForChangedDatabaseParameters(t *testing.T) {
+	in := withoutAccess(fullInput(t))
+	in.ReleaseRef = "canary"
+	request := &in.Requests[0]
+	request.Spec.Parameters = &apiextensionsv1.JSON{Raw: []byte(`{"identity":"old","keycloak":"kc"}`)}
+	request.Status.Conditions = append(request.Status.Conditions, metav1.Condition{
+		Type: v1.ConditionReady, Status: metav1.ConditionTrue, ObservedGeneration: request.Generation,
+	})
+	in.Parameters = []claimpolicy.RequestParameters{{
+		Section: databaseSection, Registration: request.Spec.Registration,
+		Parameters: &apiextensionsv1.JSON{Raw: []byte(`{"identity":"new","keycloak":"kc"}`)},
+	}}
+	assert.Contains(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)), request.Name)
+	request.Spec.Parameters.Raw = []byte(`{"keycloak":"kc", "identity":"new"}`)
+	assert.Empty(t, claimrequests.ReleaseWait(in.Claim, RequestsInput(in)))
 }
 
 func TestReleaseMoveCanPublishEndpointsAfterAccessOutputs(t *testing.T) {

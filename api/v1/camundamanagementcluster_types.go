@@ -65,6 +65,10 @@ const (
 	// change its realm.
 	ConditionOptimizeCallbacksReady = "OptimizeCallbacksReady"
 
+	// ReasonDowngradeAccepted means that the plane accepted the confirmation and will apply its target.
+	ReasonDowngradeAccepted = "DowngradeAccepted"
+	// ReasonRecordingVersions means that the plane is saving its version history before changing workloads.
+	ReasonRecordingVersions = "RecordingVersions"
 	// ReasonKeycloakOperatorNotInstalled means that spec.identityProvider
 	// selects keycloak and that the Kubernetes cluster does not serve the
 	// Keycloak kind of the Keycloak Operator. Install the Keycloak Operator,

@@ -168,9 +168,9 @@ func (r *Reconciler) preparePlane(ctx context.Context, mc *v1.CamundaManagementC
 	}
 	hold, err := r.guardVersions(ctx, mc)
 	if hold {
-		reason, message := "DowngradeAccepted", "Recording the confirmed downgrade before applying it"
+		reason, message := v1.ReasonDowngradeAccepted, "Recording the confirmed downgrade before applying it"
 		if mc.Status.Downgrade.Target == nil {
-			reason, message = "RecordingVersions", "Saving version history before applying the new target"
+			reason, message = v1.ReasonRecordingVersions, "Saving version history before applying the new target"
 		}
 		conditions.Stage(mc, conditions.Ready(metav1.ConditionFalse, reason, message, mc.Generation))
 		return res, true, nil
@@ -187,14 +187,14 @@ func (r *Reconciler) preparePlane(ctx context.Context, mc *v1.CamundaManagementC
 	return res, false, err
 }
 
-func (r *Reconciler) handlePrecheckError(
+func (r *Reconciler) precheckFailure(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	err error,
-) (ctrl.Result, error) {
+) (*conditions.PreCheckFailure, error) {
 	var failure *conditions.PreCheckFailure
 	if !errors.As(err, &failure) {
-		return ctrl.Result{}, stepResolveReferences.stop(mc, err)
+		return nil, stepResolveReferences.stop(mc, err)
 	}
 	if state := mc.Status.Downgrade; state != nil && state.Target != nil &&
 		*state.Target != components.Versions(mc.Spec) {
@@ -202,10 +202,10 @@ func (r *Reconciler) handlePrecheckError(
 	}
 	if mc.Spec.Suspend {
 		if scaleErr := r.suspendWorkloads(ctx, mc); scaleErr != nil {
-			return ctrl.Result{}, stepResolveReferences.stop(mc, scaleErr)
+			return nil, stepResolveReferences.stop(mc, scaleErr)
 		}
 	}
-	return r.reconcileUnresolved(ctx, mc, failure)
+	return failure, nil
 }
 
 // Reconcile converges one management plane. A CR under deletion withdraws its
@@ -288,7 +288,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 	}
 	if err != nil {
-		return r.handlePrecheckError(ctx, &mc, err)
+		failure, err := r.precheckFailure(ctx, &mc, err)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		return r.reconcileUnresolved(ctx, &mc, failure)
 	}
 
 	// The realm goes before anything that would touch it: the components

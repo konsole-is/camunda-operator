@@ -173,12 +173,6 @@ func (r *Reconciler) observeVersions(
 				continue
 			}
 		}
-		if w.target == "" {
-			if v != nil && rememberInactive(mc, w, v) {
-				changed = true
-			}
-			continue
-		}
 		if v == nil {
 			return nil, false, &conditions.PreCheckFailure{
 				Reason: v1.ReasonInvalidReference,
@@ -188,6 +182,12 @@ func (r *Reconciler) observeVersions(
 					components.ManagementVersionAnnotation,
 				),
 			}
+		}
+		if w.target == "" {
+			if rememberInactive(mc, w, v) {
+				changed = true
+			}
+			continue
 		}
 		if prev := highest[w.app]; prev == nil || v.GreaterThan(prev) {
 			highest[w.app] = v

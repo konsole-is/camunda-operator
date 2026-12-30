@@ -17,8 +17,8 @@ limitations under the License.
 package claimrequests
 
 import (
-	"encoding/json"
 	"fmt"
+	"maps"
 
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -27,6 +27,7 @@ import (
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 )
 
 // ReleaseWait names the first required request that has not accepted a release move.
@@ -42,18 +43,17 @@ func ReleaseWait(claim client.Object, in Input) string {
 		name := Name(claim.GetName(), selection, section.Spec.Selection)
 		waiting := fmt.Sprintf("Waiting for PluginRequest %s to accept release %s", name, in.ReleaseRef)
 		request := find(in.Requests, name)
-		if request == nil || !request.DeletionTimestamp.IsZero() ||
-			request.Spec.Registration != selection.Registration {
+		if request == nil || !request.DeletionTimestamp.IsZero() || registration == nil ||
+			request.Spec.Registration != selection.Registration || request.Spec.Section != selection.Section {
 			return waiting
 		}
-		if usesRelease {
-			var params struct {
-				ReleaseRef string `json:"releaseRef"`
-			}
-			raw := request.Spec.Parameters
-			if raw == nil || json.Unmarshal(raw.Raw, &params) != nil || params.ReleaseRef != in.ReleaseRef {
-				return waiting
-			}
+		parameters, err := requestParameters(in, selection, registration)
+		if err != nil || !claimpolicy.SameParameters(request.Spec.Parameters, parameters) {
+			return waiting
+		}
+		inputs := claimpolicy.Inputs(registration, in.Selections, in.Requests)
+		if len(inputs.Waiting) != 0 || !maps.Equal(request.Spec.Inputs, inputs.Values) {
+			return waiting
 		}
 		for _, kind := range []string{v1.ConditionReady, pluginsv1alpha1.ConditionOutputsReady} {
 			if kind == v1.ConditionReady && section.Spec.Slot == pluginsv1alpha1.SlotExternalAccess {

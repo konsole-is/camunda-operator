@@ -322,6 +322,14 @@ func checkParameters(selection fleetv1alpha1.PluginSelection, policies fleetv1al
 	return nil
 }
 
+// SameParameters compares request parameters independently of JSON key order.
+func SameParameters(a, b *apiextensionsv1.JSON) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return equalJSON(a.Raw, b.Raw)
+}
+
 func equalJSON(a, b json.RawMessage) bool {
 	var x, y any
 	if json.Unmarshal(a, &x) != nil || json.Unmarshal(b, &y) != nil {

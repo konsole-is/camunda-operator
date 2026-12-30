@@ -67,6 +67,25 @@ func TestKeycloakDowngradeWithLeadingZero(t *testing.T) {
 	require.ErrorContains(t, err, "26.6.5 to 26.06.4")
 }
 
+func TestDisabledAppNeedsAKnownVersionBeforeDeletion(t *testing.T) {
+	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test", UID: "plane"}}
+	mc.Spec.Identity.Version = "8.9.15"
+	legacy := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: components.ConsoleName(mc), Namespace: mc.Namespace,
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(mc, v1.GroupVersion.WithKind("CamundaManagementCluster")),
+			},
+		},
+		Spec: appsv1.DeploymentSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+			Containers: []corev1.Container{{Name: "console", Image: "mirror/console@sha256:abc"}},
+		}}},
+	}
+	r := &Reconciler{APIReader: fake.NewClientBuilder().WithObjects(legacy).Build()}
+	_, err := r.guardVersions(context.Background(), mc)
+	require.ErrorContains(t, err, components.ManagementVersionAnnotation)
+}
+
 func TestMissingWorkloadKeepsObservedVersion(t *testing.T) {
 	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test", UID: "plane"}}
 	mc.Spec.Identity.Version = "8.9.15"
