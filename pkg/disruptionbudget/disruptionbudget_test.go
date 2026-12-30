@@ -119,7 +119,10 @@ func TestOnlyAWorkloadThatCanSparePodsHasABudget(t *testing.T) {
 		"does not run":   {change: func(w *Workload) { w.Runs = false }, deletes: true},
 		"empty spec":     {change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{} }},
 		"enabled":        {change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(true)} }},
-		"turned off":     {change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false)} }, deletes: true},
+		"turned off": {
+			change:  func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false)} },
+			deletes: true,
+		},
 		"off with a value": {change: func(w *Workload) {
 			w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false), MaxUnavailable: new(int32(2))}
 		}, deletes: true},

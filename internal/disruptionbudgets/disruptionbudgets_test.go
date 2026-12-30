@@ -76,8 +76,8 @@ func drain(recorder *events.FakeRecorder) []string {
 	var recorded []string
 	for {
 		select {
-		case event := <-recorder.Events:
-			recorded = append(recorded, event)
+		case line := <-recorder.Events:
+			recorded = append(recorded, line)
 		default:
 			return recorded
 		}
@@ -94,7 +94,9 @@ func TestTheReporterRecordsEachSkippedBudgetOnce(t *testing.T) {
 	recorded := drain(recorder)
 	require.Len(t, recorded, 1)
 	assert.Contains(t, recorded[0], "Normal PodDisruptionBudgetSkipped")
-	assert.Contains(t, recorded[0], `for "demo-zeebe", because the existing PodDisruptionBudget "mine" selects its pods`)
+	assert.Contains(
+		t, recorded[0], `for "demo-zeebe", because the existing PodDisruptionBudget "mine" selects its pods`,
+	)
 
 	reporter.Report(recorder, cluster("a"), []disruptionbudget.Yield{zeebe})
 	assert.Empty(t, drain(recorder), "nothing changed")
