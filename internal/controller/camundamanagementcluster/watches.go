@@ -43,6 +43,7 @@ import (
 // cluster-scoped referents are keyed by name, the namespaced ones with
 // refindex.NamespacedKey.
 const (
+	releaseRefField = "camundamanagementcluster.spec.releaseRef"
 	// PlatformConfigRefField lists management clusters by the
 	// CamundaPlatformConfig they name.
 	PlatformConfigRefField = "camundamanagementcluster.spec.platformConfigRef"
@@ -63,6 +64,12 @@ const (
 
 // indexers are the index functions of the fields above.
 var indexers = map[string]client.IndexerFunc{
+	releaseRefField: func(o client.Object) []string {
+		if ref := o.(*v1.CamundaManagementCluster).Spec.ReleaseRef; ref != "" {
+			return []string{ref}
+		}
+		return nil
+	},
 	PlatformConfigRefField: func(o client.Object) []string {
 		mc := o.(*v1.CamundaManagementCluster)
 		if mc.Spec.PlatformConfigRef == "" {
@@ -140,6 +147,10 @@ func (r *Reconciler) setupWatches(mgr ctrl.Manager) error {
 	}
 
 	return controller.
+		Watches(
+			&v1.CamundaManagementRelease{},
+			refindex.Enqueue(cached, list, releaseRefField, refindex.ObjectName),
+		).
 		Watches(
 			&v1.CamundaPlatformConfig{},
 			refindex.Enqueue(cached, list, PlatformConfigRefField, refindex.ObjectName),

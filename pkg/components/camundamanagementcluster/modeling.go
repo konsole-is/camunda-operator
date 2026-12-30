@@ -251,9 +251,10 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 
 	object := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      proc.name,
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, proc.comp),
+			Name:        proc.name,
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(proc.comp),
+			Labels:      managedLabels(in, proc.comp),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(proc.comp)),

@@ -76,6 +76,9 @@ type Keycloak struct {
 // this operator sets, not every field the Keycloak Operator accepts.
 // +kubebuilder:object:generate=true
 type KeycloakSpec struct {
+	// Env adds literal values or Secret keys to the Keycloak container.
+	// +optional
+	Env []KeycloakValueOrSecret `json:"env,omitempty"`
 	// Instances is the number of Keycloak pods. The Keycloak Operator
 	// defaults it to 1.
 	// +optional

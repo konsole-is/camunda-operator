@@ -143,7 +143,7 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaoptimizes,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters/status,verbs=get
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=managementauthconfigs,verbs=get;list;watch;create;update;patch;delete
@@ -158,6 +158,55 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=list;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
+
+// preparePlane resolves the references and checks the target before any workload
+// changes. A hold asks the caller to flush status and resume on the next pass.
+func (r *Reconciler) preparePlane(ctx context.Context, mc *v1.CamundaManagementCluster) (resolved, bool, error) {
+	res, err := r.preCheck(ctx, mc)
+	if err != nil {
+		return res, false, err
+	}
+	hold, err := r.guardVersions(ctx, mc)
+	if hold {
+		reason, message := "DowngradeAccepted", "Recording the confirmed downgrade before applying it"
+		if mc.Status.Downgrade.Target == nil {
+			reason, message = "RecordingVersions", "Saving version history before applying the new target"
+		}
+		conditions.Stage(mc, conditions.Ready(metav1.ConditionFalse, reason, message, mc.Generation))
+		return res, true, nil
+	}
+	const key = components.AllowVersionDowngradeAnnotation
+	if a, ok := mc.Annotations[key]; ok && mc.Status.Downgrade != nil {
+		var approval v1.ManagementDowngrade
+		if json.Unmarshal([]byte(a), &approval) == nil && approval.Sequence <= mc.Status.Downgrade.Sequence {
+			if removeErr := r.removeAnnotation(ctx, mc, key); removeErr != nil {
+				return res, false, removeErr
+			}
+		}
+	}
+	return res, false, err
+}
+
+func (r *Reconciler) handlePrecheckError(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+	err error,
+) (ctrl.Result, error) {
+	var failure *conditions.PreCheckFailure
+	if !errors.As(err, &failure) {
+		return ctrl.Result{}, stepResolveReferences.stop(mc, err)
+	}
+	if state := mc.Status.Downgrade; state != nil && state.Target != nil &&
+		*state.Target != components.Versions(mc.Spec) {
+		state.Target = nil
+	}
+	if mc.Spec.Suspend {
+		if scaleErr := r.suspendWorkloads(ctx, mc); scaleErr != nil {
+			return ctrl.Result{}, stepResolveReferences.stop(mc, scaleErr)
+		}
+	}
+	return r.reconcileUnresolved(ctx, mc, failure)
+}
 
 // Reconcile converges one management plane. A CR under deletion withdraws its
 // claims, deletes its contract, and releases the finalizer. Otherwise the
@@ -187,11 +236,10 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // and the first step that failed is the one Ready names. Every other condition
 // keeps the value of the last pass that ran to the end.
 //
-// Status is written once per reconcile: the components and conditions.Stage
+// The components and conditions.Stage
 // stage conditions on the in-memory CR, and the deferred FlushStatus persists
-// them together. Two records are written before the components apply: the
-// realm of the login callbacks, which Management Identity registers as it
-// starts, and the record of the move to Hub. A pass that deletes the resource
+// them together. The controller records version confirmations, the realm of
+// the login callbacks and the move to Hub before applying the components. A pass that deletes the resource
 // writes the status once, to clear the realm record before it gives the realm
 // back.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
@@ -235,13 +283,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		result, err = ownerstatus.Flush(ctx, rec, result, err)
 	}()
 
-	res, err := r.preCheck(ctx, &mc)
-	var failure *conditions.PreCheckFailure
-	if errors.As(err, &failure) {
-		return r.reconcileUnresolved(ctx, &mc, failure)
+	res, hold, err := r.preparePlane(ctx, &mc)
+	if hold {
+		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 	}
 	if err != nil {
-		return ctrl.Result{}, stepResolveReferences.stop(&mc, err)
+		return r.handlePrecheckError(ctx, &mc, err)
 	}
 
 	// The realm goes before anything that would touch it: the components
@@ -312,6 +359,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	stepConditionType, stepComponent := stepCondition(&mc)
 	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	if reconcileErr == nil {
+		if err := r.recordApplied(ctx, &mc); err != nil {
+			return ctrl.Result{}, stepResolveReferences.stop(&mc, err)
+		}
+	}
 	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
 	if !failed[stepComponent] {
 		stageHubMigration(&mc, migration, priorStep)
@@ -776,6 +828,19 @@ func reconcileComponents(
 	}
 
 	return failed, firstErr
+}
+
+// A status update replaces the client object with the stored plane. Keep
+// release defaults on the private copy used to render this pass.
+func flushPlaneStatus(ctx context.Context, rec component.ReconcileContext, mc *v1.CamundaManagementCluster) error {
+	stored := mc.DeepCopy()
+	rec.Owner = stored
+	if err := component.FlushStatus(ctx, rec); err != nil {
+		return err
+	}
+	mc.ObjectMeta = stored.ObjectMeta
+	mc.Status = stored.Status
+	return nil
 }
 
 // removeAnnotation takes one annotation off the CR, through a copy for the

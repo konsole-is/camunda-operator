@@ -34,7 +34,9 @@ import (
 // Input is everything the pure package needs to render one management plane.
 // The controller fills it in its pre-checks.
 type Input struct {
-	// Cluster is the CamundaManagementCluster as it was read.
+	// Release holds image pins and managed Keycloak settings.
+	Release ReleaseSettings
+	// Cluster holds the plane with its release defaults applied.
 	Cluster *v1.CamundaManagementCluster
 	// Platform is the spec of the CamundaPlatformConfig that
 	// spec.platformConfigRef names, with every Secret reference already

@@ -1,0 +1,342 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package camundamanagementcluster
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/Masterminds/semver/v3"
+	appsv1 "k8s.io/api/apps/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/images"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
+)
+
+type workloadVersion struct {
+	app, name, container string
+	target, previous     string
+}
+
+func planeWorkloads(mc *v1.CamundaManagementCluster) []workloadVersion {
+	t := components.Versions(mc.Spec)
+	p := mc.Status.Versions
+	if p == nil {
+		p = &v1.ManagementVersions{}
+	}
+	workloads := []workloadVersion{
+		{"identity", components.IdentityName(mc), "identity", t.Identity, p.Identity},
+		{"keycloak", components.KeycloakName(mc), "", t.Keycloak, p.Keycloak},
+		{"console", components.ConsoleName(mc), "console", t.Console, p.Console},
+		{"webModeler", components.WebModelerRestapiName(mc), "restapi", t.WebModeler, p.WebModeler},
+		{"webModeler", components.WebModelerWebsocketsName(mc), "websockets", t.WebModeler, p.WebModeler},
+		{"hub", components.HubRestapiName(mc), "restapi", t.Hub, p.Hub},
+		{"hub", components.HubWebsocketsName(mc), "websockets", t.Hub, p.Hub},
+	}
+	if state := mc.Status.Downgrade; state != nil {
+		for i, w := range workloads {
+			if previous := state.Inactive[w.app]; previous != "" {
+				workloads[i].previous = previous
+			}
+		}
+	}
+	return workloads
+}
+
+func (r *Reconciler) ownedWorkload(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+	w workloadVersion,
+) (client.Object, error) {
+	var obj client.Object = &appsv1.Deployment{}
+	if w.container == "" {
+		obj = &keycloak.Keycloak{}
+	}
+	err := r.APIReader.Get(ctx, client.ObjectKey{Namespace: mc.Namespace, Name: w.name}, obj)
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", w.name, err)
+	}
+	if !metav1.IsControlledBy(obj, mc) {
+		return nil, nil
+	}
+	return obj, nil
+}
+
+// A legacy tag can establish a baseline only before the operator has stamped a version.
+func legacyVersion(image string, managedKeycloak bool) string {
+	pos := strings.LastIndexByte(image, ':')
+	if pos < 0 || strings.Contains(image, "@") {
+		return ""
+	}
+	tag := image[pos+1:]
+	if managedKeycloak {
+		var ok bool
+		tag, ok = strings.CutPrefix(tag, images.TagPrefix(images.Keycloak))
+		if !ok {
+			return ""
+		}
+	}
+	if parseVersion(tag) == nil {
+		return ""
+	}
+	return tag
+}
+
+var declaredVersion = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
+
+func parseVersion(value string) *semver.Version {
+	if !declaredVersion.MatchString(value) {
+		return nil
+	}
+	v, err := semver.NewVersion(value)
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
+func workloadBaseline(obj client.Object, w workloadVersion) string {
+	if obj == nil {
+		return w.previous
+	}
+	if version, ok := obj.GetAnnotations()[components.ManagementVersionAnnotation]; ok {
+		return version
+	}
+	switch live := obj.(type) {
+	case *keycloak.Keycloak:
+		return legacyVersion(live.Spec.Image, true)
+	case *appsv1.Deployment:
+		for _, c := range live.Spec.Template.Spec.Containers {
+			if c.Name == w.container {
+				return legacyVersion(c.Image, false)
+			}
+		}
+	}
+	return ""
+}
+
+// guardVersions checks both halves of a split app before any component writes.
+// A new approval must survive the status flush before it can authorize an apply.
+func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagementCluster) (bool, error) {
+	target := components.Versions(mc.Spec)
+	state := mc.Status.Downgrade
+	if state != nil {
+		state.Observed = nil
+		if state.Target != nil && *state.Target != target {
+			// Persist cancellation before any higher version can reach a workload.
+			state.Target = nil
+			return true, nil
+		}
+	}
+	highest := map[string]*semver.Version{}
+	workloads := planeWorkloads(mc)
+	changed := false
+	for _, w := range workloads {
+		if w.target == "" && w.container == "" && !r.keycloakServed {
+			continue
+		}
+		if w.target != "" && parseVersion(w.target) == nil {
+			return false, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonUnsupportedVersion,
+				Message: fmt.Sprintf("Cannot verify the target version of %s: %q", w.name, w.target),
+			}
+		}
+		obj, err := r.ownedWorkload(ctx, mc, w)
+		if err != nil {
+			return false, err
+		}
+		if obj == nil && w.previous == "" {
+			continue
+		}
+		v := parseVersion(workloadBaseline(obj, w))
+		if w.target == "" {
+			if obj != nil && v != nil && rememberInactive(mc, w, v) {
+				changed = true
+			}
+			continue
+		}
+		if v == nil {
+			return false, &conditions.PreCheckFailure{
+				Reason: v1.ReasonInvalidReference,
+				Message: fmt.Sprintf(
+					"Cannot verify the version of %s. Set %s to its verified version on that workload.",
+					w.name,
+					components.ManagementVersionAnnotation,
+				),
+			}
+		}
+		if prev := highest[w.app]; prev == nil || v.GreaterThan(prev) {
+			highest[w.app] = v
+		}
+	}
+	if changed {
+		return true, nil
+	}
+	observed := make(map[string]string, len(highest))
+	for app, version := range highest {
+		observed[app] = version.String()
+	}
+	var changes []string
+	for _, w := range workloads {
+		if version := highest[w.app]; version != nil {
+			if parseVersion(w.target).LessThan(version) {
+				changes = append(changes, fmt.Sprintf("%s from %s to %s", w.app, version, w.target))
+			}
+			delete(highest, w.app)
+		}
+	}
+	if len(changes) == 0 {
+		return false, nil
+	}
+	if !mc.Spec.Suspend {
+		if state != nil && state.Target != nil {
+			return false, nil
+		}
+		var approval v1.ManagementDowngrade
+		if json.Unmarshal([]byte(mc.Annotations[components.AllowVersionDowngradeAnnotation]), &approval) == nil &&
+			approval.PlaneUID == mc.UID && approval.Sequence == components.NextSequence(mc) && approval.Versions == target {
+			if state == nil {
+				state = &v1.ManagementDowngradeStatus{}
+				mc.Status.Downgrade = state
+			}
+			state.Sequence = approval.Sequence
+			state.Target = &target
+			return true, nil
+		}
+	}
+	if state == nil {
+		mc.Status.Downgrade = &v1.ManagementDowngradeStatus{}
+	}
+	mc.Status.Downgrade.Observed = observed
+	return false, &conditions.PreCheckFailure{
+		Reason: v1.ReasonVersionDowngradeRefused,
+		Message: fmt.Sprintf(
+			"Refused downgrade of %s. Confirm the full target with %s for plane UID %s and sequence %d.",
+			strings.Join(changes, ", "),
+			components.AllowVersionDowngradeAnnotation,
+			mc.UID,
+			components.NextSequence(mc),
+		),
+	}
+}
+
+// A partial upgrade can leave one process ahead of status.versions. Keep that
+// higher version before the component deletes the last copy of its annotation.
+func rememberInactive(mc *v1.CamundaManagementCluster, w workloadVersion, version *semver.Version) bool {
+	state := mc.Status.Downgrade
+	if state != nil {
+		if saved := parseVersion(state.Inactive[w.app]); saved != nil && !version.GreaterThan(saved) {
+			return false
+		}
+	}
+	if previous := parseVersion(w.previous); previous != nil && !version.GreaterThan(previous) {
+		return false
+	}
+	if state == nil {
+		state = &v1.ManagementDowngradeStatus{}
+		mc.Status.Downgrade = state
+	}
+	if state.Inactive == nil {
+		state.Inactive = make(map[string]string)
+	}
+	state.Inactive[w.app] = version.String()
+	return true
+}
+
+// recordApplied waits for all workloads. A prerequisite can block an apply without returning an error.
+func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagementCluster) error {
+	var inactive map[string]string
+	for _, w := range planeWorkloads(mc) {
+		if w.target == "" {
+			if w.previous != "" {
+				if inactive == nil {
+					inactive = make(map[string]string)
+				}
+				inactive[w.app] = w.previous
+			}
+			continue
+		}
+		obj, err := r.ownedWorkload(ctx, mc, w)
+		if err != nil {
+			return err
+		}
+		if obj == nil || obj.GetAnnotations()[components.ManagementVersionAnnotation] != w.target {
+			return nil
+		}
+	}
+	target := components.Versions(mc.Spec)
+	mc.Status.Versions = &target
+	if inactive != nil && mc.Status.Downgrade == nil {
+		mc.Status.Downgrade = &v1.ManagementDowngradeStatus{}
+	}
+	if state := mc.Status.Downgrade; state != nil {
+		state.Inactive = inactive
+		state.Target = nil
+	}
+	return nil
+}
+
+// suspendWorkloads scales down the existing layout during recovery. Rendering
+// the requested layout here could apply a refused image or start a migration.
+func (r *Reconciler) suspendWorkloads(ctx context.Context, mc *v1.CamundaManagementCluster) error {
+	for _, w := range planeWorkloads(mc) {
+		if w.container == "" && !r.keycloakServed {
+			continue
+		}
+		obj, err := r.ownedWorkload(ctx, mc, w)
+		if err != nil {
+			return err
+		}
+		if obj == nil {
+			continue
+		}
+		before := obj.DeepCopyObject().(client.Object)
+		var replicas **int32
+		switch live := obj.(type) {
+		case *appsv1.Deployment:
+			replicas = &live.Spec.Replicas
+		case *keycloak.Keycloak:
+			replicas = &live.Spec.Instances
+		default:
+			continue
+		}
+		if *replicas != nil && **replicas == 0 {
+			continue
+		}
+		*replicas = new(int32)
+		if err := r.Patch(
+			ctx,
+			obj,
+			client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{}),
+		); err != nil {
+			return fmt.Errorf("suspending %s: %w", w.name, err)
+		}
+	}
+	return nil
+}

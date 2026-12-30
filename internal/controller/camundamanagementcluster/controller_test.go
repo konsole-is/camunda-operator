@@ -17,6 +17,7 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"encoding/json"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -37,6 +38,86 @@ import (
 
 var _ = Describe("CamundaManagementCluster controller", func() {
 	Context("with an external OIDC provider", func() {
+		It("updates only the followers and recovers after deletion without copying the release", func() {
+			makeRelease := func() *v1.CamundaManagementRelease {
+				rel := &v1.CamundaManagementRelease{
+					ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"},
+					Spec:       v1.CamundaManagementReleaseSpec{Identity: v1.ManagementAppRelease{Version: "8.9.14"}},
+				}
+				Expect(k8sClient.Create(ctx, rel)).To(Succeed())
+				DeferCleanup(func() { _ = k8sClient.Delete(ctx, rel) })
+				return rel
+			}
+			shared, other := makeRelease(), makeRelease()
+			follow := func(rel *v1.CamundaManagementRelease) scenario {
+				return newScenario(
+					func(f *fixture) { f.mc.Spec.ReleaseRef = rel.Name; f.mc.Spec.Identity.Version = "" },
+				)
+			}
+			a, b, c := follow(shared), follow(shared), follow(other)
+			applied := func(s scenario, v string) {
+				Eventually(func(g Gomega) {
+					live := readManagementCluster(g, s.mc)
+					g.Expect(live.Spec.Identity.Version).To(BeEmpty())
+					g.Expect(live.Status.Versions).To(Equal(&v1.ManagementVersions{Identity: v}))
+					var d appsv1.Deployment
+					g.Expect(k8sClient.Get(ctx, client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}, &d)).
+						To(Succeed())
+					g.Expect(d.Annotations).To(HaveKeyWithValue("camunda.io/management-version", v))
+					g.Expect(d.Spec.Template.Spec.Containers[0].Image).To(HaveSuffix(":" + v))
+				}, timeout, interval).Should(Succeed())
+			}
+			for _, s := range []scenario{a, b, c} {
+				applied(s, "8.9.14")
+			}
+			shared.Spec.Identity.Version = "8.9.15"
+			Expect(k8sClient.Update(ctx, shared)).To(Succeed())
+			applied(a, "8.9.15")
+			applied(b, "8.9.15")
+			applied(c, "8.9.14")
+			Expect(k8sClient.Delete(ctx, shared)).To(Succeed())
+			expectReadyReason(a.mc, v1.ReasonInvalidReference)
+			applied(a, "8.9.15")
+			shared.ObjectMeta = metav1.ObjectMeta{Name: shared.Name}
+			shared.Spec.Identity.Version = "8.9.16"
+			Expect(k8sClient.Create(ctx, shared)).To(Succeed())
+			applied(a, "8.9.16")
+			applied(b, "8.9.16")
+			shared.Spec.Identity.Version = "8.9.14"
+			Expect(k8sClient.Update(ctx, shared)).To(Succeed())
+			expectReadyReason(a.mc, v1.ReasonVersionDowngradeRefused)
+			applied(a, "8.9.16")
+			approval, err := json.Marshal(
+				v1.ManagementDowngrade{
+					PlaneUID: a.mc.UID,
+					Sequence: 1,
+					Versions: v1.ManagementVersions{Identity: "8.9.14"},
+				},
+			)
+			Expect(err).NotTo(HaveOccurred())
+			confirm := func() {
+				Eventually(func(g Gomega) {
+					mc := readManagementCluster(g, a.mc)
+					if mc.Annotations == nil {
+						mc.Annotations = map[string]string{}
+					}
+					mc.Annotations["camunda.io/allow-version-downgrade"] = string(approval)
+					g.Expect(k8sClient.Update(ctx, mc)).To(Succeed())
+				}, timeout, interval).Should(Succeed())
+			}
+			confirm()
+			applied(a, "8.9.14")
+			applied(b, "8.9.16")
+			shared.Spec.Identity.Version = "8.9.16"
+			Expect(k8sClient.Update(ctx, shared)).To(Succeed())
+			applied(a, "8.9.16")
+			shared.Spec.Identity.Version = "8.9.14"
+			Expect(k8sClient.Update(ctx, shared)).To(Succeed())
+			confirm()
+			expectReadyReason(a.mc, v1.ReasonVersionDowngradeRefused)
+			applied(a, "8.9.16")
+		})
+
 		It("deploys Management Identity and writes the contract", func() {
 			s := newScenario()
 

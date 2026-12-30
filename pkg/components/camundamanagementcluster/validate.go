@@ -59,8 +59,20 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 		fields = append(fields, camundaField{field: "spec.hub.version", version: hub.Version})
 	}
 
+	missing := func(field string) *conditions.PreCheckFailure {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: field + " is missing from both the plane and its management release",
+		}
+	}
+	if k := mc.Spec.IdentityProvider.Keycloak; k != nil && k.Version == "" {
+		return missing("spec.identityProvider.keycloak.version")
+	}
 	var problems []string
 	for _, f := range fields {
+		if f.version == "" {
+			return missing(f.field)
+		}
 		if err := camundaversion.Supported(f.version); err != nil {
 			problems = append(problems, f.field+": "+err.Error())
 		}

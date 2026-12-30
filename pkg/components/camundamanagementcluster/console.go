@@ -131,9 +131,10 @@ func consoleComponents(in Input) (Built, error) {
 func consoleDeployment(in Input) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      ConsoleName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentConsole),
+			Name:        ConsoleName(in.Cluster),
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(ComponentConsole),
+			Labels:      managedLabels(in, ComponentConsole),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(ComponentConsole)),
@@ -150,7 +151,7 @@ func consoleDeployment(in Input) *appsv1.Deployment {
 func consoleContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  consoleContainer,
-		Image: images.Resolve(in.Platform, images.Console, in.console().Version),
+		Image: in.image(images.Console, in.console().Version),
 		Env:   consoleEnv(in),
 		Ports: []corev1.ContainerPort{
 			{Name: portNameHTTP, ContainerPort: ConsolePortHTTP, Protocol: corev1.ProtocolTCP},

@@ -13,6 +13,8 @@ metadata:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.9.4
   labels:
     app.kubernetes.io/managed-by: camunda-operator
     camunda.io/component: management-identity

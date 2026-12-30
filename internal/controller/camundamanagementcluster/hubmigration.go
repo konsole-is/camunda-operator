@@ -78,7 +78,7 @@ func (r *Reconciler) hubMigration(
 	// A lost write at the end of the pass would let Hub migrate without a
 	// backup.
 	if components.RecordWebModeler(mc, seen.WebModeler) {
-		if err := component.FlushStatus(ctx, rec); err != nil {
+		if err := flushPlaneStatus(ctx, rec, mc); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording that the plane ran Web Modeler: %w", err)
 		}
 	}
@@ -90,7 +90,7 @@ func (r *Reconciler) hubMigration(
 	// A lost write at the end of the pass would make a later pass remove the
 	// annotation that confirms a backup of the new database.
 	if components.AimHubMove(mc, hub) {
-		if err := component.FlushStatus(ctx, rec); err != nil {
+		if err := flushPlaneStatus(ctx, rec, mc); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the database of the move: %w", err)
 		}
 	}
@@ -103,7 +103,7 @@ func (r *Reconciler) hubMigration(
 			mc.Status.Hub = &v1.HubStatus{}
 		}
 		mc.Status.Hub.Migration, mc.Status.Hub.MigrationDatabaseAddress = step.Record, step.Target
-		if err := component.FlushStatus(ctx, rec); err != nil {
+		if err := flushPlaneStatus(ctx, rec, mc); err != nil {
 			return components.HubMigration{}, fmt.Errorf("recording the start of the migration: %w", err)
 		}
 	}

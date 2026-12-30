@@ -220,7 +220,7 @@ func hubRestapiStrategy() *appsv1.DeploymentStrategy {
 func hubRestapiContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  restapiContainer,
-		Image: images.Resolve(in.Platform, images.HubRestapi, in.hub().Version),
+		Image: in.image(images.HubRestapi, in.hub().Version),
 		Env:   hubRestapiEnv(in),
 		Ports: []corev1.ContainerPort{
 			{
@@ -324,7 +324,7 @@ func hubPusherTarget(in Input) pusherTarget {
 func hubWebsocketsContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  websocketsContainer,
-		Image: images.Resolve(in.Platform, images.HubWebsockets, in.hub().Version),
+		Image: in.image(images.HubWebsockets, in.hub().Version),
 		Env:   hubWebsocketsEnv(in),
 		Ports: []corev1.ContainerPort{{
 			Name:          portNameHTTP,

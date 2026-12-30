@@ -198,7 +198,7 @@ func ControlPlane(opts Options) (*crenvtest.Environment, error) {
 		crdPaths = append(crdPaths, path)
 	}
 
-	return &crenvtest.Environment{
+	control := &crenvtest.Environment{
 		CRDDirectoryPaths:     crdPaths,
 		ErrorIfCRDPathMissing: true,
 		BinaryAssetsDirectory: utils.EnvtestBinaryDir(),
@@ -214,7 +214,11 @@ func ControlPlane(opts Options) (*crenvtest.Environment, error) {
 		// here keeps both.
 		ControlPlaneStartTimeout: 2 * time.Minute,
 		CRDInstallOptions:        crenvtest.CRDInstallOptions{MaxTime: time.Minute},
-	}, nil
+	}
+	// The plane suite creates more than 254 Services. Envtest has no namespace
+	// controller to reclaim their addresses between cases.
+	control.ControlPlane.GetAPIServer().Configure().Set("service-cluster-ip-range", "10.0.0.0/20")
+	return control, nil
 }
 
 // StartControlPlane starts the control plane control and returns its client

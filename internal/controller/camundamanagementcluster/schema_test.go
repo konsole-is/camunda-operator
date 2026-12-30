@@ -134,6 +134,80 @@ func minimalHub() *v1.HubSpec {
 	}
 }
 
+var _ = Describe("CamundaManagementRelease schema", func() {
+	DescribeTable(
+		"admission", func(change func(*v1.CamundaManagementReleaseSpec), problem string) {
+			obj := &v1.CamundaManagementRelease{ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"}}
+			obj.Spec.Identity.Version = "8.10.7"
+			change(&obj.Spec)
+			err := k8sClient.Create(ctx, obj)
+			if problem != "" {
+				Expect(err).To(MatchError(ContainSubstring(problem)))
+				return
+			}
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, obj) })
+		},
+		Entry(
+			"rejects a repository without a tag or digest", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{Identity: "registry.example:5000/camunda/identity"}
+			}, "spec.images.identity",
+		),
+		Entry(
+			"accepts a pinned image digest", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{
+					Identity: "registry.example:5000/identity@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				}
+			}, "",
+		),
+		Entry("accepts Identity alone", func(*v1.CamundaManagementReleaseSpec) {}, ""),
+		Entry(
+			"refuses a pin without a matching app", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{HubRestapi: "mirror/hub:current"}
+			}, "Hub images need hub.version",
+		),
+		Entry(
+			"reserves Identity realm settings", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Identity.ExtraEnv = []corev1.EnvVar{{Name: "KEYCLOAK_REALM", Value: "other"}}
+			}, "KEYCLOAK_REALM",
+		),
+		Entry(
+			"rejects a Keycloak ConfigMap", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Keycloak = &v1.ManagementKeycloakRelease{
+					Version: "26.6.4",
+					ExtraEnv: []corev1.EnvVar{
+						{
+							Name: "KC_LOG_LEVEL",
+							ValueFrom: &corev1.EnvVarSource{
+								ConfigMapKeyRef: &corev1.ConfigMapKeySelector{Key: "level"},
+							},
+						},
+					},
+				}
+			}, "Keycloak extraEnv",
+		),
+		Entry(
+			"rejects conflicting Keycloak values", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Keycloak = &v1.ManagementKeycloakRelease{
+					Version: "26.6.4",
+					ExtraEnv: []corev1.EnvVar{
+						{
+							Name:      "KC_LOG_LEVEL",
+							Value:     "info",
+							ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: "level"}},
+						},
+					},
+				}
+			}, "Keycloak extraEnv",
+		),
+		Entry(
+			"refuses a PostgreSQL patch", func(s *v1.CamundaManagementReleaseSpec) {
+				s.DatabaseServer = &v1.ManagementDatabaseRelease{Version: "17.2"}
+			}, "spec.databaseServer.version",
+		),
+	)
+})
+
 var _ = Describe("CamundaManagementCluster schema", func() {
 	DescribeTable(
 		"admission",

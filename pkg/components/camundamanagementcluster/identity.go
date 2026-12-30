@@ -208,9 +208,10 @@ func identityOptimizeURLs(in Input) *corev1.ConfigMap {
 func identityDeployment(in Input) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      IdentityName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentIdentity),
+			Name:        IdentityName(in.Cluster),
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(ComponentIdentity),
+			Labels:      managedLabels(in, ComponentIdentity),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(ComponentIdentity)),
@@ -230,7 +231,7 @@ func identityDeployment(in Input) *appsv1.Deployment {
 func identityContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  identityContainer,
-		Image: images.Resolve(in.Platform, images.Identity, in.Cluster.Spec.Identity.Version),
+		Image: in.image(images.Identity, in.Cluster.Spec.Identity.Version),
 		Env:   identityEnv(in),
 		Ports: []corev1.ContainerPort{
 			{Name: portNameHTTP, ContainerPort: IdentityPortHTTP, Protocol: corev1.ProtocolTCP},

@@ -1,0 +1,89 @@
+/*
+Copyright 2026.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package camundamanagementcluster
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/images"
+)
+
+func TestReleaseDefaultsOnlyEnabledApps(t *testing.T) {
+	spec := v1.CamundaManagementClusterSpec{
+		Hub:              &v1.HubSpec{Version: "8.10.10"},
+		IdentityProvider: v1.IdentityProviderSpec{Keycloak: &v1.ManagedKeycloakSpec{}},
+	}
+	spec.Identity.ExtraEnv = []corev1.EnvVar{{Name: "B", Value: "plane"}}
+	spec.Identity.ExtraEnvFrom = []corev1.EnvFromSource{{Prefix: "plane"}}
+	release := &v1.CamundaManagementReleaseSpec{
+		Identity: v1.ManagementAppRelease{Version: "8.10.7", ReleaseEnvSpec: v1.ReleaseEnvSpec{
+			ExtraEnv:     []corev1.EnvVar{{Name: "A"}, {Name: "B", Value: "default"}},
+			ExtraEnvFrom: []corev1.EnvFromSource{{Prefix: "release"}}}},
+		Console: &v1.ManagementAppRelease{Version: "8.9.133"},
+		Keycloak: &v1.ManagementKeycloakRelease{
+			Version: "26.6.4",
+			ExtraEnv: []corev1.EnvVar{
+				{Name: "KC_LOG_LEVEL", Value: "debug"},
+				{
+					Name:      "KC_SECRET",
+					ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: "value"}},
+				},
+			},
+		},
+		Hub: &v1.ManagementWebRelease{
+			Version: "8.10.9",
+			Restapi: &v1.ReleaseEnvSpec{ExtraEnv: []corev1.EnvVar{{Name: "H"}}},
+		},
+		Images: &v1.ManagementReleaseImages{Identity: "mirror/identity:1", HubRestapi: "mirror/hub:1"},
+	}
+	before := release.DeepCopy()
+	resolved, settings := ResolveRelease(spec, release)
+	assert.Equal(t, v1.ManagementVersions{Identity: "8.10.7", Keycloak: "26.6.4", Hub: "8.10.10"}, Versions(resolved))
+	assert.Nil(t, resolved.Console)
+	assert.Equal(t, []corev1.EnvVar{{Name: "A"}, {Name: "B", Value: "plane"}}, resolved.Identity.ExtraEnv)
+	assert.Equal(t, []corev1.EnvFromSource{{Prefix: "release"}, {Prefix: "plane"}}, resolved.Identity.ExtraEnvFrom)
+	require.NotNil(t, resolved.Hub.Restapi)
+	assert.Equal(t, "H", resolved.Hub.Restapi.ExtraEnv[0].Name)
+	assert.Nil(t, resolved.Hub.Websockets)
+	in := Input{Release: settings, Platform: &v1.CamundaPlatformConfigSpec{}}
+	assert.Equal(t, "mirror/identity:1", in.image(images.Identity, resolved.Identity.Version))
+	assert.Equal(
+		t,
+		images.Resolve(in.Platform, images.HubRestapi, "8.10.10"),
+		in.image(images.HubRestapi, resolved.Hub.Version),
+	)
+	require.Len(t, settings.KeycloakEnv, 2)
+	assert.Equal(t, "debug", settings.KeycloakEnv[0].Value)
+	assert.Equal(t, "value", settings.KeycloakEnv[1].Secret.Key)
+	assert.Equal(t, before, release)
+	assert.Nil(t, spec.Hub.Restapi)
+	assert.Empty(t, spec.Identity.Version)
+}
+
+func TestMissingReleaseVersion(t *testing.T) {
+	mc := &v1.CamundaManagementCluster{Spec: v1.CamundaManagementClusterSpec{Hub: &v1.HubSpec{}}}
+	mc.Spec.Identity.Version = "8.10.7"
+	failure := ValidateSpec(mc)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Contains(t, failure.Message, "spec.hub.version")
+}

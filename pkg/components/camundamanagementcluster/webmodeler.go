@@ -155,11 +155,9 @@ func webModelerComponents(in Input) (Built, error) {
 // would restart every pod in a loop while the database is unreachable.
 func webModelerRestapiContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name: restapiContainer,
-		Image: images.Resolve(
-			in.Platform, images.WebModelerRestapi, in.webModeler().Version,
-		),
-		Env: webModelerRestapiEnv(in),
+		Name:  restapiContainer,
+		Image: in.image(images.WebModelerRestapi, in.webModeler().Version),
+		Env:   webModelerRestapiEnv(in),
 		Ports: []corev1.ContainerPort{
 			{
 				Name:          portNameHTTP,
@@ -253,11 +251,9 @@ func webModelerPusherTarget(in Input) pusherTarget {
 // the same pairing credentials as the restapi container and nothing else.
 func webModelerWebsocketsContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
-		Name: websocketsContainer,
-		Image: images.Resolve(
-			in.Platform, images.WebModelerWebsockets, in.webModeler().Version,
-		),
-		Env: webModelerWebsocketsEnv(in),
+		Name:  websocketsContainer,
+		Image: in.image(images.WebModelerWebsockets, in.webModeler().Version),
+		Env:   webModelerWebsocketsEnv(in),
 		Ports: []corev1.ContainerPort{{
 			Name:          portNameHTTP,
 			ContainerPort: WebModelerWebsocketsPortHTTP,
