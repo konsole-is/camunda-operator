@@ -10,6 +10,7 @@ import {
   previewPlaneClaimChange,
   previewPlaneClaimDelete,
 } from "@/app/fleet/planes/[namespace]/[name]/actions";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import { watchId } from "@/lib/k8s/shared-watch";
 import { REVISION_ANNOTATION } from "@/lib/labels";
 import type { DeletionPolicy } from "@/lib/policy";
@@ -22,6 +23,7 @@ import type {
   WriteResult,
 } from "@/lib/write/types";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import { fakeWriter } from "../../../test/fakes/writer";
 import { GitPushesProvider } from "./git-pushes";
 import { type ClaimDeleteActions, useClaimDelete } from "./use-claim-delete";
@@ -287,6 +289,24 @@ describe("useClaimDelete", () => {
     await live(edited);
     await waitFor(() => expect(hook.result.current.remove).not.toBe(picked));
     expect(hook.result.current.remove).toEqual(reviewOf(2));
+  });
+
+  it("names the end of the session as the reason of a refused preview and delete", async () => {
+    const session = fakeSession();
+    session.end();
+    const refused = async () => {
+      throw new Error("An unexpected response");
+    };
+    const { hook } = mount(claim(), {
+      actions: { preview: refused, remove: refused },
+    });
+    await live(claim());
+    const errors = [{ code: "Unavailable", message: SESSION_ENDED }];
+    const { preview, remove } = hook.result.current;
+    expect((await act(() => preview(remove))).errors).toEqual(errors);
+    expect(await confirm(hook)).toEqual({ ok: false, errors });
+    expect(hook.result.current.stage).toEqual({ kind: "choose" });
+    session.stop();
   });
 
   it("direct mode with a policy step gives a new remove step for each new version of the claim, so that the review of the policy write starts again", async () => {

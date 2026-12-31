@@ -3,6 +3,8 @@
 import { Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { usePerson } from "@/components/auth/person-context";
+import { hasRole } from "@/lib/auth/person";
 import { cn } from "@/lib/utils";
 import { sectionOf } from "./nav";
 
@@ -11,11 +13,12 @@ const ITEM =
 
 /**
  * TopNav holds the two parts of the app, Fleet and Setup, and marks the part
- * of the current path with aria-current="page". pathname replaces the route
- * path, for a story.
+ * of the current path with aria-current="page". It shows Setup only to an
+ * admin. pathname replaces the route path, for a story.
  */
 export function TopNav({ pathname }: { pathname?: string }) {
   const route = usePathname();
+  const person = usePerson();
   const section = sectionOf(pathname ?? route);
   const state = (active: boolean) =>
     active ? "bg-panel-2 text-text" : "text-muted hover:text-text";
@@ -28,15 +31,19 @@ export function TopNav({ pathname }: { pathname?: string }) {
       >
         Fleet
       </Link>
-      <span aria-hidden className="mx-2 h-5 w-px bg-border" />
-      <Link
-        href="/setup"
-        aria-current={section === "setup" ? "page" : undefined}
-        className={cn(ITEM, state(section === "setup"))}
-      >
-        <Settings aria-hidden className="size-4" />
-        Setup
-      </Link>
+      {hasRole(person, "admin") && (
+        <>
+          <span aria-hidden className="mx-2 h-5 w-px bg-border" />
+          <Link
+            href="/setup"
+            aria-current={section === "setup" ? "page" : undefined}
+            className={cn(ITEM, state(section === "setup"))}
+          >
+            <Settings aria-hidden className="size-4" />
+            Setup
+          </Link>
+        </>
+      )}
     </nav>
   );
 }

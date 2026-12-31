@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import type { KindName } from "./kinds";
 import {
   failureKey,
@@ -237,6 +238,24 @@ describe("sharedWatch", () => {
     second.emit("snapshot", snapshot(team, [pod("team", "a")]));
     expect(client.getQueryData(watchKey(team))).toEqual([pod("team", "a")]);
   });
+
+  it.each([0, 2] as const)(
+    "asks for the session when the connection closes with readyState %s",
+    async (readyState) => {
+      const session = fakeSession();
+      sharedWatch(client).subscribe(team);
+      await flush();
+      expect(session.asked).not.toHaveBeenCalled();
+
+      FakeEventSource.instances[0].fail(readyState);
+
+      expect(session.asked).toHaveBeenCalledWith(
+        "/auth/session",
+        expect.anything(),
+      );
+      session.stop();
+    },
+  );
 
   it("does not reopen after its last watch left", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

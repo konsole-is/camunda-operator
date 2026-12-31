@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SetupLink } from "@/components/auth/setup-link";
 import { ConditionList } from "@/components/fleet/condition-list";
 import { NotRead } from "@/components/fleet/not-read";
 import { ConditionBadge } from "@/components/setup/plugins/condition-badge";
@@ -66,12 +66,12 @@ export function BuiltinStorage({
             {facts.serverClass && (
               <Term label="Class">
                 {storage.serverClass ? (
-                  <Link
+                  <SetupLink
                     href={classHref(classKind, facts.serverClass.name)}
                     className={LINK}
                   >
                     {facts.serverClass.name}
-                  </Link>
+                  </SetupLink>
                 ) : (
                   facts.serverClass.name
                 )}

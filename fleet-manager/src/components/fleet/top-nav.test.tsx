@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
+import { ada, carl } from "../../../test/fakes/people";
 import { TopNav } from "./top-nav";
 
 const pathname = vi.hoisted(() => ({ current: "/fleet" }));
@@ -25,6 +27,24 @@ describe("TopNav", () => {
       ["Fleet", "/fleet"],
       ["Setup", "/setup"],
     ]);
+  });
+
+  it("shows Setup to an admin", () => {
+    render(
+      <PersonProvider person={ada}>
+        <TopNav />
+      </PersonProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Setup" })).toBeTruthy();
+  });
+
+  it("shows a cluster manager no Setup", () => {
+    render(
+      <PersonProvider person={carl}>
+        <TopNav />
+      </PersonProvider>,
+    );
+    expect(screen.getByRole("navigation").textContent).toBe("Fleet");
   });
 
   it.each([

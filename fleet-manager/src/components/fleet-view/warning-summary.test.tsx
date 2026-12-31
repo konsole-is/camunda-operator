@@ -2,7 +2,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
 import type { Warning } from "@/lib/warnings";
+import { carl } from "../../../test/fakes/people";
 import { MissingSources, WarningSummary } from "./warning-summary";
 
 afterEach(cleanup);
@@ -242,6 +244,21 @@ describe("MissingSources", () => {
     expect(screen.getByRole("link").getAttribute("href")).toBe(
       "/setup/settings",
     );
+  });
+
+  it("gives a cluster manager the text without a link to Setup", () => {
+    render(
+      <PersonProvider person={carl}>
+        <MissingSources
+          pods={{ clusters: {}, missing: ["metrics-server", "prometheus"] }}
+        />
+      </PersonProvider>,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByText(/Open Settings$/)).toBeTruthy();
+    expect(
+      screen.getByText(/Set the Prometheus URL in Settings$/),
+    ).toBeTruthy();
   });
 
   it("says that the warnings of the pods do not show while the route is unavailable", () => {

@@ -14,6 +14,7 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "@/components/ui/native-select";
+import { failureOf } from "@/lib/auth/browser-session";
 import { gitBase } from "@/lib/git-layout";
 import type { KindInfo } from "@/lib/k8s/kinds";
 import type { SettingKey, Settings, TestResult } from "@/lib/settings";
@@ -121,10 +122,11 @@ export function SettingsForm({
     try {
       result = await save(patch, resourceVersion);
     } catch (error) {
+      const { message } = await failureOf(error, messageOf(error));
       setSent(undefined);
       setToast({
         kind: "error",
-        message: `Could not save the settings: ${messageOf(error)}`,
+        message: `Could not save the settings: ${message}`,
       });
       return;
     }
@@ -424,9 +426,10 @@ function TestButton({
           try {
             setResult(await run());
           } catch (error) {
+            const { message } = await failureOf(error, messageOf(error));
             setResult({
               ok: false,
-              message: `Could not run the test: ${messageOf(error)}`,
+              message: `Could not run the test: ${message}`,
             });
           } finally {
             setRunning(false);

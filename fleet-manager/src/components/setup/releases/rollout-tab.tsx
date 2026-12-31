@@ -7,6 +7,7 @@ import { ChangeReview } from "@/components/fleet/change-review";
 import { DataTable } from "@/components/fleet/data-table";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { Button } from "@/components/ui/button";
+import { failureOf } from "@/lib/auth/browser-session";
 import type { Resource } from "@/lib/k8s/kinds";
 import type { ReadError } from "@/lib/k8s/unread";
 import { equalJSON } from "@/lib/policy";
@@ -415,13 +416,13 @@ function MoveReview({
       apply={(c) =>
         actions
           .applyMove(c)
-          .catch((): WriteResult => ({
+          .catch(async (error: unknown): Promise<WriteResult> => ({
             ok: false,
             errors: [
-              {
-                code: "Unavailable",
-                message: "The fleet manager could not reach the server.",
-              },
+              await failureOf(
+                error,
+                "The fleet manager could not reach the server.",
+              ),
             ],
           }))
           .then(namedErrors)

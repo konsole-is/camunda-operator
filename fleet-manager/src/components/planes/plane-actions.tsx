@@ -13,19 +13,14 @@ import {
 } from "@/components/fleet/take-over-choice";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { failedPreview, failedWrite } from "@/lib/auth/browser-session";
 import type { Resource } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION } from "@/lib/labels";
 import { type ManagedObject, managerKind, ownerTree } from "@/lib/merge";
 import { suspendChange } from "@/lib/planes/suspend";
 import { withTakeOver } from "@/lib/write/ownership";
 import { refKey } from "@/lib/write/refs";
-import type {
-  ApiError,
-  ObjectOwnership,
-  Preview,
-  WriteMode,
-  WriteResult,
-} from "@/lib/write/types";
+import type { ApiError, ObjectOwnership, WriteMode } from "@/lib/write/types";
 
 /**
  * PlaneActions holds Suspend or Resume, and Delete, of a plane that a
@@ -125,10 +120,7 @@ export function PlaneActions({
     setRunning(true);
     setTakeOver(undefined);
     setDropped(undefined);
-    const result = await apply(change).catch((error: unknown): WriteResult => ({
-      ok: false,
-      errors: [unavailable(error)],
-    }));
+    const result = await apply(change).catch(failedWrite);
     let asked: TakeOver | undefined;
     if (
       !result.ok &&
@@ -136,12 +128,7 @@ export function PlaneActions({
       change.takeOver === undefined &&
       result.errors.some((e) => e.code === "Conflict")
     ) {
-      const checked = await preview(change).catch(
-        (error: unknown): Preview => ({
-          objects: [],
-          errors: [unavailable(error)],
-        }),
-      );
+      const checked = await preview(change).catch(failedPreview);
       const ownership = checked.ownership ?? [];
       if (ownership.length > 0)
         asked = {
@@ -306,10 +293,6 @@ function suspendOwners(claim: Resource<"CamundaManagementClusterClaim">) {
     )
     .sort()
     .join("\n");
-}
-
-function unavailable(error: unknown): ApiError {
-  return { code: "Unavailable", message: String(error) };
 }
 
 const KEYCLOAK_SUSPENDED =

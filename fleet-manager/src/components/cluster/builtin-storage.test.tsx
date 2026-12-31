@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
 import type { Resource } from "@/lib/k8s/kinds";
+import { carl } from "../../../test/fakes/people";
 import { BuiltinStorage } from "./builtin-storage";
 import { fixtureCondition, requestNow } from "./request-fixtures";
 
@@ -340,6 +342,26 @@ describe("BuiltinStorage", () => {
     expect(
       within(box).getByRole("link", { name: "eck" }).getAttribute("href"),
     ).toBe("/setup/search-classes/eck");
+  });
+
+  it("names the class to a cluster manager without a link", () => {
+    render(
+      <PersonProvider person={carl}>
+        <BuiltinStorage
+          storage={{
+            kind: "SearchServer",
+            name: "orders-search",
+            object: searchServer(),
+            serverClass: searchServerClass("True"),
+          }}
+          unread={[]}
+          now={requestNow}
+        />
+      </PersonProvider>,
+    );
+    const box = screen.getByRole("region", { name: "SearchServer" });
+    expect(term(box, "Class")).toBe("eck");
+    expect(within(box).queryByRole("link")).toBeNull();
   });
 
   it("gives no link while the class of the SearchServer does not exist", () => {

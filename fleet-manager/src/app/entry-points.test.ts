@@ -19,6 +19,7 @@ const METHODS = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 // what they import must not read the cluster. Look at a module before you add
 // it here.
 const UNGUARDED = [
+  "@/components/auth/person-context",
   "@/components/fleet/app-shell",
   "@/components/fleet/git-banner",
   "@/components/fleet/git-pushes",
@@ -26,6 +27,7 @@ const UNGUARDED = [
   "@/components/fleet/setup-breadcrumb",
   "@/components/fleet/setup-nav",
   "@/components/fleet/theme-switch",
+  "@/lib/auth/access",
   "@/lib/theme",
 ];
 

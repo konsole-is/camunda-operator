@@ -2,6 +2,7 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import type { LogFilter } from "./logs";
 import { type LogSource, useLogStream, useLogStreams } from "./use-log-stream";
 
@@ -140,6 +141,41 @@ describe("useLogStream", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("asks for the session when the connection closes", () => {
+    const session = fakeSession();
+    renderHook(() => useLogStream(source));
+    last().emit("open", {});
+
+    last().fail(0);
+
+    expect(session.asked).toHaveBeenCalledWith(
+      "/auth/session",
+      expect.anything(),
+    );
+    session.stop();
+  });
+
+  it.each([
+    ["end", {}],
+    ["failure", { message: "The log stream of pod p broke" }],
+  ])(
+    "asks for the session when the server closes the log with %s",
+    (event, data) => {
+      const session = fakeSession();
+      renderHook(() => useLogStream(source));
+      last().emit("open", {});
+      expect(session.asked).not.toHaveBeenCalled();
+
+      last().emit(event, data);
+
+      expect(session.asked).toHaveBeenCalledWith(
+        "/auth/session",
+        expect.anything(),
+      );
+      session.stop();
+    },
+  );
+
   it("opens no connection without a source", () => {
     const { result } = renderHook(() => useLogStream(undefined));
 
@@ -264,6 +300,18 @@ describe("useLogStreams", () => {
 
     expect(result.current.ended).toBe(true);
     expect(last().closed).toBe(true);
+  });
+
+  it("asks for the session one time, when the last log ended", () => {
+    const session = fakeSession();
+    renderHook(() => useLogStreams([a, b]));
+
+    last().emit("end", { source: 0 });
+    expect(session.asked).not.toHaveBeenCalled();
+    last().emit("end", { source: 1 });
+
+    expect(session.asked).toHaveBeenCalledTimes(1);
+    session.stop();
   });
 
   it("names each open pod when the connection breaks, and does not connect again", () => {
