@@ -5879,8 +5879,8 @@ export interface CamundaManagementClusterStatus {
       [k: string]: string;
     };
     /**
-     * Observed gives the highest version seen for each app on a refused downgrade.
-     * A partial rollout can be ahead of status.versions.
+     * Observed keeps the highest version seen for each app during a partial
+     * rollout or a refused downgrade, even if a workload disappears.
      */
     observed?: {
       [k: string]: string;

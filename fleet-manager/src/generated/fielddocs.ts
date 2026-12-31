@@ -2305,7 +2305,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#managementdowngradestatus"
       },
       "status.downgrade.observed": {
-        "description": "Observed gives the highest version seen for each app on a refused downgrade.\nA partial rollout can be ahead of status.versions.",
+        "description": "Observed keeps the highest version seen for each app during a partial\nrollout or a refused downgrade, even if a workload disappears.",
         "anchor": "#managementdowngradestatus"
       },
       "status.downgrade.sequence": {

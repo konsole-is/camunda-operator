@@ -183,10 +183,9 @@ func (r *Reconciler) observeVersions(
 				),
 			}
 		}
+		recorded := rememberHigherVersion(mc, w, v)
 		if w.target == "" {
-			if rememberInactive(mc, w, v) {
-				changed = true
-			}
+			changed = changed || recorded
 			continue
 		}
 		if prev := highest[w.app]; prev == nil || v.GreaterThan(prev) {
@@ -263,30 +262,30 @@ func (r *Reconciler) guardVersions(ctx context.Context, mc *v1.CamundaManagement
 }
 
 // A partial upgrade can leave one process ahead of status.versions. Keep that
-// higher version before the component deletes the last copy of its annotation.
-func rememberInactive(mc *v1.CamundaManagementCluster, w workloadVersion, version *semver.Version) bool {
-	state := mc.Status.Downgrade
-	if state != nil {
-		if saved := parseVersion(state.Inactive[w.app]); saved != nil && !version.GreaterThan(saved) {
-			return false
-		}
-	}
+// higher version if the workload disappears before the whole plane updates.
+func rememberHigherVersion(mc *v1.CamundaManagementCluster, w workloadVersion, version *semver.Version) bool {
 	if previous := parseVersion(w.previous); previous != nil && !version.GreaterThan(previous) {
 		return false
 	}
-	if state == nil {
-		state = &v1.ManagementDowngradeStatus{}
-		mc.Status.Downgrade = state
+	if mc.Status.Downgrade == nil {
+		mc.Status.Downgrade = &v1.ManagementDowngradeStatus{}
 	}
-	if state.Inactive == nil {
-		state.Inactive = make(map[string]string)
+	saved := &mc.Status.Downgrade.Observed
+	if w.target == "" {
+		saved = &mc.Status.Downgrade.Inactive
 	}
-	state.Inactive[w.app] = version.String()
+	if seen := parseVersion((*saved)[w.app]); seen != nil && !version.GreaterThan(seen) {
+		return false
+	}
+	if *saved == nil {
+		*saved = make(map[string]string)
+	}
+	(*saved)[w.app] = version.String()
 	return true
 }
 
 // recordApplied waits for all workloads. A prerequisite can block an apply without returning an error.
-func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagementCluster) error {
+func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagementCluster, complete bool) error {
 	var inactive map[string]string
 	for _, w := range planeWorkloads(mc) {
 		if w.target == "" {
@@ -303,8 +302,13 @@ func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagement
 			return err
 		}
 		if obj == nil || obj.GetAnnotations()[components.ManagementVersionAnnotation] != w.target {
-			return nil
+			complete = false
+			continue
 		}
+		rememberHigherVersion(mc, w, parseVersion(w.target))
+	}
+	if !complete {
+		return nil
 	}
 	target := components.Versions(mc.Spec)
 	mc.Status.Versions = &target
@@ -315,6 +319,9 @@ func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagement
 		state.Inactive = inactive
 		state.Observed = nil
 		state.Target = nil
+		if state.Sequence == 0 && len(inactive) == 0 {
+			mc.Status.Downgrade = nil
+		}
 	}
 	return nil
 }

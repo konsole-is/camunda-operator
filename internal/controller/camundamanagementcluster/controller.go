@@ -363,10 +363,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	stepConditionType, stepComponent := stepCondition(&mc)
 	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
-	if reconcileErr == nil {
-		if err := r.recordApplied(ctx, &mc); err != nil {
-			return ctrl.Result{}, stepResolveReferences.stop(&mc, err)
-		}
+	if err := r.recordApplied(ctx, &mc, reconcileErr == nil); err != nil {
+		return ctrl.Result{}, errors.Join(reconcileErr, stepResolveReferences.stop(&mc, err))
 	}
 	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
 	if !failed[stepComponent] {

@@ -173,8 +173,8 @@ type ManagementDowngradeStatus struct {
 	// Inactive keeps the last applied version of each disabled app. Re-enabling it can reuse the same database.
 	// +optional
 	Inactive map[string]string `json:"inactive,omitempty"`
-	// Observed gives the highest version seen for each app on a refused downgrade.
-	// A partial rollout can be ahead of status.versions.
+	// Observed keeps the highest version seen for each app during a partial
+	// rollout or a refused downgrade, even if a workload disappears.
 	// +optional
 	Observed map[string]string `json:"observed,omitempty"`
 	// Target holds the approved versions until the apply succeeds or the target changes.

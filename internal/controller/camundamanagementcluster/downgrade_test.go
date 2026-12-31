@@ -125,7 +125,7 @@ func TestReenableAtLowerVersion(t *testing.T) {
 	}}
 	r := &Reconciler{APIReader: fake.NewClientBuilder().WithObjects(identity).Build()}
 	ctx := context.Background()
-	require.NoError(t, r.recordApplied(ctx, mc))
+	require.NoError(t, r.recordApplied(ctx, mc, true))
 	require.Empty(t, mc.Status.Versions.Console)
 	mc.Spec.Console = &v1.ConsoleSpec{Version: "8.9.129"}
 	_, err := r.guardVersions(ctx, mc)
@@ -160,6 +160,23 @@ func TestPartialRolloutUsesHigherWorkloadVersion(t *testing.T) {
 	}
 	old := makeDeployment(components.HubRestapiName(mc), "8.10.8")
 	newer := makeDeployment(components.HubWebsocketsName(mc), "8.10.10")
+	t.Run("a failed upgrade loses its newer deployment", func(t *testing.T) {
+		plane := mc.DeepCopy()
+		plane.Status.Versions = &v1.ManagementVersions{Identity: "8.10.7", Hub: "8.10.8"}
+		plane.Spec.Hub.Version = "8.10.10"
+		client := fake.NewClientBuilder().WithObjects(old.DeepCopy(), newer.DeepCopy()).Build()
+		reconciler := &Reconciler{APIReader: client}
+		require.NoError(t, reconciler.recordApplied(ctx, plane, false))
+		require.Equal(t, "8.10.10", plane.Status.Downgrade.Observed["hub"])
+		plane.Status.Downgrade = nil
+		_, err := reconciler.guardVersions(ctx, plane)
+		require.NoError(t, err)
+		require.Equal(t, "8.10.8", plane.Status.Versions.Hub)
+		require.NoError(t, client.Delete(ctx, newer.DeepCopy()))
+		plane.Spec.Hub.Version = "8.10.8"
+		_, err = reconciler.guardVersions(ctx, plane)
+		require.ErrorContains(t, err, "8.10.10 to 8.10.8")
+	})
 	c := fake.NewClientBuilder().WithObjects(old, newer).Build()
 	r := &Reconciler{APIReader: c, Client: c}
 	check := func(reason string, stage bool) {

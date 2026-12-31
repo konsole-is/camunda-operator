@@ -2998,7 +2998,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `sequence` _integer_ | Sequence is the last confirmation number that the plane accepted. |  |  |
 | `inactive` _object (keys:string, values:string)_ | Inactive keeps the last applied version of each disabled app. Re-enabling it can reuse the same database. |  | Optional: \{\} <br /> |
-| `observed` _object (keys:string, values:string)_ | Observed gives the highest version seen for each app on a refused downgrade.<br />A partial rollout can be ahead of status.versions. |  | Optional: \{\} <br /> |
+| `observed` _object (keys:string, values:string)_ | Observed keeps the highest version seen for each app during a partial<br />rollout or a refused downgrade, even if a workload disappears. |  | Optional: \{\} <br /> |
 | `target` _[ManagementVersions](#managementversions)_ | Target holds the approved versions until the apply succeeds or the target changes. |  | Optional: \{\} <br /> |
 
 
