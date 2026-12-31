@@ -1,8 +1,8 @@
 "use client";
 
 import { CircleAlert, TriangleAlert } from "lucide-react";
-import Link from "next/link";
 import type { ReactNode } from "react";
+import { SetupLink } from "@/components/auth/setup-link";
 import { age } from "@/components/fleet/age";
 import { ListDisclosure } from "@/components/fleet/list-disclosure";
 import { ToneChip } from "@/components/fleet/status-chip";
@@ -111,18 +111,18 @@ export function MissingSources({
         <p>
           metrics-server is not found, so the near memory and CPU limit warnings
           do not show.{" "}
-          <Link href={SETTINGS} className={LINK}>
+          <SetupLink href={SETTINGS} className={LINK}>
             Open Settings
-          </Link>
+          </SetupLink>
         </p>
       )}
       {pods.missing.includes("prometheus") && (
         <p>
           Prometheus is not set or does not answer, so the backpressure warning
           does not show.{" "}
-          <Link href={SETTINGS} className={LINK}>
+          <SetupLink href={SETTINGS} className={LINK}>
             Set the Prometheus URL in Settings
-          </Link>
+          </SetupLink>
         </p>
       )}
     </div>

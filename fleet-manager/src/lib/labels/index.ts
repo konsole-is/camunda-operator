@@ -223,17 +223,22 @@ export type LabelSelector = {
 /**
  * labelSelectorString writes selector in the text form of a Kubernetes
  * label selector, as in "app=web,tier in (a,b),!legacy". No selector and an
- * empty one give "", which selects every object. It throws for an operator
- * other than In, NotIn, Exists, and DoesNotExist.
+ * empty one give "", which selects every object. It throws for a selector
+ * that Kubernetes refuses: an invalid key, value, or operator, In or NotIn
+ * without a value, and Exists or DoesNotExist with one.
  */
 export function labelSelectorString(
   selector: LabelSelector | undefined,
 ): string {
   const labels = Object.entries(selector?.matchLabels ?? {})
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([key, value]) => `${key}=${value}`);
+    .map(([key, value]) => {
+      checkRequirement(key, "In", [value]);
+      return `${key}=${value}`;
+    });
   const expressions = (selector?.matchExpressions ?? []).map(
     ({ key, operator, values = [] }) => {
+      checkRequirement(key, operator, values);
       // A set with only the empty value reads as "key in ()", which a
       // selector parser refuses, so it is written as key= or key!=.
       const empty = values.length === 1 && values[0] === "";
@@ -256,6 +261,18 @@ export function labelSelectorString(
     },
   );
   return [...labels, ...expressions].join(",");
+}
+
+function checkRequirement(key: string, operator: string, values: string[]) {
+  const takesValues = operator === "In" || operator === "NotIn";
+  if (
+    !isLabelKey(key) ||
+    !values.every(isLabelValue) ||
+    values.length > 0 !== takesValues
+  )
+    throw new Error(
+      `The label selector requirement ${JSON.stringify({ key, operator, values })} is not valid`,
+    );
 }
 
 /**

@@ -10,6 +10,7 @@ import {
 } from "@/app/fleet/clusters/[namespace]/[name]/actions";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { managedCluster } from "../../../test/fakes/managed-cluster";
 import { cluster, NOW, slotContext } from "../../../test/fakes/slot-context";
 import { fakeWriter } from "../../../test/fakes/writer";
 import { backUpNow } from "./backup-actions";
@@ -52,6 +53,7 @@ function restore(name: string, phase: string): RestoreObject {
 
 beforeEach(() => {
   fakeWriter.reset();
+  fakeWriter.objects = [managedCluster("team-a", "orders")];
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
 });

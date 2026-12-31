@@ -5,6 +5,7 @@ import {
   secretNamespaces,
   secretsUnread,
 } from "@/components/setup/presets/secrets";
+import { requirePage } from "@/lib/auth/access";
 import { knownAbsent } from "@/lib/k8s/snapshot";
 import { listSecretRefsIn } from "@/lib/secrets";
 import { writeMode } from "@/lib/write/writer";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function PresetPage({
   params,
 }: PageProps<"/setup/presets/[kind]/[name]">) {
+  await requirePage("admin");
   const { kind: slug, name } = await params;
   const kind = presetKindOf(slug);
   if (!kind) notFound();

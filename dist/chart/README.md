@@ -49,7 +49,19 @@ The defaults are the values of a released chart.
 | `fleetManager.image.tag` | the chart version | Fleet manager image tag. |
 | `fleetManager.image.pullPolicy` | `IfNotPresent` | Image pull policy of the fleet manager. |
 | `fleetManager.resources` | requests `50m`/`256Mi`, limit memory `512Mi` | Resource requests and limits of the fleet manager. |
-| `fleetManager.extraCACerts.configMapName` | `""` | A ConfigMap in the release namespace with a CA bundle that the fleet manager trusts, for a Git or Prometheus server with a private CA. Empty adds no CA. See [Trust a private CA](https://github.com/konsole-is/camunda-operator/blob/main/docs/fleet-manager/install.md#trust-a-private-ca). |
+| `fleetManager.externalUrl` | `""` | The `https://` address that people open, without a path. Login needs it. |
+| `fleetManager.auth.issuerUrl` | `""` | The issuer address of your OIDC provider. It turns login on. Then `externalUrl`, `auth.clientId`, `auth.clientSecretRef`, and `auth.adminGroup` are required. See [Sign-in and roles](https://github.com/konsole-is/camunda-operator/blob/main/docs/fleet-manager/sign-in.md). |
+| `fleetManager.auth.clientId` | `""` | The client ID of the fleet manager at the provider. |
+| `fleetManager.auth.clientSecretRef` | `""` | A Secret in the release namespace with the client secret in the key `client-secret`. |
+| `fleetManager.auth.adminGroup` | `""` | The group whose members manage the clusters and the fleet manager. |
+| `fleetManager.auth.clusterManagerGroup` | `""` | The group whose members manage only the clusters. Empty lets only admins in. |
+| `fleetManager.auth.groupsClaim` | `groups` | The claim that holds the groups of a person. |
+| `fleetManager.auth.scopes` | `openid profile email` | The scopes of the sign-in, separated by spaces. They must hold `openid`. |
+| `fleetManager.ingress.enabled` | `false` | Install an Ingress for the host of `externalUrl`. It needs login. |
+| `fleetManager.ingress.className` | `""` | The IngressClass. Empty uses the default class of the Kubernetes cluster. |
+| `fleetManager.ingress.annotations` | `{}` | Annotations of the Ingress. |
+| `fleetManager.ingress.tlsSecretName` | `""` | The TLS Secret of the Ingress, in the release namespace. Empty adds no TLS to the Ingress. |
+| `fleetManager.extraCACerts.configMapName` | `""` | A ConfigMap in the release namespace with a CA bundle that the fleet manager trusts, for a Git server, Prometheus, or login provider with a private CA. Empty adds no CA. See [Trust a private CA](https://github.com/konsole-is/camunda-operator/blob/main/docs/fleet-manager/install.md#trust-a-private-ca). |
 | `fleetManager.extraCACerts.key` | `ca.crt` | The key of the PEM CA bundle in that ConfigMap. |
 | `fleetManager.settings.*` | `""` | Settings of the fleet manager for its first start. See [Fleet manager settings](https://github.com/konsole-is/camunda-operator/blob/main/docs/fleet-manager/settings.md). |
 | `nameOverride` | unset | Replace the chart name in the resource names and in the `app.kubernetes.io/name` label. |

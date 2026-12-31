@@ -33,6 +33,20 @@ describe("register", () => {
     );
   });
 
+  it("stops the server when the login configuration is not complete", async () => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("FLEET_AUTH_ISSUER_URL", "https://login.example.com");
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const exit = vi
+      .spyOn(process, "exit")
+      .mockImplementation(() => undefined as never);
+
+    await register();
+
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(error.mock.calls[0][0]).toContain("FLEET_AUTH_CLIENT_ID is not set");
+  });
+
   it("reads nothing outside the Node.js runtime", async () => {
     vi.stubEnv("NEXT_RUNTIME", "edge");
     vi.stubEnv("FLEET_CATALOG", "/nonexistent/official-plugins.json");

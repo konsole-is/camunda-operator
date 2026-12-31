@@ -4,6 +4,7 @@ import {
   contractRefOf,
   contractsOf,
 } from "@/components/setup/connections/tabs";
+import { requirePage } from "@/lib/auth/access";
 import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import { applyContractChange, previewContractChange } from "../../actions";
@@ -16,6 +17,7 @@ export const dynamic = "force-dynamic";
 export default async function ConnectionPage({
   params,
 }: PageProps<"/setup/connections/[kind]/[...ref]">) {
+  await requirePage("admin");
   const { kind, ref } = await params;
   const target = contractRefOf(kind, ref);
   if (!target) notFound();

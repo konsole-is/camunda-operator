@@ -25,6 +25,7 @@ import {
   isLabelKey,
   isLabelValue,
   isManaged,
+  type LabelSelector,
   labelSelectorString,
   matchesSelector,
   presetDescription,
@@ -267,6 +268,38 @@ describe("labelSelectorString", () => {
         matchExpressions: [{ key: "a", operator: "Gt", values: ["1"] }],
       }),
     ).toThrow(/Gt/);
+  });
+
+  it.each<[string, LabelSelector]>([
+    ["a label key", { matchLabels: { "a,b": "x" } }],
+    ["a label value", { matchLabels: { app: "web,env!=prod" } }],
+    [
+      "the key of an expression",
+      { matchExpressions: [{ key: "a,b", operator: "Exists" }] },
+    ],
+    [
+      "one value of a set",
+      { matchExpressions: [{ key: "a", operator: "In", values: ["x", "y)"] }] },
+    ],
+    ["In without values", { matchExpressions: [{ key: "a", operator: "In" }] }],
+    [
+      "NotIn without values",
+      { matchExpressions: [{ key: "a", operator: "NotIn", values: [] }] },
+    ],
+    [
+      "Exists with a value",
+      { matchExpressions: [{ key: "a", operator: "Exists", values: ["x"] }] },
+    ],
+    [
+      "DoesNotExist with a value",
+      {
+        matchExpressions: [
+          { key: "a", operator: "DoesNotExist", values: [""] },
+        ],
+      },
+    ],
+  ])("refuses a selector that Kubernetes refuses: %s", (_, selector) => {
+    expect(() => labelSelectorString(selector)).toThrow("is not valid");
   });
 });
 

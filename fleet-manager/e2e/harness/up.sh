@@ -12,18 +12,18 @@
 #   KIND_CLUSTER        the name of the kind cluster (default fleet-harness)
 #   FLEET_HARNESS_WORK  the directory for the CA files (default
 #                       ${RUNNER_TEMP:-<new temp dir>}/fleet-harness). check.sh
-#                       reads ca.crt from it.
+#                       reads ca.crt from it, and login-up.sh the certificates.
 set -euo pipefail
 
 harness=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$harness/../../.." && pwd)
 cluster=${KIND_CLUSTER:-fleet-harness}
 work=${FLEET_HARNESS_WORK:-${RUNNER_TEMP:-$(mktemp -d)}/fleet-harness}
-operator_image=controller:harness
-fleet_image=fleet-manager:harness
 fakeplugin_image=fleet-harness-fakeplugin:dev
 gitserver_image=fleet-harness-gitserver:dev
 access_url=https://camundacluster-sample-fleet-smoke.fleet-harness.test
+# shellcheck source=chart.sh
+source "$harness/chart.sh"
 
 cd "$repo"
 
@@ -42,13 +42,13 @@ done
 echo "==> Generating the chart"
 make helm-generate IMG="$operator_image" FLEET_IMG="$fleet_image"
 
-echo "==> Writing the private CA of the Git server into $work"
+echo "==> Writing the private CA and its certificates into $work"
 "$harness/tls.sh" "$work"
 for namespace in camunda-operator-system fleet-harness fleet-harness-store fleet-smoke; do
   kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -
 done
 kubectl create secret tls git-tls -n fleet-harness \
-  --cert="$work/tls.crt" --key="$work/tls.key"
+  --cert="$work/git.crt" --key="$work/git.key"
 kubectl create configmap fleet-harness-ca -n camunda-operator-system \
   --from-file=ca.crt="$work/ca.crt"
 
@@ -57,9 +57,7 @@ sed "s|__GITSERVER_IMAGE__|$gitserver_image|" "$harness/git-server.yaml" | kubec
 kubectl rollout status deployment/git -n fleet-harness --timeout=120s
 
 echo "==> Installing the operator and the fleet manager from the chart"
-make helm-deploy IMG="$operator_image" FLEET_IMG="$fleet_image" \
-  HELM_EXTRA_ARGS="--set fleetManager.enabled=true --set fleetManager.extraCACerts.configMapName=fleet-harness-ca"
-kubectl rollout status deployment/camunda-operator-fleet-manager -n camunda-operator-system --timeout=180s
+install_chart
 
 echo "==> Starting RustFS and creating its bucket"
 kubectl apply -n fleet-harness-store -f test/e2e/testdata/rustfs.yaml

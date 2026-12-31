@@ -185,8 +185,12 @@ export function diffView(
  * Any other object with a take-over list is applied with force only when
  * takeOver lists a field. A dry run with force must then take no field
  * that takeOver does not list, or the object fails with Conflict.
+ *
+ * apply needs no person, because an object does not record who changed it.
  */
-export function directWriter(kc: KubeConfig = kubeConfig()): Writer {
+export function directWriter(
+  kc: KubeConfig = kubeConfig(),
+): Writer & { apply(change: Change): Promise<WriteResult> } {
   const send = <T>(
     method: "GET" | "PATCH" | "DELETE",
     path: string,

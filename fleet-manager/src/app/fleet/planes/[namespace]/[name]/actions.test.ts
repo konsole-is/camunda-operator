@@ -1,6 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { managementFixtures } from "@/components/setup/management-releases/fixtures";
 import type { Change, KubeObject } from "@/lib/write/types";
+import { carl } from "../../../../../../test/fakes/people";
+import { captureWriteLog } from "../../../../../../test/fakes/write-log";
 import { fakeWriter } from "../../../../../../test/fakes/writer";
 import {
   applyPlaneClaimChange,
@@ -9,6 +11,7 @@ import {
   previewPlaneClaimDelete,
 } from "./actions";
 
+vi.mock("@/lib/auth/access", () => ({ requireAction: async () => carl }));
 vi.mock(
   "@/lib/write/writer",
   () => import("../../../../../../test/fakes/writer"),
@@ -82,7 +85,11 @@ const lagging = {
   spec: { section: "management-database", deletionPolicy: "Delete" },
 };
 
-beforeEach(() => fakeWriter.reset());
+beforeEach(() => {
+  fakeWriter.reset();
+  vi.stubEnv("FLEET_NAMESPACE", "camunda-system");
+});
+afterEach(() => vi.unstubAllEnvs());
 
 describe("release edits", () => {
   function edit() {
@@ -189,6 +196,31 @@ describe("release edits", () => {
       errors: [{ message: expect.stringMatching(/rollout/i) }],
     });
     expect(fakeWriter.applied).toEqual([]);
+  });
+
+  it("a refused edit gives one line in the server log with the person and the result", async () => {
+    const { data, spec, proposed } = edit();
+    const writes = captureWriteLog();
+    data.releases[1].metadata.resourceVersion = "22";
+    await applyPlaneClaimChange(proposed);
+    spec.allowVersionDowngrade = {
+      planeUID: "plane-east",
+      sequence: 1,
+      versions: { identity: "8.10.1" },
+    };
+    await applyPlaneClaimChange(proposed);
+    const line = {
+      person: { id: carl.id, name: carl.name, email: carl.email },
+      intent: "Move east",
+      objects: [
+        { key: "CamundaManagementClusterClaim/prod/east", action: "apply" },
+      ],
+    };
+    expect(writes()).toEqual([
+      expect.objectContaining({ ...line, result: ["Stale"] }),
+      expect.objectContaining({ ...line, result: ["Forbidden"] }),
+    ]);
+    vi.restoreAllMocks();
   });
 });
 

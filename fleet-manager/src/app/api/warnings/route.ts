@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { fleetPodWarnings } from "@/lib/observe/warnings";
 import type { PodWarnings } from "@/lib/warnings";
 
@@ -12,6 +13,8 @@ const SHARE_MS = 10_000;
 let shared: { at: number; answer: Promise<PodWarnings> } | undefined;
 
 export async function GET(): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   const now = Date.now();
   if (!shared || now - shared.at >= SHARE_MS) {
     const answer = fleetPodWarnings(new Date(now));

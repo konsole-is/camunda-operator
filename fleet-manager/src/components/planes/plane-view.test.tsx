@@ -10,9 +10,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, ENVIRONMENT_LABEL } from "@/lib/labels";
+import { carl } from "../../../test/fakes/people";
 import { changesWaitText } from "./claim/plane-claim-edit";
 import { type PlanePageData, PlaneView } from "./plane-view";
 
@@ -253,6 +255,50 @@ describe("PlaneView", () => {
     expect(
       screen.getByRole("region", { name: "Management release" }).textContent,
     ).toContain("Unhealthy (MissingSecret)");
+  });
+
+  describe("a refused downgrade", () => {
+    const refused = () => {
+      const plane = planeOf();
+      plane.spec.releaseRef = "next";
+      plane.status = {
+        conditions: [condition("Ready", "False", "VersionDowngradeRefused")],
+      };
+      const releases = [
+        {
+          metadata: { name: "next" },
+          spec: { identity: { version: "8.10.7" } },
+        },
+      ] as Resource<"CamundaManagementRelease">[];
+      return data({ plane, releases });
+    };
+    const release = () =>
+      within(screen.getByRole("region", { name: "Management release" }));
+
+    it("leads an admin to the release and to its rollout", () => {
+      render(<PlaneView data={refused()} />);
+      expect(
+        release()
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual([
+        "/setup/management-releases/next",
+        "/setup/management-releases/next?tab=rollout",
+      ]);
+    });
+
+    it("tells a cluster manager who can confirm it, without a link to Setup", () => {
+      render(
+        <PersonProvider person={carl}>
+          <PlaneView data={refused()} />
+        </PersonProvider>,
+      );
+      expect(release().getByText("next")).toBeTruthy();
+      expect(
+        release().getByText("Only an admin can confirm a downgrade."),
+      ).toBeTruthy();
+      expect(release().queryByRole("link")).toBeNull();
+    });
   });
 
   it("shows a missing management release and the Hub backup instruction", () => {

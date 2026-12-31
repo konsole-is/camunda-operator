@@ -1,4 +1,5 @@
 import { PlaneListLive } from "@/components/planes/plane-list";
+import { requirePage } from "@/lib/auth/access";
 import { list } from "@/lib/k8s/read";
 
 // The page reads the cache of the server. A static prerender would call the
@@ -6,6 +7,7 @@ import { list } from "@/lib/k8s/read";
 export const dynamic = "force-dynamic";
 
 export default async function PlanesPage() {
+  await requirePage("cluster-manager");
   // A failed read gives no objects of that kind. The watch of the kind
   // then shows its error on the page.
   const [clusters, claims, namespaces, environments] = await Promise.all([

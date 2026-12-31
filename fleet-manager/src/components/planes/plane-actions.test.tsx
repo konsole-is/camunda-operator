@@ -6,9 +6,11 @@ import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANGES_OFF } from "@/components/fleet/claim-edit";
 import { GitPushesProvider, useGitPushes } from "@/components/fleet/git-pushes";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type { Resource } from "@/lib/k8s/kinds";
 import { STALE_CLAIM_MESSAGE } from "@/lib/session";
 import type { Change, Preview, WriteResult } from "@/lib/write/types";
+import { fakeSession } from "../../../test/fakes/session";
 import { PlaneActions } from "./plane-actions";
 
 vi.mock("@/lib/k8s/hooks", () => ({
@@ -204,6 +206,21 @@ describe("PlaneActions", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       STALE_CLAIM_MESSAGE,
     );
+  });
+
+  it("asks for a new sign-in when the session ended before the write", async () => {
+    const session = fakeSession();
+    const { apply } = actions();
+    apply.mockRejectedValueOnce(new Error("An unexpected response"));
+    session.end();
+    await userEvent.click(button("Suspend"));
+    await userEvent.click(button("Suspend the management plane"));
+    expect(
+      await screen.findByText(SESSION_ENDED, { exact: false }),
+    ).toBeTruthy();
+    expect(button("Suspend")).toHaveProperty("disabled", false);
+    session.stop();
+    vi.unstubAllGlobals();
   });
 
   it("offers no Suspend while the write mode is not known, and says why", async () => {

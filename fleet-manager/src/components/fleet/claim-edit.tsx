@@ -16,6 +16,7 @@ import {
   WaitingPanel,
 } from "@/components/cluster/edit/waiting-panel";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { failedWrite } from "@/lib/auth/browser-session";
 import { pathFrom, type FieldLock, type Step } from "@/lib/fields";
 import type { KindName } from "@/lib/k8s/kinds";
 import { useGitSync } from "@/lib/k8s/hooks";
@@ -279,12 +280,7 @@ export function ClaimEditProvider<C extends ClaimObject>({
       update({ ...stateRef.current, note: undefined, dropped: false });
       setWriting(true);
       try {
-        const result = await actions
-          .apply(change)
-          .catch((error: unknown): WriteResult => ({
-            ok: false,
-            errors: [{ code: "Unavailable", message: String(error) }],
-          }));
+        const result = await actions.apply(change).catch(failedWrite);
         lastWrite.current = { result, before };
         if (!result.ok)
           update({

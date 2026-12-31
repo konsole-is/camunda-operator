@@ -7,9 +7,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import { KindMap } from "@/lib/k8s/kinds";
 import type { Settings } from "@/lib/settings";
 import type { WriteResult } from "@/lib/write/types";
+import { fakeSession } from "../../../test/fakes/session";
 import { SettingsForm, type SettingsFormProps } from "./settings-form";
 
 const refresh = vi.fn();
@@ -410,6 +412,33 @@ describe("SettingsForm", () => {
     );
     expect(saveButton().disabled).toBe(false);
     expect(field("Kubernetes cluster name").value).toBe("prod-us");
+  });
+
+  it("after the session ended, a save and a test ask for a new sign-in and the form keeps its values", async () => {
+    const session = fakeSession();
+    const fails = async () => {
+      throw new Error("An unexpected response");
+    };
+    render(
+      <SettingsForm
+        {...props({ save: vi.fn(fails), testPrometheus: vi.fn(fails) })}
+      />,
+    );
+    session.end();
+
+    fireEvent.click(screen.getByRole("button", { name: "Test the query" }));
+    expect(
+      await screen.findByText(`Could not run the test: ${SESSION_ENDED}`),
+    ).toBeTruthy();
+    type("Kubernetes cluster name", "prod-us");
+    save();
+    expect(
+      await screen.findByText(`Could not save the settings: ${SESSION_ENDED}`),
+    ).toBeTruthy();
+    expect(field("Kubernetes cluster name").value).toBe("prod-us");
+    expect(saveButton().disabled).toBe(false);
+    session.stop();
+    vi.unstubAllGlobals();
   });
 
   it("a test that does not reach the server replaces the last result with an error", async () => {

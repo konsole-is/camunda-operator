@@ -3,6 +3,7 @@
 import { planeContractHolder } from "@/components/setup/connections/draft";
 import type { ConnectionPageData } from "@/components/setup/connections/sources";
 import { contractsOf } from "@/components/setup/connections/tabs";
+import { requireAction } from "@/lib/auth/access";
 import { unreadChangeText, unreadDeleteText } from "@/lib/k8s/unread";
 import {
   CONTRACT_KINDS,
@@ -20,6 +21,7 @@ import { existsError, staleError } from "@/lib/write/errors";
 import { refKey, refOf } from "@/lib/write/refs";
 import {
   adminChangeSchema,
+  changeSchema,
   issuesOf,
   runChange,
   runPreview,
@@ -39,9 +41,10 @@ import { loadConnections } from "./load";
  * of one connection contract, under the rules of applyContractChange.
  */
 export async function previewContractChange(change: Change): Promise<Preview> {
+  const person = await requireAction("admin");
   const checked = await check(change);
   if ("errors" in checked) return { objects: [], errors: checked.errors };
-  return runPreview(checked.change, checked.schema);
+  return runPreview(person, checked.change, checked.schema);
 }
 
 /**
@@ -68,9 +71,11 @@ export async function previewContractChange(change: Change): Promise<Preview> {
 export async function applyContractChange(
   change: Change,
 ): Promise<WriteResult> {
-  const checked = await check(change);
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  return runChange(checked.change, checked.schema);
+  const person = await requireAction("admin");
+  return runChange(person, change, changeSchema, async (c) => {
+    const checked = await check(c);
+    return "errors" in checked ? checked.errors : [];
+  });
 }
 
 async function check(

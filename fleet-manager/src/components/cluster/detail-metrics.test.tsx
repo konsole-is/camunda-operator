@@ -2,7 +2,9 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
 import type { MetricChartData, MetricsAnswer } from "@/lib/observe/types";
+import { carl } from "../../../test/fakes/people";
 import { USAGE_UNAVAILABLE } from "./pod-table";
 import { DetailMetrics, DetailMetricsView } from "./detail-metrics";
 
@@ -248,6 +250,23 @@ describe("DetailMetricsView", () => {
         .getAttribute("href"),
     ).toBe("/setup/settings");
     expect(screen.queryByRole("figure")).toBeNull();
+  });
+
+  it("gives a cluster manager no link to Setup", () => {
+    render(
+      <PersonProvider person={carl}>
+        <DetailMetricsView
+          pods={pods}
+          usage={usage}
+          charts={{ prometheus: "notConfigured" }}
+          range="1h"
+        />
+      </PersonProvider>,
+    );
+    expect(
+      screen.getByText(/Set the Prometheus URL in Settings$/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("without a metrics server hides the live rows and keeps the charts", () => {

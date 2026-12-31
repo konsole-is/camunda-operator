@@ -593,6 +593,20 @@ helm-generate: build-installer ## Regenerate the Helm chart from kustomize outpu
 ## move out of the release, for example to a chart of their own.
 HELM_MAX_RELEASE_BYTES ?= 786432
 
+# The login values of the fleet manager, and those of its Ingress, for
+# helm-verify.
+HELM_VERIFY_LOGIN = --set fleetManager.enabled=true \
+	--set fleetManager.externalUrl=https://fleet.example.com \
+	--set fleetManager.auth.issuerUrl=https://login.example.com/realms/camunda \
+	--set fleetManager.auth.clientId=fleet-manager \
+	--set fleetManager.auth.clientSecretRef=verify-oidc \
+	--set fleetManager.auth.adminGroup=platform-admins
+HELM_VERIFY_INGRESS = --set fleetManager.auth.clusterManagerGroup=camunda-operators \
+	--set fleetManager.ingress.enabled=true \
+	--set fleetManager.ingress.className=verify-class \
+	--set fleetManager.ingress.annotations.verify=annotation \
+	--set fleetManager.ingress.tlsSecretName=verify-tls
+
 .PHONY: helm-verify
 helm-verify: install-helm ## Lint and render the Helm chart across value permutations. No cluster required.
 	@test -f "$(HELM_CHART_DIR)/values.schema.json" || { \
@@ -620,11 +634,13 @@ helm-verify: install-helm ## Lint and render the Helm chart across value permuta
 	$(HELM) template verify "$(HELM_CHART_DIR)" --set fleetManager.enabled=true \
 		--set-string fleetManager.image.tag=8 > /dev/null
 	@# The fleet manager renders only when fleetManager.enabled is true. Then it
-	@# renders with the RBAC list of the app and a NetworkPolicy that refuses
-	@# all ingress. dist/install.yaml never holds it.
+	@# renders with the RBAC list of the app and, without login, a NetworkPolicy
+	@# that refuses all ingress. dist/install.yaml never holds it.
 	$(HELM) template verify "$(HELM_CHART_DIR)" | go run ./hack/fleetchart -enabled=false
 	$(HELM) template verify "$(HELM_CHART_DIR)" --set fleetManager.enabled=true \
 		| go run ./hack/fleetchart -enabled=true -crds config/crd/bases
+	$(HELM) template verify "$(HELM_CHART_DIR)" $(HELM_VERIFY_LOGIN) $(HELM_VERIFY_INGRESS) \
+		| go run ./hack/fleetchart -enabled=true -login -crds config/crd/bases
 	go run ./hack/fleetchart -enabled=false < dist/install.yaml
 	@# The install and the chart ship the Grant admission policy and its binding.
 	@for kind in ValidatingAdmissionPolicy ValidatingAdmissionPolicyBinding; do \
@@ -651,6 +667,57 @@ helm-verify: install-helm ## Lint and render the Helm chart across value permuta
 		--show-only templates/fleet-manager/deployment.yaml | grep -q NODE_EXTRA_CA_CERTS && { \
 		echo "ERROR: the fleet manager sets NODE_EXTRA_CA_CERTS without extraCACerts" >&2; exit 1; } || true
 	@echo "  fleetManager.extraCACerts mounts the CA and sets NODE_EXTRA_CA_CERTS"
+	@out="$$($(HELM) template verify "$(HELM_CHART_DIR)" $(HELM_VERIFY_LOGIN) $(HELM_VERIFY_INGRESS))"; \
+	for want in 'name: "verify-oidc"' 'ingressClassName: "verify-class"' 'verify: annotation' \
+		'secretName: "verify-tls"'; do \
+		printf '%s\n' "$$out" | grep -qF "$$want" || { \
+			echo "ERROR: the login and Ingress values do not render '$$want'" >&2; exit 1; }; \
+	done
+	@echo "  fleetManager.auth and fleetManager.ingress render the login and the Ingress"
+	@# Login that is not complete or not valid must stop the install, with a
+	@# message that names the value. Each entry is the options, then the message.
+	@for entry in \
+		"--set fleetManager.externalUrl=|fleetManager.externalUrl is not set" \
+		"--set fleetManager.auth.issuerUrl=|fleetManager.auth.issuerUrl is not set" \
+		"--set fleetManager.auth.clientId=|fleetManager.auth.clientId is not set" \
+		"--set fleetManager.auth.clientSecretRef=|fleetManager.auth.clientSecretRef is not set" \
+		"--set fleetManager.auth.adminGroup=|fleetManager.auth.adminGroup is not set" \
+		"--set fleetManager.externalUrl=http://fleet.example.com|fleetManager.externalUrl must be" \
+		"--set fleetManager.externalUrl=https://fleet.example.com/app|fleetManager.externalUrl must be" \
+		"--set fleetManager.externalUrl=https://fleet.example.com?a=b|fleetManager.externalUrl must be" \
+		"--set fleetManager.externalUrl=https://a:b@fleet.example.com|fleetManager.externalUrl must be" \
+		"--set fleetManager.externalUrl=https://fleet.example.com:65536|fleetManager.externalUrl must be" \
+		"--set fleetManager.externalUrl=https://10.0.0.256|fleetManager.externalUrl must be" \
+		"--set fleetManager.auth.issuerUrl=http://login.example.com|fleetManager.auth.issuerUrl must be" \
+		"--set fleetManager.auth.issuerUrl=https://login.example.com/?a=b|fleetManager.auth.issuerUrl must be" \
+		"--set fleetManager.auth.issuerUrl=https://10.0.0.256/realm|fleetManager.auth.issuerUrl must be" \
+		"--set fleetManager.auth.scopes=profile|fleetManager.auth.scopes must hold openid" \
+	; do \
+		err="$$($(HELM) template verify "$(HELM_CHART_DIR)" $(HELM_VERIFY_LOGIN) $${entry%%|*} 2>&1 >/dev/null || true)"; \
+		case "$$err" in *"$${entry#*|}"*) ;; *) \
+			echo "ERROR: the chart accepts login with $${entry%%|*}, or names another value: $$err" >&2; exit 1 ;; \
+		esac; \
+		echo "  login fails: $${entry%%|*}"; \
+	done
+	@# A login value without the others must not leave login off.
+	@for entry in \
+		"--set fleetManager.externalUrl=https://fleet.example.com|fleetManager.auth.issuerUrl is not set" \
+		"--set fleetManager.auth.clusterManagerGroup=camunda-operators|fleetManager.auth.issuerUrl is not set" \
+		"--set fleetManager.ingress.enabled=true|fleetManager.ingress.enabled needs login" \
+	; do \
+		err="$$($(HELM) template verify "$(HELM_CHART_DIR)" --set fleetManager.enabled=true $${entry%%|*} \
+			2>&1 >/dev/null || true)"; \
+		case "$$err" in *"$${entry#*|}"*) ;; *) \
+			echo "ERROR: the chart renders without login with $${entry%%|*}: $$err" >&2; exit 1 ;; \
+		esac; \
+		echo "  no login fails: $${entry%%|*}"; \
+	done
+	@# Values that the app accepts must render.
+	@for opts in "--set fleetManager.externalUrl=https://Fleet.example.com:8443/" \
+		"--set fleetManager.auth.issuerUrl=https://10.0.0.25:8443" \
+		"--set fleetManager.auth.scopes="; do \
+		$(HELM) template verify "$(HELM_CHART_DIR)" $(HELM_VERIFY_LOGIN) $$opts > /dev/null || exit 1; \
+	done
 	@# Measure the release Secret that an install writes, for each set of values.
 	@echo "  release Secret size (limit 1048576 bytes):"
 	@for opts in \
@@ -755,11 +822,11 @@ fleet-build-envtest: fleet-install ## Build the fleet manager with FLEET_ENVTEST
 	$(FLEET_PNPM) run build:envtest
 
 .PHONY: fleet-app-test
-fleet-app-test: fleet-build fleet-build-envtest fleet-playwright setup-envtest ## Check that the production build of the fleet manager has no test page and no test reader, and that a page of 8 data hooks opens one watch connection on envtest.
+fleet-app-test: fleet-build fleet-build-envtest fleet-playwright setup-envtest ## Check that the production build of the fleet manager has no test page and no test reader, that a page of 8 data hooks opens one watch connection on envtest, and that sign-in works on the production build with a stub OIDC provider. Needs openssl.
 	export KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && $(FLEET_PNPM) run app-test
 
 .PHONY: fleet-scenarios-test
-fleet-scenarios-test: fleet-build-envtest fleet-playwright setup-envtest ## Run the fleet manager pages in Playwright against the page scenarios on envtest, with screenshots in the dark and the light theme in fleet-manager/ui-pages. Fails on a serious or critical axe violation in either theme.
+fleet-scenarios-test: fleet-build-envtest fleet-playwright setup-envtest ## Run the fleet manager pages in Playwright against the page scenarios on envtest, with screenshots in the dark and the light theme in fleet-manager/ui-pages. Fails on a serious or critical axe violation in either theme, and on a violation of the Content-Security-Policy.
 	export KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && $(FLEET_PNPM) run scenarios
 
 FLEET_DOCS_IMAGES := docs/fleet-manager/images
@@ -794,7 +861,15 @@ fleet-harness-check: ## Check the fake plugin outputs, the Git apply loop, and t
 
 .PHONY: fleet-journeys
 fleet-journeys: fleet-playwright ## Run the fleet manager journeys on the harness cluster and write fleet-manager/ui-journeys.
-	$(FLEET_DIR)/e2e/harness/journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts
+	$(FLEET_DIR)/e2e/harness/journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts --project=journeys
+
+.PHONY: fleet-harness-login
+fleet-harness-login: ## Turn the login of the fleet manager on in the harness cluster, with Keycloak and an Ingress. Run it after fleet-journeys. CI only.
+	KIND_CLUSTER=$(FLEET_HARNESS_CLUSTER) $(FLEET_DIR)/e2e/harness/login-up.sh
+
+.PHONY: fleet-login-journeys
+fleet-login-journeys: fleet-playwright ## Run the journeys of the login on the harness cluster and add them to fleet-manager/ui-journeys. Needs fleet-harness-login.
+	$(FLEET_DIR)/e2e/harness/login-journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts --project=login-journeys
 
 .PHONY: docker-build-fleet
 docker-build-fleet: ## Build the fleet manager image.

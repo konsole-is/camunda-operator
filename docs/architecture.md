@@ -234,7 +234,9 @@ The core kinds never read a plugin kind. A `CamundaCluster` that you write yours
 
 ## The fleet manager
 
-The fleet manager is a web app that the chart installs when `fleetManager.enabled` is `true`, see [Install the fleet manager](fleet-manager/install.md). It runs in the release namespace under its own ServiceAccount. The ClusterRole of that ServiceAccount reads every kind of the operator. It also reads pods, Services, and volume claims. The workloads of a resource carry the labels in [How a feature finds its workloads](#how-a-feature-finds-its-workloads). It can also write the claims, environments, presets, releases, platform configs, contracts, backups, restores, namespaces, and Secrets. It cannot write a `CamundaCluster` or a `CamundaManagementCluster`.
+The fleet manager is a web app that the chart installs when `fleetManager.enabled` is `true`, see [Install the fleet manager](fleet-manager/install.md). It runs in the release namespace under its own ServiceAccount. The ClusterRole of that ServiceAccount reads every kind of the operator. It also reads pods, Services, volume claims, and Secrets. The workloads of a resource carry the labels in [How a feature finds its workloads](#how-a-feature-finds-its-workloads). It can also write the claims, environments, presets, releases, platform configs, contracts, backups, restores, and namespaces. It cannot write a Secret, a `CamundaCluster`, or a `CamundaManagementCluster`.
+
+People can sign in to the fleet manager through an OIDC provider, see [Sign-in and roles](fleet-manager/sign-in.md). The fleet manager then checks the role of the person, admin or cluster manager, on each request. The Kubernetes API sees only the ServiceAccount of the fleet manager, for each person. So the log of the fleet manager, and in Git mode the commit message, says who made a change. Without login, each person who reaches the fleet manager is an admin.
 
 ## The api module
 

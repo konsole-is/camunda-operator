@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { managedCluster } from "../../../../../../test/fakes/managed-cluster";
 import { fakeWriter } from "../../../../../../test/fakes/writer";
 import {
   applyBackupChange,
@@ -146,8 +147,18 @@ describe("the cluster actions refuse a plane claim", () => {
   });
 });
 
+const ordersCluster = {
+  apiVersion: "core.camunda.io/v1",
+  kind: "CamundaCluster",
+  metadata: { name: "orders", namespace: "team-a" },
+};
+const managedOrders = managedCluster("team-a", "orders");
+
 describe("applyBackupChange", () => {
   const orders = { namespace: "team-a", name: "orders" };
+  beforeEach(() => {
+    fakeWriter.objects = [managedOrders];
+  });
   const object = (kind: string, name: string, namespace = "team-a") => ({
     apiVersion: "core.camunda.io/v1",
     kind,
@@ -169,6 +180,7 @@ describe("applyBackupChange", () => {
 
   it("applyBackupChange writes a backup of the cluster straight to the cluster, also in Git mode", async () => {
     fakeWriter.reset("git");
+    fakeWriter.objects = [managedOrders];
     expect(await applyBackupChange(orders, backup())).toEqual({
       ok: true,
       mode: "direct",
@@ -179,7 +191,7 @@ describe("applyBackupChange", () => {
   it.each(["LogicalBackupSearch", "LogicalBackupRDBMS"])(
     "applyBackupChange refuses a name that a %s of the namespace has, and writes nothing",
     async (kind) => {
-      fakeWriter.objects = [object(kind, "orders-manual-1")];
+      fakeWriter.objects = [managedOrders, object(kind, "orders-manual-1")];
       expect(await applyBackupChange(orders, backup())).toEqual({
         ok: false,
         errors: [
@@ -226,7 +238,11 @@ describe("applyBackupChange", () => {
 
   it("applyBackupChange deletes a backup that no restore reads", async () => {
     fakeWriter.objects = [
-      object("LogicalBackupRDBMS", "orders-manual-1"),
+      managedOrders,
+      {
+        ...object("LogicalBackupRDBMS", "orders-manual-1"),
+        spec: { clusterRef: { name: "orders" } },
+      },
       restore("LogicalRestoreRDBMS", "done", "Completed"),
       restore("LogicalRestoreRDBMS", "failed", "Failed"),
       restore("LogicalRestoreRDBMS", "other", "Pending", "orders-manual-2"),
@@ -252,7 +268,10 @@ describe("applyBackupChange", () => {
   ])(
     "applyBackupChange refuses to delete a %s that a restore reads until the restore ends, and writes nothing",
     async (kind, restoreKind) => {
-      fakeWriter.objects = [restore(restoreKind, "r1", "Pending")];
+      fakeWriter.objects = [
+        managedOrders,
+        restore(restoreKind, "r1", "Pending"),
+      ];
       expect(await applyBackupChange(orders, remove(kind))).toEqual({
         ok: false,
         errors: [
@@ -294,6 +313,9 @@ describe("applyBackupChange", () => {
 
 describe("applyBackupChange, restores", () => {
   const orders = { namespace: "team-a", name: "orders" };
+  beforeEach(() => {
+    fakeWriter.objects = [managedOrders];
+  });
   const core = "core.camunda.io/v1";
   const restore = (
     kind = "LogicalRestoreRDBMS",
@@ -364,6 +386,7 @@ describe("applyBackupChange, restores", () => {
     async (kind, backupKind) => {
       fakeWriter.reset("git");
       fakeWriter.objects = [
+        managedOrders,
         backupOf(backupKind, "orders-manual-1", "Completed"),
         restoreOf(kind, "done-1", "Completed"),
         restoreOf("PointInTimeRestore", "failed-1", "Failed"),
@@ -395,6 +418,7 @@ describe("applyBackupChange, restores", () => {
     "applyBackupChange refuses a restore name that a %s of the namespace has, and writes nothing",
     async (kind) => {
       fakeWriter.objects = [
+        managedOrders,
         backupOf("LogicalBackupRDBMS", "orders-manual-1", "Completed"),
         restoreOf(kind, "orders-restore-1", "Completed", "billing"),
       ];
@@ -425,6 +449,7 @@ describe("applyBackupChange, restores", () => {
     "applyBackupChange refuses a restore while a %s of the cluster has not ended, and writes nothing",
     async (kind) => {
       fakeWriter.objects = [
+        managedOrders,
         backupOf("LogicalBackupRDBMS", "orders-manual-1", "Completed"),
         restoreOf(kind, "r0", "Pending"),
       ];
@@ -489,7 +514,7 @@ describe("applyBackupChange, restores", () => {
   ])(
     "applyBackupChange refuses a logical restore of a backup that is missing, not Completed, being deleted, or of another cluster: %#",
     async (objects, message) => {
-      fakeWriter.objects = objects;
+      fakeWriter.objects = [managedOrders, ...objects];
       expect(await applyBackupChange(orders, restore())).toEqual({
         ok: false,
         errors: [{ code: "Stale", message, ref: refOf(restore()) }],
@@ -509,6 +534,112 @@ describe("applyBackupChange, restores", () => {
         errors: [{ code: "Unavailable", message: "connect ECONNREFUSED" }],
       });
     }
+    expect(fakeWriter.applied).toEqual([]);
+  });
+});
+
+describe("applyBackupChange, clusters that the fleet manager does not manage", () => {
+  const core = "core.camunda.io/v1";
+  const orders = { namespace: "team-a", name: "orders" };
+  const backup = {
+    apiVersion: core,
+    kind: "LogicalBackupRDBMS",
+    metadata: { name: "legacy-1", namespace: "team-a" },
+    spec: { clusterRef: { name: "orders" } },
+    status: { phase: "Completed" },
+  };
+  const create = (kind: string, spec: object) => ({
+    intent: "Write to orders",
+    apply: [
+      {
+        apiVersion: core,
+        kind,
+        metadata: { name: "new-1", namespace: "team-a" },
+        spec,
+      },
+    ],
+    create: [`${kind}/team-a/new-1` as const],
+    directOnly: true,
+  });
+  const clusterRef = { name: "orders" };
+  const logical = {
+    backupRef: { name: "legacy-1" },
+    targetClusterRef: clusterRef,
+  };
+  const remove = {
+    intent: "Delete backup legacy-1",
+    apply: [],
+    delete: [
+      {
+        apiVersion: core,
+        kind: "LogicalBackupRDBMS",
+        namespace: "team-a",
+        name: "legacy-1",
+      },
+    ],
+    directOnly: true,
+  };
+  const writes: [string, Parameters<typeof applyBackupChange>[1]][] = [
+    ["a backup", create("LogicalBackupRDBMS", { clusterRef })],
+    ["a logical restore", create("LogicalRestoreRDBMS", logical)],
+    [
+      "a point-in-time restore",
+      create("PointInTimeRestore", {
+        clusterRef,
+        timestamp: "2026-11-10T09:30:00Z",
+      }),
+    ],
+    ["a delete of a backup", remove],
+  ];
+
+  it.each(writes)(
+    "applyBackupChange refuses %s of a cluster without a claim, and writes nothing",
+    async (_, change) => {
+      fakeWriter.objects = [ordersCluster, backup];
+      expect(await applyBackupChange(orders, change)).toMatchObject({
+        ok: false,
+        errors: [
+          {
+            code: "Forbidden",
+            message:
+              "The fleet manager does not manage the cluster orders. You can read this cluster but not change it here.",
+          },
+        ],
+      });
+      expect(fakeWriter.applied).toEqual([]);
+    },
+  );
+
+  it.each(writes)(
+    "applyBackupChange refuses %s of a cluster that does not exist, and writes nothing",
+    async (_, change) => {
+      fakeWriter.objects = [backup];
+      expect(await applyBackupChange(orders, change)).toMatchObject({
+        ok: false,
+        errors: [
+          { code: "Stale", message: "The cluster orders does not exist." },
+        ],
+      });
+      expect(fakeWriter.applied).toEqual([]);
+    },
+  );
+
+  it("applyBackupChange refuses to delete a backup of another cluster, and writes nothing", async () => {
+    fakeWriter.objects = [
+      managedOrders,
+      { ...backup, spec: { clusterRef: { name: "legacy" } } },
+    ];
+    expect(await applyBackupChange(orders, remove)).toEqual({
+      ok: false,
+      errors: [
+        {
+          code: "Stale",
+          message:
+            "Backup legacy-1 is a backup of the cluster legacy, not of orders.",
+          ref: remove.delete[0],
+        },
+      ],
+    });
     expect(fakeWriter.applied).toEqual([]);
   });
 });

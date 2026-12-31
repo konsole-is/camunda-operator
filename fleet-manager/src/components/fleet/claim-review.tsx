@@ -2,6 +2,11 @@
 
 import { CircleAlert } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  failedPreview,
+  failedWrite,
+  useSessionRenewals,
+} from "@/lib/auth/browser-session";
 import { objectDiff, type DiffLine } from "@/lib/diff";
 import { equalJSON } from "@/lib/policy";
 import { itemStep, type Step } from "@/lib/fields";
@@ -61,20 +66,21 @@ export type ClaimReviewInput = {
 /**
  * ClaimReview is the review of the pending changes of a session: the diff
  * of the claim, the merged diff of the cluster when mergedLines is given,
- * the impacts, the caution, and the confirm. It previews the change of the session once
- * for each session and intent, and the confirm stays disabled until that
- * preview is clean. A confirm sends one write. An ok write goes to show.
- * Then it calls onWritten, and the parent closes the session. A refused
- * preview or write shows its errors and gives the errors of pending fields
- * to onRefused. It never changes the session.
+ * the impacts, the caution, and the confirm. It previews the change of the
+ * session once for each session and intent, and again after a new sign-in,
+ * and the confirm stays disabled until that preview is clean. A confirm
+ * sends one write. An ok write goes to show. Then it calls onWritten, and
+ * the parent closes the session. A refused preview or write shows its errors
+ * and gives the errors of pending fields to onRefused. It never changes the
+ * session.
  *
  * In direct mode it shows the fields of other tools of the preview in
  * TakeOverChoice, without their Conflict errors, and keeps the confirm
  * disabled while takeOverOpen is true. The choice starts off for each
- * session and intent, so a rebase resets it. When it is on, the review
- * previews the change of withTakeOver, and the confirm writes that change.
- * The diff of the claim then shows the claim that the save leaves: a
- * cleared field of another tool stays in it until the take-over.
+ * session and intent. A rebase and a new sign-in reset it. When it is on,
+ * the review previews the change of withTakeOver, and the confirm writes
+ * that change. The diff of the claim then shows the claim that the save
+ * leaves: a cleared field of another tool stays in it until the take-over.
  * In Git mode it notes each reset field that the preview keeps. With
  * keptByDryRun, saved in Git mode is the claim after the change with each
  * field that the change removes and the preview still holds, as the
@@ -115,6 +121,7 @@ export function ClaimReview<C extends ClaimObject>({
   const [previewed, setPreviewed] = useState<{
     session: Session<C>;
     intent: string;
+    renewals: number;
     result: Preview;
   }>();
   const [takenPreview, setTakenPreview] = useState<{
@@ -124,6 +131,7 @@ export function ClaimReview<C extends ClaimObject>({
   const [choice, setChoice] = useState<{
     session: Session<C>;
     intent: string;
+    renewals: number;
     chosen: boolean;
   }>();
   const [refused, setRefused] = useState<{
@@ -133,6 +141,7 @@ export function ClaimReview<C extends ClaimObject>({
   const [writing, setWriting] = useState(false);
   // A second click arrives before React disables the button.
   const writingNow = useRef(false);
+  const renewals = useSessionRenewals();
   const previewRef = useRef(preview);
   const onRefusedRef = useRef(onRefused);
   useEffect(() => {
@@ -142,7 +151,9 @@ export function ClaimReview<C extends ClaimObject>({
 
   const base = useMemo(() => changeOf(session, intent), [session, intent]);
   const given =
-    previewed?.session === session && previewed.intent === intent
+    previewed?.session === session &&
+    previewed.intent === intent &&
+    previewed.renewals === renewals
       ? previewed.result
       : undefined;
   const ownership = useMemo(
@@ -150,7 +161,10 @@ export function ClaimReview<C extends ClaimObject>({
     [mode, given],
   );
   const chosen =
-    choice?.session === session && choice.intent === intent && choice.chosen;
+    choice?.session === session &&
+    choice.intent === intent &&
+    choice.renewals === renewals &&
+    choice.chosen;
   const effective = useMemo(
     () => (chosen ? withTakeOver(base, ownership) : base),
     [chosen, base, ownership],
@@ -186,29 +200,35 @@ export function ClaimReview<C extends ClaimObject>({
 
   useEffect(() => {
     let current = true;
-    previewOf(previewRef.current, base).then((result) => {
-      if (!current) return;
-      setPreviewed({ session, intent, result });
-      const shown = mode === "direct" ? (result.ownership ?? []) : [];
-      const outcome = outcomeOf(withoutConflicts(result, shown), session);
-      if (!outcome.ok && outcome.fields.length > 0)
-        onRefusedRef.current?.(outcome.fields);
-    });
+    previewRef
+      .current(base)
+      .catch(failedPreview)
+      .then((result) => {
+        if (!current) return;
+        setPreviewed({ session, intent, renewals, result });
+        const shown = mode === "direct" ? (result.ownership ?? []) : [];
+        const outcome = outcomeOf(withoutConflicts(result, shown), session);
+        if (!outcome.ok && outcome.fields.length > 0)
+          onRefusedRef.current?.(outcome.fields);
+      });
     return () => {
       current = false;
     };
-  }, [base, session, intent, mode]);
+  }, [base, session, intent, mode, renewals]);
 
   useEffect(() => {
     if (effective === base) return;
     let current = true;
-    previewOf(previewRef.current, effective).then((result) => {
-      if (!current) return;
-      setTakenPreview({ change: effective, result });
-      const outcome = outcomeOf(result, session);
-      if (!outcome.ok && outcome.fields.length > 0)
-        onRefusedRef.current?.(outcome.fields);
-    });
+    previewRef
+      .current(effective)
+      .catch(failedPreview)
+      .then((result) => {
+        if (!current) return;
+        setTakenPreview({ change: effective, result });
+        const outcome = outcomeOf(result, session);
+        if (!outcome.ok && outcome.fields.length > 0)
+          onRefusedRef.current?.(outcome.fields);
+      });
     return () => {
       current = false;
     };
@@ -248,12 +268,7 @@ export function ClaimReview<C extends ClaimObject>({
     writingNow.current = true;
     setWriting(true);
     try {
-      const result = await apply(effective).catch(
-        (error: unknown): WriteResult => ({
-          ok: false,
-          errors: [{ code: "Unavailable", message: String(error) }],
-        }),
-      );
+      const result = await apply(effective).catch(failedWrite);
       if (result.ok) {
         show(result, `The claim ${session.claim.metadata.name} is saved.`);
         onWritten?.();
@@ -284,7 +299,9 @@ export function ClaimReview<C extends ClaimObject>({
             <TakeOverChoice
               ownership={ownership}
               chosen={chosen}
-              onChoose={(next) => setChoice({ session, intent, chosen: next })}
+              onChoose={(next) =>
+                setChoice({ session, intent, renewals, chosen: next })
+              }
               taken={taken}
             />
           )}
@@ -316,16 +333,6 @@ export function ClaimReview<C extends ClaimObject>({
       onCancel={onCancel}
     />
   );
-}
-
-function previewOf(
-  preview: (change: Change) => Promise<Preview>,
-  change: Change,
-): Promise<Preview> {
-  return preview(change).catch((error: unknown): Preview => ({
-    objects: [],
-    errors: [{ code: "Unavailable", message: String(error) }],
-  }));
 }
 
 function claimOf(preview: Preview, s: Session): KubeObject | undefined {

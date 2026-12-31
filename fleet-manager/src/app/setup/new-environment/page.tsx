@@ -1,4 +1,5 @@
 import { EnvironmentEditorLive } from "@/components/setup/environments/environment-editor";
+import { requirePage } from "@/lib/auth/access";
 import { writeMode } from "@/lib/write/writer";
 import {
   applyEnvironmentChange,
@@ -13,6 +14,7 @@ import { loadEnvironments } from "../environments/load";
 export const dynamic = "force-dynamic";
 
 export default async function NewEnvironmentPage() {
+  await requirePage("admin");
   const [sources, mode] = await Promise.all([
     loadEnvironments(),
     writeMode().catch(() => undefined),

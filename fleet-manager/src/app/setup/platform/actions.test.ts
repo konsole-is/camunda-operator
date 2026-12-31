@@ -5,6 +5,7 @@ import { PLATFORM_SOURCE_KINDS } from "@/components/setup/platform/source-kinds"
 import type { PlatformSources } from "@/components/setup/platform/sources";
 import type { Change } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
+import { captureWriteLog } from "../../../../test/fakes/write-log";
 import {
   applyPlatformConfigChange,
   previewPlatformConfigChange,
@@ -145,6 +146,20 @@ describe("the delete guard of applyPlatformConfigChange", () => {
 
   it("writes an update of a config in use", async () => {
     expect((await applyPlatformConfigChange(configChange())).ok).toBe(true);
+  });
+
+  it("gives a refused delete one log line, and its preview none", async () => {
+    const change = remove("oidc-prod");
+    const lines = captureWriteLog();
+    await previewPlatformConfigChange(change);
+    expect(lines()).toEqual([]);
+    await applyPlatformConfigChange(change);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        intent: change.intent,
+        result: ["Forbidden"],
+      }),
+    ]);
   });
 });
 

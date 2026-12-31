@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { sessionEnded } from "@/lib/auth/browser-session";
 import { type LogFilter, filterLines, parseLogLine } from "./logs";
 import type { LogLine } from "./types";
 
@@ -181,9 +182,14 @@ function follow(
   const open = new Set(Array.from({ length: count }, (_, i) => i));
   let opened = false;
   const read = (event: Event) => JSON.parse((event as MessageEvent).data);
+  const close = () => {
+    events.close();
+    // The server closes the logs when the session ends.
+    void sessionEnded();
+  };
   const done = (source: number) => {
     open.delete(source);
-    if (open.size === 0) events.close();
+    if (open.size === 0) close();
   };
   events.addEventListener("open", () => (opened = true));
   events.addEventListener("line", (event) => {
@@ -205,8 +211,8 @@ function follow(
   // EventSource connects again by itself, and the route would then send
   // the lines that the page already has.
   events.addEventListener("error", () => {
-    events.close();
     if (open.size === 0) return;
+    close();
     on.broke(undefined, CONNECTION_BROKE);
     if (opened) return;
     void refusal(url, abort.signal).then(

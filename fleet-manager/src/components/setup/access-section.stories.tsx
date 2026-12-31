@@ -17,3 +17,8 @@ export const WithTheServiceName: Story = {
 export const WithoutTheServiceName: Story = {
   name: "Without the Service name",
 };
+
+export const WithLogin: Story = {
+  name: "With login",
+  args: { externalUrl: "https://fleet.example.com" },
+};

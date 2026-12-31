@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -29,6 +30,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 )
 
 const (
@@ -57,7 +59,7 @@ func rulesFor(grants []grant) []rbacv1.PolicyRule {
 	return rules
 }
 
-// validChart is a render that passes every check.
+// validChart is a render without login that passes every check.
 func validChart() chart {
 	meta := metav1.ObjectMeta{Name: testName, Namespace: testNamespace, Labels: appLabels}
 	cluster := metav1.ObjectMeta{Name: testName, Labels: appLabels}
@@ -76,8 +78,19 @@ func validChart() chart {
 						ServiceAccountName: testName,
 						SecurityContext:    &corev1.PodSecurityContext{RunAsNonRoot: new(true)},
 						Containers: []corev1.Container{{
-							Name:            "fleet-manager",
-							Env:             []corev1.EnvVar{{Name: "HOSTNAME", Value: "0.0.0.0"}},
+							Name:  "fleet-manager",
+							Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 3000}},
+							Env: []corev1.EnvVar{
+								{Name: "HOSTNAME", Value: "0.0.0.0"},
+								{Name: "FLEET_EXTERNAL_URL"},
+								{Name: "FLEET_AUTH_ISSUER_URL"},
+								{Name: "FLEET_AUTH_CLIENT_ID"},
+								{Name: "FLEET_AUTH_CLIENT_SECRET"},
+								{Name: "FLEET_AUTH_ADMIN_GROUP"},
+								{Name: "FLEET_AUTH_CLUSTER_MANAGER_GROUP"},
+								{Name: "FLEET_AUTH_GROUPS_CLAIM", Value: "groups"},
+								{Name: "FLEET_AUTH_SCOPES", Value: "openid profile email"},
+							},
 							SecurityContext: &corev1.SecurityContext{ReadOnlyRootFilesystem: new(true)},
 							VolumeMounts: []corev1.VolumeMount{
 								{Name: "next-cache", MountPath: "/app/.next/cache"},
@@ -159,6 +172,97 @@ func validChart() chart {
 	}
 }
 
+// publicObjects are the objects of a render with login that a render without
+// login does not have.
+type publicObjects struct {
+	service corev1.Service
+	policy  networkingv1.NetworkPolicy
+	ingress networkingv1.Ingress
+}
+
+func (o *publicObjects) all() []runtime.Object {
+	return []runtime.Object{&o.service, &o.policy, &o.ingress}
+}
+
+// loginChart is a render with login that passes every check.
+func loginChart() (chart, *publicObjects) {
+	loginLabels := maps.Clone(appLabels)
+	loginLabels["fleet.camunda.io/login"] = "true"
+	public := metav1.ObjectMeta{Name: testName + "-public", Namespace: testNamespace, Labels: appLabels}
+
+	c := validChart()
+	c.deployment.Spec.Template.Labels = loginLabels
+	c.deployment.Spec.Template.Spec.Containers[0].Env = []corev1.EnvVar{
+		{Name: "HOSTNAME", Value: "0.0.0.0"},
+		{Name: "FLEET_EXTERNAL_URL", Value: "https://Fleet.example.com:8443"},
+		{Name: "FLEET_AUTH_ISSUER_URL", Value: "https://login.example.com/realms/camunda"},
+		{Name: "FLEET_AUTH_CLIENT_ID", Value: "fleet-manager"},
+		{
+			Name: "FLEET_AUTH_CLIENT_SECRET",
+			ValueFrom: &corev1.EnvVarSource{
+				SecretKeyRef: &corev1.SecretKeySelector{
+					LocalObjectReference: corev1.LocalObjectReference{Name: "fleet-manager-oidc"},
+					Key:                  "client-secret",
+				},
+			},
+		},
+		{Name: "FLEET_AUTH_ADMIN_GROUP", Value: "platform-admins"},
+		{Name: "FLEET_AUTH_CLUSTER_MANAGER_GROUP", Value: "camunda-operators"},
+		{Name: "FLEET_AUTH_GROUPS_CLAIM", Value: "groups"},
+		{Name: "FLEET_AUTH_SCOPES", Value: "openid profile email"},
+	}
+
+	return c, &publicObjects{
+		service: corev1.Service{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Service"},
+			ObjectMeta: public,
+			Spec: corev1.ServiceSpec{
+				Type:     corev1.ServiceTypeClusterIP,
+				Selector: loginLabels,
+				Ports:    []corev1.ServicePort{{Name: "http", Port: 3000, TargetPort: intstr.FromString("http")}},
+			},
+		},
+		policy: networkingv1.NetworkPolicy{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "NetworkPolicy"},
+			ObjectMeta: public,
+			Spec: networkingv1.NetworkPolicySpec{
+				PodSelector: metav1.LabelSelector{MatchLabels: loginLabels},
+				PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress},
+				Ingress: []networkingv1.NetworkPolicyIngressRule{{
+					Ports: []networkingv1.NetworkPolicyPort{{
+						Protocol: new(corev1.ProtocolTCP),
+						Port:     new(intstr.FromInt32(3000)),
+					}},
+				}},
+			},
+		},
+		ingress: networkingv1.Ingress{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "Ingress"},
+			ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, Labels: appLabels},
+			Spec: networkingv1.IngressSpec{
+				TLS: []networkingv1.IngressTLS{{Hosts: []string{"fleet.example.com"}, SecretName: "fleet-manager-tls"}},
+				Rules: []networkingv1.IngressRule{{
+					Host: "fleet.example.com",
+					IngressRuleValue: networkingv1.IngressRuleValue{
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{{
+								Path:     "/",
+								PathType: new(networkingv1.PathTypePrefix),
+								Backend: networkingv1.IngressBackend{
+									Service: &networkingv1.IngressServiceBackend{
+										Name: testName + "-public",
+										Port: networkingv1.ServiceBackendPort{Name: "http"},
+									},
+								},
+							}},
+						},
+					},
+				}},
+			},
+		},
+	}
+}
+
 // render turns c, and the extra objects, into the objects of a render.
 func render(t *testing.T, c chart, extra ...runtime.Object) []*unstructured.Unstructured {
 	t.Helper()
@@ -181,7 +285,7 @@ func render(t *testing.T, c chart, extra ...runtime.Object) []*unstructured.Unst
 func TestCheckEnabledAcceptsTheAppWithEveryRule(t *testing.T) {
 	t.Parallel()
 
-	assert.Empty(t, checkEnabled(render(t, validChart()), testKinds))
+	assert.Empty(t, checkEnabled(render(t, validChart()), testKinds, false))
 }
 
 func TestCheckEnabledRequiresEachObjectOfTheApp(t *testing.T) {
@@ -195,10 +299,14 @@ func TestCheckEnabledRequiresEachObjectOfTheApp(t *testing.T) {
 		return o.GetName() == testName+classSettingsSuffix && o.GetKind() == "ClusterRole"
 	})
 
-	assert.Contains(t, checkEnabled(withoutPolicy, testKinds), "want one NetworkPolicy of the fleet manager, found 0")
 	assert.Contains(
 		t,
-		checkEnabled(withoutClassSettings, testKinds),
+		checkEnabled(withoutPolicy, testKinds, false),
+		"want one NetworkPolicy of the fleet manager, found 0",
+	)
+	assert.Contains(
+		t,
+		checkEnabled(withoutClassSettings, testKinds, false),
 		"want one ClusterRole for class settings of the fleet manager, found 0",
 	)
 }
@@ -226,7 +334,7 @@ func TestCheckEnabledRequiresTheClassSettingsRoleToAggregateOnlyTheLabel(t *test
 					`the ClusterRole for class settings must aggregate only the label ` +
 						`fleet.camunda.io/read-class-settings: "true"`,
 				},
-				checkEnabled(render(t, c), testKinds),
+				checkEnabled(render(t, c), testKinds, false),
 			)
 		})
 	}
@@ -243,7 +351,7 @@ func TestCheckEnabledRefusesRulesOfTheClassSettingsRoleItself(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the ClusterRole for class settings has rules of its own, want only aggregated rules"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -262,7 +370,7 @@ func TestCheckEnabledRequiresTheClassSettingsBindingToTheAppServiceAccount(t *te
 				`want ClusterRole "verify-camunda-operator-fleet-manager-class-settings"`,
 			"the ClusterRoleBinding for class settings does not bind the ServiceAccount of the app",
 		},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -271,7 +379,7 @@ func TestCheckEnabledRequiresAReadRuleForEachOperatorKind(t *testing.T) {
 
 	kinds := append(testKinds, groupResource{"core.camunda.io", "newkinds"})
 
-	problems := checkEnabled(render(t, validChart()), kinds)
+	problems := checkEnabled(render(t, validChart()), kinds, false)
 
 	assert.Contains(t, problems, "the ClusterRole does not allow get on newkinds.core.camunda.io")
 	assert.Contains(t, problems, "the ClusterRole does not allow watch on newkinds.core.camunda.io")
@@ -290,7 +398,7 @@ func TestCheckEnabledRequiresEachVerbOfTheRBACList(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the ClusterRole does not allow delete on environments.fleet.camunda.io"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -307,7 +415,7 @@ func TestCheckEnabledRefusesSettingsRulesInTheClusterRole(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the ClusterRole grants ConfigMaps, but the settings rules belong in the Role of the app namespace"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -324,12 +432,30 @@ func TestCheckEnabledRefusesWildcardsAndExternalSecretWrites(t *testing.T) {
 		},
 	)
 
-	problems := checkEnabled(render(t, c), testKinds)
+	problems := checkEnabled(render(t, c), testKinds, false)
 
 	assert.Equal(t, []string{
 		"the ClusterRole has a wildcard rule on apiGroups [apps], resources [*], verbs [get]",
 		"the ClusterRole allows create on externalsecrets.external-secrets.io, which the app only reads",
 	}, problems)
+}
+
+func TestCheckEnabledRefusesSecretWrites(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.clusterRole.Rules = append(c.clusterRole.Rules, rbacv1.PolicyRule{
+		APIGroups: []string{""},
+		Resources: []string{"secrets"},
+		Verbs:     []string{"create", "update", "patch", "delete"},
+	})
+
+	assert.Equal(t, []string{
+		"the ClusterRole allows create on secrets, which the app only reads",
+		"the ClusterRole allows update on secrets, which the app only reads",
+		"the ClusterRole allows patch on secrets, which the app only reads",
+		"the ClusterRole allows delete on secrets, which the app only reads",
+	}, checkEnabled(render(t, c), testKinds, false))
 }
 
 func TestCheckEnabledRefusesACreateOrADeleteOfCloudNativePGSettings(t *testing.T) {
@@ -347,7 +473,7 @@ func TestCheckEnabledRefusesACreateOrADeleteOfCloudNativePGSettings(t *testing.T
 			"which the app only edits: the operator creates the settings",
 		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
 			"which the app only edits: the operator creates the settings",
-	}, checkEnabled(render(t, c), testKinds))
+	}, checkEnabled(render(t, c), testKinds, false))
 }
 
 func TestCheckEnabledRefusesANamedForbiddenGrant(t *testing.T) {
@@ -373,7 +499,7 @@ func TestCheckEnabledRefusesANamedForbiddenGrant(t *testing.T) {
 		"the ClusterRole allows patch on externalsecrets.external-secrets.io, which the app only reads",
 		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
 			"which the app only edits: the operator creates the settings",
-	}, checkEnabled(render(t, c), testKinds))
+	}, checkEnabled(render(t, c), testKinds, false))
 }
 
 func TestCheckEnabledRequiresAnUnnamedUpdateOfCloudNativePGSettings(t *testing.T) {
@@ -386,7 +512,7 @@ func TestCheckEnabledRequiresAnUnnamedUpdateOfCloudNativePGSettings(t *testing.T
 		}
 	}
 
-	problems := checkEnabled(render(t, c), testKinds)
+	problems := checkEnabled(render(t, c), testKinds, false)
 
 	assert.Contains(t, problems, "the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io")
 	assert.Contains(t, problems, "the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io")
@@ -405,7 +531,7 @@ func TestCheckEnabledRequiresAnUpdateOfCloudNativePGSettings(t *testing.T) {
 	assert.Equal(t, []string{
 		"the ClusterRole does not allow update on cloudnativepgsettings.providers.camunda.io",
 		"the ClusterRole does not allow patch on cloudnativepgsettings.providers.camunda.io",
-	}, checkEnabled(render(t, c), testKinds))
+	}, checkEnabled(render(t, c), testKinds, false))
 }
 
 func TestCheckEnabledRequiresTheSettingsRoleToNameTheConfigMap(t *testing.T) {
@@ -414,7 +540,7 @@ func TestCheckEnabledRequiresTheSettingsRoleToNameTheConfigMap(t *testing.T) {
 	c := validChart()
 	c.role.Rules[1].ResourceNames = nil
 
-	problems := checkEnabled(render(t, c), testKinds)
+	problems := checkEnabled(render(t, c), testKinds, false)
 
 	assert.Contains(t, problems, "the Role allows get on every ConfigMap, want only fleet-manager-settings")
 	assert.Contains(t, problems, "the Role allows update on every ConfigMap, want only fleet-manager-settings")
@@ -430,7 +556,7 @@ func TestCheckEnabledRequiresPatchOnTheSettingsConfigMap(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the Role does not allow patch on the ConfigMap fleet-manager-settings"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -442,7 +568,7 @@ func TestCheckEnabledRequiresTheSettingsRoleInTheAppNamespace(t *testing.T) {
 
 	assert.Contains(
 		t,
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 		`the Role is in namespace "other", want the app namespace "default"`,
 	)
 }
@@ -456,7 +582,7 @@ func TestCheckEnabledRequiresBindingsToTheAppServiceAccount(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the ClusterRoleBinding does not bind the ServiceAccount of the app"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -470,7 +596,7 @@ func TestCheckEnabledRefusesARenderedSettingsConfigMap(t *testing.T) {
 
 	assert.Contains(
 		t,
-		checkEnabled(render(t, validChart(), settings), testKinds),
+		checkEnabled(render(t, validChart(), settings), testKinds, false),
 		"the chart renders the ConfigMap fleet-manager-settings, so an upgrade would overwrite the settings of the admin",
 	)
 }
@@ -481,7 +607,11 @@ func TestCheckEnabledRequiresAPolicyThatRefusesAllIngress(t *testing.T) {
 	c := validChart()
 	c.networkPolicy.Spec.Ingress = []networkingv1.NetworkPolicyIngressRule{{}}
 
-	assert.Equal(t, []string{"the NetworkPolicy allows ingress, want none"}, checkEnabled(render(t, c), testKinds))
+	assert.Equal(
+		t,
+		[]string{"the NetworkPolicy allows ingress, want none"},
+		checkEnabled(render(t, c), testKinds, false),
+	)
 
 	c = validChart()
 	c.networkPolicy.Spec.PodSelector = metav1.LabelSelector{
@@ -491,7 +621,7 @@ func TestCheckEnabledRequiresAPolicyThatRefusesAllIngress(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the NetworkPolicy does not select the fleet manager pod"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -501,7 +631,11 @@ func TestCheckEnabledRequiresAClusterIPService(t *testing.T) {
 	c := validChart()
 	c.service.Spec.Type = corev1.ServiceTypeNodePort
 
-	assert.Equal(t, []string{"the Service has type NodePort, want ClusterIP"}, checkEnabled(render(t, c), testKinds))
+	assert.Equal(
+		t,
+		[]string{"the Service has type NodePort, want ClusterIP"},
+		checkEnabled(render(t, c), testKinds, false),
+	)
 }
 
 func TestCheckEnabledRequiresANonRootPod(t *testing.T) {
@@ -513,7 +647,7 @@ func TestCheckEnabledRequiresANonRootPod(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the fleet manager pod does not set runAsNonRoot: true"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -521,12 +655,12 @@ func TestCheckEnabledRequiresTheServerToListenOnEveryAddress(t *testing.T) {
 	t.Parallel()
 
 	c := validChart()
-	c.deployment.Spec.Template.Spec.Containers[0].Env = nil
+	c.deployment.Spec.Template.Spec.Containers[0].Env[0].Value = ""
 
 	assert.Equal(
 		t,
 		[]string{"the container does not set HOSTNAME=0.0.0.0, so kubectl port-forward cannot reach the server"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -539,7 +673,7 @@ func TestCheckEnabledRequiresAReadOnlyRootFileSystem(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the container does not set readOnlyRootFilesystem: true"},
-		checkEnabled(render(t, c), testKinds),
+		checkEnabled(render(t, c), testKinds, false),
 	)
 }
 
@@ -549,10 +683,229 @@ func TestCheckEnabledRequiresWritableCacheAndTmp(t *testing.T) {
 	c := validChart()
 	c.deployment.Spec.Template.Spec.Containers[0].VolumeMounts = nil
 
-	problems := checkEnabled(render(t, c), testKinds)
+	problems := checkEnabled(render(t, c), testKinds, false)
 
 	assert.Contains(t, problems, "the container has a read-only root file system and no volume at /app/.next/cache")
 	assert.Contains(t, problems, "the container has a read-only root file system and no volume at /tmp")
+}
+
+func TestCheckEnabledAcceptsLoginWithItsIngress(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+
+	assert.Empty(t, checkEnabled(render(t, c, public.all()...), testKinds, true))
+}
+
+func TestCheckEnabledTellsARenderWithLoginFromOneWithout(t *testing.T) {
+	t.Parallel()
+
+	withLogin, public := loginChart()
+
+	assert.Equal(t, []string{
+		"the container sets FLEET_EXTERNAL_URL without login",
+		"the container sets FLEET_AUTH_ISSUER_URL without login",
+		"the container sets FLEET_AUTH_CLIENT_ID without login",
+		"the container sets FLEET_AUTH_ADMIN_GROUP without login",
+		"the container sets FLEET_AUTH_CLUSTER_MANAGER_GROUP without login",
+		"the container sets FLEET_AUTH_CLIENT_SECRET without login",
+		"the pod has the label fleet.camunda.io/login without login",
+		"want 0 public Services, found 1",
+		"want 0 public NetworkPolicies, found 1",
+		"want 0 Ingresses of the fleet manager, found 1",
+	}, checkEnabled(render(t, withLogin, public.all()...), testKinds, false))
+	assert.Equal(t, []string{
+		"the container sets no value for FLEET_EXTERNAL_URL with login",
+		"the container sets no value for FLEET_AUTH_ISSUER_URL with login",
+		"the container sets no value for FLEET_AUTH_CLIENT_ID with login",
+		"the container sets no value for FLEET_AUTH_ADMIN_GROUP with login",
+		"the container sets no value for FLEET_AUTH_CLUSTER_MANAGER_GROUP with login",
+		"FLEET_AUTH_CLIENT_SECRET does not come from the key client-secret of a Secret",
+		"want 1 public Services, found 0",
+		"want 1 public NetworkPolicies, found 0",
+		"want 1 Ingresses of the fleet manager, found 0",
+	}, checkEnabled(render(t, validChart()), testKinds, true))
+}
+
+func TestCheckEnabledRequiresEachLoginVariable(t *testing.T) {
+	t.Parallel()
+
+	c := validChart()
+	c.deployment.Spec.Template.Spec.Containers[0].Env = []corev1.EnvVar{{Name: "HOSTNAME", Value: "0.0.0.0"}}
+
+	assert.Equal(t, []string{
+		"the container does not set FLEET_EXTERNAL_URL",
+		"the container does not set FLEET_AUTH_ISSUER_URL",
+		"the container does not set FLEET_AUTH_CLIENT_ID",
+		"the container does not set FLEET_AUTH_ADMIN_GROUP",
+		"the container does not set FLEET_AUTH_CLUSTER_MANAGER_GROUP",
+		"the container does not set FLEET_AUTH_CLIENT_SECRET",
+		"the container sets no value for FLEET_AUTH_GROUPS_CLAIM",
+		"the container sets no value for FLEET_AUTH_SCOPES",
+	}, checkEnabled(render(t, c), testKinds, false))
+}
+
+func TestCheckEnabledRefusesAClientSecretInTheRender(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	env := c.deployment.Spec.Template.Spec.Containers[0].Env
+	env[4] = corev1.EnvVar{Name: "FLEET_AUTH_CLIENT_SECRET", Value: "the-secret"}
+
+	assert.Equal(
+		t,
+		[]string{"FLEET_AUTH_CLIENT_SECRET does not come from the key client-secret of a Secret"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresThePolicyWithLoginToAllowEverySource(t *testing.T) {
+	t.Parallel()
+
+	peer := []networkingv1.NetworkPolicyPeer{{PodSelector: &metav1.LabelSelector{}}}
+	tests := map[string]func(*networkingv1.NetworkPolicyIngressRule){
+		"one source":   func(r *networkingv1.NetworkPolicyIngressRule) { r.From = peer },
+		"every port":   func(r *networkingv1.NetworkPolicyIngressRule) { r.Ports = nil },
+		"another port": func(r *networkingv1.NetworkPolicyIngressRule) { r.Ports[0].Port = new(intstr.FromInt32(80)) },
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			change(&public.policy.Spec.Ingress[0])
+
+			assert.Equal(
+				t,
+				[]string{"the public NetworkPolicy does not allow exactly the port 3000 from every source"},
+				checkEnabled(render(t, c, public.all()...), testKinds, true),
+			)
+		})
+	}
+}
+
+func TestCheckEnabledRequiresThePublicObjectsToSelectOnlyAPodWithLogin(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]map[string]string{
+		"a pod without login too": appLabels,
+		"another pod":             {"fleet.camunda.io/login": "true", "app.kubernetes.io/component": "other"},
+		"each pod":                nil,
+		"a pod with login of another release": {
+			"fleet.camunda.io/login":      "true",
+			"app.kubernetes.io/component": "fleet-manager",
+		},
+		"each pod with login": {"fleet.camunda.io/login": "true"},
+	}
+	for name, selector := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			public.service.Spec.Selector = selector
+			public.policy.Spec.PodSelector.MatchLabels = selector
+
+			assert.Equal(t, []string{
+				"the public Service does not select only a fleet manager pod with login",
+				"the public NetworkPolicy does not select only a fleet manager pod with login",
+			}, checkEnabled(render(t, c, public.all()...), testKinds, true))
+		})
+	}
+}
+
+func TestCheckEnabledRequiresThePolicyOfEachPodToStayClosedWithLogin(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	c.networkPolicy.Spec.Ingress = public.policy.Spec.Ingress
+
+	assert.Equal(
+		t,
+		[]string{"the NetworkPolicy allows ingress, want none"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresAPublicClusterIPService(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Spec.Type = corev1.ServiceTypeLoadBalancer
+
+	assert.Equal(
+		t,
+		[]string{"the public Service has type LoadBalancer, want ClusterIP"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresThePublicServiceToLeadToThePortOfTheApp(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(*chart, *corev1.Service){
+		"no port":             func(_ *chart, s *corev1.Service) { s.Spec.Ports = nil },
+		"another name":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Name = "web" },
+		"another port":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Port = 80 },
+		"another target port": func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].TargetPort = intstr.FromInt32(80) },
+		"a target port that the container does not have": func(c *chart, _ *corev1.Service) {
+			c.deployment.Spec.Template.Spec.Containers[0].Ports = nil
+		},
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			change(&c, &public.service)
+
+			assert.Equal(
+				t,
+				[]string{"the public Service does not lead from its port http, 3000, to the port of the app"},
+				checkEnabled(render(t, c, public.all()...), testKinds, true),
+			)
+		})
+	}
+}
+
+func TestCheckEnabledAcceptsAPublicServiceWithAShortenedName(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Name = "verify-camunda-op-fleet-manager-public"
+	public.ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Name = public.service.Name
+
+	assert.Empty(t, checkEnabled(render(t, c, public.all()...), testKinds, true))
+}
+
+func TestCheckEnabledRequiresThePublicServiceInTheAppNamespace(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Namespace = "other"
+
+	assert.Equal(
+		t,
+		[]string{`the public Service is in namespace "other", want the app namespace "default"`},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresTheIngressToServeTheHostOfTheExternalURL(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	ingress := &public.ingress
+	ingress.Namespace = "other"
+	ingress.Spec.Rules[0].Host = "other.example.com"
+	ingress.Spec.TLS[0].Hosts = nil
+	ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Name = "other"
+
+	assert.Equal(t, []string{
+		`the Ingress is in namespace "other", want the app namespace "default"`,
+		`the Ingress does not have exactly one rule, for the host "fleet.example.com"`,
+		`the TLS of the Ingress does not cover exactly the host "fleet.example.com"`,
+		`the Ingress does not send every path to the port http of the Service "` + testName + `-public"`,
+	}, checkEnabled(render(t, c, public.all()...), testKinds, true))
 }
 
 func TestCheckDisabledReportsEachAppObject(t *testing.T) {

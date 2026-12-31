@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { get } from "@/lib/k8s/read";
 import { isDNSLabel, isDNSSubdomain } from "@/lib/labels";
 import { brokerPartitions } from "@/lib/observe/partitions";
@@ -8,6 +9,8 @@ import { brokerPartitions } from "@/lib/observe/partitions";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   const params = new URL(request.url).searchParams;
   const namespace = params.get("namespace");
   if (!namespace || !isDNSLabel(namespace)) return badParameter("namespace");

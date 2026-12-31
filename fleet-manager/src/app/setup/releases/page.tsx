@@ -1,4 +1,5 @@
 import { ReleaseListLive } from "@/components/setup/releases/release-list";
+import { requirePage } from "@/lib/auth/access";
 import { writeMode } from "@/lib/write/writer";
 import {
   applyReleaseChange,
@@ -13,6 +14,7 @@ import { loadReleases } from "./load";
 export const dynamic = "force-dynamic";
 
 export default async function ReleasesPage() {
+  await requirePage("admin");
   const [initial, mode] = await Promise.all([
     loadReleases(),
     writeMode().catch(() => undefined),

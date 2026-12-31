@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useId, useState } from "react";
+import { SetupLink } from "@/components/auth/setup-link";
 import { MetricChart } from "@/components/fleet/metric-chart";
 import { NO_PODS, type PodLike, USAGE_UNAVAILABLE } from "./pod-table";
 import { UsageBars } from "@/components/fleet/usage-bars";
@@ -205,12 +205,12 @@ function HistoryBody({
     return (
       <p className="text-sm text-muted">
         Prometheus is not configured, so the charts do not show.{" "}
-        <Link
+        <SetupLink
           href="/setup/settings"
           className="text-info underline underline-offset-2"
         >
           Set the Prometheus URL in Settings
-        </Link>
+        </SetupLink>
       </p>
     );
   }

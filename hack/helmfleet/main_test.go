@@ -57,7 +57,10 @@ func TestAppendValuesAddsTheFleetManagerBlock(t *testing.T) {
 				ConfigMapName string `json:"configMapName"`
 				Key           string `json:"key"`
 			} `json:"extraCACerts"`
-			Settings map[string]any `json:"settings"`
+			Settings    map[string]any `json:"settings"`
+			ExternalURL *string        `json:"externalUrl"`
+			Auth        map[string]any `json:"auth"`
+			Ingress     map[string]any `json:"ingress"`
 		} `json:"fleetManager"`
 	}
 	require.NoError(t, yaml.Unmarshal([]byte(out), &values))
@@ -78,6 +81,14 @@ func TestAppendValuesAddsTheFleetManagerBlock(t *testing.T) {
 		"secretStore": map[string]any{"kind": "", "name": ""},
 		"prometheus":  map[string]any{"url": "", "credentialsSecretRef": ""},
 	}, values.FleetManager.Settings, "the settings keys of contract 6.1")
+	assert.Equal(t, new(""), values.FleetManager.ExternalURL)
+	assert.Equal(t, map[string]any{
+		"issuerUrl": "", "clientId": "", "clientSecretRef": "", "adminGroup": "", "clusterManagerGroup": "",
+		"groupsClaim": "groups", "scopes": "openid profile email",
+	}, values.FleetManager.Auth, "no login by default")
+	assert.Equal(t, map[string]any{
+		"enabled": false, "className": "", "annotations": map[string]any{}, "tlsSecretName": "",
+	}, values.FleetManager.Ingress, "no Ingress by default")
 }
 
 func TestAppendValuesWritesANumericTagAsAString(t *testing.T) {

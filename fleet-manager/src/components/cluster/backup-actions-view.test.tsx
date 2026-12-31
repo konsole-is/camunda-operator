@@ -14,8 +14,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyBackupChange } from "@/app/fleet/clusters/[namespace]/[name]/actions";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { Toast, useWriteToast } from "@/components/fleet/toast";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import type { WriteMode, WriteResult } from "@/lib/write/types";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { managedCluster } from "../../../test/fakes/managed-cluster";
+import { fakeSession } from "../../../test/fakes/session";
 import { fakeWriter } from "../../../test/fakes/writer";
 import type { BackupContext } from "./backup-actions";
 import { BackupHeaderActions, BackupRowActions } from "./backup-actions-view";
@@ -108,6 +111,7 @@ const NAME = "orders-manual-20261110-143005";
 
 beforeEach(() => {
   fakeWriter.reset();
+  fakeWriter.objects = [managedCluster("team-a", "orders")];
   FakeEventSource.instances = [];
   vi.stubGlobal("EventSource", FakeEventSource);
 });
@@ -149,6 +153,7 @@ describe("BackupHeaderActions", () => {
 
   it("back up now writes the same backup in Git mode and does not wait for GitOps", async () => {
     fakeWriter.reset("git" satisfies WriteMode);
+    fakeWriter.objects = [managedCluster("team-a", "orders")];
     header();
     await startBackup();
     await waitFor(() => expect(fakeWriter.applied).toEqual([esBackup]));
@@ -350,6 +355,7 @@ describe("BackupRowActions", () => {
     "delete writes the exact delete of the backup in %s mode",
     async (mode) => {
       fakeWriter.reset(mode);
+      fakeWriter.objects = [managedCluster("team-a", "orders")];
       rowActions(row({ kind: "LogicalBackupRDBMS" }));
       await userEvent.click(screen.getByRole("button", { name: "Delete" }));
       await userEvent.click(
@@ -464,6 +470,21 @@ describe("a request that rejects", () => {
     expect(screen.getByLabelText("Name")).toHaveProperty("value", NAME);
   });
 
+  it("a rejected backup asks for a new sign-in after the session ended", async () => {
+    const session = fakeSession();
+    session.end();
+    renderPage((show) => (
+      <BackupHeaderActions context={context()} apply={rejects} show={show} />
+    ));
+    await startBackup();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      SESSION_ENDED,
+    );
+    expect(screen.getByLabelText("Name")).toHaveProperty("value", NAME);
+    session.stop();
+    vi.unstubAllGlobals();
+  });
+
   it("a rejected delete shows the error, and the next confirm sends the delete again", async () => {
     renderPage((show) => (
       <BackupRowActions
@@ -517,7 +538,7 @@ describe("restore of a backup", () => {
     "restore of a completed backup writes the exact logical restore in %s mode",
     async (mode) => {
       fakeWriter.reset(mode);
-      fakeWriter.objects = [stored];
+      fakeWriter.objects = [managedCluster("team-a", "orders"), stored];
       rowActions(dump(), context({ storage: rdbms }));
       await confirm(await openRestore());
       await waitFor(() =>
@@ -666,6 +687,7 @@ describe("restore of a backup", () => {
 
   it("a refused restore closes the confirm and shows the error", async () => {
     fakeWriter.objects = [
+      managedCluster("team-a", "orders"),
       stored,
       {
         apiVersion: "core.camunda.io/v1",
@@ -786,6 +808,7 @@ describe("restore to a point in time", () => {
     "point in time writes the exact PointInTimeRestore in %s mode",
     async (mode) => {
       fakeWriter.reset(mode);
+      fakeWriter.objects = [managedCluster("team-a", "orders")];
       header(context({ storage: archived(window) }));
       const dialog = await openPoint();
       pick(dialog, "2026-11-09T09:30:15");
@@ -966,6 +989,7 @@ describe("restore to a point in time", () => {
     "after a manual rollback the action writes the exact PointInTimeRestore in %s mode",
     async (mode) => {
       fakeWriter.reset(mode);
+      fakeWriter.objects = [managedCluster("team-a", "orders")];
       header(context({ storage: manual() }));
       const dialog = await openPoint();
       pick(dialog, "2026-11-09T09:30:15");

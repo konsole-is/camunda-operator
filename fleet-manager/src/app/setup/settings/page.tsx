@@ -2,6 +2,8 @@ import { AccessSection } from "@/components/setup/access-section";
 import { MetricsServerLine } from "@/components/setup/metrics-server-line";
 import { PermissionsTable } from "@/components/setup/permissions-table";
 import { SettingsForm } from "@/components/setup/settings-form";
+import { requirePage } from "@/lib/auth/access";
+import { authConfig } from "@/lib/auth/config";
 import { KindMap } from "@/lib/k8s/kinds";
 import { metricsServerFound } from "@/lib/observe/kube";
 import { listSecretRefs } from "@/lib/secrets";
@@ -22,6 +24,7 @@ const TITLE = "font-heading text-3xl font-bold tracking-[-0.02em]";
 const HEADING = "font-heading text-base font-semibold";
 
 export default async function SettingsPage() {
+  await requirePage("admin");
   const namespace = appNamespace();
   const [read, secretNames, metricsServer, permissions] = await Promise.all([
     readSettings().catch((error: unknown) => ({ error: messageOf(error) })),
@@ -63,7 +66,11 @@ export default async function SettingsPage() {
       </section>
       <section className="max-w-2xl space-y-3">
         <h2 className={HEADING}>Access</h2>
-        <AccessSection namespace={namespace} serviceName={appServiceName()} />
+        <AccessSection
+          namespace={namespace}
+          serviceName={appServiceName()}
+          externalUrl={authConfig()?.externalUrl}
+        />
       </section>
       <section className="space-y-3">
         <h2 className={HEADING}>Permissions</h2>

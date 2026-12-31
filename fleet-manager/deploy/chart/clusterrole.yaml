@@ -36,11 +36,11 @@ rules:
   - apiGroups: [""]
     resources: [namespaces]
     verbs: [get, list, watch, create, patch]
-  # The app writes Secret values and shows only their names and keys. The
-  # cache watches Secrets and drops their values before it keeps them.
+  # The app writes no Secrets, and shows only their names and keys. The cache
+  # watches Secrets and drops their values before it keeps them.
   - apiGroups: [""]
     resources: [secrets]
-    verbs: [get, list, watch, create, update, patch]
+    verbs: [get, list, watch]
   # The kinds that the app reads.
   - apiGroups: [core.camunda.io]
     resources:

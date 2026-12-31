@@ -1,4 +1,5 @@
 import { ClassListRoute } from "@/components/setup/server-classes/routes";
+import { requirePage } from "@/lib/auth/access";
 import { SEARCH_CLASSES } from "@/lib/serverclass/kinds";
 
 // The page reads the cache of the server. A static prerender would call the
@@ -6,5 +7,6 @@ import { SEARCH_CLASSES } from "@/lib/serverclass/kinds";
 export const dynamic = "force-dynamic";
 
 export default async function SearchClassesPage() {
+  await requirePage("admin");
   return ClassListRoute({ kind: SEARCH_CLASSES });
 }

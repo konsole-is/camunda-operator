@@ -3,12 +3,14 @@
 import { CircleAlert } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 import { Button } from "@/components/ui/button";
+import { useSessionEnded } from "@/lib/auth/browser-session";
 import type { FieldError } from "@/lib/session";
 
 /**
  * ChangeBar says how many changes wait for review and offers Discard and
  * Review. It renders nothing while count is 0. Review is disabled while
- * blocked is set or errors is not empty. It shows blocked and the errors
+ * blocked is set, errors is not empty, or the session of the person is
+ * over. It shows these reasons: blocked, the sign-in, and the errors
  * without a path; an error with a path shows next to its field. reviewRef
  * gets the Review button.
  */
@@ -27,9 +29,11 @@ export function ChangeBar({
   onDiscard?: () => void;
   onReview?: () => void;
 }): ReactNode {
+  const signIn = useSessionEnded();
   if (count === 0) return null;
   const pathless = errors.filter((e) => e.path === undefined);
   const notes = [
+    ...(signIn ? ["Sign in before you review."] : []),
     ...(blocked ? [blocked] : []),
     ...(errors.length > 0
       ? [
@@ -68,7 +72,7 @@ export function ChangeBar({
         </Button>
         <Button
           ref={reviewRef}
-          disabled={Boolean(blocked) || errors.length > 0}
+          disabled={signIn || Boolean(blocked) || errors.length > 0}
           onClick={() => onReview?.()}
         >
           Review

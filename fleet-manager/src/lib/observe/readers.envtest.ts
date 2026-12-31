@@ -12,6 +12,7 @@ import {
   followPodLog as realFollowPodLog,
 } from "./pod-log";
 import { OBSERVE_FILE_VARIABLE } from "./observe-variable";
+import { isShownPod } from "./shown-pods";
 import type { PodUsage, Unavailable } from "./types";
 
 export { OBSERVE_FILE_VARIABLE };
@@ -88,11 +89,11 @@ export async function podUsage(
 
 /**
  * followPodLog is followPodLog of pod-log.ts, with the lines of observe.yaml
- * for a pod that exists and that the file names, when the pod has the
- * container and the file names that container or no container. That stream
- * gives the last tailLines lines and then closes. Otherwise it returns what
- * the real reader returns, such as PodLogNotFound for a pod that does not
- * exist.
+ * for a pod that isShownPod accepts and that the file names, when the pod
+ * has the container and the file names that container or no container. That
+ * stream gives the last tailLines lines and then closes. Otherwise it
+ * returns what the real reader returns, such as PodLogNotFound for a pod
+ * that does not exist.
  */
 export async function followPodLog(
   req: PodLogRequest,
@@ -103,12 +104,13 @@ export async function followPodLog(
   );
   if (!logs?.length) return realFollowPodLog(req, signal);
   const pod = await get("Pod", req.namespace, req.pod);
+  if (!pod || !(await isShownPod(pod))) return realFollowPodLog(req, signal);
   // As in the real reader, no container means the first container of the pod.
-  const container = req.container ?? pod?.spec?.containers?.[0]?.name;
+  const container = req.container ?? pod.spec?.containers?.[0]?.name;
   const names = [
-    ...(pod?.spec?.containers ?? []),
-    ...(pod?.spec?.initContainers ?? []),
-    ...(pod?.spec?.ephemeralContainers ?? []),
+    ...(pod.spec?.containers ?? []),
+    ...(pod.spec?.initContainers ?? []),
+    ...(pod.spec?.ephemeralContainers ?? []),
   ].map((c) => c.name);
   const log =
     container && names.includes(container)

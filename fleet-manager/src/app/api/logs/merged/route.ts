@@ -1,3 +1,5 @@
+import { requireRoute } from "@/lib/auth/access";
+import { keepAlive } from "@/lib/keep-alive";
 import { MAX_LOG_STREAMS } from "@/lib/observe/logs";
 import {
   PodLogNotFound,
@@ -17,6 +19,8 @@ export const dynamic = "force-dynamic";
 class BadParameter extends Error {}
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   let reqs: PodLogRequest[];
   try {
     reqs = parseRequests(new URL(request.url).searchParams);
@@ -26,7 +30,8 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
-  return new Response(merged(reqs, request.signal), {
+  const ended = AbortSignal.any([request.signal, access.ended]);
+  return new Response(merged(reqs, ended), {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the compression of Next.js from buffering the stream.
@@ -79,6 +84,7 @@ function merged(
   const encoder = new TextEncoder();
   const readers: ReadableStreamDefaultReader<string>[] = [];
   let cancelled = false;
+  let stopKeepAlive: (() => void) | undefined;
   let waiting: (() => void)[] = [];
   const wake = () => {
     const woken = waiting;
@@ -88,10 +94,16 @@ function merged(
   return new ReadableStream<Uint8Array>(
     {
       start(controller) {
+        stopKeepAlive = keepAlive(controller);
+        signal.addEventListener("abort", wake, { once: true });
         // A log is read only while the client reads the answer, so a slow
         // client does not grow the queue of this process.
         const demand = async () => {
-          while (!cancelled && (controller.desiredSize ?? 0) <= 0) {
+          while (
+            !cancelled &&
+            !signal.aborted &&
+            (controller.desiredSize ?? 0) <= 0
+          ) {
             await new Promise<void>((resolve) => waiting.push(resolve));
           }
         };
@@ -130,6 +142,7 @@ function merged(
                 await reader.cancel();
                 return;
               }
+              signal.throwIfAborted();
               const { done, value } = await reader.read();
               if (done) break;
               frame("line", { source, line: value });
@@ -140,6 +153,7 @@ function merged(
           }
         };
         void Promise.all(reqs.map(follow)).then(() => {
+          stopKeepAlive?.();
           if (!cancelled) controller.close();
         });
       },
@@ -148,6 +162,7 @@ function merged(
       },
       async cancel() {
         cancelled = true;
+        stopKeepAlive?.();
         wake();
         await Promise.all(readers.map((r) => r.cancel()));
       },

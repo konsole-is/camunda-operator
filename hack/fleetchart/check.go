@@ -19,6 +19,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -31,6 +32,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
 )
 
@@ -50,7 +52,34 @@ const (
 	// forClassSettings ends the kind of an object of the class settings in
 	// a message.
 	forClassSettings = " for class settings"
+	// appPort is the port of the server in the pod, and portName is its name
+	// in the pod and on the Service.
+	appPort  = 3000
+	portName = "http"
+	// clientSecretVariable holds the client secret of the login, and
+	// clientSecretKey is its key in the Secret of the user.
+	clientSecretVariable = "FLEET_AUTH_CLIENT_SECRET"
+	clientSecretKey      = "client-secret"
+	// loginLabel is on the pod only with login. publicSuffix ends the names
+	// of the Service and the NetworkPolicy that lead traffic from outside to
+	// a pod with that label.
+	loginLabel   = "fleet.camunda.io/login"
+	publicSuffix = "-public"
+	// externalURLVariable holds the address that people open.
+	externalURLVariable = "FLEET_EXTERNAL_URL"
 )
+
+// loginVariables are empty in a render without login.
+var loginVariables = []string{
+	externalURLVariable,
+	"FLEET_AUTH_ISSUER_URL",
+	"FLEET_AUTH_CLIENT_ID",
+	"FLEET_AUTH_ADMIN_GROUP",
+	"FLEET_AUTH_CLUSTER_MANAGER_GROUP",
+}
+
+// defaultedVariables have a value in every render.
+var defaultedVariables = []string{"FLEET_AUTH_GROUPS_CLAIM", "FLEET_AUTH_SCOPES"}
 
 // chart holds the objects of the app in one render, one of each kind.
 type chart struct {
@@ -66,11 +95,17 @@ type chart struct {
 	// grant a read of a settings kind, and classSettingsBinding binds it.
 	classSettingsRole    rbacv1.ClusterRole
 	classSettingsBinding rbacv1.ClusterRoleBinding
+	// The public objects are the exception to one of each kind: a render
+	// without login has none.
+	publicServices []corev1.Service
+	publicPolicies []networkingv1.NetworkPolicy
+	ingresses      []networkingv1.Ingress
 }
 
 // checkEnabled returns a problem for each rule of the app that the render
-// breaks. kinds are the operator kinds that the app must read.
-func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource) []string {
+// breaks. kinds are the operator kinds that the app must read. login says
+// that the render set every login value and the Ingress.
+func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource, login bool) []string {
 	for _, o := range objects {
 		if o.GetKind() == "ConfigMap" && o.GetName() == settingsConfigMap {
 			return []string{
@@ -89,13 +124,17 @@ func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource) [
 	problems = append(problems, checkClassSettings(c)...)
 	problems = append(problems, checkSettingsRole(c.role.Rules)...)
 
-	return append(problems, checkNetwork(c)...)
+	problems = append(problems, checkLoginVariables(c, login)...)
+	problems = append(problems, checkNetwork(c)...)
+	problems = append(problems, checkPublicAccess(c, login)...)
+
+	return append(problems, checkIngress(c, login)...)
 }
 
 // collect converts the objects of the app into a chart. It returns a problem
-// for each kind that the render does not hold exactly once. A ClusterRole
-// and a ClusterRoleBinding whose names end with classSettingsSuffix count
-// as the objects of the class settings.
+// for each kind that the render does not hold exactly once, except the public
+// objects. A ClusterRole and a ClusterRoleBinding whose names end with
+// classSettingsSuffix count as the objects of the class settings.
 func collect(objects []*unstructured.Unstructured) (chart, []string) {
 	var c chart
 	targets := map[string]any{
@@ -113,6 +152,15 @@ func collect(objects []*unstructured.Unstructured) (chart, []string) {
 	found := map[string]int{}
 	var problems []string
 	for _, o := range objects {
+		if isApp(o) {
+			public, err := c.collectPublic(o)
+			if err != nil {
+				problems = append(problems, fmt.Sprintf("%s %s: %v", o.GetKind(), o.GetName(), err))
+			}
+			if public {
+				continue
+			}
+		}
 		key := o.GetKind()
 		if strings.HasSuffix(o.GetName(), classSettingsSuffix) {
 			key += forClassSettings
@@ -133,6 +181,25 @@ func collect(objects []*unstructured.Unstructured) (chart, []string) {
 	}
 
 	return c, problems
+}
+
+// collectPublic adds o to the public objects of c, and reports whether o is one.
+func (c *chart) collectPublic(o *unstructured.Unstructured) (bool, error) {
+	converter := runtime.DefaultUnstructuredConverter
+	named := strings.HasSuffix(o.GetName(), publicSuffix)
+	switch {
+	case o.GetKind() == "Ingress":
+		c.ingresses = append(c.ingresses, networkingv1.Ingress{})
+		return true, converter.FromUnstructured(o.Object, &c.ingresses[len(c.ingresses)-1])
+	case o.GetKind() == "Service" && named:
+		c.publicServices = append(c.publicServices, corev1.Service{})
+		return true, converter.FromUnstructured(o.Object, &c.publicServices[len(c.publicServices)-1])
+	case o.GetKind() == "NetworkPolicy" && named:
+		c.publicPolicies = append(c.publicPolicies, networkingv1.NetworkPolicy{})
+		return true, converter.FromUnstructured(o.Object, &c.publicPolicies[len(c.publicPolicies)-1])
+	}
+
+	return false, nil
 }
 
 func isApp(o *unstructured.Unstructured) bool {
@@ -400,6 +467,67 @@ func checkSettingsRole(rules []rbacv1.PolicyRule) []string {
 	return problems
 }
 
+// checkLoginVariables returns a problem for each login variable that the
+// container does not set, or that has a value without login or none with
+// login. The client secret must come from a Secret, so that the render and
+// the Helm release never hold it.
+func checkLoginVariables(c chart, login bool) []string {
+	var problems []string
+	for _, name := range loginVariables {
+		v := variable(c, name)
+		switch {
+		case v == nil:
+			problems = append(problems, "the container does not set "+name)
+		case login && v.Value == "":
+			problems = append(problems, fmt.Sprintf("the container sets no value for %s with login", name))
+		case !login && *v != (corev1.EnvVar{Name: name}):
+			problems = append(problems, fmt.Sprintf("the container sets %s without login", name))
+		}
+	}
+
+	secret := variable(c, clientSecretVariable)
+	switch {
+	case secret == nil:
+		problems = append(problems, "the container does not set "+clientSecretVariable)
+	case login && !fromClientSecretKey(secret):
+		problems = append(
+			problems,
+			fmt.Sprintf("%s does not come from the key %s of a Secret", clientSecretVariable, clientSecretKey),
+		)
+	case !login && *secret != (corev1.EnvVar{Name: clientSecretVariable}):
+		problems = append(problems, fmt.Sprintf("the container sets %s without login", clientSecretVariable))
+	}
+
+	for _, name := range defaultedVariables {
+		if v := variable(c, name); v == nil || v.Value == "" {
+			problems = append(problems, "the container sets no value for "+name)
+		}
+	}
+
+	return problems
+}
+
+// variable returns the environment variable called name of the app
+// container, or nil.
+func variable(c chart, name string) *corev1.EnvVar {
+	for _, container := range c.deployment.Spec.Template.Spec.Containers {
+		for _, v := range container.Env {
+			if v.Name == name {
+				return &v
+			}
+		}
+	}
+
+	return nil
+}
+
+func fromClientSecretKey(v *corev1.EnvVar) bool {
+	return v.Value == "" && v.ValueFrom != nil && v.ValueFrom.SecretKeyRef != nil &&
+		v.ValueFrom.SecretKeyRef.Name != "" && v.ValueFrom.SecretKeyRef.Key == clientSecretKey
+}
+
+// checkNetwork returns a problem when the policy of each pod allows traffic,
+// with login too: only the public policy allows it.
 func checkNetwork(c chart) []string {
 	policy := c.networkPolicy.Spec
 	var problems []string
@@ -415,6 +543,194 @@ func checkNetwork(c chart) []string {
 	}
 
 	return problems
+}
+
+// checkPublicAccess returns a problem when traffic from outside can lead to a
+// pod without login. During an upgrade that turns login on or off, a pod of
+// each kind can run.
+func checkPublicAccess(c chart, login bool) []string {
+	var problems []string
+	want := 0
+	if login {
+		want = 1
+	}
+	if _, ok := c.deployment.Spec.Template.Labels[loginLabel]; ok && !login {
+		problems = append(problems, fmt.Sprintf("the pod has the label %s without login", loginLabel))
+	}
+	if len(c.publicServices) != want {
+		problems = append(problems, fmt.Sprintf("want %d public Services, found %d", want, len(c.publicServices)))
+	}
+	if len(c.publicPolicies) != want {
+		problems = append(
+			problems,
+			fmt.Sprintf("want %d public NetworkPolicies, found %d", want, len(c.publicPolicies)),
+		)
+	}
+	if !login || len(problems) > 0 {
+		return problems
+	}
+
+	if namespace := c.publicServices[0].Namespace; namespace != c.deployment.Namespace {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the public Service is in namespace %q, want the app namespace %q",
+				namespace,
+				c.deployment.Namespace,
+			),
+		)
+	}
+	service := c.publicServices[0].Spec
+	if service.Type != "" && service.Type != corev1.ServiceTypeClusterIP {
+		problems = append(problems, fmt.Sprintf("the public Service has type %s, want ClusterIP", service.Type))
+	}
+	if !selectsOnlyLogin(c, labels.SelectorFromSet(service.Selector)) {
+		problems = append(problems, "the public Service does not select only a fleet manager pod with login")
+	}
+	if !leadsToApp(c, service.Ports) {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the public Service does not lead from its port %s, %d, to the port of the app",
+				portName,
+				appPort,
+			),
+		)
+	}
+
+	policy := c.publicPolicies[0].Spec
+	selector, err := metav1.LabelSelectorAsSelector(&policy.PodSelector)
+	if err != nil || !selectsOnlyLogin(c, selector) {
+		problems = append(problems, "the public NetworkPolicy does not select only a fleet manager pod with login")
+	}
+	allowed := []networkingv1.NetworkPolicyIngressRule{{
+		Ports: []networkingv1.NetworkPolicyPort{{
+			Protocol: new(corev1.ProtocolTCP),
+			Port:     new(intstr.FromInt32(appPort)),
+		}},
+	}}
+	if !equality.Semantic.DeepEqual(policy.Ingress, allowed) {
+		problems = append(
+			problems,
+			fmt.Sprintf("the public NetworkPolicy does not allow exactly the port %d from every source", appPort),
+		)
+	}
+
+	return problems
+}
+
+// selectsOnlyLogin reports whether the selector matches the pod of c, and has
+// each label of the Deployment selector and loginLabel. A selector with fewer
+// labels can match a pod of another release.
+func selectsOnlyLogin(c chart, selector labels.Selector) bool {
+	spec := c.deployment.Spec
+	if spec.Selector == nil {
+		return false
+	}
+
+	want := map[string]string{loginLabel: "true"}
+	maps.Copy(want, spec.Selector.MatchLabels)
+
+	return selector.String() == labels.SelectorFromSet(want).String() &&
+		selector.Matches(labels.Set(spec.Template.Labels))
+}
+
+func leadsToApp(c chart, ports []corev1.ServicePort) bool {
+	want := []corev1.ServicePort{{Name: portName, Port: appPort, TargetPort: intstr.FromString(portName)}}
+	named := func(container corev1.Container) bool {
+		return slices.ContainsFunc(container.Ports, func(p corev1.ContainerPort) bool {
+			return p.Name == portName && p.ContainerPort == appPort
+		})
+	}
+
+	return equality.Semantic.DeepEqual(ports, want) &&
+		slices.ContainsFunc(c.deployment.Spec.Template.Spec.Containers, named)
+}
+
+// checkIngress returns a problem when a render without login has an Ingress,
+// or when the Ingress of a render with login does not serve the host of the
+// external URL, over TLS, from the public Service.
+func checkIngress(c chart, login bool) []string {
+	want := 0
+	if login {
+		want = 1
+	}
+	if len(c.ingresses) != want {
+		return []string{fmt.Sprintf("want %d Ingresses of the fleet manager, found %d", want, len(c.ingresses))}
+	}
+	if !login {
+		return nil
+	}
+
+	var problems []string
+	var publicName string
+	if len(c.publicServices) == 1 {
+		publicName = c.publicServices[0].Name
+	}
+	ingress := c.ingresses[0]
+	if ingress.Namespace != c.deployment.Namespace {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the Ingress is in namespace %q, want the app namespace %q",
+				ingress.Namespace,
+				c.deployment.Namespace,
+			),
+		)
+	}
+
+	host := externalHost(c)
+	rules := ingress.Spec.Rules
+	if len(rules) != 1 || rules[0].Host != host {
+		problems = append(
+			problems,
+			fmt.Sprintf("the Ingress does not have exactly one rule, for the host %q", host),
+		)
+	}
+	if tls := ingress.Spec.TLS; len(tls) != 1 || !slices.Equal(tls[0].Hosts, []string{host}) {
+		problems = append(
+			problems,
+			fmt.Sprintf("the TLS of the Ingress does not cover exactly the host %q", host),
+		)
+	}
+
+	paths := []networkingv1.HTTPIngressPath{{
+		Path:     "/",
+		PathType: new(networkingv1.PathTypePrefix),
+		Backend: networkingv1.IngressBackend{
+			Service: &networkingv1.IngressServiceBackend{
+				Name: publicName,
+				Port: networkingv1.ServiceBackendPort{Name: portName},
+			},
+		},
+	}}
+	if len(rules) != 1 || rules[0].HTTP == nil || !equality.Semantic.DeepEqual(rules[0].HTTP.Paths, paths) {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the Ingress does not send every path to the port %s of the Service %q",
+				portName,
+				publicName,
+			),
+		)
+	}
+
+	return problems
+}
+
+// externalHost returns the host of the external URL in lower case, as an
+// Ingress needs it, without the port. It is empty when the URL is not valid.
+func externalHost(c chart) string {
+	v := variable(c, externalURLVariable)
+	if v == nil {
+		return ""
+	}
+	parsed, err := url.Parse(v.Value)
+	if err != nil {
+		return ""
+	}
+
+	return strings.ToLower(parsed.Hostname())
 }
 
 // checkDisabled returns a problem for each object of the app, found by its

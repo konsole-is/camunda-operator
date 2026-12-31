@@ -93,6 +93,7 @@ nav:
   - Observability: observability.md
   - Fleet manager:
       - Install the fleet manager: fleet-manager/install.md
+      - Sign-in and roles: fleet-manager/sign-in.md
       - Fleet manager settings: fleet-manager/settings.md
       - Create a cluster: fleet-manager/create-a-cluster.md
       - Change a cluster: fleet-manager/change-a-cluster.md

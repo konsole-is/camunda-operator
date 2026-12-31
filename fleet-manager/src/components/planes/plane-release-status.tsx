@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SetupLink } from "@/components/auth/setup-link";
 import { hrefOf } from "@/components/setup/management-releases/model";
 import type { Resource } from "@/lib/k8s/kinds";
 import { currentCondition } from "@/lib/planes/conditions";
@@ -8,6 +8,7 @@ import {
   selectedRelease,
   VERSION_LABEL,
 } from "@/lib/planes/versions";
+import { DowngradeLink } from "./downgrade-link";
 
 type Plane = Resource<"CamundaManagementCluster">;
 type Claim = Resource<"CamundaManagementClusterClaim">;
@@ -115,12 +116,12 @@ export function PlaneReleaseStatus({
         unread ? (
           <p>Waiting for current data on management release {name}.</p>
         ) : release ? (
-          <Link
+          <SetupLink
             className="inline-flex min-h-6 w-fit items-center break-all underline"
             href={hrefOf(name)}
           >
             {name}
-          </Link>
+          </SetupLink>
         ) : (
           <p>Management release {name} does not exist.</p>
         )
@@ -152,12 +153,9 @@ export function PlaneReleaseStatus({
         </p>
       )}
       {refused && name && claim && (
-        <Link
-          className="inline-flex min-h-6 w-fit items-center break-all underline"
-          href={hrefOf(name) + "?tab=rollout"}
-        >
+        <DowngradeLink release={name}>
           Review the refused downgrade on the rollout page
-        </Link>
+        </DowngradeLink>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left">

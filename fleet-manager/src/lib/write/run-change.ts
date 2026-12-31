@@ -1,12 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import type { Person } from "@/lib/auth/person";
 import {
   apiVersionOf,
   isKindName,
   KindMap,
   type KindName,
 } from "@/lib/k8s/kinds";
-import { ENVIRONMENT_LABEL } from "@/lib/labels";
+import { ENVIRONMENT_LABEL, isManaged } from "@/lib/labels";
 import {
   type BackupLike,
   CLEANUP_FINALIZER,
@@ -22,7 +23,10 @@ import {
 } from "@/lib/policy";
 import { existsError, staleError } from "./errors";
 import { MAX_KEEP_PATHS } from "./ownership";
+import { newNamespaceRefusals } from "./new-namespace";
+import { recordWrite } from "./record";
 import { refKey, refOf } from "./refs";
+import { releaseNamespaceRefusals } from "./release-namespace";
 import type {
   ApiError,
   Change,
@@ -33,6 +37,7 @@ import type {
   WriteMode,
   WriteResult,
 } from "./types";
+import { takenNameRefusals } from "./taken-names";
 import { firstExisting, getWriter, listObjects, readLive } from "./writer";
 
 /** kubeObjectSchema accepts an object with apiVersion, kind, and metadata.name, and keeps every other field. */
@@ -289,42 +294,51 @@ export const CLAIM_DELETE_ATTEMPTS = 5;
  * and the generation. A failed read gives Unavailable.
  */
 export async function runClaimDelete(
+  person: Person,
   input: unknown,
   kind: ClaimKind,
 ): Promise<WriteResult> {
-  const parsed = claimDeleteSchema(kind).safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
-  const change = parsed.data;
-  const ref = change.delete![0];
-  try {
-    const writer = await getWriter();
-    for (let attempt = 0; attempt < CLAIM_DELETE_ATTEMPTS; attempt++) {
-      const live = await readLive(ref);
-      const refusal =
-        reviewRefusalOf(change, ref, live) ??
-        (await cleanupRefusalOf(ref, live!, writer.mode));
-      if (refusal !== undefined) return { ok: false, errors: [refusal] };
-      if (writer.mode === "git") return await writer.apply(change);
-      const result = await writer.apply({
-        ...change,
-        preconditions: { [refKey(ref)]: live!.metadata.resourceVersion ?? "" },
-      });
-      if (result.ok || !result.errors.every((e) => e.code === "Stale"))
-        return result;
+  return recordWrite(person, input, async (began) => {
+    const checked = await checkedChange(person, input, claimDeleteSchema(kind));
+    if ("errors" in checked) return { ok: false, errors: checked.errors };
+    const { change } = checked;
+    const ref = change.delete![0];
+    try {
+      const writer = await getWriter();
+      began(writer.mode);
+      for (let attempt = 0; attempt < CLAIM_DELETE_ATTEMPTS; attempt++) {
+        const live = await readLive(ref);
+        const refusal =
+          reviewRefusalOf(change, ref, live) ??
+          (await cleanupRefusalOf(ref, live!, writer.mode));
+        if (refusal !== undefined) return { ok: false, errors: [refusal] };
+        if (writer.mode === "git") return await writer.apply(change, person);
+        const result = await writer.apply(
+          {
+            ...change,
+            preconditions: {
+              [refKey(ref)]: live!.metadata.resourceVersion ?? "",
+            },
+          },
+          person,
+        );
+        if (result.ok || !result.errors.every((e) => e.code === "Stale"))
+          return result;
+      }
+    } catch (error) {
+      return { ok: false, errors: [unavailable(error)] };
     }
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return {
-    ok: false,
-    errors: [
-      {
-        code: "Stale",
-        message: `The ${ref.kind} ${ref.name} kept changing during the delete. Delete it again.`,
-        ref,
-      },
-    ],
-  };
+    return {
+      ok: false,
+      errors: [
+        {
+          code: "Stale",
+          message: `The ${ref.kind} ${ref.name} kept changing during the delete. Delete it again.`,
+          ref,
+        },
+      ],
+    };
+  });
 }
 
 /**
@@ -333,12 +347,13 @@ export async function runClaimDelete(
  * another UID or generation, or lost its cleanup finalizer.
  */
 export async function previewClaimDelete(
+  person: Person,
   input: unknown,
   kind: ClaimKind,
 ): Promise<Preview> {
-  const parsed = claimDeleteSchema(kind).safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
-  const change = parsed.data;
+  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
+  const { change } = checked;
   const ref = change.delete![0];
   try {
     const live = await readLive(ref);
@@ -457,32 +472,30 @@ export const claimBatchChangeSchema: z.ZodType<Change> = changeSchema.refine(
  * ref. When these checks cannot read the claims or the backups, it gives
  * Unavailable.
  */
-export async function runClaimMove(input: unknown): Promise<WriteResult> {
-  const parsed = claimBatchChangeSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
-  try {
-    const refusals = await moveRefusalsOf(parsed.data);
-    if (refusals.length > 0) return { ok: false, errors: refusals };
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return runChange(parsed.data, claimBatchChangeSchema);
+export async function runClaimMove(
+  person: Person,
+  input: unknown,
+): Promise<WriteResult> {
+  return runChange(person, input, claimBatchChangeSchema, moveRefusalsOf);
 }
 
 /**
  * previewClaimMove is runPreview with claimBatchChangeSchema. It gives no
  * objects and the errors of runClaimMove when that refuses the change.
  */
-export async function previewClaimMove(input: unknown): Promise<Preview> {
-  const parsed = claimBatchChangeSchema.safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
+export async function previewClaimMove(
+  person: Person,
+  input: unknown,
+): Promise<Preview> {
+  const checked = await checkedChange(person, input, claimBatchChangeSchema);
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
-    const refusals = await moveRefusalsOf(parsed.data);
+    const refusals = await moveRefusalsOf(checked.change);
     if (refusals.length > 0) return { objects: [], errors: refusals };
   } catch (error) {
     return { objects: [], errors: [unavailable(error)] };
   }
-  return runPreview(parsed.data, claimBatchChangeSchema);
+  return runPreview(person, checked.change, claimBatchChangeSchema);
 }
 
 const MOVE_FIELDS = ["releaseRef", "allowVersionDowngrade"];
@@ -641,30 +654,32 @@ export function backupChangeSchema(cluster: {
 
 /**
  * runBackupChange is runChange with backupChangeSchema(cluster). Each
- * refusal below gives Stale and writes nothing. A new backup fails when a
- * backup of either kind in the namespace has its name, and a new restore
- * when a restore of any kind there has its name. A new restore also fails
- * while a restore of the cluster is not Completed or Failed, and a new
- * logical restore when its backup does not exist, is not Completed, is
- * being deleted, or is a backup of another cluster. A delete fails while a logical restore that
- * is not Completed or Failed reads the backup. When these checks cannot
- * read the backups or the restores, it gives Unavailable and writes
- * nothing.
+ * change of a cluster without a claim gives Forbidden and writes nothing.
+ * Each refusal below gives Stale and writes nothing. A change fails when
+ * the cluster does not exist, and a delete when the backup is of another
+ * cluster. A new backup fails when a backup of either kind in the namespace
+ * has its name, and a new restore when a restore of any kind there has its
+ * name. A new restore also fails while a restore of the cluster is not
+ * Completed or Failed, and a new logical restore when its backup does not
+ * exist, is not Completed, is being deleted, or is a backup of another
+ * cluster. A delete fails while a logical restore that is not Completed or
+ * Failed reads the backup. When these checks cannot read the cluster, the
+ * backups, or the restores, it gives Unavailable and writes nothing.
  */
 export async function runBackupChange(
+  person: Person,
   cluster: { namespace: string; name: string },
   input: unknown,
 ): Promise<WriteResult> {
-  const schema = backupChangeSchema(cluster);
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
-  try {
-    const refusal = await backupRefusalOf(cluster, parsed.data);
-    if (refusal !== undefined) return { ok: false, errors: [refusal] };
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return runChange(parsed.data, schema);
+  return runChange(
+    person,
+    input,
+    backupChangeSchema(cluster),
+    async (change) => {
+      const refusal = await backupRefusalOf(cluster, change);
+      return refusal === undefined ? [] : [refusal];
+    },
+  );
 }
 
 const RESTORE_OF = {
@@ -684,6 +699,7 @@ const RESTORE_KINDS = [
 ] as const;
 
 type Stored = KubeObject & {
+  metadata: { labels?: Record<string, string> };
   spec?: {
     backupRef?: { name?: string };
     clusterRef?: { name?: string };
@@ -709,6 +725,8 @@ async function backupRefusalOf(
   change: Change,
 ): Promise<ApiError | undefined> {
   const { namespace } = cluster;
+  const unmanaged = await unmanagedRefusalOf(cluster);
+  if (unmanaged !== undefined) return unmanaged;
   const [object] = change.apply;
   if (object !== undefined && !BACKUP_KINDS.includes(object.kind)) {
     return restoreRefusalOf(cluster, object as Stored);
@@ -725,6 +743,15 @@ async function backupRefusalOf(
     return taken === undefined ? undefined : existsError(taken);
   }
   const ref = change.delete![0];
+  const backup = (await readLive(ref)) as Stored | undefined;
+  const of = backup?.spec?.clusterRef?.name;
+  if (backup !== undefined && of !== cluster.name) {
+    return {
+      code: "Stale",
+      message: `Backup ${ref.name} is a backup of the cluster ${of}, not of ${cluster.name}.`,
+      ref,
+    };
+  }
   const restores = await listStored(
     RESTORE_OF[ref.kind as keyof typeof RESTORE_OF],
     namespace,
@@ -739,6 +766,34 @@ async function backupRefusalOf(
         message: `Restore ${reader.metadata.name} reads the backup ${ref.name}. Delete the backup after the restore ends.`,
         ref,
       };
+}
+
+async function unmanagedRefusalOf(cluster: {
+  namespace: string;
+  name: string;
+}): Promise<ApiError | undefined> {
+  const { namespace, name } = cluster;
+  const kind = "CamundaCluster";
+  const ref = {
+    apiVersion: apiVersionOf(KindMap[kind]),
+    kind,
+    namespace,
+    name,
+  };
+  const live = await readLive(ref);
+  if (live === undefined) {
+    return {
+      code: "Stale",
+      message: `The cluster ${name} does not exist.`,
+      ref,
+    };
+  }
+  if (isManaged(live as Stored)) return undefined;
+  return {
+    code: "Forbidden",
+    message: `The fleet manager does not manage the cluster ${name}. You can read this cluster but not change it here.`,
+    ref,
+  };
 }
 
 async function restoreRefusalOf(
@@ -871,8 +926,11 @@ export const createChangeSchema: z.ZodType<Change> = changeSchema.refine(
 );
 
 /** createClaim writes a create change: runChange with createChangeSchema. */
-export async function createClaim(input: unknown): Promise<WriteResult> {
-  return runChange(input, createChangeSchema);
+export async function createClaim(
+  person: Person,
+  input: unknown,
+): Promise<WriteResult> {
+  return runChange(person, input, createChangeSchema);
 }
 
 /**
@@ -985,21 +1043,36 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
 
 /**
  * runChange is the one helper that a server action calls to write. It
- * checks input with schema, applies it with the writer of getWriter, and
- * returns the result. It never throws: input that schema refuses gives one
- * Invalid per issue, and a writer that throws gives Unavailable.
+ * checks input with schema, applies it for person with the writer of
+ * getWriter, logs one line for it, and returns the result. It never throws:
+ * input that schema refuses gives one Invalid per issue, an object that
+ * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden,
+ * a claim that takenNameRefusals names gives Stale, and a check or a writer
+ * that throws gives Unavailable. check gives the errors of a change that
+ * the caller refuses, or none, or the change to write in its place, which
+ * runChange does not check again.
  */
 export async function runChange(
+  person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
+  check?: (change: Change) => Promise<ApiError[] | Change>,
 ): Promise<WriteResult> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: issuesOf(parsed.error) };
-  try {
-    return await (await getWriter()).apply(parsed.data);
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
+  return recordWrite(person, input, async (began) => {
+    try {
+      const checked = await checkedChange(person, input, schema);
+      if ("errors" in checked) return { ok: false, errors: checked.errors };
+      const found = (await check?.(checked.change)) ?? [];
+      if (Array.isArray(found) && found.length > 0)
+        return { ok: false, errors: found };
+      const change = Array.isArray(found) ? checked.change : found;
+      const writer = await getWriter();
+      began(change.directOnly ? "direct" : writer.mode);
+      return await writer.apply(change, person);
+    } catch (error) {
+      return { ok: false, errors: [unavailable(error)] };
+    }
+  });
 }
 
 /**
@@ -1009,15 +1082,36 @@ export async function runChange(
  * no objects and the errors of runChange.
  */
 export async function runPreview(
+  person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
 ): Promise<Preview> {
-  const parsed = schema.safeParse(input);
-  if (!parsed.success) return { objects: [], errors: issuesOf(parsed.error) };
+  const checked = await checkedChange(person, input, schema);
+  if ("errors" in checked) return { objects: [], errors: checked.errors };
   try {
-    return await (await getWriter()).preview(parsed.data);
+    return await (await getWriter()).preview(checked.change);
   } catch (error) {
     return { objects: [], errors: [unavailable(error)] };
+  }
+}
+
+// checkedChange gives the change of input, or why person cannot write it.
+async function checkedChange(
+  person: Person,
+  input: unknown,
+  schema: z.ZodType<Change>,
+): Promise<{ change: Change } | { errors: ApiError[] }> {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) return { errors: issuesOf(parsed.error) };
+  try {
+    const errors = releaseNamespaceRefusals(person, parsed.data);
+    if (errors.length === 0)
+      errors.push(...(await newNamespaceRefusals(person, parsed.data)));
+    if (errors.length === 0)
+      errors.push(...(await takenNameRefusals(parsed.data)));
+    return errors.length > 0 ? { errors } : { change: parsed.data };
+  } catch (error) {
+    return { errors: [unavailable(error)] };
   }
 }
 

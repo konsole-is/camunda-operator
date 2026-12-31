@@ -10,12 +10,17 @@ import {
 } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PersonProvider } from "@/components/auth/person-context";
+import { SessionEndedBanner } from "@/components/auth/session-ended-banner";
+import { SESSION_ENDED } from "@/lib/auth/browser-session";
 import { pathFrom, type Step } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import { CLAIM_LABEL, REVISION_ANNOTATION } from "@/lib/labels";
 import { claimAfter, setValue, valueAt } from "@/lib/session";
 import type { Change, KubeObject, WriteResult } from "@/lib/write/types";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { carl } from "../../../test/fakes/people";
+import { fakeSession } from "../../../test/fakes/session";
 import {
   CHANGES_OFF,
   ClaimEditProvider,
@@ -401,6 +406,84 @@ describe("ClaimEditProvider", () => {
         "Waiting for GitOps to apply your last change. The page shows the live claim until GitOps applies it.",
       ),
     ).toBeTruthy();
+  });
+
+  it("keeps the change when the session ends, and saves it after a new sign-in", async () => {
+    const session = fakeSession(null);
+    const { actions: working, applied } = fakeActions();
+    let signedIn = true;
+    const guarded =
+      <R,>(action: (change: Change) => Promise<R>) =>
+      async (change: Change) => {
+        if (!signedIn) throw new Error("An unexpected response");
+        return action(change);
+      };
+    const { unmount } = render(
+      <PersonProvider person={carl} endsAt={Date.now() + 60_000}>
+        <SessionEndedBanner />
+        <QueryClientProvider client={new QueryClient()}>
+          <GitPushesProvider>
+            <ClaimEditProvider
+              host={host()}
+              actions={{
+                preview: guarded(working.preview),
+                apply: guarded(working.apply),
+              }}
+            >
+              <Probe />
+            </ClaimEditProvider>
+          </GitPushesProvider>
+        </QueryClientProvider>
+      </PersonProvider>,
+    );
+    click("Suspend");
+    openReview();
+
+    signedIn = false;
+    session.end();
+    await confirm("Save");
+    expect(await within(dialog()!).findByText(SESSION_ENDED)).toBeTruthy();
+    fireEvent.click(within(dialog()!).getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("link", { name: "Open sign-in" })).toBeTruthy();
+    expect(screen.getByText("Pending 1")).toBeTruthy();
+    expect(screen.getByText("Suspended true")).toBeTruthy();
+    expect(within(bar()!).getByText("Sign in before you review.")).toBeTruthy();
+    expect(applied).toEqual([]);
+
+    signedIn = true;
+    session.renew();
+    await session.focus();
+    expect(screen.queryByRole("link", { name: "Open sign-in" })).toBeNull();
+    expect(screen.getByText("Suspended true")).toBeTruthy();
+    openReview();
+    await confirm("Save");
+    await waitFor(() => expect(applied).toHaveLength(1));
+    expect(applied[0].apply[0]).toMatchObject({ spec: { suspend: true } });
+    await waitFor(() => expect(screen.getByText("Pending 0")).toBeTruthy());
+    unmount();
+  });
+
+  it("checks the change again when the person signs in while the review is open", async () => {
+    const session = fakeSession();
+    session.end();
+    const { actions } = fakeActions();
+    let signedIn = false;
+    page(host(), {
+      ...actions,
+      preview: async (change) => {
+        if (!signedIn) throw new Error("An unexpected response");
+        return actions.preview(change);
+      },
+    });
+    click("Suspend");
+    openReview();
+    expect(await within(dialog()!).findByText(SESSION_ENDED)).toBeTruthy();
+    signedIn = true;
+    session.renew();
+    await session.focus();
+    await confirm("Save");
+    await waitFor(() => expect(dialog()).toBeNull());
+    session.stop();
   });
 
   it("useClaimEdit throws without a provider", () => {

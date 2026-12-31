@@ -27,8 +27,9 @@ import {
   type Session,
   valueAt,
 } from "@/lib/session";
-import type { KubeObject, WriteMode } from "@/lib/write/types";
+import type { KubeObject, Preview, WriteMode } from "@/lib/write/types";
 import { FakeEventSource } from "../../../test/fakes/event-source";
+import { fakeSession } from "../../../test/fakes/session";
 import { fakeWriter } from "../../../test/fakes/writer";
 import { ClaimReview, type ClaimReviewInput } from "./claim-review";
 import { GitPushesProvider } from "./git-pushes";
@@ -139,6 +140,27 @@ afterEach(() => {
 });
 
 describe("ClaimReview", () => {
+  it("keeps the confirm off after a new sign-in until the new preview returns, also when the one before it was clean", async () => {
+    const login = fakeSession();
+    const clean: Preview = { objects: [], errors: [] };
+    let answer: (preview: Preview) => void = () => {};
+    const preview = vi.fn(async () => clean);
+    const apply = vi.fn(applyClaimChange);
+    review({ preview, apply });
+    const save = await confirm("Save");
+    preview.mockReturnValueOnce(new Promise((r) => (answer = r)));
+    login.end();
+    await login.focus();
+    login.renew();
+    await login.focus();
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+    expect(apply).not.toHaveBeenCalled();
+    await act(async () => answer(clean));
+    expect(save.disabled).toBe(false);
+    login.stop();
+  });
+
   it("shows the caution when given, and no caution otherwise", () => {
     const { unmount } = review();
     expect(screen.queryByRole("note", { name: "Caution" })).toBeNull();
@@ -1016,6 +1038,28 @@ describe("ClaimReview with fields of another tool", () => {
     expect(
       screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled,
     ).toBe(true);
+  });
+
+  it("the choice resets after a new sign-in, so a field that another tool set meanwhile needs a new one", async () => {
+    const login = fakeSession();
+    fakeWriter.previews = [conflicted, clean, conflicted];
+    review();
+    await waitFor(() => expect(choice()).toBeTruthy());
+    fireEvent.click(choice());
+    await confirm("Save");
+
+    login.end();
+    await login.focus();
+    login.renew();
+    await login.focus();
+    await waitFor(() => expect(fakeWriter.previewed).toHaveLength(3));
+    await waitFor(() =>
+      expect(choice().getAttribute("aria-checked")).toBe("false"),
+    );
+    expect(
+      screen.getByRole<HTMLButtonElement>("button", { name: "Save" }).disabled,
+    ).toBe(true);
+    login.stop();
   });
 
   it("Git mode shows no choice", async () => {

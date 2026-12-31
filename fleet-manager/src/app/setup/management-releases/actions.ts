@@ -10,6 +10,7 @@ import {
   planMove,
   rolloutRows,
 } from "@/components/setup/management-releases/rollout";
+import { requireAction } from "@/lib/auth/access";
 import { equalJSON } from "@/lib/policy";
 import { messageOf } from "@/lib/text";
 import { deleteRefusalText, managementReleaseDeleteBlock } from "@/lib/usage";
@@ -64,19 +65,18 @@ async function releaseErrors(change: Change): Promise<ApiError[]> {
 export async function previewManagementReleaseChange(
   change: Change,
 ): Promise<Preview> {
+  const person = await requireAction("admin");
   const errors = await releaseErrors(change);
   return errors.length
     ? { objects: [], errors }
-    : runPreview(change, releaseSchema);
+    : runPreview(person, change, releaseSchema);
 }
 
 export async function applyManagementReleaseChange(
   change: Change,
 ): Promise<WriteResult> {
-  const errors = await releaseErrors(change);
-  return errors.length
-    ? { ok: false, errors }
-    : runChange(change, releaseSchema);
+  const person = await requireAction("admin");
+  return runChange(person, change, releaseSchema, releaseErrors);
 }
 
 async function checkedMove(input: Change): Promise<Change | ApiError[]> {
@@ -172,18 +172,17 @@ async function checkedMove(input: Change): Promise<Change | ApiError[]> {
 }
 
 export async function previewManagementMove(change: Change): Promise<Preview> {
+  const person = await requireAction("admin");
   const checked = await checkedMove(change);
   return Array.isArray(checked)
     ? { objects: [], errors: checked }
-    : runPreview(checked, moveSchema);
+    : runPreview(person, checked, moveSchema);
 }
 
 /** Recheck every selection before passing the whole batch to the direct or Git writer. */
 export async function applyManagementMove(
   change: Change,
 ): Promise<WriteResult> {
-  const checked = await checkedMove(change);
-  return Array.isArray(checked)
-    ? { ok: false, errors: checked }
-    : runChange(checked, moveSchema);
+  const person = await requireAction("admin");
+  return runChange(person, change, moveSchema, checkedMove);
 }

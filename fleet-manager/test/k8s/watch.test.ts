@@ -33,11 +33,11 @@ class Stream {
   private waiters: (() => void)[] = [];
   readonly closed: Promise<void>;
 
-  constructor(response: Response) {
-    const reader = response
-      .body!.pipeThrough(new TextDecoderStream())
-      .getReader();
+  constructor(response: Promise<Response>) {
     this.closed = (async () => {
+      const reader = (await response)
+        .body!.pipeThrough(new TextDecoderStream())
+        .getReader();
       let buffer = "";
       for (;;) {
         const { value, done } = await reader.read();
@@ -254,7 +254,9 @@ describe("GET /api/watch against envtest", () => {
   });
 
   it("answers 400 with the problem for a request without a watch", async () => {
-    const response = GET(new Request("http://localhost/api/watch?kind=Pod"));
+    const response = await GET(
+      new Request("http://localhost/api/watch?kind=Pod"),
+    );
 
     expect(response.status).toBe(400);
     expect(await response.text()).toBe(

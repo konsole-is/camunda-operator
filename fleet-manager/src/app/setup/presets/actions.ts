@@ -2,6 +2,7 @@
 
 import { PRESET_SOURCE_KINDS } from "@/components/setup/presets/source-kinds";
 import type { Environment } from "@/generated/crds/environment";
+import { requireAction } from "@/lib/auth/access";
 import {
   PRESET_DELETE_KINDS,
   type PresetKind,
@@ -19,9 +20,10 @@ const presetSchema = adminChangeSchema(["CamundaClusterPreset"]);
 
 /** previewPresetChange is the dry run of a create, an update, or a delete of presets, under the rules of applyPresetChange. */
 export async function previewPresetChange(change: Change): Promise<Preview> {
+  const person = await requireAction("admin");
   const errors = await deleteRefusals(change, presetSchema, presetRule);
   if (errors.length > 0) return { objects: [], errors };
-  return runPreview(change, presetSchema);
+  return runPreview(person, change, presetSchema);
 }
 
 /**
@@ -32,9 +34,10 @@ export async function previewPresetChange(change: Change): Promise<Preview> {
  * preset whose users cannot be read.
  */
 export async function applyPresetChange(change: Change): Promise<WriteResult> {
-  const errors = await deleteRefusals(change, presetSchema, presetRule);
-  if (errors.length > 0) return { ok: false, errors };
-  return runChange(change, presetSchema);
+  const person = await requireAction("admin");
+  return runChange(person, change, presetSchema, (c) =>
+    deleteRefusals(c, presetSchema, presetRule),
+  );
 }
 
 const presetRule: DeleteRule<typeof PRESET_SOURCE_KINDS> = {

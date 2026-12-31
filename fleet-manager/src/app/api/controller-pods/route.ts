@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { get } from "@/lib/k8s/read";
 import { isDNSSubdomain } from "@/lib/labels";
 import { controllerPods } from "@/lib/observe/kube";
@@ -8,6 +9,8 @@ import { controllerPods } from "@/lib/observe/kube";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   const name = new URL(request.url).searchParams.get("registration");
   if (!name || !isDNSSubdomain(name)) {
     return new Response(

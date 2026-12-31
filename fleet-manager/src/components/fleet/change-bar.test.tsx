@@ -2,6 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeSession } from "../../../test/fakes/session";
 import { ChangeBar } from "./change-bar";
 
 afterEach(cleanup);
@@ -58,6 +59,21 @@ describe("ChangeBar", () => {
       />,
     );
     expect(screen.getByText("Fix 1 field before review.")).toBeTruthy();
+  });
+
+  it("blocks Review while the session is over", async () => {
+    const session = fakeSession();
+    render(<ChangeBar count={1} />);
+    session.end();
+    await session.focus();
+    expect(review().disabled).toBe(true);
+    expect(screen.getByText("Sign in before you review.")).toBeTruthy();
+
+    session.renew();
+    await session.focus();
+    expect(review().disabled).toBe(false);
+    session.stop();
+    vi.unstubAllGlobals();
   });
 
   it("blocks Review with the blocked reason", () => {

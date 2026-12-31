@@ -16,8 +16,8 @@ limitations under the License.
 
 // Command fleetchart checks the fleet manager objects of a rendered chart.
 // `make helm-verify` pipes `helm template` into it, once with
-// fleetManager.enabled=false and once with true, and pipes dist/install.yaml
-// into it with -enabled=false.
+// fleetManager.enabled=false, once with true, and once with every login value
+// and the Ingress, and pipes dist/install.yaml into it with -enabled=false.
 //
 // With -enabled=false it fails on each object of the fleet manager. With
 // -enabled=true it checks that the chart renders each object of the app,
@@ -25,10 +25,15 @@ limitations under the License.
 // and a read of each kind in -crds, that a second ClusterRole only
 // aggregates the ClusterRoles with the label
 // fleet.camunda.io/read-class-settings, that the settings ConfigMap rules are in
-// a Role in the app namespace, that the chart never renders the settings
-// ConfigMap, and that the NetworkPolicy refuses all ingress to the app pod.
+// a Role in the app namespace, and that the chart never renders the settings
+// ConfigMap, and that the NetworkPolicy of each app pod refuses all ingress.
+// Without -login it checks that no login variable has a value, and that no
+// public Service, public NetworkPolicy, or Ingress renders. With -login it
+// checks that each login variable has a value, that the client secret comes
+// from a Secret, that the public objects select only a pod with login, and
+// that the Ingress serves the host of the external URL.
 //
-// Usage: helm template ... | fleetchart -enabled=<bool> [-crds dir]
+// Usage: helm template ... | fleetchart -enabled=<bool> [-login] [-crds dir]
 package main
 
 import (
@@ -52,16 +57,17 @@ type groupResource struct {
 
 func main() {
 	enabled := flag.Bool("enabled", false, "whether the render set fleetManager.enabled=true")
+	login := flag.Bool("login", false, "whether the render set every login value and the Ingress")
 	crds := flag.String("crds", "config/crd/bases", "the directory of the CRD bases; the app reads each kind")
 	flag.Parse()
 
-	if err := run(os.Stdin, *enabled, *crds); err != nil {
+	if err := run(os.Stdin, *enabled, *login, *crds); err != nil {
 		fmt.Fprintln(os.Stderr, "fleetchart:", err)
 		os.Exit(1)
 	}
 }
 
-func run(input io.Reader, enabled bool, crds string) error {
+func run(input io.Reader, enabled, login bool, crds string) error {
 	objects, err := readObjects(input)
 	if err != nil {
 		return err
@@ -73,7 +79,7 @@ func run(input io.Reader, enabled bool, crds string) error {
 		if err != nil {
 			return err
 		}
-		problems = checkEnabled(objects, kinds)
+		problems = checkEnabled(objects, kinds, login)
 	} else {
 		problems = checkDisabled(objects)
 	}
@@ -81,9 +87,9 @@ func run(input io.Reader, enabled bool, crds string) error {
 		fmt.Fprintln(os.Stderr, "fleetchart:", p)
 	}
 	if len(problems) > 0 {
-		return fmt.Errorf("%d problems with fleetManager.enabled=%t", len(problems), enabled)
+		return fmt.Errorf("%d problems with fleetManager.enabled=%t, login=%t", len(problems), enabled, login)
 	}
-	fmt.Printf("fleetchart: checked %d objects with fleetManager.enabled=%t\n", len(objects), enabled)
+	fmt.Printf("fleetchart: checked %d objects with fleetManager.enabled=%t, login=%t\n", len(objects), enabled, login)
 
 	return nil
 }

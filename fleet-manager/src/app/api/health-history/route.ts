@@ -1,3 +1,4 @@
+import { requireRoute } from "@/lib/auth/access";
 import { isDNSLabel, isDNSSubdomain } from "@/lib/labels";
 import { healthHistory } from "@/lib/observe/health-history";
 import { METRICS_RANGES } from "@/lib/observe/metrics";
@@ -6,6 +7,8 @@ import type { MetricsRange } from "@/lib/observe/types";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request): Promise<Response> {
+  const access = await requireRoute("cluster-manager");
+  if (access instanceof Response) return access;
   const params = new URL(request.url).searchParams;
   const namespace = params.get("namespace");
   const cluster = params.get("cluster");

@@ -23,6 +23,8 @@ helm upgrade --install camunda-operator \
   --set fleetManager.settings.prometheus.url=http://prometheus.monitoring:9090
 ```
 
+Use this command for a new release. For an existing release, add these values to its values file and upgrade with the whole file. A command without the values of the [login](sign-in.md#turn-login-on) turns login off.
+
 The fleet manager creates the ConfigMap from these values the first time that it reads its settings. After that, a `helm upgrade` with other `fleetManager.settings.*` values does not change the ConfigMap. Use the Settings page or edit the ConfigMap instead.
 
 ## Settings
@@ -34,7 +36,7 @@ The fleet manager creates the ConfigMap from these values the first time that it
 | `git.branch` | The branch. Empty means the default branch of the repository. |
 | `git.path` | The folder in the repository for the files of the fleet manager. Empty means the root. |
 | `git.credentialsSecretRef` | The Secret with the Git credentials. See [Git credentials](#git-credentials). |
-| `secretStore.kind`, `secretStore.name` | The External Secrets store for Secrets in Git mode. See [Secrets in Git mode](#secrets-in-git-mode). |
+| `secretStore.kind`, `secretStore.name` | Not used. The fleet manager keeps the values, but they change nothing. See [Secrets in Git mode](#secrets-in-git-mode). |
 | `prometheus.url` | The address of Prometheus, for the charts and the backpressure warning. |
 | `prometheus.credentialsSecretRef` | The Secret with the Prometheus credentials. See [Prometheus credentials](#prometheus-credentials). |
 
@@ -52,7 +54,9 @@ Select **Git mode** to show the Git settings. Clear it to turn Git mode off. The
 
 If someone changed the ConfigMap after you opened the page, **Save** writes nothing. Select **Reload**, then make your change again.
 
-The page also shows if metrics-server is found, and the `kubectl port-forward` command that opens the fleet manager. It lists the permissions that the chart gives the fleet manager.
+The page also shows if metrics-server is found. It shows how to open the fleet manager: the `kubectl port-forward` command, or the address when login is on. It lists the permissions that the chart gives the fleet manager.
+
+The page does not show the values of the login. Only the chart values set them, see [Sign-in and roles](sign-in.md).
 
 ## Change a setting
 
@@ -215,7 +219,7 @@ Scrape `/actuator/prometheus` on the broker management port. Keep the `partition
 
 ## Secrets in Git mode
 
-In Git mode, the fleet manager never writes a Secret value to Git. It commits an `ExternalSecret`, and External Secrets makes the Secret from the store of `secretStore.kind` and `secretStore.name`. For the Secret `db` in the namespace `orders`:
+The fleet manager writes no Secret and no `ExternalSecret`, to Kubernetes or to Git. Create each Secret yourself. If you use External Secrets, you can commit an `ExternalSecret`, and External Secrets makes the Secret from your store. For the Secret `db` in the namespace `orders`:
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -236,4 +240,4 @@ spec:
         key: orders/db
 ```
 
-Put each key of the Secret as a property of the store entry `<namespace>/<name>`, here `orders/db`. Without `secretStore.kind` and `secretStore.name`, the fleet manager refuses to write a Secret in Git mode.
+Put each key of the Secret as a property of the store entry, here `orders/db`.

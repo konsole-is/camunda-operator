@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { failedWrite } from "@/lib/auth/browser-session";
 import type { Change, WriteResult } from "@/lib/write/types";
 import {
   type BackupContext,
@@ -77,7 +78,7 @@ export function BackupHeaderActions({
     if (name === undefined || state.kind === undefined) return;
     const change = backupChange(context, state.kind, name);
     startWrite(async () => {
-      const result = await apply(clusterOf(context), change).catch(rejected);
+      const result = await apply(clusterOf(context), change).catch(failedWrite);
       show(result, `Backup ${name} created.`);
       if (result.ok) setName(undefined);
     });
@@ -393,7 +394,7 @@ function RestoreDialog({
     const name = restoreNameOf(context, what);
     const change = write(name);
     startWrite(async () => {
-      const result = await apply(clusterOf(context), change).catch(rejected);
+      const result = await apply(clusterOf(context), change).catch(failedWrite);
       setOpen(false);
       show(result, `Restore ${name} created.`);
     });
@@ -504,7 +505,7 @@ function DeleteAction({
         const change = deleteBackupChange(context.namespace, row);
         startWrite(async () => {
           const result = await apply(clusterOf(context), change).catch(
-            rejected,
+            failedWrite,
           );
           writing.current = false;
           show(result, `Backup ${row.name} deleted.`);
@@ -519,13 +520,4 @@ function clusterOf(context: BackupContext): {
   name: string;
 } {
   return { namespace: context.namespace, name: context.cluster };
-}
-
-// A server action rejects when its request fails, such as on a network
-// error.
-function rejected(error: unknown): WriteResult {
-  return {
-    ok: false,
-    errors: [{ code: "Unavailable", message: String(error) }],
-  };
 }

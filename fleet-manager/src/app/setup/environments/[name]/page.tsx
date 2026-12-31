@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { EnvironmentEditorLive } from "@/components/setup/environments/environment-editor";
+import { requirePage } from "@/lib/auth/access";
 import { knownAbsent } from "@/lib/k8s/snapshot";
 import { writeMode } from "@/lib/write/writer";
 import {
@@ -17,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function EnvironmentPage({
   params,
 }: PageProps<"/setup/environments/[name]">) {
+  await requirePage("admin");
   const { name } = await params;
   const [sources, mode] = await Promise.all([
     loadEnvironments(),
