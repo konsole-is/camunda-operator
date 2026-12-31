@@ -29,6 +29,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // The names of the mutations that layer the override surfaces of the spec
@@ -37,8 +38,9 @@ const (
 	// MutationResources sets the container resources of the process
 	// (resources of its component block).
 	MutationResources = "Resources"
-	// MutationSchedulingConstraints sets the affinity and the tolerations of
-	// the pods (scheduling of the component block, else of the cluster).
+	// MutationSchedulingConstraints sets the affinity, the tolerations, and the
+	// topology spread of the pods (scheduling of the component block, else of
+	// the cluster), or the default rule that prefers separate nodes.
 	MutationSchedulingConstraints = "SchedulingConstraints"
 	// MutationPodMetadata adds the user pod labels and annotations of the
 	// cluster and the component block; a discovery label always wins.
@@ -95,19 +97,20 @@ func statefulSetMutations(in Input, p Process) []statefulset.Mutation {
 
 // workloadMutations returns the mutations of a process that a StatefulSet and
 // a Deployment share: the override mutations, each gated on its field
-// (Resources, SchedulingConstraints, PodMetadata, ServiceAccount),
+// (Resources, PodMetadata, ServiceAccount), SchedulingConstraints with no gate,
 // ServiceAccountHash, Secrets, and TrustStore. Every builder registers them,
 // so a process with no overrides, no annotations on a rendered
 // ServiceAccount, no file secret store, and no private certificate authority
-// renders the base workload only.
+// renders the base workload and the default scheduling rule only.
 func workloadMutations(in Input, p Process) []workloadMutation {
 	e := in.Effective
 	workload := e.Workload(p.Component)
 
-	scheduling := e.Scheduling
+	schedulingSpec := e.Scheduling
 	if workload.Scheduling != nil {
-		scheduling = workload.Scheduling
+		schedulingSpec = workload.Scheduling
 	}
+	constraints := scheduling.ForWorkload(schedulingSpec, discoveryLabels(in.Cluster, p.Component))
 
 	userLabels := userPodLabels(in, p)
 	userAnnotations := labels.Merge(e.PodAnnotations, workload.PodAnnotations)
@@ -130,17 +133,10 @@ func workloadMutations(in Input, p Process) []workloadMutation {
 			},
 		},
 		{
-			Name:    MutationSchedulingConstraints,
-			Feature: feature.NewBooleanGate(scheduling != nil),
+			Name: MutationSchedulingConstraints,
 			Mutate: func(m primitives.WorkloadMutator) error {
 				m.EditPodSpec(func(spec *editors.PodSpecEditor) error {
-					if scheduling.NodeAffinity != nil || scheduling.PodAffinity != nil {
-						spec.Raw().Affinity = &corev1.Affinity{
-							NodeAffinity: scheduling.NodeAffinity,
-							PodAffinity:  scheduling.PodAffinity,
-						}
-					}
-					spec.Raw().Tolerations = scheduling.Tolerations
+					constraints.SetOn(spec.Raw())
 					return nil
 				})
 				return nil

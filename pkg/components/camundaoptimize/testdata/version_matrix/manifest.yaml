@@ -3,11 +3,13 @@ fixtures:
   regimes:
   - firing:
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -16,11 +18,13 @@ fixtures:
   regimes:
   - firing:
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -33,6 +37,7 @@ fixtures:
     - ExtraEnvFrom
     - PodMetadata
     - Resources
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
@@ -42,6 +47,7 @@ fixtures:
     - ExtraEnvFrom
     - PodMetadata
     - Resources
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -67,11 +73,13 @@ fixtures:
   regimes:
   - firing:
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -80,11 +88,13 @@ fixtures:
   regimes:
   - firing:
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -94,12 +104,14 @@ fixtures:
   - firing:
     - Audiences
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
     - Audiences
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:
@@ -109,12 +121,14 @@ fixtures:
   - firing:
     - Audiences
     - Compat89TokenSettings
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.9.4
     versions:
     - 8.9.4
   - firing:
     - Audiences
+    - SchedulingConstraints
     - TokenClaims
     representative: 8.10.13
     versions:

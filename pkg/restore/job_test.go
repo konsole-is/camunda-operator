@@ -35,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // updateGolden refreshes the golden manifests with the rendered output:
@@ -92,6 +93,9 @@ func richTarget() *Target {
 			MatchLabels: map[string]string{"camunda.io/component": "zeebe"},
 		},
 	}}
+	pod.Affinity = &corev1.Affinity{
+		PodAntiAffinity: scheduling.PreferSeparateNodes(target.StatefulSet.Spec.Template.Labels),
+	}
 	pod.Volumes = []corev1.Volume{{
 		Name: "es-ca",
 		VolumeSource: corev1.VolumeSource{
@@ -253,6 +257,92 @@ func TestBuildJobSpreadsTheRestorePodsLikeTheBrokers(t *testing.T) {
 		spread.LabelSelector.MatchLabels,
 	)
 	assert.Subset(t, job.Spec.Template.Labels, spread.LabelSelector.MatchLabels)
+}
+
+// A rule that keeps the brokers apart must keep the restore pods apart too, or
+// two volumes land on one node and the brokers cannot start there. The rules of
+// the brokers stay, so a restore pod still avoids what a broker avoids.
+func TestBuildJobKeepsTheRestorePodsApartLikeTheBrokers(t *testing.T) {
+	t.Parallel()
+
+	brokers := &metav1.LabelSelector{MatchLabels: map[string]string{
+		"camunda.io/cluster": "my-cluster", "camunda.io/component": "zeebe",
+	}}
+	restorePods := corev1.PodAffinityTerm{
+		TopologyKey:   corev1.LabelHostname,
+		LabelSelector: &metav1.LabelSelector{MatchLabels: JobSelector(labels.PointInTimeRestore(restoreName))},
+	}
+
+	for name, tc := range map[string]struct {
+		broker corev1.PodAffinityTerm
+		apart  bool
+	}{
+		"a term for the brokers": {corev1.PodAffinityTerm{LabelSelector: brokers}, true},
+		"a term for one revision of the brokers": {
+			corev1.PodAffinityTerm{LabelSelector: brokers, MatchLabelKeys: []string{"controller-revision-hash"}}, true,
+		},
+		"a term that names the namespace of the brokers": {
+			corev1.PodAffinityTerm{LabelSelector: brokers, Namespaces: []string{"other", "ns"}}, true,
+		},
+		"a term for all namespaces": {
+			corev1.PodAffinityTerm{LabelSelector: brokers, NamespaceSelector: &metav1.LabelSelector{}}, true,
+		},
+		"a term for another namespace": {
+			corev1.PodAffinityTerm{LabelSelector: brokers, Namespaces: []string{"other"}}, false,
+		},
+		"a term for namespaces with a label": {
+			corev1.PodAffinityTerm{
+				LabelSelector:     brokers,
+				NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"team": "platform"}},
+			}, false,
+		},
+		"a term for other pods": {
+			corev1.PodAffinityTerm{LabelSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{"camunda.io/component": "elasticsearch"},
+			}}, false,
+		},
+		"a term that selects the restore pods already": {
+			corev1.PodAffinityTerm{LabelSelector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{"camunda.io/cluster": "my-cluster"},
+			}}, false,
+		},
+		"a term without a selector": {corev1.PodAffinityTerm{}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			tc.broker.TopologyKey = corev1.LabelHostname
+			in := restoreInput()
+			pod := &in.Target.StatefulSet.Spec.Template.Spec
+			pod.Affinity = &corev1.Affinity{
+				NodeAffinity: &corev1.NodeAffinity{},
+				PodAntiAffinity: &corev1.PodAntiAffinity{
+					RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{tc.broker},
+					PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+						{Weight: 40, PodAffinityTerm: tc.broker},
+					},
+				},
+			}
+			live := pod.DeepCopy()
+
+			job, err := BuildJob(in)
+			require.NoError(t, err)
+
+			want := live.Affinity.DeepCopy()
+			if tc.apart {
+				rules := want.PodAntiAffinity
+				rules.RequiredDuringSchedulingIgnoredDuringExecution = append(
+					rules.RequiredDuringSchedulingIgnoredDuringExecution, restorePods,
+				)
+				rules.PreferredDuringSchedulingIgnoredDuringExecution = append(
+					rules.PreferredDuringSchedulingIgnoredDuringExecution,
+					corev1.WeightedPodAffinityTerm{Weight: 40, PodAffinityTerm: restorePods},
+				)
+			}
+			assert.Equal(t, want, job.Spec.Template.Spec.Affinity)
+			assert.Equal(t, live, pod, "the live StatefulSet stays as it is")
+		})
+	}
 }
 
 func TestBuildJobReplacesTheBrokerCommand(t *testing.T) {

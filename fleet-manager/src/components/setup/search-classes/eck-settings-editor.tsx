@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { CHANGES_OFF } from "@/components/cluster/edit/cluster-edit";
 import { ChangeBar } from "@/components/fleet/change-bar";
 import { ChangeReview } from "@/components/fleet/change-review";
@@ -92,6 +92,7 @@ export function ECKSettingsEditor({
   mode?: WriteMode;
   actions: SettingsActions;
 }): ReactNode {
+  const antiAffinityHint = useId();
   const unread = unreadKinds({ errors, stale });
   const settingsUnread = unread.includes(KIND);
   const live = sources.settings.find((s) => s.metadata.name === name);
@@ -247,6 +248,36 @@ export function ECKSettingsEditor({
               set({ podAffinity: value as ECKSettingsDraft["podAffinity"] })
             }
             onErrors={errorsOf("podAffinity")}
+          />
+          <YamlEditor
+            label="Pod anti-affinity"
+            schema={fullSchemas.podAntiAffinity}
+            rows={6}
+            describedBy={antiAffinityHint}
+            defaultValue={draft.podAntiAffinity}
+            onChange={(value) =>
+              set({
+                podAntiAffinity: value as ECKSettingsDraft["podAntiAffinity"],
+              })
+            }
+            onErrors={errorsOf("podAntiAffinity")}
+          />
+          <p id={antiAffinityHint} className="text-xs text-muted">
+            Empty prefers a separate node for each pod. Write {"{}"} to turn
+            that off.
+          </p>
+          <YamlEditor
+            label="Topology spread constraints"
+            schema={fullSchemas.topologySpreadConstraints}
+            rows={6}
+            defaultValue={draft.topologySpreadConstraints}
+            onChange={(value) =>
+              set({
+                topologySpreadConstraints:
+                  value as ECKSettingsDraft["topologySpreadConstraints"],
+              })
+            }
+            onErrors={errorsOf("topologySpreadConstraints")}
           />
         </EditorSection>
         <EditorSection title="Pods">

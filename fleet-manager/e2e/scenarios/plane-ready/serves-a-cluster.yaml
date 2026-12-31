@@ -32,6 +32,9 @@ metadata:
               f:camunda.io/component: {}
               f:camunda.io/management-cluster: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"console"}:
                 .: {}
@@ -166,6 +169,16 @@ spec:
         camunda.io/component: console
         camunda.io/management-cluster: plane-a
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: console
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -233,7 +246,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "plane-a-console-7e7860b1c0" has successfully progressed.
+    message: ReplicaSet "plane-a-console-f6b902e7cf" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -274,6 +287,9 @@ metadata:
               f:camunda.io/component: {}
               f:camunda.io/management-cluster: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"identity"}:
                 .: {}
@@ -445,6 +461,16 @@ spec:
         camunda.io/component: management-identity
         camunda.io/management-cluster: plane-a
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: management-identity
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -544,7 +570,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "plane-a-identity-5d59824b59" has successfully progressed.
+    message: ReplicaSet "plane-a-identity-fd51944354" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -585,6 +611,9 @@ metadata:
               f:camunda.io/component: {}
               f:camunda.io/management-cluster: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"restapi"}:
                 .: {}
@@ -829,6 +858,16 @@ spec:
         camunda.io/component: web-modeler-restapi
         camunda.io/management-cluster: plane-a
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-restapi
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_DATASOURCE_URL
@@ -967,7 +1006,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "plane-a-web-modeler-restapi-20e815ba67" has successfully
+    message: ReplicaSet "plane-a-web-modeler-restapi-e17dfeecfe" has successfully
       progressed.
     reason: NewReplicaSetAvailable
     status: "True"
@@ -1009,6 +1048,9 @@ metadata:
               f:camunda.io/component: {}
               f:camunda.io/management-cluster: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"websockets"}:
                 .: {}
@@ -1117,6 +1159,16 @@ spec:
         camunda.io/component: web-modeler-websockets
         camunda.io/management-cluster: plane-a
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-websockets
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: PUSHER_APP_ID
@@ -1179,7 +1231,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "plane-a-web-modeler-websockets-ed3a99ccdf" has successfully
+    message: ReplicaSet "plane-a-web-modeler-websockets-d8267b55c4" has successfully
       progressed.
     reason: NewReplicaSetAvailable
     status: "True"
@@ -1225,6 +1277,9 @@ metadata:
               f:camunda.io/optimize-uid: {}
               f:camunda.io/storage-claim: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"optimize"}:
                 .: {}
@@ -1401,6 +1456,16 @@ spec:
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: optimize-importer
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -1509,7 +1574,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-importer-c752e96771" has successfully progressed.
+    message: ReplicaSet "orders-importer-8ffdaccf55" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -1554,6 +1619,9 @@ metadata:
               f:camunda.io/optimize-uid: {}
               f:camunda.io/storage-claim: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"optimize"}:
                 .: {}
@@ -1737,6 +1805,16 @@ spec:
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: optimize-webapp
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -1847,7 +1925,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-webapp-a3ee89bbcd" has successfully progressed.
+    message: ReplicaSet "orders-webapp-3d969ae922" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -1864,7 +1942,7 @@ metadata:
   labels:
     camunda.io/component: console
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 7e7860b1c0
+    pod-template-hash: f6b902e7cf
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -1892,6 +1970,11 @@ metadata:
               f:camunda.io/management-cluster: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"console"}:
                 .: {}
@@ -1995,7 +2078,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-console-7e7860b1c0
+  name: plane-a-console-f6b902e7cf
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
@@ -2004,14 +2087,14 @@ metadata:
     kind: Deployment
     name: plane-a-console
     uid: b12f384a-3584-59fe-8da2-1189345f7a8a
-  uid: 2d516522-4969-5a4b-bcb3-4fd0d5fdcec8
+  uid: 5456a061-7376-5cb7-b900-92118b85572a
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/component: console
       camunda.io/management-cluster: plane-a
-      pod-template-hash: 7e7860b1c0
+      pod-template-hash: f6b902e7cf
   template:
     metadata:
       annotations:
@@ -2019,8 +2102,18 @@ spec:
       labels:
         camunda.io/component: console
         camunda.io/management-cluster: plane-a
-        pod-template-hash: 7e7860b1c0
+        pod-template-hash: f6b902e7cf
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: console
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -2092,7 +2185,7 @@ metadata:
   labels:
     camunda.io/component: management-identity
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 5d59824b59
+    pod-template-hash: fd51944354
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -2120,6 +2213,11 @@ metadata:
               f:camunda.io/management-cluster: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"identity"}:
                 .: {}
@@ -2268,7 +2366,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-identity-5d59824b59
+  name: plane-a-identity-fd51944354
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
@@ -2277,14 +2375,14 @@ metadata:
     kind: Deployment
     name: plane-a-identity
     uid: c0fa6942-5dfb-5892-89aa-f0f21b365a3e
-  uid: aae32543-17f9-5dea-ac1b-00c50eaea8aa
+  uid: 4f974984-ebbd-5f8f-a19e-c5417154b99f
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/component: management-identity
       camunda.io/management-cluster: plane-a
-      pod-template-hash: 5d59824b59
+      pod-template-hash: fd51944354
   template:
     metadata:
       annotations:
@@ -2292,8 +2390,18 @@ spec:
       labels:
         camunda.io/component: management-identity
         camunda.io/management-cluster: plane-a
-        pod-template-hash: 5d59824b59
+        pod-template-hash: fd51944354
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: management-identity
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -2397,7 +2505,7 @@ metadata:
   labels:
     camunda.io/component: web-modeler-restapi
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 20e815ba67
+    pod-template-hash: e17dfeecfe
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -2425,6 +2533,11 @@ metadata:
               f:camunda.io/management-cluster: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"restapi"}:
                 .: {}
@@ -2647,7 +2760,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-web-modeler-restapi-20e815ba67
+  name: plane-a-web-modeler-restapi-e17dfeecfe
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
@@ -2656,14 +2769,14 @@ metadata:
     kind: Deployment
     name: plane-a-web-modeler-restapi
     uid: 892c94e1-e20e-5872-96bf-45583039cc98
-  uid: 613da7e2-eabf-5ba9-84df-97abc0e5abf3
+  uid: 6e8594c2-18f7-5af4-9c87-7dd079297ed6
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/component: web-modeler-restapi
       camunda.io/management-cluster: plane-a
-      pod-template-hash: 20e815ba67
+      pod-template-hash: e17dfeecfe
   template:
     metadata:
       annotations:
@@ -2671,8 +2784,18 @@ spec:
       labels:
         camunda.io/component: web-modeler-restapi
         camunda.io/management-cluster: plane-a
-        pod-template-hash: 20e815ba67
+        pod-template-hash: e17dfeecfe
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-restapi
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_DATASOURCE_URL
@@ -2815,7 +2938,7 @@ metadata:
   labels:
     camunda.io/component: web-modeler-websockets
     camunda.io/management-cluster: plane-a
-    pod-template-hash: ed3a99ccdf
+    pod-template-hash: d8267b55c4
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -2843,6 +2966,11 @@ metadata:
               f:camunda.io/management-cluster: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"websockets"}:
                 .: {}
@@ -2926,7 +3054,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-web-modeler-websockets-ed3a99ccdf
+  name: plane-a-web-modeler-websockets-d8267b55c4
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
@@ -2935,14 +3063,14 @@ metadata:
     kind: Deployment
     name: plane-a-web-modeler-websockets
     uid: e075453f-7a0d-5d76-85be-4bf28219f052
-  uid: 1cc0ce09-d023-58a6-ad22-53e7a02da820
+  uid: e23c77cd-192e-5e10-885a-e1277beb75e0
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/component: web-modeler-websockets
       camunda.io/management-cluster: plane-a
-      pod-template-hash: ed3a99ccdf
+      pod-template-hash: d8267b55c4
   template:
     metadata:
       annotations:
@@ -2950,8 +3078,18 @@ spec:
       labels:
         camunda.io/component: web-modeler-websockets
         camunda.io/management-cluster: plane-a
-        pod-template-hash: ed3a99ccdf
+        pod-template-hash: d8267b55c4
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-websockets
+                  camunda.io/management-cluster: plane-a
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: PUSHER_APP_ID
@@ -3021,7 +3159,7 @@ metadata:
     camunda.io/component: optimize-importer
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-    pod-template-hash: c752e96771
+    pod-template-hash: 8ffdaccf55
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -3055,6 +3193,11 @@ metadata:
               f:camunda.io/storage-claim: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"optimize"}:
                 .: {}
@@ -3213,7 +3356,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-importer-c752e96771
+  name: orders-importer-8ffdaccf55
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -3222,14 +3365,14 @@ metadata:
     kind: Deployment
     name: orders-importer
     uid: 570f08a0-d19a-5701-9c85-09a8844194f4
-  uid: d3c155de-ac1f-552e-b2bc-691dcb1d7dca
+  uid: 42e77a8e-18c2-567c-93ef-d71b3248d79e
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: optimize-importer
-      pod-template-hash: c752e96771
+      pod-template-hash: 8ffdaccf55
   template:
     metadata:
       annotations:
@@ -3240,8 +3383,18 @@ spec:
         camunda.io/component: optimize-importer
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-        pod-template-hash: c752e96771
+        pod-template-hash: 8ffdaccf55
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: optimize-importer
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -3357,7 +3510,7 @@ metadata:
     camunda.io/component: optimize-webapp
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-    pod-template-hash: a3ee89bbcd
+    pod-template-hash: 3d969ae922
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -3391,6 +3544,11 @@ metadata:
               f:camunda.io/storage-claim: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"optimize"}:
                 .: {}
@@ -3553,7 +3711,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-webapp-a3ee89bbcd
+  name: orders-webapp-3d969ae922
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -3562,14 +3720,14 @@ metadata:
     kind: Deployment
     name: orders-webapp
     uid: 0a90d55c-b6d7-5a04-a507-364480fb99d8
-  uid: 29bc219f-efef-508e-a578-e5c306f69eb5
+  uid: c7285320-9f97-5961-92b2-ea3f250c63d4
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: optimize-webapp
-      pod-template-hash: a3ee89bbcd
+      pod-template-hash: 3d969ae922
   template:
     metadata:
       annotations:
@@ -3580,8 +3738,18 @@ spec:
         camunda.io/component: optimize-webapp
         camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-        pod-template-hash: a3ee89bbcd
+        pod-template-hash: 3d969ae922
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: optimize-webapp
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE
@@ -3732,6 +3900,9 @@ metadata:
               f:camunda.io/component: {}
               f:camunda.io/storage-claim: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"camunda"}:
                 .: {}
@@ -3980,6 +4151,16 @@ spec:
         camunda.io/component: zeebe
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: zeebe
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - command:
         - bash
@@ -4151,11 +4332,11 @@ spec:
 status:
   availableReplicas: 1
   currentReplicas: 1
-  currentRevision: orders-zeebe-bd0b0d72f6
+  currentRevision: orders-zeebe-29e575400a
   observedGeneration: 1
   readyReplicas: 1
   replicas: 1
-  updateRevision: orders-zeebe-bd0b0d72f6
+  updateRevision: orders-zeebe-29e575400a
   updatedReplicas: 1
 ---
 apiVersion: coordination.k8s.io/v1
@@ -9979,7 +10160,7 @@ metadata:
   labels:
     camunda.io/component: console
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 7e7860b1c0
+    pod-template-hash: f6b902e7cf
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -9995,8 +10176,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"2d516522-4969-5a4b-bcb3-4fd0d5fdcec8"}: {}
+          k:{"uid":"5456a061-7376-5cb7-b900-92118b85572a"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"console"}:
             .: {}
@@ -10126,17 +10312,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-console-7e7860b1c0-lqn8k
+  name: plane-a-console-f6b902e7cf-8wmqd
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: plane-a-console-7e7860b1c0
-    uid: 2d516522-4969-5a4b-bcb3-4fd0d5fdcec8
-  uid: 6fbad386-5314-566c-8799-6961d70ec743
+    name: plane-a-console-f6b902e7cf
+    uid: 5456a061-7376-5cb7-b900-92118b85572a
+  uid: f167085a-a5dd-5c77-849f-ac66db65d9c4
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/component: console
+              camunda.io/management-cluster: plane-a
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: SPRING_PROFILES_ACTIVE
@@ -10249,7 +10445,7 @@ metadata:
   labels:
     camunda.io/component: management-identity
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 5d59824b59
+    pod-template-hash: fd51944354
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -10265,8 +10461,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"aae32543-17f9-5dea-ac1b-00c50eaea8aa"}: {}
+          k:{"uid":"4f974984-ebbd-5f8f-a19e-c5417154b99f"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"identity"}:
             .: {}
@@ -10441,17 +10642,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-identity-5d59824b59-vrz7c
+  name: plane-a-identity-fd51944354-47jw4
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: plane-a-identity-5d59824b59
-    uid: aae32543-17f9-5dea-ac1b-00c50eaea8aa
-  uid: a78d7f4e-e872-5100-b5fc-a966a2602c03
+    name: plane-a-identity-fd51944354
+    uid: 4f974984-ebbd-5f8f-a19e-c5417154b99f
+  uid: 5e839d6a-c8da-5926-9220-9780aa3dcf91
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/component: management-identity
+              camunda.io/management-cluster: plane-a
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: SPRING_PROFILES_ACTIVE
@@ -10596,7 +10807,7 @@ metadata:
   labels:
     camunda.io/component: web-modeler-restapi
     camunda.io/management-cluster: plane-a
-    pod-template-hash: 20e815ba67
+    pod-template-hash: e17dfeecfe
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -10612,8 +10823,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"613da7e2-eabf-5ba9-84df-97abc0e5abf3"}: {}
+          k:{"uid":"6e8594c2-18f7-5af4-9c87-7dd079297ed6"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"restapi"}:
             .: {}
@@ -10862,17 +11078,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-web-modeler-restapi-20e815ba67-5npgv
+  name: plane-a-web-modeler-restapi-e17dfeecfe-sj4tx
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: plane-a-web-modeler-restapi-20e815ba67
-    uid: 613da7e2-eabf-5ba9-84df-97abc0e5abf3
-  uid: 2fe169d8-7a4d-5fea-a4bc-428be21d871d
+    name: plane-a-web-modeler-restapi-e17dfeecfe
+    uid: 6e8594c2-18f7-5af4-9c87-7dd079297ed6
+  uid: a494964e-858f-596e-8cf9-3f5595024b74
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/component: web-modeler-restapi
+              camunda.io/management-cluster: plane-a
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: SPRING_DATASOURCE_URL
@@ -11056,7 +11282,7 @@ metadata:
   labels:
     camunda.io/component: web-modeler-websockets
     camunda.io/management-cluster: plane-a
-    pod-template-hash: ed3a99ccdf
+    pod-template-hash: d8267b55c4
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -11072,8 +11298,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"1cc0ce09-d023-58a6-ad22-53e7a02da820"}: {}
+          k:{"uid":"e23c77cd-192e-5e10-885a-e1277beb75e0"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"websockets"}:
             .: {}
@@ -11183,17 +11414,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: plane-a-web-modeler-websockets-ed3a99ccdf-qp4lx
+  name: plane-a-web-modeler-websockets-d8267b55c4-cxn5w
   namespace: platform
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: plane-a-web-modeler-websockets-ed3a99ccdf
-    uid: 1cc0ce09-d023-58a6-ad22-53e7a02da820
-  uid: 75b21e64-a707-5fea-9f65-9377fda261e9
+    name: plane-a-web-modeler-websockets-d8267b55c4
+    uid: e23c77cd-192e-5e10-885a-e1277beb75e0
+  uid: a89d728e-04df-50af-9f07-ceb466b7b699
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/component: web-modeler-websockets
+              camunda.io/management-cluster: plane-a
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: PUSHER_APP_ID
@@ -11304,7 +11545,7 @@ metadata:
     camunda.io/component: optimize-importer
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-    pod-template-hash: c752e96771
+    pod-template-hash: 8ffdaccf55
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -11323,8 +11564,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"d3c155de-ac1f-552e-b2bc-691dcb1d7dca"}: {}
+          k:{"uid":"42e77a8e-18c2-567c-93ef-d71b3248d79e"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"optimize"}:
             .: {}
@@ -11509,17 +11755,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-importer-c752e96771-pptbq
+  name: orders-importer-8ffdaccf55-xvlrh
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-importer-c752e96771
-    uid: d3c155de-ac1f-552e-b2bc-691dcb1d7dca
-  uid: fa9e4ff2-480b-5986-8eb7-ce8372a146d4
+    name: orders-importer-8ffdaccf55
+    uid: 42e77a8e-18c2-567c-93ef-d71b3248d79e
+  uid: 051d0866-f4eb-549a-9d16-9dd1739e728e
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: optimize-importer
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: SPRING_PROFILES_ACTIVE
@@ -11676,7 +11932,7 @@ metadata:
     camunda.io/component: optimize-webapp
     camunda.io/optimize-uid: d9325be3-c4b9-52c6-aa56-3f0187f7062f
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-    pod-template-hash: a3ee89bbcd
+    pod-template-hash: 3d969ae922
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -11695,8 +11951,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"29bc219f-efef-508e-a578-e5c306f69eb5"}: {}
+          k:{"uid":"c7285320-9f97-5961-92b2-ea3f250c63d4"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"optimize"}:
             .: {}
@@ -11885,17 +12146,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-webapp-a3ee89bbcd-bps5r
+  name: orders-webapp-3d969ae922-p4dm2
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-webapp-a3ee89bbcd
-    uid: 29bc219f-efef-508e-a578-e5c306f69eb5
-  uid: 07574edc-6ca8-5fbb-86ab-5b1c02cd292f
+    name: orders-webapp-3d969ae922
+    uid: c7285320-9f97-5961-92b2-ea3f250c63d4
+  uid: 8d7e685e-bb13-5f0a-8d9d-61aeab38cc2f
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: optimize-webapp
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: SPRING_PROFILES_ACTIVE
@@ -12054,7 +12325,7 @@ metadata:
     camunda.io/cluster-uid: 2810522a-07cb-52ab-926e-443b927a774b
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
-    controller-revision-hash: orders-zeebe-bd0b0d72f6
+    controller-revision-hash: orders-zeebe-29e575400a
     statefulset.kubernetes.io/pod-name: orders-zeebe-0
   managedFields:
   - apiVersion: v1
@@ -12077,6 +12348,11 @@ metadata:
           .: {}
           k:{"uid":"2478e48a-40fa-50a5-9909-c5edd6ab3406"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -12366,6 +12642,16 @@ metadata:
     uid: 2478e48a-40fa-50a5-9909-c5edd6ab3406
   uid: a9236118-732c-5f40-a21f-86ff90bddf68
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: zeebe
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - command:
     - bash

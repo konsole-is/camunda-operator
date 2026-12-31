@@ -151,6 +151,18 @@ export const fullECKSettingsSpec: ECKSettings["spec"] = {
         ],
       },
     },
+    podAntiAffinity: {
+      requiredDuringSchedulingIgnoredDuringExecution: [
+        { topologyKey: "kubernetes.io/hostname" },
+      ],
+    },
+    topologySpreadConstraints: [
+      {
+        maxSkew: 1,
+        topologyKey: "topology.kubernetes.io/zone",
+        whenUnsatisfiable: "ScheduleAnyway",
+      },
+    ],
   },
   podLabels: { team: "search" },
   podAnnotations: { "example.com/owner": "search-platform" },

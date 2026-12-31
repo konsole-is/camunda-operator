@@ -54,6 +54,8 @@ The operator creates these Deployments in the namespace of the resource, and one
 
 In the `keycloak` mode the operator also creates a `Keycloak` resource named `my-management-keycloak`. The Keycloak Operator runs it behind the Service `my-management-keycloak-service`, on port 8080.
 
+The pods of one Deployment prefer separate nodes. `scheduling` in the block of the component, such as `spec.identity.scheduling`, changes that. See [Spread the pods over nodes and zones](../guides/operations.md#spread-the-pods-over-nodes-and-zones).
+
 Each Deployment with two or more replicas, and a Keycloak with two or more, gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of the component changes the limit or removes the budget:
 
 ```yaml
@@ -124,6 +126,8 @@ spec:
 Install the Keycloak Operator of the same release as `version`. The [Keycloak Operator](https://www.keycloak.org/operator/customizing-keycloak) supports the Keycloak that it was released with.
 
 Keycloak needs a PostgreSQL database of its own. `databaseConfigRef` names a [DatabaseConfig](databaseconfig.md) in the namespace of this resource.
+
+The Keycloak Operator prefers to spread the Keycloak pods over nodes and zones. `topologySpreadConstraints` in `identityProvider.keycloak.scheduling` replaces that spread. `podAntiAffinity` adds a rule and leaves the spread in place, so `podAntiAffinity: {}` has no effect here. In both fields, a rule without a `labelSelector` selects the Keycloak pods.
 
 The Keycloak Operator writes the first Keycloak administrator into the Secret `my-management-keycloak-initial-admin`.
 

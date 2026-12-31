@@ -97,6 +97,14 @@ func TestKeycloakTypesRoundTripThroughTheVendoredSchema(t *testing.T) {
 						Value:    "auth",
 						Effect:   corev1.TaintEffectNoSchedule,
 					}},
+					TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+						MaxSkew:           1,
+						TopologyKey:       corev1.LabelTopologyZone,
+						WhenUnsatisfiable: corev1.DoNotSchedule,
+						LabelSelector: &metav1.LabelSelector{
+							MatchLabels: map[string]string{"camunda.io/component": "keycloak"},
+						},
+					}},
 				},
 				AdditionalOptions: []keycloak.KeycloakValueOrSecret{
 					{Name: "http-relative-path", Value: "/auth"},

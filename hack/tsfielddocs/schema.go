@@ -48,7 +48,9 @@ type schemaSet struct {
 }
 
 // fullSchemaNames are the fields whose whole schema the YAML editor checks.
-var fullSchemaNames = []string{"extraEnvFrom", "nodeAffinity", "podAffinity"}
+var fullSchemaNames = []string{
+	"extraEnvFrom", "nodeAffinity", "podAffinity", "podAntiAffinity", "topologySpreadConstraints",
+}
 
 // claimCRDFile is the file of the CamundaClusterClaim CRD in the CRD directory.
 const claimCRDFile = "fleet.camunda.io_camundaclusterclaims.yaml"
@@ -96,7 +98,8 @@ export type SchemaRoot = %s;
 export type FieldSchemas = Record<SchemaRoot, Partial<Record<string, FieldSchema>>>;
 
 /** FullSchemaName names a field that the YAML editor checks against its whole CRD schema. */
-export type FullSchemaName = %s;
+export type FullSchemaName =
+  | %s;
 
 /**
  * FullSchemas holds the CRD schema of each FullSchemaName, without
@@ -348,7 +351,7 @@ func renderSchemas(set schemaSet) ([]byte, error) {
 	for _, root := range schemaRoots {
 		roots = append(roots, root.name)
 	}
-	header := fmt.Sprintf(schemaHeader, union(roots), union(fullSchemaNames))
+	header := fmt.Sprintf(schemaHeader, union(roots, " | "), union(fullSchemaNames, "\n  | "))
 
 	return slices.Concat(
 		[]byte(header),
@@ -359,12 +362,13 @@ func renderSchemas(set schemaSet) ([]byte, error) {
 	), nil
 }
 
-// union returns a TypeScript union of the string literals of names.
-func union(names []string) string {
+// union returns a TypeScript union of the string literals of names, with
+// separator between them.
+func union(names []string, separator string) string {
 	quoted := make([]string, 0, len(names))
 	for _, name := range names {
 		quoted = append(quoted, `"`+name+`"`)
 	}
 
-	return strings.Join(quoted, " | ")
+	return strings.Join(quoted, separator)
 }

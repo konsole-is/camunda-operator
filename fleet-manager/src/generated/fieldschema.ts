@@ -30,7 +30,7 @@ export type SchemaRoot = "cluster" | "optimize";
 export type FieldSchemas = Record<SchemaRoot, Partial<Record<string, FieldSchema>>>;
 
 /** FullSchemaName names a field that the YAML editor checks against its whole CRD schema. */
-export type FullSchemaName = "extraEnvFrom" | "nodeAffinity" | "podAffinity";
+export type FullSchemaName = "extraEnvFrom" | "nodeAffinity" | "podAffinity" | "podAntiAffinity" | "topologySpreadConstraints";
 
 /**
  * FullSchemas holds the CRD schema of each FullSchemaName, without
@@ -96,7 +96,16 @@ export const fieldSchemas: FieldSchemas = {
     "admin.scheduling.podAffinity": {
       "type": "object"
     },
+    "admin.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "admin.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "admin.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -194,7 +203,16 @@ export const fieldSchemas: FieldSchemas = {
     "backup.dump.scheduling.podAffinity": {
       "type": "object"
     },
+    "backup.dump.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "backup.dump.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "backup.dump.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -285,7 +303,16 @@ export const fieldSchemas: FieldSchemas = {
     "connectors.scheduling.podAffinity": {
       "type": "object"
     },
+    "connectors.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "connectors.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "connectors.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -380,7 +407,16 @@ export const fieldSchemas: FieldSchemas = {
     "gateway.scheduling.podAffinity": {
       "type": "object"
     },
+    "gateway.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "gateway.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "gateway.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -462,7 +498,16 @@ export const fieldSchemas: FieldSchemas = {
     "operate.scheduling.podAffinity": {
       "type": "object"
     },
+    "operate.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "operate.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "operate.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -495,7 +540,16 @@ export const fieldSchemas: FieldSchemas = {
     "scheduling.podAffinity": {
       "type": "object"
     },
+    "scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -646,7 +700,16 @@ export const fieldSchemas: FieldSchemas = {
     "tasklist.scheduling.podAffinity": {
       "type": "object"
     },
+    "tasklist.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "tasklist.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "tasklist.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -724,7 +787,16 @@ export const fieldSchemas: FieldSchemas = {
     "zeebe.scheduling.podAffinity": {
       "type": "object"
     },
+    "zeebe.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "zeebe.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "zeebe.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -790,7 +862,16 @@ export const fieldSchemas: FieldSchemas = {
     "importer.scheduling.podAffinity": {
       "type": "object"
     },
+    "importer.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "importer.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "importer.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -868,7 +949,16 @@ export const fieldSchemas: FieldSchemas = {
     "webapp.scheduling.podAffinity": {
       "type": "object"
     },
+    "webapp.scheduling.podAntiAffinity": {
+      "type": "object"
+    },
     "webapp.scheduling.tolerations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "webapp.scheduling.topologySpreadConstraints": {
       "type": "array",
       "items": {
         "type": "object"
@@ -1307,5 +1397,330 @@ export const fullSchemas: FullSchemas = {
       }
     },
     "type": "object"
+  },
+  "podAntiAffinity": {
+    "properties": {
+      "preferredDuringSchedulingIgnoredDuringExecution": {
+        "items": {
+          "properties": {
+            "podAffinityTerm": {
+              "properties": {
+                "labelSelector": {
+                  "properties": {
+                    "matchExpressions": {
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "values": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array",
+                            "x-kubernetes-list-type": "atomic"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "operator"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-type": "atomic"
+                    },
+                    "matchLabels": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object",
+                  "x-kubernetes-map-type": "atomic"
+                },
+                "matchLabelKeys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-kubernetes-list-type": "atomic"
+                },
+                "mismatchLabelKeys": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-kubernetes-list-type": "atomic"
+                },
+                "namespaceSelector": {
+                  "properties": {
+                    "matchExpressions": {
+                      "items": {
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "operator": {
+                            "type": "string"
+                          },
+                          "values": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array",
+                            "x-kubernetes-list-type": "atomic"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "operator"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array",
+                      "x-kubernetes-list-type": "atomic"
+                    },
+                    "matchLabels": {
+                      "additionalProperties": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "type": "object",
+                  "x-kubernetes-map-type": "atomic"
+                },
+                "namespaces": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "x-kubernetes-list-type": "atomic"
+                },
+                "topologyKey": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "topologyKey"
+              ],
+              "type": "object"
+            },
+            "weight": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "podAffinityTerm",
+            "weight"
+          ],
+          "type": "object"
+        },
+        "type": "array",
+        "x-kubernetes-list-type": "atomic"
+      },
+      "requiredDuringSchedulingIgnoredDuringExecution": {
+        "items": {
+          "properties": {
+            "labelSelector": {
+              "properties": {
+                "matchExpressions": {
+                  "items": {
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "values": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "x-kubernetes-list-type": "atomic"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "x-kubernetes-list-type": "atomic"
+                },
+                "matchLabels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object",
+              "x-kubernetes-map-type": "atomic"
+            },
+            "matchLabelKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-kubernetes-list-type": "atomic"
+            },
+            "mismatchLabelKeys": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-kubernetes-list-type": "atomic"
+            },
+            "namespaceSelector": {
+              "properties": {
+                "matchExpressions": {
+                  "items": {
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "operator": {
+                        "type": "string"
+                      },
+                      "values": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array",
+                        "x-kubernetes-list-type": "atomic"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "operator"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "x-kubernetes-list-type": "atomic"
+                },
+                "matchLabels": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object",
+              "x-kubernetes-map-type": "atomic"
+            },
+            "namespaces": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array",
+              "x-kubernetes-list-type": "atomic"
+            },
+            "topologyKey": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "topologyKey"
+          ],
+          "type": "object"
+        },
+        "type": "array",
+        "x-kubernetes-list-type": "atomic"
+      }
+    },
+    "type": "object"
+  },
+  "topologySpreadConstraints": {
+    "items": {
+      "properties": {
+        "labelSelector": {
+          "properties": {
+            "matchExpressions": {
+              "items": {
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "operator": {
+                    "type": "string"
+                  },
+                  "values": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array",
+                    "x-kubernetes-list-type": "atomic"
+                  }
+                },
+                "required": [
+                  "key",
+                  "operator"
+                ],
+                "type": "object"
+              },
+              "type": "array",
+              "x-kubernetes-list-type": "atomic"
+            },
+            "matchLabels": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "type": "object",
+          "x-kubernetes-map-type": "atomic"
+        },
+        "matchLabelKeys": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "x-kubernetes-list-type": "atomic"
+        },
+        "maxSkew": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "minDomains": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "nodeAffinityPolicy": {
+          "type": "string"
+        },
+        "nodeTaintsPolicy": {
+          "type": "string"
+        },
+        "topologyKey": {
+          "type": "string"
+        },
+        "whenUnsatisfiable": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "maxSkew",
+        "topologyKey",
+        "whenUnsatisfiable"
+      ],
+      "type": "object"
+    },
+    "type": "array",
+    "x-kubernetes-list-map-keys": [
+      "topologyKey",
+      "whenUnsatisfiable"
+    ],
+    "x-kubernetes-list-type": "map"
   }
 };

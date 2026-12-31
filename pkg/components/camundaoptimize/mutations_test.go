@@ -27,6 +27,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
@@ -43,9 +44,9 @@ var registeredMutations = []string{
 	workloadmutations.MutationExtraEnvFrom,
 }
 
-// A component without overrides registers every mutation and fires no override
-// mutation. On 8.9 the compat mutation removes the token claims again, so the
-// preview is the base Deployment only.
+// A component without overrides fires no override mutation but
+// SchedulingConstraints, which makes its pods prefer separate nodes. On 8.9 the
+// compat mutation removes the token claims again.
 func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	t.Parallel()
 
@@ -58,12 +59,28 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 
 		firing, err := comp.FiringSet()
 		require.NoError(t, err)
-		assert.Equal(t, []string{mutationTokenClaims, mutationCompat89TokenSettings}, firing, comp.GetName())
+		assert.Equal(
+			t,
+			[]string{
+				mutationTokenClaims,
+				mutationCompat89TokenSettings,
+				workloadmutations.MutationSchedulingConstraints,
+			},
+			firing,
+			comp.GetName(),
+		)
 
 		template := previewedPodTemplate(t, previewObjects(t, comp))
 		assert.Equal(t, baseEnv(in, comp.GetName()), template.Spec.Containers[0].Env, comp.GetName())
 		assert.Empty(t, template.Spec.Containers[0].Resources, comp.GetName())
-		assert.Nil(t, template.Spec.Affinity, comp.GetName())
+		assert.Equal(
+			t,
+			&corev1.Affinity{
+				PodAntiAffinity: scheduling.PreferSeparateNodes(discoveryLabels(in, comp.GetName())),
+			},
+			template.Spec.Affinity,
+			comp.GetName(),
+		)
 		assert.Empty(t, template.Spec.Tolerations, comp.GetName())
 		assert.Empty(t, template.Spec.Containers[0].EnvFrom, comp.GetName())
 		assert.Equal(t, podLabels(in, comp.GetName()), template.Labels, comp.GetName())
@@ -89,6 +106,7 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 }
 
 // Each override fires only on the component whose block sets it.
+// SchedulingConstraints fires on both, because it also sets the default rule.
 func TestMutationsFireOnTheirOwnComponent(t *testing.T) {
 	t.Parallel()
 
@@ -107,6 +125,7 @@ func TestMutationsFireOnTheirOwnComponent(t *testing.T) {
 			mutationTokenClaims,
 			mutationCompat89TokenSettings,
 			workloadmutations.MutationResources,
+			workloadmutations.MutationSchedulingConstraints,
 			workloadmutations.MutationPodMetadata,
 			workloadmutations.MutationExtraEnv,
 			workloadmutations.MutationExtraEnvFrom,

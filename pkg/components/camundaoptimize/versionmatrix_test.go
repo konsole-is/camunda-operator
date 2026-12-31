@@ -65,6 +65,7 @@ func versionMatrix(t *testing.T) goldengen.Config[matrixCase] {
 	noCompat := goldengen.Expect{Name: mutationCompat89TokenSettings, For: fixtureVersion810}
 	claims := goldengen.Expect{Name: mutationTokenClaims}
 	audiences := goldengen.Expect{Name: mutationAudiences}
+	placement := goldengen.Expect{Name: workloadmutations.MutationSchedulingConstraints}
 
 	cases := []struct {
 		fixture  string
@@ -84,7 +85,7 @@ func versionMatrix(t *testing.T) goldengen.Config[matrixCase] {
 				{Name: workloadmutations.MutationExtraEnv},
 				{Name: workloadmutations.MutationExtraEnvFrom},
 			},
-			[]goldengen.Expect{audiences, {Name: workloadmutations.MutationSchedulingConstraints}},
+			[]goldengen.Expect{audiences},
 		},
 		{
 			"realistic",
@@ -92,7 +93,6 @@ func versionMatrix(t *testing.T) goldengen.Config[matrixCase] {
 			[]goldengen.Expect{
 				claims,
 				{Name: workloadmutations.MutationResources},
-				{Name: workloadmutations.MutationSchedulingConstraints},
 			},
 			[]goldengen.Expect{audiences, {Name: workloadmutations.MutationExtraEnv}},
 		},
@@ -122,7 +122,7 @@ func versionMatrix(t *testing.T) goldengen.Config[matrixCase] {
 		cfg.Fixtures = append(cfg.Fixtures, goldengen.Fixture[matrixCase]{
 			Name:     c.fixture + "/" + c.comp,
 			Spec:     matrixCase{in: fixtures[c.fixture], comp: c.comp},
-			Requires: append(c.requires, compat),
+			Requires: append(c.requires, compat, placement),
 			Forbids:  append(c.forbids, noCompat),
 		})
 	}

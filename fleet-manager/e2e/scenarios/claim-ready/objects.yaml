@@ -37,6 +37,9 @@ metadata:
               f:camunda.io/storage-claim: {}
               f:company.com/team: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"connectors"}:
                 .: {}
@@ -181,6 +184,16 @@ spec:
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
         company.com/team: automation-ops
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: connectors
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLIENT_MODE
@@ -262,7 +275,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-connectors-35185ec8a1" has successfully progressed.
+    message: ReplicaSet "orders-connectors-8b74e7f559" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -308,6 +321,9 @@ metadata:
               f:camunda.io/storage-claim: {}
               f:company.com/team: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"camunda"}:
                 .: {}
@@ -510,6 +526,16 @@ spec:
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
         company.com/team: automation-ops
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: gateway
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLUSTER_NAME
@@ -635,7 +661,7 @@ status:
     type: Available
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     lastUpdateTime: "2026-01-01T00:00:00Z"
-    message: ReplicaSet "orders-gateway-fb32b453d1" has successfully progressed.
+    message: ReplicaSet "orders-gateway-6e514b7b18" has successfully progressed.
     reason: NewReplicaSetAvailable
     status: "True"
     type: Progressing
@@ -655,7 +681,7 @@ metadata:
     camunda.io/component: connectors
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    pod-template-hash: 35185ec8a1
+    pod-template-hash: 8b74e7f559
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -690,6 +716,11 @@ metadata:
               f:company.com/team: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"connectors"}:
                 .: {}
@@ -807,7 +838,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-connectors-35185ec8a1
+  name: orders-connectors-8b74e7f559
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -816,14 +847,14 @@ metadata:
     kind: Deployment
     name: orders-connectors
     uid: fd9093c2-3f80-50e0-8242-78af3c80b98a
-  uid: ff922f3a-be6e-5c4e-ade7-ef94b4c9035e
+  uid: 5387a890-e5c0-5ed0-b9c0-6fffed4f1a97
 spec:
   replicas: 1
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: connectors
-      pod-template-hash: 35185ec8a1
+      pod-template-hash: 8b74e7f559
   template:
     metadata:
       annotations:
@@ -835,8 +866,18 @@ spec:
         camunda.io/component: connectors
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
         company.com/team: automation-ops
-        pod-template-hash: 35185ec8a1
+        pod-template-hash: 8b74e7f559
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: connectors
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLIENT_MODE
@@ -925,7 +966,7 @@ metadata:
     camunda.io/component: gateway
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    pod-template-hash: fb32b453d1
+    pod-template-hash: 6e514b7b18
   managedFields:
   - apiVersion: apps/v1
     fieldsType: FieldsV1
@@ -960,6 +1001,11 @@ metadata:
               f:company.com/team: {}
               f:pod-template-hash: {}
           f:spec:
+            f:affinity:
+              .: {}
+              f:podAntiAffinity:
+                .: {}
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"camunda"}:
                 .: {}
@@ -1144,7 +1190,7 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-gateway-fb32b453d1
+  name: orders-gateway-6e514b7b18
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
@@ -1153,14 +1199,14 @@ metadata:
     kind: Deployment
     name: orders-gateway
     uid: dbc0e073-89ea-5e08-8b41-03e60d9222a5
-  uid: c0946af0-54cd-5a52-9e77-82f654926f05
+  uid: b8c7c4df-9e59-510b-a029-badbb5a15c65
 spec:
   replicas: 2
   selector:
     matchLabels:
       camunda.io/cluster: orders
       camunda.io/component: gateway
-      pod-template-hash: fb32b453d1
+      pod-template-hash: 6e514b7b18
   template:
     metadata:
       annotations:
@@ -1172,8 +1218,18 @@ spec:
         camunda.io/component: gateway
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
         company.com/team: automation-ops
-        pod-template-hash: fb32b453d1
+        pod-template-hash: 6e514b7b18
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: gateway
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLUSTER_NAME
@@ -1343,6 +1399,9 @@ metadata:
               f:camunda.io/storage-claim: {}
               f:company.com/team: {}
           f:spec:
+            f:affinity:
+              f:podAntiAffinity:
+                f:preferredDuringSchedulingIgnoredDuringExecution: {}
             f:containers:
               k:{"name":"camunda"}:
                 .: {}
@@ -1540,6 +1599,16 @@ spec:
         camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
         company.com/team: automation-ops
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: orders
+                  camunda.io/component: zeebe
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - command:
         - bash
@@ -1684,11 +1753,11 @@ spec:
 status:
   availableReplicas: 3
   currentReplicas: 3
-  currentRevision: orders-zeebe-06f5a85504
+  currentRevision: orders-zeebe-1e89222e12
   observedGeneration: 1
   readyReplicas: 3
   replicas: 3
-  updateRevision: orders-zeebe-06f5a85504
+  updateRevision: orders-zeebe-1e89222e12
   updatedReplicas: 3
 ---
 apiVersion: coordination.k8s.io/v1
@@ -6291,7 +6360,7 @@ metadata:
     camunda.io/component: connectors
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    pod-template-hash: 35185ec8a1
+    pod-template-hash: 8b74e7f559
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -6311,8 +6380,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"ff922f3a-be6e-5c4e-ade7-ef94b4c9035e"}: {}
+          k:{"uid":"5387a890-e5c0-5ed0-b9c0-6fffed4f1a97"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"connectors"}:
             .: {}
@@ -6456,17 +6530,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-connectors-35185ec8a1-bd9n8
+  name: orders-connectors-8b74e7f559-7qgpn
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-connectors-35185ec8a1
-    uid: ff922f3a-be6e-5c4e-ade7-ef94b4c9035e
-  uid: 496a9412-0626-5ba0-9401-973d8d8444cb
+    name: orders-connectors-8b74e7f559
+    uid: 5387a890-e5c0-5ed0-b9c0-6fffed4f1a97
+  uid: d37bc770-2d39-50f8-b7e7-0a7e5124540a
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: connectors
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: CAMUNDA_CLIENT_MODE
@@ -6597,7 +6681,7 @@ metadata:
     camunda.io/component: gateway
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    pod-template-hash: fb32b453d1
+    pod-template-hash: 6e514b7b18
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -6617,8 +6701,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"c0946af0-54cd-5a52-9e77-82f654926f05"}: {}
+          k:{"uid":"b8c7c4df-9e59-510b-a029-badbb5a15c65"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -6829,17 +6918,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-gateway-fb32b453d1-kdckb
+  name: orders-gateway-6e514b7b18-8jp6z
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-gateway-fb32b453d1
-    uid: c0946af0-54cd-5a52-9e77-82f654926f05
-  uid: 301121de-3dde-5d57-8852-09bf81bd9e89
+    name: orders-gateway-6e514b7b18
+    uid: b8c7c4df-9e59-510b-a029-badbb5a15c65
+  uid: 0ab04da1-c53f-517b-9b8a-bfe6435444f6
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: gateway
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: CAMUNDA_CLUSTER_NAME
@@ -7014,7 +7113,7 @@ metadata:
     camunda.io/component: gateway
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    pod-template-hash: fb32b453d1
+    pod-template-hash: 6e514b7b18
   managedFields:
   - apiVersion: v1
     fieldsType: FieldsV1
@@ -7034,8 +7133,13 @@ metadata:
           f:pod-template-hash: {}
         f:ownerReferences:
           .: {}
-          k:{"uid":"c0946af0-54cd-5a52-9e77-82f654926f05"}: {}
+          k:{"uid":"b8c7c4df-9e59-510b-a029-badbb5a15c65"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -7246,17 +7350,27 @@ metadata:
     operation: Update
     subresource: status
     time: "2026-01-01T00:00:00Z"
-  name: orders-gateway-fb32b453d1-pnk46
+  name: orders-gateway-6e514b7b18-bq54t
   namespace: team-orders
   ownerReferences:
   - apiVersion: apps/v1
     blockOwnerDeletion: true
     controller: true
     kind: ReplicaSet
-    name: orders-gateway-fb32b453d1
-    uid: c0946af0-54cd-5a52-9e77-82f654926f05
-  uid: 7ba41b55-b224-514e-a29d-dfe65de53a3b
+    name: orders-gateway-6e514b7b18
+    uid: b8c7c4df-9e59-510b-a029-badbb5a15c65
+  uid: 8d2a6cf4-9edf-5654-88a4-d5d727a2e916
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: gateway
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - env:
     - name: CAMUNDA_CLUSTER_NAME
@@ -7432,7 +7546,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-06f5a85504
+    controller-revision-hash: orders-zeebe-1e89222e12
     statefulset.kubernetes.io/pod-name: orders-zeebe-0
   managedFields:
   - apiVersion: v1
@@ -7457,6 +7571,11 @@ metadata:
           .: {}
           k:{"uid":"2478e48a-40fa-50a5-9909-c5edd6ab3406"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -7695,6 +7814,16 @@ metadata:
     uid: 2478e48a-40fa-50a5-9909-c5edd6ab3406
   uid: a9236118-732c-5f40-a21f-86ff90bddf68
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: zeebe
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - command:
     - bash
@@ -7881,7 +8010,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-06f5a85504
+    controller-revision-hash: orders-zeebe-1e89222e12
     statefulset.kubernetes.io/pod-name: orders-zeebe-1
   managedFields:
   - apiVersion: v1
@@ -7906,6 +8035,11 @@ metadata:
           .: {}
           k:{"uid":"2478e48a-40fa-50a5-9909-c5edd6ab3406"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -8144,6 +8278,16 @@ metadata:
     uid: 2478e48a-40fa-50a5-9909-c5edd6ab3406
   uid: d5560a83-48e1-5372-a8e2-13dcb0991a32
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: zeebe
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - command:
     - bash
@@ -8330,7 +8474,7 @@ metadata:
     camunda.io/component: zeebe
     camunda.io/storage-claim: camunda-storage-83199c60fa6436763af7fe3dbefb009aa3a83ee1
     company.com/team: automation-ops
-    controller-revision-hash: orders-zeebe-06f5a85504
+    controller-revision-hash: orders-zeebe-1e89222e12
     statefulset.kubernetes.io/pod-name: orders-zeebe-2
   managedFields:
   - apiVersion: v1
@@ -8355,6 +8499,11 @@ metadata:
           .: {}
           k:{"uid":"2478e48a-40fa-50a5-9909-c5edd6ab3406"}: {}
       f:spec:
+        f:affinity:
+          .: {}
+          f:podAntiAffinity:
+            .: {}
+            f:preferredDuringSchedulingIgnoredDuringExecution: {}
         f:containers:
           k:{"name":"camunda"}:
             .: {}
@@ -8593,6 +8742,16 @@ metadata:
     uid: 2478e48a-40fa-50a5-9909-c5edd6ab3406
   uid: 49e5dc21-1e50-53c1-a2c5-7756834a1152
 spec:
+  affinity:
+    podAntiAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              camunda.io/cluster: orders
+              camunda.io/component: zeebe
+          topologyKey: kubernetes.io/hostname
+        weight: 100
   containers:
   - command:
     - bash

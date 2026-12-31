@@ -136,7 +136,9 @@ func identityComponents(in Input) (Built, error) {
 	}
 
 	workload, err := deployment.NewBuilder(identityDeployment(in)).
-		WithMutation(workloadmutations.Mutations(in.workload(ComponentIdentity), identityContainer)...).
+		WithMutation(workloadmutations.Mutations(
+			in.workload(ComponentIdentity), identityContainer, discoveryLabels(in, ComponentIdentity),
+		)...).
 		Build()
 	if err != nil {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)

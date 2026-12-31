@@ -311,7 +311,10 @@ type ManagedKeycloakSpec struct {
 	// +kubebuilder:validation:XValidation:rule="!has(self.name) || self.name != 'default' || (has(self.create) && !self.create)",message="identityProvider.keycloak.serviceAccount.name default requires create: false"
 	// +optional
 	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
-	// Scheduling constraints of the Keycloak pods.
+	// Scheduling constraints of the Keycloak pods. The Keycloak Operator
+	// prefers to spread these pods over nodes and zones.
+	// topologySpreadConstraints replaces that spread. podAntiAffinity adds a
+	// rule and leaves the spread in place.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
 	// PodDisruptionBudget limits how many Keycloak pods the drain of a node

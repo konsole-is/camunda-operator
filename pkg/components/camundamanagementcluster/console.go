@@ -89,7 +89,9 @@ func consoleComponents(in Input) (Built, error) {
 	gate := feature.NewBooleanGate(deployed)
 
 	workload, err := deployment.NewBuilder(consoleDeployment(in)).
-		WithMutation(workloadmutations.Mutations(in.workload(ComponentConsole), consoleContainer)...).
+		WithMutation(workloadmutations.Mutations(
+			in.workload(ComponentConsole), consoleContainer, discoveryLabels(in, ComponentConsole),
+		)...).
 		Build()
 	if err != nil {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentConsole, err)

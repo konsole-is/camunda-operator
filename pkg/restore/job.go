@@ -23,9 +23,11 @@ import (
 	"slices"
 	"strconv"
 
+	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -118,6 +120,7 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 	// store over TLS.
 	pod.InitContainers = keepTrustStore(pod.InitContainers)
 	pod.TopologySpreadConstraints = spreadOverRestorePods(pod.TopologySpreadConstraints, in.OwnerLabel)
+	keepRestorePodsApart(&pod, in.Target.StatefulSet, podLabels, in.OwnerLabel)
 	pod.Volumes = append(
 		slices.Clone(pod.Volumes),
 		corev1.Volume{
@@ -288,6 +291,71 @@ func spreadOverRestorePods(
 	}
 
 	return retargeted
+}
+
+// keepRestorePodsApart adds to pod, for each anti-affinity term that keeps the
+// brokers apart, an equal term for the restore pods. Without it, the recreated
+// volumes can land where the brokers cannot run apart. pod must not share its
+// affinity with the StatefulSet.
+func keepRestorePodsApart(
+	pod *corev1.PodSpec,
+	brokers *appsv1.StatefulSet,
+	restoreLabels map[string]string,
+	owner labels.Owner,
+) {
+	if pod.Affinity == nil || pod.Affinity.PodAntiAffinity == nil {
+		return
+	}
+
+	restorePods := func(topologyKey string) corev1.PodAffinityTerm {
+		return corev1.PodAffinityTerm{
+			TopologyKey:   topologyKey,
+			LabelSelector: &metav1.LabelSelector{MatchLabels: JobSelector(owner)},
+		}
+	}
+
+	rules := pod.Affinity.PodAntiAffinity
+	for _, term := range rules.RequiredDuringSchedulingIgnoredDuringExecution {
+		if selectsOnlyBrokers(term, brokers, restoreLabels) {
+			rules.RequiredDuringSchedulingIgnoredDuringExecution = append(
+				rules.RequiredDuringSchedulingIgnoredDuringExecution,
+				restorePods(term.TopologyKey),
+			)
+		}
+	}
+	for _, term := range rules.PreferredDuringSchedulingIgnoredDuringExecution {
+		if selectsOnlyBrokers(term.PodAffinityTerm, brokers, restoreLabels) {
+			rules.PreferredDuringSchedulingIgnoredDuringExecution = append(
+				rules.PreferredDuringSchedulingIgnoredDuringExecution,
+				corev1.WeightedPodAffinityTerm{
+					Weight:          term.Weight,
+					PodAffinityTerm: restorePods(term.PodAffinityTerm.TopologyKey),
+				},
+			)
+		}
+	}
+}
+
+// selectsOnlyBrokers reports whether term selects the pods of brokers but no
+// pod with the labels restoreLabels in the same namespace. It is false for a
+// term that selects its namespaces by label, because the labels of the
+// namespace are not known here.
+func selectsOnlyBrokers(
+	term corev1.PodAffinityTerm,
+	brokers *appsv1.StatefulSet,
+	restoreLabels map[string]string,
+) bool {
+	ownNamespace := len(term.Namespaces) == 0 && term.NamespaceSelector == nil
+	allNamespaces := term.NamespaceSelector != nil &&
+		len(term.NamespaceSelector.MatchLabels) == 0 && len(term.NamespaceSelector.MatchExpressions) == 0
+	if !ownNamespace && !allNamespaces && !slices.Contains(term.Namespaces, brokers.Namespace) {
+		return false
+	}
+
+	selector, err := metav1.LabelSelectorAsSelector(term.LabelSelector)
+
+	return err == nil && selector.Matches(k8slabels.Set(brokers.Spec.Template.Labels)) &&
+		!selector.Matches(k8slabels.Set(restoreLabels))
 }
 
 // JobSelector returns the labels that select the Jobs that BuildJob renders for

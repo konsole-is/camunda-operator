@@ -283,7 +283,9 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 	}
 
 	workload, err := deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(in.workload(proc.comp), proc.container.Name)...).
+		WithMutation(workloadmutations.Mutations(
+			in.workload(proc.comp), proc.container.Name, discoveryLabels(in, proc.comp),
+		)...).
 		WithMutation(proc.mutations...).
 		Build()
 	if err != nil {

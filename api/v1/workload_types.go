@@ -101,6 +101,24 @@ type SchedulingSpec struct {
 	// PodAffinity rules for the pods.
 	// +optional
 	PodAffinity *corev1.PodAffinity `json:"podAffinity,omitempty"`
+	// PodAntiAffinity rules for the pods. When this field is absent, the pods
+	// of a Camunda process prefer separate nodes: the operator adds one
+	// preferred rule with the topology key kubernetes.io/hostname. An empty
+	// value ({}) turns that rule off, and a value with rules replaces it.
+	// Elasticsearch and PostgreSQL pods prefer separate nodes too, and the
+	// field has the same effect on them. A rule without a labelSelector
+	// selects the pods of the same workload. The pod of a dump Job gets no
+	// default rule and no default labelSelector.
+	// +optional
+	PodAntiAffinity *corev1.PodAntiAffinity `json:"podAntiAffinity,omitempty"`
+	// TopologySpreadConstraints spread the pods over zones, nodes, or another
+	// topology. A constraint without a labelSelector counts the pods of the
+	// same workload. The pod of a dump Job gets no default labelSelector.
+	// +listType=map
+	// +listMapKey=topologyKey
+	// +listMapKey=whenUnsatisfiable
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 	// Tolerations for the pods.
 	// +optional
 	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`

@@ -623,12 +623,24 @@ func TestKeycloakCRCarriesTheSchedulingConstraints(t *testing.T) {
 		in.Cluster.Spec.IdentityProvider.Keycloak.Scheduling = &v1.SchedulingSpec{
 			NodeAffinity: affinity,
 			Tolerations:  []corev1.Toleration{toleration},
+			TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+				MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+			}},
 		}
 	})
 
 	kc := keycloakCR(in)
 	require.NotNil(t, kc.Spec.Scheduling)
-	assert.Equal(t, affinity, kc.Spec.Scheduling.Affinity.NodeAffinity)
+	assert.Equal(
+		t,
+		&corev1.Affinity{NodeAffinity: affinity},
+		kc.Spec.Scheduling.Affinity,
+		"the Keycloak Operator spreads the pods itself, so there is no default rule",
+	)
+	require.Len(t, kc.Spec.Scheduling.TopologySpreadConstraints, 1)
+	selector := kc.Spec.Scheduling.TopologySpreadConstraints[0].LabelSelector
+	require.NotNil(t, selector)
+	assert.Equal(t, budgetWorkload(in, ComponentKeycloak, "", nil, true).Selector, selector.MatchLabels)
 	assert.Equal(t, []corev1.Toleration{toleration}, kc.Spec.Scheduling.Tolerations)
 
 	assert.Nil(t, keycloakCR(newKeycloakInput(t, true, nil)).Spec.Scheduling)

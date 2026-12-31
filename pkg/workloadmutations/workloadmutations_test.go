@@ -29,12 +29,16 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // theContainer is the container that the mutations of these tests edit. The
 // pod carries a sidecar of another name.
 const theContainer = "app"
+
+// theSelector is the pod selector of the workload.
+var theSelector = map[string]string{"camunda.io/component": "rendered"}
 
 // registeredMutations are the mutations that Mutations returns, in
 // registration order.
@@ -46,8 +50,8 @@ var registeredMutations = []string{
 	workloadmutations.MutationExtraEnvFrom,
 }
 
-// A component without overrides registers every mutation and fires none: the
-// workload keeps what it was rendered with.
+// A component without overrides keeps what it was rendered with, and its pods
+// prefer separate nodes.
 func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	t.Parallel()
 
@@ -55,7 +59,11 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	apply(t, workload, v1.WorkloadSpec{})
 
 	assert.Empty(t, workload.Spec.Template.Spec.Containers[0].Resources.Requests)
-	assert.Nil(t, workload.Spec.Template.Spec.Affinity)
+	assert.Equal(
+		t,
+		&corev1.Affinity{PodAntiAffinity: scheduling.PreferSeparateNodes(theSelector)},
+		workload.Spec.Template.Spec.Affinity,
+	)
 	assert.Empty(t, workload.Spec.Template.Spec.Tolerations)
 	assert.Empty(t, workload.Spec.Template.Spec.Containers[0].EnvFrom)
 	assert.Equal(t, map[string]string{"camunda.io/component": "rendered"}, workload.Spec.Template.Labels)
@@ -92,6 +100,9 @@ func TestMutationsEditTheNamedContainerOnly(t *testing.T) {
 				},
 			},
 			Tolerations: []corev1.Toleration{{Key: "camunda", Operator: corev1.TolerationOpExists}},
+			TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+				MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+			}},
 		},
 	})
 
@@ -109,6 +120,12 @@ func TestMutationsEditTheNamedContainerOnly(t *testing.T) {
 	assert.NotNil(t, workload.Spec.Template.Spec.Affinity.NodeAffinity)
 	require.Len(t, workload.Spec.Template.Spec.Tolerations, 1)
 	assert.Equal(t, "camunda", workload.Spec.Template.Spec.Tolerations[0].Key)
+	require.Len(t, workload.Spec.Template.Spec.TopologySpreadConstraints, 1)
+	assert.Equal(
+		t,
+		&metav1.LabelSelector{MatchLabels: theSelector},
+		workload.Spec.Template.Spec.TopologySpreadConstraints[0].LabelSelector,
+	)
 	assert.Equal(t, "true", workload.Spec.Template.Annotations["prometheus.io/scrape"])
 	assert.Equal(t, "platform", workload.Spec.Template.Labels["team"])
 	assert.Equal(
@@ -161,7 +178,7 @@ func baseWorkload() *appsv1.Deployment {
 func apply(t *testing.T, workload *appsv1.Deployment, spec v1.WorkloadSpec) {
 	t.Helper()
 
-	mutations := workloadmutations.Mutations(spec, theContainer)
+	mutations := workloadmutations.Mutations(spec, theContainer, theSelector)
 	mutator := deployment.NewMutator(workload)
 	registered := make([]string, 0, len(mutations))
 	for _, mutation := range mutations {

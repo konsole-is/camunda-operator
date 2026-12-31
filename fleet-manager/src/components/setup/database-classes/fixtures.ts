@@ -184,6 +184,18 @@ export const fullSettingsSpec: CloudNativePGSettings["spec"] = {
         ],
       },
     },
+    podAntiAffinity: {
+      requiredDuringSchedulingIgnoredDuringExecution: [
+        { topologyKey: "kubernetes.io/hostname" },
+      ],
+    },
+    topologySpreadConstraints: [
+      {
+        maxSkew: 1,
+        topologyKey: "topology.kubernetes.io/zone",
+        whenUnsatisfiable: "ScheduleAnyway",
+      },
+    ],
   },
   podLabels: { team: "data" },
   podAnnotations: { "example.com/owner": "data-platform" },

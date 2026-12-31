@@ -38,6 +38,8 @@ export type CloudNativePGSettingsDraft = {
   tolerations?: Toleration[];
   nodeAffinity?: Scheduling["nodeAffinity"];
   podAffinity?: Scheduling["podAffinity"];
+  podAntiAffinity?: Scheduling["podAntiAffinity"];
+  topologySpreadConstraints?: Scheduling["topologySpreadConstraints"];
   podLabels?: Record<string, string>;
   podAnnotations?: Record<string, string>;
   podMonitorEnabled: boolean;
@@ -80,6 +82,20 @@ const CONTROLS: readonly Control<CloudNativePGSettingsDraft>[] = [
     draft: ["podAffinity"],
     path: ["scheduling", "podAffinity"],
     value: (d) => d.podAffinity,
+  },
+  {
+    // An empty map turns the default rule off, so it is a value.
+    draft: ["podAntiAffinity"],
+    path: ["scheduling", "podAntiAffinity"],
+    value: (d) => d.podAntiAffinity,
+  },
+  {
+    draft: ["topologySpreadConstraints"],
+    path: ["scheduling", "topologySpreadConstraints"],
+    value: (d) =>
+      d.topologySpreadConstraints?.length
+        ? d.topologySpreadConstraints
+        : undefined,
   },
   {
     draft: ["podLabels"],
@@ -155,6 +171,10 @@ export function cloudNativePGDraftOf(
     tolerations: structuredClone(spec.scheduling?.tolerations),
     nodeAffinity: structuredClone(spec.scheduling?.nodeAffinity),
     podAffinity: structuredClone(spec.scheduling?.podAffinity),
+    podAntiAffinity: structuredClone(spec.scheduling?.podAntiAffinity),
+    topologySpreadConstraints: structuredClone(
+      spec.scheduling?.topologySpreadConstraints,
+    ),
     podLabels: copyMap(spec.podLabels),
     podAnnotations: copyMap(spec.podAnnotations),
     podMonitorEnabled: monitor?.enabled ?? false,

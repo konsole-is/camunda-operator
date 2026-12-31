@@ -23,7 +23,7 @@ It runs the management plane too, over as many orchestration clusters as you giv
 - [Authentication](guides/authentication.md): basic authentication, OIDC, administrators.
 - [Management plane](guides/management-plane.md): Management Identity and Hub, or Console and Web Modeler, over your clusters.
 - [Backup](guides/backup.md): set up a bucket and take backups.
-- [Operations](guides/operations.md): status, suspend, storage growth, password rotation, monitoring.
+- [Operations](guides/operations.md): status, pod placement, node drains, suspend, storage growth, password rotation, monitoring.
 - [Upgrade Camunda 8.9 to 8.10](guides/upgrade-8-9-to-8-10.md): move the clusters, Optimize, and the management plane to 8.10.
 
 ## Reference

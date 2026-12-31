@@ -149,6 +149,33 @@ func TestJobGoldenS3Credentials(t *testing.T) {
 	)
 }
 
+// A Job runs one pod, so it gets no default rule and no filled-in selector.
+func TestJobPassesTheSchedulingThrough(t *testing.T) {
+	t.Parallel()
+
+	in := input()
+	job, err := BuildJob(in)
+	require.NoError(t, err)
+	assert.Nil(t, job.Spec.Template.Spec.Affinity)
+
+	in.Pod = &v1.DumpPodSpec{Scheduling: &v1.SchedulingSpec{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname},
+			},
+		},
+		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+			MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+		}},
+	}}
+	job, err = BuildJob(in)
+	require.NoError(t, err)
+
+	pod := job.Spec.Template.Spec
+	assert.Equal(t, &corev1.Affinity{PodAntiAffinity: in.Pod.Scheduling.PodAntiAffinity}, pod.Affinity)
+	assert.Equal(t, in.Pod.Scheduling.TopologySpreadConstraints, pod.TopologySpreadConstraints)
+}
+
 func TestJobGoldenS3WorkloadIdentity(t *testing.T) {
 	t.Parallel()
 

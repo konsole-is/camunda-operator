@@ -61,7 +61,7 @@ A retained volume that is larger than `storage.size` of the new server keeps its
 
 ## Scheduling and pod metadata
 
-`scheduling` holds the node affinity, the pod affinity, and the tolerations of the Elasticsearch pods. `podLabels` and `podAnnotations` are extra labels and annotations on these pods. A label of `podLabels` never replaces a [discovery label](../architecture.md#discovery-labels).
+`scheduling` decides which nodes the Elasticsearch pods run on. It holds the node affinity, the pod affinity, the pod anti-affinity, the topology spread constraints, and the tolerations. `podLabels` and `podAnnotations` are extra labels and annotations on these pods. A label of `podLabels` never replaces a [discovery label](../architecture.md#discovery-labels).
 
 The annotation `camunda.io/service-account-hash` belongs to the operator. A value for it in `podAnnotations` does not reach the pods.
 
@@ -81,6 +81,8 @@ spec:
     team: platform
   # ... the rest of your settings
 ```
+
+The Elasticsearch pods of a server prefer separate nodes. `podAntiAffinity` replaces this preference, and `podAntiAffinity: {}` turns it off. In `podAntiAffinity` and `topologySpreadConstraints`, a rule without a `labelSelector` selects the pods of the same server. So one rule fits every server that uses the settings. See [Spread the pods over nodes and zones](../guides/operations.md#spread-the-pods-over-nodes-and-zones) for an example of both fields.
 
 ## Extra environment and keystore entries
 

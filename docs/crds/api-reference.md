@@ -2736,7 +2736,7 @@ _Appears in:_
 | `replicas` _integer_ | Replicas is the number of Keycloak instances. Defaults to 1. |  | Minimum: 0 <br />Optional: \{\} <br /> |
 | `resources` _[ResourceRequirements](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#resourcerequirements-v1-core)_ | Resources are the CPU and memory of the Keycloak container. |  | Optional: \{\} <br /> |
 | `serviceAccount` _[ServiceAccountSpec](#serviceaccountspec)_ | ServiceAccount gives the Keycloak pods a ServiceAccount of their own.<br />When unset, they run under spec.serviceAccount. When set, they run<br />under &lt;name&gt;-keycloak, or under name, and they do not get the access that a<br />plugin grants to the account of spec.serviceAccount. The name default<br />needs create false. |  | Optional: \{\} <br /> |
-| `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling constraints of the Keycloak pods. |  | Optional: \{\} <br /> |
+| `scheduling` _[SchedulingSpec](#schedulingspec)_ | Scheduling constraints of the Keycloak pods. The Keycloak Operator<br />prefers to spread these pods over nodes and zones.<br />topologySpreadConstraints replaces that spread. podAntiAffinity adds a<br />rule and leaves the spread in place. |  | Optional: \{\} <br /> |
 | `podDisruptionBudget` _[PodDisruptionBudgetSpec](#poddisruptionbudgetspec)_ | PodDisruptionBudget limits how many Keycloak pods the drain of a node<br />can stop at the same time. By default, a Keycloak with two or more<br />replicas loses at most one pod at a time. |  | Optional: \{\} <br /> |
 
 
@@ -3869,6 +3869,8 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `nodeAffinity` _[NodeAffinity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#nodeaffinity-v1-core)_ | NodeAffinity rules for the pods. |  | Optional: \{\} <br /> |
 | `podAffinity` _[PodAffinity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podaffinity-v1-core)_ | PodAffinity rules for the pods. |  | Optional: \{\} <br /> |
+| `podAntiAffinity` _[PodAntiAffinity](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podantiaffinity-v1-core)_ | PodAntiAffinity rules for the pods. When this field is absent, the pods<br />of a Camunda process prefer separate nodes: the operator adds one<br />preferred rule with the topology key kubernetes.io/hostname. An empty<br />value (\{\}) turns that rule off, and a value with rules replaces it.<br />Elasticsearch and PostgreSQL pods prefer separate nodes too, and the<br />field has the same effect on them. A rule without a labelSelector<br />selects the pods of the same workload. The pod of a dump Job gets no<br />default rule and no default labelSelector. |  | Optional: \{\} <br /> |
+| `topologySpreadConstraints` _[TopologySpreadConstraint](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#topologyspreadconstraint-v1-core) array_ | TopologySpreadConstraints spread the pods over zones, nodes, or another<br />topology. A constraint without a labelSelector counts the pods of the<br />same workload. The pod of a dump Job gets no default labelSelector. |  | Optional: \{\} <br /> |
 | `tolerations` _[Toleration](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#toleration-v1-core) array_ | Tolerations for the pods. |  | Optional: \{\} <br /> |
 
 

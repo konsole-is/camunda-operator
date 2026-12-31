@@ -20,6 +20,23 @@ spec:
         camunda.io/component: restore
         camunda.io/point-in-time-restore: my-cluster-pitr
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: my-cluster
+                  camunda.io/component: zeebe
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: restore
+                  camunda.io/point-in-time-restore: my-cluster-pitr
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - command:
         - /usr/local/camunda/bin/restore

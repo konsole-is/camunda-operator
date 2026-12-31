@@ -28,6 +28,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
@@ -191,17 +192,23 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 		},
 	}
 	if spec.Scheduling != nil {
-		scheduling := &keycloak.KeycloakSchedulingSpec{Tolerations: spec.Scheduling.Tolerations}
-		if spec.Scheduling.NodeAffinity != nil || spec.Scheduling.PodAffinity != nil {
-			scheduling.Affinity = &corev1.Affinity{
-				NodeAffinity: spec.Scheduling.NodeAffinity,
-				PodAffinity:  spec.Scheduling.PodAffinity,
-			}
+		// The Keycloak Operator spreads the pods over nodes and zones itself.
+		constraints := scheduling.ForPods(spec.Scheduling, keycloakSelector(in))
+		cr.Spec.Scheduling = &keycloak.KeycloakSchedulingSpec{
+			Affinity:                  constraints.Affinity,
+			Tolerations:               constraints.Tolerations,
+			TopologySpreadConstraints: constraints.TopologySpreadConstraints,
 		}
-		cr.Spec.Scheduling = scheduling
 	}
 
 	return cr
+}
+
+// keycloakSelector returns the labels that select the pods of the Keycloak. The
+// pods of a KeycloakRealmImport carry the discovery labels too, so those are
+// not enough.
+func keycloakSelector(in Input) map[string]string {
+	return labels.Merge(discoveryLabels(in, ComponentKeycloak), map[string]string{keycloakAppLabel: keycloakApp})
 }
 
 // keycloakDB renders the database connection of Keycloak, from the resolved

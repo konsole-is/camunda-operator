@@ -188,6 +188,50 @@ The Services stay stable, so clients find the cluster this way:
 | `<name>-connectors` | `8080` | The connectors runtime. |
 | Every Service of a unified process | `9600` | The management API: health, metrics, and backups. |
 
+## Spread the pods over nodes and zones
+
+The pods of one workload prefer separate nodes, so the failure of a node stops as few of them as possible. This is a preference: when only one node has room, two pods share it. `scheduling` makes the rule stricter. In this example, each pod of a workload must run on its own node, and the pods prefer an even spread over the zones:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  scheduling:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: topology.kubernetes.io/zone
+        whenUnsatisfiable: ScheduleAnyway
+  # ... the rest of your cluster
+```
+
+You can leave out `labelSelector`. A rule without one selects the pods of the same workload, so brokers keep away from brokers and gateways from gateways. With a `labelSelector`, the rule selects the pods that you name.
+
+> **Caution:** A required rule keeps a pod `Pending` when no node fits. The brokers need one node each. Each other workload needs one node more than its replicas, because an update starts a new pod before it stops an old one. If the storage binds a volume to one zone, its broker cannot move to another zone.
+
+`podAntiAffinity` replaces the default preference. To let the pods share nodes freely, for example on a small test cluster, set it to `{}`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  scheduling:
+    podAntiAffinity: {}
+  # ... the rest of your cluster
+```
+
+When a block sets only other fields, such as `tolerations`, the default preference stays. A `scheduling` block on one component, such as `spec.zeebe.scheduling`, replaces all of `spec.scheduling` for that component. Repeat in it each field that you want to keep. A change of `scheduling` restarts the pods that it applies to, in a rolling update.
+
+The Deployments of a `CamundaManagementCluster` and a `CamundaOptimize` follow the same rules. They have a `scheduling` block on each component only. For Elasticsearch and PostgreSQL, set the block in [ECKSettings](../crds/ecksettings.md#scheduling-and-pod-metadata) and [CloudNativePGSettings](../crds/cloudnativepgsettings.md#scheduling-and-pod-metadata). For Keycloak, see [The operator runs Keycloak](../crds/camundamanagementcluster.md#the-operator-runs-keycloak).
+
 ## Drain a node
 
 A drain (`kubectl drain`) evicts the pods of a node so that you can upgrade or replace it. A PodDisruptionBudget limits how many pods of one workload evictions can stop at the same time. The operator creates one for each workload that has two or more replicas, with the name of the workload. While one broker is down, Kubernetes refuses to evict the next one, and the drain waits:

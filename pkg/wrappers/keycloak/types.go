@@ -196,7 +196,7 @@ type KeycloakProxySpec struct {
 
 // KeycloakSchedulingSpec is the scheduling block of a Keycloak. It declares
 // the fields the operator sets; the custom resource also offers
-// priorityClassName and topologySpreadConstraints.
+// priorityClassName.
 // +kubebuilder:object:generate=true
 type KeycloakSchedulingSpec struct {
 	// Affinity of the Keycloak pods.
@@ -205,6 +205,10 @@ type KeycloakSchedulingSpec struct {
 	// Tolerations of the Keycloak pods.
 	// +optional
 	Tolerations []corev1.Toleration `json:"tolerations,omitempty"`
+	// TopologySpreadConstraints of the Keycloak pods. They replace the default
+	// constraints of the Keycloak Operator.
+	// +optional
+	TopologySpreadConstraints []corev1.TopologySpreadConstraint `json:"topologySpreadConstraints,omitempty"`
 }
 
 // KeycloakValueOrSecret is one Keycloak server option. It carries a literal

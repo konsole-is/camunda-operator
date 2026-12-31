@@ -66,7 +66,7 @@ A raised `walStorageSize` grows the volumes in place when the StorageClass allow
 
 ## Scheduling and pod metadata
 
-`scheduling` holds the node affinity, the pod affinity, and the tolerations of the instance pods. `podLabels` and `podAnnotations` are extra labels and annotations on the instance pods. A label of `podLabels` never replaces a [discovery label](../architecture.md#discovery-labels).
+`scheduling` decides which nodes the instance pods run on. It holds the node affinity, the pod affinity, the pod anti-affinity, the topology spread constraints, and the tolerations. `podLabels` and `podAnnotations` are extra labels and annotations on the instance pods. A label of `podLabels` never replaces a [discovery label](../architecture.md#discovery-labels).
 
 ```yaml
 apiVersion: providers.camunda.io/v1
@@ -84,6 +84,8 @@ spec:
     team: platform
   # ... the rest of your settings
 ```
+
+The instance pods of a server prefer separate nodes. `podAntiAffinity` replaces this preference, and `podAntiAffinity: {}` turns it off. In `podAntiAffinity` and `topologySpreadConstraints`, a rule without a `labelSelector` selects the pods of the same server. So one rule fits every server that uses the settings. See [Spread the pods over nodes and zones](../guides/operations.md#spread-the-pods-over-nodes-and-zones) for an example of both fields.
 
 ## PostgreSQL parameters
 
