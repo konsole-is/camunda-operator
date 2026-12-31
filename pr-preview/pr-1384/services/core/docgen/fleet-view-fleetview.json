@@ -1,0 +1,288 @@
+{
+  "components": {
+    "fleet-view-fleetview": {
+      "id": "fleet-view-fleetview",
+      "path": "./src/components/fleet-view/fleet-view.stories.tsx",
+      "name": "FleetView",
+      "description": "FleetView is the fleet page on the given lists. It fetches nothing.\nWithout podWarnings a row shows only the warnings of its backups and\nrequests. stale holds the kinds whose list is not current.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "FleetView",
+        "exportName": "FleetView",
+        "filePath": "src/components/fleet-view/fleet-view.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "FleetSources"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "planes": {
+            "name": "planes",
+            "required": true,
+            "type": {
+              "name": "Plane[]",
+              "element": {
+                "name": "Plane"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "pushes": {
+            "name": "pushes",
+            "required": true,
+            "type": {
+              "name": "PendingPush[]",
+              "element": {
+                "name": "PendingPush"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "podWarnings": {
+            "name": "podWarnings",
+            "required": false,
+            "type": {
+              "name": "\"unavailable\" | PodWarnings | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": false,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          },
+          "onStopWaiting": {
+            "name": "onStopWaiting",
+            "required": false,
+            "type": {
+              "name": "(key: `${string}/${string}/${string}`) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet-view/fleet-view.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "FleetSources"
+          },
+          "table": {
+            "type": {
+              "summary": "FleetSources"
+            }
+          }
+        },
+        "planes": {
+          "name": "planes",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "Plane[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Plane"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "Plane[]"
+            }
+          }
+        },
+        "pushes": {
+          "name": "pushes",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "PendingPush[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PendingPush"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "PendingPush[]"
+            }
+          }
+        },
+        "podWarnings": {
+          "name": "podWarnings",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "\"unavailable\" | PodWarnings | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "\"unavailable\" | PodWarnings | undefined"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "onStopWaiting": {
+          "name": "onStopWaiting",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(key: `${string}/${string}/${string}`) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(key: `${string}/${string}/${string}`) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}

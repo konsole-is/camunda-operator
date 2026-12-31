@@ -1,0 +1,318 @@
+{
+  "components": {
+    "cluster-detailmetrics": {
+      "id": "cluster-detailmetrics",
+      "name": "DetailMetricsView",
+      "path": "./src/components/cluster/detail-metrics.stories.tsx",
+      "import": "import { DetailMetricsView } from './detail-metrics';\nimport { brokers, usage, pod } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-detailmetrics--charts-of-the-brokers": {
+          "id": "cluster-detailmetrics--charts-of-the-brokers",
+          "name": "Charts of the brokers",
+          "snippet": "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{ prometheus: \"answered\", charts: brokerCharts, errors: [] }}\n/>;",
+          "template": [
+            "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{ prometheus: \"answered\", charts: brokerCharts, errors: [] }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB`, `brokerCharts` could not be resolved statically."
+        },
+        "cluster-detailmetrics--prometheus-not-configured": {
+          "id": "cluster-detailmetrics--prometheus-not-configured",
+          "name": "Prometheus not configured",
+          "snippet": "const PrometheusNotConfigured = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{ prometheus: \"notConfigured\" }}\n/>;",
+          "template": [
+            "const PrometheusNotConfigured = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{ prometheus: \"notConfigured\" }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB` could not be resolved statically."
+        },
+        "cluster-detailmetrics--no-camunda-charts-for-the-version": {
+          "id": "cluster-detailmetrics--no-camunda-charts-for-the-version",
+          "name": "No Camunda charts for the version",
+          "snippet": "const NoCamundaChartsForTheVersion = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n  }}\n/>;",
+          "template": [
+            "const NoCamundaChartsForTheVersion = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB`, `brokerCharts` could not be resolved statically."
+        },
+        "cluster-detailmetrics--no-metrics-server": {
+          "id": "cluster-detailmetrics--no-metrics-server",
+          "name": "No metrics server",
+          "snippet": "const NoMetricsServer = () => <DetailMetricsViewHarness\n  key=\"6h\"\n  pods={brokers}\n  usage=\"unavailable\"\n  range=\"6h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 1),\n    errors: [],\n  }}\n/>;",
+          "template": [
+            "const NoMetricsServer = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"6h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage=\"unavailable\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"6h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 1),\n    errors: [],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `brokerCharts` could not be resolved statically."
+        },
+        "cluster-detailmetrics--a-request-query-that-does-not-render": {
+          "id": "cluster-detailmetrics--a-request-query-that-does-not-render",
+          "name": "A request query that does not render",
+          "snippet": "const ARequestQueryThatDoesNotRender = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={[pod(\"rustfs-0\", \"pool-a-1\")]}\n  usage={[usage(\"rustfs-0\", 0.2, 0.6)]}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      {\n        label: \"Requests\",\n        unit: \"req/s\",\n        source: \"rustfs-bucket\",\n        declaredBy: \"Bucket on RustFS\",\n        series: sine(120, 30)\n          .slice(0, 1)\n          .map((s) => ({ ...s, name: \"rustfs-0\" })),\n      },\n    ],\n    errors: [\n      {\n        label: \"Latency\",\n        declaredBy: \"Bucket on RustFS\",\n        error: 'output \"bucket\" has no value',\n      },\n    ],\n  }}\n/>;",
+          "template": [
+            "const ARequestQueryThatDoesNotRender = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={[pod(\"rustfs-0\", \"pool-a-1\")]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[usage(\"rustfs-0\", 0.2, 0.6)]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      {\n        label: \"Requests\",\n        unit: \"req/s\",\n        source: \"rustfs-bucket\",\n        declaredBy: \"Bucket on RustFS\",\n        series: sine(120, 30)\n          .slice(0, 1)\n          .map((s) => ({ ...s, name: \"rustfs-0\" })),\n      },\n    ],\n    errors: [\n      {\n        label: \"Latency\",\n        declaredBy: \"Bucket on RustFS\",\n        error: 'output \"bucket\" has no value',\n      },\n    ],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `sine` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

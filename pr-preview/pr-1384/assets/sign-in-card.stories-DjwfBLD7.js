@@ -1,0 +1,26 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{t}from"./jsx-runtime-CndCZlyt.js";import{n,t as r}from"./circle-exclamation-point-jpEoxFxv.js";import{i,r as a}from"./iframe-S_AjJYD3.js";import{r as o,t as s}from"./button-BOlbq69F.js";import{n as c,t as l}from"./logo-C5R1FsoR.js";function u({state:e,provider:t,account:n,href:i}){let{title:o,problem:c,text:u,button:p}=d(e,t,n);return(0,f.jsxs)(`div`,{className:`flex min-h-dvh flex-col bg-bg text-text`,children:[(0,f.jsx)(`div`,{className:`flex justify-end p-4`,children:(0,f.jsx)(a,{})}),(0,f.jsx)(`main`,{className:`flex flex-1 items-start justify-center px-4 pt-[12vh]`,children:(0,f.jsxs)(`div`,{className:`flex w-full max-w-[420px] flex-col gap-5 rounded-xl border border-border bg-panel p-7 shadow-lg`,children:[(0,f.jsx)(l,{}),(0,f.jsx)(`h1`,{className:`font-heading text-2xl font-bold tracking-[-0.02em]`,children:o}),c&&(0,f.jsxs)(`p`,{className:`flex items-start gap-2 rounded-lg border border-border bg-panel-2 px-3 py-2.5 text-sm text-text`,children:[(0,f.jsx)(r,{"aria-hidden":!0,className:`mt-0.5 size-4 shrink-0 text-bad`}),c]}),(0,f.jsx)(`div`,{className:`flex flex-col gap-5 text-sm wrap-anywhere text-text-2`,children:u}),p&&(0,f.jsx)(s,{asChild:!0,size:`lg`,variant:e===`no-access`?`outline`:`default`,className:`w-full`,children:(0,f.jsx)(`a`,{href:i,children:p})})]})})]})}function d(e,t,n){let r=(0,f.jsx)(`p`,{children:`Try again in a moment. If the problem stays, tell the person who runs the fleet manager.`});switch(e){case`signed-out`:return{title:`You are signed out`,text:(0,f.jsxs)(`p`,{children:[`You can still be signed in at `,t,`.`]}),button:`Sign in again`};case`session-ended`:return{title:`Your session ended`,text:(0,f.jsx)(`p`,{children:`A session lasts 8 hours. Sign in to go back to the page that you had open.`}),button:`Sign in again`};case`unreachable`:return{title:`Sign in`,problem:`The login provider ${t} does not answer.`,text:r,button:`Try again`};case`failed`:return{title:`Sign in`,problem:`The sign-in did not finish.`,text:r,button:`Try again`};case`signed-in`:return{title:`You are signed in`,text:(0,f.jsx)(`p`,{children:`Close this tab.`})};case`no-access`:return{title:`No access`,text:(0,f.jsxs)(f.Fragment,{children:[(0,f.jsxs)(`p`,{children:[n?(0,f.jsxs)(f.Fragment,{children:[`You signed in as`,` `,(0,f.jsx)(`strong`,{className:`text-text`,children:n}),`, but this account`]}):`Your account`,` `,`is in no group that can use the fleet manager.`]}),(0,f.jsx)(`p`,{children:`Ask the person who runs the fleet manager to add you to a group. Then sign in again.`})]}),button:`Sign in with another account`}}}var f;function p(){return(p=e((()=>{f=t(),n(),c(),i(),o()})))()}var m,h,g,_,v,y,b,x,S;function C(){return(C=e((()=>{p(),m={title:`auth/SignInCard`,component:u,parameters:{layout:`fullscreen`},args:{provider:`login.example.com`,href:`/auth/sign-in?return=%2Ffleet`}},h={name:`Signed out`,args:{state:`signed-out`}},g={name:`Session ended`,args:{state:`session-ended`}},_={name:`Provider does not answer`,args:{state:`unreachable`}},v={name:`Sign-in failed`,args:{state:`failed`}},y={name:`Signed in on a new tab`,args:{state:`signed-in`,href:void 0}},b={name:`Account without a role`,args:{state:`no-access`,account:`nina@example.com`,href:`/auth/sign-in?account=other`}},x={name:`Account without a role and without a name`,args:{state:`no-access`,href:`/auth/sign-in?account=other`}},S=[`SignedOut`,`SessionEnded`,`ProviderUnreachable`,`Failed`,`SignedIn`,`NoAccess`,`NoAccessWithoutAName`],h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  name: "Signed out",
+  args: { state: "signed-out" },
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`{
+  name: "Session ended",
+  args: { state: "session-ended" },
+}`,...g.parameters?.docs?.source}}},_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{
+  name: "Provider does not answer",
+  args: { state: "unreachable" },
+}`,..._.parameters?.docs?.source}}},v.parameters={...v.parameters,docs:{...v.parameters?.docs,source:{originalSource:`{
+  name: "Sign-in failed",
+  args: { state: "failed" },
+}`,...v.parameters?.docs?.source}}},y.parameters={...y.parameters,docs:{...y.parameters?.docs,source:{originalSource:`{
+  name: "Signed in on a new tab",
+  args: { state: "signed-in", href: undefined },
+}`,...y.parameters?.docs?.source}}},b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`{
+  name: "Account without a role",
+  args: {
+    state: "no-access",
+    account: "nina@example.com",
+    href: "/auth/sign-in?account=other",
+  },
+}`,...b.parameters?.docs?.source}}},x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`{
+  name: "Account without a role and without a name",
+  args: { state: "no-access", href: "/auth/sign-in?account=other" },
+}`,...x.parameters?.docs?.source}}}})))()}C();export{v as Failed,b as NoAccess,x as NoAccessWithoutAName,_ as ProviderUnreachable,g as SessionEnded,y as SignedIn,h as SignedOut,S as __namedExportsOrder,m as default};

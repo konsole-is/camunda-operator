@@ -1,0 +1,270 @@
+{
+  "components": {
+    "setup-presets-rotateaction": {
+      "id": "setup-presets-rotateaction",
+      "path": "./src/components/setup/presets/rotate-action.stories.tsx",
+      "name": "RotateAction",
+      "description": "RotateAction offers the rotation of the admin password of the clusters of\nrotationTargets, with a review of the dry run before the write. It offers\nnothing while a list of unread is not read, or when no cluster takes the\nrotation. The button is disabled while disabled is set or without mode.\nThe review closes when the targets become unknown or none before its\nwrite starts. onReviewing gets true when the review opens and false when it\ncloses. show gets the result of the write.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "RotateAction",
+        "exportName": "RotateAction",
+        "filePath": "src/components/setup/presets/rotate-action.tsx",
+        "props": {
+          "preset": {
+            "name": "preset",
+            "required": true,
+            "type": {
+              "name": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaClusterPreset\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "PresetSources"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "disabled": {
+            "name": "disabled",
+            "required": true,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "PresetActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "show": {
+            "name": "show",
+            "required": true,
+            "type": {
+              "name": "(result: WriteResult, message: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          },
+          "onReviewing": {
+            "name": "onReviewing",
+            "required": false,
+            "type": {
+              "name": "(open: boolean) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/rotate-action.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "preset": {
+          "name": "preset",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaClusterPreset\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ apiVersion: \"core.camunda.io/v1\"; kind: \"CamundaClusterPreset\"; metadata: { annotations?: { [x: string]: string; } | undefined; creationTimestamp?: string | undefined; deletionGracePeriodSeconds?: number | undefined; ... 11 more ...; uid?: string | undefined; }; spec: { ...; }; }"
+            }
+          }
+        },
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PresetSources"
+          },
+          "table": {
+            "type": {
+              "summary": "PresetSources"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "disabled": {
+          "name": "disabled",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PresetActions"
+          },
+          "table": {
+            "type": {
+              "summary": "PresetActions"
+            }
+          }
+        },
+        "show": {
+          "name": "show",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(result: WriteResult, message: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(result: WriteResult, message: string) => void"
+            }
+          }
+        },
+        "onReviewing": {
+          "name": "onReviewing",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(open: boolean) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(open: boolean) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
