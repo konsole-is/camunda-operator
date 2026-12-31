@@ -9,12 +9,13 @@ import { list } from "@/lib/k8s/read";
 import { parseSelector } from "@/lib/k8s/selector";
 import {
   CLUSTER_LABEL,
+  labelSelectorString,
   MANAGEMENT_CLUSTER_LABEL,
   PLANE_COMPONENTS,
 } from "@/lib/labels";
 import { ownerName } from "@/lib/labels/owner-name";
 import { appNamespace, appServiceName } from "@/lib/settings/keys";
-import { controllerPods, requestPods } from "./kube";
+import { controllerPods } from "./kube";
 import { coreQueries } from "./queries";
 import { componentPodSelector } from "./selectors";
 import type { MetricsComponent } from "./types";
@@ -112,11 +113,16 @@ async function isRequestPod(pod: Pod): Promise<boolean> {
   const requests = await list("PluginRequest", {
     namespace: pod.metadata?.namespace,
   });
-  const names = await Promise.all(
-    // A plugin can write a selector that is not valid. It selects no pod.
-    requests.map((request) => requestPods(request).catch(() => [])),
-  );
-  return names.flat().includes(pod.metadata?.name ?? "");
+  return requests.some((request) => {
+    let selector: string;
+    try {
+      selector = labelSelectorString(request.status?.podSelector);
+    } catch {
+      // A plugin can write a selector that is not valid. It selects no pod.
+      return false;
+    }
+    return selector !== "" && selects(selector, pod);
+  });
 }
 
 async function isControllerPod(pod: Pod): Promise<boolean> {

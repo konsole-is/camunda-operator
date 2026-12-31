@@ -216,17 +216,22 @@ describe("isShownPod when the read of a kind fails", () => {
   beforeEach(() => {
     live.CamundaCluster = [object("orders", "team-a")];
     live.CamundaManagementCluster = [object("main", "team-a")];
+    live.PluginRequest = [request({ matchLabels: { app: "database" } })];
   });
 
   it.each([
+    ["Pod", { app: "database" }],
     ["CamundaOptimize", broker],
     ["CamundaOptimize", keycloak],
     ["CamundaCluster", keycloak],
     ["PluginRegistration", broker],
-  ])("without %s, shows a pod that another kind owns", async (kind, labels) => {
-    unread = kind;
-    expect(await isShownPod(pod("team-a", labels))).toBe(true);
-  });
+  ])(
+    "without %s, shows a pod whose owner it can read",
+    async (kind, labels) => {
+      unread = kind;
+      expect(await isShownPod(pod("team-a", labels))).toBe(true);
+    },
+  );
 
   it("fails for a pod that no other kind owns", async () => {
     unread = "CamundaCluster";
