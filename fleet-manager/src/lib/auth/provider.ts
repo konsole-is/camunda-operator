@@ -58,9 +58,29 @@ export async function startSignIn(
  * returns the claims of the person. query is the query of the callback. The
  * claims are those of the ID token. When it does not hold the groups claim
  * of config, they are also those of UserInfo. It throws SignInError when a
- * check fails or the provider does not answer.
+ * check fails, or when the provider needs more than 10 s for all its answers.
  */
 export async function finishSignIn(
+  config: AuthConfig,
+  query: string,
+  attempt: SignInAttempt,
+): Promise<Claims> {
+  let timer: NodeJS.Timeout | undefined;
+  // The timeout of the library starts again for each request.
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new SignInError("the provider answers too slowly", true)),
+      TIMEOUT_SECONDS * 1000,
+    );
+  });
+  try {
+    return await Promise.race([claimsOf(config, query, attempt), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function claimsOf(
   config: AuthConfig,
   query: string,
   attempt: SignInAttempt,

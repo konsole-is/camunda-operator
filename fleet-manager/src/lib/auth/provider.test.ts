@@ -114,6 +114,30 @@ describe("a provider that does not answer", () => {
     ).rejects.toMatchObject({ unreachable: true });
   });
 
+  it("fails after 10 s in all when each answer of a sign-in is slow", async () => {
+    provider.idToken = { groups: undefined };
+    const { url, attempt } = await start();
+    const back = await signInAt(provider, url, "ada");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      network = async (request) => {
+        await new Promise((answer) => setTimeout(answer, 6_000));
+        return provider.handle(request);
+      };
+      const ended = vi.fn();
+      const result = finishSignIn(config, back.search, attempt);
+      result.catch(ended);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(ended).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(ended).toHaveBeenCalledWith(
+        expect.objectContaining({ unreachable: true }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reads the endpoints of a provider that answers one time", async () => {
     await Promise.all([start(), start()]);
     await signIn();

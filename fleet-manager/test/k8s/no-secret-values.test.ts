@@ -312,9 +312,16 @@ async function watchText(watch: string): Promise<string> {
 
 // withLogin runs call with a login whose client secret is the password of
 // the Secret leak. The token endpoint refuses each request and sends back
-// what it got.
-async function withLogin(call: () => Promise<string>): Promise<string> {
+// what it got, which refused holds too.
+async function withLogin(
+  call: (refused: readonly string[]) => Promise<string>,
+): Promise<string> {
   const provider = stubProvider();
+  // HTTP Basic encodes the secret, so the answer does not hold its text.
+  provider.metadata = {
+    token_endpoint_auth_methods_supported: ["client_secret_post"],
+  };
+  const refused: string[] = [];
   const { fetch } = globalThis;
   for (const [name, value] of Object.entries(LOGIN_ENV))
     vi.stubEnv(name, value);
@@ -324,15 +331,15 @@ async function withLogin(call: () => Promise<string>): Promise<string> {
       return fetch(url, init);
     const request = new Request(url, init);
     if (!request.url.endsWith("/token")) return provider.handle(request);
-    const got = `${request.headers.get("authorization")} ${await request.text()}`;
-    expect(got).toContain(values.password);
+    const got = await request.text();
+    refused.push(got);
     return Response.json(
       { error: "invalid_client", error_description: got },
       { status: 401 },
     );
   });
   try {
-    return await call();
+    return await call(refused);
   } finally {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
@@ -355,7 +362,7 @@ const ROUTE_CALLS: Record<string, () => Promise<string>> = {
       return wholeText(response);
     }),
   "auth/callback": () =>
-    withLogin(async () => {
+    withLogin(async (refused) => {
       const start = await signIn();
       const back = await signInAt(
         stubProvider(),
@@ -368,6 +375,7 @@ const ROUTE_CALLS: Record<string, () => Promise<string>> = {
         }),
       );
       expect(response.headers.get("Location")).toContain("/auth/failed");
+      expect(refused).toEqual([expect.stringContaining(values.password)]);
       return wholeText(response);
     }),
   "auth/session": async () => wholeText(await sessionRoute()),

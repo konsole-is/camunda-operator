@@ -23,11 +23,6 @@ describe("roleOf", () => {
     ],
     ["both groups", ["camunda-operators", "platform-admins"], "admin"],
     ["one string", "platform-admins", "admin"],
-    [
-      "a list that also holds other types",
-      [7, null, "camunda-operators"],
-      "cluster-manager",
-    ],
   ])("gives the role of %s", (_, claim, role) => {
     expect(roleOf(claim, config)).toBe(role);
   });
@@ -40,6 +35,8 @@ describe("roleOf", () => {
     ["an object with the group as a key", { "platform-admins": true }],
     ["an object with the group as a value", { group: "platform-admins" }],
     ["a list in a list", [["platform-admins"]]],
+    ["a list that also holds a number", [7, "platform-admins"]],
+    ["a list that also holds null", ["camunda-operators", null]],
     ["the group in other letters", ["Platform-Admins"]],
     ["a group path", ["/platform-admins"]],
     ["a longer name", ["platform-admins-readonly"]],
