@@ -1,0 +1,147 @@
+{
+  "components": {
+    "fleet-disclosuregroup": {
+      "id": "fleet-disclosuregroup",
+      "name": "Harness",
+      "path": "./src/components/fleet/disclosure-group.stories.tsx",
+      "import": "import { DisclosureGroup } from './disclosure-group';",
+      "stories": {
+        "fleet-disclosuregroup--closed": {
+          "id": "fleet-disclosuregroup--closed",
+          "name": "Closed",
+          "snippet": "const Closed = () => (\n  <DisclosureGroup label=\"Brokers\" counts={[{ text: \"0\" }]}>\n    <input aria-label=\"replicas\" defaultValue=\"3\" />\n  </DisclosureGroup>\n);",
+          "template": [
+            "const Closed = () => (\n  <DisclosureGroup",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Brokers\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": " counts={[{ text: \"0\" }]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "counts",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <input aria-label=\"replicas\" defaultValue=\"3\" />",
+              "space": "\n    "
+            },
+            "\n  </DisclosureGroup>\n);"
+          ]
+        },
+        "fleet-disclosuregroup--open": {
+          "id": "fleet-disclosuregroup--open",
+          "name": "Open",
+          "snippet": "const Open = () => (\n  <DisclosureGroup label=\"Brokers\" counts={[{ text: \"0\" }]} startsOpen>\n    <p className=\"text-sm text-muted\">\n      3 settings: 2 from the preset, 1 default value\n    </p>\n  </DisclosureGroup>\n);",
+          "template": [
+            "const Open = () => (\n  <DisclosureGroup",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Brokers\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": " counts={[{ text: \"0\" }]}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "startsOpen",
+              "text": " startsOpen",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "counts",
+                "startsOpen",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-muted\">\n      3 settings: 2 from the preset, 1 default value\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </DisclosureGroup>\n);"
+          ]
+        },
+        "fleet-disclosuregroup--error-count": {
+          "id": "fleet-disclosuregroup--error-count",
+          "name": "Error count",
+          "snippet": "const ErrorCount = () => (\n  <DisclosureGroup\n    label=\"Brokers\"\n    counts={[\n      { text: \"1\", label: \"1 changed in the claim\" },\n      { text: \"2 errors\", bad: true },\n    ]}\n    heading\n  >\n    <p className=\"text-sm text-muted\">\n      3 settings: 2 from the preset, 1 default value\n    </p>\n  </DisclosureGroup>\n);",
+          "template": [
+            "const ErrorCount = () => (\n  <DisclosureGroup",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n    label=\"Brokers\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "counts",
+              "text": "\n    counts={[\n      { text: \"1\", label: \"1 changed in the claim\" },\n      { text: \"2 errors\", bad: true },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "heading",
+              "text": "\n    heading",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "counts",
+                "heading",
+                "children"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  >",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <p className=\"text-sm text-muted\">\n      3 settings: 2 from the preset, 1 default value\n    </p>",
+              "space": "\n    "
+            },
+            "\n  </DisclosureGroup>\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
