@@ -76,10 +76,7 @@ export async function applyManagementReleaseChange(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const errors = await releaseErrors(change);
-  return errors.length
-    ? { ok: false, errors }
-    : runChange(person, change, releaseSchema);
+  return runChange(person, change, releaseSchema, releaseErrors);
 }
 
 async function checkedMove(input: Change): Promise<Change | ApiError[]> {
@@ -187,8 +184,5 @@ export async function applyManagementMove(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const checked = await checkedMove(change);
-  return Array.isArray(checked)
-    ? { ok: false, errors: checked }
-    : runChange(person, checked, moveSchema);
+  return runChange(person, change, moveSchema, checkedMove);
 }

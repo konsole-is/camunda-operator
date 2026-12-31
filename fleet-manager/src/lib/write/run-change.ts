@@ -1048,22 +1048,24 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
  * input that schema refuses gives one Invalid per issue, an object that
  * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden,
  * a claim that takenNameRefusals names gives Stale, and a check or a writer
- * that throws gives Unavailable. refusalsOf gives the errors of a change
- * that the caller refuses, or none.
+ * that throws gives Unavailable. check gives the errors of a change that
+ * the caller refuses, or none, or the change to write in its place, which
+ * runChange does not check again.
  */
 export async function runChange(
   person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
-  refusalsOf?: (change: Change) => Promise<ApiError[]>,
+  check?: (change: Change) => Promise<ApiError[] | Change>,
 ): Promise<WriteResult> {
   return recordWrite(person, input, async (began) => {
     try {
       const checked = await checkedChange(person, input, schema);
       if ("errors" in checked) return { ok: false, errors: checked.errors };
-      const { change } = checked;
-      const refusals = (await refusalsOf?.(change)) ?? [];
-      if (refusals.length > 0) return { ok: false, errors: refusals };
+      const found = (await check?.(checked.change)) ?? [];
+      if (Array.isArray(found) && found.length > 0)
+        return { ok: false, errors: found };
+      const change = Array.isArray(found) ? checked.change : found;
       const writer = await getWriter();
       began(change.directOnly ? "direct" : writer.mode);
       return await writer.apply(change, person);

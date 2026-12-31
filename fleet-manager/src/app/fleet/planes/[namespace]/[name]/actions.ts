@@ -145,10 +145,7 @@ export async function applyPlaneClaimChange(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("cluster-manager");
-  const checked = await checkedEdit(change);
-  return Array.isArray(checked)
-    ? { ok: false, errors: checked }
-    : runChange(person, checked, editSchema);
+  return runChange(person, change, editSchema, checkedEdit);
 }
 
 /** previewPlaneClaimDelete is the dry run of the delete of one plane claim, as previewClaimDelete of run-change gives it. */
