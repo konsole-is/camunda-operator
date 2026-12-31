@@ -1,0 +1,149 @@
+{
+  "components": {
+    "setup-platform-platformcreate": {
+      "id": "setup-platform-platformcreate",
+      "path": "./src/components/setup/platform/platform-create.stories.tsx",
+      "name": "PlatformCreate",
+      "description": "PlatformCreate is the create page of a platform config on sources. It\nstarts empty, or as a copy of the spec of the config that Copy from\nnames. The create shows a review with a dry run before the write, and\nthe page moves to the new config once the list shows it. Without mode\nthe form is disabled.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlatformCreate",
+        "exportName": "PlatformCreate",
+        "filePath": "src/components/setup/platform/platform-create.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-create.tsx"
+              }
+            ]
+          },
+          "imagesTable": {
+            "name": "imagesTable",
+            "required": true,
+            "type": {
+              "name": "ImagesTable"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-create.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-create.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "PlatformActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/platform/platform-create.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+          },
+          "table": {
+            "type": {
+              "summary": "PlatformSources & { errors: ReadError[]; } & SourceReads"
+            }
+          }
+        },
+        "imagesTable": {
+          "name": "imagesTable",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ImagesTable"
+          },
+          "table": {
+            "type": {
+              "summary": "ImagesTable"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PlatformActions"
+          },
+          "table": {
+            "type": {
+              "summary": "PlatformActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}

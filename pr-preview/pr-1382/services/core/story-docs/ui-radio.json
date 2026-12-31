@@ -1,0 +1,105 @@
+{
+  "components": {
+    "ui-radio": {
+      "id": "ui-radio",
+      "name": "Radio",
+      "path": "./src/components/ui/radio.stories.tsx",
+      "import": "import { Radio } from './radio';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "ui-radio--group": {
+          "id": "ui-radio--group",
+          "name": "Group",
+          "snippet": "const Group = () => <fieldset className=\"flex flex-col gap-2\">\n  <legend className=\"mb-1 text-sm font-medium\">\n    When the cluster is deleted\n  </legend>\n  <label className=\"flex items-center gap-2\">\n    <Radio onChange={fn()} name=\"deletion\" value=\"keep\" defaultChecked /> Keep the resources\n  </label>\n  <label className=\"flex items-center gap-2\">\n    <Radio onChange={fn()} name=\"deletion\" value=\"delete\" /> Delete the resources\n  </label>\n</fieldset>;",
+          "template": [
+            "const Group = () => <fieldset className=\"flex flex-col gap-2\">\n  <legend className=\"mb-1 text-sm font-medium\">\n    When the cluster is deleted\n  </legend>\n  <label className=\"flex items-center gap-2\">\n    <Radio",
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"deletion\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "value",
+                "defaultChecked",
+                "onChange",
+                "name"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " value=\"keep\" defaultChecked /> Keep the resources\n  </label>\n  <label className=\"flex items-center gap-2\">\n    <Radio",
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"deletion\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "value",
+                "onChange",
+                "name"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " value=\"delete\" /> Delete the resources\n  </label>\n</fieldset>;"
+          ]
+        },
+        "ui-radio--disabled": {
+          "id": "ui-radio--disabled",
+          "name": "Disabled",
+          "snippet": "const Disabled = () => <label className=\"flex items-center gap-2\">\n  <Radio onChange={fn()} name=\"deletion\" disabled /> Keep the resources\n</label>;",
+          "template": [
+            "const Disabled = () => <label className=\"flex items-center gap-2\">\n  <Radio",
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"deletion\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "disabled",
+                "onChange",
+                "name"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " disabled /> Keep the resources\n</label>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
