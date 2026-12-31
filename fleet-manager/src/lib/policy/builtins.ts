@@ -80,7 +80,7 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
   },
   "management-database-server": {
     lists: { class: "DatabaseServerClass" },
-    hidden: ["databases"],
+    hidden: ["databases", "releaseRef"],
   },
   "existing-database-configs": {
     lists: {

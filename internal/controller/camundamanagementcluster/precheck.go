@@ -79,6 +79,23 @@ func (r *Reconciler) preCheck(ctx context.Context, mc *v1.CamundaManagementClust
 		Input:        components.Input{Cluster: mc, Suspended: mc.Spec.Suspend, KeycloakCRDServed: r.keycloakServed},
 		ContractName: components.ContractName(mc),
 	}
+	if name := mc.Spec.ReleaseRef; name != "" {
+		var release v1.CamundaManagementRelease
+		if err := r.APIReader.Get(ctx, client.ObjectKey{Name: name}, &release); err != nil {
+			if apierrors.IsNotFound(err) {
+				return out, &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf("CamundaManagementRelease %q not found", name),
+				}
+			}
+			return out, fmt.Errorf("reading CamundaManagementRelease %q: %w", name, err)
+		}
+		var failure *conditions.PreCheckFailure
+		mc.Spec, out.Input.Release, failure = components.ResolveRelease(mc.Spec, &release.Spec)
+		if failure != nil {
+			return out, failure
+		}
+	}
 	if failure := components.ValidateSpec(mc); failure != nil {
 		return out, failure
 	}

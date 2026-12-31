@@ -119,6 +119,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		).
 		Watches(&fleetv1alpha1.Environment{}, all).
 		Watches(&v1.CamundaPlatformConfig{}, all).
+		Watches(&v1.CamundaManagementRelease{}, all).
 		Watches(&corev1.Namespace{}, enqueueClaimsInNamespace(cached), builder.OnlyMetadata).
 		Named(controllerName).
 		Complete(r)

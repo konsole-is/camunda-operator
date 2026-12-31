@@ -808,7 +808,7 @@ describe("a take-over against the API server", () => {
             admin: { claimName: "sub", claimValue: "42" },
           },
         },
-        versions: { identity: "8.9.14" },
+        releaseRef: "plane-8-9",
       },
     };
     await createClientSideApplied(api, made);
@@ -846,7 +846,7 @@ describe("a take-over against the API server", () => {
           admin: { claimName: "sub", claimValue: "42" },
         },
       },
-      versions: { identity: "8.9.14" },
+      releaseRef: "plane-8-9",
     };
     const made: KubeObject = {
       apiVersion: fleet,
@@ -934,7 +934,7 @@ describe("a take-over against the API server", () => {
           admin: { claimName: "sub", claimValue: "42" },
         },
       },
-      versions: { identity: "8.9.14" },
+      releaseRef: "plane-8-9",
     });
     const made: KubeObject = {
       apiVersion: fleet,

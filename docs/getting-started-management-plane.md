@@ -122,7 +122,7 @@ kubectl apply --server-side -n my-management-ns -f $KC/kubernetes.yml
 kubectl rollout status deployment/keycloak-operator -n my-management-ns
 ```
 
-The Keycloak Operator release must match the Keycloak `version` of step 6. With Camunda 8.9 or 8.10, keep that version below 26.7.0. [The operator runs Keycloak](crds/camundamanagementcluster.md#the-operator-runs-keycloak) gives the reason.
+The Keycloak Operator release must match the Keycloak `version` of step 4. With Camunda 8.9 or 8.10, keep that version below 26.7.0. [The operator runs Keycloak](crds/camundamanagementcluster.md#the-operator-runs-keycloak) gives the reason.
 
 Use `--server-side` for each file above. Some of these files carry a CRD that is larger than the annotation that client-side apply writes. Server-side apply works for every file.
 
@@ -144,7 +144,7 @@ kubectl get pods -n camunda-operator-system
 
 ## 4. Create the preset and the release
 
-A preset holds the sizes of a cluster. A release holds the versions. The `CamundaCluster` in the next steps names the preset and the release, and sets only its own values. The `SearchServer` and the `DatabaseServer` name the release too. The preset and the release are cluster-scoped. The [presets guide](guides/presets.md) explains them.
+A preset holds the sizes of a cluster. The `CamundaRelease` gives the orchestration cluster and its search server their versions. The [CamundaManagementRelease](crds/camundamanagementrelease.md) gives the plane and its PostgreSQL server their own versions. Create both releases once per Kubernetes cluster.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -184,6 +184,24 @@ spec:
     version: "17"
 ```
 
+Create the management release as well. If you use a claim, check the [allowed management releases](crds/camundamanagementclusterclaim.md#versions) of the claim namespace first.
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementRelease
+metadata:
+  name: plane-8-10
+spec:
+  identity:
+    version: "8.10.7"
+  keycloak:
+    version: "26.6.4"
+  hub:
+    version: "8.10.9"
+  databaseServer:
+    version: "17"
+```
+
 The same manifests are in [`config/example/presets`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/presets) and [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases).
 
 ## 5. Create the databases
@@ -198,7 +216,7 @@ metadata:
   namespace: my-management-ns
 spec:
   class: cloudnative-pg
-  releaseRef: camunda-8-10
+  managementReleaseRef: plane-8-10
   size:
     resources:
       requests:
@@ -312,24 +330,22 @@ metadata:
   name: my-management
   namespace: my-management-ns
 spec:
+  releaseRef: plane-8-10
   platformConfigRef: my-platform-config
   clusterSelector:
     matchLabels:
       environment: production
   identityProvider:
     keycloak:
-      version: "26.6.4"
       externalUrl: "http://my-management-keycloak-service.my-management-ns.svc:8080/auth"
       databaseConfigRef: my-keycloak-db
   identity:
-    version: "8.10.7"
     externalUrl: "http://localhost:8084"
     databaseConfigRef: my-identity-db
     admin:
       username: admin
       email: admin@example.com
   hub:
-    version: "8.10.9"
     externalUrl: "http://localhost:8087"
     websocketsExternalUrl: "http://localhost:8089"
     databaseConfigRef: my-hub-db
@@ -533,6 +549,7 @@ Deleting the namespace `my-management-ns` also removes the Keycloak Operator. Th
 ```bash
 kubectl delete camundaclusterpreset small
 kubectl delete camundarelease camunda-8-10
+kubectl delete camundamanagementrelease plane-8-10
 ```
 
 To remove the whole Kubernetes cluster at once, delete the kind cluster instead:

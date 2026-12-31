@@ -21,7 +21,7 @@ import { requestName } from "./requests";
 
 /**
  * TemplateClaim is the claim that a template renders for. releaseRef is
- * spec.releaseRef of a cluster claim.
+ * spec.releaseRef of either claim kind.
  */
 export type TemplateClaim = {
   kind: ClaimKind;
@@ -37,7 +37,7 @@ export type TemplateClaim = {
  * its target account; else requestName and targetServiceAccount give them.
  * parameters are the request parameters that resolve gives under
  * environment, with the selection of the claim, or none. When registration
- * declares releaseRef, the release of a cluster claim, its own or else the
+ * declares releaseRef, the release of a claim, its own or else the
  * default of environment, replaces the parameter releaseRef. outputs is
  * empty, because a template parameter cannot read them. A policy that
  * resolve refuses gives no parameters.
@@ -73,16 +73,12 @@ export function templateData(input: {
     ...(("value" in resolved && resolved.value.requests?.[0]?.parameters) ||
       {}),
   };
-  // The claim controller sets the parameter releaseRef of a cluster claim
-  // (References of pkg/components/camundaclusterclaim and requestParameters
-  // of pkg/components/claimrequests).
-  const release = claim.releaseRef || input.environment?.spec.releases?.default;
-  if (
-    claim.kind === "CamundaClusterClaim" &&
-    release &&
-    declaresRelease(registration)
-  )
-    parameters.releaseRef = release;
+  const policy =
+    claim.kind === "CamundaClusterClaim"
+      ? input.environment?.spec.releases
+      : input.environment?.spec.managementReleases;
+  const release = claim.releaseRef || policy?.default;
+  if (release && declaresRelease(registration)) parameters.releaseRef = release;
   return {
     namespace: claim.namespace,
     claim: claim.name,

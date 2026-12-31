@@ -1673,7 +1673,6 @@ spec:
                     type: string
                 required:
                 - externalUrl
-                - version
                 type: object
               hub:
                 description: |-
@@ -4833,7 +4832,6 @@ spec:
                 - databaseConfigRef
                 - externalUrl
                 - mail
-                - version
                 - websocketsExternalUrl
                 type: object
               identity:
@@ -6481,7 +6479,6 @@ spec:
                 - admin
                 - databaseConfigRef
                 - externalUrl
-                - version
                 type: object
                 x-kubernetes-validations:
                 - message: extraEnv must not set KEYCLOAK_URL or KEYCLOAK_REALM. Both
@@ -7925,15 +7922,14 @@ spec:
                       version:
                         description: |-
                           Version is the Keycloak version, as a full semantic version. Camunda
-                          8.9 supports only Keycloak 26. The image is
-                          camunda/keycloak:quay-optimized-<version>, unless the platform config
-                          sets another repository.
+                          8.9 supports only Keycloak 26. The default image is
+                          camunda/keycloak:quay-optimized-<version>. A matching release pin
+                          takes precedence over the platform repository.
                         pattern: ^\d+\.\d+\.\d+$
                         type: string
                     required:
                     - databaseConfigRef
                     - externalUrl
-                    - version
                     type: object
                   oidc:
                     description: |-
@@ -8008,6 +8004,12 @@ spec:
                   PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that
                   holds the license and the image settings. In the oidc mode, it also
                   holds the identity provider and every client of the management plane.
+                minLength: 1
+                type: string
+              releaseRef:
+                description: |-
+                  ReleaseRef names a CamundaManagementRelease. Each inline version takes precedence.
+                  Without a release, set every enabled version on this plane.
                 minLength: 1
                 type: string
               serviceAccount:
@@ -11226,7 +11228,6 @@ spec:
                 - databaseConfigRef
                 - externalUrl
                 - mail
-                - version
                 - websocketsExternalUrl
                 type: object
             required:
@@ -11460,6 +11461,67 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              downgrade:
+                description: Downgrade records the last confirmation and any move
+                  still in progress.
+                properties:
+                  inactive:
+                    additionalProperties:
+                      type: string
+                    description: Inactive keeps the last applied version of each disabled
+                      app. Re-enabling it can reuse the same database.
+                    type: object
+                  observed:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      Observed keeps the highest version seen for each app during a partial
+                      rollout or a refused downgrade, even if a workload disappears.
+                    type: object
+                  sequence:
+                    description: Sequence is the last confirmation number that the
+                      plane accepted.
+                    format: int64
+                    type: integer
+                  target:
+                    description: Target holds the approved versions until the apply
+                      succeeds or the target changes.
+                    properties:
+                      console:
+                        description: |-
+                          Console is the Console version. It is required while
+                          spec.console is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      hub:
+                        description: |-
+                          Hub is the Hub version, for example 8.10.9. It is required while
+                          spec.hub is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      identity:
+                        description: Identity is the Management Identity version,
+                          for example 8.9.10.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      keycloak:
+                        description: |-
+                          Keycloak is the Keycloak version. It is required in the keycloak mode.
+                          Camunda 8.9 supports only Keycloak 26.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      webModeler:
+                        description: |-
+                          WebModeler is the Web Modeler version. It is required while
+                          spec.webModeler is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                    required:
+                    - identity
+                    type: object
+                required:
+                - sequence
+                type: object
               endpoints:
                 description: |-
                   Endpoints lists the routes of this management plane, sorted by name.
@@ -11612,6 +11674,42 @@ spec:
                   it. An extension that runs a pod for this plane reads it and does not
                   derive the name itself.
                 type: string
+              versions:
+                description: Versions holds the last set of versions that the operator
+                  applied to the plane.
+                properties:
+                  console:
+                    description: |-
+                      Console is the Console version. It is required while
+                      spec.console is set.
+                    pattern: ^\d+\.\d+\.\d+$
+                    type: string
+                  hub:
+                    description: |-
+                      Hub is the Hub version, for example 8.10.9. It is required while
+                      spec.hub is set.
+                    pattern: ^\d+\.\d+\.\d+$
+                    type: string
+                  identity:
+                    description: Identity is the Management Identity version, for
+                      example 8.9.10.
+                    pattern: ^\d+\.\d+\.\d+$
+                    type: string
+                  keycloak:
+                    description: |-
+                      Keycloak is the Keycloak version. It is required in the keycloak mode.
+                      Camunda 8.9 supports only Keycloak 26.
+                    pattern: ^\d+\.\d+\.\d+$
+                    type: string
+                  webModeler:
+                    description: |-
+                      WebModeler is the Web Modeler version. It is required while
+                      spec.webModeler is set.
+                    pattern: ^\d+\.\d+\.\d+$
+                    type: string
+                required:
+                - identity
+                type: object
             type: object
         required:
         - spec

@@ -54,7 +54,6 @@ func validPlaneClaim() *planeClaim {
 					Admin: v1.IdentityAdminSpec{ClaimName: "oid", ClaimValue: oidValue},
 				},
 			},
-			Versions: fleetv1alpha1.ManagementVersions{Identity: "8.9.10"},
 		},
 	}
 }
@@ -81,12 +80,6 @@ func realisticPlaneClaim() *planeClaim {
 			},
 		},
 	}
-	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
-		Identity:   "8.9.10",
-		Keycloak:   keycloakVersion,
-		Console:    "8.9.122",
-		WebModeler: "8.9.10",
-	}
 
 	return claim
 }
@@ -104,11 +97,6 @@ func hubPlaneClaim() *planeClaim {
 			SMTPHost:    "smtp.example.com",
 			FromAddress: "camunda@example.com",
 		},
-	}
-	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
-		Identity: "8.10.7",
-		Keycloak: keycloakVersion,
-		Hub:      "8.10.9",
 	}
 
 	return claim
@@ -129,14 +117,17 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 
 			expectAdmission(obj, wantErr)
 		},
+		Entry(
+			"admits a dotted release name", validPlaneClaim, func(c *planeClaim) {
+				c.Spec.ReleaseRef = "plane-8.10"
+			}, "",
+		),
 		Entry("admits the smallest oidc claim", validPlaneClaim, func(*planeClaim) {}, ""),
 		Entry("admits a claim that sets every URL field", realisticPlaneClaim, func(*planeClaim) {}, ""),
-
 		Entry(
 			"refuses two identity providers",
 			validPlaneClaim, func(c *planeClaim) {
 				c.Spec.Management.IdentityProvider.Keycloak = &fleetv1alpha1.KeycloakOverrides{}
-				c.Spec.Versions.Keycloak = keycloakVersion
 			}, "exactly one identity provider: keycloak, externalKeycloak, or oidc",
 		),
 		Entry(
@@ -145,40 +136,12 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Management.IdentityProvider.OIDC = nil
 			}, "exactly one identity provider: keycloak, externalKeycloak, or oidc",
 		),
-
-		Entry(
-			"refuses the keycloak mode without versions.keycloak",
-			realisticPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Keycloak = "" },
-			"versions.keycloak is required with the keycloak identity provider",
-		),
-		Entry(
-			"refuses Console without versions.console",
-			realisticPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Console = "" },
-			"versions.console is required when management.console is set",
-		),
-		Entry(
-			"refuses Web Modeler without versions.webModeler",
-			realisticPlaneClaim, func(c *planeClaim) { c.Spec.Versions.WebModeler = "" },
-			"versions.webModeler is required when management.webModeler is set",
-		),
-		Entry(
-			"refuses Hub without versions.hub",
-			hubPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Hub = "" },
-			"versions.hub is required when management.hub is set",
-		),
-		Entry(
-			"refuses a versions.hub of two parts",
-			hubPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Hub = "8.10" },
-			"spec.versions.hub in body should match",
-		),
-
 		Entry("admits a claim that runs Hub", hubPlaneClaim, func(*planeClaim) {}, ""),
 		Entry(
 			"refuses Hub next to Web Modeler",
 			realisticPlaneClaim, func(c *planeClaim) {
 				c.Spec.Management.Console = nil
 				c.Spec.Management.Hub = hubPlaneClaim().Spec.Management.Hub
-				c.Spec.Versions.Hub = "8.10.9"
 			}, "hub replaces console and webModeler; remove them",
 		),
 		Entry(
@@ -187,25 +150,8 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Management.Console = &fleetv1alpha1.ConsoleOverrides{
 					ExternalURL: "https://camunda.example.com/console",
 				}
-				c.Spec.Versions.Console = "8.9.122"
 			}, "hub replaces console and webModeler; remove them",
 		),
-
-		Entry(
-			"admits versions.keycloak in the oidc mode",
-			validPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Keycloak = keycloakVersion }, "",
-		),
-		Entry(
-			"refuses a versions.keycloak of two parts",
-			realisticPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Keycloak = "26.6" },
-			"spec.versions.keycloak in body should match",
-		),
-		Entry(
-			"refuses an empty versions.identity",
-			validPlaneClaim, func(c *planeClaim) { c.Spec.Versions.Identity = "" },
-			"spec.versions.identity in body should match",
-		),
-
 		Entry(
 			"refuses a Keycloak URL without the /auth path",
 			realisticPlaneClaim, func(c *planeClaim) {
@@ -236,7 +182,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Management.IdentityProvider.Keycloak.ExternalURL = ""
 			}, "",
 		),
-
 		Entry(
 			"refuses an http Identity URL with a path",
 			realisticPlaneClaim, func(c *planeClaim) {
@@ -270,7 +215,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 		pathRuleEntries(hubPlaneClaim, "Hub websockets", "websocketsExternalUrl", func(c *planeClaim, url string) {
 			c.Spec.Management.Hub.WebsocketsExternalURL = url
 		}),
-
 		Entry(
 			"refuses an Identity extraEnv that sets the Keycloak URL",
 			validPlaneClaim, func(c *planeClaim) {
@@ -285,7 +229,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 				c.Spec.Management.Identity.ExtraEnv = []corev1.EnvVar{{Name: "IDENTITY_LOG_LEVEL", Value: "DEBUG"}}
 			}, "",
 		),
-
 		Entry(
 			"refuses an empty environments",
 			validPlaneClaim, func(c *planeClaim) { c.Spec.Environments = []string{} },
@@ -305,7 +248,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 			"admits two environments",
 			validPlaneClaim, func(c *planeClaim) { c.Spec.Environments = []string{"production", "staging"} }, "",
 		),
-
 		Entry(
 			"refuses a claim name of 41 characters",
 			validPlaneClaim, func(c *planeClaim) { c.Name = "p" + strings.Repeat("a", 40) },
@@ -320,7 +262,6 @@ var _ = Describe("CamundaManagementClusterClaim schema", func() {
 			validPlaneClaim, func(c *planeClaim) { c.Name = "1" + utilrand.String(8) },
 			planeNameMessage,
 		),
-
 		Entry(
 			"refuses 33 selections",
 			validPlaneClaim, func(c *planeClaim) { c.Spec.Plugins = clusterClaimSelections(33) }, "Too many",

@@ -62,6 +62,62 @@ spec:
           spec:
             description: spec is the management plane that the claim asks for
             properties:
+              allowVersionDowngrade:
+                description: AllowVersionDowngrade confirms one move to lower versions.
+                  Clear it after the move.
+                properties:
+                  planeUID:
+                    description: PlaneUID identifies the plane, even after a replacement
+                      with the same name.
+                    minLength: 1
+                    type: string
+                  sequence:
+                    description: Sequence is one more than status.downgrade.sequence,
+                      starting at one.
+                    format: int64
+                    minimum: 1
+                    type: integer
+                  versions:
+                    description: Versions lists the exact targets for all enabled
+                      apps.
+                    properties:
+                      console:
+                        description: |-
+                          Console is the Console version. It is required while
+                          spec.console is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      hub:
+                        description: |-
+                          Hub is the Hub version, for example 8.10.9. It is required while
+                          spec.hub is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      identity:
+                        description: Identity is the Management Identity version,
+                          for example 8.9.10.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      keycloak:
+                        description: |-
+                          Keycloak is the Keycloak version. It is required in the keycloak mode.
+                          Camunda 8.9 supports only Keycloak 26.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                      webModeler:
+                        description: |-
+                          WebModeler is the Web Modeler version. It is required while
+                          spec.webModeler is set.
+                        pattern: ^\d+\.\d+\.\d+$
+                        type: string
+                    required:
+                    - identity
+                    type: object
+                required:
+                - planeUID
+                - sequence
+                - versions
+                type: object
               clusterSelector:
                 description: |-
                   ClusterSelector selects the CamundaClusters that Console and Web
@@ -143,7 +199,7 @@ spec:
                 description: |-
                   Management holds the settings of the plane that the claim can set: the
                   identity provider, Management Identity, Console, Web Modeler, and Hub.
-                  The versions are in versions. The database references come from the
+                  The release supplies the versions. The database references come from the
                   management-database section.
                 properties:
                   console:
@@ -1667,7 +1723,7 @@ spec:
                     description: |-
                       Hub configures Camunda Hub, which replaces Console and Web Modeler in
                       Camunda 8.10. While it is unset, the plane has no Hub. It excludes
-                      console and webModeler, and it needs versions.identity 8.10 or later.
+                      console and webModeler, and it needs Management Identity 8.10 or later.
                     properties:
                       externalUrl:
                         description: |-
@@ -6480,8 +6536,7 @@ spec:
                       keycloak:
                         description: |-
                           Keycloak runs Keycloak through the Keycloak Operator. The Keycloak
-                          Operator must be installed on the Kubernetes cluster. versions.keycloak
-                          is required in this mode.
+                          Operator must be installed on the Kubernetes cluster. The release must supply keycloak.version.
                         properties:
                           externalUrl:
                             description: |-
@@ -10940,54 +10995,22 @@ spec:
                 - section
                 - registration
                 x-kubernetes-list-type: map
+              releaseRef:
+                description: |-
+                  ReleaseRef names a CamundaManagementRelease.
+                  The Environment of the claim namespace must allow each new selection.
+                  Leave it unset to follow the current default.
+                maxLength: 253
+                pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
+                type: string
               suspend:
                 description: |-
                   Suspend scales every workload of the plane to zero. The PluginRequests
                   do not change.
                 type: boolean
-              versions:
-                description: |-
-                  Versions holds the version of each component of the plane. The fleet
-                  manager fills them from its images table, because Identity, Console,
-                  Web Modeler, and Hub have their own version lines. For example, with
-                  Camunda 8.9.23, Identity is 8.9.10.
-                properties:
-                  console:
-                    description: |-
-                      Console is the Console version. It is required while
-                      management.console is set.
-                    pattern: ^\d+\.\d+\.\d+$
-                    type: string
-                  hub:
-                    description: |-
-                      Hub is the Hub version, for example 8.10.9. It is required while
-                      management.hub is set.
-                    pattern: ^\d+\.\d+\.\d+$
-                    type: string
-                  identity:
-                    description: Identity is the Management Identity version, for
-                      example 8.9.10.
-                    pattern: ^\d+\.\d+\.\d+$
-                    type: string
-                  keycloak:
-                    description: |-
-                      Keycloak is the Keycloak version. It is required in the keycloak mode.
-                      Camunda 8.9 supports only Keycloak 26.
-                    pattern: ^\d+\.\d+\.\d+$
-                    type: string
-                  webModeler:
-                    description: |-
-                      WebModeler is the Web Modeler version. It is required while
-                      management.webModeler is set.
-                    pattern: ^\d+\.\d+\.\d+$
-                    type: string
-                required:
-                - identity
-                type: object
             required:
             - environments
             - management
-            - versions
             type: object
             x-kubernetes-validations:
             - message: sections and their registrations are fixed after creation
@@ -10995,15 +11018,6 @@ spec:
                 ? size(oldSelf.plugins) : 0) && (!has(oldSelf.plugins) || oldSelf.plugins.all(o,
                 self.plugins.exists(n, n.section == o.section && n.registration ==
                 o.registration)))'
-            - message: versions.keycloak is required with the keycloak identity provider
-              rule: '!has(self.management.identityProvider.keycloak) || has(self.versions.keycloak)'
-            - message: versions.console is required when management.console is set
-              rule: '!has(self.management.console) || has(self.versions.console)'
-            - message: versions.webModeler is required when management.webModeler
-                is set
-              rule: '!has(self.management.webModeler) || has(self.versions.webModeler)'
-            - message: versions.hub is required when management.hub is set
-              rule: '!has(self.management.hub) || has(self.versions.hub)'
           status:
             description: status is the state of the claim
             properties:
@@ -11013,8 +11027,10 @@ spec:
                   reason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,
                   InvalidReference, SlotConflict, or WiringCycle when the plane claim
                   controller refuses the claim. The message names the cause. Otherwise
-                  Ready follows RequestsReady and ManagementClusterReady. When
-                  ManagementClusterReady has the reason Creating, Updating, Failing,
+                  Ready follows RequestsReady and ManagementClusterReady. If both are
+                  True but the database request reports Ready=False for its current
+                  generation, the claim reports Ready=False with that reason and message.
+                  When ManagementClusterReady has the reason Creating, Updating, Failing,
                   Degraded, or Down, its message holds the Ready reason and message of
                   the CamundaManagementCluster. If the CamundaManagementCluster has no
                   Ready condition yet, the message says so. With other reasons, such as

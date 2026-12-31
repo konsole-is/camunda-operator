@@ -24,7 +24,6 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/configmap"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/service"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -36,7 +35,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // The environment variables of the Management Identity container. The source
@@ -135,11 +133,7 @@ func identityComponents(in Input) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
 
-	workload, err := deployment.NewBuilder(identityDeployment(in)).
-		WithMutation(workloadmutations.Mutations(
-			in.workload(ComponentIdentity), identityContainer, discoveryLabels(in, ComponentIdentity),
-		)...).
-		Build()
+	workload, err := in.buildDeployment(ComponentIdentity, identityDeployment(in))
 	if err != nil {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
@@ -212,14 +206,14 @@ func identityOptimizeURLs(in Input) *corev1.ConfigMap {
 	}
 }
 
-// identityDeployment renders the base Deployment. workloadmutations.Mutations
-// layers the override surfaces of spec.identity on top.
+// identityDeployment renders the Deployment before the plane overrides.
 func identityDeployment(in Input) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      IdentityName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentIdentity),
+			Name:        IdentityName(in.Cluster),
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(ComponentIdentity),
+			Labels:      managedLabels(in, ComponentIdentity),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(ComponentIdentity)),
@@ -239,7 +233,7 @@ func identityDeployment(in Input) *appsv1.Deployment {
 func identityContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  identityContainer,
-		Image: images.Resolve(in.Platform, images.Identity, in.Cluster.Spec.Identity.Version),
+		Image: in.image(images.Identity, in.Cluster.Spec.Identity.Version),
 		Env:   identityEnv(in),
 		Ports: []corev1.ContainerPort{
 			{Name: portNameHTTP, ContainerPort: IdentityPortHTTP, Protocol: corev1.ProtocolTCP},

@@ -39,6 +39,12 @@ graph LR
     OPT[CamundaOptimize] -.->|managementAuthRef| MAC
 ```
 
+## Share versions
+
+Set `spec.releaseRef` to a [CamundaManagementRelease](camundamanagementrelease.md) and omit the versions to follow it. Keep an inline version to override that app. The examples below also work without a release. Every enabled app needs a version from one of these sources.
+
+Check `status.versions` for the last set applied to every workload. Check `Ready` separately. A missing release or version gives `InvalidReference`. A lower version gives `VersionDowngradeRefused` until you [confirm the downgrade](camundamanagementrelease.md#confirm-a-downgrade). A refused update leaves the running workloads in place.
+
 ## What you get
 
 The operator creates these Deployments in the namespace of the resource, and one Service of the same name in front of each:
@@ -83,7 +89,7 @@ The minor of `spec.identity.version` decides which web applications the plane ca
 | 8.9 | `spec.console` and `spec.webModeler`, each on 8.9. |
 | 8.10 | `spec.hub`, on 8.10. |
 
-The API server refuses `spec.hub` next to `spec.console` or `spec.webModeler`. Every other mix reports `UnsupportedVersion` on `Ready`.
+The API server refuses `spec.hub` next to `spec.console` or `spec.webModeler`. Check `Ready` for `InvalidReference` if an enabled app has no version on the plane or the release. Once each app has a version, an incompatible mix reports `UnsupportedVersion`.
 
 The operator creates no Ingress. Route traffic to each Service yourself. The `externalUrl` fields tell each component the address that a browser uses. `status.endpoints` lists the Service, the port, and the path of each route. See [Routes](#routes).
 
@@ -584,7 +590,7 @@ If you suspend the plane during the move, the migration stops, and `HubReady` re
 
 When the migration fails, `HubReady` keeps the reason `Migrating`, and its message carries the error. The operator does not roll back. If a field of `spec.hub` caused the error, correct it. The migration then starts again on the database as it is. To start again from your backup, remove `spec.hub`, and wait until no Hub pod is left. Then restore the database, and add `spec.hub` again. `HubReady` then reads `AwaitingBackup` again, as in step 3.
 
-To go back to Web Modeler, set `spec.suspend: true`, and wait until no pod of the plane is left. Restore the database of Management Identity from your backup. Camunda does not support a move from 8.10 back to 8.9. See [Run the database migration](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#run-the-database-migration). Restore the database of Web Modeler too, because Web Modeler 8.9 does not work on a database that Hub migrated. If you never set the annotation `camunda.io/hub-migration-backup-taken`, no migration started, and this restore is not necessary. Then, in one change, remove `hub`, put back `console`, `webModeler`, and the 8.9 version of `identity`, and set `spec.suspend` to `false`.
+To go back to Web Modeler, set `spec.suspend: true`, and wait until no pod of the plane is left. Restore the database of Management Identity from your backup. Camunda does not support a move from 8.10 back to 8.9. See [Run the database migration](https://docs.camunda.io/docs/self-managed/upgrade/helm/890-to-8100/#run-the-database-migration). Restore the database of Web Modeler too, because Web Modeler 8.9 does not work on a database that Hub migrated. If you never set the annotation `camunda.io/hub-migration-backup-taken`, no migration started, and this restore is not necessary. Then remove `hub`, restore the 8.9 layout and select the 8.9 versions in one change. [Confirm the downgrade](camundamanagementrelease.md#confirm-a-downgrade) and set `spec.suspend` to `false`. Verify `status.versions` and `Ready` before reopening access.
 
 ## Clusters
 
@@ -764,7 +770,7 @@ If you change `spec.managementAuthConfigName`, the operator writes the contract 
 
 ## Images
 
-Every image of the management plane comes from the default Camunda repository, unless `spec.images` of the referenced [CamundaPlatformConfig](camundaplatformconfig.md#images) renames it. The tag is the `version` of the component. The Keycloak tag is `quay-optimized-<version>`, which is the tag of the Camunda build of Keycloak.
+A matching [release pin](camundamanagementrelease.md#pin-images-and-set-the-environment) wins. Otherwise each image comes from the default Camunda repository, unless `spec.images` of the referenced [CamundaPlatformConfig](camundaplatformconfig.md#images) renames it. The tag is the `version` of the component. The Keycloak tag is `quay-optimized-<version>`, which is the tag of the Camunda build of Keycloak.
 
 ## ServiceAccounts
 

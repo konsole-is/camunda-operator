@@ -85,6 +85,11 @@ export interface DatabaseServerSpec {
    */
   instances?: number;
   /**
+   * ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.
+   * An explicit version on this server wins.
+   */
+  managementReleaseRef?: string;
+  /**
    * Parameters are PostgreSQL parameters, by name, such as max_connections
    * or work_mem. The settings of the class can give defaults. A value here
    * wins over the class default of the same name, one parameter at a time.

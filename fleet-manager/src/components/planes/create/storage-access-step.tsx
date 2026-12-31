@@ -12,6 +12,7 @@ import { runningOf } from "@/lib/planes/components";
 import type { PlaneContext, PlaneDraft } from "@/lib/planes/draft";
 import {
   DATABASE_SUFFIX,
+  databaseApps,
   EXISTING_DATABASE_CONFIGS,
   accessSelection,
   managementHost,
@@ -75,9 +76,9 @@ export function StorageAccessStep({
   };
 
   const database = views.databases && picked(views.databases);
-  const apps = (["keycloak", "identity", "webModeler"] as const)
-    .filter((a) => a === "identity" || running[a])
-    .map((a) => `${draft.name}-${DATABASE_SUFFIX[a]}`);
+  const apps = databaseApps(running).map(
+    (a) => `${draft.name}-${DATABASE_SUFFIX[a]}`,
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-8">

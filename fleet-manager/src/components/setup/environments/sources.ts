@@ -6,6 +6,7 @@ import type { CamundaClusterClaim } from "@/generated/crds/camundaclusterclaim";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
 import type { CamundaManagementCluster } from "@/generated/crds/camundamanagementcluster";
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
@@ -39,6 +40,7 @@ export type EnvironmentSources = {
   databaseServerClasses: DatabaseServerClass[];
   searchServerClasses: SearchServerClass[];
   releases: CamundaRelease[];
+  managementReleases: CamundaManagementRelease[];
   platformConfigs: CamundaPlatformConfig[];
 };
 
@@ -88,6 +90,10 @@ export function useEnvironmentSources(
     "SearchServerClass",
     initial.searchServerClasses,
   );
+  const managementReleases = useLive(
+    "CamundaManagementRelease",
+    initial.managementReleases,
+  );
   const releases = useLive("CamundaRelease", initial.releases);
   const platformConfigs = useLive(
     "CamundaPlatformConfig",
@@ -107,6 +113,7 @@ export function useEnvironmentSources(
     databaseServerClasses,
     searchServerClasses,
     releases,
+    managementReleases,
     platformConfigs,
   };
   const kinds = Object.values(SOURCE_KINDS);
@@ -135,6 +142,7 @@ export function useEnvironmentSources(
     databaseServerClasses: databaseServerClasses.items,
     searchServerClasses: searchServerClasses.items,
     releases: releases.items,
+    managementReleases: managementReleases.items,
     platformConfigs: platformConfigs.items,
     errors,
     stale: staleKinds(kinds, answered, fresh, overdue),

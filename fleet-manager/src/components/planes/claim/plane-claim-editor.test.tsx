@@ -31,7 +31,7 @@ import {
   WEB_MODELER_OFF,
 } from "@/lib/planes/impacts";
 import type { PlaneClaim } from "@/lib/session";
-import type { WriteMode } from "@/lib/write/types";
+import type { KubeObject, WriteMode } from "@/lib/write/types";
 import { FakeEventSource } from "../../../../test/fakes/event-source";
 import { fakeWriter } from "../../../../test/fakes/writer";
 import type { PlanePageData } from "../plane-view";
@@ -74,6 +74,7 @@ function claimOf(spec: Partial<PlaneClaim["spec"]> = {}): PlaneClaim {
     kind: "CamundaManagementClusterClaim",
     metadata: { name: "mgmt", namespace: "mgmt-ns", resourceVersion: "7" },
     spec: {
+      releaseRef: "standard",
       environments: ["production"],
       clusterSelector: {},
       management: {
@@ -86,7 +87,6 @@ function claimOf(spec: Partial<PlaneClaim["spec"]> = {}): PlaneClaim {
         identity: { admin: { username: "admin" } },
         console: {},
       },
-      versions: { identity: "8.9.14", console: "8.9.133" },
       ...spec,
     },
   } as PlaneClaim;
@@ -139,6 +139,28 @@ function dataOf(over: Partial<PlaneClaimTabData> = {}): PlanePageData {
     pods: [],
     platformConfigs: [],
     registrations: [],
+    releases: [
+      {
+        metadata: { name: "standard" },
+        spec: {
+          identity: { version: "8.9.14" },
+          console: { version: "8.9.133" },
+          webModeler: { version: "8.9.15" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+      {
+        metadata: { name: "previous" },
+        spec: {
+          identity: { version: "8.9.13" },
+          console: { version: "8.9.133" },
+        },
+      },
+      {
+        metadata: { name: "next" },
+        spec: { identity: { version: "8.10.7" }, hub: { version: "8.10.9" } },
+      },
+    ] as Resource<"CamundaManagementRelease">[],
     claimTab: {
       clusters: [cluster("team-orders", "orders"), cluster("team-qa", "qa")],
       platformConfigs: [basicConfig, ssoConfig],
@@ -164,7 +186,16 @@ const namespaces = [
   { metadata: { name: "team-qa", labels: { [ENVIRONMENT_LABEL]: "staging" } } },
 ] as Resource<"Namespace">[];
 const environments = [
-  { metadata: { name: "platform" }, spec: { platformConfigRef: "basic" } },
+  {
+    metadata: { name: "platform" },
+    spec: {
+      platformConfigRef: "basic",
+      managementReleases: {
+        allowed: ["standard", "next", "previous"],
+        default: "standard",
+      },
+    },
+  },
   { metadata: { name: "production" }, spec: {} },
   { metadata: { name: "staging" }, spec: {} },
 ] as Resource<"Environment">[];
@@ -178,6 +209,8 @@ type Setup = {
 };
 
 function tree(setup: Setup) {
+  const claim = "claim" in setup ? setup.claim : claimOf();
+  fakeWriter.objects = claim ? [claim as unknown as KubeObject] : [];
   const plane = setup.plane === null ? undefined : (setup.plane ?? planeOf());
   return (
     <QueryClientProvider client={client}>
@@ -193,7 +226,7 @@ function tree(setup: Setup) {
           <PlaneClaimEditProvider
             data={setup.data ?? dataOf()}
             plane={plane}
-            claim={"claim" in setup ? setup.claim : claimOf()}
+            claim={claim}
             namespaces={namespaces}
             environments={environments}
             pageUnread={setup.pageUnread ?? []}
@@ -352,7 +385,6 @@ describe("PlaneClaimEditor identity", () => {
             },
           },
         },
-        versions: { identity: "8.9.14", keycloak: "26.6.4" },
       }),
     });
     open("Identity");
@@ -406,7 +438,6 @@ describe("PlaneClaimEditor identity", () => {
           identityProvider: { keycloak: {} },
           identity: { admin: { username: "admin" } },
         },
-        versions: { identity: "8.9.14", keycloak: "26.6.4" },
       }),
       plane: planeOf({ [IDENTITY_INITIAL_CLAIM_ANNOTATION]: "sub=42" }),
     });
@@ -443,7 +474,6 @@ describe("PlaneClaimEditor identity", () => {
             },
           },
         },
-        versions: { identity: "8.9.14", keycloak: "26.6.4" },
       }),
     });
     open("Identity");
@@ -464,7 +494,6 @@ describe("PlaneClaimEditor identity", () => {
             },
           },
         },
-        versions: { identity: "8.9.14", keycloak: "26.6.4" },
       });
     const { rerender } = editor({ claim: keycloak("username") });
     open("Identity");
@@ -640,7 +669,6 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
       },
     };
     claim.spec.management.identity.admin.email = "a@example.com";
-    claim.spec.versions.webModeler = "8.9.15";
     editor({ claim });
     open("Components");
     fireEvent.change(screen.getByLabelText("SMTP host"), {
@@ -670,7 +698,6 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
       },
     };
     claim.spec.management.identity.admin.email = "a@example.com";
-    claim.spec.versions.webModeler = "8.9.15";
     editor({ claim });
     open("Components");
     fireEvent.change(screen.getByLabelText(/credentials/i), {
@@ -697,47 +724,117 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
       mail: { smtpHost: "smtp", smtpPort: 587, fromAddress: "a@example.com" },
     };
     claim.spec.management.identity.admin.email = "a@example.com";
-    claim.spec.versions.webModeler = "8.9.15";
     editor({ claim });
     open("Components");
     fireEvent.click(screen.getByRole("checkbox", { name: "Run Web Modeler" }));
     expect(screen.getByText(WEB_MODELER_OFF)).toBeTruthy();
   });
 
-  it("a version outside the Keycloak range shows its error and blocks Review", () => {
-    editor({
-      claim: claimOf({
-        management: {
-          identityProvider: { keycloak: {} },
-          identity: { admin: { username: "admin" } },
-        },
-        versions: { identity: "8.9.14", keycloak: "26.6.4" },
-      }),
-    });
+  it("keeps the deploy user warning in sync when Hub takes over", () => {
+    const claim = claimOf();
+    delete claim.spec.management.console;
+    claim.spec.management.webModeler = {
+      mail: { smtpHost: "smtp", smtpPort: 587, fromAddress: "a@example.com" },
+    };
+    editor({ claim });
     open("Versions");
-    fireEvent.change(screen.getByLabelText("Keycloak version"), {
-      target: { value: "27.0.0" },
+    fireEvent.change(screen.getByLabelText("Management release"), {
+      target: { value: "next" },
+    });
+    open("Components");
+    fireEvent.click(screen.getByLabelText("Run Web Modeler"));
+    fireEvent.click(screen.getByLabelText("Run Hub"));
+    expect(screen.queryByText(WEB_MODELER_OFF)).toBeNull();
+    expect(screen.getByText(/keeps the deploy user/i)).toBeTruthy();
+  });
+
+  it("offers a removed release for the claim that controls its current plane", () => {
+    const plane = planeOf();
+    const claim = claimOf({ releaseRef: "standard" });
+    claim.metadata.uid = "owner";
+    plane.spec.releaseRef = "retired";
+    plane.metadata.ownerReferences = [
+      {
+        apiVersion: claim.apiVersion,
+        kind: claim.kind,
+        name: claim.metadata.name!,
+        uid: "owner",
+        controller: true,
+      },
+    ];
+    const data = dataOf();
+    data.releases = [
+      ...data.releases!,
+      { ...data.releases![0], metadata: { name: "retired" } },
+    ];
+    editor({ plane, claim, data });
+    open("Versions");
+    expect(screen.getByRole("option", { name: "retired" })).toBeTruthy();
+  });
+
+  it("sends the management release version the user reviewed", async () => {
+    const data = dataOf();
+    const target = data.releases![1];
+    target.metadata.resourceVersion = "14";
+    target.spec.identity.version = "8.9.16";
+    const preview = vi
+      .spyOn(actions, "preview")
+      .mockResolvedValueOnce({ objects: [], errors: [] });
+    try {
+      editor({ data });
+      open("Versions");
+      fireEvent.change(screen.getByLabelText("Management release"), {
+        target: { value: "previous" },
+      });
+      fireEvent.click(reviewButton());
+      await waitFor(() => expect(preview).toHaveBeenCalled());
+      expect(preview.mock.calls[0][0].preconditions).toEqual({
+        "CamundaManagementClusterClaim/mgmt-ns/mgmt": "7",
+        "CamundaManagementRelease//previous": "14",
+      });
+    } finally {
+      preview.mockRestore();
+    }
+  });
+
+  it("asks the user to confirm a downgrade from the rollout page", () => {
+    const plane = planeOf();
+    plane.status = { versions: { identity: "8.9.14", console: "8.9.133" } };
+    editor({ plane });
+    open("Versions");
+    fireEvent.change(screen.getByLabelText("Management release"), {
+      target: { value: "previous" },
     });
     expect(
-      screen.getByText(
-        "Keycloak needs a version from 26.0.0 up to, but not including, 27.0.0.",
-      ),
-    ).toBeTruthy();
+      screen.getByRole("link", { name: /rollout/i }).getAttribute("href"),
+    ).toBe("/setup/management-releases/previous?tab=rollout");
     expect(reviewButton().disabled).toBe(true);
   });
 
-  it("a version that moves down shows a warning and does not block Review", () => {
-    editor();
-    open("Versions");
-    fireEvent.change(screen.getByLabelText("Management Identity version"), {
-      target: { value: "8.9.10" },
+  it("edits Hub mail without dropping its URLs or other claim fields", async () => {
+    const claim = oidcClaim({ releaseRef: "next" });
+    delete claim.spec.management.console;
+    claim.spec.management.hub = {
+      mail: { smtpHost: "smtp", smtpPort: 587, fromAddress: "hub@example.com" },
+      externalUrl: "https://h/hub",
+      websocketsExternalUrl: "https://h/hub-ws",
+    };
+    editor({ claim });
+    open("Components");
+    expect(screen.getByLabelText("Run Hub").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    fireEvent.change(screen.getByLabelText("SMTP host"), {
+      target: { value: "smtp2" },
     });
-    expect(
-      screen.getByText(
-        "Management Identity moves down from 8.9.14 to 8.9.10. Camunda documents no downgrade.",
-      ),
-    ).toBeTruthy();
-    expect(reviewButton().disabled).toBe(false);
+    fireEvent.click(reviewButton());
+    await waitFor(() => expect(fakeWriter.previewed).toHaveLength(1));
+    expect(fakeWriter.previewed[0].apply[0].spec).toMatchObject({
+      releaseRef: "next",
+      management: {
+        hub: { ...claim.spec.management.hub, mail: { smtpHost: "smtp2" } },
+      },
+    });
   });
 });
 

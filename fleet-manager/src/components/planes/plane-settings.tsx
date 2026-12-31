@@ -37,7 +37,7 @@ export function PlaneSettings({
   );
 }
 
-const SWITCHES = ["console", "webModeler"];
+const SWITCHES = ["console", "webModeler", "hub"];
 
 function valueText(f: PlaneField): ReactNode {
   if (SWITCHES.includes(f.key)) return f.value === true ? "On" : "Off";

@@ -79,7 +79,7 @@ func searchServerAdmitted(mutate func(*v1.SearchServerSpec)) bool {
 // registration.
 var databaseOptions = map[string]string{
 	pluginstartup.RegistrationDatabaseServer:           `"class":"cloudnative-pg","releaseRef":"camunda-8-9"`,
-	pluginstartup.RegistrationManagementDatabaseServer: `"class":"cloudnative-pg"`,
+	pluginstartup.RegistrationManagementDatabaseServer: `"class":"cloudnative-pg","releaseRef":"plane"`,
 }
 
 // searchOptions holds the required parameters of the search server

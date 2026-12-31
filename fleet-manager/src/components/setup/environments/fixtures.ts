@@ -381,6 +381,7 @@ export function environmentFixtures(): EnvironmentSources {
           spec: { version: name },
         }) as CamundaRelease,
     ),
+    managementReleases: [],
     platformConfigs: [
       {
         apiVersion: "core.camunda.io/v1",

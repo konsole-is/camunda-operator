@@ -33,14 +33,26 @@ const ctx: PlaneContext = {
   environments: [
     {
       metadata: { name: "production" },
-      spec: { namespaceCreation: { allowed: true } },
+      spec: {
+        namespaceCreation: { allowed: true },
+        managementReleases: { allowed: ["standard"], default: "standard" },
+      },
     } as Environment,
   ],
   platformConfigs: [],
   takenNames: [],
   namespaces: [{ name: "platform", environment: "production" }],
-  releases: [],
-  images: { schemaVersion: 1, minors: {} },
+  releases: [
+    {
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.14" },
+        console: { version: "8.9.133" },
+        keycloak: { version: "26.6.4" },
+        databaseServer: { version: "17" },
+      },
+    },
+  ],
   sections: [
     {
       metadata: { name: "management-database" },

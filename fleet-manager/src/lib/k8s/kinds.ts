@@ -12,6 +12,7 @@ import type { CamundaClusterClaim } from "@/generated/crds/camundaclusterclaim";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
 import type { CamundaManagementCluster } from "@/generated/crds/camundamanagementcluster";
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { CamundaOptimize } from "@/generated/crds/camundaoptimize";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
@@ -61,6 +62,7 @@ export interface KindTypes {
   CamundaCluster: CamundaCluster;
   CamundaClusterPreset: CamundaClusterPreset;
   CamundaManagementCluster: CamundaManagementCluster;
+  CamundaManagementRelease: CamundaManagementRelease;
   CamundaOptimize: CamundaOptimize;
   CamundaPlatformConfig: CamundaPlatformConfig;
   CamundaRelease: CamundaRelease;
@@ -154,6 +156,12 @@ export const KindMap = {
     version: "v1",
     plural: "camundamanagementclusters",
     scope: "Namespaced",
+  },
+  CamundaManagementRelease: {
+    group: core,
+    version: "v1",
+    plural: "camundamanagementreleases",
+    scope: "Cluster",
   },
   CamundaOptimize: {
     group: core,

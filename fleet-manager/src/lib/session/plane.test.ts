@@ -35,7 +35,7 @@ function planeClaim(spec: Partial<PlaneClaim["spec"]> = {}): PlaneClaim {
         identityProvider: { keycloak: {} },
         identity: { admin: { username: "admin" } },
       },
-      versions: { identity: "8.9.14", keycloak: "26.6.4" },
+      releaseRef: "standard",
       ...spec,
     },
   } as PlaneClaim;
@@ -48,7 +48,6 @@ const oidcClaim = () =>
       identityProvider: { oidc: {} },
       identity: { admin: { claimName: "sub", claimValue: "42" } },
     },
-    versions: { identity: "8.9.14" },
   });
 
 const asEdit = (e: PlaneEdit): [Step[], unknown] => [
@@ -84,14 +83,57 @@ const ctx = (over: Partial<PlaneClaimContext> = {}): PlaneClaimContext =>
   ({
     environment: {
       metadata: { name: "platform" },
-      spec: { platformConfigRef: "basic" },
+      spec: {
+        platformConfigRef: "basic",
+        managementReleases: {
+          allowed: ["standard", "next", "missing", "invalid", "previous"],
+          default: "standard",
+        },
+      },
     },
     environments: [
       { metadata: { name: "production" }, spec: {} },
       { metadata: { name: "staging" }, spec: {} },
     ],
+    releases: [
+      {
+        metadata: { name: "standard" },
+        spec: {
+          identity: { version: "8.9.14" },
+          console: { version: "8.9.133" },
+          webModeler: { version: "8.9.15" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+      {
+        metadata: { name: "next" },
+        spec: {
+          identity: { version: "8.10.7" },
+          hub: { version: "8.10.9" },
+          keycloak: { version: "26.6.4" },
+          databaseServer: { version: "17" },
+        },
+      },
+      {
+        metadata: { name: "invalid" },
+        spec: {
+          identity: { version: "8.9.14" },
+          keycloak: { version: "27.0.0" },
+        },
+      },
+      {
+        metadata: { name: "previous" },
+        spec: {
+          identity: { version: "8.9.13" },
+          keycloak: { version: "26.6.4" },
+        },
+      },
+    ],
+    databaseServers: [],
     platformConfigs: [basic, sso],
-    sections: [],
+    sections: [
+      { ...databaseSection, metadata: { name: "management-database" } },
+    ],
     registrations: [],
     requests: [],
     registrationsRead: true,
@@ -189,9 +231,9 @@ describe("validatePlaneClaim", () => {
     expect(validatePlaneClaim(s, ctx())).toEqual([]);
   });
 
-  it("a deletion policy change passes while the live claim has a version that is now refused", () => {
+  it("a deletion policy change passes while the live claim has a release that is now refused", () => {
     const live = planeClaim({
-      versions: { identity: "8.8.0", keycloak: "26.6.4" },
+      releaseRef: "retired",
     });
     const s = changed(live, [at("spec", "deletionPolicy"), "Delete"]);
     expect(validatePlaneClaim(s, ctx())).toEqual([]);
@@ -347,10 +389,6 @@ describe("validatePlaneClaim", () => {
         path: "spec.management.identity.admin.username",
         message: "Enter the username.",
       },
-      {
-        path: "spec.versions.keycloak",
-        message: "Enter the Keycloak version.",
-      },
     ]);
   });
 
@@ -378,7 +416,7 @@ describe("validatePlaneClaim", () => {
     });
   });
 
-  it("asks for the version and the mail of an app that the change turns on", () => {
+  it("asks for the mail of an app that the change turns on", () => {
     const live = planeClaim({
       plugins: [{ section: "access", registration: "gateway" }],
       management: {
@@ -392,10 +430,6 @@ describe("validatePlaneClaim", () => {
     );
     const mail = "spec.management.webModeler.mail";
     expect(validatePlaneClaim(s, ctx({ sections: [accessSection] }))).toEqual([
-      {
-        path: "spec.versions.webModeler",
-        message: "Enter the Web Modeler version.",
-      },
       { path: mail, message: "Enter the SMTP host." },
       {
         path: mail,
@@ -404,26 +438,356 @@ describe("validatePlaneClaim", () => {
     ]);
   });
 
-  it("gives each version error its field path, with Keycloak checked on its own range", () => {
-    const s = changed(planeClaim(), [
-      at("spec", "versions", "keycloak"),
-      "27.0.0",
-    ]);
-    expect(validatePlaneClaim(s, ctx())).toEqual([
-      {
-        path: "spec.versions.keycloak",
-        message:
-          "Keycloak needs a version from 26.0.0 up to, but not including, 27.0.0.",
-      },
-    ]);
+  it.each([
+    ["missing", /does not exist/],
+    ["other", /does not allow/],
+    ["invalid", /Keycloak/],
+  ] as const)("refuses management release %s", (name, message) => {
+    const s = changed(planeClaim(), [at("spec", "releaseRef"), name]);
+    expect(validatePlaneClaim(s, ctx())).toContainEqual({
+      path: "spec.releaseRef",
+      message: expect.stringMatching(message),
+    });
   });
 
-  it("gives no error for a version warning", () => {
-    const s = changed(planeClaim(), [
-      at("spec", "versions", "identity"),
-      "8.9.10",
+  it("sends a decrease in applied versions to the rollout page", () => {
+    const s = changed(planeClaim(), [at("spec", "releaseRef"), "previous"]);
+    const plane = {
+      spec: { releaseRef: "standard" },
+      status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+    } as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toContainEqual({
+      path: "spec.releaseRef",
+      message: expect.stringMatching(/downgrade/i),
+    });
+  });
+
+  it("requires manual recovery even when only a partially applied version reached 8.10", () => {
+    const s = changed(planeClaim(), [at("spec", "releaseRef"), "previous"]);
+    const plane = {
+      spec: { releaseRef: "standard" },
+      status: {
+        versions: { identity: "8.9.14" },
+        downgrade: { sequence: 0, observed: { identity: "8.10.7" } },
+      },
+    } as unknown as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toContainEqual({
+      path: "spec.releaseRef",
+      message: expect.stringMatching(/manual recovery/),
+    });
+  });
+
+  it("can leave an incompatible 8.10 release when the plane only applied 8.9", () => {
+    const s = changed(planeClaim({ releaseRef: "next" }), [
+      at("spec", "releaseRef"),
+      "standard",
     ]);
-    expect(validatePlaneClaim(s, ctx())).toEqual([]);
+    const plane = {
+      spec: { releaseRef: "next" },
+      status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+    } as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toEqual([]);
+  });
+
+  it("rules out a return to 8.9 from a known 8.10 source even before status is available", () => {
+    const s = changed(planeClaim({ releaseRef: "next" }), [
+      at("spec", "releaseRef"),
+      "standard",
+    ]);
+    const plane = {
+      spec: { releaseRef: "next" },
+    } as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toContainEqual({
+      path: "spec.releaseRef",
+      message: expect.stringMatching(/manual recovery/),
+    });
+  });
+
+  it("requires manual recovery if a refused downgrade to 8.9 has no reliable workload version", () => {
+    const s = changed(planeClaim({ releaseRef: "previous" }), [
+      at("spec", "releaseRef"),
+      "standard",
+    ]);
+    const plane = {
+      metadata: { generation: 1 },
+      spec: { releaseRef: "previous" },
+      status: {
+        observedGeneration: 1,
+        versions: { identity: "8.9.13" },
+        conditions: [
+          { type: "Ready", status: "False", reason: "VersionDowngradeRefused" },
+        ],
+      },
+    } as unknown as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toContainEqual({
+      path: "spec.releaseRef",
+      message: expect.stringMatching(/manual recovery/),
+    });
+  });
+
+  it.each(["management-database", "plane-storage"])(
+    "allows a ready external database in %s without a PostgreSQL major",
+    (section) => {
+      const live = planeClaim({
+        releaseRef: "previous",
+        plugins: [
+          {
+            section,
+            registration: "existing-database-configs",
+          },
+        ],
+      });
+      const s = changed(live, [at("spec", "releaseRef"), "standard"]);
+      const requests = [
+        {
+          metadata: { namespace: "mgmt-ns", generation: 1 },
+          spec: {
+            section,
+            registration: "existing-database-configs",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            conditions: [
+              { type: "Ready", status: "True", observedGeneration: 1 },
+            ],
+          },
+        },
+      ] as unknown as PlaneClaimContext["requests"];
+      const sections = [
+        { ...databaseSection, metadata: { name: section } },
+      ] as unknown as PlaneClaimContext["sections"];
+      expect(validatePlaneClaim(s, ctx({ requests, sections }))).toEqual([]);
+      const plane = {
+        spec: { releaseRef: "previous" },
+      } as PlaneClaimContext["plane"];
+      expect(
+        validatePlaneClaim(s, ctx({ plane, sections }))
+          .map((e) => e.message)
+          .join(" "),
+      ).toMatch(/database request/);
+    },
+  );
+  it.each(["missing", "other", undefined])(
+    "repairs an initial release %s before the claim has requests or a plane",
+    (releaseRef) => {
+      const live = planeClaim({
+        releaseRef,
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const s = changed(live, [at("spec", "releaseRef"), "next"]);
+      const sections = [
+        { ...databaseSection, metadata: { name: "management-database" } },
+      ] as unknown as PlaneClaimContext["sections"];
+      const context = ctx({ sections });
+      expect(validatePlaneClaim(s, context)).toEqual([]);
+      const request = {
+        metadata: { namespace: "mgmt-ns" },
+        spec: {
+          section: "management-database",
+          registration: "management-database-server",
+          claimRef: { name: "mgmt", kind: live.kind },
+        },
+      } as PlaneClaimContext["requests"][number];
+      expect(
+        validatePlaneClaim(s, { ...context, requests: [request] }).map(
+          (e) => e.message,
+        ),
+      ).toContain("Wait for the database request to become ready.");
+    },
+  );
+
+  it.each([
+    ["17", /PostgreSQL 16/],
+    ["13", /PostgreSQL 14 or later/],
+  ] as const)(
+    "checks PostgreSQL %s against the minimum and running version on a built-in server",
+    (version, expected) => {
+      const live = planeClaim({
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const s = changed(live, [at("spec", "releaseRef"), "next"]);
+      const requests = [
+        {
+          metadata: { namespace: "mgmt-ns", generation: 1 },
+          spec: {
+            parameters: { releaseRef: "standard" },
+            section: "management-database",
+            registration: "management-database-server",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            observedGeneration: 1,
+            conditions: [{ type: "Ready", status: "True" }],
+            resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["requests"];
+      const databaseServers = [
+        {
+          metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 1 },
+          spec: { managementReleaseRef: "standard" },
+          status: {
+            observedGeneration: 1,
+            version: "16",
+            conditions: [{ type: "Ready", status: "True" }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["databaseServers"];
+      const releases = ctx().releases.map((r) =>
+        r.metadata.name === "next"
+          ? {
+              ...r,
+              spec: { ...r.spec, databaseServer: { version: String(version) } },
+            }
+          : r,
+      );
+      expect(
+        validatePlaneClaim(s, ctx({ requests, databaseServers, releases }))
+          .map((e) => e.message)
+          .join(" "),
+      ).toMatch(expected);
+    },
+  );
+
+  it.each(["InvalidReference", "UnsupportedVersion"])(
+    "can correct an initial PostgreSQL selection after %s before the server has a version",
+    (reason) => {
+      const live = planeClaim({
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const edit = changed(live, [at("spec", "releaseRef"), "next"]);
+      const context = ctx({ plane: undefined });
+      context.releases[0].spec.databaseServer =
+        reason === "InvalidReference" ? undefined : { version: "13" };
+      context.releases[1].spec.databaseServer = { version: "17" };
+      context.requests = [
+        {
+          metadata: { namespace: "mgmt-ns", generation: 1 },
+          spec: {
+            parameters: { releaseRef: "standard" },
+            section: "management-database",
+            registration: "management-database-server",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            observedGeneration: 1,
+            conditions: [{ type: "Ready", status: "False" }],
+            resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["requests"];
+      const health = { type: "Ready", status: "False", reason };
+      context.databaseServers = [
+        {
+          metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 1 },
+          spec: { managementReleaseRef: "standard" },
+          status: { observedGeneration: 1, conditions: [health] },
+        },
+      ] as unknown as PlaneClaimContext["databaseServers"];
+      const errors = () =>
+        validatePlaneClaim(edit, context).filter(
+          (e) => e.path === "spec.releaseRef",
+        );
+      expect(errors()).toEqual([]);
+      context.releases[1].spec.databaseServer = undefined;
+      expect(errors()).not.toEqual([]);
+      context.releases[1].spec.databaseServer = { version: "17" };
+      health.reason = "VersionChangeRefused";
+      expect(errors()).not.toEqual([]);
+    },
+  );
+
+  it.each(["VersionChangeRefused", "InvalidReference"])(
+    "can return to the plane release after the default database reports %s",
+    (reason) => {
+      const live = planeClaim({
+        releaseRef: undefined,
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const edit = changed(live, [at("spec", "releaseRef"), "standard"]);
+      const context = ctx();
+      context.environment!.spec.managementReleases!.default = "next";
+      context.releases[0].spec.databaseServer = { version: "17" };
+      context.releases[1].spec.databaseServer =
+        reason === "InvalidReference" ? undefined : { version: "18" };
+      const plane = {
+        spec: { releaseRef: "standard" },
+        status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+      } as PlaneClaimContext["plane"];
+      const requests = [
+        {
+          metadata: { namespace: "mgmt-ns", generation: 2 },
+          spec: {
+            parameters: { releaseRef: "next" },
+            section: "management-database",
+            registration: "management-database-server",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            observedGeneration: 2,
+            conditions: [{ type: "Ready", status: "False" }],
+            resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["requests"];
+      const databaseServers = [
+        {
+          metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 2 },
+          spec: { managementReleaseRef: "next" },
+          status: {
+            observedGeneration: 2,
+            version: "17",
+            conditions: [{ type: "Ready", status: "False", reason }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["databaseServers"];
+      const errors = () =>
+        validatePlaneClaim(edit, {
+          ...context,
+          plane,
+          requests,
+          databaseServers,
+        }).filter((e) => e.path === "spec.releaseRef");
+      expect(errors()).toEqual([]);
+      context.releases[0].spec.databaseServer = { version: "18" };
+      expect(errors()).not.toEqual([]);
+    },
+  );
+
+  it("requires Hub mail, both URLs and administrator email on 8.10", () => {
+    const live = planeClaim();
+    const s = changed(
+      live,
+      [at("spec", "releaseRef"), "next"],
+      ...componentEdits(live.spec, "hub", true).map(asEdit),
+    );
+    expect(validatePlaneClaim(s, ctx()).map((e) => e.path)).toEqual([
+      "spec.management.identity.admin.email",
+      "spec.management.hub.externalUrl",
+      "spec.management.hub.websocketsExternalUrl",
+      "spec.management.hub.mail",
+      "spec.management.hub.mail",
+    ]);
   });
 
   it("checks the External Keycloak fields at their claim paths", () => {
@@ -574,11 +938,6 @@ describe("validatePlaneClaim", () => {
         identity: { admin: { username: "admin", email: "a@example.com" } },
         webModeler: { mail: mailOf(EMPTY_MAIL) },
       },
-      versions: {
-        identity: "8.9.14",
-        keycloak: "26.6.4",
-        webModeler: "8.9.15",
-      },
     });
     const s = changed(live, [at("spec", "deletionPolicy"), "Delete"]);
     expect(validatePlaneClaim(s, ctx())).toEqual([]);
@@ -589,7 +948,6 @@ describe("validatePlaneClaim", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "console", true).map(asEdit),
-      [at("spec", "versions", "console"), "8.9.133"],
     );
     expect(validatePlaneClaim(s, ctx())).toEqual([
       {
@@ -606,7 +964,6 @@ describe("validatePlaneClaim", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "console", true).map(asEdit),
-      [at("spec", "versions", "console"), "8.9.133"],
     );
     expect(validatePlaneClaim(s, ctx({ sections: [accessSection] }))).toEqual(
       [],
@@ -622,13 +979,11 @@ describe("validatePlaneClaim", () => {
           externalUrl: "https://mgmt.example.com",
         },
       },
-      versions: { identity: "8.9.14" },
     });
     const s = changed(
       live,
       ...identityMoveEdits(live.spec, "keycloak").map(asEdit),
       [[...at(...ADMIN), { field: "username" }], "admin"],
-      [at("spec", "versions", "keycloak"), "26.6.4"],
     );
     expect(validatePlaneClaim(s, ctx())).toEqual([
       {
@@ -742,7 +1097,6 @@ describe("validatePlaneClaim", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "webModeler", true).map(asEdit),
-      [at("spec", "versions", "webModeler"), "8.9.15"],
       [[...at(...ADMIN), { field: "email" }], "a@example.com"],
       [
         at("spec", "management", "webModeler", "mail"),
@@ -779,7 +1133,6 @@ describe("validatePlaneClaim", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "console", true).map(asEdit),
-      [at("spec", "versions", "console"), "8.9.133"],
     );
     expect(validatePlaneClaim(s, configsCtx)).toEqual([]);
   });
@@ -847,7 +1200,6 @@ describe("validatePlaneClaim", () => {
     const s = changed(
       live,
       ...componentEdits(live.spec, "webModeler", true).map(asEdit),
-      [at("spec", "versions", "webModeler"), "8.9.15"],
       [
         at("spec", "management", "webModeler", "mail"),
         mailOf({
@@ -953,22 +1305,13 @@ describe("validatePlaneClaim with a null value in the claim", () => {
     expect(validatePlaneClaim(policy(oidc), ctx())).toEqual([]);
   });
 
-  it("reads null versions, Console, and Web Modeler as unset", () => {
+  it("keeps the default when the release, Console and Hub fields are null", () => {
     const claim = withNull((spec) => {
-      spec.versions = null;
+      spec.releaseRef = null;
       management(spec).console = null;
-      management(spec).webModeler = null;
+      management(spec).hub = null;
     });
-    expect(validatePlaneClaim(policy(claim), ctx())).toEqual([
-      {
-        path: "spec.versions.identity",
-        message: "Enter the Management Identity version.",
-      },
-      {
-        path: "spec.versions.keycloak",
-        message: "Enter the Keycloak version.",
-      },
-    ]);
+    expect(validatePlaneClaim(policy(claim), ctx())).toEqual([]);
   });
 
   it("reads a null External Keycloak field as empty", () => {
@@ -981,7 +1324,6 @@ describe("validatePlaneClaim with a null value in the claim", () => {
           caBundleSecretRef: null,
         },
       };
-      spec.versions = { identity: "8.9.14" };
     });
     expect(validatePlaneClaim(policy(claim), ctx())).toEqual([
       {
@@ -994,7 +1336,6 @@ describe("validatePlaneClaim with a null value in the claim", () => {
   it("reads a null mail, plugin list, and selector without an error", () => {
     const claim = withNull((spec) => {
       management(spec).webModeler = { mail: null };
-      (spec.versions as Record<string, unknown>).webModeler = "8.9.15";
       (management(spec).identity as Record<string, unknown>).admin = {
         username: "admin",
         email: "a@example.com",
@@ -1057,7 +1398,6 @@ describe("validatePlaneClaim and the claim that Management Identity recorded", (
         "https://keycloak.example.com/auth",
       ],
       [at(...ADMIN, "username"), "admin"],
-      [at("spec", "versions", "keycloak"), "26.6.4"],
     );
     expect(validatePlaneClaim(s, ctx({ plane: recorded }))).toEqual([]);
   });
@@ -1069,7 +1409,6 @@ describe("validatePlaneClaim and the claim that Management Identity recorded", (
       ...identityMoveEdits(keycloak.spec, "oidc").map(asEdit),
       [at(...ADMIN, "claimName"), "email"],
       [at(...ADMIN, "claimValue"), "a@example.com"],
-      [at("spec", "versions", "keycloak"), undefined],
     );
     expect(validatePlaneClaim(s, ctx({ plane: recorded }))).toEqual([
       {

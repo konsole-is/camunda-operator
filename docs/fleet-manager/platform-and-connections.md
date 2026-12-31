@@ -69,7 +69,7 @@ Create the Secret with the key, or pick another one.
 
 ### Image repositories
 
-The part **Image repositories** shows the default repository under each field. A field that you leave empty uses the default. The page shows repositories only. The tag always comes from the version that the cluster or plane runs.
+The part **Image repositories** shows the default repository under each field. A field that you leave empty uses the default. Enter the registry and repository without a tag. The component version supplies the tag. A matching image pin on a cluster or [management release](../crds/camundamanagementrelease.md#pin-images-and-set-the-environment) overrides the whole reference.
 
 ### Delete a platform config
 

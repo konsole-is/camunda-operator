@@ -124,11 +124,13 @@ export async function firstExisting(
 /** listObjects returns the objects of kind in namespace in fakeWriter.objects. */
 export async function listObjects(
   kind: string,
-  namespace: string,
+  namespace?: string,
 ): Promise<KubeObject[]> {
   if (fakeWriter.readError) throw fakeWriter.readError;
   return fakeWriter.objects.filter(
-    (o) => o.kind === kind && o.metadata.namespace === namespace,
+    (o) =>
+      o.kind === kind &&
+      (namespace === undefined || o.metadata.namespace === namespace),
   );
 }
 

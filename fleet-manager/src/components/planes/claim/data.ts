@@ -14,5 +14,6 @@ export type PlaneClaimTabData = {
   sections: Resource<"PluginSection">[];
   registrations: Resource<"PluginRegistration">[];
   requests: Resource<"PluginRequest">[];
+  databaseServers?: Resource<"DatabaseServer">[];
   readErrors: ReadError[];
 };

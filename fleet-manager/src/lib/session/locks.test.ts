@@ -165,7 +165,7 @@ describe("planeLocks", () => {
           },
         },
       },
-      versions: { identity: "8.9.14", webModeler: "8.9.15" },
+      releaseRef: "plane-8-9",
       plugins: [
         {
           section: "management-database",
@@ -237,7 +237,7 @@ describe("planeLocks", () => {
         "spec.plugins[section=management-database,registration=existing-database-configs].registration",
       ),
     ).toEqual({ reason: "chosenAtCreation" });
-    expect(locks("spec.versions.identity")).toBeUndefined();
+    expect(locks("spec.releaseRef")).toBeUndefined();
     expect(locks("spec.platformConfigRef")).toBeUndefined();
     expect(
       locks(

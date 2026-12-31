@@ -82,7 +82,7 @@ var _ = Describe("Built-in PostgreSQL requests", func() {
 			To(HaveKeyWithValue("eks.amazonaws.com/role-arn", "arn:aws:iam::1:role/pg"))
 		// The API server accepted the server, and the class cloudnative-pg
 		// serves it.
-		Expect(cloudnativepg.Resolve(&server, nil, &release.Spec)).Error().NotTo(HaveOccurred())
+		Expect(cloudnativepg.Resolve(&server, nil, release.Spec.DatabaseServer)).Error().NotTo(HaveOccurred())
 		expectCondition(request, pluginsv1alpha1.ConditionOutputsReady, metav1.ConditionFalse, "Blocked")
 
 		createContract(newDatabaseConfig(claim))

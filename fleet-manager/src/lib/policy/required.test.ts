@@ -243,36 +243,31 @@ describe("unsetRequired", () => {
     expect(unsetNames(builtinSearchServer, undefined)).toEqual(["class"]);
   });
 
-  it("gives releaseRef for a management plane claim", () => {
+  it("uses the releaseRef supplied by a management plane claim", () => {
     expect(
       unsetRequired(
         pluginWithRelease("string"),
         environmentWith({}, ["plane-storage"]),
         sections,
       ),
-    ).toEqual([{ name: "releaseRef", picks: [planePick] }]);
+    ).toEqual([]);
   });
 
-  it("gives only the picks without a value when the option serves both claim kinds", () => {
+  it("takes the release from either kind of claim", () => {
     expect(
       unsetRequired(
         pluginWithRelease("string"),
         environmentWith({}, ["backup-storage", "plane-storage"]),
         sections,
       ),
-    ).toEqual([{ name: "releaseRef", picks: [planePick] }]);
+    ).toEqual([]);
     expect(
       unsetRequired(
         pluginWithRelease("string"),
         environmentWith({}, ["access"]),
         sections,
       ),
-    ).toEqual([
-      {
-        name: "releaseRef",
-        picks: [{ section: "access", kind: "CamundaManagementClusterClaim" }],
-      },
-    ]);
+    ).toEqual([]);
   });
 
   it("skips databases for a plane claim in a section with the slot managementDatabases", () => {

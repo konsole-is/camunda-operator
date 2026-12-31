@@ -10,6 +10,7 @@ export const PLATFORM_SOURCE_KINDS = {
   planes: "CamundaManagementCluster",
   clusterPresets: "CamundaClusterPreset",
   releases: "CamundaRelease",
+  managementReleases: "CamundaManagementRelease",
   clusterClaims: "CamundaClusterClaim",
   planeClaims: "CamundaManagementClusterClaim",
 } as const satisfies Record<keyof PlatformSources, KindName>;

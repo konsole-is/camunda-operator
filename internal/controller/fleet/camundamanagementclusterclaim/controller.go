@@ -16,7 +16,7 @@ limitations under the License.
 
 // Package camundamanagementclusterclaim expands a
 // CamundaManagementClusterClaim into one PluginRequest for each selection
-// and, once every request with a slot has its outputs, a
+// and, once the requests supply their outputs and accept the release, a
 // CamundaManagementCluster named after the claim. It refuses a claim that
 // its Environment does not allow, or from which no valid plane can be
 // written, and records the policy of the Environment on the claim before it
@@ -28,10 +28,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -39,6 +41,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
@@ -55,7 +58,7 @@ const controllerName = "camundamanagementclusterclaim"
 // and its CamundaManagementCluster.
 type Reconciler struct {
 	client.Client
-	// APIReader reads the claim and the namespace without the cache.
+	// APIReader bypasses the cache for the claim, namespace, environments, plane and release.
 	APIReader client.Reader
 	Scheme    *runtime.Scheme
 	// EventRecorder publishes the component lifecycle events.
@@ -78,7 +81,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginrequests,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginsections;pluginregistrations,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementclusters,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 // +kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 
@@ -88,7 +91,7 @@ type Reconciler struct {
 // policy is Orphan and a selected registration does not support it or does
 // not exist, the pass reports NotAllowed instead of writing the policy,
 // before every precheck refusal. A failed precheck reports its reason on
-// Ready. The first pass that passes the precheck adds the finalizer and
+// Ready and allows suspension. The first accepted pass adds the finalizer and
 // records status.environment and status.resolvedPolicy, or reports NotAllowed
 // for an unsupported deletion policy. It applies no request and no plane.
 // Later passes apply the requests, then the plane, and set Ready from
@@ -170,7 +173,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	res, err := r.preCheck(ctx, &claim)
 	if errors.As(err, &failure) {
 		conditions.Stage(&claim, conditions.Failed(&claim, failure))
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.reconcileSuspension(ctx, &claim, res.live, true)
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -196,6 +199,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	in := components.Input{
 		Claim:             &claim,
 		PlatformConfigRef: res.platformConfig,
+		ReleaseRef:        res.release.Name,
+		Release:           &res.release.Spec,
 		Order:             res.order,
 		Parameters:        res.parameters,
 		Sections:          res.sections,
@@ -215,21 +220,72 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		}
 	}
 
+	if reconcileErr == nil {
+		reconcileErr = r.reconcileSuspension(ctx, &claim, res.live, comps.PlaneBlocked)
+	}
+
 	// A component joins the messages of its requests, and the claim schema
 	// caps the message of a condition.
 	conditions.BoundMessages(claim.Status.Conditions)
 
-	// The plane goes first: on a tie of priority the first component gives
-	// the reason, so a claim that waits for outputs reports
+	requests := components.RequestsInput(in)
+	// The plane wins ties so a claim waiting for outputs reports
 	// PrerequisiteNotMet with the message of RequestsReady.
-	conditions.Stage(&claim, conditions.Aggregate(&claim, comps.ManagementCluster, comps.Requests))
-	claim.Status.Requests = claimrequests.Statuses(&claim, components.RequestsInput(in))
+	ready := conditions.Aggregate(&claim, comps.ManagementCluster, comps.Requests)
+	if ready.Status == metav1.ConditionTrue {
+		if failure := claimrequests.DatabaseFailure(&claim, requests); failure != nil {
+			ready = conditions.Ready(metav1.ConditionFalse, failure.Reason, failure.Message, claim.Generation)
+		}
+	}
+	conditions.Stage(&claim, ready)
+	claim.Status.Requests = claimrequests.Statuses(&claim, requests)
 	claim.Status.ManagementCluster = nil
 	if res.live != nil && metav1.IsControlledBy(res.live, &claim) {
 		claim.Status.ManagementCluster = &fleetv1alpha1.ManagementClusterRef{Name: claim.Name}
 	}
 
 	return ctrl.Result{}, reconcileErr
+}
+
+// A blocked release move must still let the owner stop the current plane.
+// A separate manager can give up suspend once the full apply resumes.
+func (r *Reconciler) reconcileSuspension(
+	ctx context.Context,
+	claim *fleetv1alpha1.CamundaManagementClusterClaim,
+	live *v1.CamundaManagementCluster,
+	blocked bool,
+) error {
+	if live == nil || !live.DeletionTimestamp.IsZero() || !metav1.IsControlledBy(live, claim) {
+		return nil
+	}
+
+	manager := fleetv1alpha1.FieldManagerPrefixPlaneClaim + "suspend/" + string(claim.UID)
+	patch := &unstructured.Unstructured{Object: map[string]any{}}
+	switch {
+	case blocked && claim.Spec.Suspend && !live.Spec.Suspend:
+		patch.Object["spec"] = map[string]any{"suspend": true}
+	case !blocked && !claim.Spec.Suspend && live.Spec.Suspend:
+		if !slices.ContainsFunc(live.ManagedFields, func(entry metav1.ManagedFieldsEntry) bool {
+			return entry.Manager == manager
+		}) {
+			return nil
+		}
+	default:
+		return nil
+	}
+	patch.SetGroupVersionKind(v1.GroupVersion.WithKind("CamundaManagementCluster"))
+	patch.SetName(live.Name)
+	patch.SetNamespace(live.Namespace)
+	patch.SetUID(live.UID)
+	patch.SetResourceVersion(live.ResourceVersion)
+	if err := r.Apply(
+		ctx, client.ApplyConfigurationFromUnstructured(patch),
+		client.FieldOwner(manager), client.ForceOwnership,
+	); err != nil {
+		return fmt.Errorf("applying suspension on CamundaManagementCluster %s: %w", live.Name, err)
+	}
+
+	return nil
 }
 
 // recordSnapshot adds the finalizer to claim with an update, then stages

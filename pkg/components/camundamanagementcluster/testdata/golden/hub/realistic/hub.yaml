@@ -64,6 +64,8 @@ status:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.10.9
   labels:
     app.kubernetes.io/managed-by: camunda-operator
     camunda.io/component: hub-websockets
@@ -136,6 +138,8 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.10.9
   labels:
     app.kubernetes.io/managed-by: camunda-operator
     camunda.io/component: hub-restapi

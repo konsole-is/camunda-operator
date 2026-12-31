@@ -33,6 +33,7 @@ export type Session<C extends ClaimObject = ClaimObject> = {
   claim: C;
   pending: ReadonlyMap<FieldPath, PendingChange>;
   locks: LockProvider;
+  reviewPreconditions?: Change["preconditions"];
 };
 
 /** SetResult is the new session, or the lock that refused the change. */
@@ -193,6 +194,7 @@ export function changeOf<C extends ClaimObject>(
     intent,
     apply: [claimAfter(s) as unknown as KubeObject],
     preconditions: {
+      ...s.reviewPreconditions,
       [refKey({ kind, namespace: metadata.namespace, name: metadata.name! })]:
         metadata.resourceVersion!,
     },
@@ -226,7 +228,7 @@ export function rebase<C extends ClaimObject>(
   }
   // Closing a hole moves later appended items, so their locks are checked
   // again at their new places.
-  let next: Session<C> = { claim, pending, locks };
+  let next: Session<C> = { ...s, claim, pending, locks };
   for (;;) {
     next = compactAppended(next);
     const locked = [...next.pending].filter(([, e]) =>

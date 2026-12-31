@@ -269,10 +269,11 @@ describe("planeCardFields", () => {
     "console",
     "webModeler",
     "webModeler.mail",
-    "versions.identity",
-    "versions.console",
-    "versions.webModeler",
-    "versions.keycloak",
+    "hub",
+    "hub.mail",
+    "url.hub",
+    "url.hubWebsockets",
+    "releaseRef",
     "url.keycloak",
     "url.identity",
     "url.console",
@@ -288,27 +289,35 @@ describe("planeCardFields", () => {
       "identityProvider",
       "admin.claimName",
       "admin.claimValue",
-      "versions.identity",
+      "releaseRef",
       "url.identity",
     ]);
     for (const id of ["webModelerRestapi", "webModelerWebsockets"] as const) {
       expect(keys(id)).toEqual([
         "webModeler",
         "webModeler.mail",
-        "versions.webModeler",
+        "releaseRef",
         "url.webModeler",
         "url.webModelerWebsockets",
       ]);
     }
   });
 
-  it("gives Keycloak and Console their version and URL, and the identity provider none", () => {
-    expect(keys("keycloak")).toEqual(["versions.keycloak", "url.keycloak"]);
-    expect(keys("console")).toEqual([
-      "console",
-      "versions.console",
-      "url.console",
-    ]);
+  it("shows mail, URLs and the release on both Hub cards", () => {
+    for (const id of ["hubRestapi", "hubWebsockets"] as const) {
+      expect(keys(id)).toEqual([
+        "hub",
+        "hub.mail",
+        "url.hub",
+        "url.hubWebsockets",
+        "releaseRef",
+      ]);
+    }
+  });
+
+  it("gives Keycloak and Console their release and URL, and the identity provider none", () => {
+    expect(keys("keycloak")).toEqual(["releaseRef", "url.keycloak"]);
+    expect(keys("console")).toEqual(["console", "releaseRef", "url.console"]);
     expect(keys("identityProvider")).toEqual([]);
   });
 });

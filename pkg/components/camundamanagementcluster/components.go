@@ -18,12 +18,17 @@ package camundamanagementcluster
 
 import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // Built is what Build returns.
@@ -93,6 +98,33 @@ func Build(in Input) (Built, error) {
 	built.Budgets = budgets
 
 	return built, nil
+}
+
+func (in Input) buildDeployment(
+	comp string,
+	object *appsv1.Deployment,
+	mutations ...deployment.Mutation,
+) (*deployment.Resource, error) {
+	workload := in.workload(comp)
+	container := &object.Spec.Template.Spec.Containers[0]
+	if in.Cluster.Spec.ReleaseRef != "" && len(workload.ExtraEnv) > 0 {
+		// The container editor replaces variables in place. A generated variable
+		// can then precede a dependency that its override introduces.
+		env, cycle := mergeReleaseEnv(container.Env, workload.ExtraEnv)
+		if cycle != "" {
+			return nil, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: comp + ": circular variable reference involving " + cycle,
+			}
+		}
+		container.Env = env
+		workload.ExtraEnv = nil
+	}
+
+	return deployment.NewBuilder(object).
+		WithMutation(workloadmutations.Mutations(workload, container.Name, discoveryLabels(in, comp))...).
+		WithMutation(mutations...).
+		Build()
 }
 
 // budgetWorkload describes the workload comp, which is called name, to its

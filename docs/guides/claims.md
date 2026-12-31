@@ -106,7 +106,9 @@ You need:
 - A [CamundaPlatformConfig](../crds/camundaplatformconfig.md) `my-platform-config` with an OIDC identity provider. See [Management plane](management-plane.md).
 - A [DatabaseConfig](../crds/databaseconfig.md) `my-identity-db` in the namespace `my-plane-ns`. See [Management plane](management-plane.md#step-1-the-databases).
 
-1. Add the sections of the plane to the `Environment`. The parameter policy lets a claim name its `DatabaseConfig`:
+Create the [management release](../crds/camundamanagementrelease.md#create-a-release) `plane-8-9` first. The claim namespace determines which releases the claim can use.
+
+1. Add the release and the sections of the plane to the `Environment`. The parameter policy lets a claim name its `DatabaseConfig`:
 
     ```yaml
     apiVersion: fleet.camunda.io/v1alpha1
@@ -114,6 +116,9 @@ You need:
     metadata:
       name: production
     spec:
+      managementReleases:
+        allowed: [plane-8-9]
+        default: plane-8-9
       sections:
         management-database:
           allowed:
@@ -145,8 +150,7 @@ You need:
           admin:
             claimName: groups
             claimValue: camunda-admins
-      versions:
-        identity: 8.9.10
+      releaseRef: plane-8-9
       plugins:
         - section: management-database
           registration: existing-database-configs

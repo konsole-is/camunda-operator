@@ -31,6 +31,8 @@ import (
 	pluginsv1alpha1 "github.com/konsole-is/camunda-operator/api/plugins/v1alpha1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
+	plane "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+	"github.com/konsole-is/camunda-operator/pkg/components/claimrequests"
 	"github.com/konsole-is/camunda-operator/pkg/planedatabases"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/camundamanagementcluster"
 )
@@ -118,23 +120,30 @@ func hubField(field func(*v1.HubSpec) *string) slotField {
 // managementClusterComponent builds the component of the
 // CamundaManagementCluster of the claim. It waits for RequestsReady, and it
 // holds back each apply while a field that the plane requires has no value.
-func managementClusterComponent(in Input) (*component.Component, error) {
+func managementClusterComponent(in Input) (*component.Component, bool, error) {
 	desired, waiting, err := managementCluster(in)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
+	if waiting == "" && (in.Live == nil || in.Live.Spec.ReleaseRef != in.ReleaseRef) {
+		if reason := claimrequests.ReleaseWait(in.Claim, RequestsInput(in)); reason != "" {
+			waiting = reason
+		}
+	}
 	resource, err := camundamanagementcluster.NewBuilder(desired).WithGuard(waitFor(waiting)).Build()
 	if err != nil {
-		return nil, fmt.Errorf("building the CamundaManagementCluster %s: %w", desired.Name, err)
+		return nil, false, fmt.Errorf("building the CamundaManagementCluster %s: %w", desired.Name, err)
 	}
 
-	return component.NewComponentBuilder().
+	comp, err := component.NewComponentBuilder().
 		WithName(managementClusterComponentName).
 		WithConditionType(component.ConditionType(fleetv1alpha1.ConditionManagementClusterReady)).
 		WithPrerequisite(component.DependsOn(component.ConditionType(fleetv1alpha1.ConditionPlaneRequestsReady))).
 		WithResource(resource, component.BlockOnForeignController()).
 		Build()
+
+	return comp, waiting != "", err
 }
 
 // waitFor returns the guard of the CamundaManagementCluster. It blocks with
@@ -195,24 +204,46 @@ func managementCluster(in Input) (desired *v1.CamundaManagementCluster, waiting 
 		}
 	}
 
+	annotations, err := downgradeAnnotations(in, spec)
+	if err != nil {
+		return nil, "", err
+	}
 	return &v1.CamundaManagementCluster{
 		TypeMeta: metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaManagementCluster"},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      in.Claim.Name,
-			Namespace: in.Claim.Namespace,
-			Labels:    map[string]string{fleetv1alpha1.LabelClaim: in.Claim.Name},
+			Annotations: annotations,
+			Name:        in.Claim.Name,
+			Namespace:   in.Claim.Namespace,
+			Labels:      map[string]string{fleetv1alpha1.LabelClaim: in.Claim.Name},
 		},
 		Spec: spec,
 	}, emptyFields(&spec, sections), nil
+}
+
+func downgradeAnnotations(in Input, spec v1.CamundaManagementClusterSpec) (map[string]string, error) {
+	a := in.Claim.Spec.AllowVersionDowngrade
+	if a == nil || in.Live == nil || a.PlaneUID != in.Live.UID || a.Sequence != plane.NextSequence(in.Live) {
+		return nil, nil
+	}
+	effective, _, failure := plane.ResolveRelease(spec, in.Release)
+	if failure != nil || a.Versions != plane.Versions(effective) {
+		return nil, nil
+	}
+	data, err := json.Marshal(a)
+	if err != nil {
+		return nil, fmt.Errorf("encoding downgrade confirmation: %w", err)
+	}
+	return map[string]string{plane.AllowVersionDowngradeAnnotation: string(data)}, nil
 }
 
 // planeSpec returns the spec of the plane from the claim of in, without the
 // slot fields that the outputs fill.
 func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 	claim := in.Claim.Spec.DeepCopy()
-	management, versions := claim.Management, claim.Versions
+	management := claim.Management
 
 	spec := v1.CamundaManagementClusterSpec{
+		ReleaseRef:               in.ReleaseRef,
 		PlatformConfigRef:        in.PlatformConfigRef,
 		Suspend:                  claim.Suspend,
 		ClusterSelector:          claim.ClusterSelector,
@@ -223,7 +254,6 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 			OIDC:             management.IdentityProvider.OIDC,
 		},
 		Identity: v1.IdentitySpec{
-			Version:      versions.Identity,
 			ExternalURL:  management.Identity.ExternalURL,
 			Admin:        management.Identity.Admin,
 			WorkloadSpec: management.Identity.WorkloadSpec,
@@ -231,7 +261,6 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 	}
 	if keycloak := management.IdentityProvider.Keycloak; keycloak != nil {
 		spec.IdentityProvider.Keycloak = &v1.ManagedKeycloakSpec{
-			Version:             versions.Keycloak,
 			ExternalURL:         keycloak.ExternalURL,
 			Replicas:            keycloak.Replicas,
 			Resources:           keycloak.Resources,
@@ -241,14 +270,12 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 	}
 	if console := management.Console; console != nil {
 		spec.Console = &v1.ConsoleSpec{
-			Version:      versions.Console,
 			ExternalURL:  console.ExternalURL,
 			WorkloadSpec: console.WorkloadSpec,
 		}
 	}
 	if webModeler := management.WebModeler; webModeler != nil {
 		spec.WebModeler = &v1.WebModelerSpec{
-			Version:               versions.WebModeler,
 			ExternalURL:           webModeler.ExternalURL,
 			WebsocketsExternalURL: webModeler.WebsocketsExternalURL,
 			Mail:                  webModeler.Mail,
@@ -258,7 +285,6 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 	}
 	if hub := management.Hub; hub != nil {
 		spec.Hub = &v1.HubSpec{
-			Version:               versions.Hub,
 			ExternalURL:           hub.ExternalURL,
 			WebsocketsExternalURL: hub.WebsocketsExternalURL,
 			Mail:                  hub.Mail,

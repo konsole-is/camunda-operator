@@ -39,14 +39,11 @@ type referencedDatabase struct {
 	ref   string
 }
 
-// ValidateSpec checks the rules that the API server cannot: the supported
-// version range of each component of the management plane, that the web
-// applications are the ones of the minor of Management Identity (Console and
-// Web Modeler up to 8.9, Hub from 8.10), that no two components name one
-// DatabaseConfig, and that no two accounts of the plane have one name. A
-// broken rule comes back as a *conditions.PreCheckFailure, with the reason
-// UnsupportedVersion or InvalidReference, naming the field. A valid spec
-// returns nil.
+// ValidateSpec checks supported versions, the web apps for the Identity
+// minor, distinct database and service account names, and a stable Hub
+// database address on planes that follow a release. It returns nil on
+// success or a failure naming the field with reason UnsupportedVersion
+// or InvalidReference.
 func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 	fields := []camundaField{{field: "spec.identity.version", version: mc.Spec.Identity.Version}}
 	if console := mc.Spec.Console; console != nil {
@@ -59,8 +56,20 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 		fields = append(fields, camundaField{field: "spec.hub.version", version: hub.Version})
 	}
 
+	missing := func(field string) *conditions.PreCheckFailure {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: field + " is missing from both the plane and its management release",
+		}
+	}
+	if k := mc.Spec.IdentityProvider.Keycloak; k != nil && k.Version == "" {
+		return missing("spec.identityProvider.keycloak.version")
+	}
 	var problems []string
 	for _, f := range fields {
+		if f.version == "" {
+			return missing(f.field)
+		}
 		if err := camundaversion.Supported(f.version); err != nil {
 			problems = append(problems, f.field+": "+err.Error())
 		}
@@ -77,6 +86,22 @@ func ValidateSpec(mc *v1.CamundaManagementCluster) *conditions.PreCheckFailure {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonUnsupportedVersion,
 			Message: strings.Join(problems, "; "),
+		}
+	}
+
+	if hub := mc.Spec.Hub; mc.Spec.ReleaseRef != "" && hub != nil && hub.Restapi != nil {
+		for _, env := range hub.Restapi.ExtraEnv {
+			if env.Name != envDatasourceURL {
+				continue
+			}
+			address, _, _ := strings.Cut(env.Value, "?")
+			if strings.Contains(address, "$(") {
+				return &conditions.PreCheckFailure{
+					Reason: v1.ReasonInvalidReference,
+					Message: "spec.hub.restapi.extraEnv: set the address in " + envDatasourceURL +
+						" without variable expansion so Hub can identify the database for migration",
+				}
+			}
 		}
 	}
 

@@ -33,7 +33,7 @@ const spec = (over: Spec = {}): Spec => ({
     identityProvider: { oidc: {} },
     identity: { admin: { claimName: "sub", claimValue: "42" } },
   },
-  versions: { identity: "8.9.14" },
+  releaseRef: "plane-8-9",
   ...over,
 });
 
@@ -199,7 +199,6 @@ describe("keptRemovals against the API server", () => {
           identity: { admin: { claimName: "sub", claimValue: "42" } },
           console,
         },
-        versions: { identity: "8.9.14", console: "8.9.133" },
       });
     await apply("kubectl", claim(name, withConsole({})));
     await apply(

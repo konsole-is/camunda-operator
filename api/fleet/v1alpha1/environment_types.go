@@ -26,6 +26,7 @@ import (
 // its namespaces. A namespace belongs to the Environment that its label
 // fleet.camunda.io/environment names.
 // +kubebuilder:validation:XValidation:rule="!has(self.releases) || !has(self.releases.default) || size(self.releases.default) == 0 || (has(self.releases.allowed) && self.releases.default in self.releases.allowed)",message="releases.default must be one of releases.allowed"
+// +kubebuilder:validation:XValidation:rule="!has(self.managementReleases) || !has(self.managementReleases.default) || size(self.managementReleases.default) == 0 || (has(self.managementReleases.allowed) && self.managementReleases.default in self.managementReleases.allowed)",message="managementReleases.default must be one of managementReleases.allowed"
 type EnvironmentSpec struct {
 	// DisplayName is the name that the fleet manager shows for the
 	// environment, at most 64 characters. It changes nothing for a claim.
@@ -76,6 +77,9 @@ type EnvironmentSpec struct {
 	// an existing claim, against the current list.
 	// +optional
 	Releases *EnvironmentReleases `json:"releases,omitempty"`
+	// ManagementReleases lists the CamundaManagementReleases that a plane claim can select.
+	// +optional
+	ManagementReleases *EnvironmentReleases `json:"managementReleases,omitempty"`
 	// Sections holds the policy of each PluginSection, by section name. A
 	// claim of the environment can select only a registration that the
 	// policy of its section allows. A section that is not listed offers
@@ -120,7 +124,7 @@ type EnvironmentPresets struct {
 // EnvironmentReleases lists the releases that the claims of an environment
 // can use.
 type EnvironmentReleases struct {
-	// Allowed are the names of the CamundaReleases that a claim can use.
+	// Allowed lists the names of the releases that a claim can use.
 	// +listType=set
 	// +kubebuilder:validation:MaxItems=64
 	// +kubebuilder:validation:items:MinLength=1

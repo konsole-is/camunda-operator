@@ -92,7 +92,7 @@ func (r *Reconciler) preCheck(
 		return resolved, err
 	}
 
-	var releaseSpec *v1.CamundaReleaseSpec
+	var releaseSpec *v1.ReleaseDatabaseServerSpec
 	if server.Spec.ReleaseRef != "" {
 		var release v1.CamundaRelease
 		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: server.Spec.ReleaseRef}, &release); err != nil {
@@ -104,7 +104,27 @@ func (r *Reconciler) preCheck(
 			}
 			return resolved, fmt.Errorf("resolving release %q: %w", server.Spec.ReleaseRef, err)
 		}
-		releaseSpec = &release.Spec
+		releaseSpec = release.Spec.DatabaseServer
+	}
+	if name := server.Spec.ManagementReleaseRef; name != "" {
+		var release v1.CamundaManagementRelease
+		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: name}, &release); err != nil {
+			if apierrors.IsNotFound(err) {
+				return resolved, &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf("CamundaManagementRelease %q not found", name),
+				}
+			}
+			return resolved, fmt.Errorf("resolving management release %q: %w", name, err)
+		}
+		if db := release.Spec.DatabaseServer; db != nil {
+			releaseSpec = &v1.ReleaseDatabaseServerSpec{Version: db.Version}
+		} else if server.Spec.Version == "" {
+			return resolved, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: fmt.Sprintf("CamundaManagementRelease %q gives no spec.databaseServer.version", name),
+			}
+		}
 	}
 
 	resolved.values, err = components.Resolve(server.DatabaseServer, settings, releaseSpec)

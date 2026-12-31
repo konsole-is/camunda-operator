@@ -18,7 +18,7 @@ const claim = {
   apiVersion: "fleet.camunda.io/v1alpha1",
   kind: "CamundaManagementClusterClaim",
   metadata: { name: "plane-a", namespace: "platform" },
-  spec: { environments: ["platform"], management: {}, versions: {} },
+  spec: { environments: ["platform"], management: {}, releaseRef: "standard" },
 } as unknown as CamundaManagementClusterClaim;
 
 describe("PlaneProgress", () => {

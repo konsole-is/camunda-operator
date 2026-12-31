@@ -28,7 +28,11 @@ import (
 // Input is what the components of one plane claim read. The controller fills
 // it after its precheck passed.
 type Input struct {
-	Claim *fleetv1alpha1.CamundaManagementClusterClaim
+	// ReleaseRef names the management release selected by the claim or the namespace default.
+	ReleaseRef string
+	// Release provides the targets for checking a downgrade confirmation.
+	Release *v1.CamundaManagementReleaseSpec
+	Claim   *fleetv1alpha1.CamundaManagementClusterClaim
 	// PlatformConfigRef is the claim value, else the default of the
 	// Environment.
 	PlatformConfigRef string
@@ -51,4 +55,6 @@ type Input struct {
 type Components struct {
 	Requests          *component.Component
 	ManagementCluster *component.Component
+	// PlaneBlocked permits only suspension while the plane waits for request outputs or a release.
+	PlaneBlocked bool
 }

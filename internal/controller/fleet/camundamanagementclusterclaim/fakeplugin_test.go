@@ -37,10 +37,9 @@ import (
 // registration.
 const heldRetry = 250 * time.Millisecond
 
-// fakePlugin serves the PluginRequests of the registrations it knows: it
-// writes their outputs, OutputsReady=True, and Ready=True for the current
-// generation. It writes nothing for a held registration until the spec
-// releases it. The specs never write the status of a request.
+// fakePlugin sets OutputsReady and Ready for each served generation
+// unless the registration is held. Once OutputsReady is current and
+// true, a spec can set Ready to a refusal without a plugin overwrite.
 //
 // It holds every request with the plugin finalizer. On a deleted request it
 // records spec.deletionPolicy once, then removes the finalizer unless the

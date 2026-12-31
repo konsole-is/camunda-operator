@@ -144,6 +144,7 @@ function shownValue(field: PlaneField, value: unknown): ReactNode {
         <FieldValue value={value} />
       );
     case "console":
+    case "hub":
     case "webModeler":
       return value ? "Runs" : "Off";
     case "environments":
@@ -154,6 +155,7 @@ function shownValue(field: PlaneField, value: unknown): ReactNode {
       );
     case "clusterSelector":
       return selectorText(value);
+    case "hub.mail":
     case "webModeler.mail":
       return mailText(value);
     case "deletionPolicy":

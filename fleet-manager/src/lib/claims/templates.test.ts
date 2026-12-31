@@ -201,17 +201,24 @@ describe("templateData", () => {
       expect(releaseOf(orders, pinned(undefined))).toBe("8.8.0");
     });
 
-    it("gives no release to a plane claim", () => {
+    it("uses a plane claim's explicit release or its management default", () => {
+      const claim = {
+        ...orders,
+        kind: "CamundaManagementClusterClaim" as const,
+      };
+      expect(releaseOf({ ...claim, releaseRef: "chosen" }, production)).toBe(
+        "chosen",
+      );
+      expect(releaseOf(claim, production)).toBeUndefined();
       expect(
-        releaseOf(
-          {
-            ...orders,
-            kind: "CamundaManagementClusterClaim",
-            releaseRef: "8.9.22",
+        releaseOf(claim, {
+          ...production,
+          spec: {
+            ...production.spec,
+            managementReleases: { allowed: ["plane"], default: "plane" },
           },
-          production,
-        ),
-      ).toBeUndefined();
+        }),
+      ).toBe("plane");
     });
 
     it("gives no release to a registration that does not declare releaseRef", () => {

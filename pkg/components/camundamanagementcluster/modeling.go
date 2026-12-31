@@ -34,7 +34,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // Web Modeler and Hub run the same shape: a restapi process and a websockets
@@ -268,9 +267,10 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 
 	object := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      proc.name,
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, proc.comp),
+			Name:        proc.name,
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(proc.comp),
+			Labels:      managedLabels(in, proc.comp),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(proc.comp)),
@@ -282,12 +282,7 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 		object.Spec.Strategy = *proc.strategy
 	}
 
-	workload, err := deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(
-			in.workload(proc.comp), proc.container.Name, discoveryLabels(in, proc.comp),
-		)...).
-		WithMutation(proc.mutations...).
-		Build()
+	workload, err := in.buildDeployment(proc.comp, object, proc.mutations...)
 	if err != nil {
 		return nil, fmt.Errorf("building the %s component: %w", proc.comp, err)
 	}

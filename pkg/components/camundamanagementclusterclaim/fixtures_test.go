@@ -87,12 +87,6 @@ func fullInput(t *testing.T) Input {
 					Mail: v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "modeler@example.com"},
 				},
 			},
-			Versions: fleetv1alpha1.ManagementVersions{
-				Identity:   "8.9.10",
-				Keycloak:   "26.3.1",
-				Console:    "8.9.122",
-				WebModeler: "8.9.11",
-			},
 			Plugins: []fleetv1alpha1.PluginSelection{
 				{Section: accessSection, Registration: "test-access"},
 				{Section: databaseSection, Registration: "management-database-server"},
@@ -101,6 +95,7 @@ func fullInput(t *testing.T) Input {
 	}
 
 	in := Input{
+		ReleaseRef:        "plane",
 		Claim:             claim,
 		PlatformConfigRef: "default",
 		Sections:          sections,
@@ -131,7 +126,7 @@ func hubInput(t *testing.T) Input {
 		Restapi:    &v1.WorkloadSpec{Replicas: ptr.To[int32](2)},
 		Websockets: &v1.WorkloadSpec{Replicas: ptr.To[int32](3)},
 	}
-	in.Claim.Spec.Versions = fleetv1alpha1.ManagementVersions{Identity: "8.10.7", Keycloak: "26.6.4", Hub: "8.10.9"}
+	in.ReleaseRef = "hub"
 
 	return in
 }

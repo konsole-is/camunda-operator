@@ -6,6 +6,7 @@ import type { CamundaClusterClaim } from "@/generated/crds/camundaclusterclaim";
 import type { CamundaClusterPreset } from "@/generated/crds/camundaclusterpreset";
 import type { CamundaManagementCluster } from "@/generated/crds/camundamanagementcluster";
 import type { CamundaManagementClusterClaim } from "@/generated/crds/camundamanagementclusterclaim";
+import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { Environment } from "@/generated/crds/environment";
@@ -35,6 +36,7 @@ export type PlatformSources = {
   planes: CamundaManagementCluster[];
   clusterPresets: CamundaClusterPreset[];
   releases: CamundaRelease[];
+  managementReleases: CamundaManagementRelease[];
   clusterClaims: CamundaClusterClaim[];
   planeClaims: CamundaManagementClusterClaim[];
 };
@@ -66,6 +68,10 @@ export function usePlatformSources(
     planes: useLive("CamundaManagementCluster", initial.planes),
     clusterPresets: useLive("CamundaClusterPreset", initial.clusterPresets),
     releases: useLive("CamundaRelease", initial.releases),
+    managementReleases: useLive(
+      "CamundaManagementRelease",
+      initial.managementReleases,
+    ),
     clusterClaims: useLive("CamundaClusterClaim", initial.clusterClaims),
     planeClaims: useLive("CamundaManagementClusterClaim", initial.planeClaims),
   };
@@ -88,6 +94,7 @@ export function usePlatformSources(
     planes: results.planes.items,
     clusterPresets: results.clusterPresets.items,
     releases: results.releases.items,
+    managementReleases: results.managementReleases.items,
     clusterClaims: results.clusterClaims.items,
     planeClaims: results.planeClaims.items,
     errors,

@@ -27,11 +27,7 @@ function claimOf(
     metadata: { name: "plane-a", namespace: "platform", resourceVersion: "7" },
     spec: {
       environments: ["platform"],
-      versions: {
-        identity: "8.9.14",
-        console: "8.9.133",
-        webModeler: "8.9.15",
-      },
+      releaseRef: "standard",
       plugins: [
         {
           section: "management-database",
@@ -123,7 +119,6 @@ const keycloakClaim = claimOf({
     },
     webModeler: undefined,
   } as Claim["spec"]["management"],
-  versions: { identity: "8.9.14", keycloak: "26.6.4" },
 });
 const oidcClaimWithoutConsole = claimOf({
   management: { console: undefined } as unknown as Claim["spec"]["management"],
@@ -272,6 +267,37 @@ describe("planeFields", () => {
     expect(mail.lock).toBeUndefined();
   });
 
+  it("only hides the computed databases parameter for the managementDatabases slot", () => {
+    const claim = claimOf({
+      plugins: [
+        {
+          section: "custom",
+          registration: "custom",
+          parameters: { databases: ["audit"] },
+        },
+      ],
+    });
+    const registration = {
+      metadata: { name: "custom" },
+      spec: {
+        section: "custom",
+        parameters: { properties: { databases: { type: "array" } } },
+      },
+    } as unknown as PluginRegistration;
+    const fields = (slot?: string) =>
+      planeFields({
+        claim,
+        registrations: [registration],
+        sections: [
+          { metadata: { name: "custom" }, spec: { slot } },
+        ] as PluginSection[],
+      }).map((field) => field.key);
+    expect(fields()).toContain("plugins.custom.custom.databases");
+    expect(fields("managementDatabases")).not.toContain(
+      "plugins.custom.custom.databases",
+    );
+  });
+
   it("locks the option of a selection at creation and keeps its claim-editable parameters open", () => {
     const fields = planeFields({
       claim: oidcClaim,
@@ -402,24 +428,22 @@ describe("planeFields", () => {
     expect(byKey(open, "url.identity").lock).toBeUndefined();
   });
 
-  it("gives versions and URLs only for the apps that run", () => {
+  it("gives one management release and URLs only for the apps that run", () => {
     const keys = planeFields({
       claim: oidcClaimWithoutConsole,
       registrations,
       environment,
     }).map((f) => f.key);
-    expect(keys).not.toContain("versions.console");
+    expect(keys).toContain("releaseRef");
     expect(keys).not.toContain("url.console");
-    expect(keys).not.toContain("versions.keycloak");
+    expect(keys.some((key) => key.startsWith("versions."))).toBe(false);
     expect(keys).not.toContain("url.keycloak");
-    expect(keys).toContain("versions.identity");
     expect(keys).toContain("url.webModelerWebsockets");
     const keycloak = planeFields({
       claim: keycloakClaim,
       registrations,
       environment,
     }).map((f) => f.key);
-    expect(keycloak).toContain("versions.keycloak");
     expect(keycloak).toContain("url.keycloak");
     expect(keycloak).not.toContain("webModeler.mail");
     expect(keycloak).not.toContain("url.webModeler");
@@ -481,16 +505,16 @@ describe("planeFields", () => {
 });
 
 describe("planeFields with a null value in the claim", () => {
-  it("reads a null management block, admin, and versions as unset", () => {
+  it("reads a null management block, admin, and release reference as unset", () => {
     const claim = structuredClone(keycloakClaim);
     const spec = claim.spec as unknown as Record<string, unknown>;
-    spec.versions = null;
+    spec.releaseRef = null;
     spec.management = null;
     const fields = planeFields({ claim, registrations });
     expect(byKey(fields, "identityProvider").value).toBe("keycloak");
     expect(byKey(fields, "admin.username").value).toBeUndefined();
     expect(byKey(fields, "console").value).toBe(false);
-    expect(byKey(fields, "versions.identity").value).toBeUndefined();
+    expect(byKey(fields, "releaseRef").value).toBeUndefined();
   });
 
   it("reads a null mode block as no such mode", () => {

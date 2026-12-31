@@ -53,7 +53,6 @@ const ctx: PlaneContext = {
     { name: "team-b", environment: "staging" },
   ],
   releases: [],
-  images: { schemaVersion: 1, minors: {} },
   sections: [],
   registrations: [],
   accessRequests: [],
@@ -108,6 +107,19 @@ const platformConfig = () =>
   }) as HTMLSelectElement;
 
 describe("PlaneBasicsStep", () => {
+  it("clears a release that the new environment disallows", async () => {
+    render(
+      <Harness
+        initial={{
+          ...EMPTY_PLANE_DRAFT,
+          environment: "production",
+          releaseRef: "standard",
+        }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("radio", { name: /staging/ }));
+    expect(draftOf().releaseRef).toBeUndefined();
+  });
   it("names the chosen environment in the policy line", () => {
     render(<Harness initial={inProduction} />);
     expect(

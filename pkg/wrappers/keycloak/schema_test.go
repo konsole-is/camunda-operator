@@ -107,7 +107,7 @@ func TestKeycloakTypesRoundTripThroughTheVendoredSchema(t *testing.T) {
 					}},
 				},
 				AdditionalOptions: []keycloak.KeycloakValueOrSecret{
-					{Name: "http-relative-path", Value: "/auth"},
+					{Name: "http-relative-path", Value: new("/auth")},
 					{Name: "log-level", Secret: &corev1.SecretKeySelector{
 						LocalObjectReference: corev1.LocalObjectReference{Name: "keycloak-options"},
 						Key:                  "log-level",

@@ -37,3 +37,13 @@ describe("gitBase", () => {
     expect(gitBase(input)).toBeUndefined(),
   );
 });
+
+it("writes a management release to its own cluster-scoped folder", () => {
+  expect(
+    gitPath("fleet", KindMap.CamundaManagementRelease, {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      name: "canary",
+    }),
+  ).toBe("fleet/_cluster/camundamanagementreleases/canary.yaml");
+});

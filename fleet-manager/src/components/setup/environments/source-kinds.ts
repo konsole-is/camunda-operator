@@ -16,5 +16,6 @@ export const SOURCE_KINDS = {
   databaseServerClasses: "DatabaseServerClass",
   searchServerClasses: "SearchServerClass",
   releases: "CamundaRelease",
+  managementReleases: "CamundaManagementRelease",
   platformConfigs: "CamundaPlatformConfig",
 } as const satisfies Record<keyof EnvironmentSources, KindName>;

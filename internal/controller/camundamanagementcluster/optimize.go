@@ -441,7 +441,7 @@ func (r *Reconciler) recordCallbackRealm(
 	}
 	mc.Status.CallbackRealm = target
 
-	if err := component.FlushStatus(ctx, rec); err != nil {
+	if err := flushPlaneStatus(ctx, rec, mc); err != nil {
 		return stepRecordCallbackRealm.stop(mc, err)
 	}
 

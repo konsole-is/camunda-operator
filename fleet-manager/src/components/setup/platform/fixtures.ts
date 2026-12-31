@@ -152,6 +152,7 @@ export function platformFixtures(): PlatformSources {
     ],
     clusterPresets: [],
     releases: [],
+    managementReleases: [],
     clusterClaims: [
       namespaced<CamundaClusterClaim>(
         "CamundaClusterClaim",

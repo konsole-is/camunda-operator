@@ -61,7 +61,7 @@ const environment = (name: string, platformConfigRef?: string) => ({
   metadata: { name },
   spec: {
     ...(platformConfigRef && { platformConfigRef }),
-    releases: { default: "camunda-8-9-23" },
+    managementReleases: { allowed: ["standard", "bad"], default: "standard" },
     namespaceCreation: { allowed: true },
     sections: {
       "management-database": {
@@ -139,10 +139,21 @@ const data = {
   ],
   releases: [
     {
-      apiVersion: "core.camunda.io/v1",
-      kind: "CamundaRelease",
-      metadata: { name: "camunda-8-9-23" },
-      spec: { version: "8.9.23" },
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.10" },
+        console: { version: "8.9.122" },
+        webModeler: { version: "8.9.11" },
+        keycloak: { version: "26.6.4" },
+        databaseServer: { version: "17" },
+      },
+    },
+    {
+      metadata: { name: "bad" },
+      spec: {
+        identity: { version: "8.9.10" },
+        keycloak: { version: "27.0.0" },
+      },
     },
   ],
   sections: [
@@ -166,17 +177,6 @@ const data = {
   databaseServerClasses: [],
   databaseConfigs: [],
   planes: { clusters: [], claims: [], namespaces: [], environments: [] },
-  images: {
-    schemaVersion: 1,
-    minors: {
-      "8.9": {
-        identity: { version: "8.9.10" },
-        console: { version: "8.9.122" },
-        "web-modeler-restapi": { version: "8.9.11" },
-        keycloak: { tagPrefix: "quay-optimized-", version: "26.6.4" },
-      },
-    },
-  },
 } as unknown as PlaneCreateData;
 
 const next = () =>
@@ -436,9 +436,10 @@ describe("PlaneCreateFlow", () => {
     await userEvent.click(next());
     await userEvent.click(next());
     await userEvent.type(screen.getByLabelText("Username"), "admin");
-    const version = screen.getByLabelText("Keycloak version");
-    await userEvent.clear(version);
-    await userEvent.type(version, "27.0.0");
+    await userEvent.selectOptions(
+      screen.getByLabelText("Management release"),
+      "bad",
+    );
     expect(next().disabled).toBe(true);
     expect(
       screen.getByText(

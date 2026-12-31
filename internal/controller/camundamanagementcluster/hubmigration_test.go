@@ -17,6 +17,7 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -39,6 +40,33 @@ import (
 )
 
 var _ = Describe("The move from Web Modeler to Hub", func() {
+	It("preserves release defaults across the Web Modeler status write", func() {
+		release := &v1.CamundaManagementRelease{
+			ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"},
+			Spec: v1.CamundaManagementReleaseSpec{
+				Identity:   v1.ManagementAppRelease{Version: "8.9.14"},
+				WebModeler: &v1.ManagementWebRelease{Version: "8.9.15"},
+				Images:     &v1.ManagementReleaseImages{WebModelerRestapi: "mirror.example.com/modeler:pinned"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, release)).To(Succeed())
+		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
+		s := newScenario(withWebModeler, func(f *fixture) {
+			f.mc.Spec.ReleaseRef = release.Name
+			f.mc.Spec.Identity.Version = ""
+			f.mc.Spec.WebModeler.Version = ""
+		})
+		Eventually(func(g Gomega) {
+			live := readManagementCluster(g, s.mc)
+			g.Expect(live.Status.Versions).To(Equal(&v1.ManagementVersions{Identity: "8.9.14", WebModeler: "8.9.15"}))
+			g.Expect(live.Spec.Identity.Version).To(BeEmpty())
+			identity := readDeployment(g, s.namespace, components.IdentityName(s.mc))
+			g.Expect(identity.Spec.Template.Spec.Containers[0].Image).To(HaveSuffix(":8.9.14"))
+			modeler := readDeployment(g, s.namespace, components.WebModelerRestapiName(s.mc))
+			g.Expect(modeler.Spec.Template.Spec.Containers[0].Image).To(Equal("mirror.example.com/modeler:pinned"))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("records that the plane runs Web Modeler", func() {
 		s := newScenario(withWebModeler)
 
@@ -320,6 +348,17 @@ var _ = Describe("The move from Web Modeler to Hub", func() {
 
 		updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) {
 			mc.Spec.Hub, mc.Spec.WebModeler, mc.Spec.Identity.Version = nil, modeler, identity
+		})
+		expectReadyReason(s.mc, v1.ReasonVersionDowngradeRefused)
+		updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) {
+			confirmation, err := json.Marshal(v1.ManagementDowngrade{
+				PlaneUID: mc.UID, Sequence: 1, Versions: components.Versions(mc.Spec),
+			})
+			Expect(err).NotTo(HaveOccurred())
+			if mc.Annotations == nil {
+				mc.Annotations = map[string]string{}
+			}
+			mc.Annotations[components.AllowVersionDowngradeAnnotation] = string(confirmation)
 		})
 		Eventually(func(g Gomega) {
 			g.Expect(readManagementCluster(g, s.mc).Status.Hub.MigratedDatabases).To(BeEmpty())

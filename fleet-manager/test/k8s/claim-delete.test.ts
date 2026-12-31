@@ -383,7 +383,7 @@ async function planeMade(spec: object = {}, finalizers: string[] = []) {
           admin: { claimName: "sub", claimValue: "42" },
         },
       },
-      versions: { identity: "8.9.14" },
+      releaseRef: "plane-8-9",
       ...spec,
     },
   });

@@ -124,7 +124,7 @@ type Archive struct {
 func Resolve(
 	server *v1.DatabaseServer,
 	settings *providersv1.CloudNativePGSettingsSpec,
-	release *v1.CamundaReleaseSpec,
+	release *v1.ReleaseDatabaseServerSpec,
 ) (Resolved, error) {
 	spec := server.Spec
 	if settings == nil {
@@ -156,8 +156,8 @@ func Resolve(
 	}
 
 	version := spec.Version
-	if version == "" && release != nil && release.DatabaseServer != nil {
-		version = release.DatabaseServer.Version
+	if version == "" && release != nil {
+		version = release.Version
 	}
 	if failure := checkVersion(version); failure != nil {
 		return Resolved{}, failure

@@ -6,7 +6,6 @@ import type {
   CamundaManagementClusterClaimSpec,
 } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { Environment } from "@/generated/crds/environment";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
@@ -21,7 +20,6 @@ import {
   deletionChoice,
 } from "@/lib/policy";
 import type { ValidationError } from "@/lib/schema";
-import type { ImagesTable } from "@/startup/bundled-data";
 import { createChangeOf } from "@/lib/write/create";
 import type { Change } from "@/lib/write/types";
 import {
@@ -45,21 +43,17 @@ import {
 import { accessSelection, planeSelections, runningSelection } from "./storage";
 import { type PlaneUrlId, planeUrlFields } from "./urls";
 import {
-  type PlaneVersions,
-  type VersionPrefill,
-  defaultRelease,
-  hubOnlyMinor,
-  versionErrors,
-  versionPrefill,
-  versionsOf,
+  type ManagementRelease,
+  releaseErrors,
+  selectedRelease,
 } from "./versions";
 
 /**
  * PlaneDraft is the draft of the plane create flow. environment is the
  * object name of the Environment of step 1. platformConfig is the pick of
  * the admin; undefined keeps the default of the environment. served is the
- * pick of step 2; undefined serves the environment of step 1. versions
- * holds only the versions that the admin typed. storage holds the
+ * pick of step 2; undefined serves the environment of step 1. releaseRef
+ * defaults to the release of the claim namespace. storage holds the
  * selections by section name, once step 4 showed the section. urls are the
  * URLs typed for "No access from outside". contractName "" means the claim
  * name. deletionPolicy is the deletion pick.
@@ -77,7 +71,8 @@ export type PlaneDraft = {
   console: boolean;
   webModeler: boolean;
   mail: MailDraft;
-  versions: PlaneVersions;
+  hub: boolean;
+  releaseRef?: string;
   storage: Record<string, PluginSelection[]>;
   urls: Partial<Record<PlaneUrlId, string>>;
   contractName: string;
@@ -93,7 +88,7 @@ export const EMPTY_PLANE_DRAFT: PlaneDraft = {
   console: false,
   webModeler: false,
   mail: EMPTY_MAIL,
-  versions: {},
+  hub: false,
   storage: {},
   urls: {},
   contractName: "",
@@ -103,8 +98,7 @@ export const EMPTY_PLANE_DRAFT: PlaneDraft = {
  * PlaneContext is the data that the steps check a draft against.
  * takenNames are the names of the plane claims and CamundaManagementClusters
  * in the namespace of the draft. namespaces are the live namespaces, each
- * with the name of its Environment. images is the images table of the
- * fleet manager. accessRequests are the requests of the access section,
+ * with the name of its Environment. accessRequests are the requests of the access section,
  * and planeClaims the plane claims, both of every namespace. authConfigs
  * are the names of the ManagementAuthConfigs.
  */
@@ -113,8 +107,7 @@ export type PlaneContext = {
   platformConfigs: readonly CamundaPlatformConfig[];
   takenNames: readonly string[];
   namespaces: readonly { name: string; environment?: string }[];
-  releases: readonly CamundaRelease[];
-  images: ImagesTable;
+  releases: readonly ManagementRelease[];
   sections: readonly PluginSection[];
   registrations: readonly PluginRegistration[];
   accessRequests: readonly PluginRequest[];
@@ -214,12 +207,7 @@ export function basicsErrors(
   return errors;
 }
 
-/**
- * servedErrors returns the errors of step 2: no environment, an
- * environment that does not exist, an environment whose default release
- * is on a hubOnlyMinor, and the errors of the cluster labels as one
- * message.
- */
+/** Served environments select clusters. Only the claim namespace sets the release policy. */
 export function servedErrors(
   draft: PlaneDraft,
   ctx: PlaneContext,
@@ -232,71 +220,42 @@ export function servedErrors(
     if (!ctx.environments.some((e) => e.metadata.name === name)) {
       errors.push(`Environment ${name} does not exist.`);
     }
-    // TODO(#830): create a plane that runs Hub, and drop this error.
-    const hub = hubOnlyMinor(
-      ctx.images,
-      defaultRelease([name], ctx.environments, ctx.releases),
-    );
-    if (hub !== undefined) {
-      errors.push(
-        `Environment ${name} defaults to Camunda ${hub}, and the app cannot create a management plane for ${hub} yet. Pick environments on an earlier minor, or create the plane with Hub outside the app.`,
-      );
-    }
   }
   if (selectorErrors.length > 0) errors.push("Fix the cluster labels.");
   return errors;
 }
 
-/**
- * planePrefill is the prefill of the versions of draft: versionPrefill of
- * the default release of the first environment of servedOf(draft).
- */
-export function planePrefill(
-  draft: PlaneDraft,
-  ctx: PlaneContext,
-): VersionPrefill | undefined {
-  return versionPrefill(ctx.images, planeRelease(draft, ctx));
+export function planeReleaseName(draft: PlaneDraft, ctx: PlaneContext) {
+  return (
+    draft.releaseRef ??
+    environmentOf(draft, ctx)?.spec.managementReleases?.default
+  );
 }
 
-/** planeRelease is the default release of the first environment that draft serves. */
-export function planeRelease(
-  draft: PlaneDraft,
-  ctx: PlaneContext,
-): CamundaRelease | undefined {
-  return defaultRelease(servedOf(draft), ctx.environments, ctx.releases);
+export function planeRelease(draft: PlaneDraft, ctx: PlaneContext) {
+  return selectedRelease(planeReleaseName(draft, ctx), ctx.releases);
 }
 
-/** planeVersions returns the version of each app that the plane of draft runs: the typed one, else the prefill. */
-export function planeVersions(
-  draft: PlaneDraft,
-  ctx: PlaneContext,
-): PlaneVersions {
-  return versionsOf(draft.versions, planePrefill(draft, ctx), runningOf(draft));
-}
-
-/**
- * componentsErrors returns the errors of step 3: the admin fields of the
- * mode, the mail while Web Modeler is on, then the errors of planeVersions.
- * With secrets, the Secrets of the namespace of draft, a credentials Secret
- * that the mail names while Web Modeler is on must be among smtpSecrets of
- * them, and the password Secret outside OIDC mode must be among them with
- * its key.
- */
+/** When secrets are available, the administrator and SMTP references must resolve in the claim namespace. */
 export function componentsErrors(
   draft: PlaneDraft,
   ctx: PlaneContext,
   secrets?: SecretRefs,
 ): string[] {
+  const mail = draft.webModeler || draft.hub;
   return [
     ...adminErrors(draft),
-    ...(draft.webModeler ? mailErrors(draft.mail) : []),
-    ...(draft.webModeler && secrets
-      ? mailSecretErrors(draft.mail, secrets)
-      : []),
+    ...(mail ? mailErrors(draft.mail, draft.hub ? "Hub" : "Web Modeler") : []),
+    ...(mail && secrets ? mailSecretErrors(draft.mail, secrets) : []),
     ...(draft.mode !== "oidc" && draft.admin.password && secrets
       ? secretRefErrors("Password Secret", draft.admin.password, secrets)
       : []),
-    ...versionErrors(planeVersions(draft, ctx), runningOf(draft)),
+    ...releaseErrors(
+      planeReleaseName(draft, ctx),
+      environmentOf(draft, ctx),
+      planeRelease(draft, ctx),
+      runningOf(draft),
+    ),
   ];
 }
 
@@ -311,7 +270,6 @@ export function planeClaimOf(
     draft.platformConfig !== undefined && draft.platformConfig !== own
       ? draft.platformConfig
       : undefined;
-  const versions = planeVersions(draft, ctx);
   const running = runningOf(draft);
   const plugins = planeSelections(draft).map((p) =>
     runningSelection(p, running),
@@ -330,6 +288,7 @@ export function planeClaimOf(
     identityProvider: identityProviderOf(draft),
     identity: { admin: adminOf(draft) },
     ...(draft.console && { console: {} }),
+    ...(draft.hub && { hub: { mail: mailOf(draft.mail) } }),
     ...(draft.webModeler && { webModeler: { mail: mailOf(draft.mail) } }),
   };
   if (!accessSelection(draft)) {
@@ -352,7 +311,7 @@ export function planeClaimOf(
           : { matchLabels: { ...draft.clusterLabels } },
       ...(ref !== undefined && { platformConfigRef: ref }),
       management,
-      versions: { ...versions, identity: versions.identity ?? "" },
+      releaseRef: planeReleaseName(draft, ctx),
       ...(plugins.length > 0 && { plugins }),
       ...(contract !== undefined && { managementAuthConfigName: contract }),
       ...(deletion.policy !== deletion.defaultPolicy && {

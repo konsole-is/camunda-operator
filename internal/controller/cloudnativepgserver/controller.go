@@ -220,7 +220,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseservers/finalizers,verbs=update
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverclasses,verbs=get;list;watch
 // +kubebuilder:rbac:groups=providers.camunda.io,resources=cloudnativepgsettings,verbs=get;list;watch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundareleases,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverconfigs,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=core.camunda.io,resources=objectstorageconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=postgresql.cnpg.io,resources=clusters;scheduledbackups,verbs=get;list;watch;create;update;patch;delete

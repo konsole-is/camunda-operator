@@ -148,9 +148,10 @@ func keycloakPodLabels(in Input) map[string]string {
 // it deletes the resource and never applies what this function returns.
 func keycloakCR(in Input) *keycloak.Keycloak {
 	meta := metav1.ObjectMeta{
-		Name:      KeycloakName(in.Cluster),
-		Namespace: in.Cluster.Namespace,
-		Labels:    managedLabels(in, ComponentKeycloak),
+		Name:        KeycloakName(in.Cluster),
+		Namespace:   in.Cluster.Namespace,
+		Annotations: in.versionAnnotations(ComponentKeycloak),
+		Labels:      managedLabels(in, ComponentKeycloak),
 	}
 
 	if in.Provider.Mode != ModeKeycloak {
@@ -163,8 +164,9 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 	cr := &keycloak.Keycloak{
 		ObjectMeta: meta,
 		Spec: keycloak.KeycloakSpec{
+			Env:       in.Release.KeycloakEnv,
 			Instances: new(in.replicas(ComponentKeycloak)),
-			Image:     images.Resolve(in.Platform, images.Keycloak, spec.Version),
+			Image:     in.image(images.Keycloak, spec.Version),
 			DB:        keycloakDB(in),
 			HTTP: &keycloak.KeycloakHTTPSpec{
 				HTTPEnabled: new(true),
@@ -177,7 +179,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 			Ingress: &keycloak.KeycloakIngressSpec{Enabled: new(false)},
 			Proxy:   &keycloak.KeycloakProxySpec{Headers: keycloakProxyHeadersValue},
 			AdditionalOptions: []keycloak.KeycloakValueOrSecret{
-				{Name: keycloakOptionRelativePath, Value: keycloakBasePath},
+				{Name: keycloakOptionRelativePath, Value: new(keycloakBasePath)},
 			},
 			Unsupported: &keycloak.KeycloakUnsupportedSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
