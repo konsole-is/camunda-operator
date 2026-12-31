@@ -68,6 +68,41 @@ describe.each(routes)("GET %s", (...route) => {
     await vi.waitFor(() => expect(stream.ended()).toBe(true));
   });
 
+  it("ends with the session also for a client that stopped reading", async () => {
+    vi.useFakeTimers();
+    vi.mocked(followPodLog).mockImplementation(
+      async (_, signal) =>
+        new ReadableStream<string>({
+          start(controller) {
+            signal.addEventListener("abort", () =>
+              controller.error(new Error("aborted")),
+            );
+          },
+          pull(controller) {
+            controller.enqueue("a line");
+          },
+        }),
+    );
+    try {
+      const signOut = new AbortController();
+      session.access = { person: carl, ended: signOut.signal };
+      const [path, get, query] = route;
+      const response = await get(
+        new Request(`http://localhost${path}?${query}`),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(vi.getTimerCount()).toBe(1);
+
+      signOut.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(await response.text()).not.toContain(": keep-alive");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends a comment every 25 s while nothing happens, and stops with the stream", async () => {
     vi.useFakeTimers();
     try {

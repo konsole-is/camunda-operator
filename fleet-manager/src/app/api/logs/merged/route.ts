@@ -95,10 +95,15 @@ function merged(
     {
       start(controller) {
         stopKeepAlive = keepAlive(controller);
+        signal.addEventListener("abort", wake, { once: true });
         // A log is read only while the client reads the answer, so a slow
         // client does not grow the queue of this process.
         const demand = async () => {
-          while (!cancelled && (controller.desiredSize ?? 0) <= 0) {
+          while (
+            !cancelled &&
+            !signal.aborted &&
+            (controller.desiredSize ?? 0) <= 0
+          ) {
             await new Promise<void>((resolve) => waiting.push(resolve));
           }
         };
@@ -137,6 +142,7 @@ function merged(
                 await reader.cancel();
                 return;
               }
+              signal.throwIfAborted();
               const { done, value } = await reader.read();
               if (done) break;
               frame("line", { source, line: value });

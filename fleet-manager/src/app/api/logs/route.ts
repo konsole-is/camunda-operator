@@ -26,12 +26,10 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
+  const ended = AbortSignal.any([request.signal, access.ended]);
   let lines: ReadableStream<string>;
   try {
-    lines = await followPodLog(
-      req,
-      AbortSignal.any([request.signal, access.ended]),
-    );
+    lines = await followPodLog(req, ended);
   } catch (error) {
     if (error instanceof PodLogNotFound) {
       return new Response(error.message, { status: 404 });
@@ -41,7 +39,7 @@ export async function GET(request: Request): Promise<Response> {
     }
     throw error;
   }
-  return new Response(events(lines, req.pod), {
+  return new Response(events(lines, req.pod, ended), {
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",
       // no-transform keeps the compression of Next.js from buffering the stream.
@@ -82,34 +80,49 @@ function parseRequest(params: URLSearchParams): PodLogRequest {
 function events(
   lines: ReadableStream<string>,
   pod: string,
+  signal: AbortSignal,
 ): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   const frame = (event: string, data: unknown) =>
     encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   const reader = lines.getReader();
+  // The error can quote the API server, so the page gets a fixed text.
+  const broke = frame("failure", {
+    message: `The log stream of pod ${pod} broke`,
+  });
   let stopKeepAlive: (() => void) | undefined;
+  let closed = false;
+  const end = (
+    controller: ReadableStreamDefaultController<Uint8Array>,
+    last: Uint8Array,
+  ) => {
+    if (closed) return;
+    closed = true;
+    stopKeepAlive?.();
+    controller.enqueue(last);
+    controller.close();
+  };
   return new ReadableStream<Uint8Array>({
     start(controller) {
       stopKeepAlive = keepAlive(controller);
+      // pull does not run while the client does not read.
+      signal.addEventListener("abort", () => end(controller, broke), {
+        once: true,
+      });
+      if (signal.aborted) end(controller, broke);
     },
     async pull(controller) {
       try {
         const { done, value } = await reader.read();
-        if (!done) {
-          controller.enqueue(frame("line", value));
-          return;
-        }
-        controller.enqueue(frame("end", {}));
+        if (closed) return;
+        if (done) end(controller, frame("end", {}));
+        else controller.enqueue(frame("line", value));
       } catch {
-        // The error can quote the API server, so the page gets a fixed text.
-        controller.enqueue(
-          frame("failure", { message: `The log stream of pod ${pod} broke` }),
-        );
+        end(controller, broke);
       }
-      stopKeepAlive?.();
-      controller.close();
     },
     cancel() {
+      closed = true;
       stopKeepAlive?.();
       return reader.cancel();
     },
