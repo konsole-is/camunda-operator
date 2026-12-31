@@ -15,6 +15,7 @@ import git, { type HttpClient } from "isomorphic-git";
 import gitHttp from "isomorphic-git/http/node";
 import { parse } from "yaml";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
+import type { Person } from "@/lib/auth/person";
 import { inOrder } from "@/lib/serial";
 import { apiErrorsOf, existsError, reasonOf, staleError } from "./errors";
 import { type GitAuthor, gitCredentials } from "./git-auth";
@@ -36,6 +37,7 @@ import type {
   WriteResult,
   Writer,
 } from "./types";
+import { commitMessage } from "./record";
 import { createdObjects } from "./refs";
 import {
   inNewNamespaces,
@@ -93,7 +95,7 @@ type Remote = {
 /**
  * gitWriter returns the writer of Git mode. A directOnly change goes to
  * direct. Any other change becomes one commit on the branch of target,
- * with the intent as its subject, and the result carries the commit, the
+ * with the message of commitMessage, and the result carries the commit, the
  * revision and the file of each applied object, and the file of each
  * deleted object. A change whose files are already in the repository makes
  * no commit and returns the head commit.
@@ -273,8 +275,11 @@ export function gitWriter(options: GitWriterOptions): Writer {
     return errors;
   };
 
-  const apply = async (change: Change): Promise<WriteResult> => {
-    if (change.directOnly) return direct.apply(change);
+  const apply = async (
+    change: Change,
+    person: Person,
+  ): Promise<WriteResult> => {
+    if (change.directOnly) return direct.apply(change, person);
     return inOrder(`git ${target.url} ${target.branch}`, async () => {
       const refusals = [
         ...takeOverRefusalsOf(change),
@@ -287,11 +292,14 @@ export function gitWriter(options: GitWriterOptions): Writer {
       if (existing.length > 0) return { ok: false, errors: existing };
       const { errors } = await preview(change);
       if (errors.length > 0) return { ok: false, errors };
-      return commitChange(change);
+      return commitChange(change, person);
     });
   };
 
-  const commitChange = async (change: Change): Promise<WriteResult> => {
+  const commitChange = async (
+    change: Change,
+    person: Person,
+  ): Promise<WriteResult> => {
     const base = gitBase(target.path);
     if (base === undefined) return failure(GIT_PATH_ERROR);
     const auth = await gitCredentials(target.url, target.credentialsSecretRef);
@@ -309,7 +317,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
         // Without cancel, a refused token makes isomorphic-git ask again.
         onAuthFailure: () => ({ cancel: true }),
       };
-      return await pushChange(remote, base, change, auth.author);
+      return await pushChange(remote, base, change, person, auth.author);
     } catch (error) {
       const refusal = gitErrorOf(error, target);
       // A revoked App token stays cached until it expires otherwise.
@@ -408,6 +416,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
     remote: Remote,
     base: string,
     change: Change,
+    person: Person,
     author: GitAuthor,
   ): Promise<WriteResult> => {
     const { dir } = remote;
@@ -449,7 +458,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
       const commit = await git.commit({
         fs,
         dir,
-        message: change.intent,
+        message: commitMessage(change.intent, person),
         author,
       });
       await git.push({ ...remote, ref: branch });
@@ -747,8 +756,7 @@ function gitRefusalOf(ref: ObjectRef): ApiError[] {
   return [
     {
       code: "Invalid",
-      message:
-        "A Secret never goes to Git. The fleet manager commits an ExternalSecret for it.",
+      message: "A Secret never goes to Git.",
       ref,
     },
   ];

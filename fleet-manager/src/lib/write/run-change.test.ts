@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ada, carl } from "../../../test/fakes/people";
+import { captureWriteLog } from "../../../test/fakes/write-log";
 import type { Person } from "@/lib/auth/person";
 import { deleteClaimSteps } from "@/lib/claims/deletion";
 import { CLEANUP_FINALIZER } from "@/lib/policy";
@@ -47,9 +48,11 @@ const {
   createClaim,
   namespaceLabelChangeSchema,
   previewClaimDelete,
+  previewClaimMove,
   runBackupChange,
   runChange,
   runClaimDelete,
+  runClaimMove,
   runPreview,
 } = await import("./run-change");
 
@@ -91,7 +94,7 @@ describe("runChange", () => {
       ok: true,
       mode: "direct",
     });
-    expect(fake.apply).toHaveBeenCalledWith(validChange);
+    expect(fake.apply).toHaveBeenCalledWith(validChange, ada);
   });
 
   it("refuses input that does not match the schema and writes nothing", async () => {
@@ -722,10 +725,10 @@ describe("runClaimDelete and previewClaimDelete", () => {
     });
     expect(readLive).toHaveBeenCalledWith(ref);
     expect(fake.apply).toHaveBeenCalledTimes(1);
-    expect(fake.apply).toHaveBeenCalledWith({
-      ...remove,
-      preconditions: { [key]: "45" },
-    });
+    expect(fake.apply).toHaveBeenCalledWith(
+      { ...remove, preconditions: { [key]: "45" } },
+      ada,
+    );
   });
 
   it.each([
@@ -814,7 +817,7 @@ describe("runClaimDelete and previewClaimDelete", () => {
       stale,
     );
     expect(fake.apply).toHaveBeenCalledTimes(1);
-    expect(fake.apply).toHaveBeenCalledWith(remove);
+    expect(fake.apply).toHaveBeenCalledWith(remove, ada);
   });
 
   it.each([
@@ -1409,7 +1412,7 @@ describe("createClaim", () => {
       errors: [{ code: "Invalid" }],
     });
     expect(fake.apply).toHaveBeenCalledTimes(1);
-    expect(fake.apply).toHaveBeenCalledWith(change);
+    expect(fake.apply).toHaveBeenCalledWith(change, ada);
   });
 });
 
@@ -2170,5 +2173,246 @@ describe("a new namespace of a cluster manager", () => {
       errors: [{ code: "Unavailable", message: "no answer" }],
     });
     expect(fake.apply).not.toHaveBeenCalled();
+  });
+});
+
+describe("the log line of a write", () => {
+  beforeEach(() => vi.stubEnv("FLEET_NAMESPACE", "platform"));
+  afterEach(() => vi.unstubAllEnvs());
+
+  const cluster = { namespace: "team-a", name: "orders" };
+  const key = "CamundaClusterClaim/team-a/orders";
+  const claim: KubeObject = {
+    apiVersion: "fleet.camunda.io/v1alpha1",
+    kind: "CamundaClusterClaim",
+    metadata: { ...cluster },
+    spec: { releaseRef: "camunda-8-9-0" },
+  };
+  const live: KubeObject = {
+    ...claim,
+    metadata: {
+      ...claim.metadata,
+      uid: "uid-1",
+      generation: 3,
+      resourceVersion: "41",
+    },
+  };
+  const update = {
+    intent: "Change orders",
+    apply: [claim],
+    preconditions: { [key]: "41" },
+  };
+  const remove = {
+    intent: "Delete orders",
+    apply: [],
+    delete: [{ apiVersion: claim.apiVersion, kind: claim.kind, ...cluster }],
+    uids: { [key]: "uid-1" },
+    generations: { [key]: 3 },
+  };
+  const backup = {
+    intent: "Back up orders",
+    apply: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "LogicalBackupSearch",
+        metadata: { name: "orders-1", namespace: "team-a" },
+        spec: { clusterRef: { name: "orders" } },
+      },
+    ],
+    create: ["LogicalBackupSearch/team-a/orders-1"],
+    directOnly: true,
+  };
+  const removeBackup = {
+    intent: "Delete orders-1",
+    apply: [],
+    delete: [
+      {
+        apiVersion: "core.camunda.io/v1",
+        kind: "LogicalBackupSearch",
+        namespace: "team-a",
+        name: "orders-1",
+      },
+    ],
+    directOnly: true,
+  };
+  const reader: KubeObject = {
+    apiVersion: "core.camunda.io/v1",
+    kind: "LogicalRestoreSearch",
+    metadata: { name: "restore-1", namespace: "team-a" },
+    spec: { backupRef: { name: "orders-1" } },
+  };
+  const claimKind = "CamundaClusterClaim" as const;
+  const applied = async () => ({ ok: true, mode: fake.mode }) as WriteResult;
+  const refuses = (code: "Conflict" | "Stale") => async () =>
+    ({ ok: false, errors: [{ code, message: "x" }] }) as WriteResult;
+  const throws = async () => {
+    throw new Error("no answer");
+  };
+
+  type Case = {
+    write: () => Promise<WriteResult>;
+    apply?: () => Promise<WriteResult>;
+    before?: () => unknown;
+    line: Record<string, unknown>;
+  };
+  const cases: Record<string, Case> = {
+    "a change that is applied": {
+      write: () => runChange(ada, update),
+      line: {
+        person: { id: ada.id, name: ada.name, email: ada.email },
+        intent: "Change orders",
+        objects: [{ key, action: "apply" }],
+        mode: "direct",
+        result: "ok",
+      },
+    },
+    "a change that its schema refuses": {
+      write: () => runChange(ada, { intent: "Nothing", apply: [] }),
+      line: { intent: "Nothing", objects: [], result: ["Invalid"] },
+    },
+    "input that is no change": {
+      write: () => runChange(ada, null),
+      line: { intent: "", result: ["Invalid"] },
+    },
+    "a change in a namespace that the person cannot change": {
+      write: () =>
+        runChange(carl, {
+          intent: "Change plane-a",
+          apply: [planeClaim],
+          preconditions: { [planeKey]: "41" },
+        }),
+      line: {
+        person: { id: carl.id, name: carl.name, email: carl.email },
+        result: ["Forbidden"],
+      },
+    },
+    "a change that conflicts": {
+      write: () => runChange(ada, update),
+      apply: refuses("Conflict"),
+      line: { mode: "direct", result: ["Conflict"] },
+    },
+    "a change whose writer throws": {
+      write: () => runChange(ada, update),
+      apply: throws,
+      line: { mode: "direct", result: ["Unavailable"] },
+    },
+    "a change that a check of the page refuses": {
+      write: () =>
+        runChange(ada, update, changeSchema, async () => [
+          { code: "Forbidden", message: "in use" },
+        ]),
+      line: { result: ["Forbidden"] },
+    },
+    "a change whose check throws": {
+      write: () => runChange(ada, update, changeSchema, throws),
+      line: { result: ["Unavailable"] },
+    },
+    "a create": {
+      write: () =>
+        createClaim(ada, { intent: "New", apply: [claim], create: [key] }),
+      line: { objects: [{ key, action: "apply" }], result: "ok" },
+    },
+    "a delete of a claim": {
+      write: () => runClaimDelete(ada, remove, claimKind),
+      line: {
+        intent: "Delete orders",
+        objects: [{ key, action: "delete" }],
+        mode: "direct",
+        result: "ok",
+      },
+    },
+    "a delete in Git mode": {
+      before: () => {
+        fake.mode = "git";
+        reads = [{ ...live, status: { observedGeneration: 3 } }];
+      },
+      write: () => runClaimDelete(ada, remove, claimKind),
+      line: { mode: "git", result: "ok" },
+    },
+    "a delete of a claim that keeps changing": {
+      write: () => runClaimDelete(ada, remove, claimKind),
+      apply: refuses("Stale"),
+      line: { mode: "direct", result: ["Stale"] },
+    },
+    "a delete of a claim that is gone": {
+      before: () => (reads = []),
+      write: () => runClaimDelete(ada, remove, claimKind),
+      line: { result: ["Stale"] },
+    },
+    "a delete of a claim that cannot be read": {
+      before: () => readLive.mockRejectedValueOnce(new Error("no answer")),
+      write: () => runClaimDelete(ada, remove, claimKind),
+      line: { result: ["Unavailable"] },
+    },
+    "a delete that its schema refuses": {
+      write: () => runClaimDelete(ada, update, claimKind),
+      line: { result: ["Invalid"] },
+    },
+    "a move": {
+      before: () => (listed = [live]),
+      write: () => runClaimMove(ada, update),
+      line: { objects: [{ key, action: "apply" }], result: "ok" },
+    },
+    "a move of a claim that is gone": {
+      write: () => runClaimMove(ada, update),
+      line: { result: ["Stale"] },
+    },
+    "a move whose claims cannot be read": {
+      before: () => listObjects.mockRejectedValueOnce(new Error("no answer")),
+      write: () => runClaimMove(ada, update),
+      line: { result: ["Unavailable"] },
+    },
+    "a backup": {
+      write: () => runBackupChange(ada, cluster, backup),
+      line: {
+        objects: [
+          { key: "LogicalBackupSearch/team-a/orders-1", action: "apply" },
+        ],
+        result: "ok",
+      },
+    },
+    "a backup in Git mode, which goes to the cluster": {
+      before: () => (fake.mode = "git"),
+      write: () => runBackupChange(ada, cluster, backup),
+      line: { mode: "direct", result: "ok" },
+    },
+    "a delete of a backup that a restore reads": {
+      before: () => (listed = [reader]),
+      write: () => runBackupChange(ada, cluster, removeBackup),
+      line: { result: ["Stale"] },
+    },
+    "a backup of no cluster": {
+      write: () => runBackupChange(ada, undefined as never, backup),
+      line: { result: ["Unavailable"] },
+    },
+  };
+
+  it.each(Object.entries(cases))(
+    "%s gives exactly one line",
+    async (_, { write, apply, before, line }) => {
+      fake.apply.mockImplementation(apply ?? applied);
+      reads = [live];
+      before?.();
+      const lines = captureWriteLog();
+
+      await write();
+
+      expect(lines()).toEqual([expect.objectContaining(line)]);
+    },
+  );
+
+  it("a preview gives no line, also when it is refused", async () => {
+    fake.preview.mockResolvedValue({ objects: [], errors: [] });
+    reads = [live];
+    listed = [live];
+    const lines = captureWriteLog();
+
+    await runPreview(ada, update);
+    await runPreview(ada, null);
+    await previewClaimDelete(ada, remove, claimKind);
+    await previewClaimMove(ada, update);
+
+    expect(fake.preview).toHaveBeenCalledTimes(3);
+    expect(lines()).toEqual([]);
   });
 });

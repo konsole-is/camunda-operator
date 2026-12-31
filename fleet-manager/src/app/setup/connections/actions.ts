@@ -21,6 +21,7 @@ import { existsError, staleError } from "@/lib/write/errors";
 import { refKey, refOf } from "@/lib/write/refs";
 import {
   adminChangeSchema,
+  changeSchema,
   issuesOf,
   runChange,
   runPreview,
@@ -71,9 +72,10 @@ export async function applyContractChange(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const checked = await check(change);
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  return runChange(person, checked.change, checked.schema);
+  return runChange(person, change, changeSchema, async (c) => {
+    const checked = await check(c);
+    return "errors" in checked ? checked.errors : [];
+  });
 }
 
 async function check(

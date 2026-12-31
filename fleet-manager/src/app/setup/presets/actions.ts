@@ -35,9 +35,9 @@ export async function previewPresetChange(change: Change): Promise<Preview> {
  */
 export async function applyPresetChange(change: Change): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const errors = await deleteRefusals(change, presetSchema, presetRule);
-  if (errors.length > 0) return { ok: false, errors };
-  return runChange(person, change, presetSchema);
+  return runChange(person, change, presetSchema, (c) =>
+    deleteRefusals(c, presetSchema, presetRule),
+  );
 }
 
 const presetRule: DeleteRule<typeof PRESET_SOURCE_KINDS> = {

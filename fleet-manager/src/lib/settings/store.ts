@@ -1,9 +1,11 @@
 import "server-only";
+import type { Person } from "@/lib/auth/person";
 import { getJSON, kubeConfig, unlessNotFound } from "@/lib/k8s/client";
 import { objectPath } from "@/lib/k8s/kinds";
 import { inOrder } from "@/lib/serial";
 import { messageOf } from "@/lib/text";
 import { staleError } from "@/lib/write/errors";
+import { recordWrite } from "@/lib/write/record";
 import type { KubeObject, WriteResult } from "@/lib/write/types";
 import {
   WRITE_TIMEOUT_MS,
@@ -57,15 +59,28 @@ export async function readSettings(): Promise<{
  * read and its write. With expectedVersion, it also returns Stale, and
  * writes nothing, when the ConfigMap is gone or no longer has that
  * resourceVersion.
- * It never retries. It writes to the API server, also in Git mode.
+ * It never retries. It writes to the API server, also in Git mode. It logs
+ * one line with person and the names of the keys of patch, and no value.
  */
 export async function updateSettings(
+  person: Person,
   patch: Partial<Settings>,
   expectedVersion?: string,
 ): Promise<WriteResult> {
-  const errors = checkPatch(patch);
-  if (errors.length) return { ok: false, errors };
-  return inOrder(SETTINGS_CONFIGMAP, () => writePatch(patch, expectedVersion));
+  const written = { intent: intentOf(patch), apply: [settingsObject({})] };
+  return recordWrite(person, written, async (began) => {
+    began("direct");
+    const errors = checkPatch(patch);
+    if (errors.length) return { ok: false, errors };
+    return inOrder(SETTINGS_CONFIGMAP, () =>
+      writePatch(patch, expectedVersion),
+    );
+  });
+}
+
+// The browser sends patch, so it can be no object.
+function intentOf(patch: Partial<Settings> | null): string {
+  return `Change the settings ${Object.keys(patch ?? {}).join(", ")}`;
 }
 
 async function writePatch(
@@ -99,7 +114,7 @@ async function writePatch(
     };
   }
   return directWriter().apply({
-    intent: `Change the settings ${Object.keys(patch).join(", ")}`,
+    intent: intentOf(patch),
     directOnly: true,
     // force takes over a key that another manager, such as kubectl edit,
     // set. The resourceVersion of the read still refuses a stale write.

@@ -11,6 +11,7 @@ import {
   readSettings,
   updateSettings,
 } from "@/lib/settings";
+import { ada } from "../fakes/people";
 
 // The settings read KUBECONFIG through kubeConfig, on their first call.
 process.env.KUBECONFIG = inject("kubeconfig");
@@ -115,7 +116,7 @@ describe("settings against envtest", () => {
     await editByHand({ "custom.note": "kept" });
 
     expect(
-      await updateSettings({ "prometheus.url": "http://prom:9090" }),
+      await updateSettings(ada, { "prometheus.url": "http://prom:9090" }),
     ).toEqual({ ok: true, mode: "direct" });
 
     const data = (await readConfigMap()).data ?? {};
@@ -129,8 +130,8 @@ describe("settings against envtest", () => {
     await useNewNamespace();
     await getSettings();
 
-    await updateSettings({ "git.path": "fleet" });
-    await updateSettings({ "git.branch": "main" });
+    await updateSettings(ada, { "git.path": "fleet" });
+    await updateSettings(ada, { "git.branch": "main" });
 
     const data = (await readConfigMap()).data ?? {};
     expect(data["git.path"]).toBe("fleet");
@@ -142,7 +143,7 @@ describe("settings against envtest", () => {
     await getSettings();
     await editByHand({ "git.branch": "release" });
 
-    expect(await updateSettings({ "git.branch": "main" })).toEqual({
+    expect(await updateSettings(ada, { "git.branch": "main" })).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -153,7 +154,7 @@ describe("settings against envtest", () => {
     await useNewNamespace();
     setSeed({ FLEET_SETTINGS_KUBERNETES_CLUSTER_NAME: "prod-eu" });
 
-    await updateSettings({ "git.path": "fleet" });
+    await updateSettings(ada, { "git.path": "fleet" });
 
     const data = (await readConfigMap()).data ?? {};
     expect(data.kubernetesClusterName).toBe("prod-eu");
@@ -165,7 +166,7 @@ describe("settings against envtest", () => {
     await getSettings();
     const before = await readConfigMap();
 
-    expect(await updateSettings({ "secretStore.kind": "Vault" })).toEqual({
+    expect(await updateSettings(ada, { "secretStore.kind": "Vault" })).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Invalid" })],
     });
@@ -181,7 +182,7 @@ describe("settings against envtest", () => {
     });
     await getSettings();
 
-    expect(await updateSettings({ "git.path": "fleet" })).toEqual({
+    expect(await updateSettings(ada, { "git.path": "fleet" })).toEqual({
       ok: true,
       mode: "direct",
     });
@@ -194,6 +195,7 @@ describe("settings against envtest", () => {
     await editByHand({ kubernetesClusterName: "by-hand" });
 
     const result = await updateSettings(
+      ada,
       { kubernetesClusterName: "from-page" },
       resourceVersion,
     );
@@ -211,6 +213,7 @@ describe("settings against envtest", () => {
 
     expect(
       await updateSettings(
+        ada,
         { kubernetesClusterName: "from-page" },
         resourceVersion,
       ),

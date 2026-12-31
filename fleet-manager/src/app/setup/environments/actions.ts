@@ -39,13 +39,9 @@ export async function applyEnvironmentChange(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const errors = await deleteRefusals(
-    change,
-    environmentSchema,
-    environmentRule,
+  return runChange(person, change, environmentSchema, (c) =>
+    deleteRefusals(c, environmentSchema, environmentRule),
   );
-  if (errors.length > 0) return { ok: false, errors };
-  return runChange(person, change, environmentSchema);
 }
 
 /** previewNamespaceLabel is the dry run of the environment label of one namespace. */

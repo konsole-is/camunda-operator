@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KubernetesRequestError, getJSON } from "@/lib/k8s/client";
-import type { Change, Writer } from "@/lib/write/types";
+import type { Change, WriteResult } from "@/lib/write/types";
 import { directWriter, getWriter } from "@/lib/write/writer";
+import { ada } from "../../../test/fakes/people";
+import { captureWriteLog } from "../../../test/fakes/write-log";
 import { getSettings, readSettings, updateSettings } from "./store";
 
 vi.mock("@/lib/k8s/client", async (real) => ({
@@ -15,8 +17,8 @@ vi.mock("@/lib/write/writer", async (real) => ({
   getWriter: vi.fn(),
 }));
 
-const apply = vi.fn<Writer["apply"]>();
-const writer: Writer = { mode: "direct", preview: vi.fn(), apply };
+const apply = vi.fn<(change: Change) => Promise<WriteResult>>();
+const writer = { mode: "direct" as const, preview: vi.fn(), apply };
 
 const configMap = (data: Record<string, string>, resourceVersion: string) => ({
   apiVersion: "v1",
@@ -83,7 +85,7 @@ describe("getSettings", () => {
         }),
     );
 
-    const update = updateSettings({ "git.path": "b" });
+    const update = updateSettings(ada, { "git.path": "b" });
     await new Promise((resolve) => setTimeout(resolve, 5));
 
     expect((await getSettings())["git.path"]).toBe("a");
@@ -125,7 +127,7 @@ describe("updateSettings", () => {
       configMap({ kubernetesClusterName: "a", "custom.note": "x" }, "7"),
     );
 
-    await updateSettings({ kubernetesClusterName: "b" });
+    await updateSettings(ada, { kubernetesClusterName: "b" });
 
     expect(apply).toHaveBeenCalledTimes(1);
     const change = apply.mock.calls[0][0] as Change;
@@ -150,7 +152,7 @@ describe("updateSettings", () => {
       errors: [{ code: "Stale", message: "changed" }],
     });
 
-    expect(await updateSettings({ kubernetesClusterName: "b" })).toEqual({
+    expect(await updateSettings(ada, { kubernetesClusterName: "b" })).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Stale" })],
     });
@@ -158,7 +160,7 @@ describe("updateSettings", () => {
   });
 
   it("an invalid patch sends no request", async () => {
-    expect(await updateSettings({ "secretStore.kind": "Vault" })).toEqual({
+    expect(await updateSettings(ada, { "secretStore.kind": "Vault" })).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Invalid" })],
     });
@@ -169,7 +171,7 @@ describe("updateSettings", () => {
   it("an API server that does not answer gives Unavailable", async () => {
     vi.mocked(getJSON).mockRejectedValue(new Error("connect ECONNREFUSED"));
 
-    expect(await updateSettings({ "git.path": "fleet" })).toEqual({
+    expect(await updateSettings(ada, { "git.path": "fleet" })).toEqual({
       ok: false,
       errors: [
         expect.objectContaining({
@@ -197,7 +199,7 @@ describe("a first read beside an update", () => {
     });
 
     const first = getSettings();
-    const update = updateSettings({ "git.path": "fleet" });
+    const update = updateSettings(ada, { "git.path": "fleet" });
     await new Promise((resolve) => setTimeout(resolve, 10));
     release();
     await Promise.all([first, update]);
@@ -216,7 +218,7 @@ describe("in Git mode", () => {
       .mockResolvedValue(configMap({}, "1"));
 
     await getSettings();
-    await updateSettings({ "git.path": "fleet" });
+    await updateSettings(ada, { "git.path": "fleet" });
 
     expect(apply).toHaveBeenCalledTimes(2);
     for (const [change] of apply.mock.calls) {
@@ -245,7 +247,9 @@ describe("updateSettings with the version that the page read", () => {
       configMap({ kubernetesClusterName: "a" }, "8"),
     );
 
-    expect(await updateSettings({ kubernetesClusterName: "b" }, "7")).toEqual({
+    expect(
+      await updateSettings(ada, { kubernetesClusterName: "b" }, "7"),
+    ).toEqual({
       ok: false,
       errors: [
         expect.objectContaining({
@@ -263,7 +267,9 @@ describe("updateSettings with the version that the page read", () => {
       new KubernetesRequestError(404, "not found"),
     );
 
-    expect(await updateSettings({ kubernetesClusterName: "b" }, "7")).toEqual({
+    expect(
+      await updateSettings(ada, { kubernetesClusterName: "b" }, "7"),
+    ).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Stale" })],
     });
@@ -275,10 +281,99 @@ describe("updateSettings with the version that the page read", () => {
       configMap({ kubernetesClusterName: "a" }, "7"),
     );
 
-    await updateSettings({ kubernetesClusterName: "b" }, "7");
+    await updateSettings(ada, { kubernetesClusterName: "b" }, "7");
 
     expect((apply.mock.calls[0][0] as Change).preconditions).toEqual({
       "ConfigMap/fleet/fleet-manager-settings": "7",
     });
+  });
+});
+
+describe("the log line of a settings save", () => {
+  const save = {
+    "git.repository": "https://git.example.com/hidden.git",
+    kubernetesClusterName: "hidden",
+  };
+
+  it("names the person and the changed keys, and holds no value", async () => {
+    vi.mocked(getJSON).mockResolvedValue(
+      configMap({ "git.path": "hidden" }, "7"),
+    );
+    const lines = captureWriteLog();
+
+    await updateSettings(ada, save, "7");
+
+    expect(lines()).toEqual([
+      {
+        time: expect.any(String),
+        event: "write",
+        person: { id: ada.id, name: ada.name, email: ada.email },
+        intent: "Change the settings git.repository, kubernetesClusterName",
+        objects: [
+          { key: "ConfigMap/fleet/fleet-manager-settings", action: "apply" },
+        ],
+        mode: "direct",
+        result: "ok",
+      },
+    ]);
+    expect(JSON.stringify(lines())).not.toContain("hidden");
+  });
+
+  it.each([
+    ["a refused value", { "secretStore.kind": "hidden" }, "7", "Invalid"],
+    ["another version", save, "6", "Stale"],
+  ])("gives one line for %s", async (_, patch, version, code) => {
+    vi.mocked(getJSON).mockResolvedValue(configMap({}, "7"));
+    const lines = captureWriteLog();
+
+    await updateSettings(ada, patch, version);
+
+    expect(lines()).toEqual([expect.objectContaining({ result: [code] })]);
+    expect(JSON.stringify(lines())).not.toContain("hidden");
+  });
+
+  it("gives one line for settings that cannot be read", async () => {
+    vi.mocked(getJSON).mockRejectedValue(new Error("hidden"));
+    const lines = captureWriteLog();
+
+    await updateSettings(ada, save, "7");
+
+    expect(lines()).toEqual([
+      expect.objectContaining({ result: ["Unavailable"] }),
+    ]);
+    expect(JSON.stringify(lines())).not.toContain("hidden");
+  });
+
+  it("gives one line for a writer that throws, and throws", async () => {
+    vi.mocked(getJSON).mockResolvedValue(configMap({}, "7"));
+    apply.mockRejectedValue(new Error("no kubeconfig"));
+    const lines = captureWriteLog();
+
+    await expect(updateSettings(ada, save, "7")).rejects.toThrow(
+      "no kubeconfig",
+    );
+
+    expect(lines()).toEqual([
+      expect.objectContaining({ result: ["Unavailable"] }),
+    ]);
+  });
+
+  it("gives one line for a patch that is no object", async () => {
+    const lines = captureWriteLog();
+
+    await expect(updateSettings(ada, null as never)).rejects.toThrow();
+
+    expect(lines()).toHaveLength(1);
+  });
+
+  it("gives no line when the server creates the settings", async () => {
+    vi.mocked(getJSON)
+      .mockRejectedValueOnce(new KubernetesRequestError(404, "not found"))
+      .mockResolvedValue(configMap({}, "1"));
+    const lines = captureWriteLog();
+
+    await getSettings();
+
+    expect(lines()).toEqual([]);
   });
 });
