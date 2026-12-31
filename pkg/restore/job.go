@@ -23,6 +23,7 @@ import (
 	"slices"
 	"strconv"
 
+	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -107,9 +108,9 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 
 	managed := JobLabels(in.OwnerLabel, in.Target.ClusterName)
 
-	// The pods keep the other labels of the brokers, so a placement rule that
-	// selects the brokers by one of those counts these pods too.
-	podLabels := labels.Merge(in.Target.StatefulSet.Spec.Template.Labels, managed)
+	// The pod keeps the other labels of its broker, so a placement rule that
+	// selects the brokers by one of those counts this pod too.
+	podLabels := labels.Merge(brokerPodLabels(in.Target.StatefulSet, in.Ordinal), managed)
 
 	pod := *in.Target.StatefulSet.Spec.Template.Spec.DeepCopy()
 	pod.RestartPolicy = corev1.RestartPolicyNever
@@ -118,7 +119,11 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 	// container mounts, and without it the restore cannot reach the backup
 	// store over TLS.
 	pod.InitContainers = keepTrustStore(pod.InitContainers)
-	placeLikeBrokers(&pod, in.Target.StatefulSet.Spec.Template.Labels, labels.Merge(podLabels, jobPodLabels))
+	// A rule can select some of the brokers only.
+	for ordinal := range in.Target.Brokers {
+		broker := brokerPodLabels(in.Target.StatefulSet, ordinal)
+		placeLikeBrokers(&pod, broker, labels.Merge(broker, managed, jobPodLabels))
+	}
 	pod.Volumes = append(
 		slices.Clone(pod.Volumes),
 		corev1.Volume{
@@ -254,6 +259,18 @@ func overrideEnv(broker []corev1.EnvVar, overrides ...corev1.EnvVar) []corev1.En
 	}
 
 	return env
+}
+
+// brokerPodLabels returns the labels of the broker pod with the given ordinal,
+// with the labels that Kubernetes sets on a pod of a StatefulSet.
+func brokerPodLabels(brokers *appsv1.StatefulSet, ordinal int32) map[string]string {
+	index := strconv.Itoa(int(ordinal))
+
+	return labels.Merge(brokers.Spec.Template.Labels, map[string]string{
+		appsv1.StatefulSetPodNameLabel:  brokers.Name + "-" + index,
+		appsv1.PodIndexLabel:            index,
+		appsv1.StatefulSetRevisionLabel: brokers.Status.UpdateRevision,
+	})
 }
 
 func keepTrustStore(containers []corev1.Container) []corev1.Container {

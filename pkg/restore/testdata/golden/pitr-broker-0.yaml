@@ -16,9 +16,12 @@ spec:
         camunda.io/config-hash: abc123
       labels:
         app.kubernetes.io/managed-by: camunda-operator
+        apps.kubernetes.io/pod-index: "0"
         camunda.io/cluster: my-cluster
         camunda.io/component: restore
         camunda.io/point-in-time-restore: my-cluster-pitr
+        controller-revision-hash: my-cluster-zeebe-5d7f
+        statefulset.kubernetes.io/pod-name: my-cluster-zeebe-0
     spec:
       affinity:
         podAntiAffinity:
