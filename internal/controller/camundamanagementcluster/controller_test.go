@@ -38,17 +38,24 @@ import (
 
 var _ = Describe("CamundaManagementCluster controller", func() {
 	Context("with an external OIDC provider", func() {
-		It("orders inherited environment values after overrides and refuses a circular reference", func() {
+		makeRelease := func(env ...corev1.EnvVar) *v1.CamundaManagementRelease {
+			GinkgoHelper()
 			release := &v1.CamundaManagementRelease{
 				ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"},
 				Spec:       v1.CamundaManagementReleaseSpec{Identity: v1.ManagementAppRelease{Version: "8.9.14"}},
 			}
-			release.Spec.Identity.ExtraEnv = []corev1.EnvVar{
-				{Name: "APP_HOST", Value: "default"},
-				{Name: "APP_URL", Value: "https://$(APP_HOST)"},
-			}
+			release.Spec.Identity.ExtraEnv = env
 			Expect(k8sClient.Create(ctx, release)).To(Succeed())
 			DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
+			return release
+		}
+
+		It("orders inherited environment values after overrides and refuses a circular reference", func() {
+			release := makeRelease(
+				corev1.EnvVar{Name: "APP_HOST", Value: "default"},
+				corev1.EnvVar{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+				corev1.EnvVar{Name: "IDENTITY_URL", Value: "https://$(APP_HOST)/identity"},
+			)
 			s := newScenario(func(f *fixture) {
 				f.mc.Spec.ReleaseRef = release.Name
 				f.mc.Spec.Identity.Version = ""
@@ -60,13 +67,14 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 				g.Expect(k8sClient.Get(ctx, key, &deployment)).To(Succeed())
 				var app []corev1.EnvVar
 				for _, v := range deployment.Spec.Template.Spec.Containers[0].Env {
-					if v.Name == "APP_HOST" || v.Name == "APP_URL" {
+					if v.Name == "APP_HOST" || v.Name == "APP_URL" || v.Name == "IDENTITY_URL" {
 						app = append(app, v)
 					}
 				}
 				g.Expect(app).To(Equal([]corev1.EnvVar{
 					{Name: "APP_HOST", Value: "custom"},
 					{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+					{Name: "IDENTITY_URL", Value: "https://$(APP_HOST)/identity"},
 				}))
 			}
 			Eventually(checkEnv, timeout, interval).Should(Succeed())
@@ -77,16 +85,20 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 			checkEnv(Default)
 		})
 
+		It("refuses a cycle through a generated environment variable", func() {
+			release := makeRelease()
+			s := newScenario(func(f *fixture) {
+				f.mc.Spec.ReleaseRef = release.Name
+				f.mc.Spec.Identity.Version = ""
+				f.mc.Spec.Identity.Admin.ClaimValue = "$(ADMIN)"
+				f.mc.Spec.Identity.ExtraEnv = []corev1.EnvVar{{Name: "ADMIN", Value: "$(IDENTITY_INITIAL_CLAIM_VALUE)"}}
+			})
+			expectReadyReason(s.mc, v1.ReasonInvalidReference)
+			key := client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}
+			Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, &appsv1.Deployment{}))).To(BeTrue())
+		})
+
 		It("updates only the followers and recovers after deletion without copying the release", func() {
-			makeRelease := func() *v1.CamundaManagementRelease {
-				rel := &v1.CamundaManagementRelease{
-					ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"},
-					Spec:       v1.CamundaManagementReleaseSpec{Identity: v1.ManagementAppRelease{Version: "8.9.14"}},
-				}
-				Expect(k8sClient.Create(ctx, rel)).To(Succeed())
-				DeferCleanup(func() { _ = k8sClient.Delete(ctx, rel) })
-				return rel
-			}
 			shared, other := makeRelease(), makeRelease()
 			follow := func(rel *v1.CamundaManagementRelease) scenario {
 				return newScenario(

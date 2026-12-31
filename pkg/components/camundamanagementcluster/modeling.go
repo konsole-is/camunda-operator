@@ -34,7 +34,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // Web Modeler and Hub run the same shape: a restapi process and a websockets
@@ -283,10 +282,7 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 		object.Spec.Strategy = *proc.strategy
 	}
 
-	workload, err := deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(in.workload(proc.comp), proc.container.Name)...).
-		WithMutation(proc.mutations...).
-		Build()
+	workload, err := in.buildDeployment(proc.comp, object, proc.mutations...)
 	if err != nil {
 		return nil, fmt.Errorf("building the %s component: %w", proc.comp, err)
 	}

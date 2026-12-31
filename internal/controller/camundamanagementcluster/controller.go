@@ -196,11 +196,12 @@ func (r *Reconciler) preparePlane(ctx context.Context, mc *v1.CamundaManagementC
 func (r *Reconciler) precheckFailure(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
+	failedStep step,
 	err error,
 ) (*conditions.PreCheckFailure, error) {
 	var failure *conditions.PreCheckFailure
 	if !errors.As(err, &failure) {
-		return nil, stepResolveReferences.stop(mc, err)
+		return nil, failedStep.stop(mc, err)
 	}
 	if state := mc.Status.Downgrade; state != nil && state.Target != nil &&
 		*state.Target != components.Versions(mc.Spec) {
@@ -208,7 +209,7 @@ func (r *Reconciler) precheckFailure(
 	}
 	if mc.Spec.Suspend {
 		if scaleErr := r.suspendWorkloads(ctx, mc); scaleErr != nil {
-			return nil, stepResolveReferences.stop(mc, scaleErr)
+			return nil, failedStep.stop(mc, scaleErr)
 		}
 	}
 	return failure, nil
@@ -295,12 +296,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 	}
 	if err != nil {
-		failure, checkErr := r.precheckFailure(ctx, &mc, err)
-		if checkErr != nil {
-			return ctrl.Result{}, checkErr
-		}
-		var unwatched *conditions.UnwatchedPreCheckFailure
-		return r.reconcileUnresolved(ctx, &mc, failure, errors.As(err, &unwatched))
+		return r.reconcileUnresolved(ctx, &mc, stepResolveReferences, err)
 	}
 
 	// The realm goes before anything that would touch it: the components
@@ -355,18 +351,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, stepFindBudgets.stop(&mc, err)
 	}
 
-	// A renamed contract leaves the old name behind until the new contract is
-	// written, so the status keeps naming the old one until then.
-	previousContract := mc.Status.ManagementAuthConfig
-	mc.Status.ManagementAuthConfig = res.ContractName
-
 	res.Input.GracePeriod = r.GracePeriods.Workload
 
 	built, err := components.Build(res.Input)
 	if err != nil {
-		return ctrl.Result{}, stepBuildComponents.stop(&mc, err)
+		return r.reconcileUnresolved(ctx, &mc, stepBuildComponents, err)
 	}
 	r.budgets.Report(r.EventRecorder, &mc, built.Budgets.Yields)
+
+	// A renamed contract leaves the old name behind until the new contract is
+	// written, so the status keeps naming the old one until then.
+	previousContract := mc.Status.ManagementAuthConfig
+	mc.Status.ManagementAuthConfig = res.ContractName
 
 	// The routes describe Services, which outlive a suspension. A pass that
 	// stops before the build keeps the routes of the last one.
@@ -443,20 +439,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	)
 }
 
-// reconcileUnresolved is the pass of a management plane whose pre-check
-// failed. It reports the failure and runs the three halves that need nothing
-// the pre-check resolves: the release of the realm claims that nothing of the
-// plane names any more, the withdrawal from a recorded realm that the spec no
-// longer names, and the release of the clusters that left the selector. The
-// old realm would otherwise keep the login callbacks, and the claims of the
-// realms this plane left would keep every later claimant out, for as long as
-// the failure stands.
+// reconcileUnresolved handles a plane that cannot render. Old realms would
+// otherwise keep their login callbacks and block later claimants.
 func (r *Reconciler) reconcileUnresolved(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
-	failure *conditions.PreCheckFailure,
-	unwatched bool,
+	failedStep step,
+	err error,
 ) (ctrl.Result, error) {
+	failure, checkErr := r.precheckFailure(ctx, mc, failedStep, err)
+	if checkErr != nil {
+		return ctrl.Result{}, checkErr
+	}
 	conditions.Stage(mc, conditions.Failed(mc, failure))
 
 	// The sweep runs before the withdrawal, where the claim step runs before
@@ -480,7 +474,8 @@ func (r *Reconciler) reconcileUnresolved(
 		// on its own.
 		return ctrl.Result{}, errors.Join(sweepErr, callbackErr, releaseErr)
 	}
-	if unwatched || retry || heldRealm || removalRefused {
+	var unwatched *conditions.UnwatchedPreCheckFailure
+	if errors.As(err, &unwatched) || retry || heldRealm || removalRefused {
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 

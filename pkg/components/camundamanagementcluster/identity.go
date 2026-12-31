@@ -24,7 +24,6 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/configmap"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/service"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -36,7 +35,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // The environment variables of the Management Identity container. The source
@@ -135,9 +133,7 @@ func identityComponents(in Input) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
 
-	workload, err := deployment.NewBuilder(identityDeployment(in)).
-		WithMutation(workloadmutations.Mutations(in.workload(ComponentIdentity), identityContainer)...).
-		Build()
+	workload, err := in.buildDeployment(ComponentIdentity, identityDeployment(in))
 	if err != nil {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
@@ -210,8 +206,7 @@ func identityOptimizeURLs(in Input) *corev1.ConfigMap {
 	}
 }
 
-// identityDeployment renders the base Deployment. workloadmutations.Mutations
-// layers the override surfaces of spec.identity on top.
+// identityDeployment renders the Deployment before the plane overrides.
 func identityDeployment(in Input) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
