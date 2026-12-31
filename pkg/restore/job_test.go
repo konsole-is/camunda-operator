@@ -269,11 +269,12 @@ func TestBuildJobPlacesTheRestorePodsLikeTheBrokers(t *testing.T) {
 			expression(component, metav1.LabelSelectorOpNotIn, "connectors"),
 		},
 		"all pods but the restore pods": {
-			expression(component, metav1.LabelSelectorOpNotIn, "restore"), metav1.LabelSelector{},
+			expression(component, metav1.LabelSelectorOpNotIn, "restore"),
+			expression(component, metav1.LabelSelectorOpExists),
 		},
 		"all pods without the label of a restore": {
 			expression("camunda.io/point-in-time-restore", metav1.LabelSelectorOpDoesNotExist),
-			metav1.LabelSelector{},
+			expression(component, metav1.LabelSelectorOpExists),
 		},
 		"the brokers and the restore pods already": {
 			metav1.LabelSelector{MatchLabels: map[string]string{cluster: "my-cluster"}},

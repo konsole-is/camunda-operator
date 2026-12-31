@@ -351,6 +351,12 @@ func selectRestorePodsToo(
 		}
 		expressions = append(expressions, expression)
 	}
+	// An empty selector counts no pod in a topology spread constraint.
+	if len(wider.MatchLabels) == 0 && len(expressions) == 0 {
+		expressions = []metav1.LabelSelectorRequirement{
+			{Key: labels.ComponentKey, Operator: metav1.LabelSelectorOpExists},
+		}
+	}
 	wider.MatchExpressions = expressions
 
 	return wider
