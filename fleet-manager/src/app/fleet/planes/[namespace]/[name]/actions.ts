@@ -68,6 +68,7 @@ async function checkedEdit(input: Change): Promise<Change | ApiError[]> {
       environments: "Environment",
       planes: "CamundaManagementCluster",
       releases: "CamundaManagementRelease",
+      sections: "PluginSection",
       requests: "PluginRequest",
       databaseServers: "DatabaseServer",
     } as const);

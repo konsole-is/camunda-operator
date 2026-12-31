@@ -14,6 +14,7 @@ export const SOURCE_KINDS = {
   ...USAGE_KINDS,
   releases: "CamundaManagementRelease",
   requests: "PluginRequest",
+  sections: "PluginSection",
 } as const;
 
 export type ManagementSnapshot = Snapshot<typeof SOURCE_KINDS>;

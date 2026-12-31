@@ -2,7 +2,6 @@
 import type { V1Namespace } from "@kubernetes/client-node";
 import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { PluginSection } from "@/generated/crds/pluginsection";
 import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import { ACCESS_SECTION, type LabelSelector } from "@/lib/labels";
@@ -748,10 +747,7 @@ function restartsOf(
       );
     } else if (
       input.sections === undefined ||
-      isDatabaseSection(
-        generated<PluginSection[]>(input.sections),
-        selection.section,
-      )
+      isDatabaseSection(input.sections, selection.section)
     ) {
       maybe(
         DATABASE_REASON,

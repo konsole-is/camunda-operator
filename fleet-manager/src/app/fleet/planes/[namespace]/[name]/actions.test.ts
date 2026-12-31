@@ -141,6 +141,24 @@ describe("release edits", () => {
     expect(fakeWriter.applied).toEqual([]);
   });
 
+  it("rechecks the selected database slot before saving a release change", async () => {
+    const { data, proposed } = edit();
+    const selection = data.claims[0].spec.plugins![0];
+    selection.section = "plane-storage";
+    selection.registration = "custom-database";
+    Object.assign(data.requests[0].spec, selection);
+    data.sections[0].metadata.name = selection.section;
+    delete data.requests[0].status!.observedGeneration;
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+
+    data.sections[0].spec.slot = "externalAccess";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/database selection/) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+
   it("rechecks the database after preview and before writing a release change", async () => {
     const { data, proposed } = edit();
     expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);

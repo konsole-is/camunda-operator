@@ -456,7 +456,7 @@ export function planeControllerParameters(
 
 /** isDatabaseSection reports whether the section named name has the slot managementDatabases. */
 export function isDatabaseSection(
-  sections: readonly PluginSection[],
+  sections: readonly (PluginSection | Resource<"PluginSection">)[],
   name: string,
 ): boolean {
   return (
@@ -485,13 +485,14 @@ export function checkDatabaseMove(
   source: string | undefined,
   release: Resource<"CamundaManagementRelease">,
   data: {
+    sections: readonly Resource<"PluginSection">[];
     requests: readonly Resource<"PluginRequest">[];
     databaseServers: readonly Resource<"DatabaseServer">[];
   },
   initialClaim = false,
 ): { block?: string; recoveryReason?: string } {
-  const option = claim.spec.plugins?.find(
-    (p) => p.section === "management-database",
+  const option = claim.spec.plugins?.find((p) =>
+    isDatabaseSection(data.sections, p.section),
   );
   if (!option) return { block: "The database selection is missing." };
   const namespace = claim.metadata.namespace;

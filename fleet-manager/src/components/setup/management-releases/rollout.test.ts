@@ -293,6 +293,37 @@ it("does not offer a second confirmation before the operator sees the first", ()
   expect(row(data).reason).toMatch(/confirmation/i);
 });
 
+it("accepts a current database condition without a summary generation but rejects missing or conflicting evidence", () => {
+  const data = managementFixtures();
+  const status = data.requests[0].status!;
+  const ready = status.conditions![0];
+  delete status.observedGeneration;
+  expect(row(data).action).toBe("move");
+
+  delete ready.observedGeneration;
+  expect(row(data).reason).toMatch(/database request/i);
+  ready.observedGeneration = 2;
+  status.observedGeneration = 1;
+  expect(row(data).reason).toMatch(/database request/i);
+  ready.observedGeneration = 1;
+  status.observedGeneration = 2;
+  expect(row(data).reason).toMatch(/database request/i);
+});
+
+it("uses the selected database slot even when a different section is named management-database", () => {
+  const data = managementFixtures();
+  const selected = data.claims[0].spec.plugins![0];
+  selected.section = "plane-storage";
+  selected.registration = "custom-database";
+  Object.assign(data.requests[0].spec, selected);
+  const section = structuredClone(data.sections[0]);
+  section.metadata.name = selected.section;
+  data.sections = [...data.sections, section];
+  expect(row(data).action).toBe("move");
+  data.sections = [data.sections[0]];
+  expect(row(data).reason).toMatch(/database selection/i);
+});
+
 it("rejects a pending or failed external database request", () => {
   const data = managementFixtures();
   data.claims[0].spec.plugins![0].registration = "existing-database-configs";

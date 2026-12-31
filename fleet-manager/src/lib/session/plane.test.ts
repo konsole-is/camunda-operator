@@ -131,7 +131,9 @@ const ctx = (over: Partial<PlaneClaimContext> = {}): PlaneClaimContext =>
     ],
     databaseServers: [],
     platformConfigs: [basic, sso],
-    sections: [],
+    sections: [
+      { ...databaseSection, metadata: { name: "management-database" } },
+    ],
     registrations: [],
     requests: [],
     registrationsRead: true,
@@ -523,44 +525,48 @@ describe("validatePlaneClaim", () => {
     });
   });
 
-  it("checks a new selection against the running database and allows an external database without a PostgreSQL major", () => {
-    const live = planeClaim({
-      releaseRef: "previous",
-      plugins: [
+  it.each(["management-database", "plane-storage"])(
+    "allows a ready external database in %s without a PostgreSQL major",
+    (section) => {
+      const live = planeClaim({
+        releaseRef: "previous",
+        plugins: [
+          {
+            section,
+            registration: "existing-database-configs",
+          },
+        ],
+      });
+      const s = changed(live, [at("spec", "releaseRef"), "standard"]);
+      const requests = [
         {
-          section: "management-database",
-          registration: "existing-database-configs",
+          metadata: { namespace: "mgmt-ns", generation: 1 },
+          spec: {
+            section,
+            registration: "existing-database-configs",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            conditions: [
+              { type: "Ready", status: "True", observedGeneration: 1 },
+            ],
+          },
         },
-      ],
-    });
-    const s = changed(live, [at("spec", "releaseRef"), "standard"]);
-    const requests = [
-      {
-        metadata: { namespace: "mgmt-ns", generation: 1 },
-        spec: {
-          section: "management-database",
-          registration: "existing-database-configs",
-          claimRef: { name: "mgmt", kind: live.kind },
-        },
-        status: {
-          observedGeneration: 1,
-          conditions: [{ type: "Ready", status: "True" }],
-        },
-      },
-    ] as unknown as PlaneClaimContext["requests"];
-    const sections = [
-      { ...databaseSection, metadata: { name: "management-database" } },
-    ] as unknown as PlaneClaimContext["sections"];
-    expect(validatePlaneClaim(s, ctx({ requests, sections }))).toEqual([]);
-    const plane = {
-      spec: { releaseRef: "previous" },
-    } as PlaneClaimContext["plane"];
-    expect(
-      validatePlaneClaim(s, ctx({ plane, sections }))
-        .map((e) => e.message)
-        .join(" "),
-    ).toMatch(/database request/);
-  });
+      ] as unknown as PlaneClaimContext["requests"];
+      const sections = [
+        { ...databaseSection, metadata: { name: section } },
+      ] as unknown as PlaneClaimContext["sections"];
+      expect(validatePlaneClaim(s, ctx({ requests, sections }))).toEqual([]);
+      const plane = {
+        spec: { releaseRef: "previous" },
+      } as PlaneClaimContext["plane"];
+      expect(
+        validatePlaneClaim(s, ctx({ plane, sections }))
+          .map((e) => e.message)
+          .join(" "),
+      ).toMatch(/database request/);
+    },
+  );
   it.each(["missing", "other", undefined])(
     "repairs an initial release %s before the claim has requests or a plane",
     (releaseRef) => {

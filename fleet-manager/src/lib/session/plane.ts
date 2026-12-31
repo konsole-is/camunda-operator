@@ -388,7 +388,6 @@ function databaseErrorsOf(
   ctx: PlaneClaimContext,
   policy: ResolvedPolicy | undefined,
 ): FieldError[] {
-  const sections = generated<PluginSection[]>(ctx.sections);
   const selections = selectionsOf(after);
   const running = runningOfClaim(after.spec?.management);
   const appsMoved = !equalJSON(
@@ -401,7 +400,7 @@ function databaseErrorsOf(
     policy,
   });
   return selections.flatMap((selection, i) => {
-    if (!isDatabaseSection(sections, selection.section)) return [];
+    if (!isDatabaseSection(ctx.sections, selection.section)) return [];
     const { section, registration } = selection;
     const steps: Step[] = [
       { field: "spec" },
@@ -428,7 +427,12 @@ function hasAccess(claim: PlaneClaim, ctx: PlaneClaimContext): boolean {
 
 type ReleaseContext = Pick<
   PlaneClaimContext,
-  "plane" | "requests" | "databaseServers" | "environment" | "releases"
+  | "plane"
+  | "sections"
+  | "requests"
+  | "databaseServers"
+  | "environment"
+  | "releases"
 >;
 function releaseName(spec: Spec, ctx: ReleaseContext) {
   return spec.releaseRef || ctx.environment?.spec.managementReleases?.default;

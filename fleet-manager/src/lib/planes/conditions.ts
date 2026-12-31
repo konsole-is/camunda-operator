@@ -12,15 +12,13 @@ export function currentCondition(
   type = "Ready",
 ): ClaimCondition | undefined {
   const generation = object.metadata.generation;
+  const observed = object.status?.observedGeneration;
   if (
     generation === undefined ||
-    object.status?.observedGeneration !== generation
+    (observed !== undefined && observed !== generation)
   )
     return;
-  return object.status.conditions?.find(
-    (c) =>
-      c.type === type &&
-      (c.observedGeneration === undefined ||
-        c.observedGeneration === generation),
+  return object.status?.conditions?.find(
+    (c) => c.type === type && (c.observedGeneration ?? observed) === generation,
   );
 }

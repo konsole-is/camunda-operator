@@ -21,6 +21,7 @@ export function useManagementSources(
     databaseServers: useLive("DatabaseServer", initial.databaseServers),
     namespaces: useLive("Namespace", initial.namespaces),
     requests: useLive("PluginRequest", initial.requests),
+    sections: useLive("PluginSection", initial.sections),
   };
   const kinds = Object.values(SOURCE_KINDS);
   const lists = kinds.map((kind) => ({ kind, opts: {} }));
@@ -41,6 +42,7 @@ export function useManagementSources(
     databaseServers: results.databaseServers.items,
     namespaces: results.namespaces.items,
     requests: results.requests.items,
+    sections: results.sections.items,
     errors: currentReadErrors(errors, initial.readErrors, answered),
     stale: staleKinds(kinds, answered, fresh, overdue),
     unfresh: kinds.filter((_, i) => !fresh[i]),

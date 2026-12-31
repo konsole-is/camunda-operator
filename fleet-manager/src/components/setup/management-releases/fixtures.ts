@@ -105,6 +105,14 @@ export function managementFixtures(names = ["east"]): ManagementData {
         ],
       },
     })),
+    sections: [
+      {
+        apiVersion: "plugins.camunda.io/v1alpha1",
+        kind: "PluginSection",
+        metadata: { name: "management-database" },
+        spec: { slot: "managementDatabases", appliesTo: [claimKind] },
+      },
+    ],
     requests: names.map((name) => ({
       apiVersion: "plugins.camunda.io/v1alpha1",
       kind: "PluginRequest",
