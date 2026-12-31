@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { securityHeaders } from "./security-headers";
 
 const directives = (policy: string) =>
@@ -9,8 +9,6 @@ const directives = (policy: string) =>
     }),
   );
 
-afterEach(() => vi.unstubAllEnvs());
-
 describe("securityHeaders", () => {
   it("lets only a script with the nonce run", () => {
     const policy = directives(
@@ -18,7 +16,6 @@ describe("securityHeaders", () => {
     );
     expect(policy["script-src"]).toContain("'nonce-bm9uY2U='");
     expect(policy["script-src"]).not.toContain("'unsafe-inline'");
-    expect(policy["script-src"]).not.toContain("'unsafe-eval'");
     expect(policy["default-src"]).toEqual(["'self'"]);
     expect(policy["object-src"]).toEqual(["'none'"]);
     expect(policy["base-uri"]).toEqual(["'none'"]);
@@ -42,10 +39,10 @@ describe("securityHeaders", () => {
     ).toBeUndefined();
   });
 
-  it("lets React use eval only in development", () => {
-    vi.stubEnv("NODE_ENV", "development");
-    expect(securityHeaders("n", false)["Content-Security-Policy"]).toContain(
-      "'unsafe-eval'",
+  it("lets the forms compile a schema", () => {
+    const policy = directives(
+      securityHeaders("n", false)["Content-Security-Policy"],
     );
+    expect(policy["script-src"]).toContain("'unsafe-eval'");
   });
 });

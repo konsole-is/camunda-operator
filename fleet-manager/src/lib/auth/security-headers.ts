@@ -5,11 +5,11 @@ export function securityHeaders(
   nonce: string,
   login: boolean,
 ): Record<string, string> {
-  // In development, React reads the stack of a server error with eval.
-  const dev = process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : "";
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev}`,
+    // Ajv compiles the schemas of the forms with eval. A registration brings
+    // its schema at run time, so no build can compile it.
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval'`,
     // Radix and the charts set inline styles in the browser, without a nonce.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
