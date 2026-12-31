@@ -71,7 +71,7 @@ func (r *Reconciler) preCheck(
 		return res, fmt.Errorf("reading the namespace: %w", err)
 	}
 	var environments fleetv1alpha1.EnvironmentList
-	if err := r.List(ctx, &environments); err != nil {
+	if err := r.APIReader.List(ctx, &environments); err != nil {
 		return res, fmt.Errorf("listing the Environments: %w", err)
 	}
 	environment, err := claimpolicy.EnvironmentOf(&namespace, environments.Items)

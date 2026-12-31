@@ -55,7 +55,7 @@ const controllerName = "camundamanagementclusterclaim"
 // and its CamundaManagementCluster.
 type Reconciler struct {
 	client.Client
-	// APIReader reads the claim and the namespace without the cache.
+	// APIReader bypasses the cache for the claim, namespace, environments, plane and release.
 	APIReader client.Reader
 	Scheme    *runtime.Scheme
 	// EventRecorder publishes the component lifecycle events.

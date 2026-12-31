@@ -17,6 +17,8 @@ limitations under the License.
 package camundamanagementclusterclaim
 
 import (
+	"context"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -27,7 +29,32 @@ import (
 	"github.com/konsole-is/camunda-operator/internal/pluginstartup"
 )
 
+type staleEnvironmentCache struct {
+	client.Client
+	previous fleetv1alpha1.Environment
+}
+
+func (c staleEnvironmentCache) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if environments, ok := list.(*fleetv1alpha1.EnvironmentList); ok {
+		environments.Items = []fleetv1alpha1.Environment{c.previous}
+		return nil
+	}
+	return c.Client.List(ctx, list, opts...)
+}
+
 var _ = Describe("CamundaManagementClusterClaim precheck", func() {
+	It("refuses a release removed from the live policy before the watch catches up", func() {
+		host := planeEnvironment()
+		cache := staleEnvironmentCache{Client: k8sClient, previous: *host.DeepCopy()}
+		host.Spec.ManagementReleases.Allowed = []string{"plane"}
+		claim := newClaim(newEnvironmentNamespace(host), host.Name)
+		claim.Spec.ReleaseRef = "canary"
+
+		r := &Reconciler{Client: cache, APIReader: k8sClient}
+		_, err := r.preCheck(ctx, claim)
+		Expect(err).To(MatchError(ContainSubstring("managementReleases.allowed")))
+	})
+
 	DescribeTable(
 		"refuses the claim and writes nothing",
 		func(claimOf func() *fleetv1alpha1.CamundaManagementClusterClaim, reason, message string) {
