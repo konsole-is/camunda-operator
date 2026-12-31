@@ -29,7 +29,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ include "fleet-manager.name" . }}
+                name: {{ include "fleet-manager.publicName" . }}
                 port:
                   name: http
 {{- end }}

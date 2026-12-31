@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -77,7 +78,8 @@ func validChart() chart {
 						ServiceAccountName: testName,
 						SecurityContext:    &corev1.PodSecurityContext{RunAsNonRoot: new(true)},
 						Containers: []corev1.Container{{
-							Name: "fleet-manager",
+							Name:  "fleet-manager",
+							Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 3000}},
 							Env: []corev1.EnvVar{
 								{Name: "HOSTNAME", Value: "0.0.0.0"},
 								{Name: "FLEET_EXTERNAL_URL"},
@@ -170,9 +172,26 @@ func validChart() chart {
 	}
 }
 
-// loginChart is a render with login and its Ingress that passes every check.
-func loginChart() (chart, *networkingv1.Ingress) {
+// publicObjects are the objects of a render with login that a render without
+// login does not have.
+type publicObjects struct {
+	service corev1.Service
+	policy  networkingv1.NetworkPolicy
+	ingress networkingv1.Ingress
+}
+
+func (o *publicObjects) all() []runtime.Object {
+	return []runtime.Object{&o.service, &o.policy, &o.ingress}
+}
+
+// loginChart is a render with login that passes every check.
+func loginChart() (chart, *publicObjects) {
+	loginLabels := maps.Clone(appLabels)
+	loginLabels["fleet.camunda.io/login"] = "true"
+	public := metav1.ObjectMeta{Name: testName + "-public", Namespace: testNamespace, Labels: appLabels}
+
 	c := validChart()
+	c.deployment.Spec.Template.Labels = loginLabels
 	c.deployment.Spec.Template.Spec.Containers[0].Env = []corev1.EnvVar{
 		{Name: "HOSTNAME", Value: "0.0.0.0"},
 		{Name: "FLEET_EXTERNAL_URL", Value: "https://Fleet.example.com:8443"},
@@ -192,35 +211,54 @@ func loginChart() (chart, *networkingv1.Ingress) {
 		{Name: "FLEET_AUTH_GROUPS_CLAIM", Value: "groups"},
 		{Name: "FLEET_AUTH_SCOPES", Value: "openid profile email"},
 	}
-	c.networkPolicy.Spec.Ingress = []networkingv1.NetworkPolicyIngressRule{{
-		Ports: []networkingv1.NetworkPolicyPort{{
-			Protocol: new(corev1.ProtocolTCP),
-			Port:     new(intstr.FromInt32(3000)),
-		}},
-	}}
 
-	return c, &networkingv1.Ingress{
-		TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "Ingress"},
-		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, Labels: appLabels},
-		Spec: networkingv1.IngressSpec{
-			TLS: []networkingv1.IngressTLS{{Hosts: []string{"fleet.example.com"}, SecretName: "fleet-manager-tls"}},
-			Rules: []networkingv1.IngressRule{{
-				Host: "fleet.example.com",
-				IngressRuleValue: networkingv1.IngressRuleValue{
-					HTTP: &networkingv1.HTTPIngressRuleValue{
-						Paths: []networkingv1.HTTPIngressPath{{
-							Path:     "/",
-							PathType: new(networkingv1.PathTypePrefix),
-							Backend: networkingv1.IngressBackend{
-								Service: &networkingv1.IngressServiceBackend{
-									Name: testName,
-									Port: networkingv1.ServiceBackendPort{Name: "http"},
+	return c, &publicObjects{
+		service: corev1.Service{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Service"},
+			ObjectMeta: public,
+			Spec: corev1.ServiceSpec{
+				Type:     corev1.ServiceTypeClusterIP,
+				Selector: loginLabels,
+				Ports:    []corev1.ServicePort{{Name: "http", Port: 3000, TargetPort: intstr.FromString("http")}},
+			},
+		},
+		policy: networkingv1.NetworkPolicy{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "NetworkPolicy"},
+			ObjectMeta: public,
+			Spec: networkingv1.NetworkPolicySpec{
+				PodSelector: metav1.LabelSelector{MatchLabels: loginLabels},
+				PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress},
+				Ingress: []networkingv1.NetworkPolicyIngressRule{{
+					Ports: []networkingv1.NetworkPolicyPort{{
+						Protocol: new(corev1.ProtocolTCP),
+						Port:     new(intstr.FromInt32(3000)),
+					}},
+				}},
+			},
+		},
+		ingress: networkingv1.Ingress{
+			TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "Ingress"},
+			ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, Labels: appLabels},
+			Spec: networkingv1.IngressSpec{
+				TLS: []networkingv1.IngressTLS{{Hosts: []string{"fleet.example.com"}, SecretName: "fleet-manager-tls"}},
+				Rules: []networkingv1.IngressRule{{
+					Host: "fleet.example.com",
+					IngressRuleValue: networkingv1.IngressRuleValue{
+						HTTP: &networkingv1.HTTPIngressRuleValue{
+							Paths: []networkingv1.HTTPIngressPath{{
+								Path:     "/",
+								PathType: new(networkingv1.PathTypePrefix),
+								Backend: networkingv1.IngressBackend{
+									Service: &networkingv1.IngressServiceBackend{
+										Name: testName + "-public",
+										Port: networkingv1.ServiceBackendPort{Name: "http"},
+									},
 								},
-							},
-						}},
+							}},
+						},
 					},
-				},
-			}},
+				}},
+			},
 		},
 	}
 }
@@ -654,15 +692,15 @@ func TestCheckEnabledRequiresWritableCacheAndTmp(t *testing.T) {
 func TestCheckEnabledAcceptsLoginWithItsIngress(t *testing.T) {
 	t.Parallel()
 
-	c, ingress := loginChart()
+	c, public := loginChart()
 
-	assert.Empty(t, checkEnabled(render(t, c, ingress), testKinds, true))
+	assert.Empty(t, checkEnabled(render(t, c, public.all()...), testKinds, true))
 }
 
 func TestCheckEnabledTellsARenderWithLoginFromOneWithout(t *testing.T) {
 	t.Parallel()
 
-	withLogin, ingress := loginChart()
+	withLogin, public := loginChart()
 
 	assert.Equal(t, []string{
 		"the container sets FLEET_EXTERNAL_URL without login",
@@ -671,9 +709,11 @@ func TestCheckEnabledTellsARenderWithLoginFromOneWithout(t *testing.T) {
 		"the container sets FLEET_AUTH_ADMIN_GROUP without login",
 		"the container sets FLEET_AUTH_CLUSTER_MANAGER_GROUP without login",
 		"the container sets FLEET_AUTH_CLIENT_SECRET without login",
-		"the NetworkPolicy allows ingress, want none",
+		"the pod has the label fleet.camunda.io/login without login",
+		"want 0 public Services, found 1",
+		"want 0 public NetworkPolicies, found 1",
 		"want 0 Ingresses of the fleet manager, found 1",
-	}, checkEnabled(render(t, withLogin, ingress), testKinds, false))
+	}, checkEnabled(render(t, withLogin, public.all()...), testKinds, false))
 	assert.Equal(t, []string{
 		"the container sets no value for FLEET_EXTERNAL_URL with login",
 		"the container sets no value for FLEET_AUTH_ISSUER_URL with login",
@@ -681,7 +721,8 @@ func TestCheckEnabledTellsARenderWithLoginFromOneWithout(t *testing.T) {
 		"the container sets no value for FLEET_AUTH_ADMIN_GROUP with login",
 		"the container sets no value for FLEET_AUTH_CLUSTER_MANAGER_GROUP with login",
 		"FLEET_AUTH_CLIENT_SECRET does not come from the key client-secret of a Secret",
-		"the NetworkPolicy does not allow exactly the port 3000 from every source",
+		"want 1 public Services, found 0",
+		"want 1 public NetworkPolicies, found 0",
 		"want 1 Ingresses of the fleet manager, found 0",
 	}, checkEnabled(render(t, validChart()), testKinds, true))
 }
@@ -707,14 +748,14 @@ func TestCheckEnabledRequiresEachLoginVariable(t *testing.T) {
 func TestCheckEnabledRefusesAClientSecretInTheRender(t *testing.T) {
 	t.Parallel()
 
-	c, ingress := loginChart()
+	c, public := loginChart()
 	env := c.deployment.Spec.Template.Spec.Containers[0].Env
 	env[4] = corev1.EnvVar{Name: "FLEET_AUTH_CLIENT_SECRET", Value: "the-secret"}
 
 	assert.Equal(
 		t,
 		[]string{"FLEET_AUTH_CLIENT_SECRET does not come from the key client-secret of a Secret"},
-		checkEnabled(render(t, c, ingress), testKinds, true),
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
 	)
 }
 
@@ -731,22 +772,129 @@ func TestCheckEnabledRequiresThePolicyWithLoginToAllowEverySource(t *testing.T) 
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			c, ingress := loginChart()
-			change(&c.networkPolicy.Spec.Ingress[0])
+			c, public := loginChart()
+			change(&public.policy.Spec.Ingress[0])
 
 			assert.Equal(
 				t,
-				[]string{"the NetworkPolicy does not allow exactly the port 3000 from every source"},
-				checkEnabled(render(t, c, ingress), testKinds, true),
+				[]string{"the public NetworkPolicy does not allow exactly the port 3000 from every source"},
+				checkEnabled(render(t, c, public.all()...), testKinds, true),
 			)
 		})
 	}
 }
 
+func TestCheckEnabledRequiresThePublicObjectsToSelectOnlyAPodWithLogin(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]map[string]string{
+		"a pod without login too": appLabels,
+		"another pod":             {"fleet.camunda.io/login": "true", "app.kubernetes.io/component": "other"},
+		"each pod":                nil,
+		"a pod with login of another release": {
+			"fleet.camunda.io/login":      "true",
+			"app.kubernetes.io/component": "fleet-manager",
+		},
+		"each pod with login": {"fleet.camunda.io/login": "true"},
+	}
+	for name, selector := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			public.service.Spec.Selector = selector
+			public.policy.Spec.PodSelector.MatchLabels = selector
+
+			assert.Equal(t, []string{
+				"the public Service does not select only a fleet manager pod with login",
+				"the public NetworkPolicy does not select only a fleet manager pod with login",
+			}, checkEnabled(render(t, c, public.all()...), testKinds, true))
+		})
+	}
+}
+
+func TestCheckEnabledRequiresThePolicyOfEachPodToStayClosedWithLogin(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	c.networkPolicy.Spec.Ingress = public.policy.Spec.Ingress
+
+	assert.Equal(
+		t,
+		[]string{"the NetworkPolicy allows ingress, want none"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresAPublicClusterIPService(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Spec.Type = corev1.ServiceTypeLoadBalancer
+
+	assert.Equal(
+		t,
+		[]string{"the public Service has type LoadBalancer, want ClusterIP"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresThePublicServiceToLeadToThePortOfTheApp(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(*chart, *corev1.Service){
+		"no port":             func(_ *chart, s *corev1.Service) { s.Spec.Ports = nil },
+		"another name":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Name = "web" },
+		"another port":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Port = 80 },
+		"another target port": func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].TargetPort = intstr.FromInt32(80) },
+		"a target port that the container does not have": func(c *chart, _ *corev1.Service) {
+			c.deployment.Spec.Template.Spec.Containers[0].Ports = nil
+		},
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			change(&c, &public.service)
+
+			assert.Equal(
+				t,
+				[]string{"the public Service does not lead from its port http, 3000, to the port of the app"},
+				checkEnabled(render(t, c, public.all()...), testKinds, true),
+			)
+		})
+	}
+}
+
+func TestCheckEnabledAcceptsAPublicServiceWithAShortenedName(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Name = "verify-camunda-op-fleet-manager-public"
+	public.ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Name = public.service.Name
+
+	assert.Empty(t, checkEnabled(render(t, c, public.all()...), testKinds, true))
+}
+
+func TestCheckEnabledRequiresThePublicServiceInTheAppNamespace(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Namespace = "other"
+
+	assert.Equal(
+		t,
+		[]string{`the public Service is in namespace "other", want the app namespace "default"`},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
 func TestCheckEnabledRequiresTheIngressToServeTheHostOfTheExternalURL(t *testing.T) {
 	t.Parallel()
 
-	c, ingress := loginChart()
+	c, public := loginChart()
+	ingress := &public.ingress
 	ingress.Namespace = "other"
 	ingress.Spec.Rules[0].Host = "other.example.com"
 	ingress.Spec.TLS[0].Hosts = nil
@@ -756,8 +904,8 @@ func TestCheckEnabledRequiresTheIngressToServeTheHostOfTheExternalURL(t *testing
 		`the Ingress is in namespace "other", want the app namespace "default"`,
 		`the Ingress does not have exactly one rule, for the host "fleet.example.com"`,
 		`the TLS of the Ingress does not cover exactly the host "fleet.example.com"`,
-		`the Ingress does not send every path to the port http of the Service "` + testName + `"`,
-	}, checkEnabled(render(t, c, ingress), testKinds, true))
+		`the Ingress does not send every path to the port http of the Service "` + testName + `-public"`,
+	}, checkEnabled(render(t, c, public.all()...), testKinds, true))
 }
 
 func TestCheckDisabledReportsEachAppObject(t *testing.T) {

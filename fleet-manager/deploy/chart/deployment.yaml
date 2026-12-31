@@ -15,6 +15,9 @@ spec:
     metadata:
       labels:
         {{- include "fleet-manager.labels" . | nindent 8 }}
+        {{- if include "fleet-manager.login" . }}
+        {{- include "fleet-manager.loginLabel" . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: {{ include "fleet-manager.name" . }}
       securityContext:

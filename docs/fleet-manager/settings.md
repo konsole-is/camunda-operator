@@ -23,6 +23,8 @@ helm upgrade --install camunda-operator \
   --set fleetManager.settings.prometheus.url=http://prometheus.monitoring:9090
 ```
 
+Use this command for a new release. For an existing release, add these values to its values file and upgrade with the whole file. A command without the values of the [login](sign-in.md#turn-login-on) turns login off.
+
 The fleet manager creates the ConfigMap from these values the first time that it reads its settings. After that, a `helm upgrade` with other `fleetManager.settings.*` values does not change the ConfigMap. Use the Settings page or edit the ConfigMap instead.
 
 ## Settings
@@ -52,7 +54,9 @@ Select **Git mode** to show the Git settings. Clear it to turn Git mode off. The
 
 If someone changed the ConfigMap after you opened the page, **Save** writes nothing. Select **Reload**, then make your change again.
 
-The page also shows if metrics-server is found, and the `kubectl port-forward` command that opens the fleet manager. It lists the permissions that the chart gives the fleet manager.
+The page also shows if metrics-server is found. It shows how to open the fleet manager: the `kubectl port-forward` command, or the address when login is on. It lists the permissions that the chart gives the fleet manager.
+
+The page does not show the values of the login. Only the chart values set them, see [Sign-in and roles](sign-in.md).
 
 ## Change a setting
 

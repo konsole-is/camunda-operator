@@ -6,12 +6,28 @@ Name of each object of the fleet manager.
 {{- end }}
 
 {{/*
+Name of the objects that lead traffic from outside to the fleet manager.
+*/}}
+{{- define "fleet-manager.publicName" -}}
+{{- include "camunda-operator.resourceName" (dict "suffix" "fleet-manager-public" "context" .) }}
+{{- end }}
+
+{{/*
 Labels that select the fleet manager pod.
 */}}
 {{- define "fleet-manager.selectorLabels" -}}
 app.kubernetes.io/name: {{ include "camunda-operator.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 app.kubernetes.io/component: fleet-manager
+{{- end }}
+
+{{/*
+Label of a fleet manager pod with login. An upgrade that turns login on or off
+can run a pod without login beside one with it, or leave the old one behind
+when it fails. So a route from outside must select this label too.
+*/}}
+{{- define "fleet-manager.loginLabel" -}}
+fleet.camunda.io/login: "true"
 {{- end }}
 
 {{/*

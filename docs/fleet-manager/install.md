@@ -27,7 +27,7 @@ These names are for the release `camunda-operator`. For a release whose name doe
 
 ## Open it
 
-By default, the fleet manager has no Ingress and no login. Open a port to the Service:
+By default, the fleet manager has no Ingress and no login. To open it at a public address with login, see [Sign-in and roles](sign-in.md). Without login, open a port to the Service:
 
 ```bash
 kubectl -n camunda-operator-system port-forward service/camunda-operator-fleet-manager 3000:3000
@@ -62,24 +62,32 @@ Each change that you make to the cluster in the fleet manager is a change of its
 
 ## Trust a private CA
 
-If a private CA signs your Git or Prometheus server certificate, give the CA bundle to the fleet manager. Put the PEM bundle in a ConfigMap in the release namespace:
+If a private CA signs the certificate of your Git server, Prometheus, or login provider, give the CA bundle to the fleet manager. Put the PEM bundle in a ConfigMap in the release namespace:
 
 ```bash
 kubectl -n camunda-operator-system create configmap fleet-manager-ca --from-file=ca.crt=<path to the PEM CA bundle>
 ```
 
-Then name the ConfigMap in `fleetManager.extraCACerts.configMapName`:
+Then name the ConfigMap in the values file of your release, together with your other values:
+
+```yaml
+fleetManager:
+  enabled: true
+  extraCACerts:
+    configMapName: fleet-manager-ca
+```
+
+Upgrade the release with that file. A command without the values of the login turns login off, so always give the whole file:
 
 ```bash
 helm upgrade camunda-operator \
   oci://ghcr.io/konsole-is/charts/camunda-operator \
   --version <version> \
   --namespace camunda-operator-system \
-  --set fleetManager.enabled=true \
-  --set fleetManager.extraCACerts.configMapName=fleet-manager-ca
+  --values <your values file>
 ```
 
-The fleet manager reads the key `ca.crt`. For another key, add `--set fleetManager.extraCACerts.key=<key>`. If the ConfigMap or its key does not exist, the pod does not start. The fleet manager reads the bundle when its pod starts, so restart it after you change the ConfigMap:
+The fleet manager trusts these CAs in addition to the public ones. It reads the key `ca.crt`. For another key, set `fleetManager.extraCACerts.key`. If the ConfigMap or its key does not exist, the pod does not start. The fleet manager reads the bundle when its pod starts, so restart it after you change the ConfigMap:
 
 ```bash
 kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-fleet-manager
@@ -89,6 +97,8 @@ kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-f
 
 !!! warning "Give `pods/portforward`, `pods/proxy`, and `services/proxy` only to the people who manage the fleet"
     Without login, a person who has one of these rights in the release namespace can reach the fleet manager and use every right of it. The fleet manager can create and change the claims, environments, presets, releases, platform configs, contracts, backups, restores, and namespaces of the Kubernetes cluster. It can read every Secret, but it cannot write one. It can also change the CloudNativePG settings. It gets each right of a ClusterRole with the label `fleet.camunda.io/read-class-settings: "true"` too. A plugin chart adds such a ClusterRole to let the fleet manager read the settings of its class controller.
+
+With login, a person gets in only with an account at your provider, and their role sets what they can do. See [Sign-in and roles](sign-in.md).
 
 Without login, the chart adds a NetworkPolicy that allows no traffic from other pods to the fleet manager. Another NetworkPolicy that selects this pod, such as one that allows all traffic in the namespace, lets other pods in again. Make sure that no other NetworkPolicy of the release namespace selects the pod of the fleet manager. A NetworkPolicy has an effect only when the network plugin of the Kubernetes cluster enforces it.
 

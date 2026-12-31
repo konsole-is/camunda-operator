@@ -1,0 +1,18 @@
+{{- if and .Values.fleetManager.enabled (include "fleet-manager.login" .) }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "fleet-manager.publicName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "fleet-manager.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "fleet-manager.selectorLabels" . | nindent 4 }}
+    {{- include "fleet-manager.loginLabel" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+{{- end }}

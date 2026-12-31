@@ -1,0 +1,148 @@
+# The login provider of the harness: Keycloak at
+# https://keycloak.fleet-harness.svc:8443, with the realm fleet. The client and
+# its group mapper are the ones that docs/fleet-manager/sign-in.md tells a
+# person to create. sign-in.spec.ts repeats the passwords of the two people,
+# and login-up.sh repeats the client secret.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: keycloak-realm
+  namespace: fleet-harness
+stringData:
+  fleet-realm.json: |
+    {
+      "realm": "fleet",
+      "enabled": true,
+      "groups": [
+        { "name": "platform-admins" },
+        { "name": "camunda-operators" }
+      ],
+      "clients": [
+        {
+          "clientId": "fleet-manager",
+          "enabled": true,
+          "protocol": "openid-connect",
+          "publicClient": false,
+          "clientAuthenticatorType": "client-secret",
+          "secret": "fleet-harness-client-secret",
+          "standardFlowEnabled": true,
+          "directAccessGrantsEnabled": false,
+          "redirectUris": ["https://fleet.fleet-harness.test/auth/callback"],
+          "protocolMappers": [
+            {
+              "name": "groups",
+              "protocol": "openid-connect",
+              "protocolMapper": "oidc-group-membership-mapper",
+              "config": {
+                "claim.name": "groups",
+                "full.path": "true",
+                "id.token.claim": "true",
+                "access.token.claim": "false",
+                "userinfo.token.claim": "false"
+              }
+            }
+          ]
+        }
+      ],
+      "users": [
+        {
+          "username": "ada",
+          "email": "ada@example.com",
+          "emailVerified": true,
+          "firstName": "Ada",
+          "lastName": "Admin",
+          "enabled": true,
+          "groups": ["/platform-admins"],
+          "credentials": [
+            { "type": "password", "value": "ada-harness-password", "temporary": false }
+          ]
+        },
+        {
+          "username": "carl",
+          "email": "carl@example.com",
+          "emailVerified": true,
+          "firstName": "Carl",
+          "lastName": "Manager",
+          "enabled": true,
+          "groups": ["/camunda-operators"],
+          "credentials": [
+            { "type": "password", "value": "carl-harness-password", "temporary": false }
+          ]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: keycloak
+  namespace: fleet-harness
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: keycloak
+  template:
+    metadata:
+      labels:
+        app: keycloak
+    spec:
+      # The user of the image, 1000, reads the key through this group.
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: keycloak
+          # renovate: datasource=docker depName=quay.io/keycloak/keycloak
+          image: quay.io/keycloak/keycloak:26.8.2
+          args:
+            - start-dev
+            - --import-realm
+            - --hostname=https://keycloak.fleet-harness.svc:8443
+            - --https-certificate-file=/tls/tls.crt
+            - --https-certificate-key-file=/tls/tls.key
+          ports:
+            - name: https
+              containerPort: 8443
+          # The discovery document of the realm proves that the import
+          # finished, which a liveness endpoint does not.
+          readinessProbe:
+            httpGet:
+              path: /realms/fleet/.well-known/openid-configuration
+              port: https
+              scheme: HTTPS
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+      volumes:
+        - name: realm
+          secret:
+            secretName: keycloak-realm
+        - name: tls
+          secret:
+            secretName: keycloak-tls
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak
+  namespace: fleet-harness
+spec:
+  selector:
+    app: keycloak
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
