@@ -29,7 +29,6 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 // MutationHubMigration is the mutation of both Hub Deployments that renders
@@ -106,28 +105,22 @@ func hubComponents(in Input) (Built, error) {
 		return Built{}, err
 	}
 
-	restapi, err := processDeployment(in, process{
+	restapi := process{
 		comp:      ComponentHubRestapi,
 		name:      HubRestapiName(in.Cluster),
 		container: hubRestapiContainerSpec(in),
 		strategy:  hubRestapiStrategy(),
-		podLabels: map[string]string{HubServingLabel: "true"},
-		// The migration needs one pod that no Service selects, whatever the
-		// workload block asks for, so it goes after the overrides.
+		podLabels: hubPhasePodLabels(in),
+		// The migration needs one pod, whatever the workload block asks for,
+		// so it goes after the overrides.
 		mutations: []deployment.Mutation{hubMigrationRestapi(in)},
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
-	websockets, err := processDeployment(in, process{
+	websockets := process{
 		comp:      ComponentHubWebsockets,
 		name:      HubWebsocketsName(in.Cluster),
 		container: hubWebsocketsContainerSpec(in),
 		mutations: []deployment.Mutation{hubMigrationWebsockets(in)},
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
 	restapiSvc := restapiService(
@@ -151,6 +144,16 @@ func hubComponents(in Input) (Built, error) {
 	})
 }
 
+// hubPhasePodLabels returns the labels of the restapi pods that follow the
+// phase of the migration.
+func hubPhasePodLabels(in Input) map[string]string {
+	if in.HubPhase == HubPhaseMigrate {
+		return map[string]string{HubServingLabel: "false", HubMigrationLabel: "true"}
+	}
+
+	return map[string]string{HubServingLabel: "true"}
+}
+
 // hubMigrationRestapi runs the restapi process as the one pod that migrates
 // the database of Hub, while in.HubPhase is HubPhaseMigrate. Hub runs
 // the migration before its health endpoints answer, so a liveness or a
@@ -165,13 +168,6 @@ func hubMigrationRestapi(in Input) deployment.Mutation {
 			m.EnsureReplicas(1)
 			m.EditDeploymentSpec(func(spec *editors.DeploymentSpecEditor) error {
 				spec.Raw().Strategy = appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType}
-				return nil
-			})
-			m.EditPodTemplateMetadata(func(meta *editors.ObjectMetaEditor) error {
-				meta.Raw().Labels = labels.Merge(meta.Raw().Labels, map[string]string{
-					HubServingLabel:   "false",
-					HubMigrationLabel: "true",
-				})
 				return nil
 			})
 			m.EditContainers(selectors.ContainerNamed(restapiContainer), func(c *editors.ContainerEditor) error {

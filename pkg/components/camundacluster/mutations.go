@@ -109,7 +109,7 @@ func workloadMutations(in Input, p Process) []workloadMutation {
 		scheduling = workload.Scheduling
 	}
 
-	userLabels := labels.Merge(e.PodLabels, workload.PodLabels)
+	userLabels := userPodLabels(in, p)
 	userAnnotations := labels.Merge(e.PodAnnotations, workload.PodAnnotations)
 	// A user value would keep an old hash on the template when the
 	// ServiceAccountHash mutation is off, and the pods would not roll.
@@ -216,6 +216,11 @@ func podServiceAccountName(in Input, p Process) string {
 	}
 
 	return PodServiceAccountName(in)
+}
+
+// userPodLabels returns the pod labels that the merged spec sets for p.
+func userPodLabels(in Input, p Process) map[string]string {
+	return labels.Merge(in.Effective.PodLabels, in.Effective.Workload(p.Component).PodLabels)
 }
 
 // serviceAccountHash returns the hash of the annotations that the operator

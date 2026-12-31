@@ -21,6 +21,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/types"
@@ -34,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/camundaplatformconfig"
 	"github.com/konsole-is/camunda-operator/internal/controller/databaseconfig"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
@@ -164,8 +166,21 @@ func (r *Reconciler) setupWatches(mgr ctrl.Manager) error {
 		Watches(&v1.CamundaCluster{}, r.enqueueForCluster()).
 		Watches(&corev1.Namespace{}, r.enqueueForNamespace(), builder.OnlyMetadata).
 		Watches(&corev1.Secret{}, r.enqueueForSecret(), builder.OnlyMetadata).
+		// A budget of another owner can take the place of the one of a workload.
+		Watches(&policyv1.PodDisruptionBudget{}, r.enqueueInNamespace(), disruptionbudgets.WatchOptions()...).
 		Named(controllerName).
 		Complete(r)
+}
+
+// enqueueInNamespace maps an event to every management cluster of the namespace of
+// the event object.
+func (r *Reconciler) enqueueInNamespace() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		set := requestSet{}
+		set.addList(ctx, r.Client, client.InNamespace(o.GetNamespace()))
+
+		return set.requests()
+	})
 }
 
 // enqueueForDatabaseServer maps an event on a DatabaseServerConfig to every

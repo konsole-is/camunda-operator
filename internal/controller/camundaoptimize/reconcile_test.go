@@ -25,6 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -176,6 +177,56 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	applied := h.latest(t).Status
 	assert.Equal(t, "8.9.5", applied.Version)
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
+}
+
+// The API server can refuse a write of the webapp budget and accept the
+// Deployment. The status then names what the Deployment runs, and only the
+// condition of the budgets reports the failure next to Ready.
+func TestReconcileFollowsTheWebappWhenOnlyItsBudgetIsRefused(t *testing.T) {
+	refuse := func(obj client.Object) error {
+		if _, ok := obj.(*policyv1.PodDisruptionBudget); ok {
+			return errors.New("admission webhook denied the request")
+		}
+
+		return nil
+	}
+	tests := []struct {
+		name          string
+		before, after int32
+		refuse        func(h *reconcileHarness)
+	}{
+		{"create", 1, 2, func(h *reconcileHarness) { h.failCreate = refuse }},
+		{"apply", 2, 3, func(h *reconcileHarness) { h.failApply = refuse }},
+		{"delete", 2, 1, func(h *reconcileHarness) { h.failDelete = refuse }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newReconcileHarness(t)
+			h.start(t)
+			optimize := h.latest(t)
+			optimize.Spec.Webapp = &v1.WorkloadSpec{Replicas: new(tt.before)}
+			require.NoError(t, h.client.Update(t.Context(), optimize))
+			require.NoError(t, h.reconcile(t))
+
+			optimize = h.latest(t)
+			optimize.Spec.Version = "8.9.5"
+			optimize.Spec.ExternalURL = "https://next.example.com"
+			optimize.Spec.Webapp.Replicas = new(tt.after)
+			require.NoError(t, h.client.Update(t.Context(), optimize))
+			tt.refuse(h)
+			require.ErrorContains(t, h.reconcile(t), "admission webhook denied the request")
+
+			status := h.latest(t).Status
+			assert.Equal(t, "8.9.5", status.Version)
+			assert.Equal(t, "https://next.example.com", status.ExternalURL)
+			for _, failed := range []string{v1.ConditionDisruptionBudgetsReady, v1.ConditionReady} {
+				assert.False(t, meta.IsStatusConditionTrue(status.Conditions, failed), failed)
+			}
+			webapp := meta.FindStatusCondition(status.Conditions, v1.ConditionWebappReady)
+			require.NotNil(t, webapp)
+			assert.NotEqual(t, string(component.Error), webapp.Reason)
+		})
+	}
 }
 
 // TestReconcileKeepsTheWebappWhenItsServiceApplyFails covers a change whose

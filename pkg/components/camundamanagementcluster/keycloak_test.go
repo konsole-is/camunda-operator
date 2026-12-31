@@ -25,6 +25,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
 // keycloakServiceURL is the in-cluster address of the Keycloak that the
@@ -499,7 +500,13 @@ func TestBuildRendersTheGeneratedSecretsOfTheKeycloakModesOnly(t *testing.T) {
 	)
 	assert.Equal(
 		t,
-		[]string{ComponentSecrets, ComponentServiceAccounts, ComponentKeycloak, ComponentIdentity},
+		[]string{
+			ComponentSecrets,
+			ComponentServiceAccounts,
+			ComponentKeycloak,
+			ComponentIdentity,
+			disruptionbudget.ComponentName,
+		},
 		componentNames(keycloak.Ready),
 	)
 }

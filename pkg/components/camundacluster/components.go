@@ -33,6 +33,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
 )
@@ -113,9 +114,9 @@ type namedPort struct {
 // process of the cluster. The component of a disabled process is gated off:
 // its reconcile deletes the workload, the Service, and the ServiceMonitor
 // that an earlier topology created and reports Disabled. Only the components
-// of enabled processes take part in Ready. The admin Secret and the mirrored
-// Secrets are separate components, see AdminSecretComponent and
-// MirroredSecretComponent. The zeebe component also carries the
+// of enabled processes take part in Ready. The admin Secret, the mirrored
+// Secrets, and the PodDisruptionBudgets are separate components, see
+// AdminSecretComponent, MirroredSecretComponent, and Budgets. The zeebe component also carries the
 // ServiceAccount of the cluster, so it exists before any pod references it:
 // it is rendered when spec.serviceAccount is set or a referenced bucket
 // derives a workload-identity annotation. The connectors component carries
@@ -141,6 +142,31 @@ func Build(in Input) ([]ProcessComponent, error) {
 	}
 
 	return comps, nil
+}
+
+// Budgets returns the PodDisruptionBudgets of every process of the cluster.
+func Budgets(in Input) (disruptionbudget.Budgets, error) {
+	processes := Resolve(in.Effective)
+	workloads := make([]disruptionbudget.Workload, 0, len(processes))
+	for _, p := range processes {
+		workloads = append(workloads, budgetWorkload(in, p))
+	}
+
+	return disruptionbudget.Build(workloads, in.OtherBudgets)
+}
+
+// budgetWorkload describes the workload of p to its PodDisruptionBudget.
+func budgetWorkload(in Input, p Process) disruptionbudget.Workload {
+	return disruptionbudget.Workload{
+		Namespace: in.Cluster.Namespace,
+		Name:      WorkloadName(in.Cluster, p.Component),
+		Labels:    managedLabels(in.Cluster, p.Component),
+		Selector:  discoveryLabels(in.Cluster, p.Component),
+		PodLabels: labels.Merge(userPodLabels(in, p), podLabels(in, p)),
+		Runs:      p.Enabled,
+		Replicas:  p.Replicas,
+		Spec:      in.Effective.Workload(p.Component).PodDisruptionBudget,
+	}
 }
 
 // zeebeComponent builds the brokers: the optional ServiceAccount, the
@@ -338,11 +364,7 @@ func podTemplate(in Input, p Process) corev1.PodTemplateSpec {
 
 	return corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
-			Labels: labels.Merge(
-				identityPodLabels(in, p),
-				StoragePodLabels(in.Cluster.Name, in.Cluster.UID, in.Storage.Claim),
-				discoveryLabels(in.Cluster, p.Component),
-			),
+			Labels:      podLabels(in, p),
 			Annotations: map[string]string{ConfigHashAnnotation: configHash(in, p, r)},
 		},
 		Spec: corev1.PodSpec{
@@ -352,6 +374,16 @@ func podTemplate(in Input, p Process) corev1.PodTemplateSpec {
 			SecurityContext:    podSecurityContext(),
 		},
 	}
+}
+
+// podLabels returns the labels that the operator sets on the pods of p. The
+// labels of the user join them in workloadMutations.
+func podLabels(in Input, p Process) map[string]string {
+	return labels.Merge(
+		identityPodLabels(in, p),
+		StoragePodLabels(in.Cluster.Name, in.Cluster.UID, in.Storage.Claim),
+		discoveryLabels(in.Cluster, p.Component),
+	)
 }
 
 // baseServiceAccountName returns the account that the pods of p name before

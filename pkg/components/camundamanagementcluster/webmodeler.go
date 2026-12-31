@@ -112,22 +112,16 @@ func webModelerComponents(in Input) (Built, error) {
 		return Built{}, err
 	}
 
-	restapi, err := processDeployment(in, process{
+	restapi := process{
 		comp:      ComponentWebModelerRestapi,
 		name:      WebModelerRestapiName(in.Cluster),
 		container: webModelerRestapiContainerSpec(in),
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
-	websockets, err := processDeployment(in, process{
+	websockets := process{
 		comp:      ComponentWebModelerWebsockets,
 		name:      WebModelerWebsocketsName(in.Cluster),
 		container: webModelerWebsocketsContainerSpec(in),
-	})
-	if err != nil {
-		return Built{}, err
 	}
 
 	return modelingComponents(in, modelingApp{

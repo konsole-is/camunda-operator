@@ -31,6 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	clustercomponents "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/servicemonitor"
@@ -108,8 +109,8 @@ func ConditionTypes() []string {
 // Build returns one component per Optimize workload, in reconcile order: the
 // webapp, then the importer. Each carries a Deployment, its Service, and,
 // where the Kubernetes cluster serves the kind and the spec asks for it, a
-// ServiceMonitor. The copies of referenced Secrets are a separate component,
-// see MirroredSecretComponent.
+// ServiceMonitor. The copies of referenced Secrets and the PodDisruptionBudget
+// are separate components, see MirroredSecretComponent and Budgets.
 func Build(in Input) ([]*component.Component, error) {
 	comps := make([]*component.Component, 0, len(components))
 	for _, name := range components {
@@ -162,6 +163,24 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
+}
+
+// Budgets returns the PodDisruptionBudget of the webapp. The importer runs one
+// pod at most, so it never has one.
+func Budgets(in Input) (disruptionbudget.Budgets, error) {
+	spec := in.workload(ComponentWebapp)
+	webapp := disruptionbudget.Workload{
+		Namespace: in.Optimize.Namespace,
+		Name:      WorkloadName(in.Optimize, ComponentWebapp),
+		Labels:    managedLabels(in, ComponentWebapp),
+		Selector:  discoveryLabels(in, ComponentWebapp),
+		PodLabels: labels.Merge(spec.PodLabels, podLabels(in, ComponentWebapp)),
+		Runs:      true,
+		Replicas:  in.replicas(ComponentWebapp),
+		Spec:      spec.PodDisruptionBudget,
+	}
+
+	return disruptionbudget.Build([]disruptionbudget.Workload{webapp}, in.OtherBudgets)
 }
 
 // deploymentFor renders the base Deployment of a component.
