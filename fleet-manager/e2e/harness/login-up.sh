@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Turns the login of the fleet manager on, on the kind cluster that up.sh
-# made: it starts Keycloak and an Ingress controller, and upgrades the release
-# as docs/fleet-manager/sign-in.md tells a person to do it. The journeys
-# without login must run before it.
+# made. The journeys without login must run before it.
 #
 # Usage: login-up.sh (make fleet-harness-login runs it)
 #
 # Inputs:
+#   KIND_CLUSTER        the name of the kind cluster (default fleet-harness)
 #   FLEET_HARNESS_WORK  the directory that up.sh wrote the certificates into
 #                       (default ${RUNNER_TEMP}/fleet-harness)
 set -euo pipefail
@@ -17,6 +16,11 @@ work=${FLEET_HARNESS_WORK:-${RUNNER_TEMP:?set FLEET_HARNESS_WORK or RUNNER_TEMP}
 source "$harness/chart.sh"
 
 cd "$harness/../../.."
+
+# kubectl and helm read this file, so the current context of the person who
+# runs the script does not decide which cluster it changes.
+export KUBECONFIG=$work/login-kubeconfig
+kind export kubeconfig --name "${KIND_CLUSTER:-fleet-harness}" --kubeconfig "$KUBECONFIG"
 
 apply() {
   kubectl create "$@" --dry-run=client -o yaml | kubectl apply -f -

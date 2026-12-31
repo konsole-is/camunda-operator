@@ -865,7 +865,7 @@ fleet-journeys: fleet-playwright ## Run the fleet manager journeys on the harnes
 
 .PHONY: fleet-harness-login
 fleet-harness-login: ## Turn the login of the fleet manager on in the harness cluster, with Keycloak and an Ingress. Run it after fleet-journeys. CI only.
-	$(FLEET_DIR)/e2e/harness/login-up.sh
+	KIND_CLUSTER=$(FLEET_HARNESS_CLUSTER) $(FLEET_DIR)/e2e/harness/login-up.sh
 
 .PHONY: fleet-login-journeys
 fleet-login-journeys: fleet-playwright ## Run the journeys of the login on the harness cluster and add them to fleet-manager/ui-journeys. Needs fleet-harness-login.

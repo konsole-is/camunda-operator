@@ -8,7 +8,7 @@
 # Usage: login-journeys.sh <command...>
 #
 # Inputs:
-#   FLEET_HARNESS_WORK            the directory that up.sh wrote ca.crt into
+#   FLEET_HARNESS_WORK            the directory that login-up.sh used
 #                                 (default ${RUNNER_TEMP}/fleet-harness)
 #   FLEET_JOURNEYS_INGRESS_PORT   the local port of the Ingress controller
 #                                 (default 18081)
@@ -19,6 +19,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 work=${FLEET_HARNESS_WORK:-${RUNNER_TEMP:?set FLEET_HARNESS_WORK or RUNNER_TEMP}/fleet-harness}
 ingress_port=${FLEET_JOURNEYS_INGRESS_PORT:-18081}
 keycloak_port=${FLEET_JOURNEYS_KEYCLOAK_PORT:-18082}
+export KUBECONFIG=$work/login-kubeconfig
 host=fleet.fleet-harness.test
 keycloak=keycloak.fleet-harness.svc:8443
 
