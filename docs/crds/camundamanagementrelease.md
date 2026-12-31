@@ -73,6 +73,8 @@ Each entry under `spec.images` takes a full image reference. For a digest, use t
 
 Set `extraEnv` and `extraEnvFrom` in the block for each process. The plane wins for a variable of the same name. The sources of the plane follow those of the release. Refer to Secrets and ConfigMaps in each plane's namespace. Identity reserves `KEYCLOAK_URL` and `KEYCLOAK_REALM`.
 
+Hub needs a stable database address for its migration and backup checks. On a plane that follows a release, omit `SPRING_DATASOURCE_URL` in `hub.restapi.extraEnv` to use the database contract. If you override it, write the address without variables such as `$(DB_HOST)`. For a URL from a Secret or ConfigMap, use a new name or key for each database. The operator tracks the reference and cannot see a change behind the same key.
+
 Managed Keycloak accepts only `extraEnv` with literal values or `valueFrom.secretKeyRef`. External Keycloak and OIDC ignore this block.
 
 ## Roll out a change

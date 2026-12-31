@@ -95,3 +95,37 @@ func TestMissingReleaseVersion(t *testing.T) {
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 	assert.Contains(t, failure.Message, "spec.hub.version")
 }
+
+func TestReleaseRequiresAStableHubMigrationAddress(t *testing.T) {
+	mc := newCluster(func(mc *v1.CamundaManagementCluster) {
+		mc.Spec.ReleaseRef = "plane"
+		mc.Spec.Identity.Version = "8.10.7"
+		mc.Spec.Hub = hub("hub-db")
+	})
+	release := &v1.CamundaManagementReleaseSpec{
+		Hub: &v1.ManagementWebRelease{
+			Version: "8.10.9",
+			Restapi: &v1.ReleaseEnvSpec{
+				ExtraEnv: []corev1.EnvVar{{
+					Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://$(DB_HOST):5432/modeler",
+				}},
+				ExtraEnvFrom: []corev1.EnvFromSource{{
+					ConfigMapRef: &corev1.ConfigMapEnvSource{
+						LocalObjectReference: corev1.LocalObjectReference{Name: "new-host"},
+					},
+				}},
+			},
+		},
+	}
+	spec := mc.Spec
+	mc.Spec, _ = ResolveRelease(spec, release)
+	failure := ValidateSpec(mc)
+	require.NotNil(t, failure)
+	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+	assert.Contains(t, failure.Message, "SPRING_DATASOURCE_URL")
+	spec.Hub.Restapi = &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
+		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://fixed:5432/modeler",
+	}}}
+	mc.Spec, _ = ResolveRelease(spec, release)
+	assert.Nil(t, ValidateSpec(mc))
+}
