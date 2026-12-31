@@ -9,6 +9,7 @@ import { REVISION_ANNOTATION } from "@/lib/labels";
 import { gitWriter } from "@/lib/write/git";
 import type { KubeObject, Writer } from "@/lib/write/types";
 import { directWriter, readObject, refKey } from "@/lib/write/writer";
+import { ada } from "../fakes/people";
 import { type BareRepository, serveBareRepository } from "../git/server";
 import { createClientSideApplied } from "./client-side-apply";
 
@@ -49,15 +50,18 @@ afterEach(async () => {
 
 describe("the Git writer against envtest", () => {
   it("a change that a CEL rule refuses makes no commit and returns the API message", async () => {
-    const result = await writer.apply({
-      intent: "Create the environment",
-      apply: [
-        environment(name, {
-          displayName: "One",
-          releases: { allowed: ["r1"], default: "r2" },
-        }),
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Create the environment",
+        apply: [
+          environment(name, {
+            displayName: "One",
+            releases: { allowed: ["r1"], default: "r2" },
+          }),
+        ],
+      },
+      ada,
+    );
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors[0]).toEqual(
@@ -86,14 +90,17 @@ describe("the Git writer against envtest", () => {
       apply: [environment(name, { displayName: "Two" })],
     });
 
-    const result = await writer.apply({
-      intent: "Change the display name",
-      apply: [environment(name, { displayName: "Three" })],
-      preconditions: {
-        [refKey({ kind: "Environment", name })]:
-          first!.metadata.resourceVersion!,
+    const result = await writer.apply(
+      {
+        intent: "Change the display name",
+        apply: [environment(name, { displayName: "Three" })],
+        preconditions: {
+          [refKey({ kind: "Environment", name })]:
+            first!.metadata.resourceVersion!,
+        },
       },
-    });
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -113,10 +120,13 @@ describe("the Git writer against envtest", () => {
       PatchStrategy.ServerSideApply,
     );
 
-    const result = await writer.apply({
-      intent: "Change the display name",
-      apply: [environment(name, { displayName: "Two" })],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Change the display name",
+        apply: [environment(name, { displayName: "Two" })],
+      },
+      ada,
+    );
 
     expect(result).toEqual(expect.objectContaining({ ok: true, mode: "git" }));
     expect(await repo.log()).toEqual([
@@ -143,12 +153,18 @@ describe("the Git writer against envtest", () => {
       PatchStrategy.ServerSideApply,
     );
 
-    const result = await writer.apply({
-      intent: "Drop the allowed releases",
-      apply: [
-        environment(name, { displayName: "One", releases: { default: "r1" } }),
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Drop the allowed releases",
+        apply: [
+          environment(name, {
+            displayName: "One",
+            releases: { default: "r1" },
+          }),
+        ],
+      },
+      ada,
+    );
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors[0]).toEqual(
@@ -174,12 +190,18 @@ describe("the Git writer against envtest", () => {
       metadata: { name, annotations: { [REVISION_ANNOTATION]: "one" } },
     });
 
-    const result = await writer.apply({
-      intent: "Drop the allowed releases",
-      apply: [
-        environment(name, { displayName: "One", releases: { default: "r1" } }),
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Drop the allowed releases",
+        apply: [
+          environment(name, {
+            displayName: "One",
+            releases: { default: "r1" },
+          }),
+        ],
+      },
+      ada,
+    );
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.errors[0]).toEqual(
@@ -209,12 +231,18 @@ describe("the Git writer against envtest", () => {
       "someone-else",
     );
 
-    const result = await writer.apply({
-      intent: "Keep the default release",
-      apply: [
-        environment(name, { displayName: "One", releases: { default: "r1" } }),
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Keep the default release",
+        apply: [
+          environment(name, {
+            displayName: "One",
+            releases: { default: "r1" },
+          }),
+        ],
+      },
+      ada,
+    );
 
     expect(result).toEqual(expect.objectContaining({ ok: true, mode: "git" }));
     expect(await repo.log()).toEqual([
@@ -244,12 +272,18 @@ describe("the Git writer against envtest", () => {
       PatchStrategy.ServerSideApply,
     );
 
-    const result = await writer.apply({
-      intent: "Set the default release",
-      apply: [
-        environment(name, { displayName: "One", releases: { default: "r1" } }),
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Set the default release",
+        apply: [
+          environment(name, {
+            displayName: "One",
+            releases: { default: "r1" },
+          }),
+        ],
+      },
+      ada,
+    );
 
     expect(result).toEqual(expect.objectContaining({ ok: true, mode: "git" }));
   });
@@ -282,12 +316,15 @@ describe("the Git writer against envtest", () => {
     const key = refKey({ kind: "Environment", name });
     const head = await repo.log();
 
-    const result = await writer.apply({
-      intent: "Take over the releases",
-      apply: [environment(name, { displayName: "One" })],
-      preconditions: { [key]: live!.metadata.resourceVersion! },
-      remove: { [key]: ["spec.releases"] },
-    });
+    const result = await writer.apply(
+      {
+        intent: "Take over the releases",
+        apply: [environment(name, { displayName: "One" })],
+        preconditions: { [key]: live!.metadata.resourceVersion! },
+        remove: { [key]: ["spec.releases"] },
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -303,11 +340,14 @@ describe("the Git writer against envtest", () => {
 
   it("a directOnly change writes nothing to Git and creates the object in envtest", async () => {
     expect(
-      await writer.apply({
-        intent: "Create the environment",
-        directOnly: true,
-        apply: [environment(name, { displayName: "One" })],
-      }),
+      await writer.apply(
+        {
+          intent: "Create the environment",
+          directOnly: true,
+          apply: [environment(name, { displayName: "One" })],
+        },
+        ada,
+      ),
     ).toEqual({ ok: true, mode: "direct" });
 
     const object = await api.read({
@@ -369,11 +409,14 @@ describe("the Git writer against envtest", () => {
     });
     await api.create(orders);
 
-    const result = await writer.apply({
-      intent: "Create the claim orders",
-      apply: [orders],
-      create: [`CamundaClusterClaim/${namespace}/orders`],
-    });
+    const result = await writer.apply(
+      {
+        intent: "Create the claim orders",
+        apply: [orders],
+        create: [`CamundaClusterClaim/${namespace}/orders`],
+      },
+      ada,
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -390,22 +433,29 @@ describe("the Git writer against envtest", () => {
   it("a new namespace and its claim land in one commit", async () => {
     const namespace = `team-${randomUUID().slice(0, 8)}`;
 
-    const result = await writer.apply({
-      intent: `Create ${namespace} with the claim orders`,
-      apply: [
-        { apiVersion: "v1", kind: "Namespace", metadata: { name: namespace } },
-        {
-          apiVersion: "fleet.camunda.io/v1alpha1",
-          kind: "CamundaClusterClaim",
-          metadata: { name: "orders", namespace },
-          spec: { presetRef: "small", releaseRef: "camunda-8-9" },
-        },
-      ],
-      create: [
-        `Namespace//${namespace}`,
-        `CamundaClusterClaim/${namespace}/orders`,
-      ],
-    });
+    const result = await writer.apply(
+      {
+        intent: `Create ${namespace} with the claim orders`,
+        apply: [
+          {
+            apiVersion: "v1",
+            kind: "Namespace",
+            metadata: { name: namespace },
+          },
+          {
+            apiVersion: "fleet.camunda.io/v1alpha1",
+            kind: "CamundaClusterClaim",
+            metadata: { name: "orders", namespace },
+            spec: { presetRef: "small", releaseRef: "camunda-8-9" },
+          },
+        ],
+        create: [
+          `Namespace//${namespace}`,
+          `CamundaClusterClaim/${namespace}/orders`,
+        ],
+      },
+      ada,
+    );
 
     expect(result).toEqual(expect.objectContaining({ ok: true, mode: "git" }));
     expect(await repo.log()).toEqual([

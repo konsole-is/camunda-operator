@@ -4,6 +4,7 @@ import { RELEASE_SOURCE_KINDS } from "@/components/setup/releases/source-kinds";
 import type { ReleasesData } from "@/components/setup/releases/sources";
 import type { Change } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
+import { captureWriteLog } from "../../../../test/fakes/write-log";
 import {
   applyReleaseChange,
   applyReleaseMove,
@@ -155,6 +156,20 @@ describe("the delete guard of applyReleaseChange", () => {
   it("writes an update of a release in use while a list cannot be read", async () => {
     cache.failing = ["CamundaClusterClaim"];
     expect((await applyReleaseChange(releaseChange())).ok).toBe(true);
+  });
+
+  it("gives a refused delete one log line, and its preview none", async () => {
+    const change = remove("camunda-8-9-0");
+    const lines = captureWriteLog();
+    await previewReleaseChange(change);
+    expect(lines()).toEqual([]);
+    await applyReleaseChange(change);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        intent: change.intent,
+        result: ["Forbidden"],
+      }),
+    ]);
   });
 });
 

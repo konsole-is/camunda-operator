@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Change } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
+import { captureWriteLog } from "../../../../test/fakes/write-log";
 import {
   applyEnvironmentChange,
   applyNamespaceLabel,
@@ -135,6 +136,20 @@ describe("the delete guard of applyEnvironmentChange", () => {
     expect(preview.objects).toEqual([]);
     expect(preview.errors.map((e) => [e.code, e.message])).toEqual([
       ["Forbidden", `${IN_USE} Used by Namespace team-a, Namespace team-b.`],
+    ]);
+  });
+
+  it("gives a refused delete one log line, and its preview none", async () => {
+    const change = remove("staging");
+    const lines = captureWriteLog();
+    await previewEnvironmentChange(change);
+    expect(lines()).toEqual([]);
+    await applyEnvironmentChange(change);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        intent: change.intent,
+        result: ["Forbidden"],
+      }),
     ]);
   });
 });
