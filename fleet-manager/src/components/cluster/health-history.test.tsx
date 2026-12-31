@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useHealthHistory } from "@/lib/observe/use-observe";
@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 const start = Date.parse("2026-10-30T06:00:00Z");
 const end = start + 21600000;
-const range = { start, end, stepSeconds: 120 };
+const range = { start, end, stepSeconds: 30 };
 const history = {
   prometheus: "answered" as const,
   range,
@@ -35,6 +35,78 @@ const history = {
 };
 
 describe("HealthHistoryView", () => {
+  it("opens all UTC intervals for one component from the keyboard or by tapping", async () => {
+    const user = userEvent.setup();
+    const rows = [
+      history.rows[0],
+      {
+        label: "Brokers",
+        intervals: [
+          { start, end: start + 40_000, state: "Not ready" as const },
+          { start: start + 40_000, end, state: "Ready" as const },
+        ],
+      },
+    ];
+    render(<HealthHistoryView history={{ ...history, rows }} range="6h" />);
+    const brokers = screen.getByRole("button", {
+      name: "Brokers health intervals",
+    });
+    expect(brokers.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("list")).toBeNull();
+    brokers.focus();
+    await user.keyboard("{Enter}");
+    expect(brokers.getAttribute("aria-expanded")).toBe("true");
+    const list = screen.getByRole("list", { name: "Brokers health intervals" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Not ready from 2026-10-30 06:00:00 to 06:00:40 UTC",
+      "Ready from 2026-10-30 06:00:40 to 12:00:00 UTC",
+    ]);
+    expect(
+      screen
+        .getByRole("button", { name: "Cluster health intervals" })
+        .getAttribute("aria-expanded"),
+    ).toBe("false");
+    await user.keyboard(" ");
+    expect(screen.queryByRole("list")).toBeNull();
+    await user.pointer([{ keys: "[TouchA]", target: brokers }]);
+    expect(screen.getByRole("list")).toBeTruthy();
+  });
+
+  it.each(["6h", "24h"] as const)(
+    "shows a short outage and the sampling limit in %s",
+    (value) => {
+      const start = end - parseInt(value) * 3_600_000;
+      render(
+        <HealthHistoryView
+          range={value}
+          history={{
+            prometheus: "answered",
+            range: { ...range, start },
+            rows: [
+              {
+                label: "Cluster",
+                intervals: [
+                  { start, end: end - 100_000, state: "Ready" },
+                  {
+                    start: end - 100_000,
+                    end: end - 70_000,
+                    state: "Not ready",
+                  },
+                  { start: end - 70_000, end, state: "Ready" },
+                ],
+              },
+            ],
+          }}
+        />,
+      );
+      expect(
+        screen.getByText(/not ready.*11:58:20.*11:58:50.*30 s/),
+      ).toBeTruthy();
+      expect(screen.getByText(/every 30 seconds.*short/i)).toBeTruthy();
+    },
+  );
+
   it("keeps keyboard focus on the range while new data loads", async () => {
     vi.mocked(useHealthHistory).mockImplementation((_ns, _name, range) =>
       range === "6h" ? history : undefined,

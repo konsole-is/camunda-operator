@@ -91,8 +91,8 @@ describe("healthHistory", () => {
 
   it.each([
     ["1h", 3600, 30],
-    ["6h", 21600, 120],
-    ["24h", 86400, 300],
+    ["6h", 21600, 30],
+    ["24h", 86400, 30],
   ] as const)(
     "asks once for the exact resource and the active conditions over %s",
     async (range, seconds, step) => {
@@ -155,14 +155,32 @@ describe("healthHistory", () => {
     });
   });
 
-  it.each([
-    ["1h", 30],
-    ["6h", 120],
-    ["24h", 300],
-  ] as const)(
+  it.each(["6h", "24h"] as const)(
+    "keeps a short outage between the old chart samples in %s",
+    async (range) => {
+      answer(
+        sample("Ready", "True", [3480], 3400),
+        sample("Ready", "False", [3510], 3500),
+        sample("Ready", "True", [3540, 3570, 3600], 3530),
+      );
+      const history = await read(range);
+      if (history?.prometheus !== "answered")
+        throw new Error("Missing history");
+      const intervals = history.rows[0].intervals;
+      expect(intervals.slice(-3)).toEqual([
+        interval(3480, 3500, "Ready"),
+        interval(3500, 3530, "Not ready"),
+        interval(3530, 3600, "Ready"),
+      ]);
+      const outage = intervals.at(-2)!;
+      expect(outage.end - outage.start).toBe(30_000);
+    },
+  );
+
+  it.each(["1h", "6h", "24h"] as const)(
     "ends an outage at the transition to unknown in %s",
-    async (range, step) => {
-      const last = 3600 - step;
+    async (range) => {
+      const last = 3570;
       answer(
         sample("Ready", "False", [last], last - 10),
         sample("Ready", "Unknown", [3600], last + 12),
@@ -173,6 +191,39 @@ describe("healthHistory", () => {
       expect(history.rows[0].intervals).toContainEqual(
         interval(last - 10, last + 12, "Not ready"),
       );
+    },
+  );
+
+  it.each([true, false])(
+    "treats a tied suspension as a gap until a new transition (stale first: %s)",
+    async (staleFirst) => {
+      const stale = sample("Ready", "True", [0, 30, 60], -60, {
+        reason: "Suspended",
+      });
+      const live = sample("Ready", "True", [0, 30], -60, { reason: "Healthy" });
+      answer(
+        ...(staleFirst ? [stale, live] : [live, stale]),
+        sample("Ready", "False", [60], 45),
+        sample("ZeebeReady", "True", [0, 30, 60]),
+      );
+      expect(await read()).toMatchObject({
+        rows: [
+          {
+            intervals: [
+              interval(0, 45, "No data"),
+              interval(45, 90, "Not ready"),
+              interval(90, 3600, "No data"),
+            ],
+          },
+          {
+            intervals: [
+              interval(0, 90, "Ready"),
+              interval(90, 3600, "No data"),
+            ],
+          },
+          {},
+        ],
+      });
     },
   );
 
@@ -231,20 +282,68 @@ describe("healthHistory", () => {
     });
   });
 
-  it("uses the brokers for a suspension with an embedded gateway", async () => {
+  it.each(["Embedded", "Standalone"] as const)(
+    "uses the gateway mode at each sample when it is now %s",
+    async (mode) => {
+      resources({
+        CamundaCluster: {
+          ...cluster,
+          spec: { gateway: { mode } },
+        },
+      });
+      const fetch = answer(
+        sample("Ready", "False", [0, 30, 60, 90], -60, {
+          reason: "MissingSecret",
+        }),
+        sample("GatewayReady", "True", [0, 90], -60, { reason: "Disabled" }),
+        sample("GatewayReady", "True", [30], -60, { reason: "Healthy" }),
+        sample("GatewayReady", "True", [60], -60, { reason: "Suspended" }),
+        sample("ZeebeReady", "True", [0, 30], -60, { reason: "Suspended" }),
+        sample("ZeebeReady", "True", [60, 90], -60, { reason: "Healthy" }),
+      );
+      const history = await read();
+      if (history?.prometheus !== "answered")
+        throw new Error("Missing history");
+      const query = new URL(fetch.mock.calls[0][0]).searchParams.get("query");
+      expect(query).toContain("GatewayReady");
+      expect(query).toContain("ZeebeReady");
+      expect(history.rows.map((r) => r.label)).toEqual(
+        mode === "Embedded"
+          ? ["Cluster", "Brokers"]
+          : ["Cluster", "Brokers", "Gateway"],
+      );
+      expect(history.rows[0].intervals).toEqual([
+        interval(0, 30, "Suspended"),
+        interval(30, 60, "Not ready"),
+        interval(60, 90, "Suspended"),
+        interval(90, 120, "Not ready"),
+        interval(120, 3600, "No data"),
+      ]);
+    },
+  );
+
+  it("requires explicit, unambiguous Disabled before using broker suspension", async () => {
     resources({
-      CamundaCluster: {
-        ...cluster,
-        spec: { gateway: { mode: "Embedded" } },
-      },
+      CamundaCluster: { ...cluster, spec: { gateway: { mode: "Embedded" } } },
     });
     answer(
-      sample("Ready", "False", [0], -10, { reason: "InvalidReference" }),
-      sample("ZeebeReady", "True", [0], -10, { reason: "Suspended" }),
+      sample("Ready", "False", [0, 30, 60], -60, { reason: "MissingSecret" }),
+      sample("ZeebeReady", "True", [0, 30, 60], -60, { reason: "Suspended" }),
+      sample("GatewayReady", "True", [30, 60], -60, { reason: "Disabled" }),
+      sample("GatewayReady", "True", [30], -60, { reason: "Healthy" }),
     );
-    const history = await read();
-    if (history?.prometheus !== "answered") throw new Error("Missing history");
-    expect(history.rows[0].intervals[0].state).toBe("Suspended");
+    expect(await read()).toMatchObject({
+      rows: [
+        {
+          intervals: [
+            interval(0, 60, "Not ready"),
+            interval(60, 90, "Suspended"),
+            interval(90, 3600, "No data"),
+          ],
+        },
+        {},
+      ],
+    });
   });
 
   it.each([

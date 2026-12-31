@@ -22,7 +22,7 @@ test("Overview shows cluster health from Prometheus and opens the brokers", asyn
     )
       return;
     const end = Number(url.searchParams.get("end"));
-    const suspended = url.searchParams.get("step") !== "30";
+    const suspended = end - Number(url.searchParams.get("start")) > 3600;
     const name = "camundacluster-sample";
     return {
       status: "success",
@@ -47,9 +47,20 @@ test("Overview shows cluster health from Prometheus and opens the brokers", asyn
   });
   await page.goto("/fleet/clusters/team-a/camundacluster-sample");
   const history = page.getByRole("region", { name: "Health history" });
+  await expect(history.getByText(/every 30 seconds/i)).toBeVisible();
   await expect(
     history.getByRole("img", { name: /Cluster.*Suspended/ }),
   ).toBeVisible();
+  const cluster = history.getByRole("button", {
+    name: "Cluster health intervals",
+  });
+  await cluster.press("Enter");
+  await expect(history.getByRole("listitem")).toHaveText([
+    /No data from .* UTC/,
+    /Suspended from .* UTC/,
+  ]);
+  await cluster.press("Space");
+  await expect(history.getByRole("list")).toHaveCount(0);
   await history.getByRole("combobox").selectOption("1h");
   await expect(
     history.getByRole("img", { name: /Cluster.*Not ready/ }),

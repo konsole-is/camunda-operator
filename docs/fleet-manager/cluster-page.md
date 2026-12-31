@@ -18,9 +18,13 @@ A cluster that has a claim also has **Change topology**, as [Change the topology
 
 ## Health history
 
-On **Overview**, look below **Components** for **Health history**. The first row shows when the cluster was ready. Compare it with the rows for the components in use. In **Range**, select the last hour, 6 hours, or 24 hours. Times are in UTC.
+On **Overview**, look below **Components** for **Health history**. The first row shows when the cluster was ready. Compare it with the rows for the components in use. In **Range**, select the last hour, 6 hours, or 24 hours.
 
-Only **Not ready** counts toward the time that the cluster was not ready. During a [suspension](../crds/camundacluster.md#suspend-and-pause), **Suspended** takes precedence over a component failure. **No data** marks a gap in the readings or an unknown state.
+Select **Cluster** or a component name to see the start and end of each interval in UTC. Tap the name or use Tab to reach it and press Enter.
+
+For all three ranges, the panel samples readiness every 30 seconds. Set Prometheus to scrape the operator at least every 30 seconds. The panel can miss a short outage that starts and ends between scrapes or between samples.
+
+Only **Not ready** counts toward the time that the cluster was not ready. During a [suspension](../crds/camundacluster.md#suspend-and-pause), **Suspended** takes precedence over a component failure. **No data** marks a gap in the readings or an unknown state. It also marks conflicting states with the same transition time.
 
 Without `prometheus.url` in [Settings](settings.md), the page omits **Health history**. If Prometheus does not answer, the panel says so. If you see **No health data**, make sure that Prometheus collects the [condition metric](../observability.md#metrics) from the operator.
 

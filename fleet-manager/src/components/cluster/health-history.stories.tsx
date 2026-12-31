@@ -107,7 +107,7 @@ function history(
   });
   return {
     prometheus: "answered",
-    range: { start, end, stepSeconds: 120 },
+    range: { start, end, stepSeconds: 30 },
     rows,
   };
 }
@@ -147,7 +147,7 @@ export const Empty: Story = {
   args: {
     history: {
       prometheus: "answered",
-      range: { start: end - 21600000, end, stepSeconds: 120 },
+      range: { start: end - 21600000, end, stepSeconds: 30 },
       rows: [],
     },
   },

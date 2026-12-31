@@ -27,8 +27,9 @@ type Subject = Resource<
   | "DatabaseConfig"
   | "SearchConfig"
 >;
-type Target = { label: string; resource: Subject; condition: string };
-type Sample = { state: HealthInterval["state"]; since: number };
+type Target = { resource: Subject; condition: string };
+type RowTarget = Target & { label: string };
+type Sample = { state: HealthInterval["state"] | "Disabled"; since: number };
 type Samples = Map<number, Sample>;
 
 /**
@@ -47,8 +48,11 @@ export async function healthHistory(
   if (!(await getSettings())["prometheus.url"])
     return { prometheus: "notConfigured" };
 
-  const targets = await healthTargets(cluster, namespace, name);
-  const window = timeRange(range, now);
+  const visible = await healthTargets(cluster, namespace, name);
+  const targets: Target[] = [...visible];
+  if (!targets.some((t) => t.condition === "GatewayReady"))
+    targets.push({ resource: cluster, condition: "GatewayReady" });
+  const window = { ...timeRange(range, now), stepSeconds: 30 };
   const series = await promRange(
     conditionQuery(namespace, targets),
     window,
@@ -83,33 +87,31 @@ export async function healthHistory(
       const current = samples[index].get(at);
       if (!current || since > current.since)
         samples[index].set(at, { since, state });
-      else if (since === current.since && current.state !== state) {
-        current.state = [state, current.state].includes("Suspended")
-          ? "Suspended"
-          : "No data";
-      }
+      else if (since === current.since && current.state !== state)
+        current.state = "No data";
     }
   }
 
   // A reference failure can mask an explicit suspension on Ready. As in
   // endpointsStopped, check the gateway, or the brokers when it is embedded.
-  const gateway = targets.findIndex((t) => t.condition === "GatewayReady");
-  const serving =
-    gateway >= 0
-      ? gateway
-      : targets.findIndex((t) => t.condition === "ZeebeReady");
-  for (const [at, workload] of samples[serving]) {
+  const gateway =
+    samples[targets.findIndex((t) => t.condition === "GatewayReady")];
+  const brokers =
+    samples[targets.findIndex((t) => t.condition === "ZeebeReady")];
+  for (const [at, gatewaySample] of gateway) {
     const ready = samples[0].get(at);
-    if (workload.state === "Suspended" && ready?.state === "Not ready") {
+    const serving =
+      gatewaySample.state === "Disabled" ? brokers.get(at) : gatewaySample;
+    if (serving?.state === "Suspended" && ready?.state === "Not ready") {
       samples[0].set(at, {
         state: "Suspended",
-        since: Math.max(ready.since, workload.since),
+        since: Math.max(ready.since, gatewaySample.since, serving.since),
       });
     }
   }
 
-  const byLabel = Map.groupBy(targets, (target) => target.label);
-  const rows = targets.map(({ label, resource }, i) => ({
+  const byLabel = Map.groupBy(visible, (target) => target.label);
+  const rows = visible.map(({ label, resource }, i) => ({
     label:
       resource.kind === "PluginRequest" && byLabel.get(label)!.length > 1
         ? `${label} (${resource.spec.registration})`
@@ -126,7 +128,7 @@ async function healthTargets(
   cluster: Resource<"CamundaCluster">,
   namespace: string,
   name: string,
-): Promise<Target[]> {
+): Promise<RowTarget[]> {
   const { presetRef, releaseRef } = cluster.spec;
   const storage = storageContractOf(cluster.spec);
   const [preset, release, optimizes, contract, sections] = await Promise.all([
@@ -141,7 +143,7 @@ async function healthTargets(
     release ? release.spec : undefined,
     cluster.spec,
   );
-  const targets: Target[] = [
+  const targets: RowTarget[] = [
     { label: "Cluster", resource: cluster, condition: "Ready" },
   ];
   for (const { process, label } of topologyOf(spec, [])) {
@@ -219,7 +221,7 @@ function healthState({
   reason,
   condition,
   kind,
-}: Record<string, string>): HealthInterval["state"] {
+}: Record<string, string>): Sample["state"] {
   if (["PendingSuspension", "Suspending", "Suspended"].includes(reason))
     return "Suspended";
   if (
@@ -230,7 +232,7 @@ function healthState({
     )
   )
     return "Suspended";
-  if (reason === "Disabled") return "No data";
+  if (reason === "Disabled") return "Disabled";
   if (status === "True") return "Ready";
   if (status === "False") return "Not ready";
   return "No data";
@@ -261,7 +263,9 @@ function intervalsOf(
       end,
     ]) {
       if (until <= start) continue;
-      const own = samples.get(start >= ownChange ? end : t)?.state ?? "No data";
+      const sample = samples.get(start >= ownChange ? end : t);
+      const own =
+        !sample || sample.state === "Disabled" ? "No data" : sample.state;
       const suspended =
         cluster.get(start >= clusterChange ? end : t)?.state === "Suspended";
       const state = suspended && own !== "No data" ? "Suspended" : own;

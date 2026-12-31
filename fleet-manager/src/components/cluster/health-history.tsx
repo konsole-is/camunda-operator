@@ -1,6 +1,7 @@
 "use client";
 
-import { memo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { memo, useId, useState } from "react";
 import { dateTime, formatClock, secondText } from "@/components/fleet/units";
 import {
   NativeSelect,
@@ -105,7 +106,7 @@ export function HealthHistoryView({
   );
 }
 
-function Timeline({ rows, range: { start, end } }: Answer) {
+function Timeline({ rows, range: { start, end, stepSeconds } }: Answer) {
   const span = end - start;
   return (
     <>
@@ -117,37 +118,14 @@ function Timeline({ rows, range: { start, end } }: Answer) {
           </span>
         ))}
       </div>
-      {rows.map(({ label, intervals }, index) => {
-        const description = intervals
-          .map((i) => `${i.state} ${when(i)}`)
-          .join(". ");
-        return (
-          <div
-            key={index}
-            className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-3 py-1 text-xs sm:grid-cols-[9rem_minmax(0,1fr)] sm:text-sm"
-          >
-            <span
-              className={`wrap-anywhere ${index === 0 ? "font-semibold" : "text-text-2"}`}
-            >
-              {label}
-            </span>
-            <div
-              role="img"
-              aria-label={`${label}. ${description}`}
-              title={description}
-              className={`flex overflow-hidden rounded-sm ${index === 0 ? "h-4" : "h-3"}`}
-            >
-              {intervals.map((i) => (
-                <span
-                  key={i.start}
-                  className={colors[i.state]}
-                  style={{ width: `${(100 * (i.end - i.start)) / span}%` }}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+      {rows.map((row, index) => (
+        <HistoryRow
+          key={`${index}-${row.label}`}
+          row={row}
+          cluster={index === 0}
+          span={span}
+        />
+      ))}
       <div
         aria-hidden
         className="mt-1 flex justify-between pl-[7.75rem] text-xs text-muted tabular-nums sm:pl-[9.75rem]"
@@ -159,7 +137,70 @@ function Timeline({ rows, range: { start, end } }: Answer) {
         ))}
       </div>
       <Summary rows={rows} />
+      <p className="mt-2 text-xs text-muted">
+        This panel samples readiness every {stepSeconds} seconds. It can miss
+        short outages between Prometheus scrapes or between samples.
+      </p>
     </>
+  );
+}
+
+function HistoryRow({
+  row: { label, intervals },
+  cluster,
+  span,
+}: {
+  row: Answer["rows"][number];
+  cluster: boolean;
+  span: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const name = `${label} health intervals`;
+  const details = intervals.map((i) => `${i.state} ${when(i)}`);
+  const description = details.join(". ");
+  return (
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-center gap-x-3 text-xs sm:grid-cols-[9rem_minmax(0,1fr)] sm:text-sm">
+      <button
+        type="button"
+        aria-label={name}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen(!open)}
+        className={`flex min-h-11 cursor-pointer items-center gap-1 rounded text-left wrap-anywhere outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 sm:pointer-fine:min-h-8 ${cluster ? "font-semibold" : "text-text-2"}`}
+      >
+        <ChevronRight
+          aria-hidden
+          className={`size-3.5 shrink-0 text-muted ${open ? "rotate-90" : ""}`}
+        />
+        {label}
+      </button>
+      <div
+        role="img"
+        aria-label={`${label}. ${description}`}
+        title={description}
+        className={`flex overflow-hidden rounded-sm ${cluster ? "h-4" : "h-3"}`}
+      >
+        {intervals.map((i) => (
+          <span
+            key={i.start}
+            className={colors[i.state]}
+            style={{ width: `${(100 * (i.end - i.start)) / span}%` }}
+          />
+        ))}
+      </div>
+      {open && (
+        <ul
+          id={id}
+          aria-label={name}
+          className="col-span-2 mb-2 space-y-1 rounded bg-panel-2 p-2 text-xs text-text-2 tabular-nums"
+        >
+          {details.map((text, index) => (
+            <li key={intervals[index].start}>{text}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -221,7 +262,7 @@ function Summary({ rows }: Pick<Answer, "rows">) {
           </p>
         ) : null}
         {!latest && !gaps.includes(rows[0]) && (
-          <p>The cluster was ready throughout.</p>
+          <p>The cluster was ready at every sample.</p>
         )}
         {gaps.length > 0 && (
           <p>
