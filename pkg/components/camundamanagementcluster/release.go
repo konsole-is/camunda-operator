@@ -101,9 +101,11 @@ func ResolveRelease(
 	if k := s.IdentityProvider.Keycloak; k != nil && r.Keycloak != nil {
 		use(&k.Version, r.Keycloak.Version, images.Keycloak, pins.Keycloak)
 		for _, e := range r.Keycloak.ExtraEnv {
-			entry := keycloak.KeycloakValueOrSecret{Name: e.Name, Value: e.Value}
+			entry := keycloak.KeycloakValueOrSecret{Name: e.Name}
 			if e.ValueFrom != nil {
 				entry.Secret = e.ValueFrom.SecretKeyRef
+			} else {
+				entry.Value = new(e.Value)
 			}
 			settings.KeycloakEnv = append(settings.KeycloakEnv, entry)
 		}

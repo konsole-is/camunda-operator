@@ -218,7 +218,7 @@ type KeycloakValueOrSecret struct {
 	Name string `json:"name"`
 	// Value is the literal value of the option.
 	// +optional
-	Value string `json:"value,omitempty"`
+	Value *string `json:"value,omitempty"`
 	// Secret names the Secret key that holds the value of the option.
 	// +optional
 	Secret *corev1.SecretKeySelector `json:"secret,omitempty"`

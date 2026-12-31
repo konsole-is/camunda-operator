@@ -154,7 +154,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 			Ingress: &keycloak.KeycloakIngressSpec{Enabled: new(false)},
 			Proxy:   &keycloak.KeycloakProxySpec{Headers: keycloakProxyHeadersValue},
 			AdditionalOptions: []keycloak.KeycloakValueOrSecret{
-				{Name: keycloakOptionRelativePath, Value: keycloakBasePath},
+				{Name: keycloakOptionRelativePath, Value: new(keycloakBasePath)},
 			},
 			Unsupported: &keycloak.KeycloakUnsupportedSpec{
 				PodTemplate: &corev1.PodTemplateSpec{

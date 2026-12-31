@@ -17,6 +17,7 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,6 +44,7 @@ func TestReleaseDefaultsOnlyEnabledApps(t *testing.T) {
 			Version: "26.6.4",
 			ExtraEnv: []corev1.EnvVar{
 				{Name: "KC_LOG_LEVEL", Value: "debug"},
+				{Name: "KC_EMPTY", Value: ""},
 				{
 					Name:      "KC_SECRET",
 					ValueFrom: &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{Key: "value"}},
@@ -71,9 +73,15 @@ func TestReleaseDefaultsOnlyEnabledApps(t *testing.T) {
 		images.Resolve(in.Platform, images.HubRestapi, "8.10.10"),
 		in.image(images.HubRestapi, resolved.Hub.Version),
 	)
-	require.Len(t, settings.KeycloakEnv, 2)
-	assert.Equal(t, "debug", settings.KeycloakEnv[0].Value)
-	assert.Equal(t, "value", settings.KeycloakEnv[1].Secret.Key)
+	env, err := json.Marshal(settings.KeycloakEnv)
+	require.NoError(t, err)
+	assert.JSONEq(
+		t, `[
+		{"name":"KC_LOG_LEVEL","value":"debug"},
+		{"name":"KC_EMPTY","value":""},
+		{"name":"KC_SECRET","secret":{"key":"value"}}
+	]`, string(env),
+	)
 	assert.Equal(t, before, release)
 	assert.Nil(t, spec.Hub.Restapi)
 	assert.Empty(t, spec.Identity.Version)
