@@ -261,10 +261,11 @@ func planeSpec(in Input) v1.CamundaManagementClusterSpec {
 	}
 	if keycloak := management.IdentityProvider.Keycloak; keycloak != nil {
 		spec.IdentityProvider.Keycloak = &v1.ManagedKeycloakSpec{
-			ExternalURL: keycloak.ExternalURL,
-			Replicas:    keycloak.Replicas,
-			Resources:   keycloak.Resources,
-			Scheduling:  keycloak.Scheduling,
+			ExternalURL:         keycloak.ExternalURL,
+			Replicas:            keycloak.Replicas,
+			Resources:           keycloak.Resources,
+			Scheduling:          keycloak.Scheduling,
+			PodDisruptionBudget: keycloak.PodDisruptionBudget,
 		}
 	}
 	if console := management.Console; console != nil {

@@ -4345,6 +4345,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"DisruptionBudgetsReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"GatewayReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -4547,6 +4555,12 @@ status:
     status: "True"
     type: ConnectorsReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: 'mirrored-secrets: Component is healthy.'
     observedGeneration: 1
     reason: Healthy
@@ -4713,6 +4727,14 @@ metadata:
         f:conditions:
           .: {}
           k:{"type":"ConsoleReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
+          k:{"type":"DisruptionBudgetsReady"}:
             .: {}
             f:lastTransitionTime: {}
             f:message: {}
@@ -4938,6 +4960,12 @@ status:
     status: "True"
     type: HubReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: ManagementAuthConfig "plane-a" is up to date
     observedGeneration: 1
     reason: Healthy
@@ -5053,6 +5081,14 @@ metadata:
         .: {}
         f:conditions:
           .: {}
+          k:{"type":"DisruptionBudgetsReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"ImporterReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -5131,6 +5167,12 @@ status:
     reason: Healthy
     status: "True"
     type: ImporterReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: 'optimize-secrets: Component is healthy.'
     observedGeneration: 1

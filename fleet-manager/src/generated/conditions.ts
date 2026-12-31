@@ -20,6 +20,7 @@ export const coreCamundaClusterConditionTypes = [
   "AdminReady",
   "AdminSecretReady",
   "ConnectorsReady",
+  "DisruptionBudgetsReady",
   "GatewayReady",
   "MirroredSecretsReady",
   "OperateReady",
@@ -37,6 +38,7 @@ export type CoreCamundaClusterPresetConditionType = (typeof coreCamundaClusterPr
 
 export const coreCamundaManagementClusterConditionTypes = [
   "ConsoleReady",
+  "DisruptionBudgetsReady",
   "HubReady",
   "IdentityReady",
   "KeycloakReady",
@@ -57,6 +59,7 @@ export const coreCamundaManagementReleaseConditionTypes = [
 export type CoreCamundaManagementReleaseConditionType = (typeof coreCamundaManagementReleaseConditionTypes)[number];
 
 export const coreCamundaOptimizeConditionTypes = [
+  "DisruptionBudgetsReady",
   "ImporterReady",
   "MirroredSecretsReady",
   "Ready",

@@ -25,6 +25,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
@@ -48,6 +49,13 @@ const (
 	// the resource when the option is set through the additional options
 	// instead.
 	keycloakProxyHeadersValue = "xforwarded"
+)
+
+// The label that tells a server pod of the Keycloak Operator from the pod of a
+// realm import, which carries every other label of the server.
+const (
+	keycloakAppLabel = "app"
+	keycloakApp      = "keycloak"
 )
 
 // keycloakDBVendor is the database that the operator runs Keycloak on, and
@@ -111,8 +119,24 @@ func keycloakComponents(in Input) (Built, error) {
 	if managed {
 		built.Ready = built.Components
 	}
+	built.budgetWorkloads = []disruptionbudget.Workload{
+		budgetWorkload(in, ComponentKeycloak, KeycloakName(in.Cluster), keycloakPodLabels(in), managed),
+	}
 
 	return built, nil
+}
+
+// keycloakPodLabels returns the labels of the running Keycloak pods: the ones
+// of the pod template, and the ones that the Keycloak Operator adds. Those
+// come from KeycloakDeploymentDependentResource and Utils.allInstanceLabels of
+// Keycloak Operator 26.7.2.
+func keycloakPodLabels(in Input) map[string]string {
+	return labels.Merge(podLabels(in, ComponentKeycloak), map[string]string{
+		keycloakAppLabel:              keycloakApp,
+		labels.ManagedByKey:           "keycloak-operator",
+		"app.kubernetes.io/instance":  KeycloakName(in.Cluster),
+		"app.kubernetes.io/component": "server",
+	})
 }
 
 // keycloakCR renders the Keycloak custom resource. The Ingress of the
@@ -134,7 +158,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 	}
 
 	spec := in.Cluster.Spec.IdentityProvider.Keycloak
-	accountLabels, accountAnnotations := podAccountMetadata(in.Cluster, ComponentKeycloak)
+	_, accountAnnotations := podAccountMetadata(in.Cluster, ComponentKeycloak)
 
 	cr := &keycloak.Keycloak{
 		ObjectMeta: meta,
@@ -159,7 +183,7 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 			Unsupported: &keycloak.KeycloakUnsupportedSpec{
 				PodTemplate: &corev1.PodTemplateSpec{
 					ObjectMeta: metav1.ObjectMeta{
-						Labels:      labels.Merge(accountLabels, discoveryLabels(in, ComponentKeycloak)),
+						Labels:      podLabels(in, ComponentKeycloak),
 						Annotations: accountAnnotations,
 					},
 					Spec: corev1.PodSpec{ServiceAccountName: PodServiceAccountName(in.Cluster, ComponentKeycloak)},

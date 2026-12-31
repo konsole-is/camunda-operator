@@ -1845,6 +1845,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"DisruptionBudgetsReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"GatewayReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -2059,6 +2067,12 @@ status:
     reason: Healthy
     status: "True"
     type: ConnectorsReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: 'zeebe: Waiting for replicas: 1/5 ready'
     observedGeneration: 1
@@ -2702,6 +2716,52 @@ metadata:
     manager: manager
     operation: Update
     time: "2026-01-01T00:00:00Z"
+  name: camundacluster-sample.2971f99fbbe78d84
+  namespace: team-a
+  uid: b9c1955b-7646-59e6-8d6b-a5a87f5903f9
+note: Created PodDisruptionBudget 'camundacluster-sample-zeebe'
+reason: CreatedPodDisruptionBudget
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: camundacluster-sample
+  namespace: team-a
+  uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+related:
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  name: camundacluster-sample-zeebe
+  namespace: team-a
+  uid: 9f3da35a-a645-5941-8a52-c73d2cd965d9
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Create
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:related: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
   name: camundacluster-sample.2b598f5f38056632
   namespace: team-a
   uid: 7b0cc0c1-cf16-5e28-89d9-cd6cf9c42f2d
@@ -2949,6 +3009,52 @@ related:
   name: camundacluster-sample-camunda-oidc-client
   namespace: team-a
   uid: 625eb5e2-149b-582a-a549-40185dcc8120
+reportingController: camundacluster
+reportingInstance: camundacluster-scenario-node
+type: Normal
+---
+action: Create
+apiVersion: events.k8s.io/v1
+deprecatedFirstTimestamp: null
+deprecatedLastTimestamp: null
+deprecatedSource: {}
+eventTime: "2026-01-01T00:00:00.000000Z"
+kind: Event
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: events.k8s.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:action: {}
+      f:eventTime: {}
+      f:note: {}
+      f:reason: {}
+      f:regarding: {}
+      f:related: {}
+      f:reportingController: {}
+      f:reportingInstance: {}
+      f:type: {}
+    manager: manager
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
+  name: camundacluster-sample.ee75d45ffc2c89fe
+  namespace: team-a
+  uid: 87282982-c560-520a-9b4e-15353c300296
+note: Created PodDisruptionBudget 'camundacluster-sample-gateway'
+reason: CreatedPodDisruptionBudget
+regarding:
+  apiVersion: core.camunda.io/v1
+  kind: CamundaCluster
+  name: camundacluster-sample
+  namespace: team-a
+  uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+related:
+  apiVersion: policy/v1
+  kind: PodDisruptionBudget
+  name: camundacluster-sample-gateway
+  namespace: team-a
+  uid: 0e66063f-f123-5a90-9260-be3548bb9647
 reportingController: camundacluster
 reportingInstance: camundacluster-scenario-node
 type: Normal
@@ -5276,6 +5382,106 @@ spec:
     key: storageClassName
   selection: One
   slot: volumeEncryption
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: camundacluster-sample
+    camunda.io/component: gateway
+  managedFields:
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:labels:
+          f:app.kubernetes.io/managed-by: {}
+          f:camunda.io/cluster: {}
+          f:camunda.io/component: {}
+        f:ownerReferences:
+          k:{"uid":"62b3fc18-8353-5cc6-9ad3-45fcbde92b43"}: {}
+      f:spec:
+        f:maxUnavailable: {}
+        f:selector: {}
+        f:unhealthyPodEvictionPolicy: {}
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: camundacluster-sample-gateway
+  namespace: team-a
+  ownerReferences:
+  - apiVersion: core.camunda.io/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: CamundaCluster
+    name: camundacluster-sample
+    uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+  uid: 0e66063f-f123-5a90-9260-be3548bb9647
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/cluster: camundacluster-sample
+      camunda.io/component: gateway
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  labels:
+    app.kubernetes.io/managed-by: camunda-operator
+    camunda.io/cluster: camundacluster-sample
+    camunda.io/component: zeebe
+  managedFields:
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:labels:
+          f:app.kubernetes.io/managed-by: {}
+          f:camunda.io/cluster: {}
+          f:camunda.io/component: {}
+        f:ownerReferences:
+          k:{"uid":"62b3fc18-8353-5cc6-9ad3-45fcbde92b43"}: {}
+      f:spec:
+        f:maxUnavailable: {}
+        f:selector: {}
+        f:unhealthyPodEvictionPolicy: {}
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: camundacluster-sample-zeebe
+  namespace: team-a
+  ownerReferences:
+  - apiVersion: core.camunda.io/v1
+    blockOwnerDeletion: true
+    controller: true
+    kind: CamundaCluster
+    name: camundacluster-sample
+    uid: 62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+  uid: 9f3da35a-a645-5941-8a52-c73d2cd965d9
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      camunda.io/cluster: camundacluster-sample
+      camunda.io/component: zeebe
+  unhealthyPodEvictionPolicy: AlwaysAllow
+status:
+  currentHealthy: 0
+  desiredHealthy: 0
+  disruptionsAllowed: 0
+  expectedPods: 0
 ---
 apiVersion: providers.camunda.io/v1
 kind: CloudNativePGSettings

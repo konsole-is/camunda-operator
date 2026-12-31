@@ -92,6 +92,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
       },
+      "spec.admin.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.admin.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.admin.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.admin.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#webappspec"
@@ -300,6 +312,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#connectorsspec"
       },
+      "spec.connectors.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#connectorsspec"
+      },
+      "spec.connectors.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.connectors.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.connectors.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#connectorsspec"
@@ -384,6 +408,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#gatewayspec"
       },
+      "spec.gateway.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#gatewayspec"
+      },
+      "spec.gateway.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.gateway.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.gateway.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#gatewayspec"
@@ -455,6 +491,18 @@ export const fieldDocs: FieldDocs = {
       "spec.operate.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
+      },
+      "spec.operate.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.operate.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.operate.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.operate.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -656,6 +704,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
       },
+      "spec.tasklist.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.tasklist.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.tasklist.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.tasklist.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#webappspec"
@@ -716,6 +776,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#zeebespec"
       },
+      "spec.zeebe.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#zeebespec"
+      },
+      "spec.zeebe.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.zeebe.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.zeebe.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#zeebespec"
@@ -769,7 +841,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#adminpasswordstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or it follows the conditions of the components that\nthe cluster needs. The per-process conditions (ZeebeReady, GatewayReady,\nOperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear\nhere.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or it follows the conditions of the components that\nthe cluster needs. The per-process conditions (ZeebeReady, GatewayReady,\nOperateReady, TasklistReady, AdminReady, ConnectorsReady) and\nDisruptionBudgetsReady also appear here.",
         "anchor": "#camundaclusterstatus"
       },
       "status.connectorsServiceAccountName": {
@@ -909,6 +981,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.admin.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.admin.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1118,6 +1202,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#connectorsspec"
       },
+      "spec.cluster.connectors.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#connectorsspec"
+      },
+      "spec.cluster.connectors.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.connectors.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.connectors.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#connectorsspec"
@@ -1202,6 +1298,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#gatewayspec"
       },
+      "spec.cluster.gateway.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#gatewayspec"
+      },
+      "spec.cluster.gateway.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.gateway.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.gateway.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#gatewayspec"
@@ -1273,6 +1381,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.operate.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.operate.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1474,6 +1594,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
       },
+      "spec.cluster.tasklist.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.tasklist.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.tasklist.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.tasklist.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#webappspec"
@@ -1533,6 +1665,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.zeebe.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#zeebespec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#zeebespec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.zeebe.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1603,6 +1747,18 @@ export const fieldDocs: FieldDocs = {
       "spec.console.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#consolespec"
+      },
+      "spec.console.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#consolespec"
+      },
+      "spec.console.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.console.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.console.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1720,6 +1876,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.hub.restapi.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.restapi.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.hub.restapi.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.hub.restapi.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -1783,6 +1951,18 @@ export const fieldDocs: FieldDocs = {
       "spec.hub.websockets.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.hub.websockets.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.hub.websockets.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.hub.websockets.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1871,6 +2051,18 @@ export const fieldDocs: FieldDocs = {
       "spec.identity.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#identityspec"
+      },
+      "spec.identity.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#identityspec"
+      },
+      "spec.identity.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.identity.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.identity.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -1975,6 +2167,18 @@ export const fieldDocs: FieldDocs = {
       "spec.identityProvider.keycloak.externalUrl": {
         "description": "ExternalURL is the URL where browsers reach Keycloak, with the /auth\npath. It is the front-channel issuer of every token. Management\nIdentity uses the front-channel URL since 8.5.3, so the Identity pods\nmust also reach it. Management Identity administers Keycloak through\nthe Service that the Keycloak Operator creates, not through this URL.\n\nThe operator appends /realms/<realm> to this URL, so the URL has no\nquery and no fragment.",
         "anchor": "#managedkeycloakspec"
+      },
+      "spec.identityProvider.keycloak.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many Keycloak pods the drain of a node\ncan stop at the same time. By default, a Keycloak with two or more\nreplicas loses at most one pod at a time.",
+        "anchor": "#managedkeycloakspec"
+      },
+      "spec.identityProvider.keycloak.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.identityProvider.keycloak.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.identityProvider.keycloak.replicas": {
         "description": "Replicas is the number of Keycloak instances. Defaults to 1.",
@@ -2128,6 +2332,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.webModeler.restapi.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.webModeler.restapi.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.webModeler.restapi.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.webModeler.restapi.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -2191,6 +2407,18 @@ export const fieldDocs: FieldDocs = {
       "spec.webModeler.websockets.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
+      },
+      "spec.webModeler.websockets.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.webModeler.websockets.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.webModeler.websockets.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.webModeler.websockets.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -2293,7 +2521,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#attachedclusterstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, HubReady,\nManagementAuthReady, SecretsReady, MirroredSecretsReady,\nServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows DisruptionBudgetsReady and the conditions of the\ndeployed components. When all of them are True, a failed\nOptimizeCallbacksReady makes Ready False with its reason. The\nper-component conditions (KeycloakReady, IdentityReady, ConsoleReady,\nWebModelerReady, HubReady, ManagementAuthReady, SecretsReady,\nMirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and\nOptimizeCallbacksReady also appear here.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.downgrade": {
@@ -2624,6 +2852,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.importer.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.importer.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.importer.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.importer.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -2700,6 +2940,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.webapp.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.webapp.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.webapp.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.webapp.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -2733,7 +2985,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaoptimize"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check. Otherwise it follows the conditions of the two\nworkloads, and MirroredSecretsReady when the Optimize references a\nSecret in another namespace. The per-workload conditions (WebappReady,\nImporterReady) and MirroredSecretsReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check. Otherwise it follows the conditions of the two\nworkloads, DisruptionBudgetsReady, and MirroredSecretsReady when the\nOptimize references a Secret in another namespace. The per-workload\nconditions (WebappReady, ImporterReady), DisruptionBudgetsReady, and\nMirroredSecretsReady also appear here.",
         "anchor": "#camundaoptimizestatus"
       },
       "status.endpoints": {
@@ -5302,6 +5554,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.attachments.optimize.importer.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.attachments.optimize.importer.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.attachments.optimize.importer.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.attachments.optimize.importer.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -5374,6 +5638,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.attachments.optimize.webapp.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.attachments.optimize.webapp.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.attachments.optimize.webapp.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.attachments.optimize.webapp.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -5425,6 +5701,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.admin.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.admin.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.admin.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -5634,6 +5922,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#connectorsspec"
       },
+      "spec.cluster.connectors.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#connectorsspec"
+      },
+      "spec.cluster.connectors.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.connectors.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.connectors.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#connectorsspec"
@@ -5718,6 +6018,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#gatewayspec"
       },
+      "spec.cluster.gateway.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#gatewayspec"
+      },
+      "spec.cluster.gateway.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.gateway.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.gateway.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#gatewayspec"
@@ -5789,6 +6101,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.operate.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.operate.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.operate.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -5990,6 +6314,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#webappspec"
       },
+      "spec.cluster.tasklist.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#webappspec"
+      },
+      "spec.cluster.tasklist.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.tasklist.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.cluster.tasklist.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#webappspec"
@@ -6049,6 +6385,18 @@ export const fieldDocs: FieldDocs = {
       "spec.cluster.zeebe.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#zeebespec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#zeebespec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.cluster.zeebe.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.cluster.zeebe.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -6268,6 +6616,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#consoleoverrides"
       },
+      "spec.management.console.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#consoleoverrides"
+      },
+      "spec.management.console.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.console.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.management.console.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#consoleoverrides"
@@ -6360,6 +6720,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.management.hub.restapi.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.restapi.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.hub.restapi.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.management.hub.restapi.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -6403,6 +6775,18 @@ export const fieldDocs: FieldDocs = {
       "spec.management.hub.websockets.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.hub.websockets.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.hub.websockets.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.management.hub.websockets.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
@@ -6488,6 +6872,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#identityoverrides"
       },
+      "spec.management.identity.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#identityoverrides"
+      },
+      "spec.management.identity.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.identity.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.management.identity.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#identityoverrides"
@@ -6567,6 +6963,18 @@ export const fieldDocs: FieldDocs = {
       "spec.management.identityProvider.keycloak.externalUrl": {
         "description": "ExternalURL is the URL where browsers reach Keycloak, with the /auth\npath and no query and no fragment. The claim controller refuses this\nfield with the reason SlotConflict when the access section has a\nselection, because the access section then gives the URL. Without a\nselection, set it here.",
         "anchor": "#keycloakoverrides"
+      },
+      "spec.management.identityProvider.keycloak.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many Keycloak pods the drain of a node\ncan stop at the same time. By default, a Keycloak with two or more\nreplicas loses at most one pod at a time.",
+        "anchor": "#keycloakoverrides"
+      },
+      "spec.management.identityProvider.keycloak.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.identityProvider.keycloak.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.management.identityProvider.keycloak.replicas": {
         "description": "Replicas is the number of Keycloak instances. Defaults to 1.",
@@ -6660,6 +7068,18 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
       },
+      "spec.management.webModeler.restapi.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.webModeler.restapi.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.webModeler.restapi.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
       "spec.management.webModeler.restapi.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",
         "anchor": "#workloadspec"
@@ -6703,6 +7123,18 @@ export const fieldDocs: FieldDocs = {
       "spec.management.webModeler.websockets.podAnnotations": {
         "description": "PodAnnotations are extra annotations of the pods of this process. In a\nCamundaCluster, the keys camunda.io/config-hash and\ncamunda.io/service-account-hash belong to the operator, and a value for\nthem does not reach the pods.",
         "anchor": "#workloadspec"
+      },
+      "spec.management.webModeler.websockets.podDisruptionBudget": {
+        "description": "PodDisruptionBudget limits how many pods of this process the drain of a\nnode can stop at the same time. By default, a process with two or more\nreplicas loses at most one pod at a time. It has no effect on an\nembedded web application, and none on the importer of a CamundaOptimize,\nwhich runs one pod.",
+        "anchor": "#workloadspec"
+      },
+      "spec.management.webModeler.websockets.podDisruptionBudget.enabled": {
+        "description": "Enabled creates the PodDisruptionBudget. Defaults to true.",
+        "anchor": "#poddisruptionbudgetspec"
+      },
+      "spec.management.webModeler.websockets.podDisruptionBudget.maxUnavailable": {
+        "description": "MaxUnavailable is how many pods of the workload can be unavailable\nduring an eviction. Defaults to 1. Zeebe brokers need a majority of the\ncopies of each partition. With a replicationFactor of 3, at most 1\nbroker can be unavailable. With 5, at most 2 can.",
+        "anchor": "#poddisruptionbudgetspec"
       },
       "spec.management.webModeler.websockets.podLabels": {
         "description": "PodLabels are extra labels of the pods of this process.",

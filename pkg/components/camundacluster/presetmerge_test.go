@@ -54,9 +54,10 @@ func fullPreset() *v1.CamundaClusterPresetSpec {
 						corev1.ResourceMemory: resource.MustParse("2Gi"),
 					},
 				},
-				ExtraEnv:   []corev1.EnvVar{{Name: "JAVA_OPTS", Value: "-Xmx4g"}},
-				PodLabels:  map[string]string{"tier": "preset"},
-				Scheduling: &v1.SchedulingSpec{Tolerations: []corev1.Toleration{{Key: "preset-zeebe"}}},
+				ExtraEnv:            []corev1.EnvVar{{Name: "JAVA_OPTS", Value: "-Xmx4g"}},
+				PodLabels:           map[string]string{"tier": "preset"},
+				Scheduling:          &v1.SchedulingSpec{Tolerations: []corev1.Toleration{{Key: "preset-zeebe"}}},
+				PodDisruptionBudget: &v1.PodDisruptionBudgetSpec{Enabled: new(false)},
 			},
 			Partitions:        new(int32(3)),
 			ReplicationFactor: new(int32(3)),
@@ -67,8 +68,11 @@ func fullPreset() *v1.CamundaClusterPresetSpec {
 			},
 		},
 		Gateway: &v1.GatewaySpec{
-			Mode:         v1.ComponentModeStandalone,
-			WorkloadSpec: v1.WorkloadSpec{Replicas: new(int32(2))},
+			Mode: v1.ComponentModeStandalone,
+			WorkloadSpec: v1.WorkloadSpec{
+				Replicas:            new(int32(2)),
+				PodDisruptionBudget: &v1.PodDisruptionBudgetSpec{Enabled: new(false), MaxUnavailable: new(int32(2))},
+			},
 		},
 		Operate:    &v1.WebAppSpec{Mode: v1.ComponentModeStandalone},
 		Connectors: &v1.ConnectorsSpec{Enabled: new(true)},
@@ -159,6 +163,26 @@ func TestMergeSpec(t *testing.T) {
 					t,
 					v1.RetainPersistentVolumeClaimRetentionPolicyType,
 					got.Zeebe.PersistentVolumeClaimRetentionPolicy.WhenDeleted,
+				)
+			},
+		},
+		{
+			"podDisruptionBudget fields override individually",
+			v1.CamundaClusterSpec{
+				Gateway: &v1.GatewaySpec{WorkloadSpec: v1.WorkloadSpec{
+					PodDisruptionBudget: &v1.PodDisruptionBudgetSpec{Enabled: new(true)},
+				}},
+			},
+			func(t *testing.T, got v1.CamundaClusterSpec) {
+				assert.Equal(
+					t,
+					&v1.PodDisruptionBudgetSpec{Enabled: new(true), MaxUnavailable: new(int32(2))},
+					got.Gateway.PodDisruptionBudget,
+				)
+				assert.Equal(
+					t,
+					&v1.PodDisruptionBudgetSpec{Enabled: new(false)},
+					got.Zeebe.PodDisruptionBudget,
 				)
 			},
 		},

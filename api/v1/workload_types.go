@@ -64,6 +64,33 @@ func (in *ServiceAccountSpec) Creates() bool {
 	return in == nil || in.Create == nil || *in.Create
 }
 
+// PodDisruptionBudgetSpec configures the PodDisruptionBudget of one workload. It
+// limits how many pods of the workload evictions, such as those of a node
+// drain, can stop at the same time. The operator creates the budget only while
+// the workload has two or more replicas.
+//
+// Kubernetes refuses to evict a pod that two budgets match. So the operator
+// deletes its budget when another PodDisruptionBudget in the namespace selects
+// the pods of the workload or has its name. It never changes the other budget.
+type PodDisruptionBudgetSpec struct {
+	// Enabled creates the PodDisruptionBudget. Defaults to true.
+	// +optional
+	Enabled *bool `json:"enabled,omitempty"`
+	// MaxUnavailable is how many pods of the workload can be unavailable
+	// during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+	// copies of each partition. With a replicationFactor of 3, at most 1
+	// broker can be unavailable. With 5, at most 2 can.
+	// +kubebuilder:validation:Minimum=1
+	// +optional
+	MaxUnavailable *int32 `json:"maxUnavailable,omitempty"`
+}
+
+// IsEnabled reports whether the spec asks for a PodDisruptionBudget. An absent
+// spec and an unset enabled both mean true.
+func (in *PodDisruptionBudgetSpec) IsEnabled() bool {
+	return in == nil || in.Enabled == nil || *in.Enabled
+}
+
 // SchedulingSpec holds the scheduling constraints of the pods of a resource.
 // When a resource sets its own block, it replaces the complete scheduling
 // block of its preset. The two blocks never merge field by field.

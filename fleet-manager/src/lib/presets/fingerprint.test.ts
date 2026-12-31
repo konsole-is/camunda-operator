@@ -86,6 +86,31 @@ describe("fingerprintMoved", () => {
     expect(fingerprintMoved(none, enabledOnly)).toBe(true);
   });
 
+  it.each([
+    "zeebe",
+    "gateway",
+    "operate",
+    "tasklist",
+    "admin",
+    "connectors",
+  ] as const)("ignores the PodDisruptionBudget of %s", (block) => {
+    const budget = { podDisruptionBudget: { maxUnavailable: 2 } };
+    const preset: CamundaClusterPresetSpec = {
+      cluster: { version: "8.9.9", [block]: budget },
+    };
+    expect(fingerprintMoved(none, preset)).toBe(false);
+  });
+
+  it("moves for another change of a block with a PodDisruptionBudget", () => {
+    const preset: CamundaClusterPresetSpec = {
+      cluster: {
+        version: "8.9.9",
+        zeebe: { partitions: 3, podDisruptionBudget: { maxUnavailable: 2 } },
+      },
+    };
+    expect(fingerprintMoved(none, preset)).toBe(true);
+  });
+
   it("keeps an auth field that renders, such as the client id", () => {
     const client: CamundaClusterPresetSpec = {
       cluster: {

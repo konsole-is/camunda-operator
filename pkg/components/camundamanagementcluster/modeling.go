@@ -88,8 +88,8 @@ type modelingApp struct {
 	held bool
 	// pusher is the Secret that pairs the processes.
 	pusher *secret.Resource
-	// restapi and websockets are the Deployments, each with its Service.
-	restapi, websockets               *deployment.Resource
+	// restapi and websockets are the processes, each with its Service.
+	restapi, websockets               process
 	restapiService, websocketsService *corev1.Service
 }
 
@@ -185,7 +185,18 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", app.component, err)
 	}
 
-	workloads := feature.NewBooleanGate(app.deployed && !app.held)
+	restapi, err := processDeployment(in, app.restapi)
+	if err != nil {
+		return Built{}, err
+	}
+
+	websockets, err := processDeployment(in, app.websockets)
+	if err != nil {
+		return Built{}, err
+	}
+
+	runs := app.deployed && !app.held
+	workloads := feature.NewBooleanGate(runs)
 
 	// The Deployments go last, and the restapi Deployment, which writes the
 	// database, last of all. A component that reconciled without an error has
@@ -197,8 +208,8 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 		WithResource(app.pusher, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(restapiService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(app.websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
-		WithResource(app.restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
+		WithResource(websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
+		WithResource(restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -209,6 +220,12 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 	built := Built{Components: []*component.Component{comp}}
 	if app.deployed {
 		built.Ready = built.Components
+	}
+	for _, proc := range []process{app.websockets, app.restapi} {
+		built.budgetWorkloads = append(
+			built.budgetWorkloads,
+			budgetWorkload(in, proc.comp, proc.name, processPodLabels(in, proc), runs),
+		)
 	}
 
 	return built, nil
@@ -247,7 +264,7 @@ func pusherSecret(in Input, name, comp string, creds PusherCredentials) (*secret
 // surfaces of its block layered on top.
 func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 	template := podTemplate(in, proc.comp, proc.container)
-	template.Labels = labels.Merge(proc.podLabels, template.Labels)
+	template.Labels = processPodLabels(in, proc)
 
 	object := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
@@ -275,6 +292,12 @@ func processDeployment(in Input, proc process) (*deployment.Resource, error) {
 	}
 
 	return workload, nil
+}
+
+// processPodLabels returns the labels that the operator sets on the pods of
+// proc.
+func processPodLabels(in Input, proc process) map[string]string {
+	return labels.Merge(proc.podLabels, podLabels(in, proc.comp))
 }
 
 // restapiEnv renders the environment of the restapi container of app: its

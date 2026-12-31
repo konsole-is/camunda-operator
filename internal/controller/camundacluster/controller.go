@@ -38,10 +38,12 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 )
 
@@ -110,6 +112,10 @@ type CamundaClusterReconciler struct {
 	// for each cluster, so it records the Warning once and not once per
 	// reconcile.
 	refusals refusalMemo
+
+	// budgets records an event when a PodDisruptionBudget of another owner
+	// takes the place of one of this controller.
+	budgets disruptionbudgets.Reporter
 }
 
 // concurrentReconciles bounds the parallel reconciles. A rotation and an
@@ -143,6 +149,7 @@ const defaultRetryInterval = 30 * time.Second
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=get;list;watch
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
 
 // Reconcile converges a CamundaCluster. A paused cluster that is not being
@@ -159,6 +166,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
 			r.refusals.forget(req.NamespacedName)
+			r.budgets.Forget(req.NamespacedName)
 			observability.Forget(r.Metrics, new(v1.CamundaCluster).GetKind(), req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
@@ -292,6 +300,13 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	r.recordIgnoredClassChange(&cluster, storage, in.Effective.StorageClassName())
 	r.recordUnplaceableReplicas(&cluster, in)
 
+	// Read before the credential: a rotation sets the new password in the
+	// cluster, and a failed list after it leaves the old one in the Secret.
+	in.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &cluster)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
 	cred, err := r.resolveAdminCredential(ctx, &cluster, in, storage)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -303,6 +318,8 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	r.budgets.Report(r.EventRecorder, &cluster, built.budgets.Yields)
+
 	// Read before the components stage their own conditions: stageFailure
 	// needs the AdminSecretReady that the server holds, not the healthy one
 	// that the Secret component is about to write over it.
@@ -310,21 +327,10 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		DeepCopy()
 
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
+	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.budgets))
 
 	cred.stageFailure(&cluster, priorAdminSecret)
-	// The claim reason is the gate that Suspended reports to extensions and
-	// backups, so it stays while the apply fails. The message carries the
-	// error, and the component conditions carry the state of each workload.
-	switch {
-	case len(cluster.SuspensionHolds()) > 0:
-		conditions.Stage(&cluster, suspensionHeld(&cluster, reconcileErr))
-	case in.Storage.Holder != nil:
-		conditions.Stage(&cluster, storageHeld(&cluster, in.Storage.Holder, reconcileErr))
-	case in.Storage.Handover != nil:
-		conditions.Stage(&cluster, storageHandover(&cluster, in.Storage.Handover, reconcileErr))
-	default:
-		conditions.Stage(&cluster, conditions.Aggregate(&cluster, built.ready...))
-	}
+	stageReady(&cluster, in, built.ready, reconcileErr)
 	cluster.Status.Volumes = storage.volumes()
 	// A refused apply leaves the processes on what they run.
 	if !built.anyFailed(failed, components.ManagementComponents(in.Effective)...) {
@@ -370,6 +376,30 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	}
 
 	return ctrl.Result{RequeueAfter: wait}, nil
+}
+
+// stageReady stages Ready after an apply of the components: the hold on the
+// cluster or on its backend when there is one, and otherwise the aggregate of
+// the components in ready. reconcileErr is the error of the apply, or nil.
+func stageReady(
+	cluster *v1.CamundaCluster,
+	in components.Input,
+	ready []*component.Component,
+	reconcileErr error,
+) {
+	// The claim reason is the gate that Suspended reports to extensions and
+	// backups, so it stays while the apply fails. The message carries the
+	// error, and the component conditions carry the state of each workload.
+	switch {
+	case len(cluster.SuspensionHolds()) > 0:
+		conditions.Stage(cluster, suspensionHeld(cluster, reconcileErr))
+	case in.Storage.Holder != nil:
+		conditions.Stage(cluster, storageHeld(cluster, in.Storage.Holder, reconcileErr))
+	case in.Storage.Handover != nil:
+		conditions.Stage(cluster, storageHandover(cluster, in.Storage.Handover, reconcileErr))
+	default:
+		conditions.Stage(cluster, conditions.Aggregate(cluster, ready...))
+	}
 }
 
 // reportFailedPreCheck stages the failure of a pre-check on Ready, holds at
@@ -514,11 +544,13 @@ func (r *CamundaClusterReconciler) retryInterval() time.Duration {
 }
 
 // clusterComponents are the components of one cluster: all of them are
-// reconciled in order, and the ready ones make up Ready.
+// reconciled in order, and the ready ones make up Ready. The components in the
+// field budgets are also in the field ready, but not in the field all.
 type clusterComponents struct {
 	all       []*component.Component
 	ready     []*component.Component
 	processes map[string]*component.Component
+	budgets   disruptionbudget.Budgets
 }
 
 // anyFailed reports whether the process component of one of names is in
@@ -533,16 +565,14 @@ func (c clusterComponents) anyFailed(failed map[*component.Component]bool, names
 	return false
 }
 
-// buildComponents builds every component of the cluster in reconcile order:
-// the admin Secret, the mirrored Secrets, then one component per process.
+// buildComponents builds every component of the cluster in reconcile order.
 // Every component is always built, so a switch of the authentication method,
 // a reference that went away, or a topology change deletes what is no longer
-// needed through its gate. Only the admin Secret of a basic-auth cluster, the
-// mirrored Secrets when a referenced Secret lives outside the cluster
-// namespace, and the enabled processes take part in Ready, so Ready never
-// reports Disabled. The admin credential comes from resolveAdminCredential:
-// the password stays stable after creation, a delete of the Secret replaces
-// it, and spec.auth.basic.passwordRotation rotates it through the user API.
+// needed through its gate. No component that is gated off takes part in
+// Ready, so Ready never reports Disabled. The admin credential comes from
+// resolveAdminCredential: the password stays stable after creation, a delete
+// of the Secret replaces it, and spec.auth.basic.passwordRotation rotates it
+// through the user API.
 func (r *CamundaClusterReconciler) buildComponents(
 	cluster *v1.CamundaCluster,
 	in components.Input,
@@ -586,6 +616,12 @@ func (r *CamundaClusterReconciler) buildComponents(
 		add(pc.Component, pc.Process.Enabled)
 		comps.processes[pc.Process.Component] = pc.Component
 	}
+
+	comps.budgets, err = components.Budgets(in)
+	if err != nil {
+		return clusterComponents{}, err
+	}
+	comps.ready = append(comps.ready, comps.budgets.Components...)
 
 	return comps, nil
 }

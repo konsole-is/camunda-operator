@@ -12,4 +12,5 @@ export const CAMUNDA_CLUSTER_PLACEMENT: PlacementMap<CoreCamundaClusterCondition
     ConnectorsReady: "connectors",
     AdminSecretReady: "resource",
     MirroredSecretsReady: "resource",
+    DisruptionBudgetsReady: "resource",
   };

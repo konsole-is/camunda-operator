@@ -567,7 +567,35 @@ func startWebModelerPod(s scenario) *corev1.Pod {
 func refuseDeployment(key client.ObjectKey) {
 	GinkgoHelper()
 
-	name := "refuse-" + key.Name
+	selector := map[string]string{"probe": "refused"}
+	refuseWrites(
+		"refuse-"+key.Name,
+		admissionregistrationv1.Rule{
+			APIGroups:   []string{"apps"},
+			APIVersions: []string{"v1"},
+			Resources:   []string{"deployments"},
+		},
+		"object.metadata.namespace != '"+key.Namespace+"' || object.metadata.name != '"+key.Name+"'",
+		&appsv1.Deployment{
+			ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
+			Spec: appsv1.DeploymentSpec{
+				Selector: &metav1.LabelSelector{MatchLabels: selector},
+				Template: corev1.PodTemplateSpec{
+					ObjectMeta: metav1.ObjectMeta{Labels: selector},
+					Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: "probe"}}},
+				},
+			},
+		},
+	)
+}
+
+// refuseWrites creates an admission policy called name that refuses each create
+// and update of a resource in rule for which the CEL expression allowed is
+// false. It waits until the API server refuses probe. The policy goes away with
+// the spec.
+func refuseWrites(name string, rule admissionregistrationv1.Rule, allowed string, probe client.Object) {
+	GinkgoHelper()
+
 	policy := &admissionregistrationv1.ValidatingAdmissionPolicy{
 		ObjectMeta: metav1.ObjectMeta{Name: name},
 		Spec: admissionregistrationv1.ValidatingAdmissionPolicySpec{
@@ -578,18 +606,11 @@ func refuseDeployment(key client.ObjectKey) {
 							admissionregistrationv1.Create,
 							admissionregistrationv1.Update,
 						},
-						Rule: admissionregistrationv1.Rule{
-							APIGroups:   []string{"apps"},
-							APIVersions: []string{"v1"},
-							Resources:   []string{"deployments"},
-						},
+						Rule: rule,
 					},
 				}},
 			},
-			Validations: []admissionregistrationv1.Validation{{
-				Expression: "object.metadata.namespace != '" + key.Namespace + "' || " +
-					"object.metadata.name != '" + key.Name + "'",
-			}},
+			Validations: []admissionregistrationv1.Validation{{Expression: allowed}},
 		},
 	}
 	binding := &admissionregistrationv1.ValidatingAdmissionPolicyBinding{
@@ -606,21 +627,9 @@ func refuseDeployment(key client.ObjectKey) {
 		Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, policy))).To(Succeed())
 	})
 
-	selector := map[string]string{"probe": "refused"}
-	probe := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{Name: key.Name, Namespace: key.Namespace},
-		Spec: appsv1.DeploymentSpec{
-			Selector: &metav1.LabelSelector{MatchLabels: selector},
-			Template: corev1.PodTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{Labels: selector},
-				Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "probe", Image: "probe"}}},
-			},
-		},
-	}
 	Eventually(func(g Gomega) {
-		err := k8sClient.Create(ctx, probe.DeepCopy(), client.DryRunAll)
-		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).
-			To(BeTrue(), "the policy refuses the Deployment")
+		err := k8sClient.Create(ctx, probe.DeepCopyObject().(client.Object), client.DryRunAll)
+		g.Expect(apierrors.IsInvalid(err) || apierrors.IsForbidden(err)).To(BeTrue(), "the policy refuses the probe")
 	}, timeout, interval).Should(Succeed())
 }
 

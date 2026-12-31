@@ -11,6 +11,7 @@ export const MANAGEMENT_CLUSTER_PLACEMENT: PlacementMap<CoreCamundaManagementClu
     HubReady: "hub",
     SecretsReady: "resource",
     MirroredSecretsReady: "resource",
+    DisruptionBudgetsReady: "resource",
     ServiceAccountsReady: "resource",
     ManagementAuthReady: "resource",
     OptimizeCallbacksReady: "resource",

@@ -59,6 +59,7 @@ const OUTSIDE_POD = new Set([
   "storageSize",
   "storageClassName",
   "persistentVolumeClaimRetentionPolicy",
+  "podDisruptionBudget",
 ]);
 
 // The operator applies these fields of an embedded process to its host.

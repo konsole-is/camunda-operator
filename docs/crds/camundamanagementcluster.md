@@ -60,6 +60,24 @@ The operator creates these Deployments in the namespace of the resource, and one
 
 In the `keycloak` mode the operator also creates a `Keycloak` resource named `my-management-keycloak`. The Keycloak Operator runs it behind the Service `my-management-keycloak-service`, on port 8080.
 
+Each Deployment with two or more replicas, and a Keycloak with two or more, gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of the component changes the limit or removes the budget:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementCluster
+metadata:
+  name: my-management
+  namespace: my-management-ns
+spec:
+  identity:
+    replicas: 3
+    podDisruptionBudget:
+      maxUnavailable: 2
+  # ... the rest of your management cluster
+```
+
+For Keycloak, the block is `spec.identityProvider.keycloak.podDisruptionBudget`. See [Drain a node](../guides/operations.md#drain-a-node).
+
 A component runs while its block is set. Remove `spec.console`, `spec.webModeler`, or `spec.hub` to remove its workloads.
 
 The minor of `spec.identity.version` decides which web applications the plane can run:
@@ -826,7 +844,7 @@ In the `keycloak` mode, an orchestration cluster that uses OIDC signs in at the 
 
 Deleting the `CamundaManagementCluster` removes:
 
-- Every Deployment, Service, and generated Secret.
+- Every Deployment, PodDisruptionBudget, Service, and generated Secret.
 - Every ServiceAccount that the operator created. An account with `create: false` stays.
 - The `Keycloak` resource in the `keycloak` mode, and its pods.
 - The `ManagementAuthConfig`. A `CamundaOptimize` that reads it then reports `InvalidReference`.
@@ -872,6 +890,8 @@ status:
 | `MirroredSecretsReady` | `Healthy` / `Disabled` | The copies of the Secrets that the [CamundaPlatformConfig](camundaplatformconfig.md) names are in place, or there is no such Secret. | Nothing. |
 | `SecretsReady` | `Healthy` / `Disabled` | The generated Secrets are in place, or the mode generates none (`oidc`). | Nothing. |
 | `ServiceAccountsReady` | `Healthy` | The ServiceAccounts that the operator creates are in place. | Nothing. |
+| `DisruptionBudgetsReady` | `Healthy` | Every PodDisruptionBudget that the plane needs is applied, or it needs none. | Nothing. |
+| `DisruptionBudgetsReady` | `Error` | The operator failed to apply or delete a PodDisruptionBudget, for example because an admission policy refused it. The workloads run without waiting for it. | Read the message. The operator tries again. See [Drain a node](../guides/operations.md#drain-a-node). |
 | `KeycloakReady` | `Healthy` | The Keycloak Operator reports the Keycloak ready. | Nothing. |
 | `KeycloakReady` | absent | The Kubernetes cluster does not serve the `Keycloak` kind. | In the `keycloak` mode, install the Keycloak Operator. Otherwise, nothing. |
 | `KeycloakReady` | `Creating` / `Updating` | The Keycloak Operator rolls the Keycloak pods. | Wait. |

@@ -33,6 +33,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
@@ -179,7 +180,13 @@ func identityComponents(in Input) (Built, error) {
 
 	comps := []*component.Component{comp}
 
-	return Built{Components: comps, Ready: comps}, nil
+	return Built{
+		Components: comps,
+		Ready:      comps,
+		budgetWorkloads: []disruptionbudget.Workload{
+			budgetWorkload(in, ComponentIdentity, IdentityName(in.Cluster), podLabels(in, ComponentIdentity), true),
+		},
+	}, nil
 }
 
 // identityOptimizeURLs renders the ConfigMap that carries the Optimize root
