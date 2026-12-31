@@ -1,4 +1,5 @@
 import { requireRoute } from "@/lib/auth/access";
+import { keepAlive } from "@/lib/keep-alive";
 import {
   PodLogNotFound,
   type PodLogRequest,
@@ -86,7 +87,11 @@ function events(
   const frame = (event: string, data: unknown) =>
     encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   const reader = lines.getReader();
+  let stopKeepAlive: (() => void) | undefined;
   return new ReadableStream<Uint8Array>({
+    start(controller) {
+      stopKeepAlive = keepAlive(controller);
+    },
     async pull(controller) {
       try {
         const { done, value } = await reader.read();
@@ -101,9 +106,11 @@ function events(
           frame("failure", { message: `The log stream of pod ${pod} broke` }),
         );
       }
+      stopKeepAlive?.();
       controller.close();
     },
     cancel() {
+      stopKeepAlive?.();
       return reader.cancel();
     },
   });

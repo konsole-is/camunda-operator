@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { KubeConfig } from "@kubernetes/client-node";
-import { test as base } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 import { OBSERVE_FILE_VARIABLE } from "../../src/lib/observe/observe-variable";
 import { KubeError, kubeRequest } from "../../test/scenarios/kube";
 import { type Scenario, openScenario } from "../../test/scenarios/loader";
@@ -9,7 +9,7 @@ import { DOCS_NOW, DOCS_PROJECT } from "../docs-images";
 import { type EnvtestApp, startEnvtestApp } from "../envtest-app";
 import { type PrometheusStub, startPrometheusStub } from "./prometheus-stub";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** APP_USER is the user of the app. It holds the RBAC of the chart and nothing more. */
 export const APP_USER = "fleet-manager-scenarios";
@@ -44,7 +44,8 @@ type ScenarioApps = { open(file: string): Promise<ScenarioApp> };
  * gets its own envtest, the scenario, and a server of the envtest build
  * that reads the scenario as APP_USER. The tests of a file share them and
  * run in order. baseURL is the app. In the docs project, the page and the
- * app server read DOCS_NOW as the time.
+ * app server read DOCS_NOW as the time. A test fails when its page breaks a
+ * rule of the Content-Security-Policy.
  */
 export const test = base.extend<
   { scenario: ScenarioHandle; scenarioApp: ScenarioApp },
@@ -87,7 +88,13 @@ export const test = base.extend<
     if (testInfo.project.name === DOCS_PROJECT) {
       await page.clock.setFixedTime(DOCS_NOW);
     }
+    const violations: string[] = [];
+    page.on("console", (message) => {
+      if (message.text().includes("Content Security Policy"))
+        violations.push(`${page.url()}: ${message.text()}`);
+    });
     await provide(page);
+    expect(violations).toEqual([]);
   },
 });
 

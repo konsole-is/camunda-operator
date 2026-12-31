@@ -10,6 +10,7 @@ import {
   KubernetesObjectApi,
   PatchStrategy,
 } from "@kubernetes/client-node";
+import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from "vitest";
 import { ping } from "@/app/dev/watch-probe/actions";
 import {
@@ -80,6 +81,10 @@ import { GET as partitionsRoute } from "@/app/api/partitions/route";
 import { GET as usageRoute } from "@/app/api/usage/route";
 import { GET as warningsRoute } from "@/app/api/warnings/route";
 import { GET as watchRoute } from "@/app/api/watch/route";
+import { GET as callbackRoute } from "@/app/auth/callback/route";
+import { GET as sessionRoute } from "@/app/auth/session/route";
+import { GET as signInRoute } from "@/app/auth/sign-in/route";
+import { POST as signOutRoute } from "@/app/auth/sign-out/route";
 import { defaultCache } from "@/lib/k8s/cache";
 import { get } from "@/lib/k8s/read";
 import * as secrets from "@/lib/secrets";
@@ -92,6 +97,7 @@ import type {
   Preview,
   WriteResult,
 } from "@/lib/write/types";
+import { LOGIN_ENV, signInAt, stubProvider } from "../fakes/login";
 import { ada } from "../fakes/people";
 import { kubeRequest } from "../scenarios/kube";
 
@@ -304,7 +310,81 @@ async function watchText(watch: string): Promise<string> {
   return text;
 }
 
+// withLogin runs call with a login whose client secret is the password of
+// the Secret leak. The token endpoint refuses each request and sends back
+// what it got, which refused holds too.
+async function withLogin(
+  call: (refused: readonly string[]) => Promise<string>,
+): Promise<string> {
+  const provider = stubProvider();
+  // HTTP Basic encodes the secret, so the answer does not hold its text.
+  provider.metadata = {
+    token_endpoint_auth_methods_supported: ["client_secret_post"],
+  };
+  const refused: string[] = [];
+  const { fetch } = globalThis;
+  for (const [name, value] of Object.entries(LOGIN_ENV))
+    vi.stubEnv(name, value);
+  vi.stubEnv("FLEET_AUTH_CLIENT_SECRET", values.password);
+  vi.stubGlobal("fetch", async (url: string | URL, init?: RequestInit) => {
+    if (!String(url).startsWith(LOGIN_ENV.FLEET_AUTH_ISSUER_URL))
+      return fetch(url, init);
+    const request = new Request(url, init);
+    if (!request.url.endsWith("/token")) return provider.handle(request);
+    const got = await request.text();
+    refused.push(got);
+    return Response.json(
+      { error: "invalid_client", error_description: got },
+      { status: 401 },
+    );
+  });
+  try {
+    return await call(refused);
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  }
+}
+
+const signIn = () =>
+  signInRoute(new NextRequest("http://localhost/auth/sign-in"));
+
+const wholeText = async (response: Response) =>
+  `${JSON.stringify([...response.headers])} ${await response.text()}`;
+
 const ROUTE_CALLS: Record<string, () => Promise<string>> = {
+  "auth/sign-in": () =>
+    withLogin(async () => {
+      const response = await signIn();
+      expect(response.headers.get("Location")).toContain(
+        LOGIN_ENV.FLEET_AUTH_ISSUER_URL,
+      );
+      return wholeText(response);
+    }),
+  "auth/callback": () =>
+    withLogin(async (refused) => {
+      const start = await signIn();
+      const back = await signInAt(
+        stubProvider(),
+        start.headers.get("Location")!,
+        "ada",
+      );
+      const response = await callbackRoute(
+        new NextRequest(back, {
+          headers: { cookie: start.headers.getSetCookie()[0].split(";")[0] },
+        }),
+      );
+      expect(response.headers.get("Location")).toContain("/auth/failed");
+      expect(refused).toEqual([expect.stringContaining(values.password)]);
+      return wholeText(response);
+    }),
+  "auth/session": async () => wholeText(await sessionRoute()),
+  "auth/sign-out": async () =>
+    wholeText(
+      signOutRoute(
+        new NextRequest("http://localhost/auth/sign-out", { method: "POST" }),
+      ),
+    ),
   "api/controller-pods": async () =>
     (
       await controllerPodsRoute(

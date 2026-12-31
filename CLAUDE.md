@@ -142,7 +142,7 @@ make fleet-lint             # fleet-manager/ only: eslint, prettier --check, tsc
 make fleet-test             # fleet-manager/ only: vitest; needs make setup-envtest; keeps the log and a JUnit report in fleet-manager/test-reports
 make fleet-build            # fleet-manager/ only: next build
 make fleet-generate         # then `git status --porcelain fleet-manager/src/generated` prints nothing
-make fleet-app-test         # fleet-manager/ only: no test page or test reader in the production build, shared watch check; needs make setup-envtest
+make fleet-app-test         # fleet-manager/ only: no test page or test reader in the production build, shared watch check, sign-in with a stub OIDC provider; needs make setup-envtest and openssl
 make fleet-stories-test     # fleet-manager/ only: each Storybook story and one Docs page under a sub-path, screenshots into fleet-manager/ui-stories, axe, load, render, play, target size, and request checks
 make fleet-scenarios        # then `git status --porcelain fleet-manager/e2e/scenarios` prints nothing; needs make setup-envtest
 make fleet-scenarios-test   # fleet-manager/ only: the pages in Playwright on the page scenarios, screenshots into fleet-manager/ui-pages, axe check; needs make setup-envtest

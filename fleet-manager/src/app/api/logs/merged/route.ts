@@ -1,4 +1,5 @@
 import { requireRoute } from "@/lib/auth/access";
+import { keepAlive } from "@/lib/keep-alive";
 import { MAX_LOG_STREAMS } from "@/lib/observe/logs";
 import {
   PodLogNotFound,
@@ -83,6 +84,7 @@ function merged(
   const encoder = new TextEncoder();
   const readers: ReadableStreamDefaultReader<string>[] = [];
   let cancelled = false;
+  let stopKeepAlive: (() => void) | undefined;
   let waiting: (() => void)[] = [];
   const wake = () => {
     const woken = waiting;
@@ -92,6 +94,7 @@ function merged(
   return new ReadableStream<Uint8Array>(
     {
       start(controller) {
+        stopKeepAlive = keepAlive(controller);
         // A log is read only while the client reads the answer, so a slow
         // client does not grow the queue of this process.
         const demand = async () => {
@@ -144,6 +147,7 @@ function merged(
           }
         };
         void Promise.all(reqs.map(follow)).then(() => {
+          stopKeepAlive?.();
           if (!cancelled) controller.close();
         });
       },
@@ -152,6 +156,7 @@ function merged(
       },
       async cancel() {
         cancelled = true;
+        stopKeepAlive?.();
         wake();
         await Promise.all(readers.map((r) => r.cancel()));
       },
