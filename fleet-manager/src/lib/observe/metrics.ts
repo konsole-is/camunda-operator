@@ -111,13 +111,13 @@ export function chartsOf(
 }
 
 /**
- * componentMetrics returns charts for the component over the range ending
- * at now. Camunda charts depend on the cluster version. Brokers and managed
- * storage include volume capacity. Optimize has no charts unless the
- * cluster has a CamundaOptimize, whose pods supply the metrics.
- * A missing cluster gives undefined. Without a Prometheus URL it returns
- * "notConfigured" without reading pods. Cache and settings errors reject
- * the call.
+ * componentMetrics returns charts over the range ending at now. A missing
+ * cluster gives undefined. Camunda charts depend on the cluster version.
+ * Optimize needs a CamundaOptimize whose pods supply the metrics.
+ * Brokers and managed storage include volumeCapacity. If the read of
+ * persistent volume claims fails, volumeCapacity is "unread". Other cache
+ * and settings errors reject the call. Without a Prometheus URL the call
+ * returns "notConfigured" without reading pods.
  */
 export async function componentMetrics(
   namespace: string,
