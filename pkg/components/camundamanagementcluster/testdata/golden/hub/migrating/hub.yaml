@@ -260,25 +260,3 @@ spec:
           requests:
             memory: 1Gi
       serviceAccountName: my-management-hub
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: hub-restapi
-    camunda.io/management-cluster: my-management
-  name: my-management-hub-restapi
-  namespace: camunda
-spec:
-  maxUnavailable: 1
-  selector:
-    matchLabels:
-      camunda.io/component: hub-restapi
-      camunda.io/management-cluster: my-management
-  unhealthyPodEvictionPolicy: AlwaysAllow
-status:
-  currentHealthy: 0
-  desiredHealthy: 0
-  disruptionsAllowed: 0
-  expectedPods: 0

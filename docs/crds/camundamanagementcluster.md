@@ -884,6 +884,8 @@ status:
 | `MirroredSecretsReady` | `Healthy` / `Disabled` | The copies of the Secrets that the [CamundaPlatformConfig](camundaplatformconfig.md) names are in place, or there is no such Secret. | Nothing. |
 | `SecretsReady` | `Healthy` / `Disabled` | The generated Secrets are in place, or the mode generates none (`oidc`). | Nothing. |
 | `ServiceAccountsReady` | `Healthy` | The ServiceAccounts that the operator creates are in place. | Nothing. |
+| `DisruptionBudgetsReady` | `Healthy` | Every PodDisruptionBudget that the plane needs is applied, or it needs none. | Nothing. |
+| `DisruptionBudgetsReady` | `Error` | The operator failed to apply or delete a PodDisruptionBudget, for example because an admission policy refused it. The workloads run without waiting for it. | Read the message. The operator tries again. See [Drain a node](../guides/operations.md#drain-a-node). |
 | `KeycloakReady` | `Healthy` | The Keycloak Operator reports the Keycloak ready. | Nothing. |
 | `KeycloakReady` | absent | The Kubernetes cluster does not serve the `Keycloak` kind. | In the `keycloak` mode, install the Keycloak Operator. Otherwise, nothing. |
 | `KeycloakReady` | `Creating` / `Updating` | The Keycloak Operator rolls the Keycloak pods. | Wait. |

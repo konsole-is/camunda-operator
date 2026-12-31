@@ -198,25 +198,9 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 	runs := app.deployed && !app.held
 	workloads := feature.NewBooleanGate(runs)
 
-	restapiBudget, err := workloadBudget(
-		in, app.restapi.comp, app.restapi.name, processPodLabels(in, app.restapi), runs,
-	)
-	if err != nil {
-		return Built{}, err
-	}
-
-	websocketsBudget, err := workloadBudget(
-		in, app.websockets.comp, app.websockets.name, processPodLabels(in, app.websockets), runs,
-	)
-	if err != nil {
-		return Built{}, err
-	}
-
-	// The restapi Deployment, which writes the database, goes after
-	// everything else that the application needs. The budgets follow, so that
-	// a budget that the API server refuses never holds back a Deployment.
-	// The status relies on this order: it counts the Deployments as applied
-	// when only a write of a budget failed.
+	// The Deployments go last, and the restapi Deployment, which writes the
+	// database, last of all. A component that reconciled without an error has
+	// then applied it too.
 	comp, err := component.NewComponentBuilder().
 		WithName(app.component).
 		WithConditionType(component.ConditionType(app.condition)).
@@ -226,8 +210,6 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 		WithResource(websocketsService, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
 		WithResource(websockets, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
 		WithResource(restapi, component.GatedBy(workloads), component.DeleteOnlyIfOwned()).
-		WithResource(websocketsBudget.Resource, websocketsBudget.Options...).
-		WithResource(restapiBudget.Resource, restapiBudget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -239,8 +221,12 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 	if app.deployed {
 		built.Ready = built.Components
 	}
-	built.addBudgetYield(websocketsBudget)
-	built.addBudgetYield(restapiBudget)
+	for _, proc := range []process{app.websockets, app.restapi} {
+		built.budgetWorkloads = append(
+			built.budgetWorkloads,
+			budgetWorkload(in, proc.comp, proc.name, processPodLabels(in, proc), runs),
+		)
+	}
 
 	return built, nil
 }

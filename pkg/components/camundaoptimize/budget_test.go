@@ -28,41 +28,38 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
-// appliedBudgets returns the names of the budgets that the components of in
-// apply.
-func appliedBudgets(t *testing.T, in Input) []string {
+// builtBudgets returns the names of the budgets that the operator applies for
+// in, and the budgets that take the place of one.
+func builtBudgets(t *testing.T, in Input) ([]string, []disruptionbudget.Yield) {
 	t.Helper()
 
-	comps, err := Build(in)
+	budgets, err := Budgets(in)
 	require.NoError(t, err)
 	var names []string
-	for _, comp := range comps {
-		for _, obj := range previewObjects(t, comp) {
-			if budget, ok := obj.(*policyv1.PodDisruptionBudget); ok {
-				names = append(names, budget.Name)
-			}
-		}
+	for _, obj := range previewObjects(t, budgets.Component) {
+		names = append(names, obj.GetName())
 	}
 
-	return names
+	return names, budgets.Yields
 }
 
 func TestOnlyAWebappWithTwoReplicasHasABudget(t *testing.T) {
 	in := fixtureMinimal(t)
-	assert.Empty(t, appliedBudgets(t, in))
+	names, _ := builtBudgets(t, in)
+	assert.Empty(t, names)
 
 	in.Optimize.Spec.Webapp = &v1.WorkloadSpec{Replicas: new(int32(2))}
 	in.Optimize.Spec.Importer = &v1.WorkloadSpec{PodDisruptionBudget: &v1.PodDisruptionBudgetSpec{Enabled: new(true)}}
-	assert.Equal(t, []string{WorkloadName(in.Optimize, ComponentWebapp)}, appliedBudgets(t, in))
+	names, _ = builtBudgets(t, in)
+	assert.Equal(t, []string{WorkloadName(in.Optimize, ComponentWebapp)}, names)
 
 	in.Optimize.Spec.Webapp.PodDisruptionBudget = &v1.PodDisruptionBudgetSpec{Enabled: new(false)}
-	assert.Empty(t, appliedBudgets(t, in))
+	names, _ = builtBudgets(t, in)
+	assert.Empty(t, names)
 }
 
 func TestABudgetOfTheUserTakesThePlaceOfTheOneOfTheWebapp(t *testing.T) {
 	in := fixtureRealistic(t)
-	assert.Nil(t, BudgetYield(in))
-
 	in.OtherBudgets = []policyv1.PodDisruptionBudget{{
 		ObjectMeta: metav1.ObjectMeta{Name: "mine", Namespace: fixtureNamespace},
 		Spec: policyv1.PodDisruptionBudgetSpec{
@@ -70,14 +67,15 @@ func TestABudgetOfTheUserTakesThePlaceOfTheOneOfTheWebapp(t *testing.T) {
 		},
 	}}
 
-	assert.Empty(t, appliedBudgets(t, in))
+	names, yields := builtBudgets(t, in)
+	assert.Empty(t, names)
 	assert.Equal(
 		t,
-		&disruptionbudget.Yield{
+		[]disruptionbudget.Yield{{
 			Workload:    WorkloadName(in.Optimize, ComponentWebapp),
 			Budget:      "mine",
 			SelectsPods: true,
-		},
-		BudgetYield(in),
+		}},
+		yields,
 	)
 }

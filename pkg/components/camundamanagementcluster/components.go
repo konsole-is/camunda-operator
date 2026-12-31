@@ -17,8 +17,6 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
-	"fmt"
-
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -37,13 +35,10 @@ type Built struct {
 	// BudgetYields are the PodDisruptionBudgets that take the place of the
 	// ones that the operator creates for the workloads.
 	BudgetYields []disruptionbudget.Yield
-}
 
-// addBudgetYield records the budget that takes the place of budget, if any.
-func (b *Built) addBudgetYield(budget disruptionbudget.Budget) {
-	if budget.YieldsTo != nil {
-		b.BudgetYields = append(b.BudgetYields, *budget.YieldsTo)
-	}
+	// budgetWorkloads are the workloads that a builder hands to the component
+	// of the PodDisruptionBudgets.
+	budgetWorkloads []disruptionbudget.Workload
 }
 
 // The probe timings of the management plane. The startup probe allows five
@@ -77,8 +72,7 @@ var builders = []func(Input) (Built, error){
 	hubComponents,
 }
 
-// Build renders every component of one management plane, in the order the
-// builders are registered.
+// Build renders every component of one management plane, in reconcile order.
 func Build(in Input) (Built, error) {
 	var built Built
 	for _, build := range builders {
@@ -88,22 +82,29 @@ func Build(in Input) (Built, error) {
 		}
 		built.Components = append(built.Components, rendered.Components...)
 		built.Ready = append(built.Ready, rendered.Ready...)
-		built.BudgetYields = append(built.BudgetYields, rendered.BudgetYields...)
+		built.budgetWorkloads = append(built.budgetWorkloads, rendered.budgetWorkloads...)
 	}
+
+	budgets, err := disruptionbudget.Build(built.budgetWorkloads, in.OtherBudgets)
+	if err != nil {
+		return Built{}, err
+	}
+	built.Components = append(built.Components, budgets.Component)
+	built.Ready = append(built.Ready, budgets.Component)
+	built.BudgetYields = budgets.Yields
 
 	return built, nil
 }
 
-// workloadBudget builds the PodDisruptionBudget of the workload comp, which
-// the operator applies under the name of the workload. podLabels are the
-// labels that the operator sets on the pods. The labels of the workload block
-// join them.
-func workloadBudget(
+// budgetWorkload describes the workload comp, which is called name, to its
+// PodDisruptionBudget. podLabels are the labels that the operator sets on the
+// pods. The labels of the workload block join them.
+func budgetWorkload(
 	in Input,
 	comp, name string,
 	podLabels map[string]string,
 	runs bool,
-) (disruptionbudget.Budget, error) {
+) disruptionbudget.Workload {
 	spec := in.workload(comp)
 	budgetSpec := spec.PodDisruptionBudget
 	selector := discoveryLabels(in, comp)
@@ -113,7 +114,7 @@ func workloadBudget(
 		selector[keycloakAppLabel] = keycloakApp
 	}
 
-	budget, err := disruptionbudget.Build(disruptionbudget.Workload{
+	return disruptionbudget.Workload{
 		Namespace: in.Cluster.Namespace,
 		Name:      name,
 		Labels:    managedLabels(in, comp),
@@ -122,12 +123,7 @@ func workloadBudget(
 		Runs:      runs,
 		Replicas:  in.replicas(comp),
 		Spec:      budgetSpec,
-	}, in.OtherBudgets)
-	if err != nil {
-		return disruptionbudget.Budget{}, fmt.Errorf("building the %s component: %w", comp, err)
 	}
-
-	return budget, nil
 }
 
 // managedLabels returns the labels of an object that the operator applies for

@@ -689,12 +689,12 @@ type CamundaManagementClusterStatus struct {
 	// the ManagementAuthConfig is the first failed step, Ready holds
 	// WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when
 	// spec.identity.admin changed after Management Identity first started.
-	// Otherwise it follows the conditions of the deployed components. When
-	// all of them are True, a failed OptimizeCallbacksReady makes Ready False
-	// with its reason. The per-component conditions (KeycloakReady,
-	// IdentityReady, ConsoleReady, WebModelerReady, HubReady,
-	// ManagementAuthReady, SecretsReady, MirroredSecretsReady,
-	// ServiceAccountsReady) and
+	// Otherwise it follows DisruptionBudgetsReady and the conditions of the
+	// deployed components. When all of them are True, a failed
+	// OptimizeCallbacksReady makes Ready False with its reason. The
+	// per-component conditions (KeycloakReady, IdentityReady, ConsoleReady,
+	// WebModelerReady, HubReady, ManagementAuthReady, SecretsReady,
+	// MirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and
 	// OptimizeCallbacksReady also appear here.
 	// +listType=map
 	// +listMapKey=type

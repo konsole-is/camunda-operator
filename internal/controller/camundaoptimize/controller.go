@@ -28,6 +28,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -344,10 +345,10 @@ type optimizeComponents struct {
 	budgetYields []disruptionbudget.Yield
 }
 
-// buildComponents builds every component in reconcile order: the copies of
-// referenced Secrets, then the two workloads. The copies component is always
-// built, so a reference that moved into this namespace has its copy deleted,
-// and it takes part in Ready only when there is a copy to make.
+// buildComponents builds every component in reconcile order. The copies
+// component is always built, so a reference that moved into this namespace
+// has its copy deleted, and it takes part in Ready only when there is a copy
+// to make.
 func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 	mirrored, err := components.MirroredSecretComponent(res.Input.Optimize, res.Mirrors)
 	if err != nil {
@@ -359,10 +360,16 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 		return optimizeComponents{}, fmt.Errorf("building workload components: %w", err)
 	}
 
-	comps := optimizeComponents{all: append([]*component.Component{mirrored}, workloads...)}
-	comps.ready = workloads
-	if yield := components.BudgetYield(res.Input); yield != nil {
-		comps.budgetYields = []disruptionbudget.Yield{*yield}
+	budgets, err := components.Budgets(res.Input)
+	if err != nil {
+		return optimizeComponents{}, err
+	}
+
+	ready := append(slices.Clone(workloads), budgets.Component)
+	comps := optimizeComponents{
+		all:          append([]*component.Component{mirrored}, ready...),
+		ready:        ready,
+		budgetYields: budgets.Yields,
 	}
 	for _, workload := range workloads {
 		if workload.GetName() == components.ComponentWebapp {
@@ -370,7 +377,7 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 		}
 	}
 	if len(res.Mirrors) > 0 {
-		comps.ready = append([]*component.Component{mirrored}, workloads...)
+		comps.ready = comps.all
 	}
 
 	return comps, nil
@@ -378,8 +385,7 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 
 // reconcileComponents reconciles comps in order. It continues past a failing
 // component, so one failure does not stall the rest. It returns the
-// components that failed, and the first error. A component that failed only in
-// a write of its budget is not in the map, because its workload is applied.
+// components that failed, and the first error.
 func reconcileComponents(
 	ctx context.Context,
 	rec component.ReconcileContext,
@@ -389,9 +395,7 @@ func reconcileComponents(
 	var firstErr error
 	for _, comp := range comps {
 		if err := comp.Reconcile(ctx, rec); err != nil {
-			if !disruptionbudgets.OnlyBudgetsFailed(err) {
-				failed[comp] = true
-			}
+			failed[comp] = true
 			if firstErr == nil {
 				firstErr = err
 			}

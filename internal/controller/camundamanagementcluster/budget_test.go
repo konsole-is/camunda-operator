@@ -17,11 +17,9 @@ limitations under the License.
 package camundamanagementcluster
 
 import (
-	"context"
-	"errors"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	admissionregistrationv1 "k8s.io/api/admissionregistration/v1"
 	eventsv1 "k8s.io/api/events/v1"
 	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -31,9 +29,9 @@ import (
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
-	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
 var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
@@ -80,64 +78,48 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 		expectOwn()
 	})
 
-	It("counts the workload as applied when only its budget is refused", func() {
-		mc := newManagementCluster("default", "database")
-		mc.UID = "applier"
-		budget, err := disruptionbudget.Build(disruptionbudget.Workload{
-			Namespace: mc.Namespace,
-			Name:      "refused",
-			Runs:      true,
-			Replicas:  2,
-		}, nil)
-		Expect(err).NotTo(HaveOccurred())
-		comp, err := component.NewComponentBuilder().
-			WithName("refused").
-			WithConditionType("RefusedReady").
-			WithResource(budget.Resource, budget.Options...).
-			Build()
-		Expect(err).NotTo(HaveOccurred())
+	// A plane that never ran yet waits for each prerequisite: Management
+	// Identity starts after the Keycloak.
+	It("starts the plane when the API server refuses the budgets", func() {
+		s := newScenario(withManagedKeycloak, func(f *fixture) {
+			f.mc.Spec.IdentityProvider.Keycloak.Replicas = new(int32(2))
+			refuseBudgets(f.mc.Namespace)
+		})
 
-		rec := component.ReconcileContext{
-			Client: disruptionbudgets.NewApplyClient(&hookedClient{
-				Client: k8sClient,
-				beforeWrite: func() error {
-					return errors.New("admission webhook denied the request")
-				},
-			}),
-			Scheme:    k8sClient.Scheme(),
-			APIReader: k8sClient,
-			Owner:     mc,
+		identity := client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}
+		Eventually(func(g Gomega) {
+			stampKeycloakReady(g, keycloakKey(s))
+			stampDeploymentReady(g, identity)
+
+			for _, workload := range []string{v1.ConditionKeycloakReady, v1.ConditionIdentityReady} {
+				g.Expect(conditionOf(g, s.mc, workload).Status).To(Equal(metav1.ConditionTrue), workload)
+			}
+		}, timeout, interval).Should(Succeed())
+
+		By("naming the refused budget in the status")
+		for _, reported := range []string{v1.ConditionDisruptionBudgetsReady, v1.ConditionReady} {
+			condition := conditionOf(Default, s.mc, reported)
+			Expect(condition.Status).To(Equal(metav1.ConditionFalse), reported)
+			Expect(condition.Reason).To(Equal(string(component.Error)), reported)
+			Expect(condition.Message).To(ContainSubstring(components.KeycloakName(s.mc)), reported)
 		}
-		failed, err := reconcileComponents(ctx, rec, []*component.Component{comp})
-		Expect(err).To(MatchError(ContainSubstring("admission webhook denied the request")))
-		Expect(failed).To(BeEmpty())
 	})
 })
 
-// hookedClient calls beforeWrite before each create and each patch. An error of
-// it takes the place of the write.
-type hookedClient struct {
-	client.Client
-	beforeWrite func() error
-}
+// refuseBudgets makes the API server refuse every create and update of a
+// PodDisruptionBudget in namespace, and waits until it does. The policy goes
+// away with the spec.
+func refuseBudgets(namespace string) {
+	GinkgoHelper()
 
-func (c *hookedClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
-	if err := c.beforeWrite(); err != nil {
-		return err
-	}
-
-	return c.Client.Create(ctx, obj, opts...)
-}
-
-func (c *hookedClient) Patch(
-	ctx context.Context,
-	obj client.Object,
-	patch client.Patch,
-	opts ...client.PatchOption,
-) error {
-	if err := c.beforeWrite(); err != nil {
-		return err
-	}
-
-	return c.Client.Patch(ctx, obj, patch, opts...)
+	refuseWrites(
+		"refuse-budgets-"+namespace,
+		admissionregistrationv1.Rule{
+			APIGroups:   []string{"policy"},
+			APIVersions: []string{"v1"},
+			Resources:   []string{"poddisruptionbudgets"},
+		},
+		"object.metadata.namespace != '"+namespace+"'",
+		&policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: "probe", Namespace: namespace}},
+	)
 }

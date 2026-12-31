@@ -841,7 +841,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#adminpasswordstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or it follows the conditions of the components that\nthe cluster needs. The per-process conditions (ZeebeReady, GatewayReady,\nOperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear\nhere.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or it follows the conditions of the components that\nthe cluster needs. The per-process conditions (ZeebeReady, GatewayReady,\nOperateReady, TasklistReady, AdminReady, ConnectorsReady) and\nDisruptionBudgetsReady also appear here.",
         "anchor": "#camundaclusterstatus"
       },
       "status.connectorsServiceAccountName": {
@@ -2517,7 +2517,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#attachedclusterstatus"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows the conditions of the deployed components. When\nall of them are True, a failed OptimizeCallbacksReady makes Ready False\nwith its reason. The per-component conditions (KeycloakReady,\nIdentityReady, ConsoleReady, WebModelerReady, HubReady,\nManagementAuthReady, SecretsReady, MirroredSecretsReady,\nServiceAccountsReady) and\nOptimizeCallbacksReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows DisruptionBudgetsReady and the conditions of the\ndeployed components. When all of them are True, a failed\nOptimizeCallbacksReady makes Ready False with its reason. The\nper-component conditions (KeycloakReady, IdentityReady, ConsoleReady,\nWebModelerReady, HubReady, ManagementAuthReady, SecretsReady,\nMirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and\nOptimizeCallbacksReady also appear here.",
         "anchor": "#camundamanagementclusterstatus"
       },
       "status.endpoints": {
@@ -2763,7 +2763,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundaoptimize"
       },
       "status.conditions": {
-        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check. Otherwise it follows the conditions of the two\nworkloads, and MirroredSecretsReady when the Optimize references a\nSecret in another namespace. The per-workload conditions (WebappReady,\nImporterReady) and MirroredSecretsReady also appear here.",
+        "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check. Otherwise it follows the conditions of the two\nworkloads, DisruptionBudgetsReady, and MirroredSecretsReady when the\nOptimize references a Secret in another namespace. The per-workload\nconditions (WebappReady, ImporterReady), DisruptionBudgetsReady, and\nMirroredSecretsReady also appear here.",
         "anchor": "#camundaoptimizestatus"
       },
       "status.endpoints": {

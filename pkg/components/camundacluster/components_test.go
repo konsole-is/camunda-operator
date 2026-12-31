@@ -29,7 +29,6 @@ import (
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
-	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -80,6 +79,15 @@ func assertGoldens(t *testing.T, dir string, in Input) {
 		)
 	}
 
+	budgets, err := Budgets(in)
+	require.NoError(t, err)
+	if len(previewObjects(t, budgets.Component)) > 0 {
+		golden.AssertComponentYAML(
+			t, filepath.Join(base, budgets.Component.GetName()+".yaml"), budgets.Component,
+			golden.WithScheme(scheme), golden.Update(*updateGolden),
+		)
+	}
+
 	if ResolveAuth(in).Method == v1.AuthenticationMethodBasic {
 		admin, err := AdminSecretComponent(
 			in.Cluster,
@@ -120,7 +128,9 @@ func TestCamundaClusterGoldens(t *testing.T) {
 	}
 }
 
-func TestOnlyTheBudgetIsRegisteredAfterTheWorkload(t *testing.T) {
+// The status of a cluster trusts a component that reconciled without an
+// error to have applied its workload, so the workload is registered last.
+func TestEachProcessRegistersItsWorkloadLast(t *testing.T) {
 	t.Parallel()
 
 	for name, in := range goldenFixtures(t) {
@@ -128,12 +138,6 @@ func TestOnlyTheBudgetIsRegisteredAfterTheWorkload(t *testing.T) {
 		require.NoError(t, err)
 		for _, comp := range enabledComponents(comps) {
 			objects := previewObjects(t, comp)
-			require.NotEmpty(t, objects)
-			// The API server can refuse a budget, for example through an
-			// admission policy, so it comes after the workload.
-			if _, ok := objects[len(objects)-1].(*policyv1.PodDisruptionBudget); ok {
-				objects = objects[:len(objects)-1]
-			}
 			require.NotEmpty(t, objects)
 			switch last := objects[len(objects)-1].(type) {
 			case *appsv1.StatefulSet, *appsv1.Deployment:

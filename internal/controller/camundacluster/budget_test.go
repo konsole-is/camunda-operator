@@ -18,7 +18,6 @@ package camundacluster
 
 import (
 	"context"
-	"errors"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -30,12 +29,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
-
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
-	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -155,13 +151,7 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 		// apply applies budget as ocf does. inBetween runs after the client
 		// read the live budget, before each write that follows.
 		apply := func(budget *policyv1.PodDisruptionBudget, inBetween func()) error {
-			racing := &hookedClient{
-				Client: k8sClient,
-				beforeWrite: func() error {
-					inBetween()
-					return nil
-				},
-			}
+			racing := &hookedClient{Client: k8sClient, beforeWrite: inBetween}
 			return disruptionbudgets.NewApplyClient(racing).Patch(
 				ctx,
 				budget,
@@ -223,52 +213,16 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 			expectUnchanged(mine)
 		})
 	})
-
-	It("counts the workload as applied when only its budget is refused", func() {
-		cluster := newReplicatedCluster()
-		cluster.UID = "applier"
-		budget, err := disruptionbudget.Build(disruptionbudget.Workload{
-			Namespace: cluster.Namespace,
-			Name:      "refused",
-			Runs:      true,
-			Replicas:  2,
-		}, nil)
-		Expect(err).NotTo(HaveOccurred())
-		comp, err := component.NewComponentBuilder().
-			WithName("refused").
-			WithConditionType("RefusedReady").
-			WithResource(budget.Resource, budget.Options...).
-			Build()
-		Expect(err).NotTo(HaveOccurred())
-
-		rec := component.ReconcileContext{
-			Client: disruptionbudgets.NewApplyClient(&hookedClient{
-				Client: k8sClient,
-				beforeWrite: func() error {
-					return errors.New("admission webhook denied the request")
-				},
-			}),
-			Scheme:    k8sClient.Scheme(),
-			APIReader: k8sClient,
-			Owner:     cluster,
-		}
-		failed, err := reconcileComponents(ctx, rec, []*component.Component{comp})
-		Expect(err).To(MatchError(ContainSubstring("admission webhook denied the request")))
-		Expect(failed).To(BeEmpty())
-	})
 })
 
-// hookedClient calls beforeWrite before each create and each patch. An error of
-// it takes the place of the write.
+// hookedClient calls beforeWrite before each create and each patch.
 type hookedClient struct {
 	client.Client
-	beforeWrite func() error
+	beforeWrite func()
 }
 
 func (c *hookedClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
-	if err := c.beforeWrite(); err != nil {
-		return err
-	}
+	c.beforeWrite()
 
 	return c.Client.Create(ctx, obj, opts...)
 }
@@ -279,9 +233,7 @@ func (c *hookedClient) Patch(
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
-	if err := c.beforeWrite(); err != nil {
-		return err
-	}
+	c.beforeWrite()
 
 	return c.Client.Patch(ctx, obj, patch, opts...)
 }

@@ -141,25 +141,3 @@ spec:
     camunda.io/management-cluster: my-management
 status:
   loadBalancer: {}
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: management-identity
-    camunda.io/management-cluster: my-management
-  name: my-management-identity
-  namespace: camunda
-spec:
-  maxUnavailable: 1
-  selector:
-    matchLabels:
-      camunda.io/component: management-identity
-      camunda.io/management-cluster: my-management
-  unhealthyPodEvictionPolicy: AlwaysAllow
-status:
-  currentHealthy: 0
-  desiredHealthy: 0
-  disruptionsAllowed: 0
-  expectedPods: 0

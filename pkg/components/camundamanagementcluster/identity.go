@@ -33,6 +33,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
@@ -146,13 +147,6 @@ func identityComponents(in Input) (Built, error) {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentIdentity, err)
 	}
 
-	budget, err := workloadBudget(
-		in, ComponentIdentity, IdentityName(in.Cluster), podLabels(in, ComponentIdentity), true,
-	)
-	if err != nil {
-		return Built{}, err
-	}
-
 	builder := component.NewComponentBuilder().
 		WithName(ComponentIdentity).
 		WithConditionType(component.ConditionType(v1.ConditionIdentityReady)).
@@ -168,7 +162,6 @@ func identityComponents(in Input) (Built, error) {
 		).
 		WithResource(workload).
 		WithResource(svc).
-		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended)
 	if in.Provider.Mode == ModeKeycloak {
@@ -186,10 +179,14 @@ func identityComponents(in Input) (Built, error) {
 	}
 
 	comps := []*component.Component{comp}
-	built := Built{Components: comps, Ready: comps}
-	built.addBudgetYield(budget)
 
-	return built, nil
+	return Built{
+		Components: comps,
+		Ready:      comps,
+		budgetWorkloads: []disruptionbudget.Workload{
+			budgetWorkload(in, ComponentIdentity, IdentityName(in.Cluster), podLabels(in, ComponentIdentity), true),
+		},
+	}, nil
 }
 
 // identityOptimizeURLs renders the ConfigMap that carries the Optimize root

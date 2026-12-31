@@ -20,7 +20,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -38,33 +37,9 @@ func NewApplyClient(c client.Client) client.Client {
 	return &applyClient{Client: c}
 }
 
-// OnlyBudgetsFailed reports whether each failure in err is the apply or the
-// delete of a PodDisruptionBudget through the client of NewApplyClient. A
-// component registers its budgets last, so the rest of it is up to date then.
-func OnlyBudgetsFailed(err error) bool {
-	switch wrapped := err.(type) { //nolint:errorlint // the function walks the tree of err itself
-	case *writeError:
-		return true
-	case interface{ Unwrap() []error }:
-		return !slices.ContainsFunc(wrapped.Unwrap(), func(err error) bool { return !OnlyBudgetsFailed(err) })
-	case interface{ Unwrap() error }:
-		return OnlyBudgetsFailed(wrapped.Unwrap())
-	default:
-		return false
-	}
-}
-
 type applyClient struct {
 	client.Client
 }
-
-type writeError struct {
-	err error
-}
-
-func (e *writeError) Error() string { return e.err.Error() }
-
-func (e *writeError) Unwrap() error { return e.err }
 
 func (c *applyClient) Patch(
 	ctx context.Context,
@@ -77,20 +52,7 @@ func (c *applyClient) Patch(
 		return c.Client.Patch(ctx, obj, patch, opts...)
 	}
 
-	if err := c.apply(ctx, budget, patch, opts); err != nil {
-		return &writeError{err: err}
-	}
-
-	return nil
-}
-
-func (c *applyClient) Delete(ctx context.Context, obj client.Object, opts ...client.DeleteOption) error {
-	err := c.Client.Delete(ctx, obj, opts...)
-	if _, ok := obj.(*policyv1.PodDisruptionBudget); ok && err != nil {
-		return &writeError{err: err}
-	}
-
-	return err
+	return c.apply(ctx, budget, patch, opts)
 }
 
 func (c *applyClient) apply(

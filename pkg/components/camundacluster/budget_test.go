@@ -29,33 +29,22 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
-// builtBudgets returns the budget that each process of in applies, by
-// component, and the budget that each process yields to.
+// builtBudgets returns the budget that the operator applies for each process
+// of in, by component, and the budgets that take the place of one.
 func builtBudgets(t *testing.T, in Input) (
 	map[string]*policyv1.PodDisruptionBudget,
-	map[string]*disruptionbudget.Yield,
+	[]disruptionbudget.Yield,
 ) {
 	t.Helper()
 
-	comps, err := Build(in)
+	built, err := Budgets(in)
 	require.NoError(t, err)
 	budgets := map[string]*policyv1.PodDisruptionBudget{}
-	yields := map[string]*disruptionbudget.Yield{}
-	for _, pc := range comps {
-		if pc.BudgetYield != nil {
-			yields[pc.Process.Component] = pc.BudgetYield
-		}
-		if !pc.Process.Enabled {
-			continue
-		}
-		for _, obj := range previewObjects(t, pc.Component) {
-			if budget, ok := obj.(*policyv1.PodDisruptionBudget); ok {
-				budgets[pc.Process.Component] = budget
-			}
-		}
+	for _, obj := range previewObjects(t, built.Component) {
+		budgets[obj.GetLabels()["camunda.io/component"]] = obj.(*policyv1.PodDisruptionBudget)
 	}
 
-	return budgets, yields
+	return budgets, built.Yields
 }
 
 func TestEachProcessWithTwoReplicasHasABudgetForItsPods(t *testing.T) {
@@ -128,13 +117,11 @@ func TestABudgetOfTheUserTakesThePlaceOfTheOneOfTheProcess(t *testing.T) {
 			assert.Contains(t, budgets, ComponentConnectors)
 			assert.Equal(
 				t,
-				map[string]*disruptionbudget.Yield{
-					ComponentZeebe: {
-						Workload:    WorkloadName(in.Cluster, ComponentZeebe),
-						Budget:      "mine",
-						SelectsPods: true,
-					},
-				},
+				[]disruptionbudget.Yield{{
+					Workload:    WorkloadName(in.Cluster, ComponentZeebe),
+					Budget:      "mine",
+					SelectsPods: true,
+				}},
 				yields,
 			)
 		})

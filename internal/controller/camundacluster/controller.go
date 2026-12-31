@@ -563,16 +563,14 @@ func (c clusterComponents) anyFailed(failed map[*component.Component]bool, names
 	return false
 }
 
-// buildComponents builds every component of the cluster in reconcile order:
-// the admin Secret, the mirrored Secrets, then one component per process.
+// buildComponents builds every component of the cluster in reconcile order.
 // Every component is always built, so a switch of the authentication method,
 // a reference that went away, or a topology change deletes what is no longer
-// needed through its gate. Only the admin Secret of a basic-auth cluster, the
-// mirrored Secrets when a referenced Secret lives outside the cluster
-// namespace, and the enabled processes take part in Ready, so Ready never
-// reports Disabled. The admin credential comes from resolveAdminCredential:
-// the password stays stable after creation, a delete of the Secret replaces
-// it, and spec.auth.basic.passwordRotation rotates it through the user API.
+// needed through its gate. No component that is gated off takes part in
+// Ready, so Ready never reports Disabled. The admin credential comes from
+// resolveAdminCredential: the password stays stable after creation, a delete
+// of the Secret replaces it, and spec.auth.basic.passwordRotation rotates it
+// through the user API.
 func (r *CamundaClusterReconciler) buildComponents(
 	cluster *v1.CamundaCluster,
 	in components.Input,
@@ -615,18 +613,21 @@ func (r *CamundaClusterReconciler) buildComponents(
 	for _, pc := range processes {
 		add(pc.Component, pc.Process.Enabled)
 		comps.processes[pc.Process.Component] = pc.Component
-		if pc.BudgetYield != nil {
-			comps.budgetYields = append(comps.budgetYields, *pc.BudgetYield)
-		}
 	}
+
+	budgets, err := components.Budgets(in)
+	if err != nil {
+		return clusterComponents{}, err
+	}
+	add(budgets.Component, true)
+	comps.budgetYields = budgets.Yields
 
 	return comps, nil
 }
 
 // reconcileComponents reconciles comps in order. It continues past a failing
 // component, so one failure does not stall the rest. It returns the
-// components that failed, and the first error. A component that failed only in
-// a write of its budget is not in the map.
+// components that failed, and the first error.
 func reconcileComponents(
 	ctx context.Context,
 	rec component.ReconcileContext,
@@ -636,9 +637,7 @@ func reconcileComponents(
 	var firstErr error
 	for _, comp := range comps {
 		if err := comp.Reconcile(ctx, rec); err != nil {
-			if !disruptionbudgets.OnlyBudgetsFailed(err) {
-				failed[comp] = true
-			}
+			failed[comp] = true
 			if firstErr == nil {
 				firstErr = err
 			}

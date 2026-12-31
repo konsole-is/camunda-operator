@@ -773,8 +773,7 @@ func (r *Reconciler) withdrawFromDeselected(
 
 // reconcileComponents reconciles comps in order. It continues past a failing
 // component, so one failure does not stall the rest. It returns the names of
-// the components that failed, and the first error. A component that failed
-// only in a write of a budget is not in the map.
+// the components that failed, and the first error.
 func reconcileComponents(
 	ctx context.Context,
 	rec component.ReconcileContext,
@@ -784,9 +783,7 @@ func reconcileComponents(
 	var firstErr error
 	for _, comp := range comps {
 		if err := comp.Reconcile(ctx, rec); err != nil {
-			if !disruptionbudgets.OnlyBudgetsFailed(err) {
-				failed[comp.GetName()] = true
-			}
+			failed[comp.GetName()] = true
 			if firstErr == nil {
 				firstErr = err
 			}

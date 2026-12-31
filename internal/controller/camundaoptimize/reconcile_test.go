@@ -179,8 +179,9 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
 }
 
-// The API server can refuse a write of the webapp budget after it accepted the
-// Deployment. The status then names what the Deployment runs.
+// The API server can refuse a write of the webapp budget and accept the
+// Deployment. The status then names what the Deployment runs, and only the
+// condition of the budgets reports the failure next to Ready.
 func TestReconcileFollowsTheWebappWhenOnlyItsBudgetIsRefused(t *testing.T) {
 	refuse := func(obj client.Object) error {
 		if _, ok := obj.(*policyv1.PodDisruptionBudget); ok {
@@ -217,7 +218,12 @@ func TestReconcileFollowsTheWebappWhenOnlyItsBudgetIsRefused(t *testing.T) {
 			status := h.latest(t).Status
 			assert.Equal(t, "8.9.5", status.Version)
 			assert.Equal(t, "https://next.example.com", status.ExternalURL)
-			assert.False(t, meta.IsStatusConditionTrue(status.Conditions, v1.ConditionReady))
+			for _, failed := range []string{v1.ConditionDisruptionBudgetsReady, v1.ConditionReady} {
+				assert.False(t, meta.IsStatusConditionTrue(status.Conditions, failed), failed)
+			}
+			webapp := meta.FindStatusCondition(status.Conditions, v1.ConditionWebappReady)
+			require.NotNil(t, webapp)
+			assert.NotEqual(t, string(component.Error), webapp.Reason)
 		})
 	}
 }

@@ -159,9 +159,10 @@ type CamundaOptimizeStatus struct {
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check. Otherwise it follows the conditions of the two
-	// workloads, and MirroredSecretsReady when the Optimize references a
-	// Secret in another namespace. The per-workload conditions (WebappReady,
-	// ImporterReady) and MirroredSecretsReady also appear here.
+	// workloads, DisruptionBudgetsReady, and MirroredSecretsReady when the
+	// Optimize references a Secret in another namespace. The per-workload
+	// conditions (WebappReady, ImporterReady), DisruptionBudgetsReady, and
+	// MirroredSecretsReady also appear here.
 	// +listType=map
 	// +listMapKey=type
 	// +optional

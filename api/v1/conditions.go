@@ -88,3 +88,12 @@ const (
 	// says. The message names each hold and its reason.
 	ReasonSuspensionHeld = "SuspensionHeld"
 )
+
+// The condition of the kinds that create PodDisruptionBudgets.
+// +tsconditions:kinds=CamundaCluster,CamundaOptimize,CamundaManagementCluster
+const (
+	// ConditionDisruptionBudgetsReady reports whether the operator applied the
+	// PodDisruptionBudget of each workload that gets one, and deleted each one
+	// that is no longer needed. It affects Ready, but no workload waits for it.
+	ConditionDisruptionBudgetsReady = "DisruptionBudgetsReady"
+)

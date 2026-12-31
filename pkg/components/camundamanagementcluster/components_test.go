@@ -31,6 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
@@ -94,16 +95,26 @@ func TestBuildRendersIdentityAndTheCopiesOfReferencedSecrets(t *testing.T) {
 			ComponentConsole,
 			ComponentWebModeler,
 			ComponentHub,
+			disruptionbudget.ComponentName,
 		},
 		componentNames(minimal.Components),
 	)
-	assert.Equal(t, []string{ComponentServiceAccounts, ComponentIdentity}, componentNames(minimal.Ready))
+	assert.Equal(
+		t,
+		[]string{ComponentServiceAccounts, ComponentIdentity, disruptionbudget.ComponentName},
+		componentNames(minimal.Ready),
+	)
 
 	realistic, err := Build(fixtureRealistic(t))
 	require.NoError(t, err)
 	assert.Equal(
 		t,
-		[]string{ComponentMirroredSecrets, ComponentServiceAccounts, ComponentIdentity},
+		[]string{
+			ComponentMirroredSecrets,
+			ComponentServiceAccounts,
+			ComponentIdentity,
+			disruptionbudget.ComponentName,
+		},
 		componentNames(realistic.Ready),
 	)
 }

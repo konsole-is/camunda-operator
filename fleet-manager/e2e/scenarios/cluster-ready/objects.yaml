@@ -1845,6 +1845,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"DisruptionBudgetsReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"GatewayReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -2059,6 +2067,12 @@ status:
     reason: Healthy
     status: "True"
     type: ConnectorsReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: 'mirrored-secrets: Component is healthy.'
     observedGeneration: 1
@@ -5393,7 +5407,7 @@ metadata:
         f:maxUnavailable: {}
         f:selector: {}
         f:unhealthyPodEvictionPolicy: {}
-    manager: CamundaCluster/gateway/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     operation: Apply
     time: "2026-01-01T00:00:00Z"
   - apiVersion: policy/v1
@@ -5403,7 +5417,7 @@ metadata:
         f:ownerReferences:
           .: {}
           k:{"uid":"62b3fc18-8353-5cc6-9ad3-45fcbde92b43"}: {}
-    manager: CamundaCluster/gateway/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     operation: Update
     time: "2026-01-01T00:00:00Z"
   name: camundacluster-sample-gateway
@@ -5453,7 +5467,7 @@ metadata:
         f:maxUnavailable: {}
         f:selector: {}
         f:unhealthyPodEvictionPolicy: {}
-    manager: CamundaCluster/zeebe/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     operation: Apply
     time: "2026-01-01T00:00:00Z"
   - apiVersion: policy/v1
@@ -5463,7 +5477,7 @@ metadata:
         f:ownerReferences:
           .: {}
           k:{"uid":"62b3fc18-8353-5cc6-9ad3-45fcbde92b43"}: {}
-    manager: CamundaCluster/zeebe/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
+    manager: CamundaCluster/disruption-budgets/62b3fc18-8353-5cc6-9ad3-45fcbde92b43
     operation: Update
     time: "2026-01-01T00:00:00Z"
   name: camundacluster-sample-zeebe

@@ -178,6 +178,7 @@ func removeComponentConditions(optimize *v1.CamundaOptimize) {
 		v1.ConditionWebappReady,
 		v1.ConditionImporterReady,
 		v1.ConditionMirroredSecretsReady,
+		v1.ConditionDisruptionBudgetsReady,
 	} {
 		meta.RemoveStatusCondition(optimize.GetStatusConditions(), conditionType)
 	}

@@ -45,26 +45,3 @@ spec:
       spec:
         containers: null
         serviceAccountName: my-management-management
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/component: keycloak
-    camunda.io/management-cluster: my-management
-  name: my-management-keycloak
-  namespace: camunda
-spec:
-  maxUnavailable: 1
-  selector:
-    matchLabels:
-      app: keycloak
-      camunda.io/component: keycloak
-      camunda.io/management-cluster: my-management
-  unhealthyPodEvictionPolicy: AlwaysAllow
-status:
-  currentHealthy: 0
-  desiredHealthy: 0
-  disruptionsAllowed: 0
-  expectedPods: 0

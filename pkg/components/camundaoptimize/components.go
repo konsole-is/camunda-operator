@@ -109,8 +109,8 @@ func ConditionTypes() []string {
 // Build returns one component per Optimize workload, in reconcile order: the
 // webapp, then the importer. Each carries a Deployment, its Service, and,
 // where the Kubernetes cluster serves the kind and the spec asks for it, a
-// ServiceMonitor. The webapp also carries its PodDisruptionBudget. The copies
-// of referenced Secrets are a separate component, see MirroredSecretComponent.
+// ServiceMonitor. The copies of referenced Secrets and the PodDisruptionBudget
+// are separate components, see MirroredSecretComponent and Budgets.
 func Build(in Input) ([]*component.Component, error) {
 	comps := make([]*component.Component, 0, len(components))
 	for _, name := range components {
@@ -124,8 +124,8 @@ func Build(in Input) ([]*component.Component, error) {
 	return comps, nil
 }
 
-// buildComponent builds the Deployment, the Service, the optional
-// ServiceMonitor, and for the webapp the PodDisruptionBudget of one component.
+// buildComponent builds the Deployment, the Service, and the optional
+// ServiceMonitor of one component.
 func buildComponent(in Input, name string) (*component.Component, error) {
 	workload, err := deployment.NewBuilder(deploymentFor(in, name)).
 		WithMutation(tokenClaimsMutation(in)).
@@ -147,11 +147,6 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 		return nil, err
 	}
 
-	budget, err := disruptionbudget.Build(budgetWorkload(in, name), in.OtherBudgets)
-	if err != nil {
-		return nil, err
-	}
-
 	return component.NewComponentBuilder().
 		WithName(name).
 		WithConditionType(component.ConditionType(conditionTypes[name])).
@@ -162,43 +157,30 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
-		// The budget goes after the workload: a budget that the API server
-		// refuses then never holds back a change of the workload. The status
-		// relies on this order: it counts the workload as applied when only
-		// a write of the budget failed.
+		// The workload goes last: a component that reconciled without an
+		// error then also applied its workload, which the status relies on.
 		WithResource(workload).
-		// The importer runs one pod at most, so it never has a budget.
-		IncludeWhen(
-			name == ComponentWebapp,
-			func() component.Resource { return budget.Resource },
-			budget.Options...,
-		).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
 }
 
-// BudgetYield returns the PodDisruptionBudget that takes the place of the one
-// of the webapp, or nil.
-func BudgetYield(in Input) *disruptionbudget.Yield {
-	return disruptionbudget.YieldFor(budgetWorkload(in, ComponentWebapp), in.OtherBudgets)
-}
-
-// budgetWorkload describes the workload of a component to its
-// PodDisruptionBudget.
-func budgetWorkload(in Input, comp string) disruptionbudget.Workload {
-	spec := in.workload(comp)
-
-	return disruptionbudget.Workload{
+// Budgets returns the PodDisruptionBudget of the webapp. The importer runs one
+// pod at most, so it never has one.
+func Budgets(in Input) (disruptionbudget.Budgets, error) {
+	spec := in.workload(ComponentWebapp)
+	webapp := disruptionbudget.Workload{
 		Namespace: in.Optimize.Namespace,
-		Name:      WorkloadName(in.Optimize, comp),
-		Labels:    managedLabels(in, comp),
-		Selector:  discoveryLabels(in, comp),
-		PodLabels: labels.Merge(spec.PodLabels, podLabels(in, comp)),
+		Name:      WorkloadName(in.Optimize, ComponentWebapp),
+		Labels:    managedLabels(in, ComponentWebapp),
+		Selector:  discoveryLabels(in, ComponentWebapp),
+		PodLabels: labels.Merge(spec.PodLabels, podLabels(in, ComponentWebapp)),
 		Runs:      true,
-		Replicas:  in.replicas(comp),
+		Replicas:  in.replicas(ComponentWebapp),
 		Spec:      spec.PodDisruptionBudget,
 	}
+
+	return disruptionbudget.Build([]disruptionbudget.Workload{webapp}, in.OtherBudgets)
 }
 
 // deploymentFor renders the base Deployment of a component.

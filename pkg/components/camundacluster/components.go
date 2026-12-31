@@ -101,9 +101,6 @@ const camundaUID int64 = 1001
 type ProcessComponent struct {
 	Process   Process
 	Component *component.Component
-	// BudgetYield is the PodDisruptionBudget that takes the place of the one
-	// of the process, or nil.
-	BudgetYield *disruptionbudget.Yield
 }
 
 // namedPort is one port of a process, shared by the container and the
@@ -117,9 +114,9 @@ type namedPort struct {
 // process of the cluster. The component of a disabled process is gated off:
 // its reconcile deletes the workload, the Service, and the ServiceMonitor
 // that an earlier topology created and reports Disabled. Only the components
-// of enabled processes take part in Ready. The admin Secret and the mirrored
-// Secrets are separate components, see AdminSecretComponent and
-// MirroredSecretComponent. The zeebe component also carries the
+// of enabled processes take part in Ready. The admin Secret, the mirrored
+// Secrets, and the PodDisruptionBudgets are separate components, see
+// AdminSecretComponent, MirroredSecretComponent, and Budgets. The zeebe component also carries the
 // ServiceAccount of the cluster, so it exists before any pod references it:
 // it is rendered when spec.serviceAccount is set or a referenced bucket
 // derives a workload-identity annotation. The connectors component carries
@@ -131,24 +128,31 @@ func Build(in Input) ([]ProcessComponent, error) {
 	comps := make([]ProcessComponent, 0, len(processes))
 
 	for _, p := range processes {
-		budget, err := disruptionbudget.Build(budgetWorkload(in, p), in.OtherBudgets)
-		if err != nil {
-			return nil, fmt.Errorf("building %s component: %w", p.Component, err)
-		}
-
 		var comp *component.Component
+		var err error
 		if p.Kind == ProcessStatefulSet {
-			comp, err = zeebeComponent(in, p, budget)
+			comp, err = zeebeComponent(in, p)
 		} else {
-			comp, err = deploymentComponent(in, p, budget)
+			comp, err = deploymentComponent(in, p)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("building %s component: %w", p.Component, err)
 		}
-		comps = append(comps, ProcessComponent{Process: p, Component: comp, BudgetYield: budget.YieldsTo})
+		comps = append(comps, ProcessComponent{Process: p, Component: comp})
 	}
 
 	return comps, nil
+}
+
+// Budgets returns the PodDisruptionBudgets of every process of the cluster.
+func Budgets(in Input) (disruptionbudget.Budgets, error) {
+	processes := Resolve(in.Effective)
+	workloads := make([]disruptionbudget.Workload, 0, len(processes))
+	for _, p := range processes {
+		workloads = append(workloads, budgetWorkload(in, p))
+	}
+
+	return disruptionbudget.Build(workloads, in.OtherBudgets)
 }
 
 // budgetWorkload describes the workload of p to its PodDisruptionBudget.
@@ -167,9 +171,9 @@ func budgetWorkload(in Input, p Process) disruptionbudget.Workload {
 
 // zeebeComponent builds the brokers: the optional ServiceAccount, the
 // StatefulSet, the headless Service, the client Service while the brokers
-// run the gateway, the optional ServiceMonitor, and budget. It is gated on
-// p.Enabled like every process component.
-func zeebeComponent(in Input, p Process, budget disruptionbudget.Budget) (*component.Component, error) {
+// run the gateway, and the optional ServiceMonitor. It is gated on p.Enabled
+// like every process component.
+func zeebeComponent(in Input, p Process) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(serviceAccountFor(in)).Build()
 	if err != nil {
 		return nil, err
@@ -216,12 +220,9 @@ func zeebeComponent(in Input, p Process, budget disruptionbudget.Budget) (*compo
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
-		// The workload goes after what its pods need, and the budget after
-		// the workload: a budget that the API server refuses then never holds
-		// back a change of the workload. The status relies on this order: it
-		// counts the workload as applied when only a budget write failed.
+		// The workload goes last: a component that reconciled without an
+		// error then also applied its workload, which the status relies on.
 		WithResource(sts).
-		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()
@@ -662,10 +663,10 @@ func monitoringGate(in Input) component.ResourceOption {
 
 // deploymentComponent builds a Deployment-backed process (the gateway, a web
 // application, or connectors): the ServiceAccount that the operator creates
-// for the connectors, the Deployment, its Service, the optional
-// ServiceMonitor, and budget. It is gated on p.Enabled, so an embedded or
-// disabled process deletes its resources.
-func deploymentComponent(in Input, p Process, budget disruptionbudget.Budget) (*component.Component, error) {
+// for the connectors, the Deployment, its Service, and the optional
+// ServiceMonitor. It is gated on p.Enabled, so an embedded or disabled
+// process deletes its resources.
+func deploymentComponent(in Input, p Process) (*component.Component, error) {
 	account, err := serviceaccount.NewBuilder(connectorsServiceAccountFor(in)).Build()
 	if err != nil {
 		return nil, err
@@ -705,9 +706,8 @@ func deploymentComponent(in Input, p Process, budget disruptionbudget.Budget) (*
 			monitoringGate(in),
 			component.DeleteOnlyIfOwned(),
 		).
-		// In this order for the reasons zeebeComponent gives.
+		// Last, for the reason zeebeComponent gives.
 		WithResource(workload, component.DeleteOnlyIfOwned()).
-		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Effective.Suspend).
 		Build()

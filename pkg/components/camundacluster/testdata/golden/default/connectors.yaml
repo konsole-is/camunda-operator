@@ -120,25 +120,3 @@ spec:
         runAsNonRoot: true
         runAsUser: 1001
       serviceAccountName: default
----
-apiVersion: policy/v1
-kind: PodDisruptionBudget
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: camunda-operator
-    camunda.io/cluster: my-cluster
-    camunda.io/component: connectors
-  name: my-cluster-connectors
-  namespace: my-cluster-ns
-spec:
-  maxUnavailable: 1
-  selector:
-    matchLabels:
-      camunda.io/cluster: my-cluster
-      camunda.io/component: connectors
-  unhealthyPodEvictionPolicy: AlwaysAllow
-status:
-  currentHealthy: 0
-  desiredHealthy: 0
-  disruptionsAllowed: 0
-  expectedPods: 0

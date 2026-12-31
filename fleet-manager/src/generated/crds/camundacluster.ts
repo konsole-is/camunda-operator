@@ -6706,8 +6706,8 @@ export interface CamundaClusterStatus {
    * Conditions represent the current state. Ready holds the reason of a
    * failed pre-check, or it follows the conditions of the components that
    * the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,
-   * OperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear
-   * here.
+   * OperateReady, TasklistReady, AdminReady, ConnectorsReady) and
+   * DisruptionBudgetsReady also appear here.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */

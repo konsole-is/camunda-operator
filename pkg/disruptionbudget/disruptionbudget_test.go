@@ -19,13 +19,17 @@ package disruptionbudget
 import (
 	"testing"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
-
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/tools/events"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -56,12 +60,13 @@ func otherBudget(name string, selector *metav1.LabelSelector) policyv1.PodDisrup
 func object(t *testing.T, w Workload) *policyv1.PodDisruptionBudget {
 	t.Helper()
 
-	budget, err := Build(w, nil)
+	budgets, err := Build([]Workload{w}, nil)
 	require.NoError(t, err)
-	obj, err := budget.Resource.Object()
+	applied, err := budgets.Component.Preview()
 	require.NoError(t, err)
+	require.Len(t, applied, 1)
 
-	return obj.(*policyv1.PodDisruptionBudget)
+	return applied[0].(*policyv1.PodDisruptionBudget)
 }
 
 func TestTheBudgetAllowsOneUnavailablePodByDefault(t *testing.T) {
@@ -88,20 +93,13 @@ func TestTheBudgetTakesMaxUnavailableOfTheSpec(t *testing.T) {
 	assert.Equal(t, intstr.FromInt32(2), *object(t, w).Spec.MaxUnavailable)
 }
 
-// deletes reports whether a component deletes the budget of w instead of
-// applying it.
-func deletes(t *testing.T, w Workload, others []policyv1.PodDisruptionBudget) bool {
+// omits reports whether the component of w applies no budget.
+func omits(t *testing.T, w Workload, others []policyv1.PodDisruptionBudget) bool {
 	t.Helper()
 
-	budget, err := Build(w, others)
+	budgets, err := Build([]Workload{w}, others)
 	require.NoError(t, err)
-	comp, err := component.NewComponentBuilder().
-		WithName("test").
-		WithConditionType("TestReady").
-		WithResource(budget.Resource, budget.Options...).
-		Build()
-	require.NoError(t, err)
-	applied, err := comp.Preview()
+	applied, err := budgets.Component.Preview()
 	require.NoError(t, err)
 
 	return len(applied) == 0
@@ -109,23 +107,23 @@ func deletes(t *testing.T, w Workload, others []policyv1.PodDisruptionBudget) bo
 
 func TestOnlyAWorkloadThatCanSparePodsHasABudget(t *testing.T) {
 	cases := map[string]struct {
-		change  func(*Workload)
-		deletes bool
+		change func(*Workload)
+		omits  bool
 	}{
 		"three replicas": {change: func(*Workload) {}},
 		"two replicas":   {change: func(w *Workload) { w.Replicas = 2 }},
-		"one replica":    {change: func(w *Workload) { w.Replicas = 1 }, deletes: true},
-		"zero replicas":  {change: func(w *Workload) { w.Replicas = 0 }, deletes: true},
-		"does not run":   {change: func(w *Workload) { w.Runs = false }, deletes: true},
+		"one replica":    {change: func(w *Workload) { w.Replicas = 1 }, omits: true},
+		"zero replicas":  {change: func(w *Workload) { w.Replicas = 0 }, omits: true},
+		"does not run":   {change: func(w *Workload) { w.Runs = false }, omits: true},
 		"empty spec":     {change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{} }},
 		"enabled":        {change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(true)} }},
 		"turned off": {
-			change:  func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false)} },
-			deletes: true,
+			change: func(w *Workload) { w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false)} },
+			omits:  true,
 		},
 		"off with a value": {change: func(w *Workload) {
 			w.Spec = &v1.PodDisruptionBudgetSpec{Enabled: new(false), MaxUnavailable: new(int32(2))}
-		}, deletes: true},
+		}, omits: true},
 	}
 
 	for name, tc := range cases {
@@ -133,7 +131,7 @@ func TestOnlyAWorkloadThatCanSparePodsHasABudget(t *testing.T) {
 			w := brokers()
 			tc.change(&w)
 
-			assert.Equal(t, tc.deletes, deletes(t, w, nil))
+			assert.Equal(t, tc.omits, omits(t, w, nil))
 		})
 	}
 }
@@ -180,11 +178,15 @@ func TestTheBudgetYieldsToAnotherBudget(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			others := []policyv1.PodDisruptionBudget{tc.other}
-			budget, err := Build(brokers(), others)
+			budgets, err := Build([]Workload{brokers()}, others)
 			require.NoError(t, err)
 
-			assert.Equal(t, tc.want, budget.YieldsTo)
-			assert.Equal(t, tc.want != nil, deletes(t, brokers(), others))
+			var want []Yield
+			if tc.want != nil {
+				want = []Yield{*tc.want}
+			}
+			assert.Equal(t, want, budgets.Yields)
+			assert.Equal(t, tc.want != nil, omits(t, brokers(), others))
 		})
 	}
 }
@@ -193,12 +195,42 @@ func TestABudgetOfAnotherNamespaceDoesNotCount(t *testing.T) {
 	other := otherBudget("demo-zeebe", &metav1.LabelSelector{})
 	other.Namespace = "elsewhere"
 
-	assert.Nil(t, YieldFor(brokers(), []policyv1.PodDisruptionBudget{other}))
+	assert.Nil(t, yieldFor(brokers(), []policyv1.PodDisruptionBudget{other}))
 }
 
 func TestAWorkloadWithoutABudgetYieldsToNone(t *testing.T) {
 	w := brokers()
 	w.Replicas = 1
 
-	assert.Nil(t, YieldFor(w, []policyv1.PodDisruptionBudget{otherBudget("mine", &metav1.LabelSelector{})}))
+	assert.Nil(t, yieldFor(w, []policyv1.PodDisruptionBudget{otherBudget("mine", &metav1.LabelSelector{})}))
+}
+
+// ocf deletes an object that names the owner in any owner reference. A user can
+// put such a reference on their own budget, so that the budget goes with the
+// cluster.
+func TestABudgetOfTheUserThatNamesTheOwnerStays(t *testing.T) {
+	scheme := runtime.NewScheme()
+	require.NoError(t, clientgoscheme.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+
+	for name, replicas := range map[string]int32{"in place of its own": 3, "without one of its own": 1} {
+		t.Run(name, func(t *testing.T) {
+			owner := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "demo", UID: "uid"}}
+			mine := otherBudget("demo-zeebe", &metav1.LabelSelector{MatchLabels: brokers().Selector})
+			mine.OwnerReferences = []metav1.OwnerReference{{
+				APIVersion: v1.SchemeGroupVersion.String(), Kind: "CamundaCluster", Name: owner.Name, UID: owner.UID,
+			}}
+			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&mine).Build()
+			w := brokers()
+			w.Replicas = replicas
+
+			budgets, err := Build([]Workload{w}, []policyv1.PodDisruptionBudget{mine})
+			require.NoError(t, err)
+			require.NoError(t, budgets.Component.Reconcile(t.Context(), component.ReconcileContext{
+				Client: c, APIReader: c, Scheme: scheme, EventRecorder: events.NewFakeRecorder(1), Owner: owner,
+			}))
+
+			assert.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(&mine), &policyv1.PodDisruptionBudget{}))
+		})
+	}
 }

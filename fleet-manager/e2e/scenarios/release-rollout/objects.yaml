@@ -1806,6 +1806,14 @@ metadata:
             f:reason: {}
             f:status: {}
             f:type: {}
+          k:{"type":"DisruptionBudgetsReady"}:
+            .: {}
+            f:lastTransitionTime: {}
+            f:message: {}
+            f:observedGeneration: {}
+            f:reason: {}
+            f:status: {}
+            f:type: {}
           k:{"type":"GatewayReady"}:
             .: {}
             f:lastTransitionTime: {}
@@ -2009,6 +2017,12 @@ status:
     reason: Healthy
     status: "True"
     type: ConnectorsReady
+  - lastTransitionTime: "2026-01-01T00:00:00Z"
+    message: Component is healthy.
+    observedGeneration: 1
+    reason: Healthy
+    status: "True"
+    type: DisruptionBudgetsReady
   - lastTransitionTime: "2026-01-01T00:00:00Z"
     message: 'mirrored-secrets: Component is healthy.'
     observedGeneration: 1
@@ -5896,7 +5910,7 @@ metadata:
         f:maxUnavailable: {}
         f:selector: {}
         f:unhealthyPodEvictionPolicy: {}
-    manager: CamundaCluster/gateway/2810522a-07cb-52ab-926e-443b927a774b
+    manager: CamundaCluster/disruption-budgets/2810522a-07cb-52ab-926e-443b927a774b
     operation: Apply
     time: "2026-01-01T00:00:00Z"
   - apiVersion: policy/v1
@@ -5906,7 +5920,7 @@ metadata:
         f:ownerReferences:
           .: {}
           k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
-    manager: CamundaCluster/gateway/2810522a-07cb-52ab-926e-443b927a774b
+    manager: CamundaCluster/disruption-budgets/2810522a-07cb-52ab-926e-443b927a774b
     operation: Update
     time: "2026-01-01T00:00:00Z"
   name: orders-gateway
@@ -5956,7 +5970,7 @@ metadata:
         f:maxUnavailable: {}
         f:selector: {}
         f:unhealthyPodEvictionPolicy: {}
-    manager: CamundaCluster/zeebe/2810522a-07cb-52ab-926e-443b927a774b
+    manager: CamundaCluster/disruption-budgets/2810522a-07cb-52ab-926e-443b927a774b
     operation: Apply
     time: "2026-01-01T00:00:00Z"
   - apiVersion: policy/v1
@@ -5966,7 +5980,7 @@ metadata:
         f:ownerReferences:
           .: {}
           k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
-    manager: CamundaCluster/zeebe/2810522a-07cb-52ab-926e-443b927a774b
+    manager: CamundaCluster/disruption-budgets/2810522a-07cb-52ab-926e-443b927a774b
     operation: Update
     time: "2026-01-01T00:00:00Z"
   name: orders-zeebe

@@ -25,6 +25,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
@@ -101,20 +102,12 @@ func keycloakComponents(in Input) (Built, error) {
 	}
 
 	managed := in.Provider.Mode == ModeKeycloak
-	budget, err := workloadBudget(
-		in, ComponentKeycloak, KeycloakName(in.Cluster), keycloakPodLabels(in), managed,
-	)
-	if err != nil {
-		return Built{}, err
-	}
-
 	gate := feature.NewBooleanGate(managed)
 	comp, err := component.NewComponentBuilder().
 		WithName(ComponentKeycloak).
 		WithConditionType(component.ConditionType(v1.ConditionKeycloakReady)).
 		WithFeatureGate(gate).
 		WithResource(resource, component.GatedBy(gate), component.DeleteOnlyIfOwned()).
-		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
 		Suspend(in.Suspended).
 		Build()
@@ -126,7 +119,9 @@ func keycloakComponents(in Input) (Built, error) {
 	if managed {
 		built.Ready = built.Components
 	}
-	built.addBudgetYield(budget)
+	built.budgetWorkloads = []disruptionbudget.Workload{
+		budgetWorkload(in, ComponentKeycloak, KeycloakName(in.Cluster), keycloakPodLabels(in), managed),
+	}
 
 	return built, nil
 }

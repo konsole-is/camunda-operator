@@ -19,7 +19,9 @@ limitations under the License.
 package disruptionbudget
 
 import (
+	"fmt"
 	"maps"
+	"slices"
 
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,6 +34,9 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// ComponentName is the name of the ocf component of the budgets.
+const ComponentName = "disruption-budgets"
 
 const (
 	// minReplicas is the smallest workload that gets a budget. The smallest
@@ -63,17 +68,13 @@ type Workload struct {
 	Spec *v1.PodDisruptionBudgetSpec
 }
 
-// Budget is the rendered budget of one workload.
-type Budget struct {
-	// Resource is the PodDisruptionBudget. Register it with Options, after the
-	// workload: a refused budget then never holds back a change of the
-	// workload.
-	Resource component.Resource
-	// Options delete the budget while the workload must have none, and keep
-	// an object of that name that this owner did not create.
-	Options []component.ResourceOption
-	// YieldsTo is the budget that takes the place of this one, or nil.
-	YieldsTo *Yield
+// Budgets are the budgets of every workload of one owner.
+type Budgets struct {
+	// Component applies the budgets under v1.ConditionDisruptionBudgetsReady.
+	// It is not suspended with the workloads, so their budgets stay.
+	Component *component.Component
+	// Yields are the budgets that take the place of one in Component.
+	Yields []Yield
 }
 
 // Yield names the budget that takes the place of the one that the operator
@@ -88,24 +89,42 @@ type Yield struct {
 	SelectsPods bool
 }
 
-// Build renders the budget of w. others are the budgets of its namespace that
-// the owner of the workload does not control.
-func Build(w Workload, others []policyv1.PodDisruptionBudget) (Budget, error) {
-	resource, err := pdb.NewBuilder(render(w)).Build()
-	if err != nil {
-		return Budget{}, err
-	}
+// Build renders the budgets of workloads, which one owner has. others are the
+// budgets of its namespace that this owner does not control.
+func Build(workloads []Workload, others []policyv1.PodDisruptionBudget) (Budgets, error) {
+	var budgets Budgets
+	builder := component.NewComponentBuilder().
+		WithName(ComponentName).
+		WithConditionType(component.ConditionType(v1.ConditionDisruptionBudgetsReady))
 
-	yield := YieldFor(w, others)
+	for _, w := range workloads {
+		resource, err := pdb.NewBuilder(render(w)).Build()
+		if err != nil {
+			return Budgets{}, fmt.Errorf("building the PodDisruptionBudget of %q: %w", w.Name, err)
+		}
 
-	return Budget{
-		Resource: resource,
-		Options: []component.ResourceOption{
+		yield := yieldFor(w, others)
+		if yield != nil {
+			budgets.Yields = append(budgets.Yields, *yield)
+		}
+		// ocf deletes an object that names the owner in any owner reference.
+		// Another budget can do so without the owner as its controller, so a
+		// budget whose name is taken is not registered at all.
+		builder = builder.IncludeWhen(
+			!nameTaken(w, others),
+			func() component.Resource { return resource },
 			component.GatedBy(feature.NewBooleanGate(wanted(w) && yield == nil)),
 			component.DeleteOnlyIfOwned(),
-		},
-		YieldsTo: yield,
-	}, nil
+		)
+	}
+
+	comp, err := builder.Build()
+	if err != nil {
+		return Budgets{}, fmt.Errorf("building the %s component: %w", ComponentName, err)
+	}
+	budgets.Component = comp
+
+	return budgets, nil
 }
 
 func render(w Workload) *policyv1.PodDisruptionBudget {
@@ -130,13 +149,13 @@ func render(w Workload) *policyv1.PodDisruptionBudget {
 	}
 }
 
-// YieldFor returns the budget in others that takes the place of the budget of
+// yieldFor returns the budget in others that takes the place of the budget of
 // w, or nil. It is nil too for a workload that gets no budget.
 //
 // A budget that selects the pods comes first, because Kubernetes refuses to
 // evict a pod that two budgets match. A budget with the name of the workload
 // counts too, because the budget of the operator needs that name.
-func YieldFor(w Workload, others []policyv1.PodDisruptionBudget) *Yield {
+func yieldFor(w Workload, others []policyv1.PodDisruptionBudget) *Yield {
 	if !wanted(w) {
 		return nil
 	}
@@ -156,6 +175,13 @@ func YieldFor(w Workload, others []policyv1.PodDisruptionBudget) *Yield {
 	}
 
 	return sameName
+}
+
+// nameTaken reports whether a budget in others has the name of the budget of w.
+func nameTaken(w Workload, others []policyv1.PodDisruptionBudget) bool {
+	return slices.ContainsFunc(others, func(other policyv1.PodDisruptionBudget) bool {
+		return other.Namespace == w.Namespace && other.Name == w.Name
+	})
 }
 
 // wanted reports whether the spec asks for a budget of w.
