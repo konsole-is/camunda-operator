@@ -1,0 +1,14 @@
+import{n as e}from"./rolldown-runtime-Bjp52BOI.js";import{n as t,t as n}from"./runtime-OXVNg_XM.js";import{t as r}from"./react-DZrhAQ_7.js";import{t as i}from"./jsx-runtime-CndCZlyt.js";import{n as a,t as o}from"./component-detail-Bm5lL7Sj.js";import{r as s,t as c}from"./detail-metrics-CZo5rHFS.js";import{a as l,i as u,r as d,s as f}from"./fixtures-Dr1JTW37.js";function p({backend:e}){let[t,n]=(0,h.useState)(`6h`),[r,i]=(0,h.useState)(`metrics`),a=y-parseInt(t)*36e5,s={"1h":30,"6h":120,"24h":300}[t],d=e===`PostgreSQL`,p=e===`Brokers`,g=p?`orders-zeebe-0`:d?`shared-pg-1`:`orders-es-default-0`,_=[l(g,`pool-a-1`)],b=[f(g,.7,1.5)],x={type:`Ready`,status:`True`,reason:`Healthy`,message:``,lastTransitionTime:u};function S(e,t,n,r=!1){let i=e=>{let i=[];for(let o=a;o<=y;o+=s*1e3){let s=(o-a)/(y-a);if(r&&s>.42&&s<.58)continue;let c=n-(y-o)/36e5*.25;i.push([o,(e?t-c:c)*v])}return i};return{name:e,capacity:t*v,used:i(!1),free:i(!0)}}let C=d?[S(g,100,47),S(g+`-wal`,16,15,!0),{name:g+`-tablespace`,used:[],free:[]}]:[S((p?`data-`:`elasticsearch-data-`)+g,128,95)];return(0,m.jsx)(o,{title:p?`Brokers`:`Secondary storage`,subtitle:p?void 0:e,now:u,ready:x,conditions:[x],pods:_,usage:b,tab:r,onTab:i,metricsTab:(0,m.jsx)(c,{pods:_,usage:b,range:t,onRange:n,charts:{prometheus:`answered`,charts:[],errors:[],volumeCapacity:{backend:e,shared:d,window:{start:a,end:y,stepSeconds:s},volumes:C}}})})}var m,h,g,_,v,y,b,x,S,C,w;function T(){return(T=e((()=>{n(),m=i(),h=r(),a(),s(),d(),t(),{expect:g,userEvent:_}=__STORYBOOK_MODULE_TEST__,v=1024**3,y=Date.parse(u),b={title:`cluster/VolumeCapacity`,component:p,args:{backend:`Brokers`}},x={},S={args:{backend:`Elasticsearch`}},C={args:{backend:`PostgreSQL`},play:async({canvas:e})=>{await _.selectOptions(e.getByRole(`combobox`,{name:`Range`}),`24h`),await _.click(e.getByText(`shared-pg-1-wal`)),await g(await e.findByRole(`img`,{name:`shared-pg-1-wal, Used, Free`})).toBeVisible(),await g(e.getAllByText(`+6 GiB`)).toHaveLength(2)}},w=[`Brokers`,`Elasticsearch`,`SharedPostgreSQL`],x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`{}`,...x.parameters?.docs?.source}}},S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`{ args: { backend: "Elasticsearch" } }`,...S.parameters?.docs?.source}}},C.parameters={...C.parameters,docs:{...C.parameters?.docs,source:{originalSource:`{
+  args: { backend: "PostgreSQL" },
+  play: async ({ canvas }) => {
+    await userEvent.selectOptions(
+      canvas.getByRole("combobox", { name: "Range" }),
+      "24h",
+    );
+    await userEvent.click(canvas.getByText("shared-pg-1-wal"));
+    await expect(
+      await canvas.findByRole("img", { name: "shared-pg-1-wal, Used, Free" }),
+    ).toBeVisible();
+    await expect(canvas.getAllByText("+6 GiB")).toHaveLength(2);
+  },
+}`,...C.parameters?.docs?.source}}}})))()}T();export{x as Brokers,S as Elasticsearch,C as SharedPostgreSQL,w as __namedExportsOrder,b as default};
