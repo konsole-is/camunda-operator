@@ -1,6 +1,6 @@
 import type { StorageObject } from "@/lib/clusters/storage-contract";
 import { apiVersionOf, KindMap, type Resource } from "@/lib/k8s/kinds";
-import { COMPONENT_LABEL } from "@/lib/labels";
+import { COMPONENT_LABEL, isDNSLabel } from "@/lib/labels";
 import { ownerName } from "@/lib/labels/owner-name";
 
 type Servers = {
@@ -51,15 +51,26 @@ export function managedStorage(
   )
     return;
 
-  const search = server.kind === "SearchServer";
-  const label = search
-    ? "camunda.io/search-server"
-    : "camunda.io/database-server";
-  const component = search ? "elasticsearch" : "postgres";
+  const name = ownerName(owner.name);
+  if (contract.kind === "SearchConfig") {
+    return {
+      server,
+      contract,
+      backend: "Elasticsearch" as const,
+      selector: `camunda.io/search-server=${name},${COMPONENT_LABEL}=elasticsearch`,
+    };
+  }
+  // During recovery both CloudNativePG clusters carry the server labels.
+  // The published read-write host identifies the one serving clients.
+  const suffix = `-rw.${namespace}.svc`;
+  const host = contract.spec.host;
+  if (!host?.endsWith(suffix)) return;
+  const cluster = host.slice(0, -suffix.length);
+  if (!isDNSLabel(cluster)) return;
   return {
     server,
     contract,
-    backend: search ? ("Elasticsearch" as const) : ("PostgreSQL" as const),
-    selector: `${label}=${ownerName(owner.name)},${COMPONENT_LABEL}=${component}`,
+    backend: "PostgreSQL" as const,
+    selector: `camunda.io/database-server=${name},${COMPONENT_LABEL}=postgres,cnpg.io/cluster=${cluster}`,
   };
 }

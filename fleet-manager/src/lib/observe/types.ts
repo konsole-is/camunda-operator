@@ -123,6 +123,9 @@ export type VolumeCapacityData = {
   }[];
 };
 
+/** VolumeCapacityAnswer distinguishes unread storage resources from unavailable Prometheus readings. */
+export type VolumeCapacityAnswer = VolumeCapacityData | Unavailable | "unread";
+
 /**
  * MetricsAnswer is the answer of the charts of a MetricsRef. "notConfigured"
  * means that the app has no Prometheus URL, and "unavailable" that
@@ -139,7 +142,7 @@ export type MetricsAnswer =
       prometheus: "answered";
       charts: MetricChartData[];
       errors: ChartError[];
-      volumeCapacity?: VolumeCapacityData | Unavailable;
+      volumeCapacity?: VolumeCapacityAnswer;
       hiddenForVersion?: { version?: string };
     };
 

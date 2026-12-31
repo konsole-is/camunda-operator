@@ -25,7 +25,7 @@ import type {
   Series,
   TimeRange,
   Unavailable,
-  VolumeCapacityData,
+  VolumeCapacityAnswer,
 } from "./types";
 import {
   type VolumeTarget,
@@ -57,8 +57,8 @@ export function timeRange(range: MetricsRange, now: number): TimeRange {
 
 /**
  * chartsOf returns the answer of defs, where answers[i] is the Prometheus
- * answer of defs[i]. It is "unavailable" when none of the chart or volume
- * queries answered. Otherwise each def with at least one series that
+ * answer of defs[i]. It is "unavailable" if all chart and volume usage
+ * queries fail. Otherwise each def with at least one series that
  * has a finite point gives a chart, in the order of defs, without its
  * series that have none. A series named by one label, such as
  * pod="orders-zeebe-0", takes the value of that label as its name.
@@ -67,7 +67,7 @@ export function chartsOf(
   defs: readonly ChartDef[],
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
-  capacity?: VolumeCapacityData | Unavailable,
+  capacity?: VolumeCapacityAnswer,
 ): MetricsAnswer {
   const noVolumeAnswer = capacity === "unavailable" || !capacity;
   if (
@@ -227,7 +227,10 @@ export async function requestMetrics(
     range,
     now,
     namespace,
-    await requestVolumes(namespace, live).catch(() => undefined),
+    await requestVolumes(namespace, live).catch((error) => {
+      if (!defs.length) throw error;
+      return undefined;
+    }),
   );
 }
 
@@ -237,12 +240,14 @@ async function answer(
   range: MetricsRange,
   now: number,
   namespace: string,
-  target?: VolumeTarget,
+  target?: VolumeTarget | "unread",
 ): Promise<MetricsAnswer> {
   const window = timeRange(range, now);
   const [answers, capacity] = await Promise.all([
     Promise.all(defs.map((def) => promRange(def.query, window))),
-    target && volumeCapacity(namespace, target, window),
+    target && target !== "unread"
+      ? volumeCapacity(namespace, target, window)
+      : target,
   ]);
   return chartsOf(defs, answers, errors, capacity);
 }

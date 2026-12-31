@@ -135,15 +135,19 @@ export async function requestVolumes(
     "secondaryStorage"
   )
     return;
-  const cluster = await get("CamundaCluster", namespace, target.name);
-  if (!cluster || cluster.metadata.labels?.[CLAIM_LABEL] !== claimRef.name)
-    return;
-  return storageVolumes(namespace, cluster);
+  try {
+    const cluster = await get("CamundaCluster", namespace, target.name);
+    if (!cluster || cluster.metadata.labels?.[CLAIM_LABEL] !== claimRef.name)
+      return;
+    return await storageVolumes(namespace, cluster);
+  } catch {
+    return "unread" as const;
+  }
 }
 
 /**
  * volumeCapacity returns one row per mounted claim, even with no readings.
- * It returns unavailable if none of the kubelet queries answered.
+ * It returns unavailable if both the used and free space queries fail.
  */
 export async function volumeCapacity(
   namespace: string,
@@ -167,12 +171,7 @@ export async function volumeCapacity(
     read("available"),
     read("capacity"),
   ]);
-  if (
-    used === "unavailable" &&
-    free === "unavailable" &&
-    capacity === "unavailable"
-  )
-    return "unavailable";
+  if (used === "unavailable" && free === "unavailable") return "unavailable";
   function points(series: Series[] | Unavailable, name: string) {
     if (series === "unavailable") return [];
     return (

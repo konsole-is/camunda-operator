@@ -6,7 +6,7 @@ import { MetricChart } from "@/components/fleet/metric-chart";
 import { formatBytes } from "@/components/fleet/units";
 import type {
   MetricsRange,
-  Unavailable,
+  VolumeCapacityAnswer,
   VolumeCapacityData,
 } from "@/lib/observe/types";
 
@@ -30,7 +30,7 @@ export function VolumeCapacity({
   data,
   range,
 }: {
-  data: VolumeCapacityData | Unavailable;
+  data: VolumeCapacityAnswer;
   range: MetricsRange;
 }) {
   return (
@@ -42,13 +42,15 @@ export function VolumeCapacity({
         <h4 className="font-heading text-base font-semibold">
           Volume capacity
         </h4>
-        {data !== "unavailable" && (
+        {typeof data !== "string" && (
           <span className="text-xs text-muted">Fullest first</span>
         )}
       </div>
-      {data === "unavailable" ? (
+      {data === "unread" ? (
+        <p className="text-muted">Could not read the storage resources.</p>
+      ) : data === "unavailable" ? (
         <p className="text-muted">
-          Prometheus did not answer the volume queries.
+          Prometheus did not answer the used and free space queries.
         </p>
       ) : (
         <>

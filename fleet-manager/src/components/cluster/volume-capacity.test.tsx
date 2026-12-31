@@ -110,24 +110,30 @@ describe("Volume capacity", () => {
     expect(panel.getByText("No data for this range")).toBeTruthy();
   });
 
-  it("distinguishes a failed volume query from an empty series", () => {
-    render(
-      <DetailMetricsView
-        pods={[]}
-        usage={[]}
-        charts={{
-          prometheus: "answered",
-          charts: [],
-          errors: [],
-          volumeCapacity: "unavailable",
-        }}
-        range="1h"
-      />,
-    );
-    const panel = screen.getByRole("region", { name: "Volume capacity" });
-    expect(within(panel).getByText(/Prometheus did not answer/)).toBeTruthy();
-    expect(screen.queryByText("No data for this range")).toBeNull();
-  });
+  it.each([
+    ["unavailable", /Prometheus did not answer/],
+    ["unread", /Could not read the storage resources/],
+  ] as const)(
+    "distinguishes %s volumes from an empty series",
+    (status, message) => {
+      render(
+        <DetailMetricsView
+          pods={[]}
+          usage={[]}
+          charts={{
+            prometheus: "answered",
+            charts: [],
+            errors: [],
+            volumeCapacity: status,
+          }}
+          range="1h"
+        />,
+      );
+      const panel = screen.getByRole("region", { name: "Volume capacity" });
+      expect(within(panel).getByText(message)).toBeTruthy();
+      expect(screen.queryByText("No data for this range")).toBeNull();
+    },
+  );
 
   it("omits the panel when Prometheus has no URL", () => {
     render(

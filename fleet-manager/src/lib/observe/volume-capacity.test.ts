@@ -98,6 +98,7 @@ const search = {
   "camunda.io/component": "elasticsearch",
 };
 const database = {
+  "cnpg.io/cluster": "pg",
   "camunda.io/database-server": "pg",
   "camunda.io/component": "postgres",
 };
@@ -221,7 +222,10 @@ describe("Volume capacity", () => {
       spec: { serverRef: "contract", databaseName: name },
     }));
     objects.DatabaseServerConfig = [
-      published("contract", "DatabaseServer", "pg"),
+      {
+        ...published("contract", "DatabaseServer", "pg"),
+        spec: { host: "pg-rw.team-a.svc" },
+      },
     ];
     objects.DatabaseServer = [
       {
@@ -254,13 +258,47 @@ describe("Volume capacity", () => {
     });
   });
 
+  it("uses only the PostgreSQL cluster serving the published host during recovery", async () => {
+    postgres();
+    objects.Pod!.push(
+      pod(
+        "pg-r1-1",
+        { ...database, "cnpg.io/cluster": "pg-r1" },
+        "replacement",
+      ),
+    );
+    const read = () =>
+      componentMetrics(namespace, "orders", "storage", "1h", now);
+    expect(await read()).toMatchObject({
+      volumeCapacity: {
+        volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
+      },
+    });
+    objects.DatabaseServerConfig = [
+      {
+        ...published("contract", "DatabaseServer", "pg"),
+        spec: { host: "pg-r1-rw.team-a.svc" },
+      },
+    ];
+    expect(await read()).toMatchObject({
+      volumeCapacity: { volumes: [{ name: "replacement" }] },
+    });
+    objects.DatabaseServerConfig = [
+      {
+        ...published("contract", "DatabaseServer", "pg"),
+        spec: { host: "pg-rw.team-b.svc" },
+      },
+    ];
+    expect(await read()).not.toHaveProperty("volumeCapacity");
+  });
+
   function probedPostgres() {
     postgres();
     objects.DatabaseServerConfig = [
       {
         ...published("contract", "DatabaseServer", "pg"),
         spec: {
-          host: "pg",
+          host: "pg-rw.team-a.svc",
           port: 5432,
           adminCredentialsSecretRef: {
             name: "login",
@@ -271,7 +309,7 @@ describe("Volume capacity", () => {
         status: {
           systemIdentifier: "123",
           probedAt: "2026-01-01T00:00:00Z",
-          probedEndpoint: "pg:5432",
+          probedEndpoint: "pg-rw.team-a.svc:5432",
           probedSecretName: "login",
           probedSecretKeys: "user/password",
         },
@@ -401,6 +439,42 @@ describe("Volume capacity", () => {
       prometheus: "answered",
       charts: [{ label: "CPU" }, { label: "Memory" }],
     });
+  });
+
+  it("reports a storage read failure even when a request has no other metrics", async () => {
+    postgres();
+    stale = "DatabaseServerConfig";
+    objects.PluginRequest = [
+      {
+        metadata: { namespace, name: "selection" },
+        spec: {
+          registration: "existing",
+          section: "store",
+          claimRef: { kind: "CamundaClusterClaim", name: "orders" },
+          target: { kind: "CamundaCluster", name: "orders" },
+        },
+      },
+    ];
+    objects.PluginSection = [
+      { metadata: { name: "store" }, spec: { slot: "secondaryStorage" } },
+    ];
+    expect(
+      await requestMetrics(namespace, "selection", "1h", now),
+    ).toMatchObject({
+      volumeCapacity: "unread",
+    });
+    expect(queries).toEqual([]);
+  });
+
+  it("reports failed usage queries when only the size of the volume is available", async () => {
+    vi.stubGlobal("fetch", async (input: URL) =>
+      input.searchParams.get("query")?.includes("capacity_bytes")
+        ? matrix("data.es", [now / 1000, "100"])
+        : new Response("", { status: 503 }),
+    );
+    expect(
+      await componentMetrics(namespace, "orders", "storage", "1h", now),
+    ).toMatchObject({ prometheus: "unavailable" });
   });
 
   it("uses the live cluster behind a secondary storage selection and identifies other users of its server", async () => {
