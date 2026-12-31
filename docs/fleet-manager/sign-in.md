@@ -23,7 +23,7 @@ A person in both groups is an admin. A person in neither group gets no access. Y
 
 You need:
 
-- A host name for the fleet manager, such as `fleet.example.com`, that leads to your Ingress controller or Gateway. No cluster can have the same host name. If a plugin makes the host names of your clusters from a pattern, make sure that the pattern can never give this one.
+- A host name for the fleet manager, such as `fleet.example.com`, that leads to your Ingress controller or Gateway. No cluster can ever get the same host name. For example, if your clusters get `<name>.example.com`, a cluster called `fleet` takes this one. Then choose a host name that does not fit the pattern, such as `fleet.admin.example.com`.
 - A TLS certificate for that host name.
 - An OIDC provider with an `https://` address. The browsers and the pod of the fleet manager must reach it at the same address.
 - A group at the provider for the admins, and one for the cluster managers.
