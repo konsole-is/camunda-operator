@@ -10,6 +10,7 @@ import {
   type APIRequestContext,
   expect,
   type Page,
+  type PlaywrightWorkerArgs,
   test as base,
 } from "@playwright/test";
 import { StubProvider } from "./stub-provider";
@@ -49,7 +50,8 @@ base.beforeAll(async () => {
     provider.handle(request),
   );
   const front = await startTlsFront(certificate, () => port);
-  servers = [issuerServer, front];
+  const api = await startTlsServer(certificate, emptyApiServer);
+  servers = [issuerServer, front, api];
   origin = `https://localhost:${front.port}`;
   const issuer = `https://127.0.0.1:${issuerServer.port}`;
   provider = new StubProvider({
@@ -84,14 +86,22 @@ base.beforeAll(async () => {
     },
   });
 
-  // No test needs a cluster, and the app must not find the one of a developer.
+  // The app must not find the cluster of a developer.
   const kubeconfig = path.join(dir, "kubeconfig");
   await writeFile(
     kubeconfig,
     JSON.stringify({
       apiVersion: "v1",
       kind: "Config",
-      clusters: [{ name: "none", cluster: { server: "https://127.0.0.1:1" } }],
+      clusters: [
+        {
+          name: "none",
+          cluster: {
+            server: `https://127.0.0.1:${api.port}`,
+            "certificate-authority": certificate.file,
+          },
+        },
+      ],
       users: [{ name: "none", user: {} }],
       contexts: [{ name: "none", context: { cluster: "none", user: "none" } }],
       "current-context": "none",
@@ -107,6 +117,7 @@ base.beforeAll(async () => {
         NEXT_TELEMETRY_DISABLED: "1",
         NODE_EXTRA_CA_CERTS: certificate.file,
         KUBECONFIG: kubeconfig,
+        FLEET_NAMESPACE: "camunda-operator-system",
         FLEET_EXTERNAL_URL: origin,
         FLEET_AUTH_ISSUER_URL: issuer,
         FLEET_AUTH_CLIENT_ID: "fleet-manager",
@@ -169,6 +180,40 @@ async function signIn(page: Page, account: string, path = "/fleet") {
 const sessionId = async (page: Page) =>
   (await page.context().cookies()).find((c) => c.name === SESSION_COOKIE)
     ?.value;
+
+/** emptyApiServer answers as a Kubernetes API server that has empty ConfigMaps and no other object. */
+async function emptyApiServer(request: Request): Promise<Response> {
+  const [, namespace, name] =
+    /\/namespaces\/([^/]+)\/configmaps\/([^/]+)$/.exec(
+      new URL(request.url).pathname,
+    ) ?? [];
+  if (name === undefined)
+    return Response.json(
+      { apiVersion: "v1", kind: "Status", message: "not found", code: 404 },
+      { status: 404 },
+    );
+  return Response.json({
+    apiVersion: "v1",
+    kind: "ConfigMap",
+    metadata: { namespace, name, resourceVersion: "1" },
+  });
+}
+
+/** endSession ends the session of page on the server. The browser keeps the cookie. */
+async function endSession(
+  page: Page,
+  playwright: PlaywrightWorkerArgs["playwright"],
+) {
+  const cookie = `${SESSION_COOKIE}=${await sessionId(page)}`;
+  const other = await playwright.request.newContext({
+    ignoreHTTPSErrors: true,
+  });
+  await other.post(`${origin}/auth/sign-out`, {
+    headers: { Cookie: cookie, Origin: origin },
+    maxRedirects: 0,
+  });
+  await other.dispose();
+}
 
 /** actionId returns the id that the browser sends for the server action name of the file under src/app. */
 async function actionId(file: string, name: string): Promise<string> {
@@ -395,21 +440,9 @@ test("a session that ended says so, and the person goes on where they were", asy
 }) => {
   await signIn(page, "ada");
   await expect(page).toHaveURL(`${origin}/fleet`);
-  // The session ends on the server, and the browser still has the cookie.
-  const endSession = async () => {
-    const cookie = `${SESSION_COOKIE}=${await sessionId(page)}`;
-    const other = await playwright.request.newContext({
-      ignoreHTTPSErrors: true,
-    });
-    await other.post(`${origin}/auth/sign-out`, {
-      headers: { Cookie: cookie, Origin: origin },
-      maxRedirects: 0,
-    });
-    await other.dispose();
-  };
   const ended = page.getByRole("heading", { name: "Your session ended" });
 
-  await endSession();
+  await endSession(page, playwright);
   // The link does not load a new page: the router asks for its data.
   await page.getByRole("link", { name: "Setup" }).first().click();
   await expect(ended).toBeVisible();
@@ -418,13 +451,42 @@ test("a session that ended says so, and the person goes on where they were", asy
   await page.getByRole("link", { name: "ada" }).click();
   await expect(page).toHaveURL(`${origin}/setup`);
 
-  await endSession();
+  await endSession(page, playwright);
   await page.goto(`${origin}/fleet/planes`);
   await expect(ended).toBeVisible();
   await page.getByRole("link", { name: "Sign in again" }).click();
   await atProvider(page);
   await page.getByRole("link", { name: "ada" }).click();
   await expect(page).toHaveURL(`${origin}/fleet/planes`);
+});
+
+test("an edit stays on the page when the session ends, and the person goes on with it", async ({
+  context,
+  page,
+  playwright,
+}) => {
+  await signIn(page, "ada", "/setup/new-preset");
+  const name = page.getByRole("textbox", { name: "Name", exact: true });
+  await name.fill("small-cluster");
+
+  await endSession(page, playwright);
+  const banner = page
+    .getByRole("alert")
+    .filter({ hasText: "Your changes are still on this page" });
+  await expect(banner).toBeVisible();
+  const opened = context.waitForEvent("page");
+  await banner.getByRole("link", { name: "Open sign-in" }).click();
+  const signInTab = await opened;
+  await atProvider(signInTab);
+  await signInTab.getByRole("link", { name: "ada" }).click();
+  await expect(signInTab).toHaveURL(`${origin}/auth/signed-in`);
+  await signInTab.close();
+
+  // Playwright keeps each tab focused, so the return to the tab sends no event.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(banner).toBeHidden();
+  await expect(page).toHaveURL(`${origin}/setup/new-preset`);
+  await expect(name).toHaveValue("small-cluster");
 });
 
 test("of two tabs that sign in at the same time, the older one can try again", async ({
