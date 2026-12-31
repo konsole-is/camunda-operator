@@ -78,10 +78,26 @@ var _ = Describe("CamundaManagementCluster controller", func() {
 			Expect(k8sClient.Delete(ctx, shared)).To(Succeed())
 			expectReadyReason(a.mc, v1.ReasonInvalidReference)
 			applied(a, "8.9.15")
+			updatePlane(a.mc, func(mc *v1.CamundaManagementCluster) { mc.Spec.Suspend = true })
+			key := client.ObjectKey{Namespace: a.namespace, Name: components.IdentityName(a.mc)}
+			var stopped appsv1.Deployment
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &stopped)).To(Succeed())
+				g.Expect(stopped.Spec.Replicas).To(HaveValue(BeZero()))
+			}, timeout, interval).Should(Succeed())
+			Expect(stopped.ManagedFields).To(ContainElement(SatisfyAll(
+				HaveField("Manager", components.FieldManager+"-suspend"),
+				HaveField("Operation", metav1.ManagedFieldsOperationApply),
+			)))
+			applied(a, "8.9.15")
+			updatePlane(a.mc, func(mc *v1.CamundaManagementCluster) { mc.Spec.Suspend = false })
 			shared.ObjectMeta = metav1.ObjectMeta{Name: shared.Name}
 			shared.Spec.Identity.Version = "8.9.16"
 			Expect(k8sClient.Create(ctx, shared)).To(Succeed())
 			applied(a, "8.9.16")
+			var resumed appsv1.Deployment
+			Expect(k8sClient.Get(ctx, key, &resumed)).To(Succeed())
+			Expect(resumed.Spec.Replicas).To(HaveValue(BeNumerically(">", 0)))
 			applied(b, "8.9.16")
 			shared.Spec.Identity.Version = "8.9.14"
 			Expect(k8sClient.Update(ctx, shared)).To(Succeed())

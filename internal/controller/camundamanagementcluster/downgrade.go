@@ -27,6 +27,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -340,24 +341,35 @@ func (r *Reconciler) suspendWorkloads(ctx context.Context, mc *v1.CamundaManagem
 		if obj == nil {
 			continue
 		}
-		before := obj.DeepCopyObject().(client.Object)
-		var replicas **int32
+		kind := appsv1.SchemeGroupVersion.WithKind("Deployment")
+		field := "replicas"
+		var count *int32
 		switch live := obj.(type) {
 		case *appsv1.Deployment:
-			replicas = &live.Spec.Replicas
+			count = live.Spec.Replicas
 		case *keycloak.Keycloak:
-			replicas = &live.Spec.Instances
+			kind = keycloak.GroupVersion.WithKind("Keycloak")
+			field, count = "instances", live.Spec.Instances
 		default:
 			continue
 		}
-		if *replicas != nil && **replicas == 0 {
+		if count != nil && *count == 0 {
 			continue
 		}
-		*replicas = new(int32)
-		if err := r.Patch(
+		scale := &unstructured.Unstructured{Object: map[string]any{
+			"spec": map[string]any{field: int64(0)},
+		}}
+		scale.SetGroupVersionKind(kind)
+		scale.SetName(obj.GetName())
+		scale.SetNamespace(obj.GetNamespace())
+		scale.SetUID(obj.GetUID())
+		scale.SetResourceVersion(obj.GetResourceVersion())
+		// A separate manager leaves the renderer in control of the image and pod template.
+		if err := r.Apply(
 			ctx,
-			obj,
-			client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{}),
+			client.ApplyConfigurationFromUnstructured(scale),
+			client.FieldOwner(components.FieldManager+"-suspend"),
+			client.ForceOwnership,
 		); err != nil {
 			return fmt.Errorf("suspending %s: %w", w.name, err)
 		}
