@@ -1,0 +1,513 @@
+{
+  "components": {
+    "fleet-claimreview": {
+      "id": "fleet-claimreview",
+      "path": "./src/components/fleet/claim-review.stories.tsx",
+      "name": "ClaimReviewHarness",
+      "description": "ClaimReviewHarness shows ClaimReview over a session of claim with changes,\nwhere an undefined value is a reset, and shows the toast of the write\nunder it, as a page does. The impacts, the caution, the confirm,\nmergedLines, and blocking are the input of the review.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClaimReviewHarness",
+        "exportName": "ClaimReviewHarness",
+        "filePath": "src/components/fleet/fixtures.tsx",
+        "props": {
+          "mode": {
+            "name": "mode",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "preview": {
+            "name": "preview",
+            "required": true,
+            "type": {
+              "name": "(change: Change) => Promise<Preview>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "apply": {
+            "name": "apply",
+            "required": true,
+            "type": {
+              "name": "(change: Change) => Promise<WriteResult>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "show": {
+            "name": "show",
+            "required": true,
+            "type": {
+              "name": "(result: WriteResult, message: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "onWritten": {
+            "name": "onWritten",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "onRefused": {
+            "name": "onRefused",
+            "required": false,
+            "type": {
+              "name": "(fields: FieldError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "onCancel": {
+            "name": "onCancel",
+            "required": false,
+            "type": {
+              "name": "() => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "keptByDryRun": {
+            "name": "keptByDryRun",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "impacts": {
+            "name": "impacts",
+            "required": true,
+            "type": {
+              "name": "string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "ClaimReviewInput",
+              "fileName": "src/components/fleet/claim-review.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "caution": {
+            "name": "caution",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "caution is a warning about the change, such as a backup that it makes fail.",
+            "defaultValue": null,
+            "parent": {
+              "name": "ClaimReviewInput",
+              "fileName": "src/components/fleet/claim-review.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "confirm": {
+            "name": "confirm",
+            "required": false,
+            "type": {
+              "name": "ReviewConfirm"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "ClaimReviewInput",
+              "fileName": "src/components/fleet/claim-review.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "mergedLines": {
+            "name": "mergedLines",
+            "required": false,
+            "type": {
+              "name": "DiffLine[]",
+              "element": {
+                "name": "DiffLine"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "ClaimReviewInput",
+              "fileName": "src/components/fleet/claim-review.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "blocking": {
+            "name": "blocking",
+            "required": false,
+            "type": {
+              "name": "string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "blocking are reasons that the save cannot go. Each shows as an alert, and the confirm stays disabled while there is one.",
+            "defaultValue": null,
+            "parent": {
+              "name": "ClaimReviewInput",
+              "fileName": "src/components/fleet/claim-review.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/claim-review.tsx"
+              }
+            ]
+          },
+          "claim": {
+            "name": "claim",
+            "required": true,
+            "type": {
+              "name": "ClaimObject"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/fixtures.tsx"
+              }
+            ]
+          },
+          "changes": {
+            "name": "changes",
+            "required": true,
+            "type": {
+              "name": "{ steps: Step[]; value?: unknown; }[]",
+              "element": {
+                "name": "{ steps: Step[]; value?: unknown; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/fixtures.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "preview": {
+          "name": "preview",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change) => Promise<Preview>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change) => Promise<Preview>"
+            }
+          }
+        },
+        "apply": {
+          "name": "apply",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(change: Change) => Promise<WriteResult>"
+          },
+          "table": {
+            "type": {
+              "summary": "(change: Change) => Promise<WriteResult>"
+            }
+          }
+        },
+        "show": {
+          "name": "show",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(result: WriteResult, message: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(result: WriteResult, message: string) => void"
+            }
+          }
+        },
+        "onWritten": {
+          "name": "onWritten",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "onRefused": {
+          "name": "onRefused",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(fields: FieldError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(fields: FieldError[]) => void"
+            }
+          }
+        },
+        "onCancel": {
+          "name": "onCancel",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "() => void"
+          },
+          "table": {
+            "type": {
+              "summary": "() => void"
+            }
+          }
+        },
+        "keptByDryRun": {
+          "name": "keptByDryRun",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "impacts": {
+          "name": "impacts",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "string[]"
+            }
+          }
+        },
+        "caution": {
+          "name": "caution",
+          "description": "caution is a warning about the change, such as a backup that it makes fail.",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "confirm": {
+          "name": "confirm",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReviewConfirm"
+          },
+          "table": {
+            "type": {
+              "summary": "ReviewConfirm"
+            }
+          }
+        },
+        "mergedLines": {
+          "name": "mergedLines",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "DiffLine[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "DiffLine"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "DiffLine[]"
+            }
+          }
+        },
+        "blocking": {
+          "name": "blocking",
+          "description": "blocking are reasons that the save cannot go. Each shows as an alert, and the confirm stays disabled while there is one.",
+          "type": {
+            "required": false,
+            "raw": "string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "string[]"
+            }
+          }
+        },
+        "claim": {
+          "name": "claim",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClaimObject"
+          },
+          "table": {
+            "type": {
+              "summary": "ClaimObject"
+            }
+          }
+        },
+        "changes": {
+          "name": "changes",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "{ steps: Step[]; value?: unknown; }[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ steps: Step[]; value?: unknown; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "{ steps: Step[]; value?: unknown; }[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}
