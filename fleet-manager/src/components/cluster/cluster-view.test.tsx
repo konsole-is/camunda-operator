@@ -57,6 +57,38 @@ vi.mock("@/lib/observe/use-observe", () => ({
     live.observed.push({ hook: "usePodUsage", args });
     return live.usage;
   },
+  useMetrics: (
+    _namespace: string,
+    ref?: {
+      cluster?: string;
+      component?: string;
+      request?: string;
+      storageKey?: string;
+    },
+  ) => {
+    live.observed.push({ hook: "useMetrics", args: [ref?.storageKey ?? ""] });
+    if (
+      (ref?.cluster === "orders" && ref.component === "storage") ||
+      ref?.request === "orders-secondary-storage"
+    )
+      return {
+        prometheus: "answered",
+        charts: [],
+        errors: [],
+        volumeCapacity: {
+          backend: "Elasticsearch",
+          shared: false,
+          window: { start: 0, end: 3600000, stepSeconds: 30 },
+          volumes: [
+            {
+              name: ref?.request ? "request-es-0" : "data-es-0",
+              used: [],
+              free: [],
+            },
+          ],
+        },
+      };
+  },
   usePartitions: (...args: string[]) => {
     live.observed.push({ hook: "usePartitions", args });
     return live.partitions;
@@ -1733,6 +1765,243 @@ describe("Component detail", () => {
     return pod;
   };
 
+  const managed = {
+    cluster: cluster({ spec: { storage: { search: "orders-storage" } } }),
+    searchConfigs: [
+      nsObject(
+        "SearchConfig",
+        "orders-storage",
+        { engine: "elasticsearch" },
+        {},
+        {
+          ownerReferences: [
+            {
+              apiVersion: "core.camunda.io/v1",
+              kind: "SearchServer",
+              name: "orders-es",
+              uid: "uid-es",
+              controller: true,
+            },
+          ],
+        },
+      ),
+    ],
+    searchServers: [
+      nsObject(
+        "SearchServer",
+        "orders-es",
+        { class: "eck", searchConfig: "orders-storage" },
+        {},
+        { uid: "uid-es" },
+      ),
+    ],
+  };
+
+  it.each([
+    ["no selection", undefined, "data-es-0"],
+    ["a request", fixtureRequests, "request-es-0"],
+    ["a missing request", [], "data-es-0"],
+    [
+      "empty In values",
+      [
+        fixtureRequest("secondary-storage", {
+          podSelector: {
+            matchExpressions: [{ key: "app", operator: "In", values: [] }],
+          },
+        }),
+      ],
+      "data-es-0",
+    ],
+    [
+      "an invalid request selector",
+      [
+        fixtureRequest("secondary-storage", {
+          podSelector: {
+            matchExpressions: [{ key: "app", operator: "in", values: ["es"] }],
+          },
+        }),
+      ],
+      "data-es-0",
+    ],
+  ] as const)(
+    "opens one Secondary storage card with volume metrics for %s",
+    async (state, requests, volume) => {
+      render(
+        view({
+          initial: data({
+            ...managed,
+            ...(requests && {
+              claims: [fixtureClaim()],
+              sections: coreSections,
+              requests: [...requests],
+              registrations: fixtureRegistrations,
+            }),
+          }),
+        }),
+      );
+      await open("Secondary storage");
+      const storage = detail("Secondary storage");
+      if (
+        state === "an invalid request selector" ||
+        state === "empty In values"
+      )
+        expect(
+          within(storage).getByText(/pod selector of the request is not valid/),
+        ).toBeTruthy();
+      await userEvent.click(
+        within(storage).getByRole("tab", { name: "Metrics" }),
+      );
+      expect(within(storage).getByText(volume)).toBeTruthy();
+    },
+  );
+
+  it.each([false, true])(
+    "uses the server's PostgreSQL host on a return visit and follows host changes, with a claim selection %s",
+    async (selection) => {
+      const initial = pgPage();
+      if (selection)
+        Object.assign(initial, {
+          claims: [fixtureClaim()],
+          sections: coreSections,
+          requests: fixtureRequests,
+          registrations: fixtureRegistrations,
+        });
+      const contract = initial.backupStorage.databaseServerConfigs[0];
+      const host = (name: string) => ({
+        ...contract,
+        spec: { ...contract.spec, host: `${name}-rw.team-a.svc` },
+      });
+      live.stale = ["DatabaseServerConfig", "DatabaseServer"];
+      live.objects.DatabaseServerConfig = [host("old-pg")];
+      const page = render(view({ initial }));
+      await open("Secondary storage");
+      await userEvent.click(
+        within(detail("Secondary storage")).getByRole("tab", {
+          name: "Metrics",
+        }),
+      );
+      const source = () =>
+        live.observed.findLast((call) => call.hook === "useMetrics")?.args[0];
+      expect(source()).toContain("cnpg.io/cluster=orders-pg");
+      live.stale = ["DatabaseServer"];
+      live.objects.DatabaseServerConfig = [host("orders-pg-r1")];
+      page.rerender(view({ initial }));
+      expect(source()).toContain("cnpg.io/cluster=orders-pg-r1");
+      live.objects.DatabaseServerConfig = [host("orders-pg-r2")];
+      page.rerender(view({ initial }));
+      expect(source()).toContain("cnpg.io/cluster=orders-pg-r2");
+    },
+  );
+
+  it.each([
+    "DatabaseConfig",
+    "DatabaseServerConfig",
+    "DatabaseServer",
+    "SearchConfig",
+    "SearchServer",
+  ])(
+    "uses the initial %s list until its watch answers with an empty list",
+    (kind) => {
+      const search = kind.startsWith("Search");
+      const initial = search ? data(managed) : pgPage();
+      live.stale = search
+        ? ["SearchConfig", "SearchServer"]
+        : ["DatabaseConfig", "DatabaseServerConfig", "DatabaseServer"];
+      live.objects[kind] = [];
+      const page = render(view({ initial }));
+      const card = () =>
+        within(components()).queryByRole("article", {
+          name: "Secondary storage",
+        });
+      expect(card()).toBeTruthy();
+      live.stale = live.stale.filter((other) => other !== kind);
+      page.rerender(view({ initial }));
+      expect(card()).toBeNull();
+    },
+  );
+
+  it("ignores an Elasticsearch owner from an earlier visit when the server now reports external storage", () => {
+    live.stale = ["SearchConfig", "SearchServer"];
+    live.objects.SearchConfig = managed.searchConfigs;
+    live.objects.SearchServer = managed.searchServers;
+    const initial = data({
+      ...managed,
+      searchConfigs: [fixtureContract("orders-storage")],
+    });
+    render(view({ initial }));
+    expect(
+      within(components()).queryByRole("article", {
+        name: "Secondary storage",
+      }),
+    ).toBeNull();
+  });
+
+  it.each(["StorageAlreadyAttached", "WaitingForHandover"])(
+    "hides the holder's storage detail while this cluster reports %s",
+    (reason) => {
+      const blocked = cluster({ labels: {}, spec: managed.cluster.spec });
+      blocked.status!.conditions = [condition("Ready", "False", reason)];
+      window.history.replaceState(null, "", "?tab=overview&component=storage");
+      render(
+        view({ initial: data({ ...managed, cluster: blocked, claims: [] }) }),
+      );
+      expect(
+        screen.queryByRole("region", { name: "Secondary storage" }),
+      ).toBeNull();
+      expect(
+        within(components()).queryByRole("article", {
+          name: "Secondary storage",
+        }),
+      ).toBeNull();
+    },
+  );
+
+  it.each([
+    "DatabaseConfig",
+    "DatabaseServerConfig",
+    "DatabaseServer",
+    "CamundaCluster",
+    "SearchConfig",
+    "SearchServer",
+  ])(
+    "withholds stale storage details until the %s watch reconnects",
+    async (kind) => {
+      const initial = kind.startsWith("Search") ? data(managed) : pgPage();
+      const page = render(view({ initial }));
+      await open("Secondary storage");
+      expect(detail("Secondary storage")).toBeTruthy();
+      live.stale = [kind];
+      page.rerender(view({ initial }));
+      expect(
+        screen.queryByRole("region", { name: "Secondary storage" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          `Not known: the fleet manager has no current list of ${kind}.`,
+        ),
+      ).toBeTruthy();
+      live.stale = [];
+      page.rerender(view({ initial }));
+      expect(detail("Secondary storage")).toBeTruthy();
+    },
+  );
+
+  it("adds no storage card for an external search engine", () => {
+    render(
+      view({
+        initial: data({
+          ...managed,
+          searchConfigs: [fixtureContract("orders-storage")],
+        }),
+      }),
+    );
+    expect(
+      within(components()).queryByRole("article", {
+        name: "Secondary storage",
+      }),
+    ).toBeNull();
+  });
+
   it("a degraded broker shows the right card, conditions, and partitions", async () => {
     live.objects.Pod = [brokerPod(0), brokerPod(1), notReady(2)];
     live.partitions = [
@@ -2148,6 +2417,64 @@ describe("The detail of a section", () => {
     live.stale = kinds;
     page.rerender(cloneElement(ui));
   };
+
+  const withPostgres = (requests = fixtureRequests) => {
+    const { cluster, backupStorage } = pgPage();
+    return withClaim({ cluster, backupStorage, requests });
+  };
+
+  it.each([true, false])(
+    "hides capacity until the PostgreSQL watch reconnects, with a request %s",
+    async (hasRequest) => {
+      open("section:secondary-storage");
+      const initial = withPostgres(hasRequest ? fixtureRequests : []);
+      const page = render(view({ initial }));
+      const metrics = () =>
+        within(detail("Secondary storage")).getByRole("tab", {
+          name: "Metrics",
+        });
+      const source = () =>
+        live.observed.findLast((call) => call.hook === "useMetrics")?.args[0];
+      await userEvent.click(metrics());
+      expect(detail("Volume capacity")).toBeTruthy();
+      const before = source();
+
+      live.stale = ["DatabaseServerConfig"];
+      page.rerender(view({ initial }));
+      expect(
+        screen.queryByRole("region", { name: "Volume capacity" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Not known: the fleet manager has no current list of DatabaseServerConfig.",
+        ),
+      ).toBeTruthy();
+
+      const contract = initial.backupStorage.databaseServerConfigs[0];
+      live.objects.DatabaseServerConfig = [
+        {
+          ...contract,
+          spec: { ...contract.spec, host: "orders-pg-r1-rw.team-a.svc" },
+        },
+      ];
+      live.stale = [];
+      page.rerender(view({ initial }));
+      await userEvent.click(metrics());
+      expect(detail("Volume capacity")).toBeTruthy();
+      expect(source()).toBeTruthy();
+      expect(source()).not.toBe(before);
+    },
+  );
+
+  it("keeps backup storage usable while the PostgreSQL watch is stale", () => {
+    open("section:backup-storage");
+    renderOutOfDate(view({ initial: withPostgres() }), [
+      "DatabaseServerConfig",
+    ]);
+    const backup = within(detail("Backup storage"));
+    const summary = backup.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("orders-backups")).toBeTruthy();
+  });
 
   it("shows the Overview blocks of the request of an open section", () => {
     open("section:backup-storage");

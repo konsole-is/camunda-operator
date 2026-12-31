@@ -4,13 +4,9 @@ import { get, list } from "@/lib/k8s/read";
 import { requestPods } from "@/lib/observe/kube";
 import { promRange } from "@/lib/observe/prometheus";
 import { type Settings, getSettings } from "@/lib/settings";
-import {
-  chartsOf,
-  componentMetrics,
-  podVolumes,
-  requestMetrics,
-} from "./metrics";
+import { chartsOf, componentMetrics, requestMetrics } from "./metrics";
 import type { Series } from "./types";
+import { podVolumes } from "./volume-capacity";
 
 vi.mock("@/lib/k8s/read", () => ({ get: vi.fn(), list: vi.fn() }));
 vi.mock("@/lib/observe/prometheus", () => ({ promRange: vi.fn() }));
@@ -32,6 +28,12 @@ const broker = (n: number) =>
   ({
     metadata: { name: `orders-zeebe-${n}` },
     spec: {
+      containers: [
+        {
+          name: "broker",
+          volumeMounts: [{ name: "data", mountPath: "/data" }],
+        },
+      ],
       volumes: [
         {
           name: "data",
@@ -86,8 +88,15 @@ function objects(found: Partial<Record<string, unknown>>) {
 }
 
 function lists(found: Partial<Record<string, unknown[]>>) {
+  const claims = [0, 1].map((n) => ({
+    metadata: {
+      name: `data-orders-zeebe-${n}`,
+      creationTimestamp: new Date(0).toISOString(),
+    },
+  }));
+  const resources: typeof found = { PersistentVolumeClaim: claims, ...found };
   vi.mocked(list).mockImplementation(
-    async (kind: string) => (found[kind] ?? []) as never,
+    async (kind: string) => (resources[kind] ?? []) as never,
   );
 }
 
@@ -208,6 +217,10 @@ describe("chartsOf", () => {
       charts: [],
       errors,
     });
+    expect(chartsOf([], [], errors, "unavailable")).toEqual({
+      prometheus: "unavailable",
+      errors,
+    });
   });
 });
 
@@ -261,7 +274,7 @@ describe("componentMetrics", () => {
       namespace: "team-a",
       labelSelector: "camunda.io/cluster=orders,camunda.io/component=zeebe",
     });
-    expect(queries()).toHaveLength(8);
+    expect(queries()).toHaveLength(10);
     expect(queries()).toContainEqual(
       expect.stringContaining('pod=~"orders-zeebe-0|orders-zeebe-1"'),
     );
@@ -301,7 +314,7 @@ describe("componentMetrics", () => {
     expect(
       await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
     ).toMatchObject({ hiddenForVersion: {} });
-    expect(vi.mocked(promRange).mock.calls).toHaveLength(3);
+    expect(vi.mocked(promRange).mock.calls).toHaveLength(5);
   });
 
   it("names the version for which the Camunda queries are left out", async () => {

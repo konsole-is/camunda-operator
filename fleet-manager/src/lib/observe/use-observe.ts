@@ -80,7 +80,9 @@ export function useMetrics(
   params.set("range", range);
   const url = `/api/metrics?${params}`;
   const { data } = useQuery({
-    queryKey: ["metrics", url],
+    queryKey: ref?.storageKey
+      ? ["metrics", url, ref.storageKey]
+      : ["metrics", url],
     queryFn: async (): Promise<MetricsAnswer | "failed"> => {
       try {
         const response = await fetch(url, { cache: "no-store" });

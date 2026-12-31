@@ -3,18 +3,19 @@ import type { ConditionRow } from "@/components/fleet/conditions-table";
 import { NotRead } from "@/components/fleet/not-read";
 import type { SectionComponent } from "@/lib/claims/sections";
 import type { Resource } from "@/lib/k8s/kinds";
+import { parseSelector } from "@/lib/k8s/selector";
 import { labelSelectorString } from "@/lib/labels";
+import type { MetricsRef } from "@/lib/observe/types";
 import { conditionsOf } from "@/lib/policy";
 import { ComponentDetail } from "./component-detail";
 
 /**
- * SectionComponentDetail is the component detail of a selection of the
- * claim. It shows the request of the selection with its conditions, the
- * pods of its pod selector, its metrics, the lines of its controller about
- * it, and its events. A selection whose request does not exist yet shows
- * none of them, and says why. requestsError is the error of the read of the
- * PluginRequests, and requestsStale says that their list is out of date:
- * with either, the detail shows the state and the conditions of the
+ * SectionComponentDetail shows a claim selection's request, conditions,
+ * pods, metrics, controller logs and events. Without a request it explains
+ * why they are absent. With storageMetrics the Metrics tab can still show
+ * the capacity of the live cluster. requestsError means the read of
+ * PluginRequests failed. requestsStale means their list is out of date.
+ * With either, the detail shows the state and the conditions of the
  * request as not known, and says why in place of children. A request
  * whose pod selector has an operator that is not valid shows no pods, and
  * says so. Conditions of the wrong type show as an error, not as
@@ -23,6 +24,7 @@ import { ComponentDetail } from "./component-detail";
  */
 export function SectionComponentDetail({
   component,
+  storageMetrics,
   registrations,
   namespace,
   requestsError,
@@ -32,6 +34,7 @@ export function SectionComponentDetail({
   children,
 }: {
   component: SectionComponent;
+  storageMetrics?: MetricsRef;
   registrations: readonly Resource<"PluginRegistration">[];
   namespace: string;
   requestsError?: string;
@@ -62,6 +65,7 @@ export function SectionComponentDetail({
         title={component.label}
         subtitle={subtitle}
         namespace={namespace}
+        metrics={storageMetrics}
         eventRefs={[]}
         conditions={[]}
         ready={ready}
@@ -84,7 +88,7 @@ export function SectionComponentDetail({
   }
 
   const name = request.metadata?.name ?? "";
-  const pods = podSelectorOf(request);
+  const pods = podSelectorOf(request, storageMetrics !== undefined);
   const read = conditionsOf(request.status?.conditions);
   return (
     <ComponentDetail
@@ -92,7 +96,11 @@ export function SectionComponentDetail({
       subtitle={subtitle}
       namespace={namespace}
       podSelector={pods.selector}
-      metrics={{ request: name }}
+      metrics={
+        pods.error && storageMetrics
+          ? storageMetrics
+          : { request: name, storageKey: storageMetrics?.storageKey }
+      }
       controllerLogs={{
         registration: request.spec.registration,
         request: { namespace, name },
@@ -122,15 +130,19 @@ export function SectionComponentDetail({
   );
 }
 
-// podSelectorOf reads the pod selector of request. The CRD does not limit
-// the operator of a match expression, so a plugin can write one that
-// labelSelectorString refuses.
-function podSelectorOf(request: Resource<"PluginRequest">): {
+// A plugin can write a selector such as "app in ()" that formats as text
+// but fails when the metrics server parses it.
+function podSelectorOf(
+  request: Resource<"PluginRequest">,
+  checkStorageSelector: boolean,
+): {
   selector?: string;
   error?: string;
 } {
   try {
-    return { selector: labelSelectorString(request.status?.podSelector) };
+    const selector = labelSelectorString(request.status?.podSelector);
+    if (checkStorageSelector) parseSelector(selector);
+    return { selector };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }

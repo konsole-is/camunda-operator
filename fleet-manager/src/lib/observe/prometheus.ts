@@ -6,6 +6,7 @@ import { prometheusAuthHeader, prometheusURL } from "@/lib/settings/prometheus";
 import type { Series, TimeRange, Unavailable } from "./types";
 
 const TIMEOUT_MS = 10_000;
+const MAX_GET_URL_LENGTH = 8_000;
 
 type MatrixAnswer = {
   status?: unknown;
@@ -44,17 +45,26 @@ export async function promRange(
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (auth.header) headers.Authorization = auth.header;
-  const url = prometheusURL(address, "/api/v1/query_range", {
+  const params = {
     query,
     start: String(range.start / 1000),
     end: String(range.end / 1000),
     step: String(range.stepSeconds),
-  });
+  };
+  const url = prometheusURL(address, "/api/v1/query_range", params);
+  const form =
+    url.href.length >= MAX_GET_URL_LENGTH
+      ? new URLSearchParams(params)
+      : undefined;
+  if (form) {
+    for (const key of form.keys()) url.searchParams.delete(key);
+  }
   let body: MatrixAnswer;
   try {
     // A redirect would carry the credentials to another address.
     const response = await fetch(url, {
       headers,
+      ...(form && { method: "POST", body: form }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
       redirect: "manual",
     });

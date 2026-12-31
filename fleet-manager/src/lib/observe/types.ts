@@ -82,12 +82,14 @@ export type CoreQuery = {
 export type MetricsRange = "1h" | "6h" | "24h";
 
 /**
- * MetricsRef names the pods and the queries of a set of charts: a
- * component of a cluster, or a PluginRequest. The namespace is a separate
- * parameter.
+ * MetricsRef names a cluster component or a PluginRequest in a namespace.
+ * The browser uses storageKey to discard old charts on a storage cutover.
+ * Only the server chooses the volumes to query.
  */
-export type MetricsRef =
-  { cluster: string; component: MetricsComponent } | { request: string };
+export type MetricsRef = (
+  | { cluster: string; component: MetricsComponent | "storage" }
+  | { request: string }
+) & { storageKey?: string };
 
 /**
  * MetricChartData is one chart that has data. It has at least one series.
@@ -106,6 +108,27 @@ export type MetricChartData = {
 export type ChartError = { label: string; declaredBy: string; error: string };
 
 /**
+ * VolumeCapacityData holds the used and available bytes of each mounted
+ * claim over the query window. Capacity is the size in bytes at the end
+ * of the window, absent when the kubelet gave no reading at that time.
+ */
+export type VolumeCapacityData = {
+  backend: "Brokers" | "Elasticsearch" | "PostgreSQL";
+  shared: boolean;
+  failed?: ("used" | "available" | "capacity")[];
+  window: TimeRange;
+  volumes: {
+    name: string;
+    used: Series["points"];
+    free: Series["points"];
+    capacity?: number;
+  }[];
+};
+
+/** VolumeCapacityAnswer distinguishes unread storage resources from unavailable Prometheus readings. */
+export type VolumeCapacityAnswer = VolumeCapacityData | Unavailable | "unread";
+
+/**
  * MetricsAnswer is the answer of the charts of a MetricsRef. "notConfigured"
  * means that the app has no Prometheus URL, and "unavailable" that
  * Prometheus answered no query. An answer leaves out the chart of a query
@@ -116,11 +139,16 @@ export type ChartError = { label: string; declaredBy: string; error: string };
  */
 export type MetricsAnswer =
   | { prometheus: "notConfigured" }
-  | { prometheus: "unavailable" }
+  | {
+      prometheus: "unavailable";
+      volumeCapacity?: "unread";
+      errors?: ChartError[];
+    }
   | {
       prometheus: "answered";
       charts: MetricChartData[];
       errors: ChartError[];
+      volumeCapacity?: VolumeCapacityAnswer;
       hiddenForVersion?: { version?: string };
     };
 
