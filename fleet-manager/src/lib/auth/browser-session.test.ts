@@ -85,6 +85,17 @@ describe("a page with a session", () => {
     expect(result.current.ended).toBe(false);
   });
 
+  it("learns of a new sign-in without the focus also when the session ended early", async () => {
+    session = fakeSession(HOUR);
+    const result = page();
+    session.end();
+    await act(() => sessionEnded());
+    expect(result.current.ended).toBe(true);
+    session.renew();
+    await pass(60_000);
+    expect(result.current.ended).toBe(false);
+  });
+
   it("changes nothing when the server does not answer", async () => {
     session = fakeSession(HOUR);
     const result = page();

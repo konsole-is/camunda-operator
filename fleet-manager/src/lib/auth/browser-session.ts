@@ -36,10 +36,17 @@ export function followSession(endsAt: number): () => void {
     }, ms);
   };
   askIn(Math.max(0, endsAt - Date.now()));
+  // An action or a stream can find the end before endsAt.
+  const unsubscribe = subscribe(() => {
+    if (!ended) return;
+    clearTimeout(timer);
+    askIn(ASK_AGAIN_MS);
+  });
   const onFocus = () => void sessionEnded();
   window.addEventListener("focus", onFocus);
   return () => {
     followed = false;
+    unsubscribe();
     clearTimeout(timer);
     window.removeEventListener("focus", onFocus);
     setEnded(false);
