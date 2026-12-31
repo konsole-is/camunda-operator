@@ -29,6 +29,16 @@ const cluster = (name: string, storage: object) => ({
   spec: { storage },
 });
 
+function claim(name: string, created = 0, ns = namespace) {
+  return {
+    metadata: {
+      name,
+      namespace: ns,
+      creationTimestamp: new Date(created).toISOString(),
+    },
+  };
+}
+
 function pod(
   name: string,
   labels: Record<string, string>,
@@ -116,6 +126,20 @@ beforeEach(() => {
     },
   ];
   objects.Pod = [pod("es-0", search, "data.es")];
+  objects.PersistentVolumeClaim = [
+    "data.es",
+    "data",
+    "wal",
+    "tablespace",
+    "replacement",
+    "old",
+    "new",
+    "other",
+    "unused",
+    "exporter",
+    "other-cluster",
+    "other-namespace",
+  ].map((name) => claim(name));
   vi.stubGlobal("fetch", async (input: URL) => {
     const query = input.searchParams.get("query")!;
     queries.push(query);
@@ -212,6 +236,112 @@ describe("Volume capacity", () => {
       volumeCapacity: { volumes: [{ name: "new" }] },
     });
     expect(queries.join(" ")).not.toContain("old");
+  });
+
+  it("cuts history at the creation of a replacement claim and keeps a retained claim's history", async () => {
+    const start = now - 86400000;
+    const created = now - 300000;
+    objects.Pod = [pod("orders-zeebe-0", brokers, "data", "retained", "gone")];
+    objects.PersistentVolumeClaim = [
+      claim("data", created),
+      claim("data", start, "team-b"),
+      claim("retained", start),
+    ];
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const query = input.searchParams.get("query")!;
+      if (!query.includes("kubelet_volume_stats_")) return matrix("unrelated");
+      queries.push(query);
+      return Response.json({
+        status: "success",
+        data: {
+          resultType: "matrix",
+          result: ["data", "retained"].map((name) => ({
+            metric: { persistentvolumeclaim: name },
+            values: [
+              [start / 1000, "90"],
+              [created / 1000, "5"],
+              [now / 1000, "10"],
+            ],
+          })),
+        },
+      });
+    });
+    const recent = [
+      [created, 5],
+      [now, 10],
+    ];
+    const full = [[start, 90], ...recent];
+    expect(
+      await componentMetrics(namespace, "orders", "zeebe", "24h", now),
+    ).toMatchObject({
+      volumeCapacity: {
+        volumes: [
+          { name: "data", used: recent, free: recent },
+          { name: "retained", used: full, free: full },
+        ],
+      },
+    });
+    expect(queries.join(" ")).not.toContain("gone");
+    expect(queries).toHaveLength(3);
+    for (const stat of ["used", "available", "capacity"]) {
+      const metric = `kubelet_volume_stats_${stat}_bytes`;
+      const query = queries.find((q) => q.includes(metric));
+      expect(query).toContain(`and ((timestamp(${metric}{namespace="team-a"`);
+      expect(query).toContain(
+        `or timestamp(${metric}{exported_namespace="team-a"`,
+      );
+      expect(query).toContain(">= on(persistentvolumeclaim) group_left()");
+      expect(query).toContain(
+        `label_replace(vector(${created / 1000}), "persistentvolumeclaim", "data", "", "")`,
+      );
+      expect(query).toContain(
+        `label_replace(vector(${start / 1000}), "persistentvolumeclaim", "retained", "", "")`,
+      );
+    }
+  });
+
+  it("uses three requests with short URLs even for many mounted claims", async () => {
+    const names = Array.from(
+      { length: 50 },
+      (_, i) => `data-orders-zeebe-${i}`,
+    );
+    objects.Pod = names.map((name, i) =>
+      pod(`orders-zeebe-${i}`, brokers, name),
+    );
+    objects.PersistentVolumeClaim = names.map((name) =>
+      claim(name, now - 3600000),
+    );
+    const urls: URL[] = [];
+    vi.stubGlobal("fetch", async (input: URL, init: RequestInit) => {
+      const params =
+        init.body instanceof URLSearchParams ? init.body : input.searchParams;
+      const query = params.get("query")!;
+      if (query.includes("kubelet_volume_stats_")) {
+        urls.push(input);
+        queries.push(query);
+      }
+      return matrix(names[0]);
+    });
+    await componentMetrics(namespace, "orders", "zeebe", "1h", now);
+    expect(urls).toHaveLength(3);
+    for (const input of urls) expect(input.href.length).toBeLessThan(8000);
+    for (const query of queries) {
+      expect(query).toContain(names[49]);
+      expect(query).toContain("timestamp(");
+    }
+  });
+
+  it("keeps broker charts without querying claims when the claim watch is stale", async () => {
+    objects.Pod = [pod("orders-zeebe-0", brokers, "data")];
+    stale = "PersistentVolumeClaim";
+    expect(
+      await componentMetrics(namespace, "orders", "zeebe", "1h", now),
+    ).toMatchObject({
+      prometheus: "answered",
+      volumeCapacity: "unread",
+    });
+    expect(queries).toHaveLength(2);
+    expect(queries.join(" ")).not.toContain("kubelet_volume_stats_");
   });
 
   it("resolves the search server through its contract and excludes exporter and unrelated server pods", async () => {

@@ -88,8 +88,15 @@ function objects(found: Partial<Record<string, unknown>>) {
 }
 
 function lists(found: Partial<Record<string, unknown[]>>) {
+  const claims = [0, 1].map((n) => ({
+    metadata: {
+      name: `data-orders-zeebe-${n}`,
+      creationTimestamp: new Date(0).toISOString(),
+    },
+  }));
+  const resources: typeof found = { PersistentVolumeClaim: claims, ...found };
   vi.mocked(list).mockImplementation(
-    async (kind: string) => (found[kind] ?? []) as never,
+    async (kind: string) => (resources[kind] ?? []) as never,
   );
 }
 

@@ -11,6 +11,7 @@ import type {
   Series,
   TimeRange,
   Unavailable,
+  VolumeCapacityAnswer,
   VolumeCapacityData,
 } from "./types";
 
@@ -152,23 +153,46 @@ export async function requestVolumes(
 }
 
 /**
- * volumeCapacity returns one row per mounted claim, even with no readings.
+ * volumeCapacity limits readings to the lifetime of each mounted claim.
  * If both usage queries fail, only "sizeOnly" means capacity answered.
  */
 export async function volumeCapacity(
   namespace: string,
   target: VolumeTarget,
   window: TimeRange,
-): Promise<VolumeCapacityData | Unavailable | "sizeOnly" | undefined> {
+): Promise<VolumeCapacityAnswer | "sizeOnly" | undefined> {
   if (!target.claims.length) return;
-  const claims = `persistentvolumeclaim=~"${podsPattern(target.claims)}"`;
+  const live = await list("PersistentVolumeClaim", { namespace }).catch(
+    () => undefined,
+  );
+  if (!live) return "unread";
+  const mounted = new Set(target.claims);
+  const created = new Map<string, number>();
+  for (const { metadata } of live) {
+    const name = metadata?.name;
+    if (!name || !mounted.has(name)) continue;
+    const start = Date.parse(metadata?.creationTimestamp ?? "");
+    if (Number.isFinite(start)) created.set(name, start);
+  }
+  if (!created.size) return;
+  const claims = `persistentvolumeclaim=~"${podsPattern([...created.keys()])}"`;
+  const thresholds = [...created]
+    .map(
+      ([name, time]) =>
+        `label_replace(vector(${time / 1000}), "persistentvolumeclaim", "${name}", "", "")`,
+    )
+    .join(" or ");
   function read(stat: "used" | "available" | "capacity") {
     const metric = `kubelet_volume_stats_${stat}_bytes`;
     const aggregate = stat === "available" ? "min" : "max";
     // A scrape target can supply its own namespace. In that case Prometheus
     // moves the namespace of the claim to exported_namespace.
+    const direct = `${metric}{namespace="${namespace}", exported_namespace="", ${claims}}`;
+    const exported = `${metric}{exported_namespace="${namespace}", ${claims}}`;
+    const timestamps = `(timestamp(${direct}) or timestamp(${exported}))`;
+    const current = `${timestamps} >= on(persistentvolumeclaim) group_left() (${thresholds})`;
     return promRange(
-      `${aggregate} by (persistentvolumeclaim) (${metric}{namespace="${namespace}", exported_namespace="", ${claims}} or ${metric}{exported_namespace="${namespace}", ${claims}})`,
+      `${aggregate} by (persistentvolumeclaim) ((${direct} or ${exported}) and (${current}))`,
       window,
     );
   }
@@ -183,11 +207,12 @@ export async function volumeCapacity(
   if (used === "unavailable") failed.push("used");
   if (free === "unavailable") failed.push("available");
   if (capacity === "unavailable") failed.push("capacity");
-  function points(series: Series[] | Unavailable, name: string) {
+  function points(series: Series[] | Unavailable, name: string, start: number) {
     if (series === "unavailable") return [];
     return (
-      series.find((s) => s.name === `persistentvolumeclaim="${name}"`)
-        ?.points ?? []
+      series
+        .find((s) => s.name === `persistentvolumeclaim="${name}"`)
+        ?.points.filter(([time]) => time >= start) ?? []
     );
   }
   return {
@@ -195,11 +220,13 @@ export async function volumeCapacity(
     shared: target.shared,
     window,
     ...(failed.length > 0 && { failed }),
-    volumes: target.claims.map((name) => ({
+    volumes: [...created].map(([name, start]) => ({
       name,
-      used: points(used, name),
-      free: points(free, name),
-      capacity: points(capacity, name).find(([t]) => t === window.end)?.[1],
+      used: points(used, name, start),
+      free: points(free, name, start),
+      capacity: points(capacity, name, start).find(
+        ([t]) => t === window.end,
+      )?.[1],
     })),
   };
 }
