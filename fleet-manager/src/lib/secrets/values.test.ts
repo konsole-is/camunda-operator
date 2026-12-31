@@ -46,7 +46,7 @@ describe("the Secret value reader", () => {
     expect(
       valueImports('import { readSecretValues } from "@/lib/secrets/values";'),
     ).toEqual(["@/lib/secrets/values"]);
-    expect(importsValues(srcPath("lib/secrets/index.ts"))).toBe(true);
+    expect(importsValues(srcPath("lib/secrets/values.test.ts"))).toBe(true);
   });
 });
 

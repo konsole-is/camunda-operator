@@ -62,6 +62,30 @@ spec:
               value: {{ .Values.fleetManager.settings.prometheus.url | quote }}
             - name: FLEET_SETTINGS_PROMETHEUS_CREDENTIALS_SECRET_REF
               value: {{ .Values.fleetManager.settings.prometheus.credentialsSecretRef | quote }}
+            # The app takes an empty variable of the login as unset.
+            - name: FLEET_EXTERNAL_URL
+              value: {{ .Values.fleetManager.externalUrl | quote }}
+            - name: FLEET_AUTH_ISSUER_URL
+              value: {{ .Values.fleetManager.auth.issuerUrl | quote }}
+            - name: FLEET_AUTH_CLIENT_ID
+              value: {{ .Values.fleetManager.auth.clientId | quote }}
+            - name: FLEET_AUTH_CLIENT_SECRET
+              {{- if include "fleet-manager.login" . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ trim .Values.fleetManager.auth.clientSecretRef | quote }}
+                  key: client-secret
+              {{- else }}
+              value: ""
+              {{- end }}
+            - name: FLEET_AUTH_ADMIN_GROUP
+              value: {{ .Values.fleetManager.auth.adminGroup | quote }}
+            - name: FLEET_AUTH_CLUSTER_MANAGER_GROUP
+              value: {{ .Values.fleetManager.auth.clusterManagerGroup | quote }}
+            - name: FLEET_AUTH_GROUPS_CLAIM
+              value: {{ .Values.fleetManager.auth.groupsClaim | quote }}
+            - name: FLEET_AUTH_SCOPES
+              value: {{ .Values.fleetManager.auth.scopes | quote }}
             {{- if .Values.fleetManager.extraCACerts.configMapName }}
             # Node.js reads this file once at start and trusts it for every
             # TLS client.
