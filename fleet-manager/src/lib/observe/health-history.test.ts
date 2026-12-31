@@ -12,6 +12,31 @@ const start = Date.parse("2026-10-30T06:00:00Z");
 const now = start + 3600000;
 const metadata = { name: "orders", namespace: "team-a" };
 const cluster = { kind: "CamundaCluster", metadata, spec: {} };
+const database = {
+  kind: "DatabaseConfig",
+  name: "store",
+  id: "team-a/store",
+} as const;
+const server = {
+  kind: "DatabaseServerConfig",
+  name: "pg",
+  id: "team-a/pg",
+} as const;
+const postgres = {
+  CamundaCluster: {
+    ...cluster,
+    spec: { storage: { database: database.name } },
+  },
+  DatabaseConfig: {
+    kind: database.kind,
+    metadata: { ...metadata, name: database.name },
+    spec: { serverRef: server.name },
+  },
+  DatabaseServerConfig: {
+    kind: server.kind,
+    metadata: { ...metadata, name: server.name },
+  },
+};
 const identity = {
   kind: "CamundaCluster",
   name: "orders",
@@ -505,7 +530,12 @@ describe("healthHistory", () => {
               },
             },
           },
-          [kind]: { kind, metadata: { ...metadata, name: "store" } },
+          DatabaseConfig: postgres.DatabaseConfig,
+          DatabaseServerConfig: postgres.DatabaseServerConfig,
+          SearchConfig: {
+            kind: "SearchConfig",
+            metadata: { ...metadata, name: "store" },
+          },
         },
         {
           CamundaOptimize: [
@@ -519,6 +549,7 @@ describe("healthHistory", () => {
         },
       );
       const fetch = answer(
+        sample("Ready", "True", [0], -10, server),
         sample("Ready", "True", [0], -10, {
           kind,
           name: "store",
@@ -532,6 +563,16 @@ describe("healthHistory", () => {
       );
       const result = await read();
       expect(get).toHaveBeenCalledWith(kind, "team-a", "store");
+      if (key === "search") {
+        expect(get).not.toHaveBeenCalledWith(
+          "DatabaseServerConfig",
+          "team-a",
+          "pg",
+        );
+        expect(
+          new URL(fetch.mock.calls[0][0]).searchParams.get("query"),
+        ).not.toContain("DatabaseServerConfig");
+      }
       expect(list).toHaveBeenCalledWith("CamundaOptimize", {
         namespace: "team-a",
       });
@@ -561,6 +602,141 @@ describe("healthHistory", () => {
       });
     },
   );
+
+  describe("PostgreSQL secondary storage", () => {
+    beforeEach(() => resources(postgres));
+
+    async function storageIntervals() {
+      const history = await read();
+      if (history?.prometheus !== "answered")
+        throw new Error("Missing history");
+      expect(history.rows.map((r) => r.label)).toEqual([
+        "Cluster",
+        "Brokers",
+        "Gateway",
+        "Secondary storage",
+      ]);
+      return history.rows[3].intervals;
+    }
+
+    it("shows a connection failure and recovery while the database config stays ready", async () => {
+      const fetch = answer(
+        sample("Ready", "True", [0, 30, 60, 90], -60, database),
+        sample("Ready", "True", [0], -60, server),
+        sample("Ready", "False", [30, 60], 12, {
+          ...server,
+          reason: "ConnectionFailed",
+        }),
+        sample("Ready", "True", [90], 76, server),
+      );
+      expect(await storageIntervals()).toEqual([
+        interval(0, 12, "Ready"),
+        interval(12, 76, "Not ready"),
+        interval(76, 120, "Ready"),
+        interval(120, 3600, "No data"),
+      ]);
+      expect(get).toHaveBeenCalledWith("DatabaseServerConfig", "team-a", "pg");
+      expect(fetch).toHaveBeenCalledTimes(1);
+      const query = new URL(fetch.mock.calls[0][0]).searchParams.get("query");
+      for (const { kind, id } of [database, server]) {
+        expect(query).toContain(`kind="${kind}"`);
+        expect(query).toContain(`id="${id}",condition=~"Ready"`);
+      }
+    });
+
+    it("keeps contract, connection and suspension boundaries within a sample step", async () => {
+      answer(
+        sample("Ready", "False", [0], -60, {
+          ...database,
+          reason: "MissingSecret",
+        }),
+        sample("Ready", "True", [30], 8, database),
+        sample("Ready", "False", [60], 55, database),
+        sample("Ready", "True", [0], -60, server),
+        sample("Ready", "False", [30], 14, server),
+        sample("Ready", "True", [60], 48, server),
+        sample("Ready", "True", [0]),
+        sample("Ready", "False", [30], 20, { reason: "Suspending" }),
+        sample("Ready", "True", [60], 39),
+      );
+      expect(await storageIntervals()).toEqual([
+        interval(0, 8, "Not ready"),
+        interval(8, 14, "Ready"),
+        interval(14, 20, "Not ready"),
+        interval(20, 39, "Suspended"),
+        interval(39, 48, "Not ready"),
+        interval(48, 55, "Ready"),
+        interval(55, 90, "Not ready"),
+        interval(90, 3600, "No data"),
+      ]);
+    });
+
+    it.each([
+      [database, server],
+      [server, database],
+    ])(
+      "retains failures but requires both signals when %o is missing or unknown",
+      async (missing, other) => {
+        answer(
+          sample("Ready", "True", [0, 30], -60, other),
+          sample("Ready", "False", [60, 90], 45, other),
+          sample("Ready", "Unknown", [30, 60], -60, missing),
+        );
+        expect(await storageIntervals()).toEqual([
+          interval(0, 45, "No data"),
+          interval(45, 120, "Not ready"),
+          interval(120, 3600, "No data"),
+        ]);
+      },
+    );
+
+    it.each([
+      [database, server],
+      [server, database],
+    ])(
+      "checks the identity, creation time and replica conflicts of %o independently",
+      async (subject, other) => {
+        resources({
+          ...postgres,
+          [subject.kind]: {
+            ...postgres[subject.kind],
+            metadata: {
+              ...metadata,
+              name: subject.name,
+              creationTimestamp: new Date(start).toISOString(),
+            },
+          },
+        });
+        answer(
+          sample("Ready", "True", [0, 30, 60], -60, other),
+          sample("Ready", "False", [0], -10, subject),
+          sample("Ready", "False", [0], 0, { ...subject, id: "team-b/wrong" }),
+          sample("Ready", "True", [30], 8, subject),
+          sample("Ready", "False", [30], 8, subject),
+          sample("Ready", "True", [60], 46, subject),
+        );
+        expect(await storageIntervals()).toEqual([
+          interval(0, 46, "No data"),
+          interval(46, 90, "Ready"),
+          interval(90, 3600, "No data"),
+        ]);
+      },
+    );
+
+    it("requires a live server config even if Prometheus still has a series for it", async () => {
+      resources({ ...postgres, DatabaseServerConfig: undefined });
+      answer(
+        sample("Ready", "True", [0], -60, database),
+        sample("Ready", "False", [30], 16, database),
+        sample("Ready", "True", [0, 30], -60, server),
+      );
+      expect(await storageIntervals()).toEqual([
+        interval(0, 16, "No data"),
+        interval(16, 60, "Not ready"),
+        interval(60, 3600, "No data"),
+      ]);
+    });
+  });
 
   it("keeps the query scoped and short for all 32 selections of a claim", async () => {
     const requests = Array.from({ length: 32 }, (_, i) => ({

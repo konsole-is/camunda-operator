@@ -26,6 +26,10 @@ For all three ranges, the panel samples readiness every 30 seconds. Set Promethe
 
 Only **Not ready** counts toward the time that the cluster was not ready. During a [suspension](../crds/camundacluster.md#suspend-and-pause), **Suspended** takes precedence over a component failure. **No data** marks a gap in the readings or an unknown state. It also marks conflicting states with the same transition time.
 
+For PostgreSQL, **Secondary storage** shows **Ready** only when both the [DatabaseConfig](../crds/databaseconfig.md) and its [DatabaseServerConfig](../crds/databaseserverconfig.md#server-probe) are ready. If either reports a failure, the row shows **Not ready** even if the other reading is missing. Otherwise, a missing or unknown reading gives **No data**.
+
+The operator checks a reachable PostgreSQL server every 10 minutes. It retries a failed connection after 30 seconds. An outage between checks can go unnoticed.
+
 Without `prometheus.url` in [Settings](settings.md), the page omits **Health history**. If Prometheus does not answer, the panel says so. If you see **No health data**, make sure that Prometheus collects the [condition metric](../observability.md#metrics) from the operator.
 
 ## Before the cluster exists

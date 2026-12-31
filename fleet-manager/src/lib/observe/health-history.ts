@@ -25,6 +25,7 @@ type Subject = Resource<
   | "CamundaOptimize"
   | "PluginRequest"
   | "DatabaseConfig"
+  | "DatabaseServerConfig"
   | "SearchConfig"
 >;
 type Target = { resource: Subject; condition: string };
@@ -48,8 +49,9 @@ export async function healthHistory(
   if (!(await getSettings())["prometheus.url"])
     return { prometheus: "notConfigured" };
 
-  const visible = await healthTargets(cluster, namespace, name);
+  const { visible, server } = await healthTargets(cluster, namespace, name);
   const targets: Target[] = [...visible];
+  if (server) targets.push({ resource: server, condition: "Ready" });
   if (!targets.some((t) => t.condition === "GatewayReady"))
     targets.push({ resource: cluster, condition: "GatewayReady" });
   const window = { ...timeRange(range, now), stepSeconds: 30 };
@@ -110,13 +112,24 @@ export async function healthHistory(
     }
   }
 
+  const serverSamples =
+    samples[
+      targets.findIndex((t) => t.resource.kind === "DatabaseServerConfig")
+    ];
   const byLabel = Map.groupBy(visible, (target) => target.label);
   const rows = visible.map(({ label, resource }, i) => ({
     label:
       resource.kind === "PluginRequest" && byLabel.get(label)!.length > 1
         ? `${label} (${resource.spec.registration})`
         : label,
-    intervals: intervalsOf(window, samples[i], samples[0]),
+    intervals: intervalsOf(
+      window,
+      samples[i],
+      samples[0],
+      resource.kind === "DatabaseConfig"
+        ? (serverSamples ?? new Map())
+        : undefined,
+    ),
   }));
   const known = rows.some((row) =>
     row.intervals.some((i) => i.state !== "No data"),
@@ -128,7 +141,7 @@ async function healthTargets(
   cluster: Resource<"CamundaCluster">,
   namespace: string,
   name: string,
-): Promise<RowTarget[]> {
+) {
   const { presetRef, releaseRef } = cluster.spec;
   const storage = storageContractOf(cluster.spec);
   const [preset, release, optimizes, contract, sections] = await Promise.all([
@@ -165,7 +178,11 @@ async function healthTargets(
       resource: contract,
       condition: "Ready",
     });
-  return targets;
+  const server =
+    contract?.kind === "DatabaseConfig"
+      ? await get("DatabaseServerConfig", namespace, contract.spec.serverRef)
+      : undefined;
+  return { visible: targets, server };
 }
 
 async function selectedRequests(
@@ -245,10 +262,25 @@ function changeAt(samples: Samples, start: number, end: number): number {
   return next && next.since > start ? next.since : end;
 }
 
+function stateAt(samples: Samples, at: number): HealthInterval["state"] {
+  const state = samples.get(at)?.state;
+  return !state || state === "Disabled" ? "No data" : state;
+}
+
+function databaseState(
+  database: HealthInterval["state"],
+  server: HealthInterval["state"],
+): HealthInterval["state"] {
+  if (database === "Not ready" || server === "Not ready") return "Not ready";
+  if (database === "Ready" && server === "Ready") return "Ready";
+  return "No data";
+}
+
 function intervalsOf(
   range: TimeRange,
   samples: Samples,
   cluster: Samples,
+  server?: Samples,
 ): HealthInterval[] {
   const intervals: HealthInterval[] = [];
   const step = range.stepSeconds * 1000;
@@ -256,16 +288,25 @@ function intervalsOf(
     const end = t + step;
     const ownChange = changeAt(samples, t, end);
     const clusterChange = changeAt(cluster, t, end);
-    let start = t;
-    for (const until of [
+    const serverChange = server ? changeAt(server, t, end) : end;
+    const boundaries = [
       Math.min(ownChange, clusterChange),
       Math.max(ownChange, clusterChange),
       end,
-    ]) {
+    ];
+    if (serverChange < end) {
+      boundaries.push(serverChange);
+      boundaries.sort((a, b) => a - b);
+    }
+    let start = t;
+    for (const until of boundaries) {
       if (until <= start) continue;
-      const sample = samples.get(start >= ownChange ? end : t);
-      const own =
-        !sample || sample.state === "Disabled" ? "No data" : sample.state;
+      let own = stateAt(samples, start >= ownChange ? end : t);
+      if (server)
+        own = databaseState(
+          own,
+          stateAt(server, start >= serverChange ? end : t),
+        );
       const suspended =
         cluster.get(start >= clusterChange ? end : t)?.state === "Suspended";
       const state = suspended && own !== "No data" ? "Suspended" : own;
