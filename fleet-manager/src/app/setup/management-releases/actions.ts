@@ -6,6 +6,7 @@ import {
   USAGE_KINDS,
 } from "@/components/setup/management-releases/model";
 import {
+  moveRequest,
   planMove,
   rolloutRows,
 } from "@/components/setup/management-releases/rollout";
@@ -78,7 +79,7 @@ export async function applyManagementReleaseChange(
     : runChange(change, releaseSchema);
 }
 
-async function moveErrors(input: Change): Promise<ApiError[]> {
+async function checkedMove(input: Change): Promise<Change | ApiError[]> {
   const parsed = moveSchema.safeParse(input);
   if (!parsed.success) return issuesOf(parsed.error);
   const change = parsed.data;
@@ -151,7 +152,7 @@ async function moveErrors(input: Change): Promise<ApiError[]> {
             "The management release, a plane or a claim changed. Review the move again.",
         },
       ];
-    if (!equalJSON(expected.apply, change.apply))
+    if (!equalJSON(moveRequest(expected).apply, change.apply))
       return [
         {
           code: "Invalid",
@@ -159,7 +160,7 @@ async function moveErrors(input: Change): Promise<ApiError[]> {
             "A move can change only the release and its exact downgrade confirmation.",
         },
       ];
-    return [];
+    return { ...change, apply: expected.apply };
   } catch (error) {
     return [
       {
@@ -171,16 +172,18 @@ async function moveErrors(input: Change): Promise<ApiError[]> {
 }
 
 export async function previewManagementMove(change: Change): Promise<Preview> {
-  const errors = await moveErrors(change);
-  return errors.length
-    ? { objects: [], errors }
-    : runPreview(change, moveSchema);
+  const checked = await checkedMove(change);
+  return Array.isArray(checked)
+    ? { objects: [], errors: checked }
+    : runPreview(checked, moveSchema);
 }
 
 /** Recheck every selection before passing the whole batch to the direct or Git writer. */
 export async function applyManagementMove(
   change: Change,
 ): Promise<WriteResult> {
-  const errors = await moveErrors(change);
-  return errors.length ? { ok: false, errors } : runChange(change, moveSchema);
+  const checked = await checkedMove(change);
+  return Array.isArray(checked)
+    ? { ok: false, errors: checked }
+    : runChange(checked, moveSchema);
 }

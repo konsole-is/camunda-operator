@@ -2,7 +2,7 @@ import type { ScopeEnv } from "@/components/setup/releases/env";
 import { LAST_APPLIED_ANNOTATION, isDNSSubdomain } from "@/lib/labels";
 import { parseVersion } from "@/lib/policy";
 import { envOf, PROCESSES, type Process } from "@/lib/planes/release-processes";
-import { versionWarnings } from "@/lib/planes/versions";
+import { controlsPlane, versionWarnings } from "@/lib/planes/versions";
 import { managementReleaseUsers } from "@/lib/usage";
 import { refKey } from "@/lib/write/refs";
 import type { Change } from "@/lib/write/types";
@@ -153,10 +153,22 @@ export function effectsOf(
     .map((plane) => {
       const change = projectVersions(plane, spec);
       const warnings = [...change.incompatible];
-      if (change.lowered.length)
-        warnings.push(
-          `Confirm a downgrade of ${change.lowered.map((app) => APP_LABELS[app]).join(", ")} on the Rollout tab.`,
-        );
+      if (change.lowered.length) {
+        const apps = change.lowered.map((app) => APP_LABELS[app]).join(", ");
+        if (
+          parseVersion(change.current.identity)?.[1] === 10 &&
+          parseVersion(change.target.identity)?.[1] === 9
+        )
+          warnings.push(
+            "Returning to 8.9 needs manual recovery. Suspend the plane and restore the databases before resuming.",
+          );
+        else if (data.claims.some((claim) => controlsPlane(claim, plane)))
+          warnings.push(`Confirm a downgrade of ${apps} on the Rollout tab.`);
+        else
+          warnings.push(
+            `Confirm a downgrade of ${apps} on the plane with the camunda.io/allow-version-downgrade annotation.`,
+          );
+      }
       return `${plane.metadata.namespace}/${plane.metadata.name} · ${versionChanges(change).join(", ")}. ${warnings.join(" ")}`;
     });
   const databases = data.databaseServers

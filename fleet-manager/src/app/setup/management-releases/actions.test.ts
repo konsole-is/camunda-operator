@@ -2,6 +2,7 @@ import { beforeEach, expect, it } from "vitest";
 import { vi } from "vitest";
 import { managementFixtures } from "@/components/setup/management-releases/fixtures";
 import {
+  moveRequest,
   planMove,
   rolloutRows,
 } from "@/components/setup/management-releases/rollout";
@@ -37,7 +38,7 @@ beforeEach(() => {
   fakeWriter.reset();
   data = managementFixtures(["east", "west"]);
   fakeWriter.objects = Object.values(data).flat() as unknown as KubeObject[];
-  move = planMove(rolloutRows(data.releases[1], data), false)!;
+  move = moveRequest(planMove(rolloutRows(data.releases[1], data), false)!);
 });
 
 it("refuses a pending claim that arrives after the delete review", async () => {
@@ -91,11 +92,27 @@ it("writes two claims as one Git change", async () => {
   expect(fakeWriter.applied.length).toBe(1);
 });
 
+it("rebuilds one large Git batch from the reviewed selection and live claims", async () => {
+  fakeWriter.mode = "git";
+  data = managementFixtures(
+    Array.from({ length: 130 }, (_, i) => "plane-" + i),
+  );
+  for (const claim of data.claims)
+    claim.metadata.annotations = { history: "a".repeat(8192) };
+  fakeWriter.objects = Object.values(data).flat() as unknown as KubeObject[];
+  const batch = planMove(rolloutRows(data.releases[1], data), false)!;
+  const request = moveRequest(batch);
+  expect(JSON.stringify(request).length).toBeLessThan(1024 * 1024);
+  expect((await previewManagementMove(request)).errors).toEqual([]);
+  expect(await applyManagementMove(request)).toMatchObject({ ok: true });
+  expect(fakeWriter.applied).toHaveLength(1);
+  expect(fakeWriter.applied[0].apply).toEqual(batch.apply);
+});
+
 it("writes one direct move after preview", async () => {
-  const change = planMove(
-    rolloutRows(data.releases[1], data).slice(0, 1),
-    false,
-  )!;
+  const change = moveRequest(
+    planMove(rolloutRows(data.releases[1], data).slice(0, 1), false)!,
+  );
   expect((await previewManagementMove(change)).errors).toEqual([]);
   expect(await applyManagementMove(change)).toMatchObject({
     ok: true,
@@ -164,7 +181,7 @@ it("allows only obsolete app versions to be removed during a confirmed downgrade
     versions: { identity: "8.9.14", console: "8.9.133" },
   };
   const rows = rolloutRows(data.releases[1], data);
-  const approved = planMove(rows.slice(0, 1), true)!;
+  const approved = moveRequest(planMove(rows.slice(0, 1), true)!);
   const key = "CamundaManagementClusterClaim/prod/east";
   for (const field of [
     "spec.management",
@@ -188,7 +205,7 @@ it("allows only obsolete app versions to be removed during a confirmed downgrade
 it("accepts a single downgrade only with its current sequence and full target", async () => {
   data.releases[1].spec.hub = { version: "8.10.8" };
   const rows = rolloutRows(data.releases[1], data);
-  const approved = planMove(rows.slice(0, 1), true)!;
+  const approved = moveRequest(planMove(rows.slice(0, 1), true)!);
   const forged = structuredClone(approved);
   const spec = forged.apply[0].spec as {
     allowVersionDowngrade: { sequence: number };

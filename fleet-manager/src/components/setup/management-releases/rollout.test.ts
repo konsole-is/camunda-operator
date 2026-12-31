@@ -24,6 +24,20 @@ describe("management rollout", () => {
     );
   });
 
+  it("gives downgrade instructions for direct planes and returns to 8.9", () => {
+    const data = managementFixtures();
+    const spec = data.releases[0].spec;
+    const effects = () => effectsOf({ name: "stable", spec }, data).join(" ");
+    data.planes[0].metadata.ownerReferences = [];
+    data.planes[0].metadata.labels = {};
+    spec.identity.version = "8.10.6";
+    expect(effects()).toContain("camunda.io/allow-version-downgrade");
+    expect(effects()).not.toContain("Rollout tab");
+    spec.identity.version = "8.9.14";
+    expect(effects()).toMatch(/manual recovery/i);
+    expect(effects()).not.toContain("Rollout tab");
+  });
+
   it("moves only claims and preserves their settings and resource versions", () => {
     const data = managementFixtures(["east", "west"]);
     const rows = rolloutRows(data.releases[1], data);

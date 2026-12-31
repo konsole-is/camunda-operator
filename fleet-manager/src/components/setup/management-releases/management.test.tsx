@@ -176,6 +176,7 @@ it("warns before saving in place and keeps deletes off when the release is used"
 it("selects only eligible claims in the source filter and reports partial direct writes", async () => {
   const data = managementFixtures(["east", "west", "central"]);
   data.planes[2].status!.versions!.identity = "8.10.10";
+  data.claims[0].metadata.annotations = { history: "x".repeat(8192) };
   const writes = actions({
     ok: false,
     errors: [
@@ -213,6 +214,14 @@ it("selects only eligible claims in the source filter and reports partial direct
   expect(
     writes.applyMove.mock.calls[0][0].apply.map((o) => o.metadata.name),
   ).toEqual(["east", "west"]);
+  for (const action of [writes.previewMove, writes.applyMove]) {
+    expect(action.mock.calls[0][0].apply[0]).toEqual({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "CamundaManagementClusterClaim",
+      metadata: { namespace: "prod", name: "east" },
+      spec: { releaseRef: "next" },
+    });
+  }
   data.claims[0].spec.releaseRef = "next";
   rerender(view());
   expect(screen.getByText(/prod\/east.*moved/i)).toBeTruthy();

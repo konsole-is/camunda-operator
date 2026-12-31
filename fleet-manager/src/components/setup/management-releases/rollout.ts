@@ -317,3 +317,22 @@ export function planMove(
     preconditions,
   };
 }
+
+/** moveRequest sends the selection and exact confirmations. The server rebuilds the claims. */
+export function moveRequest(change: Change): Change {
+  return {
+    ...change,
+    apply: change.apply.map(({ apiVersion, kind, metadata, spec }) => {
+      const { releaseRef, allowVersionDowngrade } = spec as Claim["spec"];
+      return {
+        apiVersion,
+        kind,
+        metadata: { name: metadata.name, namespace: metadata.namespace },
+        spec: {
+          ...(releaseRef !== undefined && { releaseRef }),
+          ...(allowVersionDowngrade && { allowVersionDowngrade }),
+        },
+      };
+    }),
+  };
+}

@@ -16,6 +16,7 @@ import {
   type Release,
 } from "./model";
 import {
+  moveRequest,
   planMove,
   rolloutRows,
   type RolloutRow,
@@ -189,9 +190,9 @@ export function ManagementRollout({
               : { label: "Move claims" }
           }
           savedMessage={`Moved the selected claims to ${target}.`}
-          preview={actions.previewMove}
+          preview={(change) => actions.previewMove(moveRequest(change))}
           apply={async (change) => {
-            const result = await actions.applyMove(change);
+            const result = await actions.applyMove(moveRequest(change));
             if (!result.ok) {
               setFailed({
                 keys: mode === "direct" && !review.downgrade ? review.keys : [],
