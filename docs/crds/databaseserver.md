@@ -408,6 +408,8 @@ Set the field back to `false`, and the instances start again on the same volumes
 
 ## The PostgreSQL version
 
+For a management plane, set `spec.managementReleaseRef` to a [CamundaManagementRelease](camundamanagementrelease.md). The server reads `spec.databaseServer.version` from that release. Use only one of `managementReleaseRef` and `releaseRef`. The latter names a cluster release. An explicit `spec.version` wins in either case. A missing release gives `InvalidReference` even with an explicit version.
+
 `spec.version` is a bare PostgreSQL major, such as `17`. It selects the image tag. Without it, the server takes `spec.databaseServer.version` of the [CamundaRelease](camundarelease.md) that `spec.releaseRef` names. A version on the server wins over the release.
 
 ```yaml

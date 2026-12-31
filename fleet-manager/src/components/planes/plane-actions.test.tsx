@@ -116,6 +116,14 @@ describe("PlaneActions", () => {
     ).not.toContain("Keycloak");
   });
 
+  it("warns about the Hub outage when suspending Hub", async () => {
+    actions({ claim: claimOf({ management: { hub: {} } }) });
+    await userEvent.click(button("Suspend"));
+    expect(
+      screen.getByRole("group", { name: "Suspend" }).textContent,
+    ).toContain("Sign-in to Hub and Optimize stops");
+  });
+
   it("in the keycloak mode warns also while no cluster is attached", async () => {
     actions({ ownKeycloak: true, served: 0 });
     await userEvent.click(button("Suspend"));

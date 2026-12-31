@@ -52,7 +52,7 @@ var _ = Describe("CamundaManagementCluster controller in the Keycloak modes", fu
 			Expect(*kc.Spec.Ingress.Enabled).To(BeFalse())
 			Expect(kc.Spec.Proxy.Headers).To(Equal("xforwarded"))
 			Expect(kc.Spec.AdditionalOptions).To(ContainElement(
-				keycloak.KeycloakValueOrSecret{Name: "http-relative-path", Value: "/auth"},
+				keycloak.KeycloakValueOrSecret{Name: "http-relative-path", Value: new("/auth")},
 			))
 			Expect(kc.Spec.Unsupported.PodTemplate.Labels).To(
 				HaveKeyWithValue("camunda.io/component", components.ComponentKeycloak),

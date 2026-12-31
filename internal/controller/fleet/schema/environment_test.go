@@ -112,13 +112,20 @@ var _ = Describe("Environment schema", func() {
 
 			expectAdmission(obj, wantErr)
 		},
+		Entry(
+			"refuses a management release default outside the allowed list", func(e *fleetv1alpha1.Environment) {
+				e.Spec.ManagementReleases = &fleetv1alpha1.EnvironmentReleases{
+					Allowed: []string{"stable"},
+					Default: "canary",
+				}
+			}, "managementReleases.default must be one of managementReleases.allowed",
+		),
 		Entry("admits an environment that sets every rule", func(*fleetv1alpha1.Environment) {}, ""),
 		Entry(
 			"admits an empty spec", func(e *fleetv1alpha1.Environment) {
 				e.Spec = fleetv1alpha1.EnvironmentSpec{}
 			}, "",
 		),
-
 		Entry(
 			"admits a name of 63 characters", func(e *fleetv1alpha1.Environment) {
 				e.Name = "e" + strings.Repeat("a", 62)
@@ -129,7 +136,6 @@ var _ = Describe("Environment schema", func() {
 				e.Name = "e" + strings.Repeat("a", 63)
 			}, "metadata.name must be at most 63 characters, because it is used as a label value",
 		),
-
 		Entry(
 			"refuses a color that is not a hex color", func(e *fleetv1alpha1.Environment) {
 				e.Spec.Color = "green"
@@ -140,7 +146,6 @@ var _ = Describe("Environment schema", func() {
 				e.Spec.DisplayName = strings.Repeat("a", 65)
 			}, "spec.displayName",
 		),
-
 		Entry(
 			"admits a release list without a default", func(e *fleetv1alpha1.Environment) {
 				e.Spec.Releases.Default = ""
@@ -156,7 +161,6 @@ var _ = Describe("Environment schema", func() {
 				e.Spec.Releases = &fleetv1alpha1.EnvironmentReleases{Allowed: []string{""}}
 			}, "spec.releases.allowed[0]",
 		),
-
 		Entry(
 			"refuses an empty cluster preset name", func(e *fleetv1alpha1.Environment) {
 				e.Spec.Presets.CamundaCluster = []string{""}
@@ -194,7 +198,6 @@ var _ = Describe("Environment schema", func() {
 				}
 			}, "parameters cannot have an empty registration name",
 		),
-
 		Entry(
 			"admits a section without a default", func(e *fleetv1alpha1.Environment) {
 				setSection(e, fleetv1alpha1.SectionPolicy{Allowed: []string{"s3-backups"}})
@@ -220,7 +223,6 @@ var _ = Describe("Environment schema", func() {
 				setSection(e, fleetv1alpha1.SectionPolicy{Required: true, Allowed: []string{""}})
 			}, "allowed[0]",
 		),
-
 		Entry(
 			"refuses the environment label in the namespace labels", func(e *fleetv1alpha1.Environment) {
 				e.Spec.NamespaceCreation.Labels[fleetv1alpha1.LabelEnvironment] = "staging"
@@ -251,7 +253,6 @@ var _ = Describe("Environment schema", func() {
 				e.Spec.NamespaceCreation.RequiredLabelKeys = []string{"example.com/" + strings.Repeat("a", 64)}
 			}, "namespaceCreation.requiredLabelKeys must be valid label keys",
 		),
-
 		Entry(
 			"admits a parameter value without claimEditable", func(e *fleetv1alpha1.Environment) {
 				setPolicy(e, fleetv1alpha1.ParameterPolicy{Value: &apiextensionsv1.JSON{Raw: []byte(`3`)}})
@@ -292,7 +293,6 @@ var _ = Describe("Environment schema", func() {
 				setPolicy(e, p)
 			}, "Duplicate value",
 		),
-
 		Entry(
 			"refuses a deletion policy outside Delete and Orphan", func(e *fleetv1alpha1.Environment) {
 				e.Spec.DeletionPolicy = "Retain"

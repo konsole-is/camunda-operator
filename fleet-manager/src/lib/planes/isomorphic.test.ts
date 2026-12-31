@@ -1,7 +1,8 @@
 import { describeIsomorphic } from "../../../test/imports/scan";
 
-// These modules are isomorphic under their own guards.
+// versionfloors holds constants. Each library has its own import guard.
 describeIsomorphic(new URL(".", import.meta.url), [
+  "@/generated/versionfloors",
   "@/lib/labels",
   "@/lib/claims/names",
   "@/lib/claims/hosts",
@@ -9,6 +10,7 @@ describeIsomorphic(new URL(".", import.meta.url), [
   "@/lib/drafts",
   "@/lib/environments",
   "@/lib/fields",
+  "@/lib/fields/plane-urls",
   "@/lib/fields/slots",
   "@/lib/merge",
   "@/lib/policy",

@@ -221,3 +221,86 @@ export function environmentDeleteBlock(
     ? undefined
     : { reason: ENVIRONMENT_IN_USE_TEXT, users };
 }
+
+type PlaneReference = {
+  metadata: { namespace?: string; name?: string };
+  spec: { releaseRef?: string };
+};
+
+export type ManagementReleaseUsers = {
+  planes: readonly PlaneReference[];
+  claims: readonly PlaneReference[];
+  databaseServers: readonly {
+    metadata: PlaneReference["metadata"];
+    spec: { managementReleaseRef?: string; releaseRef?: string };
+  }[];
+  namespaces: readonly {
+    metadata?: { name?: string; labels?: Record<string, string> };
+  }[];
+  environments: readonly {
+    metadata: { name?: string };
+    spec: Pick<Environment["spec"], "managementReleases" | "releases">;
+  }[];
+};
+
+/** A pending claim counts even before it owns a plane. Its default comes from its namespace. */
+export function managementReleaseUsers(
+  name: string,
+  data: ManagementReleaseUsers,
+): string[] {
+  if (!name) return [];
+  const environments = new Map(
+    data.environments.map((e) => [e.metadata.name, e.spec.managementReleases]),
+  );
+  const defaults = new Map(
+    data.namespaces.map((n) => [
+      n.metadata?.name,
+      environments.get(n.metadata?.labels?.[ENVIRONMENT_LABEL])?.default,
+    ]),
+  );
+  const users = (
+    kind: string,
+    objects: readonly Pick<PlaneReference, "metadata">[],
+  ) =>
+    objects
+      .map(({ metadata }) => `${kind} ${metadata.namespace}/${metadata.name}`)
+      .sort(byCodeUnit);
+  return [
+    ...users(
+      "CamundaManagementCluster",
+      data.planes.filter((p) => p.spec.releaseRef === name),
+    ),
+    ...users(
+      "CamundaManagementClusterClaim",
+      data.claims.filter(
+        (c) =>
+          (c.spec.releaseRef || defaults.get(c.metadata.namespace)) === name,
+      ),
+    ),
+    ...users(
+      "DatabaseServer",
+      data.databaseServers.filter((s) => s.spec.managementReleaseRef === name),
+    ),
+    ...[...environments]
+      .filter(([, p]) => p?.default === name || p?.allowed?.includes(name))
+      .map(([env]) => `Environment ${env}`)
+      .sort(byCodeUnit),
+  ];
+}
+
+/** An unread list can hide a reference, so it blocks a delete even when no name matches. */
+export function managementReleaseDeleteBlock(
+  name: string,
+  data: ManagementReleaseUsers,
+  unread: readonly string[],
+): DeleteBlock | undefined {
+  if (unread.length) return { reason: unreadDeleteText(unread), users: [] };
+  const users = managementReleaseUsers(name, data);
+  return users.length
+    ? {
+        reason:
+          "Remove this management release from all planes, claims, database servers and environments before deleting it.",
+        users,
+      }
+    : undefined;
+}

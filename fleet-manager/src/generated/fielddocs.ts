@@ -2221,7 +2221,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#serviceaccountspec"
       },
       "spec.identityProvider.keycloak.version": {
-        "description": "Version is the Keycloak version, as a full semantic version. Camunda\n8.9 supports only Keycloak 26. The image is\ncamunda/keycloak:quay-optimized-<version>, unless the platform config\nsets another repository.",
+        "description": "Version is the Keycloak version, as a full semantic version. Camunda\n8.9 supports only Keycloak 26. The default image is\ncamunda/keycloak:quay-optimized-<version>. A matching release pin\ntakes precedence over the platform repository.",
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.oidc": {
@@ -2238,6 +2238,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.platformConfigRef": {
         "description": "PlatformConfigRef names the cluster-scoped CamundaPlatformConfig that\nholds the license and the image settings. In the oidc mode, it also\nholds the identity provider and every client of the management plane.",
+        "anchor": "#camundamanagementclusterspec"
+      },
+      "spec.releaseRef": {
+        "description": "ReleaseRef names a CamundaManagementRelease. Each inline version takes precedence.\nWithout a release, set every enabled version on this plane.",
         "anchor": "#camundamanagementclusterspec"
       },
       "spec.serviceAccount": {
@@ -2520,6 +2524,46 @@ export const fieldDocs: FieldDocs = {
         "description": "Conditions represent the current state. Ready holds the reason of a\nfailed pre-check, or StepFailed for a failed step. When the write of\nthe ManagementAuthConfig is the first failed step, Ready holds\nWriteFailed instead. In the oidc mode it holds ImmutableAfterStart when\nspec.identity.admin changed after Management Identity first started.\nOtherwise it follows DisruptionBudgetsReady and the conditions of the\ndeployed components. When all of them are True, a failed\nOptimizeCallbacksReady makes Ready False with its reason. The\nper-component conditions (KeycloakReady, IdentityReady, ConsoleReady,\nWebModelerReady, HubReady, ManagementAuthReady, SecretsReady,\nMirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and\nOptimizeCallbacksReady also appear here.",
         "anchor": "#camundamanagementclusterstatus"
       },
+      "status.downgrade": {
+        "description": "Downgrade records the last confirmation and any move still in progress.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.downgrade.inactive": {
+        "description": "Inactive keeps the last applied version of each disabled app. Re-enabling it can reuse the same database.",
+        "anchor": "#managementdowngradestatus"
+      },
+      "status.downgrade.observed": {
+        "description": "Observed keeps the highest version seen for each app during a partial\nrollout or a refused downgrade, even if a workload disappears.",
+        "anchor": "#managementdowngradestatus"
+      },
+      "status.downgrade.sequence": {
+        "description": "Sequence is the last confirmation number that the plane accepted.",
+        "anchor": "#managementdowngradestatus"
+      },
+      "status.downgrade.target": {
+        "description": "Target holds the approved versions until the apply succeeds or the target changes.",
+        "anchor": "#managementdowngradestatus"
+      },
+      "status.downgrade.target.console": {
+        "description": "Console is the Console version. It is required while\nspec.console is set.",
+        "anchor": "#managementversions"
+      },
+      "status.downgrade.target.hub": {
+        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nspec.hub is set.",
+        "anchor": "#managementversions"
+      },
+      "status.downgrade.target.identity": {
+        "description": "Identity is the Management Identity version, for example 8.9.10.",
+        "anchor": "#managementversions"
+      },
+      "status.downgrade.target.keycloak": {
+        "description": "Keycloak is the Keycloak version. It is required in the keycloak mode.\nCamunda 8.9 supports only Keycloak 26.",
+        "anchor": "#managementversions"
+      },
+      "status.downgrade.target.webModeler": {
+        "description": "WebModeler is the Web Modeler version. It is required while\nspec.webModeler is set.",
+        "anchor": "#managementversions"
+      },
       "status.endpoints": {
         "description": "Endpoints lists the routes of this management plane, sorted by name.\nEach entry is a path on an external URL, with the Service and the port\nthat serve it. An access extension reads it and does not derive a\nService from the mode fields. The path of an entry is the path of the\nexternal URL of its app, or / for a URL without a path. The entry\nbelongs to the host of that URL. keycloak is present in the keycloak\nmode, and console while spec.console is set. web-modeler and\nweb-modeler-websockets are present while spec.webModeler is set, and\nhub and hub-websockets while spec.hub is set. The longest matching path\nprefix wins. The entries stay while the management plane\nis suspended, because the Services stay.",
         "anchor": "#camundamanagementclusterstatus"
@@ -2595,6 +2639,184 @@ export const fieldDocs: FieldDocs = {
       "status.serviceAccountName": {
         "description": "ServiceAccountName is the ServiceAccount that the workloads of this\nmanagement plane run under, except a component that sets a\nserviceAccount block of its own. A PluginRequest of the plane targets\nit. An extension that runs a pod for this plane reads it and does not\nderive the name itself.",
         "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.versions": {
+        "description": "Versions holds the last set of versions that the operator applied to the plane.",
+        "anchor": "#camundamanagementclusterstatus"
+      },
+      "status.versions.console": {
+        "description": "Console is the Console version. It is required while\nspec.console is set.",
+        "anchor": "#managementversions"
+      },
+      "status.versions.hub": {
+        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nspec.hub is set.",
+        "anchor": "#managementversions"
+      },
+      "status.versions.identity": {
+        "description": "Identity is the Management Identity version, for example 8.9.10.",
+        "anchor": "#managementversions"
+      },
+      "status.versions.keycloak": {
+        "description": "Keycloak is the Keycloak version. It is required in the keycloak mode.\nCamunda 8.9 supports only Keycloak 26.",
+        "anchor": "#managementversions"
+      },
+      "status.versions.webModeler": {
+        "description": "WebModeler is the Web Modeler version. It is required while\nspec.webModeler is set.",
+        "anchor": "#managementversions"
+      }
+    },
+    "CamundaManagementRelease": {
+      "spec": {
+        "description": "spec defines the desired state of CamundaManagementRelease",
+        "anchor": "#camundamanagementrelease"
+      },
+      "spec.console": {
+        "description": "Console supplies Console on 8.9.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.console.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.console.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.console.version": {
+        "description": "Version is the full version of the app.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.databaseServer": {
+        "description": "DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.databaseServer.version": {
+        "description": "Version is a PostgreSQL major such as \"17\". A running server refuses a major change.",
+        "anchor": "#managementdatabaserelease"
+      },
+      "spec.hub": {
+        "description": "Hub supplies Camunda Hub on 8.10.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.hub.restapi": {
+        "description": "Restapi adds environment variables to the REST API.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.hub.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.hub.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.hub.version": {
+        "description": "Version tags both images.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.hub.websockets": {
+        "description": "Websockets adds environment variables to the WebSocket server.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.hub.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.hub.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.identity": {
+        "description": "Identity sets the Management Identity version. Its minor determines which web apps the plane can run.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.identity.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.identity.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.identity.version": {
+        "description": "Version is the full version of the app.",
+        "anchor": "#managementapprelease"
+      },
+      "spec.images": {
+        "description": "Images pins a full image by tag or digest. An inline version that differs from this release skips its pin.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.images.console": {
+        "description": "Console is the image of Console.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.hubRestapi": {
+        "description": "HubRestapi is the image of the Hub REST API.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.hubWebsockets": {
+        "description": "HubWebsockets is the image of the Hub WebSocket server.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.identity": {
+        "description": "Identity is the image of Management Identity.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.keycloak": {
+        "description": "Keycloak is the image of managed Keycloak.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.webModelerRestapi": {
+        "description": "WebModelerRestapi is the image of the Web Modeler REST API.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.images.webModelerWebsockets": {
+        "description": "WebModelerWebsockets is the image of the Web Modeler WebSocket server.",
+        "anchor": "#managementreleaseimages"
+      },
+      "spec.keycloak": {
+        "description": "Keycloak applies only to Keycloak that the operator runs. Install the matching Keycloak Operator.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.keycloak.extraEnv": {
+        "description": "ExtraEnv accepts literal values and Secret keys in the plane namespace.",
+        "anchor": "#managementkeycloakrelease"
+      },
+      "spec.keycloak.version": {
+        "description": "Version is the Keycloak version without the image tag prefix.",
+        "anchor": "#managementkeycloakrelease"
+      },
+      "spec.webModeler": {
+        "description": "WebModeler supplies Web Modeler on 8.9.",
+        "anchor": "#camundamanagementreleasespec"
+      },
+      "spec.webModeler.restapi": {
+        "description": "Restapi adds environment variables to the REST API.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.webModeler.restapi.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.webModeler.restapi.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.webModeler.version": {
+        "description": "Version tags both images.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.webModeler.websockets": {
+        "description": "Websockets adds environment variables to the WebSocket server.",
+        "anchor": "#managementwebrelease"
+      },
+      "spec.webModeler.websockets.extraEnv": {
+        "description": "ExtraEnv are extra environment variables of the container of this\nprocess. An entry here wins over a top-level entry of the release with\nthe same name.",
+        "anchor": "#releaseenvspec"
+      },
+      "spec.webModeler.websockets.extraEnvFrom": {
+        "description": "ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of the\ncontainer of this process.",
+        "anchor": "#releaseenvspec"
       }
     },
     "CamundaOptimize": {
@@ -3001,7 +3223,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#oidcspec"
       },
       "spec.images": {
-        "description": "Images changes the repositories of the images that the operator pulls,\none entry for each image, for example to a mirror. Each value is a full\nrepository with its registry and no tag. The tag always comes from the\nversion field of the resource that runs the image. A registry with a\nport needs a path after the port, as in registry:5000/camunda/optimize.\nThe operator appends the tag to the value, as in\nregistry:5000/camunda/optimize:<version>.",
+        "description": "Images changes the default repositories, for example to a mirror.\nUse a registry and repository without a tag. A registry with a port\nneeds a path, as in registry:5000/camunda/optimize. The component\nversion supplies the tag. A matching image pin on a cluster or\nmanagement release replaces the full reference.",
         "anchor": "#camundaplatformconfigspec"
       },
       "spec.images.camunda": {
@@ -3678,6 +3900,10 @@ export const fieldDocs: FieldDocs = {
       },
       "spec.instances": {
         "description": "Instances is the number of database instances. Defaults to 1. One\ninstance has no failover. If its node goes away, the server is down\nuntil the volume is attached again.",
+        "anchor": "#databaseserverspec"
+      },
+      "spec.managementReleaseRef": {
+        "description": "ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.\nAn explicit version on this server wins.",
         "anchor": "#databaseserverspec"
       },
       "spec.parameters": {
@@ -6318,6 +6544,42 @@ export const fieldDocs: FieldDocs = {
         "description": "spec is the management plane that the claim asks for",
         "anchor": "#camundamanagementclusterclaim"
       },
+      "spec.allowVersionDowngrade": {
+        "description": "AllowVersionDowngrade confirms one move to lower versions. Clear it after the move.",
+        "anchor": "#camundamanagementclusterclaimspec"
+      },
+      "spec.allowVersionDowngrade.planeUID": {
+        "description": "PlaneUID identifies the plane, even after a replacement with the same name.",
+        "anchor": "#managementdowngrade"
+      },
+      "spec.allowVersionDowngrade.sequence": {
+        "description": "Sequence is one more than status.downgrade.sequence, starting at one.",
+        "anchor": "#managementdowngrade"
+      },
+      "spec.allowVersionDowngrade.versions": {
+        "description": "Versions lists the exact targets for all enabled apps.",
+        "anchor": "#managementdowngrade"
+      },
+      "spec.allowVersionDowngrade.versions.console": {
+        "description": "Console is the Console version. It is required while\nspec.console is set.",
+        "anchor": "#managementversions"
+      },
+      "spec.allowVersionDowngrade.versions.hub": {
+        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nspec.hub is set.",
+        "anchor": "#managementversions"
+      },
+      "spec.allowVersionDowngrade.versions.identity": {
+        "description": "Identity is the Management Identity version, for example 8.9.10.",
+        "anchor": "#managementversions"
+      },
+      "spec.allowVersionDowngrade.versions.keycloak": {
+        "description": "Keycloak is the Keycloak version. It is required in the keycloak mode.\nCamunda 8.9 supports only Keycloak 26.",
+        "anchor": "#managementversions"
+      },
+      "spec.allowVersionDowngrade.versions.webModeler": {
+        "description": "WebModeler is the Web Modeler version. It is required while\nspec.webModeler is set.",
+        "anchor": "#managementversions"
+      },
       "spec.clusterSelector": {
         "description": "ClusterSelector selects the CamundaClusters that Console and Web\nModeler, or Hub, serve, in the namespaces of the environments. An\nunset selector selects no cluster. An empty selector ({}) selects\nevery cluster.",
         "anchor": "#camundamanagementclusterclaimspec"
@@ -6331,7 +6593,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management": {
-        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, Web Modeler, and Hub.\nThe versions are in versions. The database references come from the\nmanagement-database section.",
+        "description": "Management holds the settings of the plane that the claim can set: the\nidentity provider, Management Identity, Console, Web Modeler, and Hub.\nThe release supplies the versions. The database references come from the\nmanagement-database section.",
         "anchor": "#camundamanagementclusterclaimspec"
       },
       "spec.management.console": {
@@ -6395,7 +6657,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#schedulingspec"
       },
       "spec.management.hub": {
-        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the plane has no Hub. It excludes\nconsole and webModeler, and it needs versions.identity 8.10 or later.",
+        "description": "Hub configures Camunda Hub, which replaces Console and Web Modeler in\nCamunda 8.10. While it is unset, the plane has no Hub. It excludes\nconsole and webModeler, and it needs Management Identity 8.10 or later.",
         "anchor": "#managementoverrides"
       },
       "spec.management.hub.externalUrl": {
@@ -6695,7 +6957,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#externalkeycloakspec"
       },
       "spec.management.identityProvider.keycloak": {
-        "description": "Keycloak runs Keycloak through the Keycloak Operator. The Keycloak\nOperator must be installed on the Kubernetes cluster. versions.keycloak\nis required in this mode.",
+        "description": "Keycloak runs Keycloak through the Keycloak Operator. The Keycloak\nOperator must be installed on the Kubernetes cluster. The release must supply keycloak.version.",
         "anchor": "#managementidentityprovider"
       },
       "spec.management.identityProvider.keycloak.externalUrl": {
@@ -6930,40 +7192,20 @@ export const fieldDocs: FieldDocs = {
         "description": "Section is the name of the PluginSection.",
         "anchor": "#pluginselection"
       },
+      "spec.releaseRef": {
+        "description": "ReleaseRef names a CamundaManagementRelease.\nThe Environment of the claim namespace must allow each new selection.\nLeave it unset to follow the current default.",
+        "anchor": "#camundamanagementclusterclaimspec"
+      },
       "spec.suspend": {
         "description": "Suspend scales every workload of the plane to zero. The PluginRequests\ndo not change.",
         "anchor": "#camundamanagementclusterclaimspec"
-      },
-      "spec.versions": {
-        "description": "Versions holds the version of each component of the plane. The fleet\nmanager fills them from its images table, because Identity, Console,\nWeb Modeler, and Hub have their own version lines. For example, with\nCamunda 8.9.23, Identity is 8.9.10.",
-        "anchor": "#camundamanagementclusterclaimspec"
-      },
-      "spec.versions.console": {
-        "description": "Console is the Console version. It is required while\nmanagement.console is set.",
-        "anchor": "#managementversions"
-      },
-      "spec.versions.hub": {
-        "description": "Hub is the Hub version, for example 8.10.9. It is required while\nmanagement.hub is set.",
-        "anchor": "#managementversions"
-      },
-      "spec.versions.identity": {
-        "description": "Identity is the Management Identity version, for example 8.9.10.",
-        "anchor": "#managementversions"
-      },
-      "spec.versions.keycloak": {
-        "description": "Keycloak is the Keycloak version. It is required in the keycloak mode.\nCamunda 8.9 supports only Keycloak 26.",
-        "anchor": "#managementversions"
-      },
-      "spec.versions.webModeler": {
-        "description": "WebModeler is the Web Modeler version. It is required while\nmanagement.webModeler is set.",
-        "anchor": "#managementversions"
       },
       "status": {
         "description": "status is the state of the claim",
         "anchor": "#camundamanagementclusterclaim"
       },
       "status.conditions": {
-        "description": "Conditions report the state of the claim. Ready is False with the\nreason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,\nInvalidReference, SlotConflict, or WiringCycle when the plane claim\ncontroller refuses the claim. The message names the cause. Otherwise\nReady follows RequestsReady and ManagementClusterReady. When\nManagementClusterReady has the reason Creating, Updating, Failing,\nDegraded, or Down, its message holds the Ready reason and message of\nthe CamundaManagementCluster. If the CamundaManagementCluster has no\nReady condition yet, the message says so. With other reasons, such as\nError or PrerequisiteNotMet, the message gives that cause. While the\nclaim is deleted and waits for objects, Ready is False with the reason\nDeleting, and the message names those objects.",
+        "description": "Conditions report the state of the claim. Ready is False with the\nreason NoEnvironment, UnknownEnvironment, NotAllowed, MissingInput,\nInvalidReference, SlotConflict, or WiringCycle when the plane claim\ncontroller refuses the claim. The message names the cause. Otherwise\nReady follows RequestsReady and ManagementClusterReady. If both are\nTrue but the database request reports Ready=False for its current\ngeneration, the claim reports Ready=False with that reason and message.\nWhen ManagementClusterReady has the reason Creating, Updating, Failing,\nDegraded, or Down, its message holds the Ready reason and message of\nthe CamundaManagementCluster. If the CamundaManagementCluster has no\nReady condition yet, the message says so. With other reasons, such as\nError or PrerequisiteNotMet, the message gives that cause. While the\nclaim is deleted and waits for objects, Ready is False with the reason\nDeleting, and the message names those objects.",
         "anchor": "#camundamanagementclusterclaimstatus"
       },
       "status.environment": {
@@ -7044,6 +7286,18 @@ export const fieldDocs: FieldDocs = {
         "description": "DisplayName is the name that the fleet manager shows for the\nenvironment, at most 64 characters. It changes nothing for a claim.",
         "anchor": "#environmentspec"
       },
+      "spec.managementReleases": {
+        "description": "ManagementReleases lists the CamundaManagementReleases that a plane claim can select.",
+        "anchor": "#environmentspec"
+      },
+      "spec.managementReleases.allowed": {
+        "description": "Allowed lists the names of the releases that a claim can use.",
+        "anchor": "#environmentreleases"
+      },
+      "spec.managementReleases.default": {
+        "description": "Default is the release of a claim that names none. It is one of\nallowed.",
+        "anchor": "#environmentreleases"
+      },
       "spec.namespaceCreation": {
         "description": "NamespaceCreation lets the create flow of the fleet manager create a\nnamespace in the environment. Unset, the create flow cannot create a\nnamespace.",
         "anchor": "#environmentspec"
@@ -7081,7 +7335,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#environmentspec"
       },
       "spec.releases.allowed": {
-        "description": "Allowed are the names of the CamundaReleases that a claim can use.",
+        "description": "Allowed lists the names of the releases that a claim can use.",
         "anchor": "#environmentreleases"
       },
       "spec.releases.default": {

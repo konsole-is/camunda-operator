@@ -38,10 +38,17 @@ export function ImpactLine({ impact }: { impact: EnvironmentImpact }) {
   );
 }
 
-function countLine({ clusters, planes, unread }: EnvironmentImpact): string {
+function countLine({
+  clusters,
+  planes,
+  unread,
+  warnings,
+}: EnvironmentImpact): string {
   const first = unread
     ? `The fleet manager has no current list of ${unread.join(", ")}, so the claims that this change touches can be more than this note names.`
-    : "Changes apply to new claims only.";
+    : warnings.some((w) => w.kind === "CamundaManagementRelease")
+      ? "Plane claims that omit a management release follow the live default."
+      : "Changes apply to new claims only.";
   const parts = [
     ...(clusters > 0 ? [plural(clusters, "cluster", "clusters")] : []),
     ...(planes > 0
@@ -66,12 +73,18 @@ export function warningLine(warning: ReferenceWarning): string {
   }
   if ("cleared" in warning) {
     const what =
-      warning.kind === "CamundaRelease" ? "release" : "platform config";
+      warning.kind === "CamundaRelease"
+        ? "release"
+        : warning.kind === "CamundaManagementRelease"
+          ? "management release"
+          : "platform config";
     const removed = `${claim} names no ${what}, and this change removes the default ${what}.`;
     return warning.claim.kind === "CamundaClusterClaim"
       ? `${removed} The cluster keeps running, but the claim is not ready and its cluster takes no further change.`
       : `${removed} Its management plane keeps running, but the claim reports MissingInput and takes no further change.`;
   }
+  if (warning.kind === "CamundaManagementRelease")
+    return `${claim} names no management release and follows ${warning.name}. Check the app versions and PostgreSQL major before saving.`;
   if (warning.kind === "CamundaRelease" && warning.refused)
     return `${claim} names no release, and its cluster refuses the move to ${warning.name} (${warning.refused}). The cluster keeps running and takes no further change.`;
   return warning.kind === "CamundaRelease"
@@ -81,6 +94,7 @@ export function warningLine(warning: ReferenceWarning): string {
 
 const REMOVED_WORDS = {
   CamundaRelease: ["release", "release"],
+  CamundaManagementRelease: ["management release", "management release"],
   CamundaClusterPreset: ["cluster preset", "preset"],
   SearchServerClass: ["search server class", "class"],
   DatabaseServerClass: ["database server class", "class"],

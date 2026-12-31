@@ -128,14 +128,7 @@ export const SLOT_FIELDS: readonly SlotField[] = (
 
 type Row = Omit<SlotField, "path">;
 
-/**
- * PLANE_URL_FIELDS are the externalAccess rows of SLOT_FIELDS for the plane
- * claim, in their order, without the rows of Hub.
- */
-// TODO(#830): show the URLs of Hub.
+/** PLANE_URL_FIELDS are the externalAccess rows of SLOT_FIELDS for a plane claim. */
 export const PLANE_URL_FIELDS: readonly SlotField[] = SLOT_FIELDS.filter(
-  (row) =>
-    row.claimKind === plane &&
-    row.slot === "externalAccess" &&
-    row.names[1] !== "hub",
+  (row) => row.claimKind === plane && row.slot === "externalAccess",
 );

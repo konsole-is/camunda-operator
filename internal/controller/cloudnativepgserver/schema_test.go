@@ -132,6 +132,15 @@ func update(obj *v1.DatabaseServer, mutate func(*v1.DatabaseServer)) error {
 }
 
 var _ = Describe("DatabaseServer schema", func() {
+	It("refuses both release kinds together", func() {
+		obj := validDatabaseServer()
+		obj.Namespace = schemaTestNamespace
+		obj.Spec.ReleaseRef = "shared"
+		obj.Spec.ManagementReleaseRef = "shared"
+		Expect(
+			k8sClient.Create(ctx, obj),
+		).To(MatchError(ContainSubstring("set only one of releaseRef or managementReleaseRef")))
+	})
 	DescribeTable(
 		"admission",
 		func(build func() *v1.DatabaseServer, mutate func(*v1.DatabaseServer), wantErr string) {

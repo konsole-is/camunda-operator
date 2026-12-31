@@ -29,10 +29,16 @@ describe("runningOf", () => {
       keycloak: true,
       console: true,
       webModeler: false,
+      hub: false,
     });
     expect(
       runningOf(draft({ mode: "externalKeycloak", webModeler: true })),
-    ).toEqual({ keycloak: false, console: false, webModeler: true });
+    ).toEqual({
+      keycloak: false,
+      console: false,
+      webModeler: true,
+      hub: false,
+    });
   });
 });
 
@@ -115,7 +121,7 @@ describe("runningOfClaim", () => {
         identity: { admin: { username: "admin" } },
         console: {},
       }),
-    ).toEqual({ keycloak: true, console: true, webModeler: false });
+    ).toEqual({ keycloak: true, console: true, webModeler: false, hub: false });
     expect(
       runningOfClaim({
         identityProvider: {
@@ -127,7 +133,12 @@ describe("runningOfClaim", () => {
         identity: { admin: { username: "admin" } },
         webModeler: { mail: { smtpHost: "smtp", fromAddress: "a@b.c" } },
       }),
-    ).toEqual({ keycloak: false, console: false, webModeler: true });
+    ).toEqual({
+      keycloak: false,
+      console: false,
+      webModeler: true,
+      hub: false,
+    });
   });
 
   it("runs nothing optional without a management block", () => {
@@ -135,6 +146,7 @@ describe("runningOfClaim", () => {
       keycloak: false,
       console: false,
       webModeler: false,
+      hub: false,
     });
   });
 });

@@ -53,11 +53,11 @@ const fields: PlaneField[] = [
     lock: { reason: "immutableAfterStart" },
   },
   {
-    key: "versions.console",
-    group: "versions",
-    label: "Console version",
-    value: "8.9.133",
-    claimPath: "spec.versions.console",
+    key: "url.console",
+    group: "access",
+    label: "Console URL",
+    value: "https://console.example.com",
+    claimPath: "spec.management.console.externalUrl",
     claimSteps: [],
   },
 ];
@@ -109,7 +109,7 @@ describe("PlaneComponentDetail", () => {
     render(detailOf().settings as ReactElement);
     expect(screen.getByText("Administrator claim name")).toBeTruthy();
     expect(screen.getByText("Fixed after Identity started")).toBeTruthy();
-    expect(screen.queryByText("Console version")).toBeNull();
+    expect(screen.queryByText("Console URL")).toBeNull();
   });
 
   it("the events are those of the CamundaManagementCluster", () => {

@@ -249,3 +249,36 @@ describe("ReferencesSection", () => {
     ).toBeTruthy();
   });
 });
+
+it("sets the allowed management releases and default without changing the cluster release", async () => {
+  const sources = environmentFixtures();
+  sources.managementReleases = [
+    {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      metadata: { name: "canary" },
+      spec: { identity: { version: "8.10.7" } },
+    },
+  ];
+  const { applyChange } = renderEditor("production", sources);
+  fireEvent.click(checkbox("canary"));
+  fireEvent.change(screen.getByLabelText("Default management release"), {
+    target: { value: "canary" },
+  });
+  fireEvent.click(checkbox("canary"));
+  expect(
+    screen
+      .getByLabelText("Default management release")
+      .getAttribute("aria-invalid"),
+  ).toBe("true");
+  fireEvent.click(checkbox("canary"));
+  fireEvent.click(screen.getByRole("button", { name: "Review" }));
+  const save = screen.getByRole("button", { name: "Save" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+  await waitFor(() => expect(applyChange).toHaveBeenCalledTimes(1));
+  expect(applyChange.mock.calls[0][0].apply[0].spec).toMatchObject({
+    releases: { allowed: ["8.9.22", "8.9.23"], default: "8.9.23" },
+    managementReleases: { allowed: ["canary"], default: "canary" },
+  });
+});

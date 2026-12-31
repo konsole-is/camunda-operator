@@ -54,8 +54,9 @@ export function ImagesSection({
   return (
     <EditorSection title="Image repositories">
       <p className="text-sm text-muted">
-        Each value is a repository with its registry and no tag. The tag comes
-        from the version of each cluster, management plane, or database server.
+        Enter a repository with its registry and no tag. The component version
+        supplies the tag. A matching image pin on a cluster or management
+        release overrides the whole image reference.
       </p>
       {defaults.missing.length > 0 && (
         <p className="text-sm text-warn">

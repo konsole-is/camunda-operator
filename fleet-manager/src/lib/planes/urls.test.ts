@@ -9,8 +9,18 @@ import {
 } from "./urls";
 import type { Running } from "./versions";
 
-const all: Running = { keycloak: true, console: true, webModeler: true };
-const none: Running = { keycloak: false, console: false, webModeler: false };
+const all: Running = {
+  keycloak: true,
+  console: true,
+  webModeler: true,
+  hub: false,
+};
+const none: Running = {
+  keycloak: false,
+  console: false,
+  webModeler: false,
+  hub: false,
+};
 const base = "https://management.example.com";
 
 describe("planeUrlFields", () => {
@@ -46,6 +56,14 @@ describe("planeUrlFields", () => {
 });
 
 describe("accessUrls", () => {
+  it("publishes both Hub endpoints without Web Modeler", () => {
+    expect(accessUrls("h", planeUrlFields({ ...none, hub: true }))).toEqual({
+      identity: "https://h/identity",
+      hub: "https://h/hub",
+      hubWebsockets: "https://h/hub-ws",
+    });
+  });
+
   it("access URLs are https://<host> plus the fixed path", () => {
     expect(accessUrls("plane-a.example.com", planeUrlFields(all))).toEqual({
       keycloak: "https://plane-a.example.com/auth",

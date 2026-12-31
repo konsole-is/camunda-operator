@@ -419,7 +419,6 @@ function planeRefusal(c: Case, live: Live): string[] {
     takenNames: [],
     namespaces: [{ name: "team-a", environment: "prod" }],
     releases: [],
-    images: { schemaVersion: 1, minors: {} },
     sections: [databases, ...live.sections],
     registrations: REGISTRATIONS,
     accessRequests: [],

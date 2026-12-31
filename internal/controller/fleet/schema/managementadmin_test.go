@@ -201,7 +201,6 @@ func planeClaimFor(mode identityMode, admin v1.IdentityAdminSpec, app modelingAp
 		claim.Spec.Management.IdentityProvider = fleetv1alpha1.ManagementIdentityProvider{
 			Keycloak: &fleetv1alpha1.KeycloakOverrides{},
 		}
-		claim.Spec.Versions.Keycloak = keycloakVersion
 	case modeExternalKeycloak:
 		claim.Spec.Management.IdentityProvider = fleetv1alpha1.ManagementIdentityProvider{
 			ExternalKeycloak: externalKeycloak(),
@@ -211,11 +210,8 @@ func planeClaimFor(mode identityMode, admin v1.IdentityAdminSpec, app modelingAp
 	switch app {
 	case appWebModeler:
 		claim.Spec.Management.WebModeler = &fleetv1alpha1.WebModelerOverrides{Mail: mail()}
-		claim.Spec.Versions.WebModeler = "8.9.10"
 	case appHub:
 		claim.Spec.Management.Hub = &fleetv1alpha1.HubOverrides{Mail: mail()}
-		claim.Spec.Versions.Identity = "8.10.7"
-		claim.Spec.Versions.Hub = "8.10.9"
 	}
 
 	return claim

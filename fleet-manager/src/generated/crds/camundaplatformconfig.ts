@@ -249,13 +249,11 @@ export interface CamundaPlatformConfigSpec {
     };
   };
   /**
-   * Images changes the repositories of the images that the operator pulls,
-   * one entry for each image, for example to a mirror. Each value is a full
-   * repository with its registry and no tag. The tag always comes from the
-   * version field of the resource that runs the image. A registry with a
-   * port needs a path after the port, as in registry:5000/camunda/optimize.
-   * The operator appends the tag to the value, as in
-   * registry:5000/camunda/optimize:<version>.
+   * Images changes the default repositories, for example to a mirror.
+   * Use a registry and repository without a tag. A registry with a port
+   * needs a path, as in registry:5000/camunda/optimize. The component
+   * version supplies the tag. A matching image pin on a cluster or
+   * management release replaces the full reference.
    */
   images?: {
     /**

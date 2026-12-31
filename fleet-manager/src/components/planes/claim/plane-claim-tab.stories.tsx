@@ -23,7 +23,7 @@ const claim = {
       },
       console: { externalUrl: "https://mgmt.example.com/console" },
     },
-    versions: { identity: "8.9.14", console: "8.9.133" },
+    releaseRef: "standard",
   },
 } as unknown as PlaneClaim;
 

@@ -2,7 +2,6 @@
 import type { V1Namespace } from "@kubernetes/client-node";
 import type { CamundaCluster } from "@/generated/crds/camundacluster";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
-import type { PluginSection } from "@/generated/crds/pluginsection";
 import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import { ACCESS_SECTION, type LabelSelector } from "@/lib/labels";
@@ -20,9 +19,12 @@ import {
   planeIssuer,
 } from "./identity";
 import { type PreviewRow, servedPreview } from "./preview";
+import { envOf, PROCESSES, type Process } from "./release-processes";
 import { isDatabaseSection } from "./storage";
 import {
-  type PlaneVersions,
+  type ManagementRelease,
+  selectedRelease,
+  versionsOf,
   VERSION_LABEL,
   runningFields,
   versionChangeWarnings,
@@ -41,6 +43,7 @@ import {
  */
 export type PlaneChangeInput = {
   session: Session<PlaneClaim>;
+  releases?: readonly ManagementRelease[];
   plane?: Resource<"CamundaManagementCluster">;
   environment?: Resource<"Environment">;
   platformConfigs: readonly Resource<"CamundaPlatformConfig">[];
@@ -73,12 +76,11 @@ export const CONSOLE_ON =
 /** CONSOLE_OFF is the impact of turning Console off. */
 export const CONSOLE_OFF =
   "Console stops. Served clusters lose their Console settings and restart once.";
-/** WEB_MODELER_OFF is the impact of turning Web Modeler off. */
+/** WEB_MODELER_OFF describes removing Web Modeler without replacing it with Hub. */
 export const WEB_MODELER_OFF =
-  "Removes Web Modeler. Its database stays. Each served cluster with basic authentication loses the Web Modeler user of the plane.";
-/** WEB_MODELER_USER_REMOVED is the impact on a basic-auth cluster that detaches from a plane that runs Web Modeler. */
-export const WEB_MODELER_USER_REMOVED =
-  "It loses the Web Modeler user of the plane.";
+  "Removes Web Modeler. Its database stays. Each served cluster with basic authentication loses the plane's deploy user.";
+/** DEPLOY_USER_REMOVED applies when a basic-auth cluster detaches from Web Modeler or Hub. */
+export const DEPLOY_USER_REMOVED = "It loses the plane's deploy user.";
 /** ACCESS_ISSUER_MOVES is the impact of a change of the access settings of a plane that runs Keycloak. */
 export const ACCESS_ISSUER_MOVES =
   "A new access host moves the public URL of Keycloak. Served clusters that sign in with OIDC and trust the old public URL then detach, lose their Console settings, and restart once. Clusters that trust the Keycloak Service address stay.";
@@ -93,6 +95,21 @@ export const PREVIEW_NEEDS_ISSUER =
   "The attach preview needs the OIDC issuer of the platform config. The operator decides which clusters attach.";
 
 type Spec = Partial<PlaneClaim["spec"]>;
+
+/** deployUserImpact describes the change for basic-auth clusters that stay attached. */
+export function deployUserImpact(
+  before: Spec["management"],
+  after: Spec["management"],
+): string | undefined {
+  if (before?.webModeler != null && after?.webModeler == null)
+    return after?.hub != null
+      ? "Hub keeps the deploy user and password on each attached cluster with basic authentication."
+      : WEB_MODELER_OFF;
+  if (before?.hub != null && after?.hub == null)
+    return after?.webModeler != null
+      ? "Web Modeler keeps the deploy user and password on each attached cluster with basic authentication."
+      : "Removes Hub. Its database stays. Each served cluster with basic authentication loses the plane's deploy user.";
+}
 
 /**
  * servedChanges returns the clusters that the change attaches and detaches,
@@ -163,13 +180,14 @@ function keycloakUrlMoves(live: Spec, spec: Spec): boolean {
  * planeImpacts returns what the change of the session does, as lines for
  * the review, in this order: the move of the identity mode or of the
  * External Keycloak realm and where the callbacks go, each cluster that
- * attaches or detaches, Console on, Console off and Web Modeler off, then
+ * attaches or detaches, Console changes and deploy user changes, then
  * each version move with the version warnings. A change that moves nothing
  * gives no line.
  */
 export function planeImpacts(input: PlaneChangeInput): string[] {
   const live: Spec = input.session.claim.spec ?? {};
   const spec: Spec = claimAfter(input.session).spec ?? {};
+  const deploy = deployUserImpact(live.management, spec.management);
   return [
     ...platformConfigLines(input, live, spec),
     ...moveLines(input),
@@ -182,11 +200,8 @@ export function planeImpacts(input: PlaneChangeInput): string[] {
     ...(live.management?.console != null && spec.management?.console == null
       ? [CONSOLE_OFF]
       : []),
-    ...(live.management?.webModeler != null &&
-    spec.management?.webModeler == null
-      ? [WEB_MODELER_OFF]
-      : []),
-    ...versionLines(live, spec),
+    ...(deploy ? [deploy] : []),
+    ...versionLines(input, live, spec),
   ];
 }
 
@@ -295,12 +310,10 @@ export function servedChangeLines(
 ): string[] {
   const live: Spec = input.session.claim.spec ?? {};
   const spec: Spec = claimAfter(input.session).spec ?? {};
-  // The plane keeps a Web Modeler user only on a basic-auth cluster
-  // (basicUserSecret of camundamanagementcluster).
+  const deploys =
+    live.management?.webModeler != null || live.management?.hub != null;
   const user = (r: PreviewRow) =>
-    live.management?.webModeler != null && basicAuth(r, input)
-      ? ` ${WEB_MODELER_USER_REMOVED}`
-      : "";
+    deploys && basicAuth(r, input) ? ` ${DEPLOY_USER_REMOVED}` : "";
   // The plane writes the Console settings only while it runs Console.
   return [
     ...changes.attach.map((r) =>
@@ -331,19 +344,52 @@ function basicAuth(row: PreviewRow, input: PlaneChangeInput): boolean {
   );
 }
 
-function versionLines(live: Spec, spec: Spec): string[] {
+function releaseOf(spec: Spec, input: PlaneChangeInput) {
+  const name =
+    spec.releaseRef || input.environment?.spec.managementReleases?.default;
+  return selectedRelease(name, input.releases ?? []);
+}
+
+function versions(spec: Spec, input: PlaneChangeInput) {
+  return versionsOf(releaseOf(spec, input), runningOfClaim(spec.management));
+}
+
+function processSettings(
+  release: ManagementRelease | undefined,
+  process: Process,
+) {
+  if (!release) return;
+  const { extraEnv, extraEnvFrom } = envOf(release.spec, process);
+  return {
+    version: release.spec[process.app]?.version,
+    image: release.spec.images?.[process.image],
+    extraEnv: extraEnv ?? [],
+    extraEnvFrom: extraEnvFrom ?? [],
+  };
+}
+
+function versionLines(
+  input: PlaneChangeInput,
+  live: Spec,
+  spec: Spec,
+): string[] {
   const running = runningOfClaim(spec.management);
-  const before = (live.versions ?? {}) as PlaneVersions;
-  const after = (spec.versions ?? {}) as PlaneVersions;
+  const before = versions(live, input);
+  const after = versions(spec, input);
   const fields = runningFields(running);
   const set = fields.filter((f) => after[f] != null && after[f] !== before[f]);
   const was = runningFields(runningOfClaim(live.management));
   const turnedOn = fields.some((f) => f !== "keycloak" && !was.includes(f));
   const matrix =
-    set.length > 0 || turnedOn
+    set.some((f) => f !== "keycloak") || turnedOn
       ? versionMatrixWarning(after, running)
       : undefined;
   return [
+    ...(live.management?.webModeler && spec.management?.hub
+      ? [
+          "Back up the Web Modeler database before you confirm the migration to Hub on the management plane.",
+        ]
+      : []),
     ...set.flatMap((f) =>
       before[f]
         ? [`${VERSION_LABEL[f]} moves from ${before[f]} to ${after[f]}.`]
@@ -551,13 +597,20 @@ function servesOptimize(input: PlaneChangeInput): boolean {
 }
 
 type App =
-  "keycloak" | "identity" | "console" | "webModeler" | "database" | "optimize";
+  | "keycloak"
+  | "identity"
+  | "console"
+  | "webModeler"
+  | "hub"
+  | "database"
+  | "optimize";
 
 const APPS: readonly App[] = [
   "keycloak",
   "identity",
   "console",
   "webModeler",
+  "hub",
   "database",
   "optimize",
 ];
@@ -601,14 +654,14 @@ function restartsOf(
   // The platform config is an input of every plane Deployment, and in OIDC
   // mode it gives the issuer of Optimize (precheck.go, input.go).
   if (effectiveConfig(live, input) !== effectiveConfig(spec, input)) {
-    add("identity", "console", "webModeler");
+    add("identity", "console", "webModeler", "hub");
     maybe(IMAGE_REASON, "keycloak");
     if (modeAfter === "oidc") add("optimize");
   }
   // A new mode or realm changes the issuer of every app and of Optimize
   // (keycloakenv.go, console.go, webmodeler.go).
   if (planeModeMove(input.session) || realmMoves(input.session))
-    add("identity", "console", "webModeler", "optimize");
+    add("identity", "console", "webModeler", "hub", "optimize");
   // The apps get the URL and the realm as written, less a trailing slash
   // (realm.go), so another spelling of one realm restarts them too.
   const written = (s: typeof before) => {
@@ -623,7 +676,7 @@ function restartsOf(
     identityModeOf(before?.identityProvider) === "externalKeycloak" &&
     differs(written(before), written(after))
   )
-    add("identity", "console", "webModeler");
+    add("identity", "console", "webModeler", "hub");
   if (
     modeAfter === "externalKeycloak" &&
     differs(
@@ -647,30 +700,39 @@ function restartsOf(
   // Web Modeler lists the served clusters in its env (clusters.go).
   const served = servedChanges(input);
   if (served && served.attach.length + served.detach.length > 0)
-    add("webModeler");
+    add("webModeler", "hub");
   if (
     !served &&
     (differs(live.environments, spec.environments) ||
       differs(live.clusterSelector, spec.clusterSelector))
   )
-    maybe(SERVED_REASON, "webModeler");
+    maybe(SERVED_REASON, "webModeler", "hub");
   // The Keycloak modes register a client for Console and Web Modeler in
   // the env of Identity (keycloakenv.go).
-  const turned = (app: "console" | "webModeler") =>
+  const turned = (app: "console" | "webModeler" | "hub") =>
     (before?.[app] != null) !== (after?.[app] != null);
-  if (keycloakFamily && (turned("console") || turned("webModeler")))
+  if (
+    keycloakFamily &&
+    (turned("console") || turned("webModeler") || turned("hub"))
+  )
     add("identity");
   if (differs(before?.webModeler?.mail, after?.webModeler?.mail))
     add("webModeler");
 
-  const versionsBefore = (live.versions ?? {}) as PlaneVersions;
-  const versionsAfter = (spec.versions ?? {}) as PlaneVersions;
-  for (const field of runningFields(runningOfClaim(after)))
+  if (differs(before?.hub?.mail, after?.hub?.mail)) add("hub");
+  const previous = releaseOf(live, input);
+  const target = releaseOf(spec, input);
+  const running = runningFields(runningOfClaim(after));
+  for (const process of PROCESSES)
     if (
-      versionsAfter[field] != null &&
-      versionsAfter[field] !== versionsBefore[field]
+      running.includes(process.app) &&
+      target?.spec[process.app]?.version &&
+      differs(
+        processSettings(previous, process),
+        processSettings(target, process),
+      )
     )
-      add(field);
+      add(process.app);
 
   for (const selection of changedSelections(live, spec)) {
     if (isAccess(selection, input)) {
@@ -680,14 +742,12 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "optimize",
       );
     } else if (
       input.sections === undefined ||
-      isDatabaseSection(
-        generated<PluginSection[]>(input.sections),
-        selection.section,
-      )
+      isDatabaseSection(input.sections, selection.section)
     ) {
       maybe(
         DATABASE_REASON,
@@ -695,6 +755,7 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "database",
       );
     } else {
@@ -704,6 +765,7 @@ function restartsOf(
         "identity",
         "console",
         "webModeler",
+        "hub",
         "database",
       );
     }
@@ -722,20 +784,22 @@ function restartsOf(
   const moved = (...names: string[]) =>
     differs(url(before, ...names), url(after, ...names));
   if (moved("identityProvider", "keycloak", "externalUrl"))
-    add("keycloak", "identity", "console", "webModeler", "optimize");
+    add("keycloak", "identity", "console", "webModeler", "hub", "optimize");
   if (moved("identity", "externalUrl")) {
     add("identity", "optimize");
-    maybe(PATH_REASON, "console", "webModeler");
+    maybe(PATH_REASON, "console", "webModeler", "hub");
   }
   if (moved("console", "externalUrl")) {
     maybe(PATH_REASON, "console");
     if (keycloakFamily) add("identity");
   }
-  if (moved("webModeler", "externalUrl")) {
-    add("webModeler");
-    if (keycloakFamily) add("identity");
+  for (const app of ["webModeler", "hub"] as const) {
+    if (moved(app, "externalUrl")) {
+      add(app);
+      if (keycloakFamily) add("identity");
+    }
+    if (moved(app, "websocketsExternalUrl")) add(app);
   }
-  if (moved("webModeler", "websocketsExternalUrl")) add("webModeler");
   return { sure, may };
 }
 

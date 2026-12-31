@@ -4598,6 +4598,12 @@ metadata:
               f:title: {}
               f:type: {}
               f:x-kubernetes-validations: {}
+            f:releaseRef:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
             f:size:
               .: {}
               f:description: {}
@@ -4646,13 +4652,6 @@ metadata:
             f:storageSize:
               .: {}
               f:description: {}
-              f:title: {}
-              f:type: {}
-            f:version:
-              .: {}
-              f:default: {}
-              f:description: {}
-              f:pattern: {}
               f:title: {}
               f:type: {}
           f:required: {}
@@ -4862,6 +4861,12 @@ spec:
         - message: a parameter value must not hold a control character, such as a
             line break, or a backslash
           rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
+      releaseRef:
+        description: The name of the CamundaManagementRelease that gives the PostgreSQL
+          major version. The claim controller sets it to the release of the claim.
+        minLength: 1
+        title: Release
+        type: string
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed
@@ -4902,14 +4907,9 @@ spec:
           only grows, and it is not removed once the server has one.
         title: Storage size
         type: string
-      version:
-        default: "17"
-        description: The PostgreSQL major version of the server, for example 17.
-        pattern: ^\d+$
-        title: PostgreSQL version
-        type: string
     required:
     - class
+    - releaseRef
     type: object
   sections:
   - management-database

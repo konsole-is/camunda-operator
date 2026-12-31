@@ -169,6 +169,7 @@ rules:
   - core.camunda.io
   resources:
   - camundaclusterpresets
+  - camundamanagementreleases
   - camundaplatformconfigs
   - camundareleases
   - objectstorageconfigs

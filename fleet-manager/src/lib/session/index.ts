@@ -10,6 +10,7 @@ export {
   type LockProvider,
 } from "./locks";
 export {
+  preparePlaneClaim,
   validatePlaneClaim,
   type PlaneClaim,
   type PlaneClaimContext,

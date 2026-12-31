@@ -20,6 +20,7 @@ package managementdatabase
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -148,7 +149,7 @@ func managementValuesWithParameters(request *pluginsv1alpha1.PluginRequest) (mdb
 
 	values := p.merged(p.Overrides)
 	v := managementValues(request)
-	v.Class, v.Version, v.Databases = p.Class, p.Version, p.Databases
+	v.Class, v.ReleaseRef, v.Databases = p.Class, p.ReleaseRef, p.Databases
 	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, values.StorageSize
 	v.Parameters = values.Parameters
 	return v, nil
@@ -206,9 +207,9 @@ func managementValues(request *pluginsv1alpha1.PluginRequest) mdb.Values {
 // managementParameters are the parameters of a management-database-server
 // request.
 type managementParameters struct {
-	Class     string
-	Version   string
-	Databases []planedatabases.Component
+	Class      string
+	ReleaseRef string
+	Databases  []planedatabases.Component
 	sizeValues
 	Overrides sizeValues
 }
@@ -243,8 +244,7 @@ func (v sizeValues) merged(overrides sizeValues) sizeValues {
 // value that does not decode, a size that adapter.CheckServerSize refuses,
 // and PostgreSQL parameters that adapter.CheckPostgresParameters refuses
 // return a *conditions.PreCheckFailure with reason InvalidParameters, whose
-// message names the field. An absent version
-// is pluginstartup.ManagementDatabaseServerVersion. The databases have no
+// message names the field. The databases have no
 // duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
 	var top map[string]json.RawMessage
@@ -257,7 +257,7 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 	var overrides map[string]json.RawMessage
 	if err := adapter.DecodeFields(top, "spec.parameters.", map[string]any{
 		"class":       &p.Class,
-		"version":     &p.Version,
+		"releaseRef":  &p.ReleaseRef,
 		"databases":   &listed,
 		"size":        &p.Size,
 		"instances":   &p.Instances,
@@ -285,8 +285,11 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 		return managementParameters{}, err
 	}
 
-	if p.Version == "" {
-		p.Version = pluginstartup.ManagementDatabaseServerVersion
+	if p.ReleaseRef == "" {
+		return managementParameters{}, adapter.InvalidParameter(
+			"spec.parameters.releaseRef",
+			errors.New("a management release is required"),
+		)
 	}
 
 	for _, c := range planedatabases.Components() {

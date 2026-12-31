@@ -41,12 +41,26 @@ import (
 // a release edit enqueues every server that references it.
 const databaseServerReleaseRefField = "databaseserver.spec.releaseRef"
 
+const managementReleaseRefField = "databaseserver.spec.managementReleaseRef"
+
 // watches registers the controller with every watch it needs.
 func (r *Reconciler) watches(mgr ctrl.Manager) error {
 	if err := mgr.GetFieldIndexer().IndexField(
 		context.Background(), &v1.DatabaseServer{},
 		databaseServerReleaseRefField, func(o client.Object) []string {
 			if ref := o.(*v1.DatabaseServer).Spec.ReleaseRef; ref != "" {
+				return []string{ref}
+			}
+			return nil
+		},
+	); err != nil {
+		return err
+	}
+
+	if err := mgr.GetFieldIndexer().IndexField(
+		context.Background(), &v1.DatabaseServer{},
+		managementReleaseRefField, func(o client.Object) []string {
+			if ref := o.(*v1.DatabaseServer).Spec.ManagementReleaseRef; ref != "" {
 				return []string{ref}
 			}
 			return nil
@@ -108,6 +122,13 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 			refindex.Enqueue(
 				mgr.GetClient(), &v1.DatabaseServerList{},
 				databaseServerReleaseRefField, refindex.ObjectName,
+			),
+		).
+		Watches(
+			&v1.CamundaManagementRelease{},
+			refindex.Enqueue(
+				mgr.GetClient(), &v1.DatabaseServerList{},
+				managementReleaseRefField, refindex.ObjectName,
 			),
 		).
 		Watches(&v1.ObjectStorageConfig{}, r.enqueueForArchiveStorage()).

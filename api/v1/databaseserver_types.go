@@ -22,7 +22,13 @@ import (
 )
 
 // DatabaseServerSpec defines the desired state of DatabaseServer.
+// +kubebuilder:validation:XValidation:rule="!has(self.releaseRef) || !has(self.managementReleaseRef)",message="set only one of releaseRef or managementReleaseRef"
 type DatabaseServerSpec struct {
+	// ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.
+	// An explicit version on this server wins.
+	// +kubebuilder:validation:MinLength=1
+	// +optional
+	ManagementReleaseRef string `json:"managementReleaseRef,omitempty"`
 	// Class names the cluster-scoped DatabaseServerClass of the server. The
 	// controller that the class names provides the server. Class cannot
 	// change after the server is created.

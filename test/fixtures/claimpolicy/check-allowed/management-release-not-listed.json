@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "A cluster release cannot authorize a management release with the same name",
+  "input": {
+    "kind": "CamundaManagementClusterClaim",
+    "environment": {
+      "metadata": {
+        "name": "dev"
+      },
+      "spec": {
+        "releases": {
+          "allowed": [
+            "plane"
+          ],
+          "default": "plane"
+        }
+      }
+    },
+    "policy": {},
+    "releaseRef": "plane"
+  },
+  "result": {
+    "refusal": {
+      "reason": "NotAllowed",
+      "message": "CamundaManagementRelease \"plane\" is not in spec.managementReleases.allowed of Environment \"dev\""
+    }
+  }
+}

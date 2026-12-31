@@ -13,3 +13,4 @@ export * from "./required";
 export * from "./resolve";
 export * from "./slots";
 export type * from "./types";
+export * from "./written-spec";

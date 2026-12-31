@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { managementFixtures } from "@/components/setup/management-releases/fixtures";
+import type { Change, KubeObject } from "@/lib/write/types";
 import { fakeWriter } from "../../../../../../test/fakes/writer";
 import {
   applyPlaneClaimChange,
@@ -82,8 +84,117 @@ const lagging = {
 
 beforeEach(() => fakeWriter.reset());
 
+describe("release edits", () => {
+  function edit() {
+    const data = managementFixtures();
+    fakeWriter.objects = Object.values(data).flat() as unknown as KubeObject[];
+    const claim = data.claims[0];
+    const spec = { ...claim.spec, releaseRef: "next" };
+    const proposed: Change = {
+      intent: "Move east",
+      apply: [
+        {
+          kind: claim.kind,
+          apiVersion: claim.apiVersion,
+          metadata: { name: "east", namespace: "prod" },
+          spec,
+        },
+      ],
+      preconditions: {
+        "CamundaManagementClusterClaim/prod/east": "2",
+        "CamundaManagementRelease//next": "1",
+      },
+    };
+    return { data, spec, proposed };
+  }
+
+  it("lets a claim keep the release on its own plane after the environment default moves", async () => {
+    const { data, proposed } = edit();
+    delete data.claims[0].spec.releaseRef;
+    data.environments[0].spec.managementReleases = {
+      allowed: ["next"],
+      default: "next",
+    };
+    proposed.apply[0].spec = { ...data.claims[0].spec, releaseRef: "stable" };
+    proposed.preconditions = {
+      "CamundaManagementClusterClaim/prod/east": "2",
+      "CamundaManagementRelease//stable": "1",
+    };
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+    data.planes[0].metadata.ownerReferences![0].uid = "someone-else";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/allow/i) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+
+  it("refuses a compatible release edited after preview", async () => {
+    const { data, proposed } = edit();
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+    data.releases[1].metadata.resourceVersion = "22";
+    data.releases[1].spec.identity.version = "8.10.11";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Stale" }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+
+  it("rechecks the selected database slot before saving a release change", async () => {
+    const { data, proposed } = edit();
+    const selection = data.claims[0].spec.plugins![0];
+    selection.section = "plane-storage";
+    selection.registration = "custom-database";
+    Object.assign(data.requests[0].spec, selection);
+    data.sections[0].metadata.name = selection.section;
+    delete data.requests[0].status!.observedGeneration;
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+
+    data.sections[0].spec.slot = "externalAccess";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/database selection/) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+
+  it("rechecks the database after preview and before writing a release change", async () => {
+    const { data, proposed } = edit();
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+    data.releases[1].spec.databaseServer = { version: "18" };
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/PostgreSQL/) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+  it("refuses a release removed from the namespace policy", async () => {
+    const { data, proposed } = edit();
+    data.environments[0].spec.managementReleases = { allowed: ["stable"] };
+    expect(
+      (await previewPlaneClaimChange(proposed)).errors[0]?.message,
+    ).toMatch(/allow/i);
+    expect(fakeWriter.previewed).toEqual([]);
+  });
+  it("requires the rollout action to confirm a downgrade", async () => {
+    const { spec, proposed } = edit();
+    spec.allowVersionDowngrade = {
+      planeUID: "plane-east",
+      sequence: 1,
+      versions: { identity: "8.10.1" },
+    };
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/rollout/i) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+});
+
 describe("applyPlaneClaimChange", () => {
   it("applyPlaneClaimChange writes a change of a plane claim through the writer", async () => {
+    fakeWriter.objects = [liveClaim()];
     expect(await applyPlaneClaimChange(change())).toEqual({
       ok: true,
       mode: "direct",
@@ -105,6 +216,7 @@ describe("previewPlaneClaimChange", () => {
       objects: [],
       errors: [{ code: "Invalid" as const, message: "CEL", path: "spec" }],
     };
+    fakeWriter.objects = [liveClaim()];
     fakeWriter.previews = [refused];
     expect(await previewPlaneClaimChange(change())).toEqual(refused);
     expect(fakeWriter.previewed).toEqual([change()]);

@@ -104,6 +104,16 @@ describe("unreadMinorKinds", () => {
     ]);
   });
 
+  it("reports an unread management release when a plane needs it to resolve versions", () => {
+    const users = {
+      ...noUsers,
+      planes: [plane("hub", { releaseRef: "shared" })],
+    };
+    const stale = ["CamundaManagementRelease"];
+    expect(unreadMinorKinds({ stale }, users)).toEqual(stale);
+    expect(unreadMinorKinds({ stale }, noUsers)).toEqual([]);
+  });
+
   it("leaves out the presets and releases when no cluster uses the config", () => {
     expect(
       unreadMinorKinds(reads, { ...noUsers, planes: [plane("p", {})] }),
@@ -143,6 +153,32 @@ describe("userMinors", () => {
       releases: [release],
     };
 
+    expect(minorsOf(sources)).toEqual(["8.10"]);
+  });
+
+  it("uses the applied plane versions, or the release and inline versions before the first apply", () => {
+    const hub = plane("hub", { releaseRef: "shared", identity: {}, hub: {} });
+    const sources: PlatformSources = {
+      ...platformFixtures(),
+      planes: [hub],
+      managementReleases: [
+        {
+          apiVersion: "core.camunda.io/v1",
+          kind: "CamundaManagementRelease",
+          metadata: { name: "shared" },
+          spec: {
+            identity: { version: "8.10.1" },
+            hub: { version: "8.10.2" },
+            keycloak: { version: "26.6.4" },
+            console: { version: "8.9.133" },
+          },
+        },
+      ],
+    };
+    expect(minorsOf(sources)).toEqual(["8.10"]);
+    hub.spec.identity.version = "8.11.0";
+    expect(minorsOf(sources)).toEqual(["8.10", "8.11"]);
+    hub.status = { versions: { identity: "8.10.1", hub: "8.10.2" } };
     expect(minorsOf(sources)).toEqual(["8.10"]);
   });
 

@@ -87,7 +87,18 @@ Write the status of each of your servers. `kubectl get databaseserver` shows `Re
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
 - `status.parameters`, the PostgreSQL parameters that you give to your provider. See [PostgreSQL parameters](#postgresql-parameters).
 
-The PostgreSQL major comes from `spec.version`. Without it, read `spec.databaseServer.version` of the [CamundaRelease](../crds/camundarelease.md) that `spec.releaseRef` names. A server of the built-in option `database-server` sets only `releaseRef`. The operator supports PostgreSQL 14 and later. When no version resolves, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`. When the version is below 14, the reason is `UnsupportedVersion`.
+Use `spec.version` for the PostgreSQL major when the server sets it.
+Otherwise read `spec.databaseServer.version` from the release that the server names.
+
+| Built-in option | Server field | Release kind |
+| --- | --- | --- |
+| `database-server` | `spec.releaseRef` | [CamundaRelease](../crds/camundarelease.md) |
+| `management-database-server` | `spec.managementReleaseRef` | [CamundaManagementRelease](../crds/camundamanagementrelease.md) |
+
+Watch both kinds and reconcile the servers that use a release when it changes.
+The two kinds can share a name. Keep the running major when a release changes it and report `VersionChangeRefused`.
+
+The operator supports PostgreSQL 14 and later. When no version resolves, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`. When the version is below 14, the reason is `UnsupportedVersion`.
 
 When a check of the server fails, set `Ready` to `False` with a reason of the API. The message names the field:
 
@@ -406,7 +417,7 @@ The run runs the checks in this order:
 - The checks do not reach your provider. They cannot prove that a deleted server left nothing behind there.
 - `CLASS-SUSPEND` reads only `Ready`. It cannot prove that the database stopped, or that it kept its data.
 - No check covers the [PostgreSQL parameters](#postgresql-parameters): `status.parameters`, `ParametersReady`, and `parameters` in `status.ignoredFields`.
-- No check covers the version from `spec.releaseRef`, or the reasons `StorageSizeMissing` and `BackupStorageMissing`.
+- No check covers the version from `spec.releaseRef` or `spec.managementReleaseRef`, or the reasons `StorageSizeMissing` and `BackupStorageMissing`.
 - No check deletes the contract. So no check proves that you publish the recovery answer again on a contract that is created again.
 
 ## Give the controller its rights
@@ -420,7 +431,7 @@ metadata:
   name: managed-postgres-controller
 rules:
 - apiGroups: ["core.camunda.io"]
-  resources: ["databaseserverclasses", "databaseservers", "camundareleases", "objectstorageconfigs"]
+  resources: ["databaseserverclasses", "databaseservers", "camundareleases", "camundamanagementreleases", "objectstorageconfigs"]
   verbs: ["get", "list", "watch"]
 - apiGroups: ["core.camunda.io"]
   resources: ["databaseserverclasses", "databaseservers"]

@@ -32,6 +32,7 @@ func TestReferencesListsEveryNameOfTheSpecInKindOrder(t *testing.T) {
 		},
 		DatabaseServerClasses: []string{"pg-small"},
 		SearchServerClasses:   []string{"es-small"},
+		ManagementReleases:    &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"camunda-8-9"}},
 		Releases:              &fleetv1alpha1.EnvironmentReleases{Allowed: []string{"camunda-8-9"}},
 		Sections: map[string]fleetv1alpha1.SectionPolicy{
 			"backup-storage": {Allowed: []string{"s3-backups"}},
@@ -49,6 +50,7 @@ func TestReferencesListsEveryNameOfTheSpecInKindOrder(t *testing.T) {
 			{kindClusterPreset, "small"},
 			{kindDatabaseServerClass, "pg-small"},
 			{kindSearchServerClass, "es-small"},
+			{kindManagementRelease, "camunda-8-9"},
 			{kindRelease, "camunda-8-9"},
 			{kindSection, "access"},
 			{kindSection, "backup-storage"},

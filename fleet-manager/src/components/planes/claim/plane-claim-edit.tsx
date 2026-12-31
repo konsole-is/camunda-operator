@@ -60,6 +60,7 @@ import {
   planeLocks,
   type Session,
   savedOf,
+  preparePlaneClaim,
   validatePlaneClaim,
   valueAt,
 } from "@/lib/session";
@@ -89,6 +90,8 @@ export type PlaneClaimSources = {
   sections: readonly Resource<"PluginSection">[];
   registrations: readonly Resource<"PluginRegistration">[];
   requests: readonly Resource<"PluginRequest">[];
+  databaseServers: readonly Resource<"DatabaseServer">[];
+  releases: readonly Resource<"CamundaManagementRelease">[];
   unread: readonly string[];
   waiting: readonly string[];
   claimUnread: boolean;
@@ -120,6 +123,7 @@ const PAGE_KINDS: readonly KindName[] = [
   "CamundaManagementClusterClaim",
   "Namespace",
   "Environment",
+  "CamundaManagementRelease",
   "CamundaOptimize",
 ];
 const OBJECT_KINDS: readonly string[] = [
@@ -131,7 +135,6 @@ const NONE: never[] = [];
 const IDENTITY_STEPS: Step[][] = [
   ["spec", "management", "identityProvider"],
   ["spec", "management", "identity", "admin"],
-  ["spec", "versions", "keycloak"],
 ].map((names) => names.map((field) => ({ field })));
 
 /**
@@ -174,6 +177,7 @@ export function PlaneClaimEditProvider({
   claim,
   namespaces,
   environments,
+  releases = data.releases ?? NONE,
   optimizes = NONE,
   pageUnread,
   pageStale = NONE,
@@ -186,6 +190,7 @@ export function PlaneClaimEditProvider({
   claim?: PlaneClaim;
   namespaces: readonly Resource<"Namespace">[];
   environments: readonly Resource<"Environment">[];
+  releases?: readonly Resource<"CamundaManagementRelease">[];
   optimizes?: readonly Resource<"CamundaOptimize">[];
   pageUnread: readonly string[];
   pageStale?: readonly string[];
@@ -223,6 +228,8 @@ export function PlaneClaimEditProvider({
     sections: lists.sections,
     registrations: lists.registrations,
     requests: lists.requests,
+    databaseServers: lists.databaseServers,
+    releases,
     unread,
     waiting: [
       ...new Set([
@@ -298,6 +305,7 @@ export function PlaneClaimEditProvider({
       (claim ? { metadata: { labels: { [CLAIM_LABEL]: name } } } : undefined),
     writeMode: actions ? writeMode : undefined,
     locks,
+    prepare: (s) => preparePlaneClaim(s, context),
     validate,
     review,
   };
@@ -396,6 +404,8 @@ export function planeClaimContext(
     sections: sources.sections,
     registrations: sources.registrations,
     requests: sources.requests,
+    databaseServers: sources.databaseServers,
+    releases: sources.releases,
     registrationsRead: !sources.unread.includes("PluginRegistration"),
   };
 }
@@ -414,6 +424,7 @@ export function planeChangeInput(
     namespaces: sources.namespaces,
     sections: sources.sections,
     optimizes: sources.optimizes,
+    releases: sources.releases,
   };
 }
 
@@ -587,6 +598,14 @@ function useClaimTabLists(data: PlanePageData) {
       "PluginRequest",
       useResources("PluginRequest", requestOpts, initial?.requests ?? NONE),
     ],
+    [
+      "DatabaseServer",
+      useResources(
+        "DatabaseServer",
+        { namespace },
+        initial?.databaseServers ?? NONE,
+      ),
+    ],
   ] as const;
   const followed = [
     { kind: "CamundaCluster", opts: {} },
@@ -594,6 +613,7 @@ function useClaimTabLists(data: PlanePageData) {
     { kind: "PluginSection", opts: {} },
     { kind: "PluginRegistration", opts: {} },
     { kind: "PluginRequest", opts: requestOpts },
+    { kind: "DatabaseServer", opts: { namespace } },
   ] as const;
   const fresh = useWatchesFresh(followed);
   const overdue = useWatchesOverdue(followed);
@@ -617,6 +637,7 @@ function useClaimTabLists(data: PlanePageData) {
     sections: results[2][1].items,
     registrations: results[3][1].items,
     requests: results[4][1].items,
+    databaseServers: results[5][1].items,
     unread: [...new Set(unread)],
     waiting,
   };

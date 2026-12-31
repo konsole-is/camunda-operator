@@ -94,6 +94,10 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 			for _, workload := range []string{v1.ConditionKeycloakReady, v1.ConditionIdentityReady} {
 				g.Expect(conditionOf(g, s.mc, workload).Status).To(Equal(metav1.ConditionTrue), workload)
 			}
+			g.Expect(readManagementCluster(g, s.mc).Status.Versions).To(Equal(&v1.ManagementVersions{
+				Identity: s.mc.Spec.Identity.Version,
+				Keycloak: s.mc.Spec.IdentityProvider.Keycloak.Version,
+			}))
 		}, timeout, interval).Should(Succeed())
 
 		By("naming the refused budget in the status")

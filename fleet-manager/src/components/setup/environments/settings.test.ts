@@ -305,11 +305,11 @@ describe("optionSettings", () => {
   });
 
   it("names the picks without a value when other picks of the option get one", () => {
-    const release = registration("release-tool", ["clusters", "planes"], {
+    const database = registration("database-tool", ["clusters", "planes"], {
       parameters: {
         type: "object",
-        required: ["releaseRef"],
-        properties: { releaseRef: { type: "string" } },
+        required: ["databases"],
+        properties: { databases: { type: "array" } },
       },
     });
     const kinds = [
@@ -319,27 +319,30 @@ describe("optionSettings", () => {
       ({ name, appliesTo }) =>
         ({
           metadata: { name },
-          spec: { label: name, appliesTo, selection: "One" },
+          spec: {
+            label: name,
+            appliesTo,
+            selection: "One",
+            slot: name === "planes" ? "managementDatabases" : undefined,
+          },
         }) as PluginSection,
     );
     const [both] = optionSettings(
-      [release],
-      allowing({ clusters: ["release-tool"], planes: ["release-tool"] }),
+      [database],
+      allowing({ clusters: ["database-tool"], planes: ["database-tool"] }),
       kinds,
     );
     expect(both.parameters[0]).toMatchObject({
       needsValue: true,
-      needsValueFor: [
-        { section: "planes", kind: "CamundaManagementClusterClaim" },
-      ],
+      needsValueFor: [{ section: "clusters", kind: "CamundaClusterClaim" }],
     });
-    const [planes] = optionSettings(
-      [release],
-      allowing({ planes: ["release-tool"] }),
+    const [clusters] = optionSettings(
+      [database],
+      allowing({ clusters: ["database-tool"] }),
       kinds,
     );
-    expect(planes.parameters[0].needsValue).toBe(true);
-    expect(planes.parameters[0].needsValueFor).toBeUndefined();
+    expect(clusters.parameters[0].needsValue).toBe(true);
+    expect(clusters.parameters[0].needsValueFor).toBeUndefined();
   });
 });
 

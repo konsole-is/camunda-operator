@@ -35,6 +35,22 @@ const keycloakSpec = {
 };
 
 describe("planeEndpointRows", () => {
+  it("uses the respective origins for Hub and Hub websockets", () => {
+    const plane = planeOf(
+      {
+        hub: {
+          externalUrl: "https://h/hub",
+          websocketsExternalUrl: "https://ws/hub-ws",
+        },
+      },
+      [route("hub", "/hub", "rest"), route("hub-websockets", "/hub-ws", "ws")],
+    );
+    expect(planeEndpointRows(plane).map((row) => row.url)).toEqual([
+      "https://h/hub",
+      "https://ws/hub-ws",
+    ]);
+  });
+
   it("gives each route of status.endpoints with the URL of its app and the path of the route", () => {
     const plane = planeOf(keycloakSpec, [
       route("console", "/console", "production-console"),

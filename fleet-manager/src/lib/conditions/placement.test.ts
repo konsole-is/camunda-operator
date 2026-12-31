@@ -97,7 +97,7 @@ describe("placement maps", () => {
       IdentityReady: "identity",
       ConsoleReady: "console",
       WebModelerReady: "webModeler",
-      HubReady: "resource",
+      HubReady: "hub",
       SecretsReady: "resource",
       MirroredSecretsReady: "resource",
       DisruptionBudgetsReady: "resource",
@@ -122,7 +122,6 @@ describe("placement maps", () => {
         .sort(),
     ).toEqual([
       "DisruptionBudgetsReady",
-      "HubReady",
       "ManagementAuthReady",
       "MirroredSecretsReady",
       "OptimizeCallbacksReady",

@@ -1007,18 +1007,21 @@ export async function firstExisting(
 }
 
 /**
- * listObjects returns the objects of kind in namespace from the API server
- * of kc, kubeConfig() by default, not from the cache. kind must be a
- * namespaced kind of KindMap. It throws when the read fails.
+ * listObjects reads from the API server and throws on failure. Omit
+ * namespace for a cluster-scoped kind or for every namespace.
  */
 export async function listObjects(
   kind: KindName,
-  namespace: string,
+  namespace?: string,
   kc: KubeConfig = kubeConfig(),
 ): Promise<KubeObject[]> {
+  const selector =
+    namespace === undefined
+      ? ""
+      : `?fieldSelector=${encodeURIComponent(`metadata.namespace=${namespace}`)}`;
   const list = await requestJSON<{ items: KubeObject[] }>(kc, {
     method: "GET",
-    path: `${collectionPath(KindMap[kind])}?fieldSelector=${encodeURIComponent(`metadata.namespace=${namespace}`)}`,
+    path: collectionPath(KindMap[kind]) + selector,
     timeoutMs: WRITE_TIMEOUT_MS,
   });
   return list.items;
@@ -1067,13 +1070,17 @@ export function refsOf(change: Change): ObjectRef[] {
 
 /**
  * refusalOf returns one Invalid error when the fleet manager does not write
- * ref: a kind outside KindMap and WriteOnlyKindMap, another apiVersion, a
+ * a management plane, a kind outside KindMap and WriteOnlyKindMap, another apiVersion, a
  * name that is not a valid name, or a namespace that does not match the
  * scope of the kind. It returns none for a ref that it accepts.
  */
 export function refusalOf(ref: ObjectRef): ApiError[] {
   const info = kindInfoOf(ref.kind);
-  if (info === undefined || ref.apiVersion !== apiVersionOf(info)) {
+  if (
+    ref.kind === "CamundaManagementCluster" ||
+    info === undefined ||
+    ref.apiVersion !== apiVersionOf(info)
+  ) {
     return [
       {
         code: "Invalid",

@@ -57,6 +57,13 @@ test("the plane page shows the header and the conditions of a ready OIDC plane w
     ).toHaveCount(0);
   }
 
+  const release = page.getByRole("region", { name: "Management release" });
+  await expect(
+    release.getByRole("link", { name: "plane-8-9" }),
+  ).toHaveAttribute("href", "/setup/management-releases/plane-8-9");
+  await expect(
+    release.getByRole("row", { name: /Management Identity 8.9.14 .* 8.9.14/ }),
+  ).toBeVisible();
   await checkPage(page, "plane-overview");
 });
 

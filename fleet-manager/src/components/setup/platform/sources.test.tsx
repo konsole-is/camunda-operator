@@ -36,6 +36,7 @@ const KINDS = [
   "CamundaManagementCluster",
   "CamundaClusterPreset",
   "CamundaRelease",
+  "CamundaManagementRelease",
   "CamundaClusterClaim",
   "CamundaManagementClusterClaim",
 ];

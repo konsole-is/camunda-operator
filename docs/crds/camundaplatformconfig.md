@@ -125,12 +125,12 @@ An Optimize instance of version `8.9.9` then pulls `mirror.example.com/camunda/o
 
 Two rules govern the field:
 
-- A value is a full repository, registry included. It carries no tag and no digest. The tag always comes from the `version` field of the resource that runs the image.
+- A value is a full repository, registry included. It carries no tag and no digest. The component version supplies the tag when the operator uses this repository.
 - An image that `spec.images` does not name keeps its default repository. To mirror every image, name every image.
 
 A value that names a registry with a port needs a path after the port, as in `registry:5000/camunda/optimize`. The tag goes on the end of the value, so the bare `registry:5000` becomes the image `registry:5000:8.9.9`, which no runtime accepts.
 
-To pin one exact reference, digest or patched tag included, for the clusters of one rollout, use `spec.images` on a [CamundaRelease](camundarelease.md) instead.
+A matching image pin takes precedence over the platform repository. Set `spec.images` on a [CamundaRelease](camundarelease.md) for clusters or a [CamundaManagementRelease](camundamanagementrelease.md#pin-images-and-set-the-environment) for planes. A plane uses the release pin only when the component version matches the release.
 
 Two images need care in a mirror:
 

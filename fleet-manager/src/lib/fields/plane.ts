@@ -6,6 +6,7 @@ import type { Resource } from "@/lib/k8s/kinds";
 import { ACCESS_SECTION } from "@/lib/labels";
 import type { FieldPath } from "@/lib/merge";
 import {
+  declaresRelease,
   deletionPolicyOf,
   objectOrEmpty,
   parameterPolicies,
@@ -13,7 +14,7 @@ import {
   type PluginSelection,
   type ResolvedPolicy,
 } from "@/lib/policy";
-import { PLANE_URL_FIELDS } from "./slots";
+import { planeUrlFields } from "./plane-urls";
 import type { FieldLock } from "./types";
 import { pathFrom, type Step } from "./walk";
 
@@ -56,26 +57,11 @@ export const IDENTITY_INITIAL_CLAIM_ANNOTATION =
 
 type Mode = "keycloak" | "externalKeycloak" | "oidc";
 
-const VERSIONS = [
-  ["identity", "Management Identity version"],
-  ["console", "Console version"],
-  ["webModeler", "Web Modeler version"],
-  ["keycloak", "Keycloak version"],
-] as const;
-
-const URLS = {
-  keycloak: "Keycloak URL",
-  identity: "Management Identity URL",
-  console: "Console URL",
-  webModeler: "Web Modeler URL",
-  webModelerWebsockets: "Web Modeler websockets URL",
-} as const;
-
 /**
  * planeFields returns the fields of a plane claim, by group in the order of
  * PlaneFieldGroup. The admin fields follow the identity provider of the
  * claim: claimName and claimValue in OIDC mode, username and email in a
- * Keycloak mode. Versions and URLs show only for the apps that the claim
+ * Keycloak mode. URLs show only for the apps that the claim
  * runs, Keycloak only in the keycloak mode.
  *
  * Locks: the name and the namespace are Set at creation. The option of
@@ -95,20 +81,18 @@ export function planeFields(input: {
   sections?: readonly PluginSection[];
 }): PlaneField[] {
   const { claim, plane, registrations, environment, sections } = input;
-  // The access section is the one of the externalAccess slot. Without the
-  // sections, only its usual name is known.
-  const isAccess = (s: PluginSelection) => {
+  const slotOf = (s: PluginSelection) => {
     const section = sections?.find((x) => x.metadata?.name === s.section);
-    return section
-      ? section.spec.slot === "externalAccess"
-      : s.section === ACCESS_SECTION;
+    if (section) return section.spec.slot;
+    if (s.section === ACCESS_SECTION) return "externalAccess";
+    if (s.section === "management-database") return "managementDatabases";
   };
   const spec = claim.spec;
   // Another tool can write null where the CRD expects an object.
   const management: Partial<typeof spec.management> = spec.management ?? {};
   const mode = modeOf(management.identityProvider ?? {});
   const running = {
-    identity: true,
+    hub: management.hub != null,
     keycloak: mode === "keycloak",
     console: management.console != null,
     webModeler: management.webModeler != null,
@@ -257,38 +241,46 @@ export function planeFields(input: {
     );
   }
 
-  const versions: Record<string, string | undefined> = spec.versions ?? {};
-  for (const [app, label] of VERSIONS) {
-    if (!running[app]) continue;
+  add(
+    "hub",
+    "components",
+    "Hub",
+    running.hub,
+    fieldSteps("spec", "management", "hub"),
+  );
+  if (running.hub) {
     add(
-      `versions.${app}`,
-      "versions",
-      label,
-      versions[app],
-      fieldSteps("spec", "versions", app),
+      "hub.mail",
+      "components",
+      "Hub mail",
+      management.hub?.mail,
+      fieldSteps("spec", "management", "hub", "mail"),
     );
   }
+  add(
+    "releaseRef",
+    "versions",
+    "Management release",
+    spec.releaseRef || environment?.spec.managementReleases?.default,
+    fieldSteps("spec", "releaseRef"),
+    spec.releaseRef ? {} : { note: "From the hosting environment" },
+  );
 
   for (const s of selections) {
     fields.push(
-      ...selectionFields(s, isAccess(s), recorded, registrations, environment),
+      ...selectionFields(s, slotOf(s), recorded, registrations, environment),
     );
   }
 
-  const accessLock = selections.some(isAccess)
+  const accessLock = selections.some((s) => slotOf(s) === "externalAccess")
     ? { lock: { reason: "section" } as const }
     : {};
-  for (const row of PLANE_URL_FIELDS) {
-    // The rows name the field of the CamundaManagementCluster. The claim
-    // holds it under spec.management.
-    const names = ["spec", "management", ...row.names.slice(1)];
-    const id = urlIdOf(row.names.slice(1));
-    const app = id === "webModelerWebsockets" ? "webModeler" : id;
-    if (!running[app]) continue;
+  for (const { id, label, names: path } of planeUrlFields(running)) {
+    const names = ["spec", "management", ...path];
     add(
       `url.${id}`,
       "access",
-      URLS[id],
+      `${label} URL`,
       valueAt(spec, names.slice(1)),
       fieldSteps(...names),
       accessLock,
@@ -321,12 +313,13 @@ const GROUPS: readonly PlaneFieldGroup[] = [
 
 function selectionFields(
   s: PluginSelection,
-  access: boolean,
+  slot: PluginSection["spec"]["slot"],
   recorded: ResolvedPolicy | undefined,
   registrations: readonly PluginRegistration[],
   environment: Environment | undefined,
 ): PlaneField[] {
-  const group: PlaneFieldGroup = access ? "access" : "databases";
+  const group: PlaneFieldGroup =
+    slot === "externalAccess" ? "access" : "databases";
   const item: Step[] = [
     { field: "spec" },
     { field: "plugins" },
@@ -351,7 +344,17 @@ function selectionFields(
       ...Object.keys(policies),
       ...Object.keys(claimed),
     ]),
-  ].sort();
+  ]
+    .filter(
+      (name) =>
+        !(
+          name === "releaseRef" &&
+          registration &&
+          declaresRelease(registration)
+        ) &&
+        (slot !== "managementDatabases" || name !== "databases"),
+    )
+    .sort();
   const key = `plugins.${s.section}.${s.registration}`;
   const option: Step[] = [...item, { field: "registration" }];
   return [
@@ -402,12 +405,6 @@ function modeOf(provider: object): Mode {
   if ("externalKeycloak" in provider && provider.externalKeycloak != null)
     return "externalKeycloak";
   return "keycloak";
-}
-
-function urlIdOf(names: readonly string[]): keyof typeof URLS {
-  if (names[0] === "identityProvider") return "keycloak";
-  if (names.at(-1) === "websocketsExternalUrl") return "webModelerWebsockets";
-  return names[0] as keyof typeof URLS;
 }
 
 function fieldSteps(...names: string[]): Step[] {

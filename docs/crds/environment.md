@@ -79,6 +79,19 @@ status:
 
 To correct it, create each missing object, or remove its name from the spec. You do not need to edit the environment after you create an object. `Ready` changes to `True` when the last missing object exists. When you delete an object that the spec names, `Ready` changes to `False` again.
 
+### Management releases
+
+`spec.managementReleases` controls the [management releases](camundamanagementrelease.md) of plane claims in the namespaces of this environment. A cluster release with the same name cannot supply a plane. The default must be in `allowed`.
+
+```yaml
+spec:
+  managementReleases:
+    allowed: [plane-8-10, plane-canary]
+    default: plane-8-10
+```
+
+A claim without `spec.releaseRef` follows a change of the default. An empty list allows no new selection. A claim can keep the release of its own plane after the name leaves the list. A new selection outside the list gives `NotAllowed`. A missing release gives `InvalidReference`.
+
 ## Policy
 
 `spec.sections` holds the policy of each `PluginSection`, by section name. A claim can select only a registration in `allowed`. The create flow of the fleet manager preselects `default`. The empty option selects no registration of the section. `required: true` makes a claim select a registration, and the fleet manager then hides the empty option. A section that is not in `spec.sections` offers only the empty option:

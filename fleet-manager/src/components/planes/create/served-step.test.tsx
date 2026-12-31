@@ -67,7 +67,6 @@ const ctx: PlaneContext = {
   takenNames: [],
   namespaces: [],
   releases: [],
-  images: { schemaVersion: 1, minors: {} },
   sections: [],
   registrations: [],
   accessRequests: [],

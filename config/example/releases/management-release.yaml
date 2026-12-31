@@ -1,0 +1,16 @@
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementRelease
+metadata:
+  name: plane-8-10
+spec:
+  identity:
+    # renovate: datasource=docker depName=camunda/identity
+    version: "8.10.7"
+  keycloak:
+    # renovate: datasource=docker depName=camunda/keycloak extractVersion=^quay-optimized-(?<version>\d+\.\d+\.\d+)$
+    version: "26.6.4"
+  hub:
+    # renovate: datasource=docker depName=camunda/hub
+    version: "8.10.9"
+  databaseServer:
+    version: "17"

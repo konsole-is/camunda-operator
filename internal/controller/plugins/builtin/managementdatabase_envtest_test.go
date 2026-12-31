@@ -80,7 +80,9 @@ var _ = Describe("Built-in management databases", func() {
 				return err
 			}
 			live.Spec.Parameters = &apiextensionsv1.JSON{
-				Raw: []byte(`{"class":"cloudnative-pg","storageSize":"10Gi","databases":["keycloak","identity"]}`),
+				Raw: []byte(
+					`{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"10Gi","databases":["keycloak","identity"]}`,
+				),
 			}
 			return k8sClient.Update(ctx, &live)
 		}, timeout, interval).Should(Succeed())

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { KubeConfig, KubernetesObjectApi } from "@kubernetes/client-node";
 import { beforeAll, describe, expect, inject, it } from "vitest";
-import type { CamundaRelease } from "@/generated/crds/camundarelease";
 import type { Environment } from "@/generated/crds/environment";
 import { EMPTY_ADMIN, EMPTY_MAIL } from "@/lib/planes/components";
 import {
@@ -11,7 +10,6 @@ import {
   planeClaimOf,
 } from "@/lib/planes/draft";
 import { directWriter } from "@/lib/write/writer";
-import { parseImagesTable } from "@/startup/bundled-data";
 
 const kc = new KubeConfig();
 kc.loadFromFile(inject("kubeconfig"));
@@ -23,7 +21,12 @@ const ctx: PlaneContext = {
   environments: [
     {
       metadata: { name: "prod" },
-      spec: { releases: { default: "camunda-8-9-23" } },
+      spec: {
+        managementReleases: {
+          allowed: ["plane-8-9", "plane-8-10"],
+          default: "plane-8-9",
+        },
+      },
     } as Environment,
   ],
   platformConfigs: [],
@@ -31,21 +34,19 @@ const ctx: PlaneContext = {
   namespaces: [{ name: namespace, environment: "prod" }],
   releases: [
     {
-      metadata: { name: "camunda-8-9-23" },
-      spec: { version: "8.9.23" },
-    } as CamundaRelease,
-  ],
-  images: parseImagesTable({
-    schemaVersion: 1,
-    minors: {
-      "8.9": {
-        identity: { version: "8.9.10" },
-        console: { version: "8.9.122" },
-        "web-modeler-restapi": { version: "8.9.11" },
-        keycloak: { tagPrefix: "quay-optimized-", version: "26.6.4" },
+      metadata: { name: "plane-8-9" },
+      spec: {
+        identity: { version: "8.9.14" },
+        console: { version: "8.9.133" },
+        webModeler: { version: "8.9.15" },
+        keycloak: { version: "26.6.4" },
       },
     },
-  }),
+    {
+      metadata: { name: "plane-8-10" },
+      spec: { identity: { version: "8.10.7" }, hub: { version: "8.10.9" } },
+    },
+  ],
   sections: [],
   registrations: [],
   accessRequests: [],
@@ -79,6 +80,8 @@ const base = (name: string): PlaneDraft => ({
     console: url("/console"),
     webModeler: url("/modeler"),
     webModelerWebsockets: url("/modeler-ws"),
+    hub: url("/hub"),
+    hubWebsockets: url("/hub-ws"),
   },
 });
 
@@ -96,6 +99,21 @@ const drafts: [string, PlaneDraft][] = [
         smtpHost: "smtp.example.com",
         fromAddress: "modeler@example.com",
         credentialsSecret: "smtp",
+      },
+    },
+  ],
+  [
+    "OIDC with Hub",
+    {
+      ...base("plane-hub"),
+      releaseRef: "plane-8-10",
+      mode: "oidc",
+      admin: { ...EMPTY_ADMIN, claimName: "sub", claimValue: "42" },
+      hub: true,
+      mail: {
+        ...EMPTY_MAIL,
+        smtpHost: "smtp.example.com",
+        fromAddress: "hub@example.com",
       },
     },
   ],

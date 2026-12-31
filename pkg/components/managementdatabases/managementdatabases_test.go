@@ -46,7 +46,7 @@ func TestDatabaseNameAndLogicalName(t *testing.T) {
 	}
 }
 
-func TestServerSetsTheClassTheVersionTheSizeTheContractAndTheStorageClass(t *testing.T) {
+func TestServerSetsTheClassTheReleaseTheSizeTheContractAndTheStorageClass(t *testing.T) {
 	t.Parallel()
 
 	v := goldenValues(planedatabases.Identity)
@@ -60,7 +60,8 @@ func TestServerSetsTheClassTheVersionTheSizeTheContractAndTheStorageClass(t *tes
 	assert.Equal(t, "ops-ns", server.Namespace)
 	assert.Equal(t, v.Labels, server.Labels)
 	assert.Equal(t, "cloudnative-pg", server.Spec.Class)
-	assert.Equal(t, "17", server.Spec.Version)
+	assert.Equal(t, "plane", server.Spec.ManagementReleaseRef)
+	assert.Empty(t, server.Spec.Version)
 	assert.Equal(t, v.Size, server.Spec.Size)
 	assert.Equal(t, new(int32(2)), server.Spec.Instances)
 	assert.Equal(t, "20Gi", server.Spec.Storage.Size.String())
@@ -87,7 +88,7 @@ func TestServerWithoutStorageSizeOrClassSetsNoStorage(t *testing.T) {
 }
 
 // The class cloudnative-pg refuses a server that Resolve refuses. The server
-// carries the version and the contract itself, so a size is all that it
+// carries the release and the contract itself, so a size is all that it
 // needs from the registration.
 func TestServerIsOneThatTheCloudNativePGClassServes(t *testing.T) {
 	t.Parallel()
@@ -97,7 +98,7 @@ func TestServerIsOneThatTheCloudNativePGClassServes(t *testing.T) {
 		Requests: &v1.CPUAndMemory{CPU: new(resource.MustParse("1"))},
 	}}
 
-	_, err := cloudnativepg.Resolve(Server(v), nil, nil)
+	_, err := cloudnativepg.Resolve(Server(v), nil, &v1.ReleaseDatabaseServerSpec{Version: "17"})
 	assert.NoError(t, err)
 }
 
@@ -121,7 +122,7 @@ func goldenValues(databases ...planedatabases.Component) Values {
 		Plane:       "ops",
 		Server:      "ops-db",
 		Class:       "cloudnative-pg",
-		Version:     "17",
+		ReleaseRef:  "plane",
 		StorageSize: new(resource.MustParse("20Gi")),
 		Databases:   databases,
 		Labels: map[string]string{

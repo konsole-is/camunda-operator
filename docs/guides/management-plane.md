@@ -13,6 +13,10 @@ You need:
 - The [Keycloak Operator](https://www.keycloak.org/operator/installation), if the operator runs Keycloak for you ([step 3a](#step-3a-the-operator-runs-keycloak)). Install the release that matches the Keycloak `version` you set, below 26.7.0. If you run your own Keycloak or your own OIDC provider, you do not need it.
 - A way to route traffic from outside the Kubernetes cluster to a Service. The operator creates no Ingress.
 
+## Share the app versions
+
+The examples below set each version on the plane. To share the same versions across planes, create a [CamundaManagementRelease](../crds/camundamanagementrelease.md). Set `spec.releaseRef` on each plane and remove the inline versions you want it to inherit. Keep the app blocks and the database references. On a plane created from a claim, [choose the release on the claim](../crds/camundamanagementclusterclaim.md#versions).
+
 ## The order of creation
 
 ```mermaid

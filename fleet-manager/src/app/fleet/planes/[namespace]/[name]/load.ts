@@ -43,6 +43,7 @@ export async function loadPlanePage(
     claim,
     namespaces,
     environments,
+    releases,
     optimizes,
     managementAuthConfigs,
     pods,
@@ -57,6 +58,9 @@ export async function loadPlanePage(
     ),
     list("Namespace", {}).catch(failed("Namespace", [])),
     list("Environment", {}).catch(failed("Environment", [])),
+    list("CamundaManagementRelease", {}).catch(
+      failed("CamundaManagementRelease", []),
+    ),
     list("CamundaOptimize", {}).catch(failed("CamundaOptimize", [])),
     list("ManagementAuthConfig", {}).catch(failed("ManagementAuthConfig", [])),
     list("Pod", {
@@ -82,6 +86,7 @@ export async function loadPlanePage(
     ...(joined && { claim }),
     namespaces,
     environments,
+    releases,
     optimizes,
     managementAuthConfigs,
     pods,
@@ -113,23 +118,31 @@ async function loadClaimTab(
     });
     return [];
   };
-  const [clusters, platformConfigs, sections, registrations, requests] =
-    await Promise.all([
-      list("CamundaCluster", {}).catch(failed("CamundaCluster")),
-      shared.platformConfigs.catch(failed("CamundaPlatformConfig")),
-      list("PluginSection", {}).catch(failed("PluginSection")),
-      shared.registrations.catch(failed("PluginRegistration")),
-      list("PluginRequest", {
-        namespace,
-        labelSelector: `${CLAIM_LABEL}=${name}`,
-      }).catch(failed("PluginRequest")),
-    ]);
+  const [
+    clusters,
+    platformConfigs,
+    sections,
+    registrations,
+    requests,
+    databaseServers,
+  ] = await Promise.all([
+    list("CamundaCluster", {}).catch(failed("CamundaCluster")),
+    shared.platformConfigs.catch(failed("CamundaPlatformConfig")),
+    list("PluginSection", {}).catch(failed("PluginSection")),
+    shared.registrations.catch(failed("PluginRegistration")),
+    list("PluginRequest", {
+      namespace,
+      labelSelector: `${CLAIM_LABEL}=${name}`,
+    }).catch(failed("PluginRequest")),
+    list("DatabaseServer", { namespace }).catch(failed("DatabaseServer")),
+  ]);
   return {
     clusters,
     platformConfigs,
     sections,
     registrations,
     requests,
+    databaseServers,
     readErrors,
   };
 }

@@ -21,7 +21,6 @@ import (
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
-	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/service"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -33,7 +32,6 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
-	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
 )
 
 // The environment variables of the Console container that no other component
@@ -88,9 +86,7 @@ func consoleComponents(in Input) (Built, error) {
 	deployed := in.Cluster.Spec.Console != nil
 	gate := feature.NewBooleanGate(deployed)
 
-	workload, err := deployment.NewBuilder(consoleDeployment(in)).
-		WithMutation(workloadmutations.Mutations(in.workload(ComponentConsole), consoleContainer)...).
-		Build()
+	workload, err := in.buildDeployment(ComponentConsole, consoleDeployment(in))
 	if err != nil {
 		return Built{}, fmt.Errorf("building the %s component: %w", ComponentConsole, err)
 	}
@@ -130,14 +126,14 @@ func consoleComponents(in Input) (Built, error) {
 	return built, nil
 }
 
-// consoleDeployment renders the base Deployment. workloadmutations.Mutations
-// layers the override surfaces of spec.console on top.
+// consoleDeployment renders the Deployment before the plane overrides.
 func consoleDeployment(in Input) *appsv1.Deployment {
 	return &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      ConsoleName(in.Cluster),
-			Namespace: in.Cluster.Namespace,
-			Labels:    managedLabels(in, ComponentConsole),
+			Name:        ConsoleName(in.Cluster),
+			Namespace:   in.Cluster.Namespace,
+			Annotations: in.versionAnnotations(ComponentConsole),
+			Labels:      managedLabels(in, ComponentConsole),
 		},
 		Spec: appsv1.DeploymentSpec{
 			Replicas: new(in.replicas(ComponentConsole)),
@@ -154,7 +150,7 @@ func consoleDeployment(in Input) *appsv1.Deployment {
 func consoleContainerSpec(in Input) corev1.Container {
 	return corev1.Container{
 		Name:  consoleContainer,
-		Image: images.Resolve(in.Platform, images.Console, in.console().Version),
+		Image: in.image(images.Console, in.console().Version),
 		Env:   consoleEnv(in),
 		Ports: []corev1.ContainerPort{
 			{Name: portNameHTTP, ContainerPort: ConsolePortHTTP, Protocol: corev1.ProtocolTCP},

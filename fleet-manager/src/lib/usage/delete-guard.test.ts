@@ -6,6 +6,8 @@ import { releaseFixtures } from "@/components/setup/releases/fixtures";
 import type { Environment } from "@/generated/crds/environment";
 import {
   deleteRefusalText,
+  managementReleaseDeleteBlock,
+  type ManagementReleaseUsers,
   ENVIRONMENT_IN_USE_TEXT,
   environmentDeleteBlock,
   PLATFORM_IN_USE_TEXT,
@@ -321,5 +323,107 @@ describe("platformDeleteBlock", () => {
     expect(
       platformDeleteBlock("basic-lab", platformFixtures(), ["CamundaRelease"]),
     ).toBeUndefined();
+  });
+});
+
+describe("managementReleaseDeleteBlock", () => {
+  const metadata = { name: "east", namespace: "prod" };
+  const user = { metadata, spec: { releaseRef: "stable" } };
+  const blank = {
+    planes: [],
+    claims: [],
+    databaseServers: [],
+    environments: [],
+    namespaces: [],
+  };
+
+  it.each([
+    [{ planes: [user] }, "CamundaManagementCluster prod/east"],
+    [{ claims: [user] }, "CamundaManagementClusterClaim prod/east"],
+    [
+      {
+        databaseServers: [
+          { metadata, spec: { managementReleaseRef: "stable" } },
+        ],
+      },
+      "DatabaseServer prod/east",
+    ],
+    [
+      {
+        environments: [
+          {
+            metadata: { name: "live" },
+            spec: { managementReleases: { allowed: ["stable"] } },
+          },
+        ],
+      },
+      "Environment live",
+    ],
+    [
+      {
+        environments: [
+          {
+            metadata: { name: "live" },
+            spec: { managementReleases: { default: "stable" } },
+          },
+        ],
+      },
+      "Environment live",
+    ],
+  ] as const)(
+    "blocks deletion when one source names the release (%j)",
+    (data, expected) => {
+      expect(
+        managementReleaseDeleteBlock(
+          "stable",
+          { ...blank, ...data } as ManagementReleaseUsers,
+          [],
+        )?.users,
+      ).toEqual([expected]);
+    },
+  );
+  it("counts a pending claim with no explicit release in its namespace default", () => {
+    const data = {
+      ...blank,
+      claims: [{ metadata, spec: {} }],
+      namespaces: [
+        {
+          metadata: {
+            name: "prod",
+            labels: { "fleet.camunda.io/environment": "live" },
+          },
+        },
+      ],
+      environments: [
+        {
+          metadata: { name: "live" },
+          spec: {
+            managementReleases: { allowed: ["stable"], default: "stable" },
+          },
+        },
+      ],
+    } as ManagementReleaseUsers;
+    expect(managementReleaseDeleteBlock("stable", data, [])?.users).toEqual([
+      "CamundaManagementClusterClaim prod/east",
+      "Environment live",
+    ]);
+  });
+  it("keeps an unused name while lists are missing", () => {
+    expect(
+      managementReleaseDeleteBlock("stable", blank, ["DatabaseServer"])?.reason,
+    ).toContain("DatabaseServer");
+  });
+  it("ignores references to the cluster release of the same name", () => {
+    const data = {
+      ...blank,
+      databaseServers: [user],
+      environments: [
+        {
+          metadata: { name: "test" },
+          spec: { releases: { allowed: ["stable"], default: "stable" } },
+        },
+      ],
+    } as ManagementReleaseUsers;
+    expect(managementReleaseDeleteBlock("stable", data, [])).toBeUndefined();
   });
 });

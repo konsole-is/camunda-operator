@@ -24,7 +24,12 @@ const data: Record<string, unknown[]> = {
   Namespace: [],
   CamundaCluster: [],
   CamundaPlatformConfig: [],
-  CamundaRelease: [],
+  CamundaManagementRelease: [
+    {
+      metadata: { name: "standard" },
+      spec: { identity: { version: "8.9.14" } },
+    },
+  ],
   CamundaManagementCluster: [],
   CamundaManagementClusterClaim: [],
   PluginSection: [],
@@ -35,19 +40,8 @@ const data: Record<string, unknown[]> = {
   DatabaseConfig: [],
 };
 
-const table = {
-  schemaVersion: 1,
-  minors: { "8.9": { identity: { version: "8.9.10" } } },
-};
-
-const failing = vi.hoisted(() => ({ kind: "", bundled: false }));
+const failing = vi.hoisted(() => ({ kind: "" }));
 const seen = vi.hoisted(() => ({ props: undefined as unknown }));
-vi.mock("@/lib/bundled", () => ({
-  getBundledData: vi.fn(async () => {
-    if (failing.bundled) throw new Error("no table");
-    return { imagesTable: table };
-  }),
-}));
 vi.mock(
   "@/components/planes/create/plane-create-flow",
   async (importOriginal) => {
@@ -84,7 +78,6 @@ afterEach(() => {
   cleanup();
   vi.mocked(list).mockClear();
   failing.kind = "";
-  failing.bundled = false;
   fakeWriter.reset();
 });
 
@@ -104,8 +97,8 @@ describe("NewPlanePage", () => {
       "CamundaCluster",
       "CamundaManagementCluster",
       "CamundaManagementClusterClaim",
+      "CamundaManagementRelease",
       "CamundaPlatformConfig",
-      "CamundaRelease",
       "DatabaseConfig",
       "DatabaseServerClass",
       "Environment",
@@ -138,15 +131,9 @@ describe("NewPlanePage", () => {
     expect(screen.getByRole("radio", { name: /production/ })).toBeTruthy();
   });
 
-  it("passes the images table of the bundled data", async () => {
+  it("passes the management releases from the live snapshot", async () => {
     await show();
-    expect(initial()?.images).toEqual(table);
-  });
-
-  it("passes an empty images table when the table cannot be read", async () => {
-    failing.bundled = true;
-    await show();
-    expect(initial()?.images).toEqual({ schemaVersion: 1, minors: {} });
+    expect(initial()?.releases).toEqual(data.CamundaManagementRelease);
   });
 
   it("passes the mode of writeMode", async () => {

@@ -29,7 +29,7 @@ import type {
  * AllowedInput holds what checkAllowed reads. environment is the current
  * Environment of the namespace. kind is the kind of the claim. A section of
  * the policy that is not in sections applies to every claim kind. policy is
- * the snapshot of the claim. presetRef and releaseRef are absent for a plane
+ * the snapshot of the claim. presetRef is absent for a plane
  * claim. requests are the live PluginRequests of the claim.
  */
 export type AllowedInput = (
@@ -122,10 +122,18 @@ export function checkAllowed(
         `CamundaClusterPreset "${input.presetRef}" is not in spec.presets.camundaCluster of Environment "${env}"`,
       );
     }
-    if (input.releaseRef && !releaseAllowed(input.releaseRef, environment)) {
-      return notAllowed(
-        `CamundaRelease "${input.releaseRef}" is not in spec.releases.allowed of Environment "${env}"`,
-      );
+    if (input.releaseRef) {
+      const management = kind === "CamundaManagementClusterClaim";
+      const allowed = management ? managementReleaseAllowed : releaseAllowed;
+      if (!allowed(input.releaseRef, environment)) {
+        const resource = management
+          ? "CamundaManagementRelease"
+          : "CamundaRelease";
+        const field = management ? "managementReleases" : "releases";
+        return notAllowed(
+          `${resource} "${input.releaseRef}" is not in spec.${field}.allowed of Environment "${env}"`,
+        );
+      }
     }
   }
 
@@ -193,6 +201,18 @@ export function releaseAllowed(
 ): boolean {
   if (!environment) return true;
   return (environment.spec.releases?.allowed ?? []).includes(release);
+}
+
+/** The namespace policy alone sets the allowed management releases. */
+export function managementReleaseAllowed(
+  release: string,
+  environment:
+    { spec: Pick<Environment["spec"], "managementReleases"> } | undefined,
+): boolean {
+  return (
+    !environment ||
+    (environment.spec.managementReleases?.allowed ?? []).includes(release)
+  );
 }
 
 function appliesTo(

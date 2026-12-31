@@ -2044,3 +2044,363 @@ describe("the credentials of the Git writer", slow, () => {
     });
   });
 });
+
+describe("management release Git writes", slow, () => {
+  it.each(["preview", "apply", "retry"])(
+    "refuses a release deletion on %s if Git already references it",
+    async (step) => {
+      const ref = {
+        apiVersion: "core.camunda.io/v1",
+        kind: "CamundaManagementRelease",
+        name: "next",
+      };
+      const file = "_cluster/camundamanagementreleases/next.yaml";
+      const env = "_cluster/environments/prod.yaml";
+      const addReference = () =>
+        repo.commitFromOtherClone(
+          {
+            [env]: JSON.stringify({
+              apiVersion: "fleet.camunda.io/v1alpha1",
+              kind: "Environment",
+              metadata: { name: "prod" },
+              spec: {
+                managementReleases: { allowed: ["next"], default: "next" },
+              },
+            }),
+          },
+          "Select next",
+        );
+      repo = await serveBareRepository(
+        step === "retry" ? { beforeFirstPush: addReference } : {},
+      );
+      const release = {
+        apiVersion: ref.apiVersion,
+        kind: ref.kind,
+        metadata: { name: ref.name },
+        spec: { identity: { version: "8.10.8" } },
+      };
+      await repo.commitFromOtherClone(
+        { [file]: JSON.stringify(release) },
+        "Add next",
+      );
+      if (step !== "retry") await addReference();
+      live.set(refKey(ref), {
+        ...release,
+        metadata: { ...release.metadata, uid: "u", generation: 1 },
+      });
+      const change = {
+        intent: "Delete next",
+        apply: [],
+        delete: [ref],
+        uids: { [refKey(ref)]: "u" },
+        generations: { [refKey(ref)]: 1 },
+      };
+      const result =
+        await writerFor()[step === "preview" ? "preview" : "apply"](change);
+      expect(result).toMatchObject({
+        errors: [{ code: "Conflict", message: expect.stringContaining(env) }],
+      });
+      expect(await repo.show(file)).toBeDefined();
+    },
+  );
+
+  it("keeps a manually edited management release when a delete races GitOps", async () => {
+    repo = await serveBareRepository();
+    const ref = {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      name: "next",
+    };
+    const file = "_cluster/camundamanagementreleases/next.yaml";
+    const release = {
+      apiVersion: ref.apiVersion,
+      kind: ref.kind,
+      metadata: {
+        name: ref.name,
+        annotations: { [REVISION_ANNOTATION]: "same" },
+      },
+      spec: { identity: { version: "8.10.8" } },
+    };
+    live.set(refKey(ref), {
+      ...release,
+      metadata: { ...release.metadata, uid: "u", resourceVersion: "1" },
+    });
+    await repo.commitFromOtherClone(
+      {
+        [file]: JSON.stringify({
+          ...release,
+          spec: { identity: { version: "8.10.9" } },
+        }),
+      },
+      "Edit next",
+    );
+    const result = await writerFor().apply({
+      intent: "Delete next",
+      apply: [],
+      delete: [ref],
+      uids: { [refKey(ref)]: "u" },
+      preconditions: { [refKey(ref)]: "1" },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+    });
+    expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+  });
+
+  it.each(["retained", "missing"])(
+    "stops a rollout after a manual edit with a %s revision annotation",
+    async (revision) => {
+      repo = await serveBareRepository();
+      const file = "_cluster/camundamanagementreleases/next.yaml";
+      const release = {
+        apiVersion: "core.camunda.io/v1",
+        kind: "CamundaManagementRelease",
+        metadata: {
+          name: "next",
+          annotations:
+            revision === "retained" ? { [REVISION_ANNOTATION]: "same" } : {},
+        },
+        spec: { identity: { version: "8.10.8" } },
+      };
+      live.set("CamundaManagementRelease//next", {
+        ...release,
+        metadata: { ...release.metadata, resourceVersion: "1" },
+      });
+      await repo.commitFromOtherClone(
+        {
+          [file]: JSON.stringify({
+            ...release,
+            spec: { identity: { version: "8.10.9" } },
+          }),
+        },
+        "Edit next",
+      );
+      const result = await writerFor().apply({
+        intent: "Move east",
+        apply: [
+          {
+            apiVersion: "fleet.camunda.io/v1alpha1",
+            kind: "CamundaManagementClusterClaim",
+            metadata: { name: "east", namespace: "prod" },
+            spec: { releaseRef: "next" },
+          },
+        ],
+        preconditions: { "CamundaManagementRelease//next": "1" },
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+      });
+      expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+    },
+  );
+
+  it.each([true, false])(
+    "guards a pending suspension (%s) and accepts API defaults on a claim",
+    async (pending) => {
+      repo = await serveBareRepository();
+      const file = "prod/camundamanagementclusterclaims/east.yaml";
+      const metadata = {
+        name: "east",
+        namespace: "prod",
+        annotations: { [REVISION_ANNOTATION]: "same" },
+      };
+      const mail = {
+        smtpHost: "smtp.example.com",
+        fromAddress: "hub@example.com",
+        credentialsSecretRef: { name: "mail" },
+      };
+      const claim = {
+        apiVersion: "fleet.camunda.io/v1alpha1",
+        kind: "CamundaManagementClusterClaim",
+        metadata,
+        spec: { releaseRef: "old", management: { hub: { mail } } },
+      };
+      const current = {
+        ...claim,
+        metadata: {
+          ...metadata,
+          resourceVersion: "2",
+          labels: { team: "ops", retired: "yes" },
+          annotations: { ...metadata.annotations, note: "old" },
+        },
+        spec: {
+          ...claim.spec,
+          management: {
+            hub: {
+              mail: {
+                ...mail,
+                smtpPort: 587,
+                credentialsSecretRef: {
+                  name: "mail",
+                  usernameKey: "username",
+                  passwordKey: "password",
+                },
+              },
+            },
+          },
+        },
+      };
+      live.set("CamundaManagementClusterClaim/prod/east", current);
+      live.set("CamundaManagementRelease//next", {
+        apiVersion: "core.camunda.io/v1",
+        kind: "CamundaManagementRelease",
+        metadata: { name: "next", resourceVersion: "1" },
+        spec: { identity: { version: "8.10.8" } },
+      });
+      const committed = pending
+        ? { ...claim, spec: { ...claim.spec, suspend: true } }
+        : {
+            ...claim,
+            metadata: {
+              ...metadata,
+              labels: { team: "platform" },
+              annotations: { ...metadata.annotations, note: "new" },
+            },
+          };
+      await repo.commitFromOtherClone(
+        { [file]: JSON.stringify(committed) },
+        "Edit east",
+      );
+      const result = await writerFor().apply({
+        intent: "Move east",
+        apply: [{ ...current, spec: { ...current.spec, releaseRef: "next" } }],
+        preconditions: {
+          "CamundaManagementClusterClaim/prod/east": "2",
+          "CamundaManagementRelease//next": "1",
+        },
+      });
+      if (pending) {
+        expect(result).toMatchObject({
+          ok: false,
+          errors: [
+            { code: "Conflict", message: expect.stringContaining(file) },
+          ],
+        });
+        expect(await repo.log()).toEqual(["Edit east", "Initial commit"]);
+      } else {
+        expect(result.ok).toBe(true);
+        const moved = parse((await repo.show(file))!);
+        expect(moved.metadata.labels).toEqual({ team: "platform" });
+        expect(moved.metadata.annotations.note).toBe("new");
+        expect(moved.spec.releaseRef).toBe("next");
+      }
+    },
+  );
+
+  it("stops a rollout when another writer changes the target during the push", async () => {
+    const file = "_cluster/camundamanagementreleases/next.yaml";
+    repo = await serveBareRepository({
+      beforeFirstPush: () =>
+        repo.commitFromOtherClone(
+          { [file]: "spec: {identity: {version: 8.10.9}}" },
+          "Edit next",
+        ),
+    });
+    live.set("CamundaManagementRelease//next", {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      metadata: { name: "next", resourceVersion: "1" },
+      spec: { identity: { version: "8.10.8" } },
+    });
+    const result = await writerFor().apply({
+      intent: "Move east",
+      apply: [
+        {
+          apiVersion: "fleet.camunda.io/v1alpha1",
+          kind: "CamundaManagementClusterClaim",
+          metadata: { name: "east", namespace: "prod" },
+          spec: { releaseRef: "next" },
+        },
+      ],
+      preconditions: { "CamundaManagementRelease//next": "1" },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+    });
+    expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+  });
+
+  it("writes releases into their own folder and multiple plane claims in one commit", async () => {
+    repo = await serveBareRepository();
+    const release = {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      metadata: { name: "next" },
+      spec: { identity: { version: "8.10.8" } },
+    };
+    const created = ok(
+      await writerFor().apply({ intent: "Create next", apply: [release] }),
+    );
+    expect(created.paths["CamundaManagementRelease//next"]).toBe(
+      "_cluster/camundamanagementreleases/next.yaml",
+    );
+    const claims = ["east", "west"].map((name) => ({
+      apiVersion: "fleet.camunda.io/v1alpha1",
+      kind: "CamundaManagementClusterClaim",
+      metadata: { name, namespace: "prod" },
+      spec: { releaseRef: "next" },
+    }));
+    for (const c of claims)
+      live.set(refKey(refOf(c)), {
+        ...c,
+        metadata: { ...c.metadata, resourceVersion: "2" },
+        spec: { releaseRef: "old" },
+      });
+    const move = {
+      intent: "Move planes",
+      apply: claims,
+      preconditions: {
+        "CamundaManagementClusterClaim/prod/east": "2",
+        "CamundaManagementClusterClaim/prod/west": "2",
+        "CamundaManagementRelease//next": "1",
+      },
+    };
+    live.set("CamundaManagementRelease//next", {
+      ...release,
+      metadata: { ...release.metadata, resourceVersion: "1" },
+    });
+    expect(await writerFor().apply(move)).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict" }],
+    });
+    expect(await repo.log()).toEqual(["Create next", "Initial commit"]);
+    live.set("CamundaManagementRelease//next", {
+      ...release,
+      metadata: {
+        ...release.metadata,
+        resourceVersion: "1",
+        annotations: {
+          [REVISION_ANNOTATION]:
+            created.revisions["CamundaManagementRelease//next"],
+        },
+      },
+    });
+    const result = ok(await writerFor().apply(move));
+    expect(result.paths).toEqual({
+      "CamundaManagementClusterClaim/prod/east":
+        "prod/camundamanagementclusterclaims/east.yaml",
+      "CamundaManagementClusterClaim/prod/west":
+        "prod/camundamanagementclusterclaims/west.yaml",
+    });
+    expect(await repo.log()).toEqual([
+      "Move planes",
+      "Create next",
+      "Initial commit",
+    ]);
+  });
+  it("refuses a plane write before pushing a commit", async () => {
+    repo = await serveBareRepository();
+    const plane = {
+      kind: "CamundaManagementCluster",
+      apiVersion: "core.camunda.io/v1",
+      metadata: { name: "east", namespace: "prod" },
+    };
+    expect(
+      await writerFor().apply({ intent: "edit", apply: [plane] }),
+    ).toMatchObject({ ok: false, errors: [{ code: "Invalid" }] });
+    expect(await repo.log()).toEqual(["Initial commit"]);
+  });
+});

@@ -190,7 +190,12 @@ var _ = Describe("CamundaClusterClaim", Ordered, Label(utils.LabelClusterClaim),
 		By("waiting until the claim and everything it created are gone")
 		Eventually(func(g Gomega) {
 			expectGone(g, ccResource, clusterClaimName, clusterClaimNamespace)
-			expectGone(g, searchServerResource, clusterClaimName+pluginstartup.BackingSuffixSearchServer, clusterClaimNamespace)
+			expectGone(
+				g,
+				searchServerResource,
+				clusterClaimName+pluginstartup.BackingSuffixSearchServer,
+				clusterClaimNamespace,
+			)
 			for _, name := range names {
 				expectGone(g, pluginRequestResource, name, clusterClaimNamespace)
 			}

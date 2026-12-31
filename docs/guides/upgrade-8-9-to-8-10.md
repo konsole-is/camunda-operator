@@ -38,7 +38,7 @@ On Management Identity 8.10, Hub replaces Console and Web Modeler. Hub needs a d
     2. Set the annotation `camunda.io/hub-migration-backup-taken: "true"` on the `CamundaManagementCluster`.
 4. Wait until `HubReady` reads `Healthy`. Before that, Hub runs one pod that migrates the database, and `HubReady` reads `Migrating`.
 
-The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. In the claim, set `versions.identity` to 8.10, set `management.hub` and `versions.hub`, and remove `console` and `webModeler`. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.
+The plane of a [CamundaManagementClusterClaim](../crds/camundamanagementclusterclaim.md#hub) moves the same way. Select an allowed [management release](../crds/camundamanagementrelease.md) with Identity and Hub on 8.10. In the claim, set `spec.releaseRef` and `spec.management.hub`, and remove `console` and `webModeler` in the same edit. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.
 
 In the two Keycloak modes, the realm keeps the `console` client of Management Identity 8.9. Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles `Console`, `Web Modeler`, and `Web Modeler Admin`. In Hub, these roles give the same access as `DevOps`, `Hub`, and `Hub Admin`. See [Manage roles](https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/).
 
@@ -175,7 +175,7 @@ Camunda does not support a downgrade of a running cluster. See [Version compatib
     ```
 
 4. Set `spec.version` of each `CamundaOptimize` to the version of its cluster. The backups that the operator takes do not hold the data of Optimize. So Optimize keeps the data that it has on 8.10.
-5. Move the management plane back to 8.9, with the restore of its databases. The last part of [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps.
+5. Move the management plane back to 8.9, with the restore of its databases. The last part of [Move from Web Modeler to Hub](../crds/camundamanagementcluster.md#move-from-web-modeler-to-hub) gives the steps. After the restore, [confirm the downgrade](../crds/camundamanagementrelease.md#confirm-a-downgrade) before resuming the plane. Verify `status.versions` and `Ready` before you use it.
 
 ## Related
 

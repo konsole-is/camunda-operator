@@ -148,7 +148,7 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaoptimizes,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaclusters/status,verbs=get
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundaplatformconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=databaseserverconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=core.camunda.io,resources=managementauthconfigs,verbs=get;list;watch;create;update;patch;delete
@@ -164,6 +164,56 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // +kubebuilder:rbac:groups=apps,resources=replicasets,verbs=list;delete
 // +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch;delete
+
+// preparePlane resolves the references and checks the target before any workload
+// changes. A hold asks the caller to flush status and resume on the next pass.
+func (r *Reconciler) preparePlane(ctx context.Context, mc *v1.CamundaManagementCluster) (resolved, bool, error) {
+	res, err := r.preCheck(ctx, mc)
+	if err != nil {
+		return res, false, err
+	}
+	hold, err := r.guardVersions(ctx, mc)
+	if hold {
+		reason, message := v1.ReasonDowngradeAccepted, "Recording the confirmed downgrade before applying it"
+		if mc.Status.Downgrade.Target == nil {
+			reason, message = v1.ReasonRecordingVersions, "Saving version history before applying the new target"
+		}
+		conditions.Stage(mc, conditions.Ready(metav1.ConditionFalse, reason, message, mc.Generation))
+		return res, true, nil
+	}
+	const key = components.AllowVersionDowngradeAnnotation
+	if a, ok := mc.Annotations[key]; ok && mc.Status.Downgrade != nil {
+		var approval v1.ManagementDowngrade
+		if json.Unmarshal([]byte(a), &approval) == nil && approval.Sequence <= mc.Status.Downgrade.Sequence {
+			if removeErr := r.removeAnnotation(ctx, mc, key); removeErr != nil {
+				return res, false, removeErr
+			}
+		}
+	}
+	return res, false, err
+}
+
+func (r *Reconciler) precheckFailure(
+	ctx context.Context,
+	mc *v1.CamundaManagementCluster,
+	failedStep step,
+	err error,
+) (*conditions.PreCheckFailure, error) {
+	var failure *conditions.PreCheckFailure
+	if !errors.As(err, &failure) {
+		return nil, failedStep.stop(mc, err)
+	}
+	if state := mc.Status.Downgrade; state != nil && state.Target != nil &&
+		*state.Target != components.Versions(mc.Spec) {
+		state.Target = nil
+	}
+	if mc.Spec.Suspend {
+		if scaleErr := r.suspendWorkloads(ctx, mc); scaleErr != nil {
+			return nil, failedStep.stop(mc, scaleErr)
+		}
+	}
+	return failure, nil
+}
 
 // Reconcile converges one management plane. A CR under deletion withdraws its
 // claims, deletes its contract, and releases the finalizer. Otherwise the
@@ -193,11 +243,10 @@ func New(c client.Client, apiReader client.Reader, scheme *runtime.Scheme) *Reco
 // and the first step that failed is the one Ready names. Every other condition
 // keeps the value of the last pass that ran to the end.
 //
-// Status is written once per reconcile: the components and conditions.Stage
+// The components and conditions.Stage
 // stage conditions on the in-memory CR, and the deferred FlushStatus persists
-// them together. Two records are written before the components apply: the
-// realm of the login callbacks, which Management Identity registers as it
-// starts, and the record of the move to Hub. A pass that deletes the resource
+// them together. The controller records version confirmations, the realm of
+// the login callbacks and the move to Hub before applying the components. A pass that deletes the resource
 // writes the status once, to clear the realm record before it gives the realm
 // back.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, err error) {
@@ -242,13 +291,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		result, err = ownerstatus.Flush(ctx, rec, result, err)
 	}()
 
-	res, err := r.preCheck(ctx, &mc)
-	var failure *conditions.PreCheckFailure
-	if errors.As(err, &failure) {
-		return r.reconcileUnresolved(ctx, &mc, failure)
+	res, hold, err := r.preparePlane(ctx, &mc)
+	if hold {
+		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 	}
 	if err != nil {
-		return ctrl.Result{}, stepResolveReferences.stop(&mc, err)
+		return r.reconcileUnresolved(ctx, &mc, stepResolveReferences, err)
 	}
 
 	// The realm goes before anything that would touch it: the components
@@ -303,18 +351,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, stepFindBudgets.stop(&mc, err)
 	}
 
-	// A renamed contract leaves the old name behind until the new contract is
-	// written, so the status keeps naming the old one until then.
-	previousContract := mc.Status.ManagementAuthConfig
-	mc.Status.ManagementAuthConfig = res.ContractName
-
 	res.Input.GracePeriod = r.GracePeriods.Workload
 
 	built, err := components.Build(res.Input)
 	if err != nil {
-		return ctrl.Result{}, stepBuildComponents.stop(&mc, err)
+		return r.reconcileUnresolved(ctx, &mc, stepBuildComponents, err)
 	}
 	r.budgets.Report(r.EventRecorder, &mc, built.Budgets.Yields)
+
+	// A renamed contract leaves the old name behind until the new contract is
+	// written, so the status keeps naming the old one until then.
+	previousContract := mc.Status.ManagementAuthConfig
+	mc.Status.ManagementAuthConfig = res.ContractName
 
 	// The routes describe Services, which outlive a suspension. A pass that
 	// stops before the build keeps the routes of the last one.
@@ -326,8 +374,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// move keeps the transition time of the condition that the server holds.
 	stepConditionType, stepComponent := stepCondition(&mc)
 	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
-	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
-	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.Budgets))
+	failed, componentErr := reconcileComponents(ctx, rec, built.Components)
+	reconcileErr := errors.Join(componentErr, disruptionbudgets.Reconcile(ctx, rec, built.Budgets))
+	if err := r.recordApplied(ctx, &mc, componentErr == nil); err != nil {
+		return ctrl.Result{}, errors.Join(reconcileErr, stepResolveReferences.stop(&mc, err))
+	}
 	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
 	if !failed[stepComponent] {
 		stageHubMigration(&mc, migration, priorStep)
@@ -388,19 +439,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	)
 }
 
-// reconcileUnresolved is the pass of a management plane whose pre-check
-// failed. It reports the failure and runs the three halves that need nothing
-// the pre-check resolves: the release of the realm claims that nothing of the
-// plane names any more, the withdrawal from a recorded realm that the spec no
-// longer names, and the release of the clusters that left the selector. The
-// old realm would otherwise keep the login callbacks, and the claims of the
-// realms this plane left would keep every later claimant out, for as long as
-// the failure stands.
+// reconcileUnresolved handles a plane that cannot render. Old realms would
+// otherwise keep their login callbacks and block later claimants.
 func (r *Reconciler) reconcileUnresolved(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
-	failure *conditions.PreCheckFailure,
+	failedStep step,
+	err error,
 ) (ctrl.Result, error) {
+	failure, checkErr := r.precheckFailure(ctx, mc, failedStep, err)
+	if checkErr != nil {
+		return ctrl.Result{}, checkErr
+	}
 	conditions.Stage(mc, conditions.Failed(mc, failure))
 
 	// The sweep runs before the withdrawal, where the claim step runs before
@@ -424,7 +474,8 @@ func (r *Reconciler) reconcileUnresolved(
 		// on its own.
 		return ctrl.Result{}, errors.Join(sweepErr, callbackErr, releaseErr)
 	}
-	if retry || heldRealm || removalRefused {
+	var unwatched *conditions.UnwatchedPreCheckFailure
+	if errors.As(err, &unwatched) || retry || heldRealm || removalRefused {
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
@@ -792,6 +843,19 @@ func reconcileComponents(
 	}
 
 	return failed, firstErr
+}
+
+// A status update replaces the client object with the stored plane. Keep
+// release defaults on the private copy used to render this pass.
+func flushPlaneStatus(ctx context.Context, rec component.ReconcileContext, mc *v1.CamundaManagementCluster) error {
+	stored := mc.DeepCopy()
+	rec.Owner = stored
+	if err := component.FlushStatus(ctx, rec); err != nil {
+		return err
+	}
+	mc.ObjectMeta = stored.ObjectMeta
+	mc.Status = stored.Status
+	return nil
 }
 
 // removeAnnotation takes one annotation off the CR, through a copy for the

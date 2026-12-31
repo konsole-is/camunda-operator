@@ -1,0 +1,16 @@
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementRelease
+metadata:
+  labels:
+    app.kubernetes.io/name: camunda-operator
+    app.kubernetes.io/managed-by: kustomize
+  name: camundamanagementrelease-sample
+spec:
+  identity:
+    version: "8.10.7"
+  hub:
+    version: "8.10.9"
+  keycloak:
+    version: "26.6.4"
+  databaseServer:
+    version: "17"
