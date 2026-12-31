@@ -620,7 +620,7 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">4/172 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">12/172 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/172 without API description</a><span class="filter-pill ok" aria-disabled="true">648 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">372/648 incomplete snippets</a></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">4/172 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">12/172 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/172 without API description</a><span class="filter-pill ok" aria-disabled="true">651 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">375/651 incomplete snippets</a></div>
   </div>
 </header>
 <main>
@@ -11476,7 +11476,7 @@ import { parseLogLine } from '@/lib/observe/logs';</code></pre>
       <div class="badges">
         <label for="c-53-cluster-detailmetrics-props" class="badge ok as-toggle">6 prop types</label>
         
-        <label for="c-53-cluster-detailmetrics-stories" class="badge ok as-toggle">5 stories · 5 incomplete</label>
+        <label for="c-53-cluster-detailmetrics-stories" class="badge ok as-toggle">8 stories · 8 incomplete</label>
         
         
       </div>
@@ -11558,9 +11558,146 @@ import { fn } from 'storybook/test';</code></pre>
   }))}
   range=&quot;1h&quot;
   onRange={fn()}
-  charts={{ prometheus: &quot;answered&quot;, charts: brokerCharts, errors: [] }}
+  charts={{
+    prometheus: &quot;answered&quot;,
+    charts: [
+      ...brokerCharts,
+      throughput,
+      {
+        label: &quot;Requests dropped by backpressure&quot;,
+        unit: &quot;requests/s&quot;,
+        source: &quot;&quot;,
+        series: sine(2, 2),
+      },
+      {
+        label: &quot;Partition health&quot;,
+        source: &quot;&quot;,
+        series: sine(1, 0).slice(0, 1),
+      },
+    ],
+    errors: [],
+    volumeCapacity: {
+      backend: &quot;Brokers&quot;,
+      shared: false,
+      window: lagWindow,
+      volumes: brokers.map((broker, index) =&gt; {
+        const used = [74, 95, 48][index];
+        const points = (free: boolean): Series[&quot;points&quot;] =&gt;
+          Array.from({ length: 121 }, (_, i): [number, number] =&gt; {
+            const amount = used - (120 - i) / 80;
+            return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];
+          }).filter((_, i) =&gt; index !== 1 || i &lt; 53 || i &gt; 71);
+        return {
+          name: &quot;data-&quot; + broker.metadata.name,
+          capacity: 100 * GiB,
+          used: points(false),
+          free: points(true),
+        };
+      }),
+    },
+    exporterLag: { window: lagWindow, series: lagSeries },
+  }}
 /&gt;;</code></pre>
-              <div class="snippet-warning">Incomplete snippet: `GiB`, `brokerCharts` could not be resolved statically.</div>
+              <div class="snippet-warning">Incomplete snippet: `GiB`, `brokerCharts`, `throughput`, `sine`, `lagWindow`, `start`, `lagSeries` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Gaps in exporter lag</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const GapsInExporterLag = () =&gt; &lt;DetailMetricsViewHarness
+  key=&quot;1h&quot;
+  pods={brokers}
+  usage={[
+    usage(&quot;orders-zeebe-0&quot;, 0.8, 2.6),
+    usage(&quot;orders-zeebe-1&quot;, 1.1, 3.1),
+    usage(&quot;orders-zeebe-2&quot;, 0.4, 1.4),
+  ].map((u) =&gt; ({
+    ...u,
+    cpu: { ...u.cpu, requestCores: 1 },
+    memory: { ...u.memory, requestBytes: 2 * GiB },
+  }))}
+  range=&quot;1h&quot;
+  onRange={fn()}
+  charts={{
+    prometheus: &quot;answered&quot;,
+    charts: [throughput],
+    errors: [],
+    exporterLag: {
+      window: lagWindow,
+      series: lagSeries.map(({ name, points }, n) =&gt; ({
+        name,
+        points: points.filter(
+          (_, i) =&gt; i &lt; 40 || (i &gt; 65 &amp;&amp; (n !== 0 || i &lt; 100)),
+        ),
+      })),
+    },
+  }}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `GiB`, `throughput`, `lagWindow`, `lagSeries` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">No lag samples</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const NoLagSamples = () =&gt; &lt;DetailMetricsViewHarness
+  key=&quot;1h&quot;
+  pods={brokers}
+  usage={[
+    usage(&quot;orders-zeebe-0&quot;, 0.8, 2.6),
+    usage(&quot;orders-zeebe-1&quot;, 1.1, 3.1),
+    usage(&quot;orders-zeebe-2&quot;, 0.4, 1.4),
+  ].map((u) =&gt; ({
+    ...u,
+    cpu: { ...u.cpu, requestCores: 1 },
+    memory: { ...u.memory, requestBytes: 2 * GiB },
+  }))}
+  range=&quot;1h&quot;
+  onRange={fn()}
+  charts={{
+    prometheus: &quot;answered&quot;,
+    charts: brokerCharts.slice(0, 2),
+    errors: [],
+    hiddenForVersion: { version: &quot;8.10.0&quot; },
+    exporterLag: { window: lagWindow, series: [] },
+  }}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `GiB`, `brokerCharts`, `lagWindow` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Exporter lag unavailable</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const ExporterLagUnavailable = () =&gt; &lt;DetailMetricsViewHarness
+  key=&quot;1h&quot;
+  pods={brokers}
+  usage={[
+    usage(&quot;orders-zeebe-0&quot;, 0.8, 2.6),
+    usage(&quot;orders-zeebe-1&quot;, 1.1, 3.1),
+    usage(&quot;orders-zeebe-2&quot;, 0.4, 1.4),
+  ].map((u) =&gt; ({
+    ...u,
+    cpu: { ...u.cpu, requestCores: 1 },
+    memory: { ...u.memory, requestBytes: 2 * GiB },
+  }))}
+  range=&quot;1h&quot;
+  onRange={fn()}
+  charts={{
+    prometheus: &quot;answered&quot;,
+    charts: [throughput],
+    errors: [],
+    exporterLag: { window: lagWindow, series: &quot;unavailable&quot; },
+  }}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `GiB`, `throughput`, `lagWindow` could not be resolved statically.</div>
             </div>
             <div class="note ok">
               <div class="row">
@@ -11612,7 +11749,7 @@ import { fn } from 'storybook/test';</code></pre>
     prometheus: &quot;answered&quot;,
     charts: brokerCharts.slice(0, 2),
     errors: [],
-    hiddenForVersion: { version: &quot;8.10.0&quot; },
+    hiddenForVersion: { version: &quot;8.11.0&quot; },
   }}
 /&gt;;</code></pre>
               <div class="snippet-warning">Incomplete snippet: `GiB`, `brokerCharts` could not be resolved statically.</div>

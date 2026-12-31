@@ -9,7 +9,7 @@
         "cluster-detailmetrics--charts-of-the-brokers": {
           "id": "cluster-detailmetrics--charts-of-the-brokers",
           "name": "Charts of the brokers",
-          "snippet": "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{ prometheus: \"answered\", charts: brokerCharts, errors: [] }}\n/>;",
+          "snippet": "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    volumeCapacity: {\n      backend: \"Brokers\",\n      shared: false,\n      window: lagWindow,\n      volumes: brokers.map((broker, index) => {\n        const used = [74, 95, 48][index];\n        const points = (free: boolean): Series[\"points\"] =>\n          Array.from({ length: 121 }, (_, i): [number, number] => {\n            const amount = used - (120 - i) / 80;\n            return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];\n          }).filter((_, i) => index !== 1 || i < 53 || i > 71);\n        return {\n          name: \"data-\" + broker.metadata.name,\n          capacity: 100 * GiB,\n          used: points(false),\n          free: points(true),\n        };\n      }),\n    },\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}\n/>;",
           "template": [
             "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness",
             {
@@ -45,7 +45,7 @@
             {
               "kind": "attr",
               "arg": "charts",
-              "text": "\n  charts={{ prometheus: \"answered\", charts: brokerCharts, errors: [] }}",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    volumeCapacity: {\n      backend: \"Brokers\",\n      shared: false,\n      window: lagWindow,\n      volumes: brokers.map((broker, index) => {\n        const used = [74, 95, 48][index];\n        const points = (free: boolean): Series[\"points\"] =>\n          Array.from({ length: 121 }, (_, i): [number, number] => {\n            const amount = used - (120 - i) / 80;\n            return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];\n          }).filter((_, i) => index !== 1 || i < 53 || i > 71);\n        return {\n          name: \"data-\" + broker.metadata.name,\n          capacity: 100 * GiB,\n          used: points(false),\n          free: points(true),\n        };\n      }),\n    },\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}",
               "space": "\n  "
             },
             {
@@ -65,7 +65,190 @@
             },
             "\n/>;"
           ],
-          "warning": "Incomplete snippet: `GiB`, `brokerCharts` could not be resolved statically."
+          "warning": "Incomplete snippet: `GiB`, `brokerCharts`, `throughput`, `sine`, `lagWindow`, `start`, `lagSeries` could not be resolved statically."
+        },
+        "cluster-detailmetrics--gaps-in-exporter-lag": {
+          "id": "cluster-detailmetrics--gaps-in-exporter-lag",
+          "name": "Gaps in exporter lag",
+          "snippet": "const GapsInExporterLag = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [throughput],\n    errors: [],\n    exporterLag: {\n      window: lagWindow,\n      series: lagSeries.map(({ name, points }, n) => ({\n        name,\n        points: points.filter(\n          (_, i) => i < 40 || (i > 65 && (n !== 0 || i < 100)),\n        ),\n      })),\n    },\n  }}\n/>;",
+          "template": [
+            "const GapsInExporterLag = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [throughput],\n    errors: [],\n    exporterLag: {\n      window: lagWindow,\n      series: lagSeries.map(({ name, points }, n) => ({\n        name,\n        points: points.filter(\n          (_, i) => i < 40 || (i > 65 && (n !== 0 || i < 100)),\n        ),\n      })),\n    },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB`, `throughput`, `lagWindow`, `lagSeries` could not be resolved statically."
+        },
+        "cluster-detailmetrics--no-lag-samples": {
+          "id": "cluster-detailmetrics--no-lag-samples",
+          "name": "No lag samples",
+          "snippet": "const NoLagSamples = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n    exporterLag: { window: lagWindow, series: [] },\n  }}\n/>;",
+          "template": [
+            "const NoLagSamples = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n    exporterLag: { window: lagWindow, series: [] },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB`, `brokerCharts`, `lagWindow` could not be resolved statically."
+        },
+        "cluster-detailmetrics--exporter-lag-unavailable": {
+          "id": "cluster-detailmetrics--exporter-lag-unavailable",
+          "name": "Exporter lag unavailable",
+          "snippet": "const ExporterLagUnavailable = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [throughput],\n    errors: [],\n    exporterLag: { window: lagWindow, series: \"unavailable\" },\n  }}\n/>;",
+          "template": [
+            "const ExporterLagUnavailable = () => <DetailMetricsViewHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n  pods={brokers}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "range",
+              "text": "\n  range=\"1h\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onRange",
+              "text": "\n  onRange={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "charts",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [throughput],\n    errors: [],\n    exporterLag: { window: lagWindow, series: \"unavailable\" },\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "pods",
+                "usage",
+                "range",
+                "onRange",
+                "charts"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `GiB`, `throughput`, `lagWindow` could not be resolved statically."
         },
         "cluster-detailmetrics--prometheus-not-configured": {
           "id": "cluster-detailmetrics--prometheus-not-configured",
@@ -131,7 +314,7 @@
         "cluster-detailmetrics--no-camunda-charts-for-the-version": {
           "id": "cluster-detailmetrics--no-camunda-charts-for-the-version",
           "name": "No Camunda charts for the version",
-          "snippet": "const NoCamundaChartsForTheVersion = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n  }}\n/>;",
+          "snippet": "const NoCamundaChartsForTheVersion = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.11.0\" },\n  }}\n/>;",
           "template": [
             "const NoCamundaChartsForTheVersion = () => <DetailMetricsViewHarness",
             {
@@ -167,7 +350,7 @@
             {
               "kind": "attr",
               "arg": "charts",
-              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.10.0\" },\n  }}",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: brokerCharts.slice(0, 2),\n    errors: [],\n    hiddenForVersion: { version: \"8.11.0\" },\n  }}",
               "space": "\n  "
             },
             {
