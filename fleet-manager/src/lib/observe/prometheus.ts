@@ -6,6 +6,7 @@ import { prometheusAuthHeader, prometheusURL } from "@/lib/settings/prometheus";
 import type { Series, TimeRange, Unavailable } from "./types";
 
 const TIMEOUT_MS = 10_000;
+const MAX_GET_URL_LENGTH = 8_000;
 
 type MatrixAnswer = {
   status?: unknown;
@@ -25,12 +26,13 @@ type MatrixAnswer = {
  * PromQL refuses. It rejects when the settings or the Secret cannot be
  * read. A series is named by its labels other than __name__, else by its
  * metric name, else by query. A point that is not a finite number is left
- * out.
+ * out. Set withLabels to read the original labels on the server.
  */
 export async function promRange(
   query: string,
   range: TimeRange,
-): Promise<Series[] | Unavailable> {
+  withLabels = false,
+): Promise<(Series & { labels?: Record<string, string> })[] | Unavailable> {
   const settings = await getSettings();
   const address = settings["prometheus.url"];
   if (!address) return "unavailable";
@@ -44,17 +46,26 @@ export async function promRange(
 
   const headers: Record<string, string> = { Accept: "application/json" };
   if (auth.header) headers.Authorization = auth.header;
-  const url = prometheusURL(address, "/api/v1/query_range", {
+  const params = {
     query,
     start: String(range.start / 1000),
     end: String(range.end / 1000),
     step: String(range.stepSeconds),
-  });
+  };
+  const url = prometheusURL(address, "/api/v1/query_range", params);
+  const form =
+    url.href.length >= MAX_GET_URL_LENGTH
+      ? new URLSearchParams(params)
+      : undefined;
+  if (form) {
+    for (const key of form.keys()) url.searchParams.delete(key);
+  }
   let body: MatrixAnswer;
   try {
     // A redirect would carry the credentials to another address.
     const response = await fetch(url, {
       headers,
+      ...(form && { method: "POST", body: form }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
       redirect: "manual",
     });
@@ -71,6 +82,7 @@ export async function promRange(
     return "unavailable";
   }
   return body.data.result.map(({ metric = {}, values = [] }) => ({
+    ...(withLabels && { labels: metric }),
     name: seriesName(metric, query),
     points: values
       .map(([time, value]): [number, number] => [time * 1000, Number(value)])

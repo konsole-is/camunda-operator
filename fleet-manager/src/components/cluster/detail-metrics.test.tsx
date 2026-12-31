@@ -51,6 +51,68 @@ const usage = [usageOf("orders-zeebe-0", 0.5), usageOf("orders-zeebe-1", 0.7)];
 describe("DetailMetricsView", () => {
   const window = { start: 0, end: 90_000, stepSeconds: 30 };
 
+  it.each([
+    { available: "both panels", hasLag: true, hasCapacity: true },
+    { available: "only lag", hasLag: true, hasCapacity: false },
+    { available: "only volume capacity", hasLag: false, hasCapacity: true },
+  ])(
+    "shows throughput when Prometheus returns data for $available",
+    ({ hasLag, hasCapacity }) => {
+      render(
+        <DetailMetricsView
+          pods={pods}
+          usage={usage}
+          range="1h"
+          charts={{
+            ...answered([chart("Records processed")]),
+            volumeCapacity: !hasCapacity
+              ? "unavailable"
+              : {
+                  backend: "Brokers",
+                  shared: false,
+                  window,
+                  volumes: [
+                    {
+                      name: "data-orders-zeebe-0",
+                      used: [[window.end, 60]],
+                      free: [[window.end, 40]],
+                      capacity: 100,
+                    },
+                  ],
+                },
+            exporterLag: {
+              window,
+              series: !hasLag
+                ? "unavailable"
+                : [{ name: "Partition 1", points: [[window.end, 2]] }],
+            },
+          }}
+        />,
+      );
+
+      const volumes = screen.getByRole("region", { name: "Volume capacity" });
+      expect(volumes.textContent).toContain(
+        !hasCapacity
+          ? "Prometheus did not answer the used and free space queries"
+          : "data-orders-zeebe-0",
+      );
+      const lag = !hasLag
+        ? screen.getByText(/could not load exporter lag/i)
+        : screen.getByRole("figure", { name: /Exporter lag/ });
+      const throughput = screen.getByRole("figure", {
+        name: /Records processed/,
+      });
+      expect(
+        volumes.compareDocumentPosition(lag) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        lag.compareDocumentPosition(throughput) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(screen.queryByText(/No metric has data/)).toBeNull();
+    },
+  );
+
   it("shows lag beside throughput and only labels current partition values", () => {
     render(
       <DetailMetricsView

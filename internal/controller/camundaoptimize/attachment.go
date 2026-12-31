@@ -23,6 +23,7 @@ import (
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -74,11 +75,11 @@ func (r *Reconciler) attachmentHolder(
 	return components.AttachmentHolder(list.Items, optimize.Spec.ClusterRef.Name), nil
 }
 
-// releaseWorkloads deletes the Deployment, the Service, and the ServiceMonitor
-// of each component that optimize controls, and the copies of referenced
-// Secrets that it made. A parked CamundaOptimize renders nothing, and a copy of
-// a credential in a namespace that nothing reads is the part of "nothing" that
-// is easiest to forget.
+// releaseWorkloads deletes the Deployment, the Service, the ServiceMonitor, and
+// the PodDisruptionBudget of each component that optimize controls, and the
+// copies of referenced Secrets that it made. A parked CamundaOptimize renders
+// nothing, and a copy of a credential in a namespace that nothing reads is the
+// part of "nothing" that is easiest to forget.
 //
 // The attachment can move to a CamundaOptimize that was created later. The
 // election breaks a tie on the name, and a creationTimestamp carries whole
@@ -103,7 +104,8 @@ func (r *Reconciler) releaseWorkloads(ctx context.Context, optimize *v1.CamundaO
 			Name:      components.WorkloadName(optimize, comp),
 		}
 
-		owned := []client.Object{&appsv1.Deployment{}, &corev1.Service{}}
+		// A budget that stays selects the pods of the new holder too.
+		owned := []client.Object{&appsv1.Deployment{}, &corev1.Service{}, &policyv1.PodDisruptionBudget{}}
 		if served {
 			owned = append(owned, &monitoringv1.ServiceMonitor{})
 		}
@@ -176,6 +178,7 @@ func removeComponentConditions(optimize *v1.CamundaOptimize) {
 		v1.ConditionWebappReady,
 		v1.ConditionImporterReady,
 		v1.ConditionMirroredSecretsReady,
+		v1.ConditionDisruptionBudgetsReady,
 	} {
 		meta.RemoveStatusCondition(optimize.GetStatusConditions(), conditionType)
 	}

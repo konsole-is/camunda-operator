@@ -1,4 +1,3 @@
-import "server-only";
 import { isLabelKey, isLabelValue } from "@/lib/labels";
 
 /** LabelMatcher reports whether the labels of an object match a selector. */

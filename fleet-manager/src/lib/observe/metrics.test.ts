@@ -4,13 +4,9 @@ import { get, list } from "@/lib/k8s/read";
 import { requestPods } from "@/lib/observe/kube";
 import { promRange } from "@/lib/observe/prometheus";
 import { type Settings, getSettings } from "@/lib/settings";
-import {
-  chartsOf,
-  componentMetrics,
-  podVolumes,
-  requestMetrics,
-} from "./metrics";
+import { chartsOf, componentMetrics, requestMetrics } from "./metrics";
 import type { Series } from "./types";
+import { podVolumes } from "./volume-capacity";
 
 vi.mock("@/lib/k8s/read", () => ({ get: vi.fn(), list: vi.fn() }));
 vi.mock("@/lib/observe/prometheus", () => ({ promRange: vi.fn() }));
@@ -32,6 +28,12 @@ const broker = (n: number) =>
   ({
     metadata: { name: `orders-zeebe-${n}` },
     spec: {
+      containers: [
+        {
+          name: "broker",
+          volumeMounts: [{ name: "data", mountPath: "/data" }],
+        },
+      ],
       volumes: [
         {
           name: "data",
@@ -86,8 +88,15 @@ function objects(found: Partial<Record<string, unknown>>) {
 }
 
 function lists(found: Partial<Record<string, unknown[]>>) {
+  const claims = [0, 1].map((n) => ({
+    metadata: {
+      name: `data-orders-zeebe-${n}`,
+      creationTimestamp: new Date(0).toISOString(),
+    },
+  }));
+  const resources: typeof found = { PersistentVolumeClaim: claims, ...found };
   vi.mocked(list).mockImplementation(
-    async (kind: string) => (found[kind] ?? []) as never,
+    async (kind: string) => (resources[kind] ?? []) as never,
   );
 }
 
@@ -208,6 +217,10 @@ describe("chartsOf", () => {
       charts: [],
       errors,
     });
+    expect(chartsOf([], [], errors, "unavailable")).toEqual({
+      prometheus: "unavailable",
+      errors,
+    });
   });
 });
 
@@ -245,23 +258,25 @@ describe("componentMetrics", () => {
     expect(get).toHaveBeenCalledWith("CamundaCluster", "team-a", "gone");
   });
 
-  it("renders the broker queries of the cluster version for its pods and volumes over the range", async () => {
+  it("starts the broker, lag and volume queries together for the selected pods and range", async () => {
     objects({ CamundaCluster: cluster("8.9.4") });
     lists({ Pod: [broker(0), broker(1)] });
+    const pending = Promise.withResolvers<Series[]>();
+    vi.mocked(promRange).mockReturnValue(pending.promise);
 
-    const answer = await componentMetrics(
-      "team-a",
-      "orders",
-      "zeebe",
-      "6h",
-      NOW,
-    );
+    const result = componentMetrics("team-a", "orders", "zeebe", "6h", NOW);
+    try {
+      await vi.waitFor(() => expect(new Set(queries()).size).toBe(11));
+    } finally {
+      pending.resolve(one);
+    }
+    const answer = await result;
 
     expect(list).toHaveBeenCalledWith("Pod", {
       namespace: "team-a",
       labelSelector: "camunda.io/cluster=orders,camunda.io/component=zeebe",
     });
-    expect(queries()).toHaveLength(9);
+    expect(queries()).toHaveLength(11);
     expect(queries()).toContainEqual(
       expect.stringContaining('pod=~"orders-zeebe-0|orders-zeebe-1"'),
     );
@@ -275,7 +290,12 @@ describe("componentMetrics", () => {
       end: NOW,
       stepSeconds: 120,
     });
-    expect(answer).toMatchObject({ prometheus: "answered", errors: [] });
+    expect(answer).toMatchObject({
+      prometheus: "answered",
+      errors: [],
+      volumeCapacity: { backend: "Brokers" },
+      exporterLag: { window: { stepSeconds: 120 } },
+    });
   });
 
   it.each(["8.9.0", "8.9.31", "8.10.0", "8.10.13"])(
@@ -421,9 +441,62 @@ describe("componentMetrics", () => {
     ).toMatchObject({
       prometheus: "answered",
       charts: [],
+      volumeCapacity: "unavailable",
       exporterLag: { series: [{ name: "Partition 1" }] },
     });
   });
+
+  it.each([
+    { available: "volume capacity alone", lag: false },
+    { available: "volume capacity and lag", lag: true },
+  ])(
+    "keeps $available when broker throughput and pod queries fail",
+    async ({ lag }) => {
+      objects({ CamundaCluster: cluster("8.9.4") });
+      lists({ Pod: [broker(0)] });
+      vi.mocked(promRange).mockImplementation(async (query) => {
+        if (lag && query.includes("zeebe_exporting_latency")) {
+          return [{ name: 'partition="1"', points: [[NOW, 0.2]] }];
+        }
+        if (!query.includes("kubelet_volume_stats_")) return "unavailable";
+        const bytes = query.includes("used_bytes")
+          ? 60
+          : query.includes("available_bytes")
+            ? 40
+            : 100;
+        return [
+          {
+            name: 'persistentvolumeclaim="data-orders-zeebe-0"',
+            points: [[NOW, bytes]],
+          },
+        ];
+      });
+
+      expect(
+        await componentMetrics("team-a", "orders", "zeebe", "24h", NOW),
+      ).toMatchObject({
+        prometheus: "answered",
+        charts: [],
+        volumeCapacity: {
+          window: { stepSeconds: 300 },
+          volumes: [
+            {
+              name: "data-orders-zeebe-0",
+              used: [[NOW, 60]],
+              free: [[NOW, 40]],
+              capacity: 100,
+            },
+          ],
+        },
+        exporterLag: {
+          window: { stepSeconds: 150 },
+          series: lag
+            ? [{ name: "Partition 1", points: [[NOW, 0.2]] }]
+            : "unavailable",
+        },
+      });
+    },
+  );
 
   it("reports an unavailable Prometheus when all broker queries fail", async () => {
     objects({ CamundaCluster: cluster("8.9.4") });
@@ -458,7 +531,7 @@ describe("componentMetrics", () => {
     expect(
       await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
     ).toMatchObject({ hiddenForVersion: {} });
-    expect(vi.mocked(promRange).mock.calls).toHaveLength(3);
+    expect(vi.mocked(promRange).mock.calls).toHaveLength(5);
   });
 
   it("names the version for which the Camunda queries are left out", async () => {

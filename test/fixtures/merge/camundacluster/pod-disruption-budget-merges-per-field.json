@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "name": "the fields of podDisruptionBudget override individually",
+  "rule": "per-component `podDisruptionBudget`",
+  "preset": {
+    "cluster": {
+      "zeebe": {
+        "podDisruptionBudget": {
+          "maxUnavailable": 2
+        }
+      },
+      "gateway": {
+        "podDisruptionBudget": {
+          "enabled": false,
+          "maxUnavailable": 2
+        }
+      },
+      "operate": {
+        "podDisruptionBudget": {
+          "maxUnavailable": 3
+        }
+      }
+    }
+  },
+  "spec": {
+    "zeebe": {
+      "podDisruptionBudget": {
+        "enabled": false
+      }
+    },
+    "gateway": {
+      "podDisruptionBudget": {
+        "enabled": true
+      }
+    },
+    "tasklist": {
+      "podDisruptionBudget": {
+        "maxUnavailable": 4
+      }
+    }
+  },
+  "merged": {
+    "zeebe": {
+      "podDisruptionBudget": {
+        "enabled": false,
+        "maxUnavailable": 2
+      }
+    },
+    "gateway": {
+      "podDisruptionBudget": {
+        "enabled": true,
+        "maxUnavailable": 2
+      }
+    },
+    "operate": {
+      "podDisruptionBudget": {
+        "maxUnavailable": 3
+      }
+    },
+    "tasklist": {
+      "podDisruptionBudget": {
+        "maxUnavailable": 4
+      }
+    }
+  }
+}

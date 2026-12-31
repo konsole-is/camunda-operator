@@ -7,4 +7,5 @@ export const CAMUNDA_OPTIMIZE_PLACEMENT: PlacementMap<CoreCamundaOptimizeConditi
     WebappReady: "optimize",
     ImporterReady: "optimize",
     MirroredSecretsReady: "resource",
+    DisruptionBudgetsReady: "resource",
   };

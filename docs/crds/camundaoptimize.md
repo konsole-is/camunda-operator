@@ -49,6 +49,8 @@ The operator creates two Deployments in the namespace of the resource, and one S
 
 A name that is too long for the suffix is cut, and a hash of the full name is added. Both Deployments carry the label `camunda.io/cluster` with the name of the cluster, so `kubectl get deploy,svc -l camunda.io/cluster=my-cluster` lists them next to the workloads of the cluster.
 
+When `spec.webapp.replicas` is 2 or more, the operator also creates a PodDisruptionBudget named `<name>-webapp`, so a node drain stops one webapp pod at a time. `spec.webapp.podDisruptionBudget` changes the limit or removes the budget. The importer runs as one pod and gets no budget, so the import stops until its new pod runs. See [Drain a node](../guides/operations.md#drain-a-node).
+
 The operator creates no Ingress. To open the user interface, publish `<name>-webapp` yourself, or reach it for a moment with a port forward:
 
 ```bash
@@ -292,7 +294,7 @@ The operator creates them only when the Kubernetes cluster serves the `ServiceMo
 
 ## Deletion
 
-When you delete the `CamundaOptimize`, the operator removes its exporter entries from the cluster and records the event `ExporterRemoved`. Entries that you own stay. Kubernetes removes the Deployments, the Services, the ServiceMonitors, and the copies of Secrets.
+When you delete the `CamundaOptimize`, the operator removes its exporter entries from the cluster and records the event `ExporterRemoved`. Entries that you own stay. Kubernetes removes the Deployments, the PodDisruptionBudget, the Services, the ServiceMonitors, and the copies of Secrets.
 
 The analytics indices in Elasticsearch stay. Delete them yourself if you want the storage back. A new `CamundaOptimize` on the same cluster reads the indices that are already there.
 
@@ -305,6 +307,8 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `MirroredSecretsReady` | `Healthy` / `Disabled` | Every copy of a Secret from another namespace is applied, or there is no such Secret. | Nothing. |
+| `DisruptionBudgetsReady` | `Healthy` | Every PodDisruptionBudget that the webapp needs is applied, or it needs none. | Nothing. |
+| `DisruptionBudgetsReady` | `Error` | The operator failed to apply or delete a PodDisruptionBudget, for example because an admission policy refused it. The workloads run without waiting for it. | Read the message. The operator tries again. See [Drain a node](../guides/operations.md#drain-a-node). |
 | `WebappReady` / `ImporterReady` | `Healthy` | Every replica is ready, or the replica count is `0`. | Nothing. |
 | `WebappReady` / `ImporterReady` | `Creating` / `Updating` / `Scaling` | The Deployment rolls out or scales. The reason stays while a replica does not become ready, until the grace period ends. | Wait. If the reason stays, read the pods and events of the Deployment. |
 | `WebappReady` / `ImporterReady` | `Suspending` / `Suspended` | The Deployment stops, or is at zero, with the cluster. | Nothing. See [Suspension](#suspension). |
@@ -322,7 +326,7 @@ A `CamundaOptimize` that never held the cluster removes nothing from it.
 | `Ready` | `MissingSecret` | A referenced Secret does not exist or lacks a key. | Create the Secret with the named key. |
 | `Ready` | `ExporterConflict` | The cluster already carries an exporter entry with the other kind of value. | Remove the named entries from the cluster. |
 
-`Ready` is `True` only when every condition that takes part in it is `True`. `WebappReady` and `ImporterReady` always take part. `MirroredSecretsReady` takes part only when a copy exists.
+`Ready` is `True` only when every condition that takes part in it is `True`. `WebappReady`, `ImporterReady`, and `DisruptionBudgetsReady` always take part. `MirroredSecretsReady` takes part only when a copy exists.
 
 `status.suspendedBy` is described under [Suspension](#suspension).
 

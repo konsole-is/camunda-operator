@@ -114,6 +114,40 @@ describe("promRange", () => {
     });
   });
 
+  it("posts a long query as a form and keeps the configured path, tenant and credentials", async () => {
+    const query = `up{persistentvolumeclaim=~"${Array.from({ length: 500 }, (_, i) => `data-orders-zeebe-${i}`).join("|")}"}`;
+    let request: http.IncomingMessage | undefined;
+    let body = "";
+    const url = await serve((req, res) => {
+      request = req;
+      req.setEncoding("utf8");
+      req.on("data", (chunk: string) => {
+        body += chunk;
+      });
+      req.on("end", () => res.end(matrix([])));
+    });
+    vi.mocked(getSettings).mockResolvedValue(
+      settings({
+        "prometheus.url": `${url}/prom/?tenant=orders`,
+        "prometheus.credentialsSecretRef": "prom",
+      }),
+    );
+    vi.mocked(readSecretValues).mockResolvedValue({ token: "tok-1" });
+    expect(await promRange(query, range)).toEqual([]);
+    expect(request?.method).toBe("POST");
+    expect(request?.url).toBe("/prom/api/v1/query_range?tenant=orders");
+    expect(request?.headers.authorization).toBe("Bearer tok-1");
+    expect(request?.headers["content-type"]).toMatch(
+      /^application\/x-www-form-urlencoded/,
+    );
+    expect(Object.fromEntries(new URLSearchParams(body))).toEqual({
+      query,
+      start: "1",
+      end: "61",
+      step: "15",
+    });
+  });
+
   it("names a series with only a metric name by that name", async () => {
     const url = await serve(
       answer(undefined, [{ metric: { __name__: "up" }, values: [] }]),

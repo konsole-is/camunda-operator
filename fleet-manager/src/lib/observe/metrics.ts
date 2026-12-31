@@ -28,7 +28,15 @@ import type {
   Series,
   TimeRange,
   Unavailable,
+  VolumeCapacityAnswer,
 } from "./types";
+import {
+  type VolumeTarget,
+  podVolumes,
+  storageVolumes,
+  requestVolumes,
+  volumeCapacity,
+} from "./volume-capacity";
 
 type ChartDef = MetricDef & { declaredBy?: string };
 
@@ -50,20 +58,10 @@ export function timeRange(range: MetricsRange, now: number): TimeRange {
   return { start: now - seconds * 1000, end: now, stepSeconds };
 }
 
-/** podVolumes returns the PersistentVolumeClaim names of the volumes of pods, unique and sorted. */
-export function podVolumes(pods: readonly Resource<"Pod">[]): string[] {
-  const claims = pods.flatMap((pod) =>
-    (pod.spec?.volumes ?? []).flatMap((v) =>
-      v.persistentVolumeClaim ? [v.persistentVolumeClaim.claimName] : [],
-    ),
-  );
-  return [...new Set(claims)].sort();
-}
-
 /**
  * chartsOf returns the answer of defs, where answers[i] is the Prometheus
- * answer of defs[i]. It is "unavailable" when every query failed, including
- * exporter lag if requested. Otherwise each def with at least one series that
+ * answer of defs[i]. It is "unavailable" if all queries fail.
+ * Otherwise each def with at least one series that
  * has a finite point gives a chart, in the order of defs, without its
  * series that have none. A series named by one label, such as
  * pod="orders-zeebe-0", takes the value of that label as its name.
@@ -72,14 +70,24 @@ export function chartsOf(
   defs: readonly ChartDef[],
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
+  capacity?: VolumeCapacityAnswer | "sizeOnly",
   exporterLag?: ExporterLagData,
 ): MetricsAnswer {
+  const queried =
+    defs.length > 0 || !!exporterLag || capacity === "unavailable";
+  const noVolumeAnswer =
+    capacity === "unavailable" || capacity === "unread" || !capacity;
   if (
-    defs.length > 0 &&
-    answers.every((a) => a === "unavailable") &&
-    !Array.isArray(exporterLag?.series)
+    queried &&
+    noVolumeAnswer &&
+    !Array.isArray(exporterLag?.series) &&
+    answers.every((a) => a === "unavailable")
   ) {
-    return { prometheus: "unavailable" };
+    return {
+      prometheus: "unavailable",
+      ...(capacity === "unread" && { volumeCapacity: capacity }),
+      ...(errors.length > 0 && { errors: [...errors] }),
+    };
   }
   const charts = defs.flatMap((def, i) => {
     const answer = answers[i];
@@ -103,35 +111,47 @@ export function chartsOf(
       },
     ];
   });
+  const volumeCapacity = capacity === "sizeOnly" ? "unavailable" : capacity;
   return {
     prometheus: "answered",
     charts,
     errors: [...errors],
+    ...(volumeCapacity && { volumeCapacity }),
     ...(exporterLag && { exporterLag }),
   };
 }
 
 /**
- * componentMetrics returns the charts of one component of the CamundaCluster
- * cluster in namespace over range back from now: the queries of queriesFor
- * for the Camunda version of the cluster, for the pods of the component.
+ * componentMetrics returns charts over the range ending at now. A missing
+ * cluster gives undefined. Camunda charts depend on the cluster version.
  * Brokers also report exporter lag per partition on supported versions.
- * For "optimize" the pods are those of the CamundaOptimize of the cluster;
- * without one there are no charts. It is undefined when the cluster does
- * not exist, and "notConfigured", without a pod read, when the settings
- * have no Prometheus URL. It rejects when the cache or the settings
- * cannot be read.
+ * Optimize needs a CamundaOptimize whose pods supply the metrics.
+ * Brokers and managed storage include volumeCapacity. If the read of
+ * persistent volume claims fails, volumeCapacity is "unread". Other cache
+ * and settings errors reject the call. Without a Prometheus URL the call
+ * returns "notConfigured" without reading pods.
  */
 export async function componentMetrics(
   namespace: string,
   cluster: string,
-  component: MetricsComponent,
+  component: MetricsComponent | "storage",
   range: MetricsRange,
   now: number,
 ): Promise<MetricsAnswer | undefined> {
   const live = await get("CamundaCluster", namespace, cluster);
   if (!live) return undefined;
   if (!(await prometheusConfigured())) return { prometheus: "notConfigured" };
+
+  if (component === "storage") {
+    return answer(
+      [],
+      [],
+      range,
+      now,
+      namespace,
+      await storageVolumes(namespace, live),
+    );
+  }
 
   const name = live.metadata?.name ?? cluster;
   let optimizeUid: string | undefined;
@@ -154,18 +174,32 @@ export async function componentMetrics(
   const version = live.status?.management?.version;
   const names = podNames(pods);
   if (!names.length) return chartsOf([], [], []);
+  const volumes = podVolumes(
+    component === "zeebe"
+      ? pods.filter(
+          (pod) =>
+            pod.metadata?.labels?.["camunda.io/cluster-uid"] ===
+            live.metadata.uid,
+        )
+      : pods,
+  );
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
     pods: names,
-    volumes: podVolumes(pods),
+    volumes,
   });
-  const window = timeRange(range, now);
-  const [answers, lag] = await Promise.all([
-    answersFor(defs, window),
-    component === "zeebe" && inVersionRange(version, EXPORTER_LAG.versions)
-      ? exporterLag(namespace, names, window)
+  const result = await answer(
+    defs,
+    [],
+    range,
+    now,
+    namespace,
+    component === "zeebe"
+      ? { backend: "Brokers", shared: false, claims: volumes }
       : undefined,
-  ]);
-  const result = chartsOf(defs, answers, [], lag);
+    component === "zeebe" && inVersionRange(version, EXPORTER_LAG.versions)
+      ? names
+      : undefined,
+  );
   const hidden = coreQueries[component].some(
     (q) => !inVersionRange(version, q.versions),
   );
@@ -175,15 +209,13 @@ export async function componentMetrics(
 }
 
 /**
- * requestMetrics returns the charts of the PluginRequest request in
- * namespace over range back from now: the CPU and memory of the pods of
- * the request, and the metricQueries of its registration, each with
- * declaredBy set to the label of the registration, or its name. A query of
- * the registration that does not render is a ChartError. Without the
- * registration, only the pod charts show. It is undefined when the request
- * does not exist, and "notConfigured", without a pod read, when the
- * settings have no Prometheus URL. It rejects when the cache or the
- * settings cannot be read.
+ * requestMetrics returns pod CPU and memory for the PluginRequest over
+ * the range ending at now. Secondary storage adds volume capacity when
+ * its resources can be read. A registration adds its metricQueries with
+ * declaredBy set to its label or name. A bad template gives a ChartError.
+ * A missing request gives undefined. Without a Prometheus URL it returns
+ * "notConfigured" without reading pods. Other cache and settings errors
+ * reject the call.
  */
 export async function requestMetrics(
   namespace: string,
@@ -196,8 +228,6 @@ export async function requestMetrics(
   if (!(await prometheusConfigured())) return { prometheus: "notConfigured" };
 
   const pods = await requestPods(live);
-  // The disk query needs the claim names of the pods. A registration that
-  // wants a disk chart declares its own query.
   const defs: ChartDef[] = coreMetricDefs(POD_QUERIES, namespace, {
     pods,
     volumes: [],
@@ -219,11 +249,37 @@ export async function requestMetrics(
       }
     }
   }
-  return chartsOf(defs, await answersFor(defs, timeRange(range, now)), errors);
+  return answer(
+    defs,
+    errors,
+    range,
+    now,
+    namespace,
+    await requestVolumes(namespace, live).catch((error) => {
+      if (!defs.length && !errors.length) throw error;
+      return undefined;
+    }),
+  );
 }
 
-function answersFor(defs: readonly ChartDef[], window: TimeRange) {
-  return Promise.all(defs.map((def) => promRange(def.query, window)));
+async function answer(
+  defs: readonly ChartDef[],
+  errors: readonly ChartError[],
+  range: MetricsRange,
+  now: number,
+  namespace: string,
+  target?: VolumeTarget | "unread",
+  lagPods?: string[],
+): Promise<MetricsAnswer> {
+  const window = timeRange(range, now);
+  const [answers, capacity, lag] = await Promise.all([
+    Promise.all(defs.map((def) => promRange(def.query, window))),
+    target && target !== "unread"
+      ? volumeCapacity(namespace, target, window)
+      : target,
+    lagPods && exporterLag(namespace, lagPods, window),
+  ]);
+  return chartsOf(defs, answers, errors, capacity, lag);
 }
 
 async function exporterLag(

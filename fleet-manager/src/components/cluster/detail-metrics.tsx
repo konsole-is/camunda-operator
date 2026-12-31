@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type {
+  ChartError,
   MetricsAnswer,
   MetricsRange,
   MetricsRef,
@@ -26,6 +27,7 @@ import type {
 } from "@/lib/observe/types";
 import { useMetrics } from "@/lib/observe/use-observe";
 import { ExporterLag } from "./exporter-lag";
+import { VolumeCapacity } from "./volume-capacity";
 
 /** METRICS_RANGE_LABELS names each range of the Range select, in order. */
 export const METRICS_RANGE_LABELS: Record<MetricsRange, string> = {
@@ -181,14 +183,16 @@ function History({
           </NativeSelect>
         </div>
       </div>
-      <HistoryBody charts={charts} />
+      <HistoryBody charts={charts} range={range} />
     </section>
   );
 }
 
 function HistoryBody({
   charts,
+  range,
 }: {
+  range: MetricsRange;
   charts: MetricsAnswer | "failed" | "loading";
 }) {
   if (charts === "loading") {
@@ -212,9 +216,15 @@ function HistoryBody({
   }
   if (charts.prometheus === "unavailable") {
     return (
-      <p className="text-sm text-muted">
-        Prometheus did not answer. The charts show again when it answers.
-      </p>
+      <>
+        <p className="text-sm text-muted">
+          Prometheus did not answer. The charts show again when it answers.
+        </p>
+        {charts.volumeCapacity && (
+          <VolumeCapacity data={charts.volumeCapacity} range={range} />
+        )}
+        <QueryErrors errors={charts.errors} />
+      </>
     );
   }
   const { hiddenForVersion: version, exporterLag } = charts;
@@ -241,9 +251,13 @@ function HistoryBody({
             : "The cluster reports no Camunda version yet, so the Camunda charts do not show."}
         </p>
       )}
-      {!exporterLag && !visible.length ? (
+      {charts.volumeCapacity && (
+        <VolumeCapacity data={charts.volumeCapacity} range={range} />
+      )}
+      {!exporterLag && !visible.length && !charts.volumeCapacity && (
         <p className="text-sm text-muted">No metric has data for this range.</p>
-      ) : (
+      )}
+      {(exporterLag || visible.length > 0) && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {exporterLag && <ExporterLag data={exporterLag} />}
           {visible.map((chart) => (
@@ -257,20 +271,25 @@ function HistoryBody({
           ))}
         </div>
       )}
-      {charts.errors.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="text-sm font-medium text-text">
-            Queries that do not render
-          </h4>
-          <ul className="flex flex-col gap-1 text-sm text-warn">
-            {charts.errors.map((e) => (
-              <li key={`${e.declaredBy}/${e.label}`}>
-                {`${e.label}, declared by ${e.declaredBy}: ${e.error}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <QueryErrors errors={charts.errors} />
+    </div>
+  );
+}
+
+function QueryErrors({ errors }: { errors?: ChartError[] }) {
+  if (!errors?.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="text-sm font-medium text-text">
+        Queries that do not render
+      </h4>
+      <ul className="flex flex-col gap-1 text-sm text-warn">
+        {errors.map((e) => (
+          <li key={`${e.declaredBy}/${e.label}`}>
+            {`${e.label}, declared by ${e.declaredBy}: ${e.error}`}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

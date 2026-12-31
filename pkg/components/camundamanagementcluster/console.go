@@ -30,6 +30,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/camundaconfig"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/externalurl"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/workloadmutations"
@@ -121,6 +122,9 @@ func consoleComponents(in Input) (Built, error) {
 	built := Built{Components: []*component.Component{comp}}
 	if deployed {
 		built.Ready = built.Components
+	}
+	built.budgetWorkloads = []disruptionbudget.Workload{
+		budgetWorkload(in, ComponentConsole, ConsoleName(in.Cluster), podLabels(in, ComponentConsole), deployed),
 	}
 
 	return built, nil

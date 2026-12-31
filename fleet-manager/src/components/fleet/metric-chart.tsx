@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import {
   CartesianGrid,
+  type DotItemDotProps,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -32,13 +33,10 @@ const CHART_FONT = '400 11px "IBM Plex Sans"';
 export const FONT_WAIT_MS = 3000;
 
 /**
- * MetricChart draws Prometheus range series as lines. It renders nothing
- * for "unavailable", so a page without Prometheus hides the chart. A range
- * without points says "No data for this range". note shows under the title.
- * With a query window, the chart leaves gaps at missing steps and marks
- * individual samples so that an isolated point stays visible.
- * It draws the lines once the font of the app has loaded, or after
- * FONT_WAIT_MS, so the axis labels fit that font.
+ * MetricChart renders nothing for "unavailable". An empty range says "No data for
+ * this range". The note appears below the title. With a query window,
+ * lines break at missing steps and dots mark isolated readings.
+ * To size axis labels, the chart waits up to FONT_WAIT_MS for the app font.
  */
 export function MetricChart({
   title,
@@ -99,7 +97,7 @@ export function MetricChart({
                 <YAxis
                   stroke="var(--muted)"
                   fontSize={11}
-                  width={56}
+                  width={unit === "bytes" ? 72 : 56}
                   tickFormatter={(v: number) => formatAxis(v, unit)}
                 />
                 <Tooltip
@@ -119,11 +117,7 @@ export function MetricChart({
                     dataKey={seriesKey(i)}
                     name={s.name}
                     stroke={seriesColor(i)}
-                    dot={
-                      window
-                        ? { r: 1.5, strokeWidth: 0, fill: seriesColor(i) }
-                        : false
-                    }
+                    dot={window ? isolatedPoint : false}
                     strokeWidth={1.5}
                     isAnimationActive={false}
                   />
@@ -138,6 +132,17 @@ export function MetricChart({
       )}
     </figure>
   );
+}
+
+function isolatedPoint({ cx, cy, points, index, stroke }: DotItemDotProps) {
+  if (
+    cx === undefined ||
+    cy === undefined ||
+    typeof points[index - 1]?.y === "number" ||
+    typeof points[index + 1]?.y === "number"
+  )
+    return null;
+  return <circle cx={cx} cy={cy} r={2.5} fill={stroke} />;
 }
 
 function useChartFont(): boolean {

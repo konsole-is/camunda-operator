@@ -29,7 +29,10 @@ export async function GET(request: Request): Promise<Response> {
     if (!isDNSSubdomain(name)) return badParameter("request");
   } else {
     if (!cluster || !isDNSSubdomain(cluster)) return badParameter("cluster");
-    if (!component || !Object.hasOwn(coreQueries, component)) {
+    if (
+      !component ||
+      (component !== "storage" && !Object.hasOwn(coreQueries, component))
+    ) {
       return badParameter("component");
     }
   }
@@ -48,7 +51,7 @@ export async function GET(request: Request): Promise<Response> {
         : await componentMetrics(
             namespace,
             cluster!,
-            component as MetricsComponent,
+            component as MetricsComponent | "storage",
             range as MetricsRange,
             Date.now(),
           );

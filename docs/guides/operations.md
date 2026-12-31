@@ -75,9 +75,13 @@ status:
       status: "True"
       reason: Disabled
       message: Component is disabled.
+    - type: DisruptionBudgetsReady
+      status: "True"
+      reason: Healthy
+      message: Component is healthy.
 ```
 
-A `CamundaCluster` has one condition per process and one for each internal Secret. The `Ready` condition sums them up. It is `True` only when every condition that the cluster needs is `True`. Its reason and message name the condition that holds it back. While the brokers of this cluster start, `Ready` reads:
+A `CamundaCluster` has one condition per process, one for each internal Secret, and one for its PodDisruptionBudgets. The `Ready` condition sums them up. It is `True` only when every condition that the cluster needs is `True`. Its reason and message name the condition that holds it back. While the brokers of this cluster start, `Ready` reads:
 
 ```yaml
     - type: Ready
@@ -183,6 +187,64 @@ The Services stay stable, so clients find the cluster this way:
 | `<name>-operate`, `<name>-tasklist`, `<name>-admin` | `8080` | The standalone web application. |
 | `<name>-connectors` | `8080` | The connectors runtime. |
 | Every Service of a unified process | `9600` | The management API: health, metrics, and backups. |
+
+## Drain a node
+
+A drain (`kubectl drain`) evicts the pods of a node so that you can upgrade or replace it. A PodDisruptionBudget limits how many pods of one workload evictions can stop at the same time. The operator creates one for each workload that has two or more replicas, with the name of the workload. While one broker is down, Kubernetes refuses to evict the next one, and the drain waits:
+
+```
+$ kubectl get poddisruptionbudgets -n my-cluster-ns
+NAME                 MIN AVAILABLE   MAX UNAVAILABLE   ALLOWED DISRUPTIONS   AGE
+my-cluster-gateway   N/A             1                 1                     6m
+my-cluster-zeebe     N/A             1                 1                     6m
+```
+
+This applies to the workloads of a `CamundaCluster` and a `CamundaManagementCluster`, and to the webapp of a `CamundaOptimize`. A workload with one replica gets no budget, because a budget cannot keep a single pod running through a drain. The importer of Optimize always runs as one pod, so it never gets one.
+
+Kubernetes always evicts a pod that is not ready, for example a broker in `CrashLoopBackOff`. That broker still counts as down, so the ready brokers stay on their nodes until it is ready again.
+
+To let more pods stop at the same time, raise `maxUnavailable`. It defaults to 1. To run a workload without a budget, set `enabled` to `false`:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    replicas: 5
+    replicationFactor: 5
+    podDisruptionBudget:
+      maxUnavailable: 2
+  gateway:
+    replicas: 3
+    podDisruptionBudget:
+      enabled: false
+  # ... the rest of your cluster
+```
+
+> **Caution:** Keep `maxUnavailable` of the brokers below half of `replicationFactor`. A partition stops when most of its copies are down. With a `replicationFactor` of 3, at most 1 broker can be down. With 4, also at most 1 can. With 5, at most 2 can. With 1 or 2, keep the default of 1. A partition then stops while a broker that holds one of its copies is down.
+
+Change the limit only in the spec, not in the budget of the operator. A budget can have only one of the two limits, `maxUnavailable` or `minAvailable`. If you set `minAvailable` on it by hand, Kubernetes refuses the next change of the operator, and `DisruptionBudgetsReady` and `Ready` become `False`. Delete the budget, and the operator creates it again.
+
+A budget counts only evictions. It does not slow down an upgrade of Camunda, a change of `replicas`, or a suspension. It does not prevent the failure of a node.
+
+### Use your own budget
+
+You can create a PodDisruptionBudget yourself. Give it a name of its own, such as `my-budget`. The budget of the operator already has the name of the workload. When your budget selects the pods of a workload, the operator removes its own budget and leaves yours unchanged. Kubernetes refuses to evict a pod that two budgets select. In the selector, use labels that the operator or your spec sets, such as `camunda.io/cluster` and `camunda.io/component`. The operator cannot see a label that another tool adds to the pods, for example a service mesh. An event on the resource names the budget that it found:
+
+```
+Normal  PodDisruptionBudgetSkipped  The operator creates no PodDisruptionBudget for "my-cluster-zeebe", because the existing PodDisruptionBudget "my-budget" selects its pods
+```
+
+When you delete your budget, the operator creates its own again. The operator also leaves a budget unchanged that had the name of the workload first. It then creates none.
+
+While `Ready` is `False` with a reason such as `InvalidReference` or `Error`, the operator can be unable to remove its budget. If you create your own budget in that time and both exist, delete the one of the operator yourself:
+
+```bash
+kubectl delete poddisruptionbudget my-cluster-zeebe -n my-cluster-ns
+```
 
 ## Suspend and resume
 
@@ -556,7 +618,7 @@ kubectl get pod,pvc -n my-cluster-ns -l camunda.io/cluster=my-cluster,camunda.io
 kubectl delete camundacluster my-cluster -n my-cluster-ns
 ```
 
-Kubernetes garbage-collects everything that the cluster owns: the workloads, the Services, the admin Secret, the copied Secrets, and the ServiceMonitors. A ServiceAccount that the operator created goes too, unless you switched its `create` to `false`. The broker volumes follow the retention policy of the cluster. With `Delete`, the default, they go with the cluster. With `Retain`, they stay, and a later cluster with the same name attaches them again. Set the policy before you delete:
+Kubernetes garbage-collects everything that the cluster owns: the workloads, the PodDisruptionBudgets, the Services, the admin Secret, the copied Secrets, and the ServiceMonitors. A ServiceAccount that the operator created goes too, unless you switched its `create` to `false`. The broker volumes follow the retention policy of the cluster. With `Delete`, the default, they go with the cluster. With `Retain`, they stay, and a later cluster with the same name attaches them again. Set the policy before you delete:
 
 ```yaml
 apiVersion: core.camunda.io/v1

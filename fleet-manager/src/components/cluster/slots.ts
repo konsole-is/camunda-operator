@@ -33,10 +33,10 @@ export type ActionSlotName = (typeof ACTION_SLOTS)[number];
  * names. backups and restores hold every backup and restore of the
  * namespace. fields are the field states of the cluster (clusterFields).
  * writeMode is undefined when the page could not read the write mode.
- * openId is the component whose detail the Overview tab shows: a process,
- * an app embedded in one, Optimize, or a selection of the claim. now is the
- * clock of the page. unread names each kind that the page could not read or
- * whose list is not current. drafted is true while the page holds no
+ * openId names the detail on Overview for a process, an embedded app,
+ * Optimize, managed storage or a claim selection. now is the page clock.
+ * unread names each kind that the page could not read or whose list is
+ * stale. drafted is true while the page holds no
  * CamundaCluster: none exists, or the page cannot read it and unread names
  * CamundaCluster. cluster is then the CamundaCluster that the claim would
  * make (claimClusterOf), and backups and restores are empty.

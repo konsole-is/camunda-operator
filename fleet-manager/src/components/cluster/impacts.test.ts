@@ -331,6 +331,22 @@ describe("clusterImpacts", () => {
     ).toEqual(["Broker pods restart."]);
   });
 
+  it("a PodDisruptionBudget restarts nothing", () => {
+    expect(
+      clusterImpacts(
+        input(
+          set(
+            [
+              ...cluster("zeebe", "podDisruptionBudget"),
+              { field: "maxUnavailable" },
+            ],
+            2,
+          ),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it("a field of an embedded process applies when it runs standalone", () => {
     expect(
       clusterImpacts(input(set(cluster("tasklist", "replicas"), 2))),

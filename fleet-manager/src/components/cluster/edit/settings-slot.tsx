@@ -33,7 +33,7 @@ export function ComponentSettingsEditor({ ctx }: { ctx: ClusterSlotContext }) {
   const { session, pending, set, reset } = useClusterEdit();
   const [open, setOpen] = useState(false);
   const { generation, own } = useEditorGeneration(pending);
-  if (!ctx.openId || !session) return null;
+  if (!ctx.openId || ctx.openId === "storage" || !session) return null;
   const openId = ctx.openId;
   const section = isSectionId(openId)
     ? claimViewAfter(ctx, session).sections.find((s) => s.id === openId)

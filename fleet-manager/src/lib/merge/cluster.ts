@@ -36,6 +36,12 @@ const workload = {
   podLabels: "byKey",
   podAnnotations: "byKey",
   scheduling: "block",
+  podDisruptionBudget: {
+    fields: {
+      enabled: "pointer",
+      maxUnavailable: "pointer",
+    } satisfies RulesOf<NonNullable<Workload["podDisruptionBudget"]>>,
+  },
 } as const;
 
 const webApp = {

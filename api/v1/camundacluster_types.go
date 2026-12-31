@@ -169,6 +169,13 @@ type WorkloadSpec struct {
 	// block of a preset.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
+	// PodDisruptionBudget limits how many pods of this process the drain of a
+	// node can stop at the same time. By default, a process with two or more
+	// replicas loses at most one pod at a time. It has no effect on an
+	// embedded web application, and none on the importer of a CamundaOptimize,
+	// which runs one pod.
+	// +optional
+	PodDisruptionBudget *PodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
 }
 
 // ZeebeSpec configures the brokers. Zeebe is always a standalone StatefulSet
@@ -680,8 +687,8 @@ type CamundaClusterStatus struct {
 	// Conditions represent the current state. Ready holds the reason of a
 	// failed pre-check, or it follows the conditions of the components that
 	// the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,
-	// OperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear
-	// here.
+	// OperateReady, TasklistReady, AdminReady, ConnectorsReady) and
+	// DisruptionBudgetsReady also appear here.
 	// +listType=map
 	// +listMapKey=type
 	// +optional

@@ -32,13 +32,10 @@ const brokerUsage = [
 const brokerCharts: MetricChartData[] = [
   { label: "CPU", unit: "cores", source: "", series: sine(0.8, 0.2) },
   {
-    label: "Disk used",
+    label: "Memory",
     unit: "bytes",
     source: "",
-    series: sine(12 * GiB, 0.4 * GiB).map((s) => ({
-      ...s,
-      name: `data-${s.name}`,
-    })),
+    series: sine(2 * GiB, 0.4 * GiB),
   },
   {
     label: "Process instances activated",
@@ -113,6 +110,25 @@ export const ChartsOfTheBrokers: Story = {
         },
       ],
       errors: [],
+      volumeCapacity: {
+        backend: "Brokers",
+        shared: false,
+        window: lagWindow,
+        volumes: brokers.map((broker, index) => {
+          const used = [74, 95, 48][index];
+          const points = (free: boolean): Series["points"] =>
+            Array.from({ length: 121 }, (_, i): [number, number] => {
+              const amount = used - (120 - i) / 80;
+              return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];
+            }).filter((_, i) => index !== 1 || i < 53 || i > 71);
+          return {
+            name: "data-" + broker.metadata.name,
+            capacity: 100 * GiB,
+            used: points(false),
+            free: points(true),
+          };
+        }),
+      },
       exporterLag: { window: lagWindow, series: lagSeries },
     },
   },
