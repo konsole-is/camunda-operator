@@ -39,8 +39,8 @@ install_chart \
   fleetManager.auth.issuerUrl=https://keycloak.fleet-harness.svc:8443/realms/fleet \
   fleetManager.auth.clientId=fleet-manager \
   fleetManager.auth.clientSecretRef=fleet-manager-oidc \
-  fleetManager.auth.adminGroup=platform-admins \
-  fleetManager.auth.clusterManagerGroup=camunda-operators \
+  fleetManager.auth.adminGroup=/platform-admins \
+  fleetManager.auth.clusterManagerGroup=/camunda-operators \
   fleetManager.ingress.enabled=true \
   fleetManager.ingress.className=fleet-harness \
   fleetManager.ingress.tlsSecretName=fleet-manager-tls

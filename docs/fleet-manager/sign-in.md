@@ -45,10 +45,19 @@ Do these steps in the admin console, in the realm of your people:
 3. Enter `https://fleet.example.com/auth/callback` in **Valid redirect URIs**, and select **Save**.
 4. Open the tab **Client scopes** of the client, and select `fleet-manager-dedicated`.
 5. Select **Configure a new mapper**, then **Group Membership**.
-6. Enter `groups` as the **Name** and as the **Token Claim Name**. Turn off **Full group path**, and select **Save**.
+6. Enter `groups` as the **Name** and as the **Token Claim Name**. Keep **Full group path** on, and select **Save**.
 7. Copy the **Client Secret** from the tab **Credentials** of the client.
 
-The issuer address is `https://<your Keycloak>/realms/<realm>`. If you keep **Full group path** on, a group has a slash at the start, such as `/platform-admins`. Then use that name in the chart values too.
+The issuer address is `https://<your Keycloak>/realms/<realm>`.
+
+With **Full group path**, Keycloak sends each group with a slash at the start and with its parent groups, such as `/platform-admins` or `/it/platform-admins`. Without it, a group with the same name under another parent also counts as your admin group. In the values file of the [next section](#turn-login-on), write the groups in the same form:
+
+```yaml
+fleetManager:
+  auth:
+    adminGroup: /platform-admins
+    clusterManagerGroup: /camunda-operators
+```
 
 The Keycloak of a management plane works too. The issuer address is `spec.issuerUrl` of the [ManagementAuthConfig](../crds/managementauthconfig.md) of the plane. If you suspend or delete that plane, nobody can sign in to the fleet manager. [Turn login off](#turn-login-off) first, or use another provider.
 
@@ -78,11 +87,11 @@ fleetManager:
 
 ## Turn login on
 
-1. Create a Secret with the client secret in the release namespace. The key must be `client-secret`:
+1. Save the client secret in a file that only you can read. Create a Secret from it in the release namespace, with the key `client-secret`, and then delete the file:
 
     ```bash
     kubectl -n camunda-operator-system create secret generic fleet-manager-oidc \
-      --from-literal=client-secret=<client secret>
+      --from-file=client-secret=<path to the file>
     ```
 
 2. Create a Secret with the TLS certificate of the host name in the same namespace:
@@ -145,11 +154,11 @@ fleetManager:
 If you set only some of the required values, or an address is not valid, `helm upgrade` fails and names the problem. Helm cannot see if a group, a client ID, or a secret is correct. [When a sign-in does not work](#when-a-sign-in-does-not-work) helps with those.
 
 !!! warning "Keep the values of the login in each later upgrade"
-    An upgrade that leaves out all of these values turns login off and removes the Ingress. An HTTPRoute that you created stays. Then only the NetworkPolicy of the chart blocks its address. If the network plugin does not enforce the policy, everyone who opens the address has the rights of an admin.
+    An upgrade that leaves out all of these values turns login off. Then the public address no longer leads to the fleet manager, until you upgrade with the values again.
 
 If your provider has a certificate of a private CA, follow [Trust a private CA](install.md#trust-a-private-ca) too.
 
-With login on, the NetworkPolicy of the chart lets each source connect to port 3000 of the fleet manager, over HTTP. The fleet manager refuses each request without a session. The Ingress controller or the Gateway ends TLS.
+With login on, each source can connect to port 3000 of the fleet manager, over HTTP. The fleet manager refuses each request without a session. The Ingress controller or the Gateway ends TLS.
 
 The pod of the fleet manager itself connects to these addresses. Allow them if your NetworkPolicies limit outgoing traffic:
 
@@ -160,7 +169,7 @@ The pod of the fleet manager itself connects to these addresses. Allow them if y
 
 ## Use a Gateway
 
-For a Gateway, leave `ingress` out of the values. After the upgrade with the login values, create an HTTPRoute with `kubectl apply`. The listener of the Gateway must end TLS for the host name, and it must accept routes from the release namespace:
+For a Gateway, leave `ingress` out of the values. After the upgrade with the login values, create an HTTPRoute with `kubectl apply`. The listener of the Gateway must end TLS for the host name, and it must accept routes from the release namespace. The Service `camunda-operator-fleet-manager-public` leads only to a pod with login. Use it also for an Ingress that you write yourself:
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -177,7 +186,7 @@ spec:
     - fleet.example.com
   rules:
     - backendRefs:
-        - name: camunda-operator-fleet-manager
+        - name: camunda-operator-fleet-manager-public
           port: 3000
 ```
 
@@ -227,18 +236,18 @@ In [Git mode](settings.md#git-mode), each commit message also names the person, 
 For a person who is in no group, `groups` in the log line tells you what to do. Then the person signs in again:
 
 - **The list holds other groups only.** Add the person to one of the two groups at the provider.
-- **The list holds the correct group in another form**, such as `/platform-admins`. Correct the client at the provider, or the group values, and upgrade the release.
+- **The list holds the correct group in another form**, such as `/platform-admins` with a slash. Correct the client at the provider, or the group values, and upgrade the release.
 - **The list is empty.** The person has no group, or the provider does not send the claim `auth.groupsClaim`. Correct the mapper or the app role at the provider.
 
-If the pod shows `CreateContainerConfigError` and does not start, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist. Nobody can open the fleet manager until you correct this, because the old pod stops before the new one starts.
+If the pod shows `CreateContainerConfigError` and does not start, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist. The old pod then stays until you correct this. If it has no login, the public address does not lead to it.
 
 ## Replace the client secret
 
-The fleet manager reads the client secret when its pod starts. Write the new value into the Secret, then restart the fleet manager. The restart ends every session:
+The fleet manager reads the client secret when its pod starts. Save the new value in a file, as in [Turn login on](#turn-login-on). Write it into the Secret, then restart the fleet manager. The restart ends every session:
 
 ```bash
 kubectl -n camunda-operator-system create secret generic fleet-manager-oidc \
-  --from-literal=client-secret=<new client secret> \
+  --from-file=client-secret=<path to the file> \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-fleet-manager
 ```
@@ -247,8 +256,7 @@ kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-f
 
 If the provider is down or the values are wrong, you can still reach the fleet manager with Helm and `kubectl`:
 
-1. If you created an HTTPRoute, delete it, because the address has no login after the next step.
-2. Make a copy of the values file. Remove `externalUrl`, `auth`, and `ingress` from the copy, and upgrade the release with it. The chart removes the Ingress.
-3. Open the fleet manager with `kubectl port-forward`, as [Open it](install.md#open-it) shows.
+1. Make a copy of the values file. Remove `externalUrl`, `auth`, and `ingress` from the copy, and upgrade the release with it. The public address then no longer leads to the fleet manager. An HTTPRoute that you created can stay.
+2. Open the fleet manager with `kubectl port-forward`, as [Open it](install.md#open-it) shows.
 
-Everyone who can open that port then has the rights of an admin. [Who can reach it](install.md#who-can-reach-it) says who that is. To turn login on again, upgrade the release with the original file, and create the HTTPRoute again after that.
+Everyone who can open that port then has the rights of an admin. [Who can reach it](install.md#who-can-reach-it) says who that is. To turn login on again, upgrade the release with the original file.

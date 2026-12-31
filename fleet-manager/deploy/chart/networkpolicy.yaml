@@ -1,7 +1,7 @@
 {{- if .Values.fleetManager.enabled }}
-# Without login, this policy allows no traffic from other pods, and
-# kubectl port-forward still works, because it reaches the pod through the
-# kubelet. Another policy that selects the pod can still allow traffic.
+# This policy allows no traffic from other pods, and kubectl port-forward still
+# works, because it reaches the pod through the kubelet. Another policy that
+# selects the pod can still allow traffic, as the public one does with login.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,12 +15,4 @@ spec:
       {{- include "fleet-manager.selectorLabels" . | nindent 6 }}
   policyTypes:
     - Ingress
-  {{- if include "fleet-manager.login" . }}
-  # The app asks for a session on each request. The chart does not know the
-  # namespace of the Ingress controller, so each source can connect.
-  ingress:
-    - ports:
-        - protocol: TCP
-          port: 3000
-  {{- end }}
 {{- end }}

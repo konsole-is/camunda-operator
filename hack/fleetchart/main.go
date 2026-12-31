@@ -26,12 +26,12 @@ limitations under the License.
 // aggregates the ClusterRoles with the label
 // fleet.camunda.io/read-class-settings, that the settings ConfigMap rules are in
 // a Role in the app namespace, and that the chart never renders the settings
-// ConfigMap. Without -login it checks that no login variable has a value,
-// that the NetworkPolicy refuses all ingress to the app pod, and that no
-// Ingress renders. With -login it checks that each login variable has a
-// value, that the client secret comes from a Secret, that the NetworkPolicy
-// allows only the port of the app, and that the Ingress serves the host of
-// the external URL.
+// ConfigMap, and that the NetworkPolicy of each app pod refuses all ingress.
+// Without -login it checks that no login variable has a value, and that no
+// public Service, public NetworkPolicy, or Ingress renders. With -login it
+// checks that each login variable has a value, that the client secret comes
+// from a Secret, that the public objects select only a pod with login, and
+// that the Ingress serves the host of the external URL.
 //
 // Usage: helm template ... | fleetchart -enabled=<bool> [-login] [-crds dir]
 package main

@@ -8,10 +8,6 @@ metadata:
     {{- include "fleet-manager.labels" . | nindent 4 }}
 spec:
   replicas: 1
-  # A rolling update keeps the old pod until the new one is ready. When login
-  # is turned on, the old pod has no login, and the Ingress already leads to it.
-  strategy:
-    type: Recreate
   selector:
     matchLabels:
       {{- include "fleet-manager.selectorLabels" . | nindent 6 }}
@@ -19,6 +15,9 @@ spec:
     metadata:
       labels:
         {{- include "fleet-manager.labels" . | nindent 8 }}
+        {{- if include "fleet-manager.login" . }}
+        {{- include "fleet-manager.loginLabel" . | nindent 8 }}
+        {{- end }}
     spec:
       serviceAccountName: {{ include "fleet-manager.name" . }}
       securityContext:
