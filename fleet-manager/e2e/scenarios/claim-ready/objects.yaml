@@ -5857,6 +5857,16 @@ metadata:
     manager: CamundaCluster/gateway/2810522a-07cb-52ab-926e-443b927a774b
     operation: Apply
     time: "2026-01-01T00:00:00Z"
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:ownerReferences:
+          .: {}
+          k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
+    manager: CamundaCluster/gateway/2810522a-07cb-52ab-926e-443b927a774b
+    operation: Update
+    time: "2026-01-01T00:00:00Z"
   name: orders-gateway
   namespace: team-orders
   ownerReferences:
@@ -5906,6 +5916,16 @@ metadata:
         f:unhealthyPodEvictionPolicy: {}
     manager: CamundaCluster/zeebe/2810522a-07cb-52ab-926e-443b927a774b
     operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  - apiVersion: policy/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:metadata:
+        f:ownerReferences:
+          .: {}
+          k:{"uid":"2810522a-07cb-52ab-926e-443b927a774b"}: {}
+    manager: CamundaCluster/zeebe/2810522a-07cb-52ab-926e-443b927a774b
+    operation: Update
     time: "2026-01-01T00:00:00Z"
   name: orders-zeebe
   namespace: team-orders

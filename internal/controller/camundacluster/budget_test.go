@@ -153,11 +153,11 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 		}
 
 		// apply applies budget as ocf does. inBetween runs after the client
-		// read the live budget and before the API server gets the patch.
+		// read the live budget, before each write that follows.
 		apply := func(budget *policyv1.PodDisruptionBudget, inBetween func()) error {
 			racing := &hookedClient{
 				Client: k8sClient,
-				beforePatch: func() error {
+				beforeWrite: func() error {
 					inBetween()
 					return nil
 				},
@@ -202,11 +202,12 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 			expectUnchanged(mine)
 		})
 
-		It("refuses to change a budget that a user creates during the apply", func() {
-			mine := userBudget(cluster, key.Name, "something-else")
+		It("refuses to take over an equal budget that a user creates during the apply", func() {
+			mine := userBudget(cluster, key.Name, components.ComponentZeebe)
+			mine.Spec = own(1).Spec
 
 			err := apply(own(1), func() { Expect(k8sClient.Create(ctx, mine)).To(Succeed()) })
-			Expect(apierrors.IsConflict(err)).To(BeTrue(), "%v", err)
+			Expect(apierrors.IsAlreadyExists(err)).To(BeTrue(), "%v", err)
 			expectUnchanged(mine)
 		})
 
@@ -243,7 +244,7 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 		rec := component.ReconcileContext{
 			Client: disruptionbudgets.NewApplyClient(&hookedClient{
 				Client: k8sClient,
-				beforePatch: func() error {
+				beforeWrite: func() error {
 					return errors.New("admission webhook denied the request")
 				},
 			}),
@@ -257,11 +258,19 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 	})
 })
 
-// hookedClient calls beforePatch before each patch. An error of it takes the
-// place of the patch.
+// hookedClient calls beforeWrite before each create and each patch. An error of
+// it takes the place of the write.
 type hookedClient struct {
 	client.Client
-	beforePatch func() error
+	beforeWrite func() error
+}
+
+func (c *hookedClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
+	if err := c.beforeWrite(); err != nil {
+		return err
+	}
+
+	return c.Client.Create(ctx, obj, opts...)
 }
 
 func (c *hookedClient) Patch(
@@ -270,7 +279,7 @@ func (c *hookedClient) Patch(
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
-	if err := c.beforePatch(); err != nil {
+	if err := c.beforeWrite(); err != nil {
 		return err
 	}
 

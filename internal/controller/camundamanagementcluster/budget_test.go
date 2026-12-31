@@ -100,7 +100,7 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 		rec := component.ReconcileContext{
 			Client: disruptionbudgets.NewApplyClient(&hookedClient{
 				Client: k8sClient,
-				beforePatch: func() error {
+				beforeWrite: func() error {
 					return errors.New("admission webhook denied the request")
 				},
 			}),
@@ -114,11 +114,19 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 	})
 })
 
-// hookedClient calls beforePatch before each patch. An error of it takes the
-// place of the patch.
+// hookedClient calls beforeWrite before each create and each patch. An error of
+// it takes the place of the write.
 type hookedClient struct {
 	client.Client
-	beforePatch func() error
+	beforeWrite func() error
+}
+
+func (c *hookedClient) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
+	if err := c.beforeWrite(); err != nil {
+		return err
+	}
+
+	return c.Client.Create(ctx, obj, opts...)
 }
 
 func (c *hookedClient) Patch(
@@ -127,7 +135,7 @@ func (c *hookedClient) Patch(
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
-	if err := c.beforePatch(); err != nil {
+	if err := c.beforeWrite(); err != nil {
 		return err
 	}
 

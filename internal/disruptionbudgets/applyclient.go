@@ -85,15 +85,10 @@ func (c *applyClient) apply(
 	var live policyv1.PodDisruptionBudget
 	err := c.Get(ctx, client.ObjectKeyFromObject(budget), &live)
 	if apierrors.IsNotFound(err) {
-		// Without force, the API server refuses to change a field that someone
-		// set on a budget created since the read.
-		unforced := (&client.PatchOptions{}).ApplyOptions(opts)
-		unforced.Force = nil
-
-		return c.Client.Patch(ctx, budget, patch, unforced)
+		live, err = c.create(ctx, budget, opts)
 	}
 	if err != nil {
-		return fmt.Errorf("reading PodDisruptionBudget %q: %w", budget.Name, err)
+		return fmt.Errorf("claiming PodDisruptionBudget %q: %w", budget.Name, err)
 	}
 
 	owner, controller := metav1.GetControllerOf(budget), metav1.GetControllerOf(&live)
@@ -109,4 +104,27 @@ func (c *applyClient) apply(
 	budget.UID = live.UID
 
 	return c.Client.Patch(ctx, budget, patch, opts...)
+}
+
+// create creates a budget with the name and the owner of budget and nothing
+// else. It fails when the name is taken.
+func (c *applyClient) create(
+	ctx context.Context,
+	budget *policyv1.PodDisruptionBudget,
+	opts []client.PatchOption,
+) (policyv1.PodDisruptionBudget, error) {
+	// An apply never drops a field that a create set, so the create leaves the
+	// labels and the spec to the apply.
+	created := policyv1.PodDisruptionBudget{
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace:       budget.Namespace,
+			Name:            budget.Name,
+			OwnerReferences: budget.OwnerReferences,
+		},
+	}
+	manager := (&client.PatchOptions{}).ApplyOptions(opts).FieldManager
+
+	err := c.Create(ctx, &created, client.FieldOwner(manager))
+
+	return created, err
 }
