@@ -67,6 +67,39 @@ func TestKeycloakDowngradeWithLeadingZero(t *testing.T) {
 	require.ErrorContains(t, err, "26.6.5 to 26.06.4")
 }
 
+func TestRestoredDeploymentNeedsDowngradeApprovalBeforeAdoption(t *testing.T) {
+	ctx := context.Background()
+	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test", UID: "plane"}}
+	mc.Spec.Identity.Version = "8.9.15"
+	mc.Spec.Console = &v1.ConsoleSpec{Version: "8.9.132"}
+	console := &appsv1.Deployment{
+		ObjectMeta: metav1.ObjectMeta{Name: components.ConsoleName(mc), Namespace: mc.Namespace},
+		Spec: appsv1.DeploymentSpec{
+			Replicas: new(int32(1)),
+			Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+				Containers: []corev1.Container{{Name: "console", Image: "mirror/console:8.9.133"}},
+			}},
+		},
+	}
+	c := fake.NewClientBuilder().WithObjects(console).Build()
+	r := &Reconciler{APIReader: c, Client: c}
+	_, err := r.guardVersions(ctx, mc)
+	require.ErrorContains(t, err, "8.9.133 to 8.9.132")
+	require.NoError(t, r.suspendWorkloads(ctx, mc))
+	require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(console), console))
+	require.Equal(t, int32(1), *console.Spec.Replicas)
+
+	other := mc.DeepCopy()
+	other.UID = "other"
+	other.Name = "west"
+	console.OwnerReferences = []metav1.OwnerReference{
+		*metav1.NewControllerRef(other, v1.GroupVersion.WithKind("CamundaManagementCluster")),
+	}
+	require.NoError(t, c.Update(ctx, console))
+	_, err = r.guardVersions(ctx, mc)
+	require.ErrorContains(t, err, "controlled by CamundaManagementCluster west")
+}
+
 func TestDisabledAppNeedsAKnownVersionBeforeDeletion(t *testing.T) {
 	mc := &v1.CamundaManagementCluster{ObjectMeta: metav1.ObjectMeta{Name: "east", Namespace: "test", UID: "plane"}}
 	mc.Spec.Identity.Version = "8.9.15"

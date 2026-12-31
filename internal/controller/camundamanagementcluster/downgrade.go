@@ -67,7 +67,7 @@ func planeWorkloads(mc *v1.CamundaManagementCluster) []workloadVersion {
 	return workloads
 }
 
-func (r *Reconciler) ownedWorkload(
+func (r *Reconciler) readWorkload(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	w workloadVersion,
@@ -82,9 +82,6 @@ func (r *Reconciler) ownedWorkload(
 	}
 	if err != nil {
 		return nil, fmt.Errorf("reading %s: %w", w.name, err)
-	}
-	if !metav1.IsControlledBy(obj, mc) {
-		return nil, nil
 	}
 	return obj, nil
 }
@@ -159,9 +156,20 @@ func (r *Reconciler) observeVersions(
 				Message: fmt.Sprintf("Cannot verify the target version of %s: %q", w.name, w.target),
 			}
 		}
-		obj, err := r.ownedWorkload(ctx, mc, w)
+		obj, err := r.readWorkload(ctx, mc, w)
 		if err != nil {
 			return nil, false, err
+		}
+		// The renderer can adopt a restored workload without a controller.
+		if obj != nil && !metav1.IsControlledBy(obj, mc) {
+			if w.target == "" {
+				obj = nil
+			} else if owner := metav1.GetControllerOf(obj); owner != nil {
+				return nil, false, &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf("%s is controlled by %s %s", w.name, owner.Kind, owner.Name),
+				}
+			}
 		}
 		v := parseVersion(workloadBaseline(obj, w))
 		if obj == nil {
@@ -298,11 +306,12 @@ func (r *Reconciler) recordApplied(ctx context.Context, mc *v1.CamundaManagement
 			}
 			continue
 		}
-		obj, err := r.ownedWorkload(ctx, mc, w)
+		obj, err := r.readWorkload(ctx, mc, w)
 		if err != nil {
 			return err
 		}
-		if obj == nil || obj.GetAnnotations()[components.ManagementVersionAnnotation] != w.target {
+		if obj == nil || !metav1.IsControlledBy(obj, mc) ||
+			obj.GetAnnotations()[components.ManagementVersionAnnotation] != w.target {
 			complete = false
 			continue
 		}
@@ -334,11 +343,11 @@ func (r *Reconciler) suspendWorkloads(ctx context.Context, mc *v1.CamundaManagem
 		if w.container == "" && !r.keycloakServed {
 			continue
 		}
-		obj, err := r.ownedWorkload(ctx, mc, w)
+		obj, err := r.readWorkload(ctx, mc, w)
 		if err != nil {
 			return err
 		}
-		if obj == nil {
+		if obj == nil || !metav1.IsControlledBy(obj, mc) {
 			continue
 		}
 		kind := appsv1.SchemeGroupVersion.WithKind("Deployment")
