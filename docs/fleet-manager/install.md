@@ -68,18 +68,26 @@ If a private CA signs the certificate of your Git server, Prometheus, or login p
 kubectl -n camunda-operator-system create configmap fleet-manager-ca --from-file=ca.crt=<path to the PEM CA bundle>
 ```
 
-Then name the ConfigMap in `fleetManager.extraCACerts.configMapName`:
+Then name the ConfigMap in the values file of your release, together with your other values:
+
+```yaml
+fleetManager:
+  enabled: true
+  extraCACerts:
+    configMapName: fleet-manager-ca
+```
+
+Upgrade the release with that file. A command without the values of the login turns login off, so always give the whole file:
 
 ```bash
 helm upgrade camunda-operator \
   oci://ghcr.io/konsole-is/charts/camunda-operator \
   --version <version> \
   --namespace camunda-operator-system \
-  --set fleetManager.enabled=true \
-  --set fleetManager.extraCACerts.configMapName=fleet-manager-ca
+  --values <your values file>
 ```
 
-The fleet manager reads the key `ca.crt`. For another key, add `--set fleetManager.extraCACerts.key=<key>`. If the ConfigMap or its key does not exist, the pod does not start. The fleet manager reads the bundle when its pod starts, so restart it after you change the ConfigMap:
+The fleet manager trusts these CAs in addition to the public ones. It reads the key `ca.crt`. For another key, set `fleetManager.extraCACerts.key`. If the ConfigMap or its key does not exist, the pod does not start. The fleet manager reads the bundle when its pod starts, so restart it after you change the ConfigMap:
 
 ```bash
 kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-fleet-manager

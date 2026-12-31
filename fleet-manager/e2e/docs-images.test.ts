@@ -365,10 +365,16 @@ describe("the repository", () => {
     expect(imageProblems(readRepository())).toEqual([]);
   });
 
-  it("every guide page but the install page shows a screenshot", () => {
+  // The work of these pages is in a terminal and at the login provider.
+  const pagesWithoutScreenshot = [
+    "fleet-manager/install.md",
+    "fleet-manager/sign-in.md",
+  ];
+
+  it("every guide page but the pages about the installation shows a screenshot", () => {
     expect(navPages.length).toBeGreaterThan(1);
     for (const page of navPages) {
-      if (page === "fleet-manager/install.md") continue;
+      if (pagesWithoutScreenshot.includes(page)) continue;
       expect(guideImages(page, readDoc(page)), page).not.toEqual([]);
     }
   });

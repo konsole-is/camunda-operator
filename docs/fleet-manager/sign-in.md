@@ -1,6 +1,6 @@
 # Sign-in and roles
 
-By default, the fleet manager has no login, and you reach it only through `kubectl port-forward`. Turn login on to open it at a public HTTPS address. People then sign in through the OpenID Connect (OIDC) provider of your organization, such as Keycloak or Microsoft Entra ID.
+By default, the fleet manager has no login and no public address. Turn login on to open it at a public HTTPS address. People then sign in through the OpenID Connect (OIDC) provider of your organization, such as Keycloak or Microsoft Entra ID.
 
 ## Roles
 
@@ -9,10 +9,11 @@ Each person who signs in gets one of two roles from their groups at the provider
 | What a person can do | Cluster manager | Admin |
 | --- | --- | --- |
 | See every cluster and management plane, with logs and metrics | yes | yes |
-| Create, change, suspend, delete, back up, and restore them | yes | yes |
+| Create them, also in a new namespace | yes | yes |
+| Change, suspend, delete, back up, and restore them, except those that show **Not managed** | yes | yes |
 | Use the **Setup** pages: environments, presets, releases, classes, connections, plugins, and settings | no | yes |
 
-A person in both groups is an admin. A person in neither group gets no access. A role holds for every namespace, so you cannot limit a cluster manager to one team or one environment.
+A person in both groups is an admin. A person in neither group gets no access. You cannot limit a cluster manager to one team or one environment. Only the release namespace is closed to them.
 
 !!! warning "Give the role cluster manager only to people that you trust with the Secrets of your namespaces"
     A cluster manager can create a cluster in any namespace, other than the release namespace, and can load the Secrets of that namespace into it. The logs of the cluster can then show them. The two roles protect the fleet manager itself. They do not protect the Secrets of other namespaces.
@@ -28,13 +29,11 @@ You need:
 
 ## Register the fleet manager at your provider
 
-Create a client for the fleet manager at the provider. Each provider needs the same facts:
+Create a client for the fleet manager at the provider:
 
 - The client is a web application with a client secret, and it uses the authorization code flow.
 - The redirect address is `https://fleet.example.com/auth/callback`, with your host name.
 - The provider sends the groups of a person in one claim (a named field of the sign-in token). The claim is at the top level, and it is a string or a list of strings.
-
-You need the issuer address, the client ID, and the client secret in the next section.
 
 ### Keycloak
 
@@ -63,9 +62,11 @@ Use app roles, not groups. Entra ID leaves the groups out of the token of a pers
 5. Open **App roles** and create two roles for **Users/Groups**, with the values `fleet-admin` and `fleet-cluster-manager`.
 6. Open **Entra ID > Enterprise apps**, select the application, and open **Users and groups**. Assign each person or group to one of the two roles. Group assignment needs a P1 or P2 license.
 
-The issuer address is `https://login.microsoftonline.com/<tenant ID>/v2.0`. [Add app roles to your application](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps) shows the last two steps in detail. In the next section, use the values of the app roles as the groups, and set the claim:
+The issuer address is `https://login.microsoftonline.com/<tenant ID>/v2.0`. [Add app roles to your application](https://learn.microsoft.com/en-us/entra/identity-platform/howto-add-app-roles-in-apps) shows the last two steps in detail. In the values file of the [next section](#turn-login-on), use the values of the app roles as the groups, and set the claim:
 
 ```yaml
+fleetManager:
+  auth:
     adminGroup: fleet-admin
     clusterManagerGroup: fleet-cluster-manager
     groupsClaim: roles
@@ -87,9 +88,13 @@ The issuer address is `https://login.microsoftonline.com/<tenant ID>/v2.0`. [Add
       --cert=<path to the certificate> --key=<path to the key>
     ```
 
-    If your Ingress controller has a certificate for the host name already, leave this step and `tlsSecretName` out. If cert-manager creates the Secret, put its annotation in `ingress.annotations`.
+    You do not need this Secret in three cases:
 
-3. Write the values into a file `fleet-manager-values.yaml`:
+    - The Ingress controller has a certificate for the host name already. Then also remove `tlsSecretName` from the values.
+    - cert-manager creates the Secret. Then keep `tlsSecretName`, and add the annotation of cert-manager to `ingress.annotations`.
+    - You [use a Gateway](#use-a-gateway). Its listener holds the certificate.
+
+3. Write the values into a file `fleet-manager-values.yaml`. For `className`, use a name that `kubectl get ingressclass` shows:
 
     ```yaml
     fleetManager:
@@ -108,7 +113,7 @@ The issuer address is `https://login.microsoftonline.com/<tenant ID>/v2.0`. [Add
         tlsSecretName: fleet-manager-tls
     ```
 
-4. Upgrade the release. Add the other values files and `--set` options of your release, as [Turn it on](install.md#turn-it-on) says:
+4. Upgrade the release. `helm list -n camunda-operator-system` shows the version that you run now. Add the other values files and `--set` options of your release, because Helm sets each value that you leave out back to its default. `helm get values camunda-operator -n camunda-operator-system` lists them:
 
     ```bash
     helm upgrade camunda-operator \
@@ -121,27 +126,36 @@ The issuer address is `https://login.microsoftonline.com/<tenant ID>/v2.0`. [Add
 
 5. Open `https://fleet.example.com`. The provider asks you to sign in. The button with your initials, at the right of the top bar, shows your name and your role.
 
-| Value under `fleetManager` | What it does |
-| --- | --- |
-| `externalUrl` | The address that people open. It starts with `https://` and has no path. |
-| `auth.issuerUrl` | The issuer address, exactly as the provider writes it. It turns login on. |
-| `auth.clientId` | The client ID at the provider. |
-| `auth.clientSecretRef` | The Secret in the release namespace with the key `client-secret`. |
-| `auth.adminGroup` | The group of the admins. The name must match exactly. |
-| `auth.clusterManagerGroup` | The group of the cluster managers. Without it, only admins get in. |
-| `auth.groupsClaim` | The claim that holds the groups. The default is `groups`. |
-| `auth.scopes` | The scopes of the sign-in. The default is `openid profile email`. |
-| `ingress.*` | An Ingress for the host of `externalUrl`. It works only with login. |
+| Value under `fleetManager` | Required for login | What it does |
+| --- | --- | --- |
+| `externalUrl` | yes | The address that people open. It starts with `https://` and has no path. |
+| `auth.issuerUrl` | yes | The issuer address, exactly as the provider writes it. |
+| `auth.clientId` | yes | The client ID at the provider. |
+| `auth.clientSecretRef` | yes | The Secret in the release namespace with the key `client-secret`. |
+| `auth.adminGroup` | yes | The group of the admins. The name must match exactly. |
+| `auth.clusterManagerGroup` | no | The group of the cluster managers. Without it, only admins get in. |
+| `auth.groupsClaim` | no | The claim that holds the groups. The default is `groups`. |
+| `auth.scopes` | no | The scopes of the sign-in. The default is `openid profile email`. |
+| `ingress.*` | no | An Ingress for the host of `externalUrl`. With `ingress.enabled` and no login, `helm upgrade` fails. |
 
-If a value of the login is missing or wrong, `helm upgrade` fails and names it. A half set login never opens the fleet manager to everyone.
+If you set only some of the required values, or an address is not valid, `helm upgrade` fails and names the problem. Helm cannot see if a group, a client ID, or a secret is correct. [When a sign-in does not work](#when-a-sign-in-does-not-work) helps with those.
+
+!!! warning "Keep the values of the login in each later upgrade"
+    An upgrade that leaves out all of these values turns login off and removes the Ingress. An HTTPRoute that you created stays. Then only the NetworkPolicy of the chart blocks its address. If the network plugin does not enforce the policy, everyone who opens the address has the rights of an admin.
 
 If your provider has a certificate of a private CA, follow [Trust a private CA](install.md#trust-a-private-ca) too.
 
-With login on, the NetworkPolicy of the chart lets every pod connect to the fleet manager. The fleet manager refuses each request without a session.
+With login on, the NetworkPolicy of the chart lets each source connect to port 3000 of the fleet manager, over HTTP. The fleet manager refuses each request without a session. The Ingress controller or the Gateway ends TLS.
+
+The pod of the fleet manager itself connects to these addresses. Allow them if your NetworkPolicies limit outgoing traffic:
+
+- The Kubernetes API and the DNS of the Kubernetes cluster.
+- The addresses of your OIDC provider. Its `/.well-known/openid-configuration` document lists them.
+- Prometheus and the Git server, if you use them, as the [settings](settings.md) name them.
 
 ## Use a Gateway
 
-For a Gateway, leave `ingress` out of the values and create an HTTPRoute yourself. The listener of the Gateway must end TLS for the host name, and it must accept routes from the release namespace:
+For a Gateway, leave `ingress` out of the values. After the upgrade with the login values, create an HTTPRoute with `kubectl apply`. The listener of the Gateway must end TLS for the host name, and it must accept routes from the release namespace:
 
 ```yaml
 apiVersion: gateway.networking.k8s.io/v1
@@ -164,7 +178,7 @@ spec:
 
 ## Sessions
 
-A session lasts 8 hours. Then the person signs in again, and unsaved changes on an open page stay. A change of the groups at the provider has an effect at the next sign-in. To end every session at once, restart the fleet manager:
+A session lasts 8 hours, and you cannot change this. Then the person signs in again, and unsaved changes on an open page stay. The fleet manager asks the provider only at the sign-in. So a person who loses a group or their account keeps their access until the session ends. You cannot end the session of one person. To end every session at once, restart the fleet manager:
 
 ```bash
 kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-fleet-manager
@@ -174,7 +188,7 @@ kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-f
 
 ## See who changed what
 
-The fleet manager writes one JSON line to its log for each sign-in and for each save:
+The fleet manager writes JSON lines to its log about sign-ins and changes:
 
 ```bash
 kubectl -n camunda-operator-system logs deployment/camunda-operator-fleet-manager
@@ -192,7 +206,7 @@ kubectl -n camunda-operator-system logs deployment/camunda-operator-fleet-manage
 | `access-refused` | A cluster manager asked for a part that is only for admins. |
 | `write` | A person saved, deleted, backed up, or restored something. `result` is `ok` or a list of error codes. |
 
-The log of a pod goes away with the pod. To keep the lines, collect them with the log tool of your Kubernetes cluster.
+A `write` line names the changed objects, but not the fields. Changes that a person makes with `kubectl` are not in this log. The log goes away with the pod, also when you restart the fleet manager, and Kubernetes can remove old lines before that. To keep the lines, collect them with the log tool of your Kubernetes cluster.
 
 In [Git mode](settings.md#git-mode), each commit message also names the person, in a last line such as `Changed-by: Carl Manager <carl@example.com>`.
 
@@ -201,15 +215,21 @@ In [Git mode](settings.md#git-mode), each commit message also names the person, 
 | What the person sees | What to do |
 | --- | --- |
 | An error page of the provider about the redirect address. Keycloak shows "Invalid parameter: redirect_uri". | Register `<externalUrl>/auth/callback` at the provider, exactly as `externalUrl` is in the values. |
-| "is in no group that can use the fleet manager" | Read `groups` in the `sign-in-refused` line of the log. If it is empty, the provider sends no groups in the claim `auth.groupsClaim`. If the names differ, correct the group values. |
+| "is in no group that can use the fleet manager" | Read `groups` in the `sign-in-refused` line of the log, then use the steps below. |
 | "The login provider … does not answer." | Make sure that the pod of the fleet manager can reach the issuer address and trusts its certificate. The `sign-in-failed` line shows the reason. |
 | "The sign-in did not finish." | Try again. If it fails again, read the reason in the `sign-in-failed` line. A wrong client secret is a common cause. |
 
-If the pod does not start with `CreateContainerConfigError`, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist.
+For a person who is in no group, `groups` in the log line tells you what to do. Then the person signs in again:
+
+- **The list holds other groups only.** Add the person to one of the two groups at the provider.
+- **The list holds the correct group in another form**, such as `/platform-admins`. Correct the client at the provider, or the group values, and upgrade the release.
+- **The list is empty.** The person has no group, or the provider does not send the claim `auth.groupsClaim`. Correct the mapper or the app role at the provider.
+
+If the pod shows `CreateContainerConfigError` and does not start, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist.
 
 ## Replace the client secret
 
-The fleet manager reads the client secret when its pod starts. Write the new value into the Secret, then restart the fleet manager:
+The fleet manager reads the client secret when its pod starts. Write the new value into the Secret, then restart the fleet manager. The restart ends every session:
 
 ```bash
 kubectl -n camunda-operator-system create secret generic fleet-manager-oidc \
@@ -222,7 +242,8 @@ kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-f
 
 If the provider is down or the values are wrong, you can still reach the fleet manager with Helm and `kubectl`:
 
-1. Remove `externalUrl`, `auth`, and `ingress` from the values file, and upgrade the release. The chart removes the Ingress. If you created an HTTPRoute, delete it first.
-2. Open the fleet manager with `kubectl port-forward`, as [Open it](install.md#open-it) shows.
+1. If you created an HTTPRoute, delete it, because the address has no login after the next step.
+2. Make a copy of the values file. Remove `externalUrl`, `auth`, and `ingress` from the copy, and upgrade the release with it. The chart removes the Ingress.
+3. Open the fleet manager with `kubectl port-forward`, as [Open it](install.md#open-it) shows.
 
-Everyone who can open that port then has the rights of an admin. [Who can reach it](install.md#who-can-reach-it) says who that is.
+Everyone who can open that port then has the rights of an admin. [Who can reach it](install.md#who-can-reach-it) says who that is. To turn login on again, upgrade the release with the original file, and create the HTTPRoute again after that.
