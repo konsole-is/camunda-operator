@@ -81,6 +81,23 @@ export type CoreQuery = {
 /** MetricsRange is a time range of the charts, back from now. */
 export type MetricsRange = "1h" | "6h" | "24h";
 
+/** HealthInterval spans Unix milliseconds. No data includes an unknown condition. */
+export type HealthInterval = {
+  start: number;
+  end: number;
+  state: "Ready" | "Not ready" | "Suspended" | "No data";
+};
+
+/** The cluster comes first. An empty list means no row had a known state. */
+export type HealthHistoryAnswer =
+  | { prometheus: "notConfigured" }
+  | { prometheus: "unavailable" }
+  | {
+      prometheus: "answered";
+      range: TimeRange;
+      rows: { label: string; intervals: HealthInterval[] }[];
+    };
+
 /**
  * MetricsRef names a cluster component or a PluginRequest in a namespace.
  * The browser uses storageKey to discard old charts on a storage cutover.

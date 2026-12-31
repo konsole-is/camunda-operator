@@ -14,6 +14,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/lib/observe/use-observe", () => ({
+  useHealthHistory: () => ({ prometheus: "notConfigured" }),
   usePodUsage: () => undefined,
   usePartitions: () => undefined,
 }));
@@ -139,6 +140,12 @@ const waitingLine = () =>
     .find((text) => text?.includes("waiting for GitOps"));
 
 describe("ClusterPage", () => {
+  it("omits health history on an unmanaged cluster without Prometheus", () => {
+    page("direct", undefined, data(false));
+    expect(screen.getByRole("region", { name: "Components" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Health history" })).toBeNull();
+  });
+
   it("shows the waiting line of the pushed claim in Git mode", async () => {
     await act(async () => {
       page("git", gitResultFor("CamundaClusterClaim/team-a/orders"));

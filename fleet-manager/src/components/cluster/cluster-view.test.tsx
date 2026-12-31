@@ -5,8 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { cloneElement, type ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
+import { QueryProvider } from "@/components/fleet/query-provider";
 import type { Step } from "@/lib/fields";
 import type { KindName, Resource } from "@/lib/k8s/kinds";
+import { useHealthHistory } from "@/lib/observe/use-observe";
 import { claimAfter, valueAt } from "@/lib/session";
 import {
   CLAIM_LABEL,
@@ -53,6 +55,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@/lib/observe/use-observe", () => ({
+  useHealthHistory: vi.fn((...args: string[]) => {
+    live.observed.push({ hook: "useHealthHistory", args });
+    return {
+      prometheus: "answered",
+      range: { start: 0, end: 21600000 },
+      rows: [],
+    };
+  }),
   usePodUsage: (...args: string[]) => {
     live.observed.push({ hook: "usePodUsage", args });
     return live.usage;
@@ -261,6 +271,94 @@ const filled: ActionSlots = Object.fromEntries(
 );
 
 describe("ClusterView", () => {
+  it("places health history between the cards and Conditions for a cluster with a claim", async () => {
+    const current = cluster();
+    current.metadata = { ...current.metadata, uid: "uid-orders" };
+    live.objects.CamundaCluster = [current];
+    render(view());
+    const headings = screen.getAllByRole("heading").map((h) => h.textContent);
+    const cards = headings.indexOf("Components");
+    expect(headings.slice(cards, cards + 3)).toEqual([
+      "Components",
+      "Health history",
+      "Conditions",
+    ]);
+    expect(live.observed).toContainEqual({
+      hook: "useHealthHistory",
+      args: ["team-a", "orders", "6h", "uid-orders"],
+    });
+    await userEvent.click(screen.getByRole("link", { name: "Brokers" }));
+    expect(window.location.search).toContain("component=zeebe");
+    expect(screen.queryByRole("region", { name: "Health history" })).toBeNull();
+  });
+
+  it("does not ask for health history for a claim alone", () => {
+    render(view({ initial: data({ cluster: undefined }) }));
+    expect(live.observed.map((o) => o.hook)).not.toContain("useHealthHistory");
+    expect(screen.queryByRole("region", { name: "Health history" })).toBeNull();
+  });
+
+  it("keeps the selected range but drops an outage when the live cluster is replaced", async () => {
+    const real = await vi.importActual<
+      typeof import("@/lib/observe/use-observe")
+    >("@/lib/observe/use-observe");
+    const initial = data();
+    const page = (uid: string, resourceVersion: string) => {
+      const current = cluster();
+      current.metadata = { ...current.metadata, uid, resourceVersion };
+      live.objects.CamundaCluster = [current];
+      return <QueryProvider>{view({ initial })}</QueryProvider>;
+    };
+    const history = (hours: number, outage: boolean) => {
+      const end = hours * 3_600_000;
+      const intervals = [{ start: 0, end, state: "Not ready" }];
+      return Response.json({
+        history: {
+          prometheus: "answered",
+          range: { start: 0, end, stepSeconds: 30 },
+          rows: outage ? [{ label: "Cluster", intervals }] : [],
+        },
+      });
+    };
+    const next = Promise.withResolvers<Response>();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(history(6, false))
+      .mockResolvedValueOnce(history(24, true))
+      .mockReturnValueOnce(next.promise);
+    vi.stubGlobal("fetch", fetch);
+    vi.mocked(useHealthHistory).mockImplementation(real.useHealthHistory);
+    try {
+      const { rerender } = render(page("old", "1"));
+      const range = await screen.findByRole("combobox", { name: "Range" });
+      await userEvent.selectOptions(range, "24h");
+      const outage = await screen.findByRole("img", {
+        name: /^Cluster\. Not ready/,
+      });
+      rerender(page("old", "2"));
+      expect(screen.getByRole("img", { name: /^Cluster\. Not ready/ })).toBe(
+        outage,
+      );
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      rerender(page("replacement", "3"));
+      expect(screen.queryByRole("img", { name: /^Cluster\./ })).toBeNull();
+      expect(screen.getByRole("combobox", { name: "Range" })).toHaveProperty(
+        "value",
+        "24h",
+      );
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fetch.mock.calls[2][0]).toBe(fetch.mock.calls[1][0]);
+      next.resolve(history(24, false));
+      expect(
+        await screen.findByText("No health data for this range."),
+      ).toBeTruthy();
+    } finally {
+      vi.mocked(useHealthHistory).mockReset();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("a managed cluster shows the header, the four tabs, and empty action slots", async () => {
     const { container } = render(view());
     expect(
