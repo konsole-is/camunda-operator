@@ -88,11 +88,19 @@ jobs:
         id: run-journeys
         run: make fleet-journeys FLEET_PLAYWRIGHT_FLAGS=--with-deps
 
+      # The journeys above need the app without login.
+      - name: Turn the login on
+        run: make fleet-harness-login
+
+      - name: Run the journeys of the login
+        id: run-login-journeys
+        run: make fleet-login-journeys
+
       # The output of a failed journey holds the text of the page at the
       # failure (error-context.md), its trace, and its screenshot. The
       # delete journey adds the state of its objects before its cleanup.
       - name: Upload the journey failures
-        if: ${{ failure() && steps.run-journeys.outcome == 'failure' }}
+        if: ${{ failure() && (steps.run-journeys.outcome == 'failure' || steps.run-login-journeys.outcome == 'failure') }}
         uses: actions/upload-artifact@v7
         with:
           name: journey-failures
@@ -125,7 +133,9 @@ jobs:
             "camunda-operator-system deployment/camunda-operator-fleet-manager" \
             "camunda-operator-system deployment/camunda-operator-controller-manager" \
             "fleet-harness deployment/fakeplugin" \
-            "fleet-harness deployment/git"; do
+            "fleet-harness deployment/git" \
+            "fleet-harness deployment/ingress-controller" \
+            "fleet-harness deployment/keycloak"; do
             read -r namespace workload <<< "${target}"
             echo "=== logs of ${workload} in ${namespace}"
             kubectl logs -n "${namespace}" "${workload}" --all-containers --tail=300 || true

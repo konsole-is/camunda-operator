@@ -91,7 +91,7 @@
     {
       // A YAML image field: the marker, then `image: <image>:<version>`.
       customType: "regex",
-      managerFilePatterns: ["/^test/e2e/testdata/.*\\.yaml$/"],
+      managerFilePatterns: ["/^test/e2e/testdata/.*\\.yaml$/", "/^fleet-manager/e2e/harness/.*\\.yaml$/"],
       matchStrings: [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s*\\n\\s*image:\\s*\\S+:(?<currentValue>\\S+)",
       ],
@@ -205,7 +205,7 @@
       // supported-version decision the operator makes on purpose. The custom
       // manager of fleet-manager/Dockerfile is not an e2e pin.
       matchManagers: ["custom.regex"],
-      matchFileNames: ["!fleet-manager/**"],
+      matchFileNames: ["!fleet-manager/Dockerfile"],
       matchUpdateTypes: ["major", "minor"],
       enabled: false,
     },
@@ -218,13 +218,13 @@
       // without it the minor and the patch share one update, and the rule
       // above drops it whole.
       matchManagers: ["custom.regex"],
-      matchFileNames: ["!fleet-manager/**"],
+      matchFileNames: ["!fleet-manager/Dockerfile"],
       separateMinorPatch: true,
       groupName: "e2e-image-pins",
     },
     {
-      // curl, aws-cli, RustFS, and Keycloak are test fixtures with no minor to
-      // hold. Camunda 8.9 supports every Keycloak 26.x, and the major stays
+      // curl, aws-cli, RustFS, Keycloak, and Traefik are test fixtures with no
+      // minor to hold. Camunda 8.9 supports every Keycloak 26.x, and the major stays
       // off above. The Keycloak of the management plane flow has a bound of
       // its own below.
       matchDepNames: [
@@ -233,6 +233,7 @@
         "rustfs/rustfs",
         "quay.io/keycloak/keycloak",
         "camunda/keycloak",
+        "traefik",
       ],
       matchUpdateTypes: ["minor"],
       enabled: true,

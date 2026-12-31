@@ -861,7 +861,15 @@ fleet-harness-check: ## Check the fake plugin outputs, the Git apply loop, and t
 
 .PHONY: fleet-journeys
 fleet-journeys: fleet-playwright ## Run the fleet manager journeys on the harness cluster and write fleet-manager/ui-journeys.
-	$(FLEET_DIR)/e2e/harness/journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts
+	$(FLEET_DIR)/e2e/harness/journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts --project=journeys
+
+.PHONY: fleet-harness-login
+fleet-harness-login: ## Turn the login of the fleet manager on in the harness cluster, with Keycloak and an Ingress. Run it after fleet-journeys. CI only.
+	$(FLEET_DIR)/e2e/harness/login-up.sh
+
+.PHONY: fleet-login-journeys
+fleet-login-journeys: fleet-playwright ## Run the journeys of the login on the harness cluster and add them to fleet-manager/ui-journeys. Needs fleet-harness-login.
+	$(FLEET_DIR)/e2e/harness/login-journeys.sh "$(FLEET_PNPM_BIN)" exec playwright test -c playwright.journeys.config.ts --project=login-journeys
 
 .PHONY: docker-build-fleet
 docker-build-fleet: ## Build the fleet manager image.

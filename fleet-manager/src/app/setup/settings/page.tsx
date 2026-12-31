@@ -3,6 +3,7 @@ import { MetricsServerLine } from "@/components/setup/metrics-server-line";
 import { PermissionsTable } from "@/components/setup/permissions-table";
 import { SettingsForm } from "@/components/setup/settings-form";
 import { requirePage } from "@/lib/auth/access";
+import { authConfig } from "@/lib/auth/config";
 import { KindMap } from "@/lib/k8s/kinds";
 import { metricsServerFound } from "@/lib/observe/kube";
 import { listSecretRefs } from "@/lib/secrets";
@@ -65,7 +66,11 @@ export default async function SettingsPage() {
       </section>
       <section className="max-w-2xl space-y-3">
         <h2 className={HEADING}>Access</h2>
-        <AccessSection namespace={namespace} serviceName={appServiceName()} />
+        <AccessSection
+          namespace={namespace}
+          serviceName={appServiceName()}
+          externalUrl={authConfig()?.externalUrl}
+        />
       </section>
       <section className="space-y-3">
         <h2 className={HEADING}>Permissions</h2>
