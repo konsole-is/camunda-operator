@@ -17,7 +17,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
-import { equalJSON } from "@/lib/policy/json";
+import { matchesWrittenSpec } from "@/lib/policy/written-spec";
 import { inOrder } from "@/lib/serial";
 import { apiErrorsOf, existsError, reasonOf, staleError } from "./errors";
 import { type GitAuthor, gitCredentials } from "./git-auth";
@@ -361,19 +361,19 @@ export function gitWriter(options: GitWriterOptions): Writer {
         const live = annotations?.[REVISION_ANNOTATION];
         // A manual edit can leave the revision annotation unchanged.
         if (
-          ref.kind === "CamundaManagementRelease" &&
-          change.apply.some(
-            (o) => o.kind === "CamundaManagementClusterClaim",
-          ) &&
+          (ref.kind === "CamundaManagementRelease" ||
+            ref.kind === "CamundaManagementClusterClaim") &&
+          change.apply.length > 0 &&
           manifest !== undefined &&
           (manifest.apiVersion !== ref.apiVersion ||
             manifest.kind !== ref.kind ||
             manifest.metadata?.name !== ref.name ||
-            !equalJSON(manifest.spec, object.spec))
+            manifest.metadata?.namespace !== ref.namespace ||
+            !matchesWrittenSpec(ref.kind, object.spec, manifest.spec))
         ) {
           errors.push({
             code: "Conflict",
-            message: `${file} in ${target.url} differs from the live management release. Wait for GitOps to apply it or correct the file, then open the page again.`,
+            message: `${file} in ${target.url} differs from the live ${ref.kind} ${ref.name}. Wait for GitOps to apply it or correct the file, then open the page again.`,
             ref,
           });
           continue;

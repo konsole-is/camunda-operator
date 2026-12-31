@@ -26,6 +26,7 @@ import { mergeCluster, type Merged } from "@/lib/merge";
 import {
   byCodeUnit,
   type DeletionChoice,
+  matchesWrittenSpec,
   type PluginSelection,
   releaseAllowed,
 } from "@/lib/policy";
@@ -572,19 +573,6 @@ export function withoutClaimValue(
   return { ...draft, claim: { ...claim, spec: claim.spec ?? {} } };
 }
 
-// CLAIM_DEFAULTS holds each default of the CRD of the claim. The API server
-// adds one to an object that a write sent without it.
-const CLAIM_DEFAULTS: Record<string, unknown> = {
-  "secretKeyRef.name": "",
-  "configMapKeyRef.name": "",
-  "secretRef.name": "",
-  "configMapRef.name": "",
-  "fileKeyRef.optional": false,
-  "retained.completed": 7,
-  "retained.failed": 3,
-  "persistentVolumeClaimRetentionPolicy.whenDeleted": "Delete",
-};
-
 // The clocks of the browser and of the API server can differ by this much.
 const CLOCK_ALLOWANCE_MS = 60_000;
 
@@ -610,30 +598,7 @@ export function isWrittenClaim(
  * sent with the defaults that the API server adds, and nothing else.
  */
 export function holdsWrittenSpec(live: unknown, sent: unknown): boolean {
-  return holdsSent(live, sent, "spec");
-}
-
-function holdsSent(live: unknown, sent: unknown, parent: string): boolean {
-  if (Array.isArray(sent))
-    return (
-      Array.isArray(live) &&
-      live.length === sent.length &&
-      sent.every((item, i) => holdsSent(live[i], item, parent))
-    );
-  if (typeof sent !== "object" || sent === null) return live === sent;
-  if (typeof live !== "object" || live === null || Array.isArray(live))
-    return false;
-  const fields = sent as Record<string, unknown>;
-  // The parameters of a selection are free JSON and get no default.
-  const defaults = parent === "plugins" ? {} : CLAIM_DEFAULTS;
-  return (
-    Object.entries(live).every(([key, value]) =>
-      Object.hasOwn(fields, key)
-        ? holdsSent(value, fields[key], parent === "plugins" ? parent : key)
-        : Object.hasOwn(defaults, `${parent}.${key}`) &&
-          value === defaults[`${parent}.${key}`],
-    ) && Object.keys(fields).every((key) => Object.hasOwn(live, key))
-  );
+  return matchesWrittenSpec("CamundaClusterClaim", live, sent);
 }
 
 /**
