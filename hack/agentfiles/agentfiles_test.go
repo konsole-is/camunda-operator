@@ -5,11 +5,12 @@ package agentfiles
 import (
 	"os"
 	"path/filepath"
-	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"sigs.k8s.io/yaml"
 )
 
 // maxBytes is where Antigravity cuts off a rule file or the body of a skill.
@@ -26,39 +27,38 @@ func TestAGENTSFitsInEveryAgent(t *testing.T) {
 }
 
 func TestEachSkillLoadsInEveryAgent(t *testing.T) {
-	skills := skillDirs(t, ".agents/skills")
+	skills, err := os.ReadDir(filepath.Join(root, ".agents/skills"))
+	require.NoError(t, err)
 	require.NotEmpty(t, skills)
 
-	frontmatter := regexp.MustCompile(`\A---\nname: (\S+)\ndescription: \S.*\n---\n`)
-
 	for _, skill := range skills {
-		t.Run(skill, func(t *testing.T) {
-			content, err := os.ReadFile(filepath.Join(root, ".agents/skills", skill, "SKILL.md"))
+		t.Run(skill.Name(), func(t *testing.T) {
+			content, err := os.ReadFile(filepath.Join(root, ".agents/skills", skill.Name(), "SKILL.md"))
 			require.NoError(t, err)
 
-			match := frontmatter.FindSubmatch(content)
-			require.NotNil(t, match, "SKILL.md must start with a name and a description")
+			parts := strings.SplitN(string(content), "---\n", 3)
+			require.Len(t, parts, 3, "SKILL.md must start with a frontmatter block")
+			require.Empty(t, parts[0], "SKILL.md must start with a frontmatter block")
 
-			assert.Equal(t, skill, string(match[1]), "the name must be the name of the folder")
+			var frontmatter struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+			}
+			require.NoError(t, yaml.Unmarshal([]byte(parts[1]), &frontmatter))
+
+			assert.Equal(t, skill.Name(), frontmatter.Name, "the name must be the name of the folder")
+			assert.NotEmpty(t, frontmatter.Description)
 			assert.LessOrEqual(t, len(content), maxBytes, "move detail into the references folder of the skill")
 		})
 	}
 }
 
 func TestClaudeCodeReadsTheSameSkills(t *testing.T) {
-	assert.Equal(t, skillDirs(t, ".agents/skills"), skillDirs(t, ".claude/skills"))
-}
-
-func skillDirs(t *testing.T, dir string) []string {
-	t.Helper()
-
-	entries, err := os.ReadDir(filepath.Join(root, dir))
+	want, err := filepath.EvalSymlinks(filepath.Join(root, ".agents/skills"))
 	require.NoError(t, err)
 
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		names = append(names, entry.Name())
-	}
+	got, err := filepath.EvalSymlinks(filepath.Join(root, ".claude/skills"))
+	require.NoError(t, err)
 
-	return names
+	assert.Equal(t, want, got, ".claude/skills must be a symlink to .agents/skills")
 }

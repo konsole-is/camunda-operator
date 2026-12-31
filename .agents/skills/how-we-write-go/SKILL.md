@@ -7,7 +7,7 @@ description: Use when about to write, review, or modify any Go code in this repo
 
 ## Rules in a file of their own
 
-These rules are part of this skill. Read the file before you do the work in the left column.
+These rules are part of this skill. Read the file before you do the work in the left column, and before you review a diff that does it.
 
 | Before you ... | Read |
 | --- | --- |

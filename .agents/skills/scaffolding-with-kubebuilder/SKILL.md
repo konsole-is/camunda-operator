@@ -1,13 +1,13 @@
 ---
 name: scaffolding-with-kubebuilder
-description: Use when you add or remove a CRD kind, an API group or version, a controller, or a webhook in this repository, run any kubebuilder command, edit PROJECT, write kubebuilder markers on an API type, or change what the Helm chart, install.yaml, or the published images hold.
+description: Use when you add or remove a CRD kind, an API group or version, a controller, or a webhook in this repository, run any kubebuilder command, edit PROJECT, write kubebuilder markers on an API type, change what the Helm chart, install.yaml, or an image holds, or build, publish, or deploy one of them.
 ---
 
 # Scaffolding with Kubebuilder
 
 `AGENTS.md` holds the rules that apply to every change, such as the files that you never edit. This skill holds the steps for scaffold work.
 
-Before you change what the Helm chart, `install.yaml`, or a published image holds, read [`references/distribution.md`](references/distribution.md).
+Before you change what the Helm chart, `install.yaml`, or an image holds, and before you build, publish, or deploy one of them, read [`references/distribution.md`](references/distribution.md).
 
 ## The layout of this repository
 

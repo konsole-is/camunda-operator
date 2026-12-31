@@ -19,7 +19,7 @@ into a skill, or into the `references/` folder of a skill, before a file reaches
 | --- | --- |
 | Write, change, or review any Go code | `how-we-write-go` |
 | Write, edit, or delete a comment in code, or review a diff that changes comments. In Go, `how-we-write-go` adds rules to it | `feature-dev-workflow:writing-code-comments` |
-| Add or remove a CRD kind, a controller, or a webhook, run a `kubebuilder` command, edit `PROJECT`, write a kubebuilder marker, or change what the Helm chart, `install.yaml`, or a published image holds | `scaffolding-with-kubebuilder` |
+| Add or remove a CRD kind, a controller, or a webhook, run a `kubebuilder` command, edit `PROJECT`, write a kubebuilder marker, change what the Helm chart, `install.yaml`, or an image holds, or build, publish, or deploy one of them | `scaffolding-with-kubebuilder` |
 | Write or edit the user docs: `docs/`, `README.md`, `dist/chart/README.md`, CRD field descriptions | `writing-operator-docs` |
 | Write or edit other prose: error and condition messages, commit bodies | `simple-english:simple-english` |
 | Write or change Camunda application config (env vars, Spring properties) | `verifying-camunda-app-config` |
@@ -51,7 +51,8 @@ Code reads it through the symlink `.claude/skills`. Add a new project skill to `
 
 The skills with a prefix come from plugins, and the prefix is the name of the plugin. Antigravity
 lists these skills without the prefix. For example, `ocf:building-components` is
-`building-components` there. If your list of skills does not have a skill of the table, its plugin is
+`building-components` there. Some plugin skills are longer than the limit of Antigravity, so open the
+`SKILL.md` of a plugin skill there and read it to the end. If your list of skills does not have a skill of the table, its plugin is
 not installed. Tell the user, and give them the commands in [Plugins](#plugins).
 
 The operator uses the operator component framework (ocf):
@@ -63,7 +64,8 @@ Use the `camunda-docs` MCP server for every question about Camunda behavior. Do 
 ## Plugins
 
 Claude Code reads the plugins from `.claude/settings.json` and offers to install them. A hook reports
-a plugin that is not installed.
+a plugin that is not installed. Superpowers is not in that file. Install it with
+`claude plugin install superpowers@claude-plugins-official`.
 
 Codex and Antigravity need these commands one time for each user. The ocf plugin must have the ocf
 version of `go.mod`, so that its skills describe the API that this repository compiles against. Run
@@ -206,14 +208,17 @@ Two traps that cost time before:
 
 ## Project Structure
 
-**Single-group layout (default):**
+This repository is multigroup. The core kinds are at `api/v1`. Every other group is at
+`api/<group>/<version>`, for example `api/plugins/v1alpha1`.
+
 ```
 cmd/main.go                    Manager entry (flags, manager, webhooks)
 internal/reconcilers/*         Setup registers every reconciler; cmd/main.go and hack/fleetscenarios call it
 api/go.mod                     The api module; consumers import it without the operator's dependencies
 conformance/go.mod             The conformance module; plugin repositories import it without the operator's dependencies
-api/<version>/*_types.go       CRD schemas (+kubebuilder markers)
-api/<version>/zz_generated.*   Auto-generated (DO NOT EDIT)
+api/v1/*_types.go              CRD schemas of the core kinds (+kubebuilder markers)
+api/<group>/<version>/*        CRD schemas of the other groups
+api/**/zz_generated.*          Auto-generated (DO NOT EDIT)
 internal/controller/*          Reconciliation logic
 internal/webhook/*             Validation/defaulting (if present)
 config/crd/bases/*             Generated CRDs (DO NOT EDIT)

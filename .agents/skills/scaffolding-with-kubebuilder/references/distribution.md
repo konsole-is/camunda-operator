@@ -62,7 +62,7 @@ hand edits. `dist/chart/Chart.yaml` and
 these two are the only `dist/` files checked into this repository
 (`.gitignore` excludes the rest of `dist/**/*`).
 
-**Releasing:** follow [`RELEASING.md`](RELEASING.md). Run the **Prepare release**
+**Releasing:** follow `RELEASING.md` at the root of the repository. Run the **Prepare release**
 workflow first. It pins the api and conformance modules in the root `go.mod`
 and the api module in `conformance/go.mod`, and the release workflow fails if
 a pin does not match the tag.
