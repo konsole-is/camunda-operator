@@ -55,4 +55,6 @@ type Input struct {
 type Components struct {
 	Requests          *component.Component
 	ManagementCluster *component.Component
+	// PlaneBlocked permits only suspension while the plane waits for request outputs or a release.
+	PlaneBlocked bool
 }

@@ -30,7 +30,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
 )
 
-// ReleaseWait names the first required request that has not accepted a release move.
+// ReleaseWait names the first required request that has not accepted the selected release.
 // A request can still serve the old outputs while its backing server refuses a change.
 func ReleaseWait(claim client.Object, in Input) string {
 	for _, selection := range in.Order {

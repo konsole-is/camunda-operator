@@ -190,7 +190,9 @@ kubectl annotate camundamanagementcluster my-plane -n my-plane-ns camunda.io/hub
 
 ## The plane
 
-The claim creates the `CamundaManagementCluster` `<claim>` when the request of each option reports its outputs. The plane gets these fields from the claim:
+The claim creates a `CamundaManagementCluster` named `<claim>` once its requests supply the required outputs. Before creation or a release move, the database request must also report `Ready=True` for its current settings. If a move stalls on a database refusal, set `spec.suspend: true` on the claim to stop the current plane. The plane keeps its previous release until the move can proceed.
+
+The plane gets these fields from the claim:
 
 | Field of the `CamundaManagementCluster` | Value |
 | --- | --- |

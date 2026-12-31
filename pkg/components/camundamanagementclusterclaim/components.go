@@ -34,12 +34,12 @@ func Build(in Input) (Components, error) {
 		return Components{}, fmt.Errorf("building the requests component: %w", err)
 	}
 
-	plane, err := managementClusterComponent(in)
+	plane, blocked, err := managementClusterComponent(in)
 	if err != nil {
 		return Components{}, fmt.Errorf("building the management cluster component: %w", err)
 	}
 
-	return Components{Requests: requests, ManagementCluster: plane}, nil
+	return Components{Requests: requests, ManagementCluster: plane, PlaneBlocked: blocked}, nil
 }
 
 // RequestsInput returns the input of the requests component of the claim of

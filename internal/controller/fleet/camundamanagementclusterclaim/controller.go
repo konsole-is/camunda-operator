@@ -16,7 +16,7 @@ limitations under the License.
 
 // Package camundamanagementclusterclaim expands a
 // CamundaManagementClusterClaim into one PluginRequest for each selection
-// and, once every request with a slot has its outputs, a
+// and, once the requests supply their outputs and accept the release, a
 // CamundaManagementCluster named after the claim. It refuses a claim that
 // its Environment does not allow, or from which no valid plane can be
 // written, and records the policy of the Environment on the claim before it
@@ -28,10 +28,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/tools/events"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -39,6 +41,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/claimpolicy"
@@ -217,6 +220,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		}
 	}
 
+	if reconcileErr == nil {
+		reconcileErr = r.reconcileSuspension(ctx, in, comps.PlaneBlocked)
+	}
+
 	// A component joins the messages of its requests, and the claim schema
 	// caps the message of a condition.
 	conditions.BoundMessages(claim.Status.Conditions)
@@ -238,6 +245,43 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	return ctrl.Result{}, reconcileErr
+}
+
+// A blocked release move must still let the owner stop the current plane.
+// A separate manager can give up suspend once the full apply resumes.
+func (r *Reconciler) reconcileSuspension(ctx context.Context, in components.Input, blocked bool) error {
+	live := in.Live
+	if live == nil || !live.DeletionTimestamp.IsZero() || !metav1.IsControlledBy(live, in.Claim) {
+		return nil
+	}
+
+	manager := fleetv1alpha1.FieldManagerPrefixPlaneClaim + "suspend/" + string(in.Claim.UID)
+	patch := &unstructured.Unstructured{Object: map[string]any{}}
+	switch {
+	case blocked && in.Claim.Spec.Suspend && !live.Spec.Suspend:
+		patch.Object["spec"] = map[string]any{"suspend": true}
+	case !blocked && !in.Claim.Spec.Suspend && live.Spec.Suspend:
+		if !slices.ContainsFunc(live.ManagedFields, func(entry metav1.ManagedFieldsEntry) bool {
+			return entry.Manager == manager
+		}) {
+			return nil
+		}
+	default:
+		return nil
+	}
+	patch.SetGroupVersionKind(v1.GroupVersion.WithKind("CamundaManagementCluster"))
+	patch.SetName(live.Name)
+	patch.SetNamespace(live.Namespace)
+	patch.SetUID(live.UID)
+	patch.SetResourceVersion(live.ResourceVersion)
+	if err := r.Apply(
+		ctx, client.ApplyConfigurationFromUnstructured(patch),
+		client.FieldOwner(manager), client.ForceOwnership,
+	); err != nil {
+		return fmt.Errorf("applying suspension on CamundaManagementCluster %s: %w", live.Name, err)
+	}
+
+	return nil
 }
 
 // recordSnapshot adds the finalizer to claim with an update, then stages

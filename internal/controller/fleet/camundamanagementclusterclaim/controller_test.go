@@ -260,8 +260,20 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 			g.Expect(plane.Spec.ReleaseRef).To(Equal("plane"))
 		}, consistently, interval).Should(Succeed())
 
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.Suspend = true })
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.Suspend).To(BeTrue(), "claim status: %#v", latest(g, claim).Status.Conditions)
+			g.Expect(plane.Spec.ReleaseRef).To(Equal(first.Spec.ReleaseRef))
+			g.Expect(plane.Spec.Identity).To(Equal(first.Spec.Identity))
+		})
 		plugin.release(pluginstartup.RegistrationManagementDatabaseServer)
 		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.ReleaseRef).To(Equal("canary"))
+			g.Expect(plane.Spec.Suspend).To(BeTrue())
+		})
+		update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) { c.Spec.Suspend = false })
+		eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+			g.Expect(plane.Spec.Suspend).To(BeFalse())
 			g.Expect(plane.Spec.ReleaseRef).To(Equal("canary"))
 		})
 	})

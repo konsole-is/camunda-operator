@@ -120,28 +120,30 @@ func hubField(field func(*v1.HubSpec) *string) slotField {
 // managementClusterComponent builds the component of the
 // CamundaManagementCluster of the claim. It waits for RequestsReady, and it
 // holds back each apply while a field that the plane requires has no value.
-func managementClusterComponent(in Input) (*component.Component, error) {
+func managementClusterComponent(in Input) (*component.Component, bool, error) {
 	desired, waiting, err := managementCluster(in)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 
-	if waiting == "" && in.Live != nil && in.Live.Spec.ReleaseRef != in.ReleaseRef {
+	if waiting == "" && (in.Live == nil || in.Live.Spec.ReleaseRef != in.ReleaseRef) {
 		if reason := claimrequests.ReleaseWait(in.Claim, RequestsInput(in)); reason != "" {
 			waiting = reason
 		}
 	}
 	resource, err := camundamanagementcluster.NewBuilder(desired).WithGuard(waitFor(waiting)).Build()
 	if err != nil {
-		return nil, fmt.Errorf("building the CamundaManagementCluster %s: %w", desired.Name, err)
+		return nil, false, fmt.Errorf("building the CamundaManagementCluster %s: %w", desired.Name, err)
 	}
 
-	return component.NewComponentBuilder().
+	comp, err := component.NewComponentBuilder().
 		WithName(managementClusterComponentName).
 		WithConditionType(component.ConditionType(fleetv1alpha1.ConditionManagementClusterReady)).
 		WithPrerequisite(component.DependsOn(component.ConditionType(fleetv1alpha1.ConditionPlaneRequestsReady))).
 		WithResource(resource, component.BlockOnForeignController()).
 		Build()
+
+	return comp, waiting != "", err
 }
 
 // waitFor returns the guard of the CamundaManagementCluster. It blocks with

@@ -286,7 +286,7 @@ func TestManagementClusterWaitsWhileARequiredFieldHasNoValue(t *testing.T) {
 func TestManagementClusterComponentHoldsTheApplyWhileADatabaseIsMissing(t *testing.T) {
 	in := fullInput(t)
 	notReady(in, databaseSection)
-	assertPlaneBlocked(t, in, "waiting for the outputs of management-database")
+	assertPlaneUpdateBlocked(t, in, "waiting for the outputs of management-database")
 }
 
 func TestReleaseMoveWaitsForRegistrationWithoutSlot(t *testing.T) {
@@ -368,17 +368,28 @@ func TestReleaseMoveWaitsForDatabaseEvenWithOutputs(t *testing.T) {
 		}
 		request.Status.Conditions = append(request.Status.Conditions, ready)
 	}
+	assertPlaneUpdateBlocked(t, in, "VersionChangeRefused")
+}
+
+func TestPlaneCreationWaitsForDatabaseEvenWithOutputs(t *testing.T) {
+	in := withoutAccess(fullInput(t))
+	in.ReleaseRef = "canary"
+	in.Registrations = slices.Clone(in.Registrations)
+	in.Registrations[0].Spec.Parameters = &apiextensionsv1.JSON{
+		Raw: []byte(`{"properties":{"releaseRef":{"type":"string"}}}`),
+	}
+	request := &in.Requests[0]
+	request.Spec.Parameters = &apiextensionsv1.JSON{Raw: []byte(`{"releaseRef":"canary"}`)}
+	request.Status.Conditions = append(request.Status.Conditions, metav1.Condition{
+		Type: v1.ConditionReady, Status: metav1.ConditionFalse, ObservedGeneration: request.Generation,
+		Reason: "VersionChangeRefused", Message: "The running server uses PostgreSQL 17",
+	})
 	assertPlaneBlocked(t, in, "VersionChangeRefused")
 }
 
-func assertPlaneBlocked(t *testing.T, in Input, reason string) {
+func assertPlaneUpdateBlocked(t *testing.T, in Input, reason string) {
 	t.Helper()
 	in.Claim.UID = "claim-uid"
-	in.Claim.Status.Conditions = []metav1.Condition{{
-		Type:   fleetv1alpha1.ConditionPlaneRequestsReady,
-		Status: metav1.ConditionTrue,
-		Reason: "Healthy",
-	}}
 	in.Live = &v1.CamundaManagementCluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      in.Claim.Name,
@@ -400,6 +411,16 @@ func assertPlaneBlocked(t *testing.T, in Input, reason string) {
 		},
 	}
 
+	assertPlaneBlocked(t, in, reason)
+}
+
+func assertPlaneBlocked(t *testing.T, in Input, reason string) {
+	t.Helper()
+	in.Claim.Status.Conditions = []metav1.Condition{{
+		Type:   fleetv1alpha1.ConditionPlaneRequestsReady,
+		Status: metav1.ConditionTrue,
+		Reason: "Healthy",
+	}}
 	scheme := runtime.NewScheme()
 	require.NoError(t, fleetv1alpha1.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
@@ -409,10 +430,12 @@ func assertPlaneBlocked(t *testing.T, in Input, reason string) {
 			writes++
 		}
 	}
-	c := fake.NewClientBuilder().
-		WithScheme(scheme).
+	builder := fake.NewClientBuilder()
+	if in.Live != nil {
+		builder.WithObjects(in.Live.DeepCopy())
+	}
+	c := builder.WithScheme(scheme).
 		WithRESTMapper(testrestmapper.TestOnlyStaticRESTMapper(scheme)).
-		WithObjects(in.Live.DeepCopy()).
 		WithInterceptorFuncs(interceptor.Funcs{
 			Create: func(ctx context.Context, w client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
 				count(obj)
