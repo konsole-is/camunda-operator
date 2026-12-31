@@ -138,7 +138,11 @@ export type VolumeCapacityAnswer = VolumeCapacityData | Unavailable | "unread";
  */
 export type MetricsAnswer =
   | { prometheus: "notConfigured" }
-  | { prometheus: "unavailable"; volumeCapacity?: "unread" }
+  | {
+      prometheus: "unavailable";
+      volumeCapacity?: "unread";
+      errors?: ChartError[];
+    }
   | {
       prometheus: "answered";
       charts: MetricChartData[];

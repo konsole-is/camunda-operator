@@ -9,6 +9,13 @@ type Servers = {
   databaseServerConfigs: readonly Resource<"DatabaseServerConfig">[];
 };
 
+export function blockedFromStorage(cluster: Resource<"CamundaCluster">) {
+  const reason = cluster.status?.conditions?.find(
+    (c) => c.type === "Ready",
+  )?.reason;
+  return reason === "StorageAlreadyAttached" || reason === "WaitingForHandover";
+}
+
 /**
  * managedStorage returns the server that publishes the storage contract
  * and the selector of its instance pods. A contract without a live owner

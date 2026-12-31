@@ -18,6 +18,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type {
+  ChartError,
   MetricsAnswer,
   MetricsRange,
   MetricsRef,
@@ -221,6 +222,7 @@ function HistoryBody({
         {charts.volumeCapacity && (
           <VolumeCapacity data={charts.volumeCapacity} range={range} />
         )}
+        <QueryErrors errors={charts.errors} />
       </>
     );
   }
@@ -253,20 +255,25 @@ function HistoryBody({
           ))}
         </div>
       )}
-      {charts.errors.length > 0 && (
-        <div className="flex flex-col gap-1">
-          <h4 className="text-sm font-medium text-text">
-            Queries that do not render
-          </h4>
-          <ul className="flex flex-col gap-1 text-sm text-warn">
-            {charts.errors.map((e) => (
-              <li key={`${e.declaredBy}/${e.label}`}>
-                {`${e.label}, declared by ${e.declaredBy}: ${e.error}`}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <QueryErrors errors={charts.errors} />
+    </div>
+  );
+}
+
+function QueryErrors({ errors }: { errors?: ChartError[] }) {
+  if (!errors?.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <h4 className="text-sm font-medium text-text">
+        Queries that do not render
+      </h4>
+      <ul className="flex flex-col gap-1 text-sm text-warn">
+        {errors.map((e) => (
+          <li key={`${e.declaredBy}/${e.label}`}>
+            {`${e.label}, declared by ${e.declaredBy}: ${e.error}`}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

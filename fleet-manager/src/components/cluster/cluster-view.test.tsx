@@ -1810,6 +1810,26 @@ describe("Component detail", () => {
     },
   );
 
+  it.each(["StorageAlreadyAttached", "WaitingForHandover"])(
+    "hides the holder's storage detail while this cluster reports %s",
+    (reason) => {
+      const blocked = cluster({ labels: {}, spec: managed.cluster.spec });
+      blocked.status!.conditions = [condition("Ready", "False", reason)];
+      window.history.replaceState(null, "", "?tab=overview&component=storage");
+      render(
+        view({ initial: data({ ...managed, cluster: blocked, claims: [] }) }),
+      );
+      expect(
+        screen.queryByRole("region", { name: "Secondary storage" }),
+      ).toBeNull();
+      expect(
+        within(components()).queryByRole("article", {
+          name: "Secondary storage",
+        }),
+      ).toBeNull();
+    },
+  );
+
   it("adds no storage card for an external search engine", () => {
     render(
       view({

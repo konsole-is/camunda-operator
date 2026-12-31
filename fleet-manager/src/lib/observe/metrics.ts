@@ -73,9 +73,11 @@ export function chartsOf(
   const noVolumeAnswer =
     capacity === "unavailable" || capacity === "unread" || !capacity;
   if (queried && noVolumeAnswer && answers.every((a) => a === "unavailable")) {
-    return capacity === "unread"
-      ? { prometheus: "unavailable", volumeCapacity: "unread" }
-      : { prometheus: "unavailable" };
+    return {
+      prometheus: "unavailable",
+      ...(capacity === "unread" && { volumeCapacity: capacity }),
+      ...(errors.length > 0 && { errors: [...errors] }),
+    };
   }
   const charts = defs.flatMap((def, i) => {
     const answer = answers[i];

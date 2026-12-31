@@ -44,7 +44,10 @@ import { type SectionClaim, sectionComponents } from "@/lib/claims/sections";
 import { clusterFields } from "@/lib/fields";
 import type { WriteMode } from "@/lib/write/types";
 import { mergeCluster } from "@/lib/merge";
-import { managedStorage } from "@/lib/observe/managed-storage";
+import {
+  blockedFromStorage,
+  managedStorage,
+} from "@/lib/observe/managed-storage";
 import { usePartitions, usePodUsage } from "@/lib/observe/use-observe";
 import { runningBackup, runningRestore } from "@/lib/policy/backups";
 import { ActionSlot, rowActionsOf } from "./action-slot";
@@ -557,12 +560,13 @@ export function ClusterView({
       })
     : [];
   const storage =
-    live &&
-    managedStorage(storageObject, {
-      searchServers: searchServers.items,
-      databaseServers: databaseServers.items,
-      databaseServerConfigs: databaseServerConfigs.items,
-    });
+    live && !blockedFromStorage(live)
+      ? managedStorage(storageObject, {
+          searchServers: searchServers.items,
+          databaseServers: databaseServers.items,
+          databaseServerConfigs: databaseServerConfigs.items,
+        })
+      : undefined;
   const storageSection = sectionList.find((s) =>
     sections.items.some(
       (section) =>

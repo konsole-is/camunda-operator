@@ -4,7 +4,7 @@ import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { get, list } from "@/lib/k8s/read";
 import { CLAIM_LABEL } from "@/lib/labels";
-import { managedStorage } from "./managed-storage";
+import { blockedFromStorage, managedStorage } from "./managed-storage";
 import { promRange } from "./prometheus";
 import { podsPattern } from "./queries";
 import type {
@@ -34,13 +34,6 @@ export function podVolumes(pods: readonly Resource<"Pod">[]): string[] {
     }
   }
   return [...claims].sort();
-}
-
-function blockedFromStorage(cluster: Resource<"CamundaCluster">) {
-  const reason = cluster.status?.conditions?.find(
-    (c) => c.type === "Ready",
-  )?.reason;
-  return reason === "StorageAlreadyAttached" || reason === "WaitingForHandover";
 }
 
 /** storageVolumes follows the live cluster to the mounted claims of its storage server. */

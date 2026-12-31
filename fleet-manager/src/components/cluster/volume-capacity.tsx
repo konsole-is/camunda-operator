@@ -102,7 +102,29 @@ function VolumeRow({
 }) {
   const [open, setOpen] = useState(false);
   const { volume, used, free, percent, change } = row;
-  const empty = !volume.used.length && !volume.free.length;
+  const label = (
+    <span className="flex flex-col">
+      <span className="font-medium">
+        {data.backend}
+        {data.shared && " · Shared"}
+      </span>
+      <span className="font-mono text-xs wrap-anywhere text-muted">
+        {volume.name}
+      </span>
+    </span>
+  );
+  if (!volume.used.length && !volume.free.length) {
+    return (
+      <li className="grid items-center gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_5rem_1rem]">
+        {label}
+        <span className="text-muted">
+          {data.failed?.length
+            ? "No readings available"
+            : "No data for this range"}
+        </span>
+      </li>
+    );
+  }
   return (
     <li>
       <details
@@ -110,42 +132,24 @@ function VolumeRow({
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
         <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded py-3 hover:bg-panel-2 focus-visible:outline-info sm:grid-cols-[minmax(8rem,1fr)_minmax(12rem,1.3fr)_5rem_1rem]">
-          <span className="flex flex-col">
-            <span className="font-medium">
-              {data.backend}
-              {data.shared && " · Shared"}
-            </span>
-            <span className="font-mono text-xs wrap-anywhere text-muted">
-              {volume.name}
-            </span>
-          </span>
+          {label}
           <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-auto">
-            {empty ? (
-              <span className="text-muted">
-                {data.failed?.length
-                  ? "No readings available"
-                  : "No data for this range"}
+            <span className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
+              <span className="font-semibold">
+                {percent !== undefined ? Math.round(percent) + "%" : "–"}
               </span>
-            ) : (
-              <>
-                <span className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
-                  <span className="font-semibold">
-                    {percent !== undefined ? Math.round(percent) + "%" : "–"}
-                  </span>
-                  <span className="text-xs text-text-2">
-                    {used !== undefined ? formatBytes(used) : "–"} used ·{" "}
-                    {free !== undefined ? formatBytes(free) : "–"} free
-                  </span>
-                </span>
-                {percent !== undefined && (
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-divider">
-                    <span
-                      className={`block h-full rounded-full ${percent >= 90 ? "bg-warn" : "bg-info"}`}
-                      style={{ width: percent + "%" }}
-                    />
-                  </span>
-                )}
-              </>
+              <span className="text-xs text-text-2">
+                {used !== undefined ? formatBytes(used) : "–"} used ·{" "}
+                {free !== undefined ? formatBytes(free) : "–"} free
+              </span>
+            </span>
+            {percent !== undefined && (
+              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-divider">
+                <span
+                  className={`block h-full rounded-full ${percent >= 90 ? "bg-warn" : "bg-info"}`}
+                  style={{ width: percent + "%" }}
+                />
+              </span>
             )}
           </span>
           <span className="col-start-1 row-start-3 text-xs text-muted tabular-nums sm:col-auto sm:row-auto sm:text-right">

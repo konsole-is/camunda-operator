@@ -149,7 +149,29 @@ describe("Volume capacity", () => {
     });
     expect(panel.getByText(/Could not read used space/)).toBeTruthy();
     expect(panel.getByText(/1 GiB free/)).toBeTruthy();
+    expect(panel.getByText("one").closest("summary")).toBeNull();
+    expect(panel.getByText("two").closest("summary")).toBeTruthy();
     expect(panel.queryByText("No data for this range")).toBeNull();
+  });
+
+  it("keeps the registration error when Prometheus cannot answer the volume queries", () => {
+    render(
+      <DetailMetricsView
+        pods={[]}
+        usage={[]}
+        charts={{
+          prometheus: "unavailable",
+          errors: [
+            { label: "Writes", declaredBy: "Store", error: "Missing output" },
+          ],
+        }}
+        range="1h"
+      />,
+    );
+    expect(screen.getByText(/Prometheus did not answer/)).toBeTruthy();
+    expect(
+      screen.getByText(/Writes, declared by Store: Missing output/),
+    ).toBeTruthy();
   });
 
   it("shows a storage read error alongside a Prometheus outage", () => {

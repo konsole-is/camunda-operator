@@ -210,6 +210,10 @@ describe("chartsOf", () => {
       charts: [],
       errors,
     });
+    expect(chartsOf([], [], errors, "unavailable")).toEqual({
+      prometheus: "unavailable",
+      errors,
+    });
   });
 });
 
