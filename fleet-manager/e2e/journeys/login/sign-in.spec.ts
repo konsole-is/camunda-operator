@@ -90,6 +90,7 @@ test("a cluster manager signs in through Keycloak and changes a cluster, but get
   ).toBeVisible();
 
   const { target, save } = await reviewOtherRelease(page, namespace, name);
+  const before = writes().length;
   await save.click();
   await expect(
     page.getByRole("status").filter({ hasText: `The claim ${name} is saved.` }),
@@ -99,12 +100,15 @@ test("a cluster manager signs in through Keycloak and changes a cluster, but get
       timeout: 120_000,
     })
     .toBe(target);
-  expect(writes()).toContainEqual(
+  expect(writes().slice(before)).toContainEqual(
     expect.objectContaining({
       person: expect.objectContaining({
         name: "Carl Manager",
         email: "carl@example.com",
       }),
+      objects: [
+        { key: `CamundaClusterClaim/${namespace}/${name}`, action: "apply" },
+      ],
       result: "ok",
     }),
   );

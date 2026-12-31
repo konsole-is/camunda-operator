@@ -37,11 +37,11 @@ forwards+=($!)
 wait_for() {
   local url=$1 port=$2
   for _ in $(seq 60); do
-    curl -fsS -o /dev/null --cacert "$work/ca.crt" \
+    curl -fsS --max-time 5 -o /dev/null --cacert "$work/ca.crt" \
       --connect-to "::127.0.0.1:$port" "$url" 2>>"$forward_log" && return
     sleep 1
   done
-  echo "FAIL: $url did not answer within 60 seconds" >&2
+  echo "FAIL: $url did not answer in 60 attempts" >&2
   cat "$forward_log" >&2
   exit 1
 }
