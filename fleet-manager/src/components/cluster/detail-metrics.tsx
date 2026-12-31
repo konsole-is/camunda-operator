@@ -214,9 +214,14 @@ function HistoryBody({
   }
   if (charts.prometheus === "unavailable") {
     return (
-      <p className="text-sm text-muted">
-        Prometheus did not answer. The charts show again when it answers.
-      </p>
+      <>
+        <p className="text-sm text-muted">
+          Prometheus did not answer. The charts show again when it answers.
+        </p>
+        {charts.volumeCapacity && (
+          <VolumeCapacity data={charts.volumeCapacity} range={range} />
+        )}
+      </>
     );
   }
   const version = charts.hiddenForVersion;

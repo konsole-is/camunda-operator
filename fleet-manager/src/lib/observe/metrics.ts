@@ -57,8 +57,8 @@ export function timeRange(range: MetricsRange, now: number): TimeRange {
 
 /**
  * chartsOf returns the answer of defs, where answers[i] is the Prometheus
- * answer of defs[i]. It is "unavailable" if all chart and volume usage
- * queries fail. Otherwise each def with at least one series that
+ * answer of defs[i]. It is "unavailable" if all queries fail.
+ * Otherwise each def with at least one series that
  * has a finite point gives a chart, in the order of defs, without its
  * series that have none. A series named by one label, such as
  * pod="orders-zeebe-0", takes the value of that label as its name.
@@ -67,15 +67,15 @@ export function chartsOf(
   defs: readonly ChartDef[],
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
-  capacity?: VolumeCapacityAnswer,
+  capacity?: VolumeCapacityAnswer | "sizeOnly",
 ): MetricsAnswer {
-  const noVolumeAnswer = capacity === "unavailable" || !capacity;
-  if (
-    (defs.length > 0 || capacity) &&
-    noVolumeAnswer &&
-    answers.every((a) => a === "unavailable")
-  ) {
-    return { prometheus: "unavailable" };
+  const queried = defs.length > 0 || capacity === "unavailable";
+  const noVolumeAnswer =
+    capacity === "unavailable" || capacity === "unread" || !capacity;
+  if (queried && noVolumeAnswer && answers.every((a) => a === "unavailable")) {
+    return capacity === "unread"
+      ? { prometheus: "unavailable", volumeCapacity: "unread" }
+      : { prometheus: "unavailable" };
   }
   const charts = defs.flatMap((def, i) => {
     const answer = answers[i];
@@ -99,11 +99,12 @@ export function chartsOf(
       },
     ];
   });
+  const volumeCapacity = capacity === "sizeOnly" ? "unavailable" : capacity;
   return {
     prometheus: "answered",
     charts,
     errors: [...errors],
-    ...(capacity && { volumeCapacity: capacity }),
+    ...(volumeCapacity && { volumeCapacity }),
   };
 }
 

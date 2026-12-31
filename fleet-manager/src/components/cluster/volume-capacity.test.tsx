@@ -111,7 +111,10 @@ describe("Volume capacity", () => {
   });
 
   it.each([
-    ["unavailable", /Prometheus did not answer/],
+    [
+      "unavailable",
+      /Prometheus did not answer the used and free space queries/,
+    ],
     ["unread", /Could not read the storage resources/],
   ] as const)(
     "distinguishes %s volumes from an empty series",
@@ -134,6 +137,21 @@ describe("Volume capacity", () => {
       expect(screen.queryByText("No data for this range")).toBeNull();
     },
   );
+
+  it("shows a storage read error alongside a Prometheus outage", () => {
+    render(
+      <DetailMetricsView
+        pods={[]}
+        usage={[]}
+        charts={{ prometheus: "unavailable", volumeCapacity: "unread" }}
+        range="1h"
+      />,
+    );
+    expect(screen.getByText(/Prometheus did not answer/)).toBeTruthy();
+    expect(
+      screen.getByText(/Could not read the storage resources/),
+    ).toBeTruthy();
+  });
 
   it("omits the panel when Prometheus has no URL", () => {
     render(

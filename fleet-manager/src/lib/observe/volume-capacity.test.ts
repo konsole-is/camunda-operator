@@ -246,6 +246,26 @@ describe("Volume capacity", () => {
 
   it("counts data, WAL and tablespace claims once across instances on a shared PostgreSQL server", async () => {
     postgres();
+    vi.stubGlobal("fetch", async (input: URL) => {
+      const query = input.searchParams.get("query")!;
+      const free = query.includes("available_bytes");
+      const size = query.includes("capacity_bytes");
+      const readings = free
+        ? { wal: 0, tablespace: 6, data: 48 }
+        : size
+          ? { tablespace: 20, data: 100, wal: 10 }
+          : { data: 50, wal: 9, tablespace: 14 };
+      return Response.json({
+        status: "success",
+        data: {
+          resultType: "matrix",
+          result: Object.entries(readings).map(([name, value]) => ({
+            metric: { persistentvolumeclaim: name },
+            values: [[now / 1000, String(value)]],
+          })),
+        },
+      });
+    });
     expect(
       await componentMetrics(namespace, "orders", "storage", "1h", now),
     ).toMatchObject({
@@ -253,7 +273,16 @@ describe("Volume capacity", () => {
         backend: "PostgreSQL",
         shared: true,
         window: { stepSeconds: 30 },
-        volumes: [{ name: "data" }, { name: "tablespace" }, { name: "wal" }],
+        volumes: [
+          { name: "data", used: [[now, 50]], free: [[now, 48]], capacity: 100 },
+          {
+            name: "tablespace",
+            used: [[now, 14]],
+            free: [[now, 6]],
+            capacity: 20,
+          },
+          { name: "wal", used: [[now, 9]], free: [[now, 0]], capacity: 10 },
+        ],
       },
     });
   });
@@ -464,7 +493,47 @@ describe("Volume capacity", () => {
       volumeCapacity: "unread",
     });
     expect(queries).toEqual([]);
+    objects.PluginRequest![0] = {
+      ...(objects.PluginRequest![0] as object),
+      status: { podSelector: { matchLabels: database } },
+    };
+    vi.stubGlobal("fetch", async () => new Response("", { status: 503 }));
+    expect(
+      await requestMetrics(namespace, "selection", "1h", now),
+    ).toMatchObject({
+      prometheus: "unavailable",
+      volumeCapacity: "unread",
+    });
   });
+
+  it.each(["StorageAlreadyAttached", "WaitingForHandover"])(
+    "does not count a cluster blocked by %s as sharing storage",
+    async (reason) => {
+      const blocked = {
+        ...cluster("other", { search: "contract" }),
+        status: { conditions: [{ type: "Ready", status: "False", reason }] },
+      };
+      objects.CamundaCluster!.push(blocked);
+      expect(
+        await componentMetrics(namespace, "orders", "storage", "1h", now),
+      ).toMatchObject({ volumeCapacity: { shared: false } });
+      expect(
+        await componentMetrics(namespace, "other", "storage", "1h", now),
+      ).not.toHaveProperty("volumeCapacity");
+      probedPostgres();
+      objects.DatabaseConfig![1] = {
+        metadata: { namespace, name: "alias" },
+        spec: { serverRef: "contract", databaseName: "db" },
+      };
+      objects.CamundaCluster!.push({
+        ...blocked,
+        spec: { storage: { database: "alias" } },
+      });
+      expect(
+        await componentMetrics(namespace, "orders", "storage", "1h", now),
+      ).toMatchObject({ volumeCapacity: { shared: false } });
+    },
+  );
 
   it("reports failed usage queries when only the size of the volume is available", async () => {
     vi.stubGlobal("fetch", async (input: URL) =>
@@ -474,7 +543,11 @@ describe("Volume capacity", () => {
     );
     expect(
       await componentMetrics(namespace, "orders", "storage", "1h", now),
-    ).toMatchObject({ prometheus: "unavailable" });
+    ).toMatchObject({
+      prometheus: "answered",
+      charts: [],
+      volumeCapacity: "unavailable",
+    });
   });
 
   it("uses the live cluster behind a secondary storage selection and identifies other users of its server", async () => {

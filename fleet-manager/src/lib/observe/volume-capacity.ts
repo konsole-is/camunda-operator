@@ -36,13 +36,20 @@ export function podVolumes(pods: readonly Resource<"Pod">[]): string[] {
   return [...claims].sort();
 }
 
+function blockedFromStorage(cluster: Resource<"CamundaCluster">) {
+  const reason = cluster.status?.conditions?.find(
+    (c) => c.type === "Ready",
+  )?.reason;
+  return reason === "StorageAlreadyAttached" || reason === "WaitingForHandover";
+}
+
 /** storageVolumes follows the live cluster to the mounted claims of its storage server. */
 export async function storageVolumes(
   namespace: string,
   cluster: Resource<"CamundaCluster">,
 ): Promise<VolumeTarget | undefined> {
   const ref = storageContractOf(cluster.spec);
-  if (!ref) return;
+  if (!ref || blockedFromStorage(cluster)) return;
   const storage = await get(ref.kind, namespace, ref.name);
   if (!storage) return;
   const search = storage.kind === "SearchConfig";
@@ -73,7 +80,8 @@ export async function storageVolumes(
       : (await list("CamundaCluster", { namespace })).some(
           (c) =>
             c.metadata.name !== cluster.metadata.name &&
-            c.spec.storage?.search === ref.name,
+            c.spec.storage?.search === ref.name &&
+            !blockedFromStorage(c),
         );
   return { backend: managed.backend, shared, claims };
 }
@@ -108,7 +116,12 @@ async function sharedDatabase(
     )
       continue;
     const ref = other.spec.storage?.database;
-    if (ref && aliases.has(`${other.metadata.namespace}/${ref}`)) return true;
+    if (
+      ref &&
+      aliases.has(`${other.metadata.namespace}/${ref}`) &&
+      !blockedFromStorage(other)
+    )
+      return true;
   }
   if (!identity) return false;
   return (await list("Database")).some(
@@ -147,13 +160,13 @@ export async function requestVolumes(
 
 /**
  * volumeCapacity returns one row per mounted claim, even with no readings.
- * It returns unavailable if both the used and free space queries fail.
+ * If both usage queries fail, only "sizeOnly" means capacity answered.
  */
 export async function volumeCapacity(
   namespace: string,
   target: VolumeTarget,
   window: TimeRange,
-): Promise<VolumeCapacityData | Unavailable | undefined> {
+): Promise<VolumeCapacityData | Unavailable | "sizeOnly" | undefined> {
   if (!target.claims.length) return;
   const claims = `persistentvolumeclaim=~"${podsPattern(target.claims)}"`;
   function read(stat: "used" | "available" | "capacity") {
@@ -171,7 +184,8 @@ export async function volumeCapacity(
     read("available"),
     read("capacity"),
   ]);
-  if (used === "unavailable" && free === "unavailable") return "unavailable";
+  if (used === "unavailable" && free === "unavailable")
+    return capacity === "unavailable" ? "unavailable" : "sizeOnly";
   function points(series: Series[] | Unavailable, name: string) {
     if (series === "unavailable") return [];
     return (
