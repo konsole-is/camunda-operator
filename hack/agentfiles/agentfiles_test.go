@@ -32,19 +32,23 @@ func TestEachSkillLoadsInEveryAgent(t *testing.T) {
 	require.NotEmpty(t, skills)
 
 	for _, skill := range skills {
+		if !skill.IsDir() {
+			continue
+		}
+
 		t.Run(skill.Name(), func(t *testing.T) {
 			content, err := os.ReadFile(filepath.Join(root, ".agents/skills", skill.Name(), "SKILL.md"))
 			require.NoError(t, err)
 
-			parts := strings.SplitN(string(content), "---\n", 3)
-			require.Len(t, parts, 3, "SKILL.md must start with a frontmatter block")
-			require.Empty(t, parts[0], "SKILL.md must start with a frontmatter block")
+			rest, opened := strings.CutPrefix(string(content), "---\n")
+			block, _, closed := strings.Cut(rest, "\n---\n")
+			require.True(t, opened && closed, "SKILL.md must start with a frontmatter block")
 
 			var frontmatter struct {
 				Name        string `json:"name"`
 				Description string `json:"description"`
 			}
-			require.NoError(t, yaml.Unmarshal([]byte(parts[1]), &frontmatter))
+			require.NoError(t, yaml.Unmarshal([]byte(block), &frontmatter))
 
 			assert.Equal(t, skill.Name(), frontmatter.Name, "the name must be the name of the folder")
 			assert.NotEmpty(t, frontmatter.Description)
