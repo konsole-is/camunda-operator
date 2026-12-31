@@ -50,14 +50,7 @@ Do these steps in the admin console, in the realm of your people:
 
 The issuer address is `https://<your Keycloak>/realms/<realm>`.
 
-With **Full group path**, Keycloak sends each group with a slash at the start and with its parent groups, such as `/platform-admins` or `/it/platform-admins`. Without it, a group with the same name under another parent also counts as your admin group. In the values file of the [next section](#turn-login-on), write the groups in the same form:
-
-```yaml
-fleetManager:
-  auth:
-    adminGroup: /platform-admins
-    clusterManagerGroup: /camunda-operators
-```
+With **Full group path**, Keycloak sends each group with a slash at the start and with its parent groups, such as `/platform-admins` or `/it/platform-admins`. Without it, a group with the same name under another parent also counts as your admin group. Write the groups in the same form in the values file of [Turn login on](#turn-login-on).
 
 The Keycloak of a management plane works too. The issuer address is `spec.issuerUrl` of the [ManagementAuthConfig](../crds/managementauthconfig.md) of the plane. If you suspend or delete that plane, nobody can sign in to the fleet manager. [Turn login off](#turn-login-off) first, or use another provider.
 
@@ -117,8 +110,8 @@ fleetManager:
         issuerUrl: https://login.example.com/realms/my-company
         clientId: fleet-manager
         clientSecretRef: fleet-manager-oidc
-        adminGroup: platform-admins
-        clusterManagerGroup: camunda-operators
+        adminGroup: /platform-admins
+        clusterManagerGroup: /camunda-operators
       ingress:
         enabled: true
         className: nginx
