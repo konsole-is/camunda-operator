@@ -92,6 +92,7 @@ import { GET as callbackRoute } from "@/app/auth/callback/route";
 import { GET as sessionRoute } from "@/app/auth/session/route";
 import { GET as signInRoute } from "@/app/auth/sign-in/route";
 import { POST as signOutRoute } from "@/app/auth/sign-out/route";
+import { CLAIM_LABEL } from "@/lib/labels";
 import { defaultCache } from "@/lib/k8s/cache";
 import { get } from "@/lib/k8s/read";
 import * as secrets from "@/lib/secrets";
@@ -207,7 +208,12 @@ beforeAll(async () => {
   await api.create({
     apiVersion: "core.camunda.io/v1",
     kind: "CamundaCluster",
-    metadata: { name: "leak", namespace },
+    // The backup action writes only to a cluster with a claim.
+    metadata: {
+      name: "leak",
+      namespace,
+      labels: { [CLAIM_LABEL]: "leak" },
+    },
     spec: { storage: { search: "leak" }, platformConfigRef: "platform" },
   });
   // A version in the range of the backpressure query makes the warnings
@@ -546,7 +552,7 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
     () =>
       applyClaimChange({
         ...claimChange(),
-        preconditions: { [`CamundaClusterClaim/${namespace}/leak`]: "1" },
+        preconditions: { [`CamundaClusterClaim/${namespace}/new-leak`]: "1" },
       }),
   ),
   // The change passes the schema, so the dry run and the delete read the
@@ -779,7 +785,7 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
   "app/setup/releases/actions.ts#applyReleaseMove": refused("Stale", () =>
     applyReleaseMove({
       ...claimChange(),
-      preconditions: { [`CamundaClusterClaim/${namespace}/leak`]: "1" },
+      preconditions: { [`CamundaClusterClaim/${namespace}/new-leak`]: "1" },
     }),
   ),
   "app/setup/settings/actions.ts#saveSettings": written(async () =>
@@ -968,7 +974,7 @@ function claimChange() {
       {
         apiVersion: "fleet.camunda.io/v1alpha1",
         kind: "CamundaClusterClaim",
-        metadata: { name: "leak", namespace },
+        metadata: { name: "new-leak", namespace },
         spec: { presetRef: "medium" },
       },
     ],
@@ -1049,7 +1055,7 @@ function clusterCreate(spec: object) {
   return createChangeOf("Create the cluster leak", {
     apiVersion: "fleet.camunda.io/v1alpha1",
     kind: "CamundaClusterClaim",
-    metadata: { name: "leak", namespace },
+    metadata: { name: "new-leak", namespace },
     spec,
   });
 }

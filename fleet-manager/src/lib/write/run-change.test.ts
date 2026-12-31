@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { managedCluster } from "../../../test/fakes/managed-cluster";
 import { ada, carl } from "../../../test/fakes/people";
 import { captureWriteLog } from "../../../test/fakes/write-log";
 import type { Person } from "@/lib/auth/person";
@@ -2107,6 +2108,7 @@ describe("the namespace of the fleet manager", () => {
           generation: 3,
           resourceVersion: "41",
           finalizers: [CLEANUP_FINALIZER],
+          labels: { "fleet.camunda.io/claim": "plane-a" },
         },
       },
     ];
@@ -2241,6 +2243,7 @@ describe("the log line of a write", () => {
     metadata: { name: "restore-1", namespace: "team-a" },
     spec: { backupRef: { name: "orders-1" } },
   };
+  const managed = managedCluster("team-a", "orders");
   const claimKind = "CamundaClusterClaim" as const;
   const applied = async () => ({ ok: true, mode: fake.mode }) as WriteResult;
   const refuses = (code: "Conflict" | "Stale") => async () =>
@@ -2363,6 +2366,7 @@ describe("the log line of a write", () => {
       line: { result: ["Unavailable"] },
     },
     "a backup": {
+      before: () => (reads = [managed]),
       write: () => runBackupChange(ada, cluster, backup),
       line: {
         objects: [
@@ -2372,14 +2376,25 @@ describe("the log line of a write", () => {
       },
     },
     "a backup in Git mode, which goes to the cluster": {
-      before: () => (fake.mode = "git"),
+      before: () => {
+        fake.mode = "git";
+        reads = [managed];
+      },
       write: () => runBackupChange(ada, cluster, backup),
       line: { mode: "direct", result: "ok" },
     },
     "a delete of a backup that a restore reads": {
-      before: () => (listed = [reader]),
+      before: () => {
+        listed = [reader];
+        reads = [managed, backup.apply[0]];
+      },
       write: () => runBackupChange(ada, cluster, removeBackup),
       line: { result: ["Stale"] },
+    },
+    "a backup of a cluster without a claim": {
+      before: () => (reads = [{ ...managed, metadata: cluster }]),
+      write: () => runBackupChange(ada, cluster, backup),
+      line: { result: ["Forbidden"] },
     },
     "a backup of no cluster": {
       write: () => runBackupChange(ada, undefined as never, backup),

@@ -7,7 +7,7 @@ import {
   KindMap,
   type KindName,
 } from "@/lib/k8s/kinds";
-import { ENVIRONMENT_LABEL } from "@/lib/labels";
+import { ENVIRONMENT_LABEL, isManaged } from "@/lib/labels";
 import {
   type BackupLike,
   CLEANUP_FINALIZER,
@@ -654,15 +654,17 @@ export function backupChangeSchema(cluster: {
 
 /**
  * runBackupChange is runChange with backupChangeSchema(cluster). Each
- * refusal below gives Stale and writes nothing. A new backup fails when a
- * backup of either kind in the namespace has its name, and a new restore
- * when a restore of any kind there has its name. A new restore also fails
- * while a restore of the cluster is not Completed or Failed, and a new
- * logical restore when its backup does not exist, is not Completed, is
- * being deleted, or is a backup of another cluster. A delete fails while a logical restore that
- * is not Completed or Failed reads the backup. When these checks cannot
- * read the backups or the restores, it gives Unavailable and writes
- * nothing.
+ * change of a cluster without a claim gives Forbidden and writes nothing.
+ * Each refusal below gives Stale and writes nothing. A change fails when
+ * the cluster does not exist, and a delete when the backup is of another
+ * cluster. A new backup fails when a backup of either kind in the namespace
+ * has its name, and a new restore when a restore of any kind there has its
+ * name. A new restore also fails while a restore of the cluster is not
+ * Completed or Failed, and a new logical restore when its backup does not
+ * exist, is not Completed, is being deleted, or is a backup of another
+ * cluster. A delete fails while a logical restore that is not Completed or
+ * Failed reads the backup. When these checks cannot read the cluster, the
+ * backups, or the restores, it gives Unavailable and writes nothing.
  */
 export async function runBackupChange(
   person: Person,
@@ -697,6 +699,7 @@ const RESTORE_KINDS = [
 ] as const;
 
 type Stored = KubeObject & {
+  metadata: { labels?: Record<string, string> };
   spec?: {
     backupRef?: { name?: string };
     clusterRef?: { name?: string };
@@ -722,6 +725,8 @@ async function backupRefusalOf(
   change: Change,
 ): Promise<ApiError | undefined> {
   const { namespace } = cluster;
+  const unmanaged = await unmanagedRefusalOf(cluster);
+  if (unmanaged !== undefined) return unmanaged;
   const [object] = change.apply;
   if (object !== undefined && !BACKUP_KINDS.includes(object.kind)) {
     return restoreRefusalOf(cluster, object as Stored);
@@ -738,6 +743,15 @@ async function backupRefusalOf(
     return taken === undefined ? undefined : existsError(taken);
   }
   const ref = change.delete![0];
+  const backup = (await readLive(ref)) as Stored | undefined;
+  const of = backup?.spec?.clusterRef?.name;
+  if (backup !== undefined && of !== cluster.name) {
+    return {
+      code: "Stale",
+      message: `Backup ${ref.name} is a backup of the cluster ${of}, not of ${cluster.name}.`,
+      ref,
+    };
+  }
   const restores = await listStored(
     RESTORE_OF[ref.kind as keyof typeof RESTORE_OF],
     namespace,
@@ -752,6 +766,34 @@ async function backupRefusalOf(
         message: `Restore ${reader.metadata.name} reads the backup ${ref.name}. Delete the backup after the restore ends.`,
         ref,
       };
+}
+
+async function unmanagedRefusalOf(cluster: {
+  namespace: string;
+  name: string;
+}): Promise<ApiError | undefined> {
+  const { namespace, name } = cluster;
+  const kind = "CamundaCluster";
+  const ref = {
+    apiVersion: apiVersionOf(KindMap[kind]),
+    kind,
+    namespace,
+    name,
+  };
+  const live = await readLive(ref);
+  if (live === undefined) {
+    return {
+      code: "Stale",
+      message: `The cluster ${name} does not exist.`,
+      ref,
+    };
+  }
+  if (isManaged(live as Stored)) return undefined;
+  return {
+    code: "Forbidden",
+    message: `The fleet manager does not manage the cluster ${name}. You can read this cluster but not change it here.`,
+    ref,
+  };
 }
 
 async function restoreRefusalOf(
