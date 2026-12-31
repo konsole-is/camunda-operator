@@ -3,6 +3,7 @@ import type { KindName } from "@/lib/k8s/kinds";
 import { type SourceReads, unreadKinds } from "@/lib/k8s/unread";
 import { byMinor, mergeCluster, minorOf } from "@/lib/merge";
 import { authMethod } from "@/lib/planes/identity";
+import { selectedRelease } from "@/lib/planes/versions";
 import { byCodeUnit } from "@/lib/policy";
 import {
   PLATFORM_USER_KINDS,
@@ -43,6 +44,7 @@ export type PlatformRow = {
 export const MINOR_KINDS: readonly KindName[] = [
   "CamundaCluster",
   "CamundaManagementCluster",
+  "CamundaManagementRelease",
   "CamundaClusterPreset",
   "CamundaRelease",
 ];
@@ -83,7 +85,11 @@ export function unreadMinorKinds(
   return unreadKinds(reads).filter(
     (kind) =>
       (MINOR_KINDS as readonly string[]).includes(kind) &&
-      (users.clusters.length > 0 || !CLUSTER_MINOR_KINDS.includes(kind)),
+      (users.clusters.length > 0 || !CLUSTER_MINOR_KINDS.includes(kind)) &&
+      (kind !== "CamundaManagementRelease" ||
+        users.planes.some(
+          (plane) => plane.spec.releaseRef && !plane.status?.versions,
+        )),
   );
 }
 
@@ -113,10 +119,9 @@ export function usersOf(name: string, sources: PlatformSources): PlatformUsers {
 
 /**
  * userMinors returns the Camunda minors that the clusters and management
- * planes of users run, deduped and sorted by number. A cluster runs the
- * version that it reports, else the version of its merged spec. A
- * management plane runs the minors of Management Identity, Console, and Web
- * Modeler. Database servers and claims run no Camunda minor.
+ * planes of users run, deduped and sorted by number. Before a user reports
+ * its versions, the merged spec supplies them. A plane uses the versions of
+ * Management Identity, Console, Web Modeler and Hub.
  */
 export function userMinors(
   users: PlatformUsers,
@@ -135,11 +140,19 @@ export function userMinors(
         mergeCluster(preset?.spec, release?.spec, cluster.spec).spec,
       );
     }),
-    ...users.planes.flatMap((plane) => [
-      plane.spec.identity?.version,
-      plane.spec.console?.version,
-      plane.spec.webModeler?.version,
-    ]),
+    ...users.planes.flatMap((plane) => {
+      const applied = plane.status?.versions;
+      const apps = ["identity", "console", "webModeler", "hub"] as const;
+      if (applied) return apps.map((app) => applied[app]);
+      const release = selectedRelease(
+        plane.spec.releaseRef,
+        sources.managementReleases,
+      );
+      return apps.map((app) => {
+        const block = plane.spec[app];
+        return block && (block.version || release?.spec[app]?.version);
+      });
+    }),
   ];
   const minors = new Set(
     versions.flatMap((v) => {
