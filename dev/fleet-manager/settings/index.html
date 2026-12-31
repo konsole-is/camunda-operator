@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3568,6 +3568,10 @@
 <td><code>kubelet_volume_stats_used_bytes</code></td>
 </tr>
 <tr>
+<td><a href="../cluster-page/#volume-capacity">Volume capacity</a></td>
+<td><code>kubelet_volume_stats_used_bytes</code>, <code>kubelet_volume_stats_available_bytes</code>, <code>kubelet_volume_stats_capacity_bytes</code></td>
+</tr>
+<tr>
 <td>Process instances activated</td>
 <td><code>zeebe_element_instance_events_total</code></td>
 </tr>
@@ -3589,8 +3593,10 @@
 </tr>
 </tbody>
 </table>
-<p>The first three come from the kubelet and cAdvisor, the others from the brokers. Prometheus must keep the labels <code>namespace</code> and <code>pod</code>, and <code>persistentvolumeclaim</code> on the disk metric. A <code>ServiceMonitor</code> or a <code>PodMonitor</code> of the Prometheus Operator adds these labels to the broker metrics. Camunda documents the broker metrics in <a href="https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics">Camunda components metrics</a>.</p>
-<p>The broker charts show for Camunda 8.9. For another version, the tab shows only CPU, Memory, and Disk used.</p>
+<p>CPU, memory and volume readings come from the kubelet and cAdvisor for every Camunda version. Brokers show <strong>Volume capacity</strong> in place of <strong>Disk used</strong>. Other Camunda components with mounted persistent volume claims still show <strong>Disk used</strong>.</p>
+<p>For the volume charts, collect the kubelet metrics at <code>/metrics</code>. Keep <code>persistentvolumeclaim</code> and the namespace of the claim in <code>namespace</code>. If the scrape target sets <code>namespace</code>, <strong>Volume capacity</strong> can read the namespace of the claim from <code>exported_namespace</code>. Free space comes from the available bytes that the kubelet reports.</p>
+<p>For pod metrics, Prometheus must keep the labels <code>namespace</code> and <code>pod</code>. A <code>ServiceMonitor</code> or a <code>PodMonitor</code> of the Prometheus Operator adds these labels to the broker metrics.</p>
+<p>The charts for <a href="https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics">Camunda broker metrics</a> show for Camunda 8.9.</p>
 <h2 id="secrets-in-git-mode">Secrets in Git mode<a class="headerlink" href="#secrets-in-git-mode" title="Permanent link">&para;</a></h2>
 <p>In Git mode, the fleet manager never writes a Secret value to Git. It commits an <code>ExternalSecret</code>, and External Secrets makes the Secret from the store of <code>secretStore.kind</code> and <code>secretStore.name</code>. For the Secret <code>db</code> in the namespace <code>orders</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">external-secrets.io/v1</span>

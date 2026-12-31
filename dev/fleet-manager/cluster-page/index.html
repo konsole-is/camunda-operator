@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -766,6 +766,23 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="The tabs of a component">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#volume-capacity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volume capacity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3183,6 +3200,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="The tabs of a component">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#volume-capacity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Volume capacity
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -3389,6 +3423,11 @@
 </table>
 <p>An app that runs inside another process, such as Operate inside the gateway, shows <strong>Embedded in Gateway</strong>. Its tabs show the pods, the logs, and the events of that process.</p>
 <p>The CPU and memory of the pods need metrics-server. The charts need Prometheus at <code>prometheus.url</code> of the <a href="../settings/">settings</a>.</p>
+<h3 id="volume-capacity">Volume capacity<a class="headerlink" href="#volume-capacity" title="Permanent link">&para;</a></h3>
+<p>Open <strong>Brokers</strong> or <strong>Secondary storage</strong> and select <strong>Metrics</strong>. <strong>Volume capacity</strong> lists the persistent volumes of the brokers or the managed Elasticsearch or PostgreSQL server. The fullest volume comes first, by percentage of capacity in use.</p>
+<p>Each row shows one persistent volume claim, even when several pods mount it. On a shared server, the figures include all users of the server. Separate PostgreSQL volumes for the write-ahead log (WAL) and tablespaces have their own rows.</p>
+<p>Select the last hour, 6 hours, or 24 hours in <strong>Range</strong>. Expand a row to compare used and free space over that time. The change in used space needs readings at both ends of the range.</p>
+<p>The panel stays hidden without a Prometheus URL or a mounted volume. An external server has no panel. Gaps mean that Prometheus has no reading for that time. If readings are missing, make sure that Prometheus collects the <a href="../settings/#metrics-of-the-charts">volume metrics</a> from the kubelet.</p>
 <h2 id="storage-and-access-cards">Storage and access cards<a class="headerlink" href="#storage-and-access-cards" title="Permanent link">&para;</a></h2>
 <p>The cluster has a card for each storage and access option, for example <strong>Backup storage</strong> or <strong>Access</strong>. A card shows the first line that the option reports, and a dot with the state of the option, for example <strong>Not ready (GrantRejected)</strong>. A warning or an error shows in its color.</p>
 <p>Select the card to open the option. Its tabs are the same as for a component. The <strong>Overview</strong> tab shows what the option reports:</p>
