@@ -14,9 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package disruptionbudgets holds what the controllers share to follow the
-// PodDisruptionBudgets of other owners: the list, the watch, and the event
-// that names a budget that takes the place of one of the operator.
+// Package disruptionbudgets holds what the controllers share to write the
+// PodDisruptionBudgets of their workloads and to follow those of other owners.
 package disruptionbudgets
 
 import (

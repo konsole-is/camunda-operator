@@ -21,12 +21,12 @@ package disruptionbudget
 import (
 	"fmt"
 	"maps"
-	"slices"
 
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
@@ -35,7 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
-// ComponentName is the name of the ocf component of the budgets.
+// ComponentName is the name of each ocf component of the budgets.
 const ComponentName = "disruption-budgets"
 
 const (
@@ -70,11 +70,26 @@ type Workload struct {
 
 // Budgets are the budgets of every workload of one owner.
 type Budgets struct {
-	// Component applies the budgets under v1.ConditionDisruptionBudgetsReady.
-	// It is not suspended with the workloads, so their budgets stay.
-	Component *component.Component
-	// Yields are the budgets that take the place of one in Component.
+	// Components has one component for each workload, so that a budget that
+	// fails does not stop the others. All of them report under
+	// v1.ConditionDisruptionBudgetsReady.
+	Components []*component.Component
+	// Yields are the budgets that take the place of one in Components.
 	Yields []Yield
+}
+
+// Preview returns the budgets that Components apply.
+func (b Budgets) Preview() ([]client.Object, error) {
+	var objects []client.Object
+	for _, comp := range b.Components {
+		applied, err := comp.Preview()
+		if err != nil {
+			return nil, err
+		}
+		objects = append(objects, applied...)
+	}
+
+	return objects, nil
 }
 
 // Yield names the budget that takes the place of the one that the operator
@@ -93,10 +108,6 @@ type Yield struct {
 // budgets of its namespace that this owner does not control.
 func Build(workloads []Workload, others []policyv1.PodDisruptionBudget) (Budgets, error) {
 	var budgets Budgets
-	builder := component.NewComponentBuilder().
-		WithName(ComponentName).
-		WithConditionType(component.ConditionType(v1.ConditionDisruptionBudgetsReady))
-
 	for _, w := range workloads {
 		resource, err := pdb.NewBuilder(render(w)).Build()
 		if err != nil {
@@ -107,22 +118,21 @@ func Build(workloads []Workload, others []policyv1.PodDisruptionBudget) (Budgets
 		if yield != nil {
 			budgets.Yields = append(budgets.Yields, *yield)
 		}
-		// ocf deletes an object that names the owner in any owner reference.
-		// Another budget can do so without the owner as its controller, so a
-		// budget whose name is taken is not registered at all.
-		builder = builder.IncludeWhen(
-			!nameTaken(w, others),
-			func() component.Resource { return resource },
-			component.GatedBy(feature.NewBooleanGate(wanted(w) && yield == nil)),
-			component.DeleteOnlyIfOwned(),
-		)
-	}
 
-	comp, err := builder.Build()
-	if err != nil {
-		return Budgets{}, fmt.Errorf("building the %s component: %w", ComponentName, err)
+		comp, err := component.NewComponentBuilder().
+			WithName(ComponentName).
+			WithConditionType(component.ConditionType(v1.ConditionDisruptionBudgetsReady)).
+			WithResource(
+				resource,
+				component.GatedBy(feature.NewBooleanGate(wanted(w) && yield == nil)),
+				component.DeleteOnlyIfOwned(),
+			).
+			Build()
+		if err != nil {
+			return Budgets{}, fmt.Errorf("building the component of the PodDisruptionBudget of %q: %w", w.Name, err)
+		}
+		budgets.Components = append(budgets.Components, comp)
 	}
-	budgets.Component = comp
 
 	return budgets, nil
 }
@@ -175,13 +185,6 @@ func yieldFor(w Workload, others []policyv1.PodDisruptionBudget) *Yield {
 	}
 
 	return sameName
-}
-
-// nameTaken reports whether a budget in others has the name of the budget of w.
-func nameTaken(w Workload, others []policyv1.PodDisruptionBudget) bool {
-	return slices.ContainsFunc(others, func(other policyv1.PodDisruptionBudget) bool {
-		return other.Namespace == w.Namespace && other.Name == w.Name
-	})
 }
 
 // wanted reports whether the spec asks for a budget of w.

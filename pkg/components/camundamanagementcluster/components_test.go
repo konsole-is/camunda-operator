@@ -19,6 +19,7 @@ package camundamanagementcluster
 import (
 	"flag"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -68,6 +69,15 @@ func TestCamundaManagementClusterGoldens(t *testing.T) {
 					golden.WithScheme(scheme), golden.Update(*updateGolden),
 				)
 			}
+
+			budgets, err := built.Budgets.Preview()
+			require.NoError(t, err)
+			if len(budgets) > 0 {
+				golden.AssertComponentYAML(
+					t, filepath.Join(base, disruptionbudget.ComponentName+".yaml"), built.Budgets,
+					golden.WithScheme(scheme), golden.Update(*updateGolden),
+				)
+			}
 		})
 	}
 }
@@ -95,7 +105,6 @@ func TestBuildRendersIdentityAndTheCopiesOfReferencedSecrets(t *testing.T) {
 			ComponentConsole,
 			ComponentWebModeler,
 			ComponentHub,
-			disruptionbudget.ComponentName,
 		},
 		componentNames(minimal.Components),
 	)
@@ -133,14 +142,16 @@ func TestBuildRefusesAnUnknownMirrorPurpose(t *testing.T) {
 	assert.Contains(t, err.Error(), `purpose "licence" is not in MirrorPurposes`)
 }
 
-// componentNames returns the ocf name of each component, in order.
+// componentNames returns the ocf names of comps in order, with neighbors of
+// the same name as one.
 func componentNames(comps []*component.Component) []string {
 	names := make([]string, 0, len(comps))
 	for _, comp := range comps {
 		names = append(names, comp.GetName())
 	}
 
-	return names
+	// The budgets have one component per workload, all under one name.
+	return slices.Compact(names)
 }
 
 // builtComponent returns the component of the given name, and fails when the

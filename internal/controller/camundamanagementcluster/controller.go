@@ -314,7 +314,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, stepBuildComponents.stop(&mc, err)
 	}
-	r.budgets.Report(r.EventRecorder, &mc, built.BudgetYields)
+	r.budgets.Report(r.EventRecorder, &mc, built.Budgets.Yields)
 
 	// The routes describe Services, which outlive a suspension. A pass that
 	// stops before the build keeps the routes of the last one.
@@ -327,6 +327,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	stepConditionType, stepComponent := stepCondition(&mc)
 	priorStep := meta.FindStatusCondition(mc.Status.Conditions, stepConditionType).DeepCopy()
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.Components)
+	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.Budgets))
 	components.SetHubStatus(&mc, migration, !failed[components.ComponentHub])
 	if !failed[stepComponent] {
 		stageHubMigration(&mc, migration, priorStep)
@@ -849,11 +850,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		// generated credential, so a delete of its Secret rotates it. The
 		// Keycloak wrapper sanitizes the apply of the Keycloak custom
 		// resource, whose CRD schema refuses what the typed struct serializes.
-		// Through the budgets wrapper, an apply changes no field that a user
-		// set on their own budget.
-		r.componentClient = disruptionbudgets.NewApplyClient(
-			keycloak.NewApplyClient(credentials.NewApplyClient(componentClient)),
-		)
+		r.componentClient = keycloak.NewApplyClient(credentials.NewApplyClient(componentClient))
 	}
 	served, err := keycloakKindServed(mgr.GetRESTMapper())
 	if err != nil {

@@ -318,7 +318,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	r.budgets.Report(r.EventRecorder, &cluster, built.budgetYields)
+	r.budgets.Report(r.EventRecorder, &cluster, built.budgets.Yields)
 
 	// Read before the components stage their own conditions: stageFailure
 	// needs the AdminSecretReady that the server holds, not the healthy one
@@ -327,6 +327,7 @@ func (r *CamundaClusterReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 		DeepCopy()
 
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
+	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.budgets))
 
 	cred.stageFailure(&cluster, priorAdminSecret)
 	stageReady(&cluster, in, built.ready, reconcileErr)
@@ -543,12 +544,13 @@ func (r *CamundaClusterReconciler) retryInterval() time.Duration {
 }
 
 // clusterComponents are the components of one cluster: all of them are
-// reconciled in order, and the ready ones make up Ready.
+// reconciled in order, and the ready ones make up Ready. The components in the
+// field budgets are also in the field ready, but not in the field all.
 type clusterComponents struct {
-	all          []*component.Component
-	ready        []*component.Component
-	processes    map[string]*component.Component
-	budgetYields []disruptionbudget.Yield
+	all       []*component.Component
+	ready     []*component.Component
+	processes map[string]*component.Component
+	budgets   disruptionbudget.Budgets
 }
 
 // anyFailed reports whether the process component of one of names is in
@@ -615,12 +617,11 @@ func (r *CamundaClusterReconciler) buildComponents(
 		comps.processes[pc.Process.Component] = pc.Component
 	}
 
-	budgets, err := components.Budgets(in)
+	comps.budgets, err = components.Budgets(in)
 	if err != nil {
 		return clusterComponents{}, err
 	}
-	add(budgets.Component, true)
-	comps.budgetYields = budgets.Yields
+	comps.ready = append(comps.ready, comps.budgets.Components...)
 
 	return comps, nil
 }

@@ -292,9 +292,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	r.budgets.Report(r.EventRecorder, &optimize, built.budgetYields)
+	r.budgets.Report(r.EventRecorder, &optimize, built.budgets.Yields)
 
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
+	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.budgets))
 	conditions.Stage(&optimize, conditions.Aggregate(&optimize, built.ready...))
 	optimize.Status.Endpoints = components.Endpoints(&optimize)
 	// A rejected apply leaves the webapp, which a management plane links, on
@@ -337,12 +338,13 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // optimizeComponents are the components of one CamundaOptimize: all of them
-// are reconciled in order, and the ready ones make up Ready.
+// are reconciled in order, and the ready ones make up Ready. The components in
+// the field budgets are also in the field ready, but not in the field all.
 type optimizeComponents struct {
-	all          []*component.Component
-	ready        []*component.Component
-	webapp       *component.Component
-	budgetYields []disruptionbudget.Yield
+	all     []*component.Component
+	ready   []*component.Component
+	webapp  *component.Component
+	budgets disruptionbudget.Budgets
 }
 
 // buildComponents builds every component in reconcile order. The copies
@@ -365,11 +367,10 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 		return optimizeComponents{}, err
 	}
 
-	ready := append(slices.Clone(workloads), budgets.Component)
 	comps := optimizeComponents{
-		all:          append([]*component.Component{mirrored}, ready...),
-		ready:        ready,
-		budgetYields: budgets.Yields,
+		all:     append([]*component.Component{mirrored}, workloads...),
+		ready:   slices.Concat(workloads, budgets.Components),
+		budgets: budgets,
 	}
 	for _, workload := range workloads {
 		if workload.GetName() == components.ComponentWebapp {
@@ -377,7 +378,7 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 		}
 	}
 	if len(res.Mirrors) > 0 {
-		comps.ready = comps.all
+		comps.ready = append([]*component.Component{mirrored}, comps.ready...)
 	}
 
 	return comps, nil

@@ -35,8 +35,10 @@ func builtBudgets(t *testing.T, in Input) ([]string, []disruptionbudget.Yield) {
 
 	budgets, err := Budgets(in)
 	require.NoError(t, err)
+	applied, err := budgets.Preview()
+	require.NoError(t, err)
 	var names []string
-	for _, obj := range previewObjects(t, budgets.Component) {
+	for _, obj := range applied {
 		names = append(names, obj.GetName())
 	}
 

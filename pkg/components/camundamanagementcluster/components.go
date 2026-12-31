@@ -32,12 +32,12 @@ type Built struct {
 	Components []*component.Component
 	// Ready are the components that the Ready condition aggregates over.
 	Ready []*component.Component
-	// BudgetYields are the PodDisruptionBudgets that take the place of the
-	// ones that the operator creates for the workloads.
-	BudgetYields []disruptionbudget.Yield
+	// Budgets are the PodDisruptionBudgets of the workloads. Their components
+	// are in Ready and not in Components.
+	Budgets disruptionbudget.Budgets
 
-	// budgetWorkloads are the workloads that a builder hands to the component
-	// of the PodDisruptionBudgets.
+	// budgetWorkloads are the workloads that a builder hands to the
+	// PodDisruptionBudgets.
 	budgetWorkloads []disruptionbudget.Workload
 }
 
@@ -89,9 +89,8 @@ func Build(in Input) (Built, error) {
 	if err != nil {
 		return Built{}, err
 	}
-	built.Components = append(built.Components, budgets.Component)
-	built.Ready = append(built.Ready, budgets.Component)
-	built.BudgetYields = budgets.Yields
+	built.Ready = append(built.Ready, budgets.Components...)
+	built.Budgets = budgets
 
 	return built, nil
 }

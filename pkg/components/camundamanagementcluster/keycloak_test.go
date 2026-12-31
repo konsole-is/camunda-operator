@@ -495,7 +495,6 @@ func TestBuildRendersTheGeneratedSecretsOfTheKeycloakModesOnly(t *testing.T) {
 			ComponentConsole,
 			ComponentWebModeler,
 			ComponentHub,
-			disruptionbudget.ComponentName,
 		},
 		componentNames(keycloak.Components),
 	)

@@ -83,7 +83,7 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 	It("starts the plane when the API server refuses the budgets", func() {
 		s := newScenario(withManagedKeycloak, func(f *fixture) {
 			f.mc.Spec.IdentityProvider.Keycloak.Replicas = new(int32(2))
-			refuseBudgets(f.mc.Namespace)
+			refuseBudgets(f.mc.Namespace, "false")
 		})
 
 		identity := client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}
@@ -104,12 +104,35 @@ var _ = Describe("PodDisruptionBudgets of a CamundaManagementCluster", func() {
 			Expect(condition.Message).To(ContainSubstring(components.KeycloakName(s.mc)), reported)
 		}
 	})
+
+	It("creates the other budgets when the API server refuses one", func() {
+		s := newScenario(withManagedKeycloak, func(f *fixture) {
+			f.mc.Spec.IdentityProvider.Keycloak.Replicas = new(int32(2))
+			f.mc.Spec.Identity.Replicas = new(int32(2))
+			// A policy can also ask each budget for a selector, so a create
+			// that leaves the fields to a later apply fails.
+			refuseBudgets(
+				f.mc.Namespace,
+				"has(object.spec.selector) && object.metadata.name != '"+components.KeycloakName(f.mc)+"'",
+			)
+		})
+
+		identity := client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, identity, &policyv1.PodDisruptionBudget{})).To(Succeed())
+
+			condition := conditionOf(g, s.mc, v1.ConditionDisruptionBudgetsReady)
+			g.Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(condition.Message).To(ContainSubstring(components.KeycloakName(s.mc)))
+		}, timeout, interval).Should(Succeed())
+	})
 })
 
-// refuseBudgets makes the API server refuse every create and update of a
-// PodDisruptionBudget in namespace, and waits until it does. The policy goes
-// away with the spec.
-func refuseBudgets(namespace string) {
+// refuseBudgets makes the API server refuse each create and update of a
+// PodDisruptionBudget in namespace for which the CEL expression allowed is
+// false, and waits until it does. The expression must refuse a budget called
+// probe that has no spec. The policy goes away with the spec.
+func refuseBudgets(namespace, allowed string) {
 	GinkgoHelper()
 
 	refuseWrites(
@@ -119,7 +142,7 @@ func refuseBudgets(namespace string) {
 			APIVersions: []string{"v1"},
 			Resources:   []string{"poddisruptionbudgets"},
 		},
-		"object.metadata.namespace != '"+namespace+"'",
+		"object.metadata.namespace != '"+namespace+"' || ("+allowed+")",
 		&policyv1.PodDisruptionBudget{ObjectMeta: metav1.ObjectMeta{Name: "probe", Namespace: namespace}},
 	)
 }

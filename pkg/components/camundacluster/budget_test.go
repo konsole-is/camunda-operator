@@ -40,7 +40,9 @@ func builtBudgets(t *testing.T, in Input) (
 	built, err := Budgets(in)
 	require.NoError(t, err)
 	budgets := map[string]*policyv1.PodDisruptionBudget{}
-	for _, obj := range previewObjects(t, built.Component) {
+	applied, err := built.Preview()
+	require.NoError(t, err)
+	for _, obj := range applied {
 		budgets[obj.GetLabels()["camunda.io/component"]] = obj.(*policyv1.PodDisruptionBudget)
 	}
 

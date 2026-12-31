@@ -29,25 +29,21 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
-// appliedBudgets returns the budgets that the deployed components of in
-// apply, by name.
+// appliedBudgets returns the budgets that the operator applies for in, by
+// name, and the budgets that take the place of one.
 func appliedBudgets(t *testing.T, in Input) (map[string]*policyv1.PodDisruptionBudget, []disruptionbudget.Yield) {
 	t.Helper()
 
 	built, err := Build(in)
 	require.NoError(t, err)
 	budgets := map[string]*policyv1.PodDisruptionBudget{}
-	for _, comp := range built.Ready {
-		objects, err := comp.Preview()
-		require.NoError(t, err)
-		for _, obj := range objects {
-			if budget, ok := obj.(*policyv1.PodDisruptionBudget); ok {
-				budgets[budget.Name] = budget
-			}
-		}
+	applied, err := built.Budgets.Preview()
+	require.NoError(t, err)
+	for _, obj := range applied {
+		budgets[obj.GetName()] = obj.(*policyv1.PodDisruptionBudget)
 	}
 
-	return budgets, built.BudgetYields
+	return budgets, built.Budgets.Yields
 }
 
 // scaledPlane runs every workload that a plane with Web Modeler can have, with

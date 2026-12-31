@@ -195,7 +195,8 @@ func TestReconcileFollowsTheWebappWhenOnlyItsBudgetIsRefused(t *testing.T) {
 		before, after int32
 		refuse        func(h *reconcileHarness)
 	}{
-		{"apply", 1, 2, func(h *reconcileHarness) { h.failApply = refuse }},
+		{"create", 1, 2, func(h *reconcileHarness) { h.failCreate = refuse }},
+		{"apply", 2, 3, func(h *reconcileHarness) { h.failApply = refuse }},
 		{"delete", 2, 1, func(h *reconcileHarness) { h.failDelete = refuse }},
 	}
 	for _, tt := range tests {

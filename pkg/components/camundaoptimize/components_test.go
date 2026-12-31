@@ -33,6 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
 // updateGolden refreshes the golden manifests and the version matrix with the
@@ -110,7 +111,7 @@ func TestBudgetGolden(t *testing.T) {
 	require.NoError(t, err)
 
 	golden.AssertComponentYAML(
-		t, filepath.Join("testdata", "golden", "realistic", budgets.Component.GetName()+".yaml"), budgets.Component,
+		t, filepath.Join("testdata", "golden", "realistic", disruptionbudget.ComponentName+".yaml"), budgets,
 		golden.WithScheme(goldenScheme(t)), golden.Update(*updateGolden),
 	)
 }

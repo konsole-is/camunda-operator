@@ -18,6 +18,7 @@ package camundacluster
 
 import (
 	"context"
+	"sync"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -26,12 +27,15 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -125,7 +129,7 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 		Expect(kept.Spec).To(Equal(mine.Spec))
 	})
 
-	Describe("the client that applies them", func() {
+	Describe("a reconcile of the budgets alone", func() {
 		var (
 			cluster *v1.CamundaCluster
 			key     client.ObjectKey
@@ -136,28 +140,38 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 			key = client.ObjectKey{Namespace: cluster.Namespace, Name: "contested"}
 		})
 
-		own := func(maxUnavailable int32) *policyv1.PodDisruptionBudget {
-			GinkgoHelper()
-			budget := userBudget(cluster, key.Name, components.ComponentZeebe)
-			budget.TypeMeta = metav1.TypeMeta{
-				APIVersion: policyv1.SchemeGroupVersion.String(),
-				Kind:       "PodDisruptionBudget",
+		own := func(maxUnavailable int32) disruptionbudget.Workload {
+			selector := labels.Discovery(labels.Cluster(cluster.Name), components.ComponentZeebe)
+			return disruptionbudget.Workload{
+				Namespace: key.Namespace,
+				Name:      key.Name,
+				Labels:    labels.Managed(labels.Cluster(cluster.Name), components.ComponentZeebe),
+				Selector:  selector,
+				PodLabels: selector,
+				Runs:      true,
+				Replicas:  2,
+				Spec:      &v1.PodDisruptionBudgetSpec{MaxUnavailable: new(maxUnavailable)},
 			}
-			budget.Spec.MaxUnavailable = new(intstr.FromInt32(maxUnavailable))
-			Expect(controllerutil.SetControllerReference(cluster, budget, k8sClient.Scheme())).To(Succeed())
-			return budget
 		}
 
-		// apply applies budget as ocf does. inBetween runs after the client
-		// read the live budget, before each write that follows.
-		apply := func(budget *policyv1.PodDisruptionBudget, inBetween func()) error {
-			racing := &hookedClient{Client: k8sClient, beforeWrite: inBetween}
-			return disruptionbudgets.NewApplyClient(racing).Patch(
+		// reconcile reconciles the budget of w. The list of the other budgets
+		// is empty, as before a user creates one. inBetween runs before each
+		// write.
+		reconcile := func(w disruptionbudget.Workload, inBetween func()) error {
+			GinkgoHelper()
+			budgets, err := disruptionbudget.Build([]disruptionbudget.Workload{w}, nil)
+			Expect(err).NotTo(HaveOccurred())
+
+			return disruptionbudgets.Reconcile(
 				ctx,
-				budget,
-				client.Apply, //nolint:staticcheck // ocf applies through the deprecated client.Apply patch
-				client.ForceOwnership,
-				client.FieldOwner("the operator"),
+				component.ReconcileContext{
+					Client:        &hookedClient{Client: k8sClient, beforeWrite: inBetween},
+					APIReader:     k8sClient,
+					Scheme:        k8sClient.Scheme(),
+					EventRecorder: events.NewFakeRecorder(10),
+					Owner:         cluster,
+				},
+				budgets,
 			)
 		}
 
@@ -171,43 +185,57 @@ var _ = Describe("PodDisruptionBudgets of a CamundaCluster", func() {
 		}
 
 		It("keeps its own budget up to date, a change by hand included", func() {
-			Expect(apply(own(1), func() {})).To(Succeed())
+			Expect(reconcile(own(1), func() {})).To(Succeed())
 
 			var edited policyv1.PodDisruptionBudget
 			Expect(k8sClient.Get(ctx, key, &edited)).To(Succeed())
 			edited.Spec.MaxUnavailable = new(intstr.FromInt32(5))
 			Expect(k8sClient.Update(ctx, &edited)).To(Succeed())
 
-			Expect(apply(own(2), func() {})).To(Succeed())
+			Expect(reconcile(own(2), func() {})).To(Succeed())
 			var latest policyv1.PodDisruptionBudget
 			Expect(k8sClient.Get(ctx, key, &latest)).To(Succeed())
 			Expect(latest.Spec.MaxUnavailable.IntValue()).To(Equal(2))
+		})
+
+		It("drops a label that a later version of the operator no longer sets", func() {
+			former := own(1)
+			former.Labels["former"] = "label"
+			Expect(reconcile(former, func() {})).To(Succeed())
+
+			Expect(reconcile(own(1), func() {})).To(Succeed())
+			var latest policyv1.PodDisruptionBudget
+			Expect(k8sClient.Get(ctx, key, &latest)).To(Succeed())
+			Expect(latest.Labels).To(Equal(own(1).Labels))
 		})
 
 		It("refuses to change a budget of the user", func() {
 			mine := userBudget(cluster, key.Name, "something-else")
 			Expect(k8sClient.Create(ctx, mine)).To(Succeed())
 
-			Expect(apierrors.IsConflict(apply(own(1), func() {}))).To(BeTrue())
+			Expect(apierrors.IsConflict(reconcile(own(1), func() {}))).To(BeTrue())
 			expectUnchanged(mine)
 		})
 
 		It("refuses to take over an equal budget that a user creates during the apply", func() {
 			mine := userBudget(cluster, key.Name, components.ComponentZeebe)
-			mine.Spec = own(1).Spec
+			mine.Spec.UnhealthyPodEvictionPolicy = new(policyv1.AlwaysAllow)
 
-			err := apply(own(1), func() { Expect(k8sClient.Create(ctx, mine)).To(Succeed()) })
+			err := reconcile(own(1), func() { Expect(k8sClient.Create(ctx, mine)).To(Succeed()) })
 			Expect(apierrors.IsAlreadyExists(err)).To(BeTrue(), "%v", err)
 			expectUnchanged(mine)
 		})
 
 		It("refuses to change a budget that replaces its own during the apply", func() {
-			Expect(apply(own(1), func() {})).To(Succeed())
+			Expect(reconcile(own(1), func() {})).To(Succeed())
 			mine := userBudget(cluster, key.Name, "something-else")
+			var replace sync.Once
 
-			err := apply(own(2), func() {
-				Expect(k8sClient.Delete(ctx, own(1))).To(Succeed())
-				Expect(k8sClient.Create(ctx, mine)).To(Succeed())
+			err := reconcile(own(2), func() {
+				replace.Do(func() {
+					Expect(k8sClient.Delete(ctx, userBudget(cluster, key.Name, ""))).To(Succeed())
+					Expect(k8sClient.Create(ctx, mine)).To(Succeed())
+				})
 			})
 			Expect(err).To(HaveOccurred())
 			expectUnchanged(mine)

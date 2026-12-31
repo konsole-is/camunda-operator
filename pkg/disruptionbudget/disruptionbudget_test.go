@@ -19,17 +19,11 @@ package disruptionbudget
 import (
 	"testing"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	policyv1 "k8s.io/api/policy/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
-	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
-	"k8s.io/client-go/tools/events"
-	"sigs.k8s.io/controller-runtime/pkg/client"
-	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -62,7 +56,7 @@ func object(t *testing.T, w Workload) *policyv1.PodDisruptionBudget {
 
 	budgets, err := Build([]Workload{w}, nil)
 	require.NoError(t, err)
-	applied, err := budgets.Component.Preview()
+	applied, err := budgets.Preview()
 	require.NoError(t, err)
 	require.Len(t, applied, 1)
 
@@ -93,13 +87,13 @@ func TestTheBudgetTakesMaxUnavailableOfTheSpec(t *testing.T) {
 	assert.Equal(t, intstr.FromInt32(2), *object(t, w).Spec.MaxUnavailable)
 }
 
-// omits reports whether the component of w applies no budget.
+// omits reports whether the operator applies no budget for w.
 func omits(t *testing.T, w Workload, others []policyv1.PodDisruptionBudget) bool {
 	t.Helper()
 
 	budgets, err := Build([]Workload{w}, others)
 	require.NoError(t, err)
-	applied, err := budgets.Component.Preview()
+	applied, err := budgets.Preview()
 	require.NoError(t, err)
 
 	return len(applied) == 0
@@ -203,34 +197,4 @@ func TestAWorkloadWithoutABudgetYieldsToNone(t *testing.T) {
 	w.Replicas = 1
 
 	assert.Nil(t, yieldFor(w, []policyv1.PodDisruptionBudget{otherBudget("mine", &metav1.LabelSelector{})}))
-}
-
-// ocf deletes an object that names the owner in any owner reference. A user can
-// put such a reference on their own budget, so that the budget goes with the
-// cluster.
-func TestABudgetOfTheUserThatNamesTheOwnerStays(t *testing.T) {
-	scheme := runtime.NewScheme()
-	require.NoError(t, clientgoscheme.AddToScheme(scheme))
-	require.NoError(t, v1.AddToScheme(scheme))
-
-	for name, replicas := range map[string]int32{"in place of its own": 3, "without one of its own": 1} {
-		t.Run(name, func(t *testing.T) {
-			owner := &v1.CamundaCluster{ObjectMeta: metav1.ObjectMeta{Namespace: "ns", Name: "demo", UID: "uid"}}
-			mine := otherBudget("demo-zeebe", &metav1.LabelSelector{MatchLabels: brokers().Selector})
-			mine.OwnerReferences = []metav1.OwnerReference{{
-				APIVersion: v1.SchemeGroupVersion.String(), Kind: "CamundaCluster", Name: owner.Name, UID: owner.UID,
-			}}
-			c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(&mine).Build()
-			w := brokers()
-			w.Replicas = replicas
-
-			budgets, err := Build([]Workload{w}, []policyv1.PodDisruptionBudget{mine})
-			require.NoError(t, err)
-			require.NoError(t, budgets.Component.Reconcile(t.Context(), component.ReconcileContext{
-				Client: c, APIReader: c, Scheme: scheme, EventRecorder: events.NewFakeRecorder(1), Owner: owner,
-			}))
-
-			assert.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(&mine), &policyv1.PodDisruptionBudget{}))
-		})
-	}
 }
