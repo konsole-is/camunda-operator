@@ -1,3 +1,4 @@
+import { EMPTY_MAP_IS_VALUE } from "@/lib/fields/empty-map";
 import { LAST_APPLIED_ANNOTATION } from "@/lib/labels";
 import {
   APP_FIELD_MANAGER,
@@ -351,10 +352,11 @@ export const MAX_KEEP_PATHS = 64;
  * live, by each cleared field of foreignFields whose live value is empty
  * and whose value in edited, the object as the page edits it, is empty or
  * absent. Empty is "", [], {}, or a map or list of only empty or undefined
- * values. The apply leaves such a field as it is. A field in a list item
- * is not kept, and keep holds at most MAX_KEEP_PATHS paths. It returns
- * change itself when change has no precondition for live or there is no
- * such field.
+ * values. A field of EMPTY_MAP_IS_VALUE, a field in it, and a map that
+ * holds it are never empty. The apply leaves a field that keepEmpty adds to
+ * keep as it is. A field in a list item is not kept, and keep holds at most
+ * MAX_KEEP_PATHS paths. It returns change itself when change has no
+ * precondition for live or there is no such field.
  */
 export function keepEmpty(
   change: Change,
@@ -385,6 +387,7 @@ export function keepEmpty(
       // keep names paths through maps only.
       f.steps.every((s) => "field" in s) &&
       !f.path.includes("[") &&
+      !f.steps.some((s) => "field" in s && EMPTY_MAP_IS_VALUE.has(s.field)) &&
       isEmpty(fieldValue(object, f)) &&
       emptyOrAbsent(fieldValue(edited, f)),
   );
@@ -433,7 +436,13 @@ function setPaths(applied: KubeObject): FieldPath[] {
 function isEmpty(value: unknown): boolean {
   if (value === "") return true;
   if (Array.isArray(value)) return value.every(emptyOrAbsent);
-  return isRecord(value) && Object.values(value).every(emptyOrAbsent);
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(
+      ([key, item]) =>
+        item === undefined || (isEmpty(item) && !EMPTY_MAP_IS_VALUE.has(key)),
+    )
+  );
 }
 
 function emptyOrAbsent(value: unknown): boolean {

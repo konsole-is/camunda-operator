@@ -1,5 +1,6 @@
 import type { FieldSchema } from "@/generated/fieldschema";
 import type { OpenAPISchema } from "@/lib/schema";
+import { EMPTY_MAP_IS_VALUE } from "./empty-map";
 import { fullSchemaOf } from "./schema";
 
 /** SettingEditor is the editor of one setting and what it needs. */
@@ -89,7 +90,7 @@ export function editorOf(
       return {
         kind: "yaml",
         schema: full,
-        ...(last === "podAntiAffinity" && { emptyMapIsValue: true }),
+        ...(EMPTY_MAP_IS_VALUE.has(last) && { emptyMapIsValue: true }),
       };
   }
   return schemaEditorOf(schema, {

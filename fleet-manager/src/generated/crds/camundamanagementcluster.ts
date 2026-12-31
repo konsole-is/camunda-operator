@@ -5331,9 +5331,10 @@ export interface CamundaManagementClusterSpec {
       };
       /**
        * Scheduling constraints of the Keycloak pods. The Keycloak Operator
-       * prefers to spread these pods over nodes and zones.
-       * topologySpreadConstraints replaces that spread. podAntiAffinity adds a
-       * rule and leaves the spread in place.
+       * prefers separate nodes for these pods. From Keycloak 26.4,
+       * topologySpreadConstraints replaces that preference, and podAntiAffinity
+       * only adds a rule. Before 26.4, podAntiAffinity replaces the preference,
+       * and topologySpreadConstraints only adds a rule.
        */
       scheduling?: {
         /**

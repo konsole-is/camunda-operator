@@ -345,6 +345,15 @@ func selectsOnlyBrokers(
 	brokers *appsv1.StatefulSet,
 	restoreLabels map[string]string,
 ) bool {
+	brokerLabels := brokers.Spec.Template.Labels
+	// Such a key leaves out the pods that share its value with a broker.
+	if slices.ContainsFunc(term.MismatchLabelKeys, func(key string) bool {
+		_, found := brokerLabels[key]
+		return found
+	}) {
+		return false
+	}
+
 	ownNamespace := len(term.Namespaces) == 0 && term.NamespaceSelector == nil
 	allNamespaces := term.NamespaceSelector != nil &&
 		len(term.NamespaceSelector.MatchLabels) == 0 && len(term.NamespaceSelector.MatchExpressions) == 0
@@ -354,7 +363,7 @@ func selectsOnlyBrokers(
 
 	selector, err := metav1.LabelSelectorAsSelector(term.LabelSelector)
 
-	return err == nil && selector.Matches(k8slabels.Set(brokers.Spec.Template.Labels)) &&
+	return err == nil && selector.Matches(k8slabels.Set(brokerLabels)) &&
 		!selector.Matches(k8slabels.Set(restoreLabels))
 }
 

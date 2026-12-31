@@ -212,7 +212,7 @@ spec:
 
 You can leave out `labelSelector`. A rule without one selects the pods of the same workload, so brokers keep away from brokers and gateways from gateways. With a `labelSelector`, the rule selects the pods that you name.
 
-> **Caution:** A required rule keeps a pod `Pending` when no node fits. The brokers need one node each. Each other workload needs one node more than its replicas, because an update starts a new pod before it stops an old one. If the storage binds a volume to one zone, its broker cannot move to another zone.
+> **Caution:** A required rule keeps a pod `Pending` when no node fits. The brokers need one node each. For each other workload, keep one node more than its replicas, because an update can start a new pod before it stops an old one. If the storage binds a volume to one zone, its broker cannot move to another zone.
 
 `podAntiAffinity` replaces the default preference. To let the pods share nodes freely, for example on a small test cluster, set it to `{}`:
 

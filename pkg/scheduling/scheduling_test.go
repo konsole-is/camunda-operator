@@ -139,6 +139,27 @@ func TestARuleWithoutASelectorSelectsThePodsOfTheWorkload(t *testing.T) {
 	assert.Equal(t, before, spec, "the block of a shared preset must not change")
 }
 
+func TestForOperatorPodsAddsTheRuleBesideAnotherAffinityOnly(t *testing.T) {
+	t.Parallel()
+
+	node := &corev1.NodeAffinity{}
+	off := &corev1.PodAntiAffinity{}
+	tolerations := []corev1.Toleration{{Key: "dedicated"}}
+
+	assert.Empty(t, scheduling.ForOperatorPods(nil, brokers))
+	assert.Nil(t, scheduling.ForOperatorPods(&v1.SchedulingSpec{Tolerations: tolerations}, brokers).Affinity)
+	assert.Equal(
+		t,
+		&corev1.Affinity{NodeAffinity: node, PodAntiAffinity: scheduling.PreferSeparateNodes(brokers)},
+		scheduling.ForOperatorPods(&v1.SchedulingSpec{NodeAffinity: node}, brokers).Affinity,
+	)
+	assert.Equal(
+		t,
+		&corev1.Affinity{NodeAffinity: node, PodAntiAffinity: off},
+		scheduling.ForOperatorPods(&v1.SchedulingSpec{NodeAffinity: node, PodAntiAffinity: off}, brokers).Affinity,
+	)
+}
+
 func TestForPodsAddsNothing(t *testing.T) {
 	t.Parallel()
 

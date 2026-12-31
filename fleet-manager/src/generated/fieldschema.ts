@@ -30,7 +30,12 @@ export type SchemaRoot = "cluster" | "optimize";
 export type FieldSchemas = Record<SchemaRoot, Partial<Record<string, FieldSchema>>>;
 
 /** FullSchemaName names a field that the YAML editor checks against its whole CRD schema. */
-export type FullSchemaName = "extraEnvFrom" | "nodeAffinity" | "podAffinity" | "podAntiAffinity" | "topologySpreadConstraints";
+export type FullSchemaName =
+  | "extraEnvFrom"
+  | "nodeAffinity"
+  | "podAffinity"
+  | "podAntiAffinity"
+  | "topologySpreadConstraints";
 
 /**
  * FullSchemas holds the CRD schema of each FullSchemaName, without

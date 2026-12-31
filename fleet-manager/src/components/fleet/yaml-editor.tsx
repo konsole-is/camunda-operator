@@ -12,8 +12,8 @@ import { useErrorsReport } from "./errors-report";
 
 /**
  * YamlEditor edits a value as YAML text. It is for fields without a
- * structured editor: affinity, extraEnvFrom, and a parameter of SectionCards
- * that no other field of SectionCards fits. Empty text is no value. With a
+ * structured editor: affinity, topologySpreadConstraints, extraEnvFrom, and a
+ * parameter of SectionCards that no other field of SectionCards fits. Empty text is no value. With a
  * schema, the parsed value is validated against it. onChange gets the value
  * and its schema errors, or undefined and the errors while the text has an
  * error that is not of the schema. It is called when the value or the errors

@@ -127,7 +127,12 @@ Install the Keycloak Operator of the same release as `version`. The [Keycloak Op
 
 Keycloak needs a PostgreSQL database of its own. `databaseConfigRef` names a [DatabaseConfig](databaseconfig.md) in the namespace of this resource.
 
-The Keycloak Operator prefers to spread the Keycloak pods over nodes and zones. `topologySpreadConstraints` in `identityProvider.keycloak.scheduling` replaces that spread. `podAntiAffinity` adds a rule and leaves the spread in place, so `podAntiAffinity: {}` has no effect here. In both fields, a rule without a `labelSelector` selects the Keycloak pods.
+The Keycloak Operator prefers separate nodes for the Keycloak pods. The field of `identityProvider.keycloak.scheduling` that changes this preference depends on `version`:
+
+- From `26.4.0`, the preference also covers the zones. `topologySpreadConstraints` replaces it. `podAntiAffinity` only adds a rule, so `podAntiAffinity: {}` has no effect.
+- Before `26.4.0`, `podAntiAffinity` replaces the preference, and `podAntiAffinity: {}` turns it off. `topologySpreadConstraints` only adds a rule.
+
+In both fields, a rule without a `labelSelector` selects the Keycloak pods.
 
 The Keycloak Operator writes the first Keycloak administrator into the Secret `my-management-keycloak-initial-admin`.
 

@@ -192,8 +192,9 @@ func keycloakCR(in Input) *keycloak.Keycloak {
 		},
 	}
 	if spec.Scheduling != nil {
-		// The Keycloak Operator spreads the pods over nodes and zones itself.
-		constraints := scheduling.ForPods(spec.Scheduling, keycloakSelector(in))
+		// The Keycloak Operator drops its own rule for a pod with an affinity
+		// before 26.4. Later releases use topology spread constraints.
+		constraints := scheduling.ForOperatorPods(spec.Scheduling, keycloakSelector(in))
 		cr.Spec.Scheduling = &keycloak.KeycloakSchedulingSpec{
 			Affinity:                  constraints.Affinity,
 			Tolerations:               constraints.Tolerations,

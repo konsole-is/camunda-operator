@@ -26,6 +26,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // keycloakServiceURL is the in-cluster address of the Keycloak that the
@@ -633,9 +634,14 @@ func TestKeycloakCRCarriesTheSchedulingConstraints(t *testing.T) {
 	require.NotNil(t, kc.Spec.Scheduling)
 	assert.Equal(
 		t,
-		&corev1.Affinity{NodeAffinity: affinity},
+		&corev1.Affinity{
+			NodeAffinity: affinity,
+			PodAntiAffinity: scheduling.PreferSeparateNodes(
+				budgetWorkload(in, ComponentKeycloak, "", nil, true).Selector,
+			),
+		},
 		kc.Spec.Scheduling.Affinity,
-		"the Keycloak Operator spreads the pods itself, so there is no default rule",
+		"a Keycloak Operator before 26.4 drops its own rule for a pod with an affinity",
 	)
 	require.Len(t, kc.Spec.Scheduling.TopologySpreadConstraints, 1)
 	selector := kc.Spec.Scheduling.TopologySpreadConstraints[0].LabelSelector

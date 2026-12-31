@@ -441,7 +441,12 @@ func clusterMutations(
 			Feature: feature.NewBooleanGate(values.Scheduling != nil),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
-					constraints := scheduling.ForPods(values.Scheduling, discoveryLabels(server))
+					// The discovery labels do not fit here. The cluster of a
+					// recovery shares them with the one that it replaces, and
+					// the Jobs that create the volumes do not carry them.
+					constraints := scheduling.ForPods(
+						values.Scheduling, map[string]string{CNPGClusterNameLabel: c.Name},
+					)
 					c.Spec.Affinity.Tolerations = constraints.Tolerations
 					c.Spec.TopologySpreadConstraints = constraints.TopologySpreadConstraints
 					if constraints.Affinity == nil {

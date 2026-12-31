@@ -536,9 +536,7 @@ func TestPodLabelsDoNotOverrideDiscoveryLabels(t *testing.T) {
 func TestAPodAntiAffinityReplacesTheRuleOfCloudNativePG(t *testing.T) {
 	t.Parallel()
 
-	own := &metav1.LabelSelector{MatchLabels: map[string]string{
-		"camunda.io/database-server": "my-cluster-db", "camunda.io/component": "postgres",
-	}}
+	own := &metav1.LabelSelector{MatchLabels: map[string]string{"cnpg.io/cluster": "my-cluster-db"}}
 
 	for name, tc := range map[string]struct {
 		rules   *corev1.PodAntiAffinity

@@ -56,6 +56,19 @@ func ForWorkload(spec *v1.SchedulingSpec, selector map[string]string) Constraint
 	return constraints
 }
 
+// ForOperatorPods returns the constraints of pods that another operator runs
+// under a rule for separate nodes of its own, which it drops for a pod with an
+// affinity. A spec that sets an affinity but no podAntiAffinity gets
+// PreferSeparateNodes. The rest is as ForPods returns it.
+func ForOperatorPods(spec *v1.SchedulingSpec, selector map[string]string) Constraints {
+	constraints := ForPods(spec, selector)
+	if constraints.Affinity != nil && constraints.Affinity.PodAntiAffinity == nil {
+		constraints.Affinity.PodAntiAffinity = PreferSeparateNodes(selector)
+	}
+
+	return constraints
+}
+
 // ForPods returns what spec sets, with no default rule. A podAntiAffinity term
 // or a topology spread constraint without a label selector gets the labels
 // selector. With an empty selector it stays without one, and Kubernetes then

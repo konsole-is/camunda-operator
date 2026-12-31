@@ -310,12 +310,7 @@ func elasticsearchMutations(
 			Feature: feature.NewBooleanGate(values.Scheduling != nil),
 			Mutate: func(m *eckelasticsearch.Mutator) error {
 				m.Edit(func(es *esv1.Elasticsearch) error {
-					constraints := scheduling.ForPods(values.Scheduling, discoveryLabels(server))
-					// ECK adds its rule for separate nodes only to a pod
-					// template without an affinity.
-					if constraints.Affinity != nil && constraints.Affinity.PodAntiAffinity == nil {
-						constraints.Affinity.PodAntiAffinity = scheduling.PreferSeparateNodes(discoveryLabels(server))
-					}
+					constraints := scheduling.ForOperatorPods(values.Scheduling, discoveryLabels(server))
 					constraints.SetOn(&es.Spec.NodeSets[0].PodTemplate.Spec)
 					return nil
 				})

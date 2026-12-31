@@ -2349,7 +2349,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.keycloak.scheduling": {
-        "description": "Scheduling constraints of the Keycloak pods. The Keycloak Operator\nprefers to spread these pods over nodes and zones.\ntopologySpreadConstraints replaces that spread. podAntiAffinity adds a\nrule and leaves the spread in place.",
+        "description": "Scheduling constraints of the Keycloak pods. The Keycloak Operator\nprefers separate nodes for these pods. From Keycloak 26.4,\ntopologySpreadConstraints replaces that preference, and podAntiAffinity\nonly adds a rule. Before 26.4, podAntiAffinity replaces the preference,\nand topologySpreadConstraints only adds a rule.",
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.keycloak.scheduling.nodeAffinity": {

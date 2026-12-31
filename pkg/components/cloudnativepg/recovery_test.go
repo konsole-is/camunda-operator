@@ -420,6 +420,38 @@ func TestRecoveryClusterGolden(t *testing.T) {
 	)
 }
 
+// The recovered cluster starts while the old one still runs. A rule without a
+// selector must not count the pods of the old one, or a required rule leaves no
+// node for the recovery.
+func TestSchedulingRulesOfARecoveryIgnoreTheOldCluster(t *testing.T) {
+	t.Parallel()
+
+	server, values, archive := recoveryServer(t)
+	values.Scheduling = &v1.SchedulingSpec{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname},
+			},
+		},
+		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+			MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+		}},
+	}
+
+	recovered, err := RecoveryCluster(
+		server, values, requestedOf(values), archive, "", server.Archive.History[0], "2026-08-20T14:30:00Z",
+	)
+	require.NoError(t, err)
+
+	want := &metav1.LabelSelector{MatchLabels: map[string]string{"cnpg.io/cluster": "my-cluster-db-r1"}}
+	rules := recovered.Spec.Affinity.AdditionalPodAntiAffinity
+	require.NotNil(t, rules)
+	require.Len(t, rules.RequiredDuringSchedulingIgnoredDuringExecution, 1)
+	assert.Equal(t, want, rules.RequiredDuringSchedulingIgnoredDuringExecution[0].LabelSelector)
+	require.Len(t, recovered.Spec.TopologySpreadConstraints, 1)
+	assert.Equal(t, want, recovered.Spec.TopologySpreadConstraints[0].LabelSelector)
+}
+
 // recoveryPreview presents the rendered cluster as a one-object component
 // preview, so the golden of a recovery reads like every other golden here.
 type recoveryPreview struct {

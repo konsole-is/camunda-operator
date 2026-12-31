@@ -306,6 +306,17 @@ func TestBuildJobKeepsTheRestorePodsApartLikeTheBrokers(t *testing.T) {
 				MatchLabels: map[string]string{"camunda.io/cluster": "my-cluster"},
 			}}, false,
 		},
+		"a term for the brokers of other clusters": {
+			corev1.PodAffinityTerm{
+				LabelSelector: &metav1.LabelSelector{
+					MatchLabels: map[string]string{"camunda.io/component": "zeebe"},
+				},
+				MismatchLabelKeys: []string{"camunda.io/cluster"},
+			}, false,
+		},
+		"a term with a mismatch key that the brokers do not have": {
+			corev1.PodAffinityTerm{LabelSelector: brokers, MismatchLabelKeys: []string{"team"}}, true,
+		},
 		"a term without a selector": {corev1.PodAffinityTerm{}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
