@@ -2372,6 +2372,64 @@ describe("The detail of a section", () => {
     page.rerender(cloneElement(ui));
   };
 
+  const withPostgres = (requests = fixtureRequests) => {
+    const { cluster, backupStorage } = pgPage();
+    return withClaim({ cluster, backupStorage, requests });
+  };
+
+  it.each([true, false])(
+    "hides capacity until the PostgreSQL watch reconnects, with a request %s",
+    async (hasRequest) => {
+      open("section:secondary-storage");
+      const initial = withPostgres(hasRequest ? fixtureRequests : []);
+      const page = render(view({ initial }));
+      const metrics = () =>
+        within(detail("Secondary storage")).getByRole("tab", {
+          name: "Metrics",
+        });
+      const source = () =>
+        live.observed.findLast((call) => call.hook === "useMetrics")?.args[0];
+      await userEvent.click(metrics());
+      expect(detail("Volume capacity")).toBeTruthy();
+      const before = source();
+
+      live.stale = ["DatabaseServerConfig"];
+      page.rerender(view({ initial }));
+      expect(
+        screen.queryByRole("region", { name: "Volume capacity" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          "Not known: the fleet manager has no current list of DatabaseServerConfig.",
+        ),
+      ).toBeTruthy();
+
+      const contract = initial.backupStorage.databaseServerConfigs[0];
+      live.objects.DatabaseServerConfig = [
+        {
+          ...contract,
+          spec: { ...contract.spec, host: "orders-pg-r1-rw.team-a.svc" },
+        },
+      ];
+      live.stale = [];
+      page.rerender(view({ initial }));
+      await userEvent.click(metrics());
+      expect(detail("Volume capacity")).toBeTruthy();
+      expect(source()).toBeTruthy();
+      expect(source()).not.toBe(before);
+    },
+  );
+
+  it("keeps backup storage usable while the PostgreSQL watch is stale", () => {
+    open("section:backup-storage");
+    renderOutOfDate(view({ initial: withPostgres() }), [
+      "DatabaseServerConfig",
+    ]);
+    const backup = within(detail("Backup storage"));
+    const summary = backup.getByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("orders-backups")).toBeTruthy();
+  });
+
   it("shows the Overview blocks of the request of an open section", () => {
     open("section:backup-storage");
     render(view({ initial: withClaim() }));

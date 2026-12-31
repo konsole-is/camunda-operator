@@ -852,30 +852,29 @@ export function ClusterView({
               >
                 All components
               </a>
-              {openId === "storage" ? (
-                storageUnread.length ? (
-                  <NotRead kinds={storageUnread} />
-                ) : (
-                  storage && (
-                    <ComponentDetail
-                      title="Secondary storage"
-                      subtitle={storage.backend}
-                      namespace={ns}
-                      podSelector={storage.selector}
-                      metrics={storageMetrics}
-                      now={clock}
-                      conditions={storageConditions}
-                      ready={storageReady}
-                      eventRefs={[
-                        {
-                          kind: storage.server.kind,
-                          name: storage.server.metadata.name ?? "",
-                          namespace: ns,
-                          uid: storage.server.metadata.uid,
-                        },
-                      ]}
-                    />
-                  )
+              {(openId === "storage" || openId === storageSection?.id) &&
+              storageUnread.length > 0 ? (
+                <NotRead kinds={storageUnread} />
+              ) : openId === "storage" ? (
+                storage && (
+                  <ComponentDetail
+                    title="Secondary storage"
+                    subtitle={storage.backend}
+                    namespace={ns}
+                    podSelector={storage.selector}
+                    metrics={storageMetrics}
+                    now={clock}
+                    conditions={storageConditions}
+                    ready={storageReady}
+                    eventRefs={[
+                      {
+                        kind: storage.server.kind,
+                        name: storage.server.metadata.name ?? "",
+                        namespace: ns,
+                        uid: storage.server.metadata.uid,
+                      },
+                    ]}
+                  />
                 )
               ) : isSectionId(openId) ? (
                 openSection && (
