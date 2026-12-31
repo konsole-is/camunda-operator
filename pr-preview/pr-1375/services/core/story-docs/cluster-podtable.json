@@ -1,0 +1,78 @@
+{
+  "components": {
+    "cluster-podtable": {
+      "id": "cluster-podtable",
+      "name": "PodTable",
+      "path": "./src/components/cluster/pod-table.stories.tsx",
+      "import": "import { PodTable } from './pod-table';",
+      "stories": {
+        "cluster-podtable--with-usage": {
+          "id": "cluster-podtable--with-usage",
+          "name": "With usage",
+          "snippet": "const WithUsage = () => (\n  <PodTable\n    pods={[\"orders-zeebe-0\", \"orders-zeebe-1\", \"orders-zeebe-2\"].map(\n      (name, i) => ({\n        metadata: { name },\n        spec: { nodeName: `pool-a-${i + 1}` },\n        status: {\n          phase: \"Running\",\n          conditions: [{ type: \"Ready\", status: i === 2 ? \"False\" : \"True\" }],\n          containerStatuses: [\n            {\n              ready: i !== 2,\n              restartCount: i * 3,\n              state:\n                i === 2 ? { waiting: { reason: \"CrashLoopBackOff\" } } : undefined,\n            },\n          ],\n        },\n      }),\n    )}\n    usage={pods.map((p, i) => ({\n      pod: p.metadata.name,\n      cpu: { usedCores: 0.3 + i * 0.3, requestCores: 0.5, limitCores: 1 },\n      memory: { usedBytes: (1.5 + i * 1.2) * GiB, limitBytes: 4 * GiB },\n    }))}\n  />\n);",
+          "template": [
+            "const WithUsage = () => (\n  <PodTable",
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n    pods={[\"orders-zeebe-0\", \"orders-zeebe-1\", \"orders-zeebe-2\"].map(\n      (name, i) => ({\n        metadata: { name },\n        spec: { nodeName: `pool-a-${i + 1}` },\n        status: {\n          phase: \"Running\",\n          conditions: [{ type: \"Ready\", status: i === 2 ? \"False\" : \"True\" }],\n          containerStatuses: [\n            {\n              ready: i !== 2,\n              restartCount: i * 3,\n              state:\n                i === 2 ? { waiting: { reason: \"CrashLoopBackOff\" } } : undefined,\n            },\n          ],\n        },\n      }),\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n    usage={pods.map((p, i) => ({\n      pod: p.metadata.name,\n      cpu: { usedCores: 0.3 + i * 0.3, requestCores: 0.5, limitCores: 1 },\n      memory: { usedBytes: (1.5 + i * 1.2) * GiB, limitBytes: 4 * GiB },\n    }))}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pods",
+                "usage"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `pods`, `GiB` could not be resolved statically."
+        },
+        "cluster-podtable--usage-unavailable": {
+          "id": "cluster-podtable--usage-unavailable",
+          "name": "Usage unavailable",
+          "snippet": "const UsageUnavailable = () => (\n  <PodTable\n    pods={[\"orders-zeebe-0\", \"orders-zeebe-1\", \"orders-zeebe-2\"].map(\n      (name, i) => ({\n        metadata: { name },\n        spec: { nodeName: `pool-a-${i + 1}` },\n        status: {\n          phase: \"Running\",\n          conditions: [{ type: \"Ready\", status: i === 2 ? \"False\" : \"True\" }],\n          containerStatuses: [\n            {\n              ready: i !== 2,\n              restartCount: i * 3,\n              state:\n                i === 2 ? { waiting: { reason: \"CrashLoopBackOff\" } } : undefined,\n            },\n          ],\n        },\n      }),\n    )}\n    usage=\"unavailable\"\n  />\n);",
+          "template": [
+            "const UsageUnavailable = () => (\n  <PodTable",
+            {
+              "kind": "attr",
+              "arg": "pods",
+              "text": "\n    pods={[\"orders-zeebe-0\", \"orders-zeebe-1\", \"orders-zeebe-2\"].map(\n      (name, i) => ({\n        metadata: { name },\n        spec: { nodeName: `pool-a-${i + 1}` },\n        status: {\n          phase: \"Running\",\n          conditions: [{ type: \"Ready\", status: i === 2 ? \"False\" : \"True\" }],\n          containerStatuses: [\n            {\n              ready: i !== 2,\n              restartCount: i * 3,\n              state:\n                i === 2 ? { waiting: { reason: \"CrashLoopBackOff\" } } : undefined,\n            },\n          ],\n        },\n      }),\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "usage",
+              "text": "\n    usage=\"unavailable\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pods",
+                "usage"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
