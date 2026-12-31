@@ -873,7 +873,13 @@ export function ClusterView({
                 hrefOf={overviewHref}
                 onOpen={openComponent}
               />
-              {live && <HealthHistory namespace={ns} cluster={name} />}
+              {live && (
+                <HealthHistory
+                  namespace={ns}
+                  cluster={name}
+                  uid={live.metadata?.uid}
+                />
+              )}
               {/* Without a cluster, ClusterWaiting already names the claim kind. */}
               {claimUnread && live && (
                 <NotRead kinds={["CamundaClusterClaim"]} />

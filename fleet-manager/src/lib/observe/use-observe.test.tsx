@@ -37,7 +37,7 @@ it("asks only for the cluster identity and range for health history", async () =
   const history = { prometheus: "notConfigured" };
   const fetchMock = stubFetch(async () => Response.json({ history }));
   const { result } = renderHook(
-    () => useHealthHistory("team-a", "orders", "6h"),
+    () => useHealthHistory("team-a", "orders", "6h", "cluster-uid"),
     { wrapper },
   );
   await waitFor(() => expect(result.current).toEqual(history));
@@ -48,6 +48,29 @@ it("asks only for the cluster identity and range for health history", async () =
     cluster: "orders",
     range: "6h",
   });
+});
+
+it("ignores a late health answer for a previous cluster with the same name", async () => {
+  const client = new QueryClient();
+  const old = Promise.withResolvers<Response>();
+  const history = { prometheus: "notConfigured" };
+  const fetch = stubFetch(async () => Response.json({ history }));
+  fetch.mockReturnValueOnce(old.promise);
+  const { result, rerender } = renderHook(
+    (uid: string) => useHealthHistory("team-a", "orders", "6h", uid),
+    {
+      initialProps: "old",
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  rerender("replacement");
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(result.current).toEqual(history));
+  old.resolve(Response.json({ history: { prometheus: "unavailable" } }));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(result.current).toEqual(history);
 });
 
 describe("usePodUsage", () => {

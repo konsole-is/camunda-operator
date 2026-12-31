@@ -111,7 +111,9 @@ describe("HealthHistoryView", () => {
     vi.mocked(useHealthHistory).mockImplementation((_ns, _name, range) =>
       range === "6h" ? history : undefined,
     );
-    render(<HealthHistory namespace="team-a" cluster="orders" />);
+    render(
+      <HealthHistory namespace="team-a" cluster="orders" uid="uid-orders" />,
+    );
     const select = screen.getByRole("combobox", { name: "Range" });
     await userEvent.selectOptions(select, "1h");
     expect(document.activeElement).toBe(select);

@@ -29,13 +29,15 @@ type Answer = Extract<HealthHistoryAnswer, { prometheus: "answered" }>;
 export const HealthHistory = memo(function HealthHistory({
   namespace,
   cluster,
+  uid,
 }: {
   namespace: string;
   cluster: string;
+  uid: string | undefined;
 }) {
   const [selected, setRange] = useState<MetricsRange>();
   const range = selected ?? "6h";
-  const history = useHealthHistory(namespace, cluster, range);
+  const history = useHealthHistory(namespace, cluster, range, uid);
   if (!selected && !history) return null;
   return (
     <HealthHistoryView history={history} range={range} onRange={setRange} />

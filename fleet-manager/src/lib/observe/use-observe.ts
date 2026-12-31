@@ -20,10 +20,11 @@ export function useHealthHistory(
   namespace: string,
   cluster: string,
   range: MetricsRange,
+  uid: string | undefined,
 ): HealthHistoryAnswer | Unavailable | undefined {
   const params = new URLSearchParams({ namespace, cluster, range });
   return usePolled(
-    ["health-history", namespace, cluster, range],
+    ["health-history", namespace, cluster, uid ?? "", range],
     `/api/health-history?${params}`,
     "history",
     true,
