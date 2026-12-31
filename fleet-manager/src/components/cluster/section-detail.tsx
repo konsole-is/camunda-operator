@@ -5,13 +5,14 @@ import type { SectionComponent } from "@/lib/claims/sections";
 import type { Resource } from "@/lib/k8s/kinds";
 import { parseSelector } from "@/lib/k8s/selector";
 import { labelSelectorString } from "@/lib/labels";
+import type { MetricsRef } from "@/lib/observe/types";
 import { conditionsOf } from "@/lib/policy";
 import { ComponentDetail } from "./component-detail";
 
 /**
  * SectionComponentDetail shows a claim selection's request, conditions,
  * pods, metrics, controller logs and events. Without a request it explains
- * why they are absent. With storageCluster the Metrics tab can still show
+ * why they are absent. With storageMetrics the Metrics tab can still show
  * the capacity of the live cluster. requestsError means the read of
  * PluginRequests failed. requestsStale means their list is out of date.
  * With either, the detail shows the state and the conditions of the
@@ -23,7 +24,7 @@ import { ComponentDetail } from "./component-detail";
  */
 export function SectionComponentDetail({
   component,
-  storageCluster,
+  storageMetrics,
   registrations,
   namespace,
   requestsError,
@@ -33,7 +34,7 @@ export function SectionComponentDetail({
   children,
 }: {
   component: SectionComponent;
-  storageCluster?: string;
+  storageMetrics?: MetricsRef;
   registrations: readonly Resource<"PluginRegistration">[];
   namespace: string;
   requestsError?: string;
@@ -47,9 +48,6 @@ export function SectionComponentDetail({
     registrations.find((r) => r.metadata?.name === registration)?.spec.label ??
     registration;
   const request = component.request;
-  const storageMetrics = storageCluster
-    ? { cluster: storageCluster, component: "storage" as const }
-    : undefined;
   const ready = component.condition as ConditionRow | undefined;
   const unread = requestsError !== undefined || requestsStale;
   const why =
@@ -99,7 +97,9 @@ export function SectionComponentDetail({
       namespace={namespace}
       podSelector={pods.selector}
       metrics={
-        pods.error && storageMetrics ? storageMetrics : { request: name }
+        pods.error && storageMetrics
+          ? storageMetrics
+          : { request: name, storageKey: storageMetrics?.storageKey }
       }
       controllerLogs={{
         registration: request.spec.registration,

@@ -570,6 +570,17 @@ export function ClusterView({
           },
         )
       : undefined;
+  const storageMetrics = storage
+    ? {
+        cluster: name,
+        component: "storage" as const,
+        storageKey: [
+          live?.metadata.uid,
+          storage.server.metadata.uid,
+          storage.selector,
+        ].join("/"),
+      }
+    : undefined;
   const storageSection = sectionList.find((s) =>
     sections.items.some(
       (section) =>
@@ -851,7 +862,7 @@ export function ClusterView({
                       subtitle={storage.backend}
                       namespace={ns}
                       podSelector={storage.selector}
-                      metrics={{ cluster: name, component: "storage" }}
+                      metrics={storageMetrics}
                       now={clock}
                       conditions={storageConditions}
                       ready={storageReady}
@@ -870,9 +881,9 @@ export function ClusterView({
                 openSection && (
                   <SectionComponentDetail
                     component={openSection}
-                    storageCluster={
-                      storage && storageSection === openSection
-                        ? name
+                    storageMetrics={
+                      storageSection === openSection
+                        ? storageMetrics
                         : undefined
                     }
                     registrations={registrations.items}

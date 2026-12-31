@@ -82,13 +82,14 @@ export type CoreQuery = {
 export type MetricsRange = "1h" | "6h" | "24h";
 
 /**
- * MetricsRef names the pods and the queries of a set of charts: a
- * component of a cluster, or a PluginRequest. The namespace is a separate
- * parameter.
+ * MetricsRef names a cluster component or a PluginRequest in a namespace.
+ * The browser uses storageKey to discard old charts on a storage cutover.
+ * Only the server chooses the volumes to query.
  */
-export type MetricsRef =
+export type MetricsRef = (
   | { cluster: string; component: MetricsComponent | "storage" }
-  | { request: string };
+  | { request: string }
+) & { storageKey?: string };
 
 /**
  * MetricChartData is one chart that has data. It has at least one series.

@@ -59,8 +59,14 @@ vi.mock("@/lib/observe/use-observe", () => ({
   },
   useMetrics: (
     _namespace: string,
-    ref?: { cluster?: string; component?: string; request?: string },
+    ref?: {
+      cluster?: string;
+      component?: string;
+      request?: string;
+      storageKey?: string;
+    },
   ) => {
+    live.observed.push({ hook: "useMetrics", args: [ref?.storageKey ?? ""] });
     if (
       (ref?.cluster === "orders" && ref.component === "storage") ||
       ref?.request === "orders-secondary-storage"
@@ -1846,6 +1852,41 @@ describe("Component detail", () => {
         within(storage).getByRole("tab", { name: "Metrics" }),
       );
       expect(within(storage).getByText(volume)).toBeTruthy();
+    },
+  );
+
+  it.each([false, true])(
+    "changes the metrics source when the PostgreSQL host switches, with a claim selection %s",
+    async (selection) => {
+      const initial = pgPage();
+      if (selection)
+        Object.assign(initial, {
+          claims: [fixtureClaim()],
+          sections: coreSections,
+          requests: fixtureRequests,
+          registrations: fixtureRegistrations,
+        });
+      const page = render(view({ initial }));
+      await open("Secondary storage");
+      await userEvent.click(
+        within(detail("Secondary storage")).getByRole("tab", {
+          name: "Metrics",
+        }),
+      );
+      const source = () =>
+        live.observed.findLast((call) => call.hook === "useMetrics")?.args[0];
+      const before = source();
+      const contract = initial.backupStorage.databaseServerConfigs[0];
+      live.objects.DatabaseServerConfig = [
+        {
+          ...contract,
+          spec: { ...contract.spec, host: "orders-pg-r1-rw.team-a.svc" },
+        },
+      ];
+      page.rerender(view({ initial }));
+      expect(source()).not.toBe(before);
+      expect(before).toBeTruthy();
+      expect(source()).toBeTruthy();
     },
   );
 

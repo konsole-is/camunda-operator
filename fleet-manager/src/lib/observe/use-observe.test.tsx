@@ -134,6 +134,42 @@ describe("usePartitions", () => {
 });
 
 describe("useMetrics", () => {
+  it.each([
+    { cluster: "orders", component: "storage" as const },
+    { request: "orders-secondary-storage" },
+  ])(
+    "drops the previous server's charts on a storage cutover for %o",
+    async (source) => {
+      const client = new QueryClient();
+      const fetchMock = stubFetch(async () =>
+        Response.json({
+          metrics: { prometheus: "answered", charts: [], errors: [] },
+        }),
+      );
+      const { result, rerender } = renderHook(
+        (storageKey: string) =>
+          useMetrics("team-a", { ...source, storageKey }, "6h"),
+        {
+          initialProps: "old-pg",
+          wrapper: ({ children }) => (
+            <QueryClientProvider client={client}>
+              {children}
+            </QueryClientProvider>
+          ),
+        },
+      );
+      await waitFor(() =>
+        expect(result.current).toHaveProperty("prometheus", "answered"),
+      );
+      rerender("new-pg");
+      expect(result.current).toBeUndefined();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      const urls = fetchMock.mock.calls.map(([url]) => url);
+      expect(urls[0]).toBe(urls[1]);
+      expect(urls[0]).not.toMatch(/old-pg|new-pg|storageKey/);
+    },
+  );
+
   it("asks /api/metrics for the namespace, the component ref, and the range", async () => {
     const fetchMock = stubFetch(async () =>
       Response.json({ metrics: { prometheus: "unavailable" } }),
