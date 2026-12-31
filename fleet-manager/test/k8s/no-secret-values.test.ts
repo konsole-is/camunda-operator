@@ -967,11 +967,6 @@ const LIBRARY_CALLS: Record<string, () => Promise<unknown>> = {
   "settings#testPrometheus": () => settings.testPrometheus(),
   "secrets#listSecretRefs": () => secrets.listSecretRefs(namespace),
   "secrets#listSecretRefsIn": () => secrets.listSecretRefsIn([namespace]),
-  "secrets#writeSecretValue": () =>
-    secrets.writeSecretValue(
-      { namespace, name: "leak", key: "token" },
-      extraValue,
-    ),
 };
 
 function sourceFiles(): string[] {

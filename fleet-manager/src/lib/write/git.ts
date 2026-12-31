@@ -756,8 +756,7 @@ function gitRefusalOf(ref: ObjectRef): ApiError[] {
   return [
     {
       code: "Invalid",
-      message:
-        "A Secret never goes to Git. The fleet manager commits an ExternalSecret for it.",
+      message: "A Secret never goes to Git.",
       ref,
     },
   ];

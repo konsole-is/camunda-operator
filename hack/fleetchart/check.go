@@ -19,6 +19,7 @@ package main
 import (
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -31,6 +32,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
 )
 
@@ -50,7 +52,29 @@ const (
 	// forClassSettings ends the kind of an object of the class settings in
 	// a message.
 	forClassSettings = " for class settings"
+	// appPort is the port of the server in the pod, and portName is its name
+	// on the Service.
+	appPort  = 3000
+	portName = "http"
+	// clientSecretVariable holds the client secret of the login, and
+	// clientSecretKey is its key in the Secret of the user.
+	clientSecretVariable = "FLEET_AUTH_CLIENT_SECRET"
+	clientSecretKey      = "client-secret"
+	// externalURLVariable holds the address that people open.
+	externalURLVariable = "FLEET_EXTERNAL_URL"
 )
+
+// loginVariables are empty in a render without login.
+var loginVariables = []string{
+	externalURLVariable,
+	"FLEET_AUTH_ISSUER_URL",
+	"FLEET_AUTH_CLIENT_ID",
+	"FLEET_AUTH_ADMIN_GROUP",
+	"FLEET_AUTH_CLUSTER_MANAGER_GROUP",
+}
+
+// defaultedVariables have a value in every render.
+var defaultedVariables = []string{"FLEET_AUTH_GROUPS_CLAIM", "FLEET_AUTH_SCOPES"}
 
 // chart holds the objects of the app in one render, one of each kind.
 type chart struct {
@@ -66,11 +90,15 @@ type chart struct {
 	// grant a read of a settings kind, and classSettingsBinding binds it.
 	classSettingsRole    rbacv1.ClusterRole
 	classSettingsBinding rbacv1.ClusterRoleBinding
+	// ingresses is the exception to one of each kind: a render without login
+	// has none.
+	ingresses []networkingv1.Ingress
 }
 
 // checkEnabled returns a problem for each rule of the app that the render
-// breaks. kinds are the operator kinds that the app must read.
-func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource) []string {
+// breaks. kinds are the operator kinds that the app must read. login says
+// that the render set every login value and the Ingress.
+func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource, login bool) []string {
 	for _, o := range objects {
 		if o.GetKind() == "ConfigMap" && o.GetName() == settingsConfigMap {
 			return []string{
@@ -89,7 +117,10 @@ func checkEnabled(objects []*unstructured.Unstructured, kinds []groupResource) [
 	problems = append(problems, checkClassSettings(c)...)
 	problems = append(problems, checkSettingsRole(c.role.Rules)...)
 
-	return append(problems, checkNetwork(c)...)
+	problems = append(problems, checkLoginVariables(c, login)...)
+	problems = append(problems, checkNetwork(c, login)...)
+
+	return append(problems, checkIngress(c, login)...)
 }
 
 // collect converts the objects of the app into a chart. It returns a problem
@@ -113,6 +144,14 @@ func collect(objects []*unstructured.Unstructured) (chart, []string) {
 	found := map[string]int{}
 	var problems []string
 	for _, o := range objects {
+		if o.GetKind() == "Ingress" && isApp(o) {
+			var ingress networkingv1.Ingress
+			if err := runtime.DefaultUnstructuredConverter.FromUnstructured(o.Object, &ingress); err != nil {
+				problems = append(problems, fmt.Sprintf("Ingress %s: %v", o.GetName(), err))
+			}
+			c.ingresses = append(c.ingresses, ingress)
+			continue
+		}
 		key := o.GetKind()
 		if strings.HasSuffix(o.GetName(), classSettingsSuffix) {
 			key += forClassSettings
@@ -400,7 +439,66 @@ func checkSettingsRole(rules []rbacv1.PolicyRule) []string {
 	return problems
 }
 
-func checkNetwork(c chart) []string {
+// checkLoginVariables returns a problem for each login variable that the
+// container does not set, or that has a value without login or none with
+// login. The client secret must come from a Secret, so that the render and
+// the Helm release never hold it.
+func checkLoginVariables(c chart, login bool) []string {
+	var problems []string
+	for _, name := range loginVariables {
+		v := variable(c, name)
+		switch {
+		case v == nil:
+			problems = append(problems, "the container does not set "+name)
+		case login && v.Value == "":
+			problems = append(problems, fmt.Sprintf("the container sets no value for %s with login", name))
+		case !login && *v != (corev1.EnvVar{Name: name}):
+			problems = append(problems, fmt.Sprintf("the container sets %s without login", name))
+		}
+	}
+
+	secret := variable(c, clientSecretVariable)
+	switch {
+	case secret == nil:
+		problems = append(problems, "the container does not set "+clientSecretVariable)
+	case login && !fromClientSecretKey(secret):
+		problems = append(
+			problems,
+			fmt.Sprintf("%s does not come from the key %s of a Secret", clientSecretVariable, clientSecretKey),
+		)
+	case !login && *secret != (corev1.EnvVar{Name: clientSecretVariable}):
+		problems = append(problems, fmt.Sprintf("the container sets %s without login", clientSecretVariable))
+	}
+
+	for _, name := range defaultedVariables {
+		if v := variable(c, name); v == nil || v.Value == "" {
+			problems = append(problems, "the container sets no value for "+name)
+		}
+	}
+
+	return problems
+}
+
+// variable returns the environment variable called name of the app
+// container, or nil.
+func variable(c chart, name string) *corev1.EnvVar {
+	for _, container := range c.deployment.Spec.Template.Spec.Containers {
+		for _, v := range container.Env {
+			if v.Name == name {
+				return &v
+			}
+		}
+	}
+
+	return nil
+}
+
+func fromClientSecretKey(v *corev1.EnvVar) bool {
+	return v.Value == "" && v.ValueFrom != nil && v.ValueFrom.SecretKeyRef != nil &&
+		v.ValueFrom.SecretKeyRef.Name != "" && v.ValueFrom.SecretKeyRef.Key == clientSecretKey
+}
+
+func checkNetwork(c chart, login bool) []string {
 	policy := c.networkPolicy.Spec
 	var problems []string
 	selector, err := metav1.LabelSelectorAsSelector(&policy.PodSelector)
@@ -410,11 +508,105 @@ func checkNetwork(c chart) []string {
 	if !slices.Contains(policy.PolicyTypes, networkingv1.PolicyTypeIngress) {
 		problems = append(problems, "the NetworkPolicy does not have the policy type Ingress")
 	}
-	if len(policy.Ingress) > 0 {
+	want := []networkingv1.NetworkPolicyIngressRule{{
+		Ports: []networkingv1.NetworkPolicyPort{{
+			Protocol: new(corev1.ProtocolTCP),
+			Port:     new(intstr.FromInt32(appPort)),
+		}},
+	}}
+	switch {
+	case login && !equality.Semantic.DeepEqual(policy.Ingress, want):
+		problems = append(
+			problems,
+			fmt.Sprintf("the NetworkPolicy does not allow exactly the port %d from every source", appPort),
+		)
+	case !login && len(policy.Ingress) > 0:
 		problems = append(problems, "the NetworkPolicy allows ingress, want none")
 	}
 
 	return problems
+}
+
+// checkIngress returns a problem when a render without login has an Ingress,
+// or when the Ingress of a render with login does not serve the host of the
+// external URL, over TLS, from the Service of the app.
+func checkIngress(c chart, login bool) []string {
+	want := 0
+	if login {
+		want = 1
+	}
+	if len(c.ingresses) != want {
+		return []string{fmt.Sprintf("want %d Ingresses of the fleet manager, found %d", want, len(c.ingresses))}
+	}
+	if !login {
+		return nil
+	}
+
+	var problems []string
+	ingress := c.ingresses[0]
+	if ingress.Namespace != c.deployment.Namespace {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the Ingress is in namespace %q, want the app namespace %q",
+				ingress.Namespace,
+				c.deployment.Namespace,
+			),
+		)
+	}
+
+	host := externalHost(c)
+	rules := ingress.Spec.Rules
+	if len(rules) != 1 || rules[0].Host != host {
+		problems = append(
+			problems,
+			fmt.Sprintf("the Ingress does not have exactly one rule, for the host %q", host),
+		)
+	}
+	if tls := ingress.Spec.TLS; len(tls) != 1 || !slices.Equal(tls[0].Hosts, []string{host}) {
+		problems = append(
+			problems,
+			fmt.Sprintf("the TLS of the Ingress does not cover exactly the host %q", host),
+		)
+	}
+
+	paths := []networkingv1.HTTPIngressPath{{
+		Path:     "/",
+		PathType: new(networkingv1.PathTypePrefix),
+		Backend: networkingv1.IngressBackend{
+			Service: &networkingv1.IngressServiceBackend{
+				Name: c.service.Name,
+				Port: networkingv1.ServiceBackendPort{Name: portName},
+			},
+		},
+	}}
+	if len(rules) != 1 || rules[0].HTTP == nil || !equality.Semantic.DeepEqual(rules[0].HTTP.Paths, paths) {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the Ingress does not send every path to the port %s of the Service %q",
+				portName,
+				c.service.Name,
+			),
+		)
+	}
+
+	return problems
+}
+
+// externalHost returns the host of the external URL in lower case, as an
+// Ingress needs it, without the port. It is empty when the URL is not valid.
+func externalHost(c chart) string {
+	v := variable(c, externalURLVariable)
+	if v == nil {
+		return ""
+	}
+	parsed, err := url.Parse(v.Value)
+	if err != nil {
+		return ""
+	}
+
+	return strings.ToLower(parsed.Hostname())
 }
 
 // checkDisabled returns a problem for each object of the app, found by its

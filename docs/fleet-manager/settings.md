@@ -34,7 +34,7 @@ The fleet manager creates the ConfigMap from these values the first time that it
 | `git.branch` | The branch. Empty means the default branch of the repository. |
 | `git.path` | The folder in the repository for the files of the fleet manager. Empty means the root. |
 | `git.credentialsSecretRef` | The Secret with the Git credentials. See [Git credentials](#git-credentials). |
-| `secretStore.kind`, `secretStore.name` | The External Secrets store for Secrets in Git mode. See [Secrets in Git mode](#secrets-in-git-mode). |
+| `secretStore.kind`, `secretStore.name` | Not used. The fleet manager keeps the values, but they change nothing. See [Secrets in Git mode](#secrets-in-git-mode). |
 | `prometheus.url` | The address of Prometheus, for the charts and the backpressure warning. |
 | `prometheus.credentialsSecretRef` | The Secret with the Prometheus credentials. See [Prometheus credentials](#prometheus-credentials). |
 
@@ -205,7 +205,7 @@ The broker charts show for Camunda 8.9. For another version, the tab shows only 
 
 ## Secrets in Git mode
 
-In Git mode, the fleet manager never writes a Secret value to Git. It commits an `ExternalSecret`, and External Secrets makes the Secret from the store of `secretStore.kind` and `secretStore.name`. For the Secret `db` in the namespace `orders`:
+The fleet manager writes no Secret and no `ExternalSecret`, to Kubernetes or to Git. Create each Secret yourself. If you use External Secrets, you can commit an `ExternalSecret`, and External Secrets makes the Secret from your store. For the Secret `db` in the namespace `orders`:
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -226,4 +226,4 @@ spec:
         key: orders/db
 ```
 
-Put each key of the Secret as a property of the store entry `<namespace>/<name>`, here `orders/db`. Without `secretStore.kind` and `secretStore.name`, the fleet manager refuses to write a Secret in Git mode.
+Put each key of the Secret as a property of the store entry, here `orders/db`.

@@ -52,7 +52,7 @@ var appRules = []grant{
 	{"core.camunda.io", "pointintimerestores", writeVerbs},
 	{"core.camunda.io", "backupschedules", writeVerbs},
 	{"", "namespaces", []string{"get", "list", "watch", "create", "patch"}},
-	{"", "secrets", []string{"get", "list", "watch", "create", "update", "patch"}},
+	{"", "secrets", readVerbs},
 	{"external-secrets.io", "externalsecrets", readVerbs},
 	{"plugins.camunda.io", "pluginsections", readVerbs},
 	{"plugins.camunda.io", "pluginregistrations", readVerbs},
@@ -76,6 +76,10 @@ var deniedRules = []struct {
 
 	reason string
 }{
+	{
+		grant{"", "secrets", []string{"create", "update", "patch", "delete"}},
+		"which the app only reads",
+	},
 	{
 		grant{"external-secrets.io", "externalsecrets", []string{"create", "update", "patch", "delete"}},
 		"which the app only reads",

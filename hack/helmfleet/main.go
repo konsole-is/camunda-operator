@@ -48,7 +48,8 @@ const valuesKey = "fleetManager:"
 // such as 8 as a string and the values schema types it as one.
 const valuesBlock = `
 ## Fleet manager: a web app for the Camunda clusters of this Kubernetes
-## cluster. It has no login. Reach it with kubectl port-forward.
+## cluster. Without the values of auth it has no login. Then reach it with
+## kubectl port-forward.
 ##
 fleetManager:
   ## Set to true to install the fleet manager
@@ -59,6 +60,54 @@ fleetManager:
     repository: %s
     tag: %s
     pullPolicy: IfNotPresent
+
+  ## The https:// address that people open, without a path. Login needs it.
+  ## Register <externalUrl>/auth/callback as the redirect address at the
+  ## OIDC provider.
+  ##
+  externalUrl: ""
+
+  ## Login through an OIDC provider. Login is on when issuerUrl is set. Then
+  ## externalUrl, clientId, clientSecretRef, and adminGroup are required. The
+  ## chart does not render when one of them is missing.
+  ##
+  auth:
+    ## The https:// address of the provider, exactly as the provider names itself
+    ##
+    issuerUrl: ""
+    ## The client ID of the fleet manager at the provider
+    ##
+    clientId: ""
+    ## Name of the Secret in the release namespace that holds the client secret
+    ## in the key client-secret
+    ##
+    clientSecretRef: ""
+    ## The group whose members manage the clusters and the fleet manager
+    ##
+    adminGroup: ""
+    ## The group whose members manage the clusters only. Empty means that only
+    ## the members of adminGroup get in.
+    ##
+    clusterManagerGroup: ""
+    ## The claim that holds the groups of a person
+    ##
+    groupsClaim: groups
+    ## The scopes of the sign-in, separated by spaces. They must hold openid.
+    ##
+    scopes: openid profile email
+
+  ## An Ingress for the host of externalUrl. It needs login.
+  ##
+  ingress:
+    enabled: false
+    ## The IngressClass. Empty means the default class of the cluster.
+    ##
+    className: ""
+    annotations: {}
+    ## Name of the TLS Secret in the release namespace. Empty adds no TLS to
+    ## the Ingress.
+    ##
+    tlsSecretName: ""
 
   ## Resource requests and limits. The memory grows with the number of
   ## resources in the cluster.
@@ -71,8 +120,9 @@ fleetManager:
       memory: 256Mi
 
   ## A CA bundle that the fleet manager trusts in addition to the CAs of
-  ## Node.js, for a Git or Prometheus server with a private CA. The ConfigMap
-  ## must be in the release namespace. An empty configMapName adds no CA.
+  ## Node.js, for an OIDC provider, or a Git or Prometheus server, with a
+  ## private CA. The ConfigMap must be in the release namespace. An empty
+  ## configMapName adds no CA.
   ##
   extraCACerts:
     ## Name of the ConfigMap with the CA bundle
