@@ -15,6 +15,7 @@ import {
   SIGN_IN_COOKIE,
   withReturn,
 } from "@/lib/auth/sign-in";
+import { oneLine } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 
@@ -83,9 +84,7 @@ function remove(response: NextResponse, cookie: string): void {
   response.cookies.set(cookie, "", { ...HOST_COOKIE, maxAge: 0 });
 }
 
-const MAX_LENGTH = 500;
-
-/** personOf returns the person of claims. The id is exactly the one of the provider. The name and the email are one line of plain text, so that a log, a commit, and a page can show them. */
+/** personOf returns the person of claims. The id is exactly the one of the provider. The name and the email are one line of plain text. */
 function personOf(claims: Claims): Omit<Person, "role"> {
   const email = oneLine(claims.email);
   const name =
@@ -94,11 +93,4 @@ function personOf(claims: Claims): Omit<Person, "role"> {
     email ||
     oneLine(claims.sub);
   return { id: claims.sub, name, email };
-}
-
-function oneLine(claim: unknown): string {
-  if (typeof claim !== "string") return "";
-  // These also match the line breaks and the direction marks that JSON keeps.
-  const line = claim.replace(/[\s\p{Cc}\p{Cs}\p{Bidi_Control}]+/gu, " ").trim();
-  return [...line].slice(0, MAX_LENGTH).join("");
 }

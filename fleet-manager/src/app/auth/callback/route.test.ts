@@ -247,7 +247,7 @@ describe("GET /auth/callback", () => {
     const { id, name, email } = browser.person()!;
     expect(id).toBe("ada\u2028id");
     expect(name).toBe("Ada Admin");
-    expect(email).toMatch(/^ada @example\.comx+$/);
+    expect(email).toMatch(/^ada @example\.comx+…$/);
     expect(email).toHaveLength(500);
     expect(lines()[0].person).toMatchObject({ name, email });
   });
