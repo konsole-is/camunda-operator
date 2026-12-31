@@ -1,0 +1,148 @@
+{
+  "components": {
+    "setup-releases-imagespanel": {
+      "id": "setup-releases-imagespanel",
+      "path": "./src/components/setup/releases/images-panel.stories.tsx",
+      "name": "ImagesPanel",
+      "description": "ImagesPanel shows each image of a release with the image that the\nrelease pins, from pinned, and the default for the version. Only the\nCamunda and the Connectors image can be pinned: onPin gets the field and\nthe typed reference, empty for unset. Without rows, the images table has\nno entry for minor, and the panel still offers the two pins.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ImagesPanel",
+        "exportName": "ImagesPanel",
+        "filePath": "src/components/setup/releases/images-panel.tsx",
+        "props": {
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "ReleaseImageRow[] | undefined",
+              "element": {
+                "name": "ReleaseImageRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/images-panel.tsx"
+              }
+            ]
+          },
+          "minor": {
+            "name": "minor",
+            "required": true,
+            "type": {
+              "name": "string | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/images-panel.tsx"
+              }
+            ]
+          },
+          "pinned": {
+            "name": "pinned",
+            "required": false,
+            "type": {
+              "name": "Partial<Record<PinField, string>>"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "{}"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/images-panel.tsx"
+              }
+            ]
+          },
+          "onPin": {
+            "name": "onPin",
+            "required": true,
+            "type": {
+              "name": "(field: PinField, value: string) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/releases/images-panel.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReleaseImageRow[] | undefined",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReleaseImageRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReleaseImageRow[] | undefined"
+            }
+          }
+        },
+        "minor": {
+          "name": "minor",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "string | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | undefined"
+            }
+          }
+        },
+        "pinned": {
+          "name": "pinned",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Partial<Record<PinField, string>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Partial<Record<PinField, string>>"
+            },
+            "defaultValue": {
+              "summary": "{  }"
+            }
+          }
+        },
+        "onPin": {
+          "name": "onPin",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(field: PinField, value: string) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(field: PinField, value: string) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
