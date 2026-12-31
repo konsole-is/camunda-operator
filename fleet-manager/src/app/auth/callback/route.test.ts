@@ -141,6 +141,16 @@ describe("GET /auth/callback", () => {
     ]);
   });
 
+  it("names an account with a long name in a cookie that a browser keeps", async () => {
+    provider.idToken = { name: "\u{1d49c}".repeat(500), email: "" };
+    const browser = new Browser();
+    await browser.finish(await browser.start(), "nina");
+    const cookie = `${ACCOUNT_COOKIE}=${browser.cookies.get(ACCOUNT_COOKIE)}`;
+    expect(decodeURIComponent(cookie)).toMatch(/=\u{1d49c}{100,}$/u);
+    // A browser drops a cookie over 4096 bytes.
+    expect(cookie.length).toBeLessThanOrEqual(4096);
+  });
+
   it("lets only the last of two tabs finish, and the other try again", async () => {
     const browser = new Browser();
     const older = await browser.start("/fleet/planes");

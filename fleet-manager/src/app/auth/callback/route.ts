@@ -60,7 +60,9 @@ export async function GET(request: NextRequest): Promise<Response> {
     const response = goTo("/auth/no-access");
     remove(response, SIGN_IN_COOKIE);
     remove(response, SESSION_COOKIE);
-    response.cookies.set(ACCOUNT_COOKIE, person.email || person.name, {
+    // A browser drops a cookie over 4096 bytes, and one character can take 12.
+    const account = [...(person.email || person.name)].slice(0, 300).join("");
+    response.cookies.set(ACCOUNT_COOKIE, account, {
       ...HOST_COOKIE,
       maxAge: ACCOUNT_SECONDS,
     });

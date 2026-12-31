@@ -3,7 +3,7 @@ import "server-only";
 const HOME = "/fleet";
 const BASE = "https://fleet.invalid";
 
-// The cookie of a sign-in holds the path, and a browser drops a cookie over 4096 bytes.
+// The cookie of a sign-in holds the path as JSON, and a browser drops a cookie over 4096 bytes.
 const MAX_LENGTH = 2000;
 
 /**
@@ -17,7 +17,6 @@ export function returnPath(
   if (
     typeof value !== "string" ||
     !value.startsWith("/") ||
-    value.length > MAX_LENGTH ||
     !URL.canParse(value, BASE)
   )
     return HOME;
@@ -26,7 +25,8 @@ export function returnPath(
   const { origin, pathname, search, hash } = new URL(value, BASE);
   if (origin !== BASE || pathname.startsWith("//") || isSignIn(pathname))
     return HOME;
-  return pathname + search + hash;
+  const path = pathname + search + hash;
+  return JSON.stringify(path).length > MAX_LENGTH ? HOME : path;
 }
 
 function isSignIn(pathname: string): boolean {

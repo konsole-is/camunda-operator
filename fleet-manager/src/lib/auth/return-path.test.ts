@@ -40,6 +40,14 @@ describe("returnPath", () => {
     ["a path below the signed-in page", "/auth/signed-in/../sign-in"],
     ["a broken escape", "/fleet/%zz"],
     ["a path that is too long for a cookie", `/fleet?q=${"x".repeat(2000)}`],
+    [
+      "a path that is too long after its encoding",
+      `/fleet?q=${"\u540d".repeat(1900)}`,
+    ],
+    [
+      "a path that is too long for a cookie because of its backslashes",
+      `/fleet?q=${"\\".repeat(1900)}`,
+    ],
   ])("gives /fleet for %s", (_, value) => {
     expect(returnPath(value)).toBe("/fleet");
   });
