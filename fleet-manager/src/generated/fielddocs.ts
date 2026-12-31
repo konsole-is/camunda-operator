@@ -2971,7 +2971,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#oidcspec"
       },
       "spec.images": {
-        "description": "Images changes the repositories of the images that the operator pulls,\none entry for each image, for example to a mirror. Each value is a full\nrepository with its registry and no tag. The tag always comes from the\nversion field of the resource that runs the image. A registry with a\nport needs a path after the port, as in registry:5000/camunda/optimize.\nThe operator appends the tag to the value, as in\nregistry:5000/camunda/optimize:<version>.",
+        "description": "Images changes the default repositories, for example to a mirror.\nUse a registry and repository without a tag. A registry with a port\nneeds a path, as in registry:5000/camunda/optimize. The component\nversion supplies the tag. A matching image pin on a cluster or\nmanagement release replaces the full reference.",
         "anchor": "#camundaplatformconfigspec"
       },
       "spec.images.camunda": {

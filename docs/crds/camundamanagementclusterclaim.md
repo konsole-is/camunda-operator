@@ -172,7 +172,7 @@ spec:
   # ... the rest of your claim
 ```
 
-The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`. When the versions move to 8.10 and the claim keeps `console` or `webModeler`, the plane reports `UnsupportedVersion`. Its message names `spec.hub`, which is `spec.management.hub` in the claim.
+The plane gets `spec.hub`. The API server refuses a claim that sets `hub` next to `console` or `webModeler`. If the claim keeps `console` or `webModeler` on 8.10, check the plane's `Ready` condition. A release that omits the app version gives `InvalidReference`. If it includes the version, the incompatible app gives `UnsupportedVersion`. In either case, replace the old apps with `spec.management.hub` on the claim.
 
 Hub uses the management database of Web Modeler. When a claim moves from `webModeler` to `hub`, the request keeps the same database list, and Hub gets the `DatabaseConfig` that Web Modeler used. On a plane that runs Hub, that database still carries the name of Web Modeler, for example the `Database` `my-plane-web-modeler`.
 

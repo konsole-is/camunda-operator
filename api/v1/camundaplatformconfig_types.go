@@ -199,23 +199,19 @@ type CamundaPlatformConfigSpec struct {
 	// key. Without it, clusters run in unlicensed non-production mode.
 	// +optional
 	LicenseSecretRef *SecretKeyRef `json:"licenseSecretRef,omitempty"`
-	// Images changes the repositories of the images that the operator pulls,
-	// one entry for each image, for example to a mirror. Each value is a full
-	// repository with its registry and no tag. The tag always comes from the
-	// version field of the resource that runs the image. A registry with a
-	// port needs a path after the port, as in registry:5000/camunda/optimize.
-	// The operator appends the tag to the value, as in
-	// registry:5000/camunda/optimize:<version>.
+	// Images changes the default repositories, for example to a mirror.
+	// Use a registry and repository without a tag. A registry with a port
+	// needs a path, as in registry:5000/camunda/optimize. The component
+	// version supplies the tag. A matching image pin on a cluster or
+	// management release replaces the full reference.
 	// +optional
 	Images *ImagesSpec `json:"images,omitempty"`
 }
 
-// ImagesSpec changes the repositories of the container images that the
-// operator pulls. Each field holds a repository without a tag or a digest,
-// for example mirror.example.com/camunda/optimize. The version of the
-// component gives the tag. A repository name is lowercase, as the container
-// registries require. An unset field means the default repository of that
-// image.
+// ImagesSpec sets the default container repositories. Use lowercase names
+// without a tag or digest, for example mirror.example.com/camunda/optimize.
+// An unset field keeps the built-in repository. A matching release pin
+// takes precedence.
 type ImagesSpec struct {
 	// Camunda is the image of the orchestration cluster processes. Defaults
 	// to camunda/camunda.

@@ -69,7 +69,7 @@ The minor of `spec.identity.version` decides which web applications the plane ca
 | 8.9 | `spec.console` and `spec.webModeler`, each on 8.9. |
 | 8.10 | `spec.hub`, on 8.10. |
 
-The API server refuses `spec.hub` next to `spec.console` or `spec.webModeler`. Every other mix reports `UnsupportedVersion` on `Ready`.
+The API server refuses `spec.hub` next to `spec.console` or `spec.webModeler`. Check `Ready` for `InvalidReference` if an enabled app has no version on the plane or the release. Once each app has a version, an incompatible mix reports `UnsupportedVersion`.
 
 The operator creates no Ingress. Route traffic to each Service yourself. The `externalUrl` fields tell each component the address that a browser uses. `status.endpoints` lists the Service, the port, and the path of each route. See [Routes](#routes).
 

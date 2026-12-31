@@ -790,7 +790,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `auth` _[PlatformAuthSpec](#platformauthspec)_ | Auth holds the authentication settings of the orchestration clusters.<br />Unset means basic authentication. |  | Optional: \{\} <br /> |
 | `licenseSecretRef` _[SecretKeyRef](#secretkeyref)_ | LicenseSecretRef names the Secret key that holds the Camunda license<br />key. Without it, clusters run in unlicensed non-production mode. |  | Optional: \{\} <br /> |
-| `images` _[ImagesSpec](#imagesspec)_ | Images changes the repositories of the images that the operator pulls,<br />one entry for each image, for example to a mirror. Each value is a full<br />repository with its registry and no tag. The tag always comes from the<br />version field of the resource that runs the image. A registry with a<br />port needs a path after the port, as in registry:5000/camunda/optimize.<br />The operator appends the tag to the value, as in<br />registry:5000/camunda/optimize:&lt;version&gt;. |  | Optional: \{\} <br /> |
+| `images` _[ImagesSpec](#imagesspec)_ | Images changes the default repositories, for example to a mirror.<br />Use a registry and repository without a tag. A registry with a port<br />needs a path, as in registry:5000/camunda/optimize. The component<br />version supplies the tag. A matching image pin on a cluster or<br />management release replaces the full reference. |  | Optional: \{\} <br /> |
 
 
 #### CamundaPlatformConfigStatus
@@ -2155,12 +2155,10 @@ _Appears in:_
 
 
 
-ImagesSpec changes the repositories of the container images that the
-operator pulls. Each field holds a repository without a tag or a digest,
-for example mirror.example.com/camunda/optimize. The version of the
-component gives the tag. A repository name is lowercase, as the container
-registries require. An unset field means the default repository of that
-image.
+ImagesSpec sets the default container repositories. Use lowercase names
+without a tag or digest, for example mirror.example.com/camunda/optimize.
+An unset field keeps the built-in repository. A matching release pin
+takes precedence.
 
 
 
