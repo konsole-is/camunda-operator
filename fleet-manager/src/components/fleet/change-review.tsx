@@ -38,13 +38,13 @@ import {
  *
  * In direct mode, unless offerTakeOver is false, it asks in TakeOverChoice
  * before the save takes over a field of another tool. The choice starts off
- * for each new change. While it is on, preview and apply get the change of
- * withTakeOver. Set offerTakeOver to false when apply refuses takeOver and
- * remove. Set otherWrite when preview gives the ownership of a write other
- * than change, such as the policy write before the delete of a claim. apply
- * then also gets the ownership that the choice takes over, which is empty
- * without the choice. While the choice is on, preview gets that ownership
- * too.
+ * for each new change and after a new sign-in. While it is on, preview and
+ * apply get the change of withTakeOver. Set offerTakeOver to false when
+ * apply refuses takeOver and remove. Set otherWrite when preview gives the
+ * ownership of a write other than change, such as the policy write before
+ * the delete of a claim. apply then also gets the ownership that the choice
+ * takes over, which is empty without the choice. While the choice is on,
+ * preview gets that ownership too.
  *
  * A confirm writes once, and Back is hidden while it runs. An ok write goes
  * to show with savedMessage, then onWritten. A refused write shows its
@@ -94,15 +94,13 @@ export function ChangeReview({
   onCancel?: () => void;
   onWriting?: (writing: boolean) => void;
 }): ReactNode {
-  const [previewed, setPreviewed] = useState<{
+  const [previewed, setPreviewed] = useState<Previewed>();
+  const [takenPreview, setTakenPreview] = useState<Previewed>();
+  const [choice, setChoice] = useState<{
     change: Change;
-    result: Preview;
+    renewals: number;
+    chosen: boolean;
   }>();
-  const [takenPreview, setTakenPreview] = useState<{
-    change: Change;
-    result: Preview;
-  }>();
-  const [choice, setChoice] = useState<{ change: Change; chosen: boolean }>();
   const [refused, setRefused] = useState<{
     change: Change;
     errors: ApiError[];
@@ -116,13 +114,14 @@ export function ChangeReview({
     previewRef.current = preview;
   });
 
-  const given = previewed?.change === change ? previewed.result : undefined;
+  const given = resultOf(previewed, change, renewals);
   const choosing = mode === "direct" && offerTakeOver;
   const ownership = useMemo(
     () => (choosing ? (given?.ownership ?? []) : []),
     [choosing, given],
   );
-  const chosen = choice?.change === change && choice.chosen;
+  const chosen =
+    choice?.change === change && choice.renewals === renewals && choice.chosen;
   const effective = useMemo(
     () => (chosen ? withTakeOver(change, ownership) : change),
     [chosen, change, ownership],
@@ -133,7 +132,7 @@ export function ChangeReview({
   const retaken = effective !== change || (otherWrite && chosen);
 
   useEffect(
-    () => previewOnce(previewRef, change, setPreviewed),
+    () => previewOnce(previewRef, change, renewals, setPreviewed),
     [change, renewals],
   );
   useEffect(() => {
@@ -141,6 +140,7 @@ export function ChangeReview({
     return previewOnce(
       previewRef,
       effective,
+      renewals,
       setTakenPreview,
       otherWrite ? ownership : undefined,
     );
@@ -148,9 +148,7 @@ export function ChangeReview({
 
   const checked = !retaken
     ? given
-    : takenPreview?.change === effective
-      ? takenPreview.result
-      : undefined;
+    : resultOf(takenPreview, effective, renewals);
   const previewErrors = !retaken
     ? withoutTakeOverConflicts(checked?.errors ?? [], ownership)
     : (checked?.errors ?? []);
@@ -242,7 +240,7 @@ export function ChangeReview({
                 // With otherWrite the preview of the choice has the key of
                 // change, so a new choice must not find the one before.
                 if (!next) setTakenPreview(undefined);
-                setChoice({ change, chosen: next });
+                setChoice({ change, renewals, chosen: next });
               }}
               taken={retaken ? checked : undefined}
             />
@@ -318,6 +316,20 @@ function missingIn(sent: unknown, kept: unknown, path: string): string[] {
   );
 }
 
+type Previewed = { change: Change; renewals: number; result: Preview };
+
+// resultOf returns the result of a preview of change that started after the
+// last sign-in.
+function resultOf(
+  previewed: Previewed | undefined,
+  change: Change,
+  renewals: number,
+): Preview | undefined {
+  return previewed?.change === change && previewed.renewals === renewals
+    ? previewed.result
+    : undefined;
+}
+
 // previewOnce previews change and hands the result to set, unless the
 // returned cleanup ran first.
 function previewOnce(
@@ -328,14 +340,15 @@ function previewOnce(
     ) => Promise<Preview>;
   },
   change: Change,
-  set: (previewed: { change: Change; result: Preview }) => void,
+  renewals: number,
+  set: (previewed: Previewed) => void,
   taken?: readonly ObjectOwnership[],
 ): () => void {
   let current = true;
   (taken ? previewRef.current(change, taken) : previewRef.current(change))
     .catch(failedPreview)
     .then((result) => {
-      if (current) set({ change, result });
+      if (current) set({ change, renewals, result });
     });
   return () => {
     current = false;

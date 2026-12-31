@@ -74,6 +74,24 @@ describe("useCreateReview", () => {
       expect(result.current.refusals).toEqual([]);
     });
 
+    it("stays pending after a new sign-in until the new preview returns, also when the one before it was clean", async () => {
+      session = fakeSession();
+      const again = deferred<Preview>();
+      const preview = vi.fn(async () => clean);
+      const { input, result } = setup({ preview });
+      await waitFor(() => expect(result.current.pending).toBe(false));
+      preview.mockReturnValueOnce(again.promise);
+      session.end();
+      await session.focus();
+      session.renew();
+      await session.focus();
+      expect(result.current.pending).toBe(true);
+      await act(() => result.current.confirm());
+      expect(input.create).not.toHaveBeenCalled();
+      await act(async () => again.resolve(clean));
+      expect(result.current.pending).toBe(false);
+    });
+
     it("gives a refused create to onWritten as the end of the session", async () => {
       session = fakeSession();
       const { input, result } = setup({ create: vi.fn(refused) });

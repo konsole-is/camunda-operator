@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -213,6 +214,23 @@ describe("ChangeReview", () => {
       await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
       fireEvent.click(confirm());
       await waitFor(() => expect(onWritten).toHaveBeenCalled());
+    });
+
+    it("keeps the confirm off after a new sign-in until the new preview returns, also when the one before it was clean", async () => {
+      session = fakeSession();
+      let answer: (preview: Preview) => void = () => {};
+      const { preview, apply } = setup();
+      await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
+      preview.mockReturnValueOnce(new Promise((r) => (answer = r)));
+      session.end();
+      await session.focus();
+      session.renew();
+      await session.focus();
+      expect(confirm()).toHaveProperty("disabled", true);
+      fireEvent.click(confirm());
+      expect(apply).not.toHaveBeenCalled();
+      await act(async () => answer(clean));
+      expect(confirm()).toHaveProperty("disabled", false);
     });
   });
 
@@ -683,6 +701,46 @@ describe("ChangeReview with fields of another tool", () => {
     fireEvent.click(choice());
     expect(confirm()).toHaveProperty("disabled", true);
   });
+
+  it.each([
+    ["the change", false, updated],
+    ["another write", true, { ...updated, apply: [], delete: [ref] }],
+  ])(
+    "asks again for the take-over of %s after a new sign-in, and waits for its new preview",
+    async (_name, otherWrite, given) => {
+      const session = fakeSession();
+      let wait = false;
+      const { preview, apply } = setup({
+        change: given,
+        otherWrite,
+        preview: conflicted,
+      });
+      preview.mockImplementation((c, taken) => {
+        if (!taken && !c.takeOver) return Promise.resolve(conflicted);
+        return wait ? new Promise(() => {}) : Promise.resolve(clean);
+      });
+      await waitFor(() => expect(choice()).toBeTruthy());
+      fireEvent.click(choice());
+      await waitFor(() => expect(confirm()).toHaveProperty("disabled", false));
+
+      wait = true;
+      session.end();
+      await session.focus();
+      session.renew();
+      await session.focus();
+      await waitFor(() =>
+        expect(choice().getAttribute("aria-checked")).toBe("false"),
+      );
+      expect(confirm()).toHaveProperty("disabled", true);
+      fireEvent.click(choice());
+      await act(async () => {});
+      expect(confirm()).toHaveProperty("disabled", true);
+      fireEvent.click(confirm());
+      expect(apply).not.toHaveBeenCalled();
+      session.stop();
+      vi.unstubAllGlobals();
+    },
+  );
 
   it("with otherWrite, gives apply no ownership without the choice", async () => {
     const { apply } = setup({

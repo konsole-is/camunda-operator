@@ -77,10 +77,10 @@ export type ClaimReviewInput = {
  * In direct mode it shows the fields of other tools of the preview in
  * TakeOverChoice, without their Conflict errors, and keeps the confirm
  * disabled while takeOverOpen is true. The choice starts off for each
- * session and intent, so a rebase resets it. When it is on, the review
- * previews the change of withTakeOver, and the confirm writes that change.
- * The diff of the claim then shows the claim that the save leaves: a
- * cleared field of another tool stays in it until the take-over.
+ * session and intent. A rebase and a new sign-in reset it. When it is on,
+ * the review previews the change of withTakeOver, and the confirm writes
+ * that change. The diff of the claim then shows the claim that the save
+ * leaves: a cleared field of another tool stays in it until the take-over.
  * In Git mode it notes each reset field that the preview keeps. With
  * keptByDryRun, saved in Git mode is the claim after the change with each
  * field that the change removes and the preview still holds, as the
@@ -121,6 +121,7 @@ export function ClaimReview<C extends ClaimObject>({
   const [previewed, setPreviewed] = useState<{
     session: Session<C>;
     intent: string;
+    renewals: number;
     result: Preview;
   }>();
   const [takenPreview, setTakenPreview] = useState<{
@@ -130,6 +131,7 @@ export function ClaimReview<C extends ClaimObject>({
   const [choice, setChoice] = useState<{
     session: Session<C>;
     intent: string;
+    renewals: number;
     chosen: boolean;
   }>();
   const [refused, setRefused] = useState<{
@@ -149,7 +151,9 @@ export function ClaimReview<C extends ClaimObject>({
 
   const base = useMemo(() => changeOf(session, intent), [session, intent]);
   const given =
-    previewed?.session === session && previewed.intent === intent
+    previewed?.session === session &&
+    previewed.intent === intent &&
+    previewed.renewals === renewals
       ? previewed.result
       : undefined;
   const ownership = useMemo(
@@ -157,7 +161,10 @@ export function ClaimReview<C extends ClaimObject>({
     [mode, given],
   );
   const chosen =
-    choice?.session === session && choice.intent === intent && choice.chosen;
+    choice?.session === session &&
+    choice.intent === intent &&
+    choice.renewals === renewals &&
+    choice.chosen;
   const effective = useMemo(
     () => (chosen ? withTakeOver(base, ownership) : base),
     [chosen, base, ownership],
@@ -198,7 +205,7 @@ export function ClaimReview<C extends ClaimObject>({
       .catch(failedPreview)
       .then((result) => {
         if (!current) return;
-        setPreviewed({ session, intent, result });
+        setPreviewed({ session, intent, renewals, result });
         const shown = mode === "direct" ? (result.ownership ?? []) : [];
         const outcome = outcomeOf(withoutConflicts(result, shown), session);
         if (!outcome.ok && outcome.fields.length > 0)
@@ -225,7 +232,7 @@ export function ClaimReview<C extends ClaimObject>({
     return () => {
       current = false;
     };
-  }, [effective, base, session, renewals]);
+  }, [effective, base, session]);
 
   const checked = effective === base ? given : taken;
   const previewOutcome =
@@ -292,7 +299,9 @@ export function ClaimReview<C extends ClaimObject>({
             <TakeOverChoice
               ownership={ownership}
               chosen={chosen}
-              onChoose={(next) => setChoice({ session, intent, chosen: next })}
+              onChoose={(next) =>
+                setChoice({ session, intent, renewals, chosen: next })
+              }
               taken={taken}
             />
           )}
