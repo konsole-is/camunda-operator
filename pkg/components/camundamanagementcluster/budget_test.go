@@ -162,6 +162,28 @@ func TestABudgetOfTheUserTakesThePlaceOfEachOneThatItOverlaps(t *testing.T) {
 	)
 }
 
+// The pod that migrates the database of Hub has labels of its own. A user can
+// protect that pod with a budget on them.
+func TestABudgetOnTheHubMigrationPodTakesThePlaceOfTheOneOfTheOperator(t *testing.T) {
+	in := fixtureHubRealistic(t)
+	in.Cluster.Spec.Hub.Restapi.Replicas = new(int32(2))
+	in.OtherBudgets = []policyv1.PodDisruptionBudget{{
+		ObjectMeta: metav1.ObjectMeta{Name: "mine", Namespace: in.Cluster.Namespace},
+		Spec: policyv1.PodDisruptionBudgetSpec{
+			Selector: &metav1.LabelSelector{MatchLabels: map[string]string{HubMigrationLabel: "true"}},
+		},
+	}}
+	name := HubRestapiName(in.Cluster)
+
+	budgets, _ := appliedBudgets(t, in)
+	assert.Contains(t, budgets, name, "no pod migrates")
+
+	in.HubPhase = HubPhaseMigrate
+	budgets, yields := appliedBudgets(t, in)
+	assert.NotContains(t, budgets, name)
+	assert.Equal(t, []disruptionbudget.Yield{{Workload: name, Budget: "mine", SelectsPods: true}}, yields)
+}
+
 // The Keycloak Operator adds labels of its own to the pods, and a user finds
 // those on the pods as well.
 func TestABudgetOnTheLabelsOfTheKeycloakOperatorTakesThePlaceOfTheOneOfTheKeycloak(t *testing.T) {
