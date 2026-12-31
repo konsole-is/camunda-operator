@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://konsole-is.github.io/camunda-operator/dev/fleet-manager/settings/">
       
       
-        <link rel="prev" href="../install/">
+        <link rel="prev" href="../sign-in/">
       
       
         <link rel="next" href="../create-a-cluster/">
@@ -490,6 +490,8 @@
       
         
       
+        
+      
     
     
     
@@ -545,6 +547,34 @@
     
   
     Install the fleet manager
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sign-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign-in and roles
   
 
     
@@ -3410,6 +3440,7 @@
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="w">  </span>--set<span class="w"> </span>fleetManager.settings.kubernetesClusterName<span class="o">=</span>prod-eu<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="w">  </span>--set<span class="w"> </span>fleetManager.settings.prometheus.url<span class="o">=</span>http://prometheus.monitoring:9090
 </span></code></pre></div>
+<p>Use this command for a new release. For an existing release, add these values to its values file and upgrade with the whole file. A command without the values of the <a href="../sign-in/#turn-login-on">login</a> turns login off.</p>
 <p>The fleet manager creates the ConfigMap from these values the first time that it reads its settings. After that, a <code>helm upgrade</code> with other <code>fleetManager.settings.*</code> values does not change the ConfigMap. Use the Settings page or edit the ConfigMap instead.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">&para;</a></h2>
 <table>
@@ -3442,7 +3473,7 @@
 </tr>
 <tr>
 <td><code>secretStore.kind</code>, <code>secretStore.name</code></td>
-<td>The External Secrets store for Secrets in Git mode. See <a href="#secrets-in-git-mode">Secrets in Git mode</a>.</td>
+<td>Not used. The fleet manager keeps the values, but they change nothing. See <a href="#secrets-in-git-mode">Secrets in Git mode</a>.</td>
 </tr>
 <tr>
 <td><code>prometheus.url</code></td>
@@ -3461,7 +3492,8 @@
 <p><img alt="The Settings page with Git mode on and the fields of the repository, the branch, the path, and the credentials." src="../images/settings-page-git-mode.png" /></p>
 <p><strong>Test the connection</strong> tests the Git repository, and <strong>Test the query</strong> tests Prometheus. Both use the saved settings, so save a change before you test it.</p>
 <p>If someone changed the ConfigMap after you opened the page, <strong>Save</strong> writes nothing. Select <strong>Reload</strong>, then make your change again.</p>
-<p>The page also shows if metrics-server is found, and the <code>kubectl port-forward</code> command that opens the fleet manager. It lists the permissions that the chart gives the fleet manager.</p>
+<p>The page also shows if metrics-server is found. It shows how to open the fleet manager: the <code>kubectl port-forward</code> command, or the address when login is on. It lists the permissions that the chart gives the fleet manager.</p>
+<p>The page does not show the values of the login. Only the chart values set them, see <a href="../sign-in/">Sign-in and roles</a>.</p>
 <h2 id="change-a-setting">Change a setting<a class="headerlink" href="#change-a-setting" title="Permanent link">&para;</a></h2>
 <p>Use the <a href="#settings-page">Settings page</a>, or edit the ConfigMap:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>-n<span class="w"> </span>camunda-operator-system<span class="w"> </span>edit<span class="w"> </span>configmap<span class="w"> </span>fleet-manager-settings
@@ -3634,7 +3666,7 @@
 <p>The delay runs from the time the broker writes a record until the <a href="https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80">export attempt</a> starts. Each retry counts as a separate observation. The delay excludes the time to write to secondary storage. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes.</p>
 <p>Scrape <code>/actuator/prometheus</code> on the broker management port. Keep the <code>partition</code> label and, on 8.10, <code>physicalTenant</code> to separate partitions with the same number. The chart leaves a gap when no export attempts occurred or Prometheus lacks enough samples.</p>
 <h2 id="secrets-in-git-mode">Secrets in Git mode<a class="headerlink" href="#secrets-in-git-mode" title="Permanent link">&para;</a></h2>
-<p>In Git mode, the fleet manager never writes a Secret value to Git. It commits an <code>ExternalSecret</code>, and External Secrets makes the Secret from the store of <code>secretStore.kind</code> and <code>secretStore.name</code>. For the Secret <code>db</code> in the namespace <code>orders</code>:</p>
+<p>The fleet manager writes no Secret and no <code>ExternalSecret</code>, to Kubernetes or to Git. Create each Secret yourself. If you use External Secrets, you can commit an <code>ExternalSecret</code>, and External Secrets makes the Secret from your store. For the Secret <code>db</code> in the namespace <code>orders</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">external-secrets.io/v1</span>
 </span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ExternalSecret</span>
 </span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -3652,7 +3684,7 @@
 </span><span id="__span-8-15"><a id="__codelineno-8-15" name="__codelineno-8-15" href="#__codelineno-8-15"></a><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">extract</span><span class="p">:</span>
 </span><span id="__span-8-16"><a id="__codelineno-8-16" name="__codelineno-8-16" href="#__codelineno-8-16"></a><span class="w">        </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders/db</span>
 </span></code></pre></div>
-<p>Put each key of the Secret as a property of the store entry <code>&lt;namespace&gt;/&lt;name&gt;</code>, here <code>orders/db</code>. Without <code>secretStore.kind</code> and <code>secretStore.name</code>, the fleet manager refuses to write a Secret in Git mode.</p>
+<p>Put each key of the Secret as a property of the store entry, here <code>orders/db</code>.</p>
 
 
 
@@ -3690,7 +3722,7 @@
       <nav class="md-footer__inner md-grid" aria-label="Footer" >
         
           
-          <a href="../install/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Install the fleet manager">
+          <a href="../sign-in/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Sign-in and roles">
             <div class="md-footer__button md-icon">
               
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
@@ -3700,7 +3732,7 @@
                 Previous
               </span>
               <div class="md-ellipsis">
-                Install the fleet manager
+                Sign-in and roles
               </div>
             </div>
           </a>

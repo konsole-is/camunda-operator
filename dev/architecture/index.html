@@ -734,6 +734,8 @@
       
         
       
+        
+      
     
     
     
@@ -789,6 +791,34 @@
     
   
     Install the fleet manager
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../fleet-manager/sign-in/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sign-in and roles
   
 
     
@@ -3856,7 +3886,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>One admission policy guards the grants. The operator installs it. The API server refuses a grant from a requester that does not have the verb <code>serve</code> on the registration of the grant. Thus a plugin cannot ask for permissions in the name of another plugin. See <a href="../crds/grant/#who-can-write-a-grant">Who can write a grant</a>.</p>
 <p>The core kinds never read a plugin kind. A <code>CamundaCluster</code> that you write yourself needs no plugin.</p>
 <h2 id="the-fleet-manager">The fleet manager<a class="headerlink" href="#the-fleet-manager" title="Permanent link">&para;</a></h2>
-<p>The fleet manager is a web app that the chart installs when <code>fleetManager.enabled</code> is <code>true</code>, see <a href="../fleet-manager/install/">Install the fleet manager</a>. It runs in the release namespace under its own ServiceAccount. The ClusterRole of that ServiceAccount reads every kind of the operator. It also reads pods, Services, and volume claims. The workloads of a resource carry the labels in <a href="#how-a-feature-finds-its-workloads">How a feature finds its workloads</a>. It can also write the claims, environments, presets, releases, platform configs, contracts, backups, restores, namespaces, and Secrets. It cannot write a <code>CamundaCluster</code> or a <code>CamundaManagementCluster</code>.</p>
+<p>The fleet manager is a web app that the chart installs when <code>fleetManager.enabled</code> is <code>true</code>, see <a href="../fleet-manager/install/">Install the fleet manager</a>. It runs in the release namespace under its own ServiceAccount. The ClusterRole of that ServiceAccount reads every kind of the operator. It also reads pods, Services, volume claims, and Secrets. The workloads of a resource carry the labels in <a href="#how-a-feature-finds-its-workloads">How a feature finds its workloads</a>. It can also write the claims, environments, presets, releases, platform configs, contracts, backups, restores, and namespaces. It cannot write a Secret, a <code>CamundaCluster</code>, or a <code>CamundaManagementCluster</code>.</p>
+<p>People can sign in to the fleet manager through an OIDC provider, see <a href="../fleet-manager/sign-in/">Sign-in and roles</a>. The fleet manager then checks the role of the person, admin or cluster manager, on each request. The Kubernetes API sees only the ServiceAccount of the fleet manager, for each person. So the log of the fleet manager, and in Git mode the commit message, says who made a change. Without login, each person who reaches the fleet manager is an admin.</p>
 <h2 id="the-api-module">The api module<a class="headerlink" href="#the-api-module" title="Permanent link">&para;</a></h2>
 <p>To use the custom resources from Go, see <a href="../go-api/">Use the API types from Go</a>.</p>
 <h2 id="support-policy">Support policy<a class="headerlink" href="#support-policy" title="Permanent link">&para;</a></h2>
