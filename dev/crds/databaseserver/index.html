@@ -1414,6 +1414,8 @@
       
         
       
+        
+      
     
     
     
@@ -1553,6 +1555,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -4041,6 +4071,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The published contract stays, but the server does not answer. Suspend a server only after every cluster that uses it is suspended.</p>
 <p>Set the field back to <code>false</code>, and the instances start again on the same volumes.</p>
 <h2 id="the-postgresql-version">The PostgreSQL version<a class="headerlink" href="#the-postgresql-version" title="Permanent link">&para;</a></h2>
+<p>For a management plane, set <code>spec.managementReleaseRef</code> to a <a href="../camundamanagementrelease/">CamundaManagementRelease</a>. The server reads <code>spec.databaseServer.version</code> from that release. Use only one of <code>managementReleaseRef</code> and <code>releaseRef</code>. The latter names a cluster release. An explicit <code>spec.version</code> wins in either case. A missing release gives <code>InvalidReference</code> even with an explicit version.</p>
 <p><code>spec.version</code> is a bare PostgreSQL major, such as <code>17</code>. It selects the image tag. Without it, the server takes <code>spec.databaseServer.version</code> of the <a href="../camundarelease/">CamundaRelease</a> that <code>spec.releaseRef</code> names. A version on the server wins over the release.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServer</span>

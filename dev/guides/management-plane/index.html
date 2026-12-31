@@ -1162,6 +1162,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#share-the-app-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Share the app versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-order-of-creation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1649,6 +1660,8 @@
       
         
       
+        
+      
     
     
     
@@ -1788,6 +1801,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3208,6 +3249,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#share-the-app-versions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Share the app versions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#the-order-of-creation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3415,6 +3467,8 @@
 <li>The <a href="https://www.keycloak.org/operator/installation">Keycloak Operator</a>, if the operator runs Keycloak for you (<a href="#step-3a-the-operator-runs-keycloak">step 3a</a>). Install the release that matches the Keycloak <code>version</code> you set, below 26.7.0. If you run your own Keycloak or your own OIDC provider, you do not need it.</li>
 <li>A way to route traffic from outside the Kubernetes cluster to a Service. The operator creates no Ingress.</li>
 </ul>
+<h2 id="share-the-app-versions">Share the app versions<a class="headerlink" href="#share-the-app-versions" title="Permanent link">&para;</a></h2>
+<p>The examples below set each version on the plane. To share the same versions across planes, create a <a href="../../crds/camundamanagementrelease/">CamundaManagementRelease</a>. Set <code>spec.releaseRef</code> on each plane and remove the inline versions you want it to inherit. Keep the app blocks and the database references. On a plane created from a claim, <a href="../../crds/camundamanagementclusterclaim/#versions">choose the release on the claim</a>.</p>
 <h2 id="the-order-of-creation">The order of creation<a class="headerlink" href="#the-order-of-creation" title="Permanent link">&para;</a></h2>
 <div class="panzoom-box" data-key="alt" id="panzoom0" oncontextmenu="return false;">
     

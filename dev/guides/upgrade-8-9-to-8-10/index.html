@@ -1538,6 +1538,8 @@
       
         
       
+        
+      
     
     
     
@@ -1677,6 +1679,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3235,7 +3265,7 @@
 </li>
 <li>Wait until <code>HubReady</code> reads <code>Healthy</code>. Before that, Hub runs one pod that migrates the database, and <code>HubReady</code> reads <code>Migrating</code>.</li>
 </ol>
-<p>The plane of a <a href="../../crds/camundamanagementclusterclaim/#hub">CamundaManagementClusterClaim</a> moves the same way. In the claim, set <code>versions.identity</code> to 8.10, set <code>management.hub</code> and <code>versions.hub</code>, and remove <code>console</code> and <code>webModeler</code>. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.</p>
+<p>The plane of a <a href="../../crds/camundamanagementclusterclaim/#hub">CamundaManagementClusterClaim</a> moves the same way. Select an allowed <a href="../../crds/camundamanagementrelease/">management release</a> with Identity and Hub on 8.10. In the claim, set <code>spec.releaseRef</code> and <code>spec.management.hub</code>, and remove <code>console</code> and <code>webModeler</code> in the same edit. Hub gets the management database of the claim, so you add no database. If the plane ran Web Modeler, set the annotation on the plane, not on the claim.</p>
 <p>In the two Keycloak modes, the realm keeps the <code>console</code> client of Management Identity 8.9. Hub does not use it. Remove it in Keycloak when you no longer need it. The first administrator keeps the roles <code>Console</code>, <code>Web Modeler</code>, and <code>Web Modeler Admin</code>. In Hub, these roles give the same access as <code>DevOps</code>, <code>Hub</code>, and <code>Hub Admin</code>. See <a href="https://docs.camunda.io/docs/self-managed/components/management-identity/application-user-group-role-management/manage-roles/">Manage roles</a>.</p>
 <h2 id="upgrade-a-cluster">Upgrade a cluster<a class="headerlink" href="#upgrade-a-cluster" title="Permanent link">&para;</a></h2>
 <p>Create a release for 8.10, with the connectors on the same minor:</p>
@@ -3361,7 +3391,7 @@
 <li>
 <p>Set <code>spec.version</code> of each <code>CamundaOptimize</code> to the version of its cluster. The backups that the operator takes do not hold the data of Optimize. So Optimize keeps the data that it has on 8.10.</p>
 </li>
-<li>Move the management plane back to 8.9, with the restore of its databases. The last part of <a href="../../crds/camundamanagementcluster/#move-from-web-modeler-to-hub">Move from Web Modeler to Hub</a> gives the steps.</li>
+<li>Move the management plane back to 8.9, with the restore of its databases. The last part of <a href="../../crds/camundamanagementcluster/#move-from-web-modeler-to-hub">Move from Web Modeler to Hub</a> gives the steps. After the restore, <a href="../../crds/camundamanagementrelease/#confirm-a-downgrade">confirm the downgrade</a> before resuming the plane. Verify <code>status.versions</code> and <code>Ready</code> before you use it.</li>
 </ol>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>

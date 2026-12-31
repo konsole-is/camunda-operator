@@ -1416,6 +1416,8 @@
       
         
       
+        
+      
     
     
     
@@ -1734,6 +1736,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3437,11 +3467,11 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>An Optimize instance of version <code>8.9.9</code> then pulls <code>mirror.example.com/camunda/optimize:8.9.9</code>.</p>
 <p>Two rules govern the field:</p>
 <ul>
-<li>A value is a full repository, registry included. It carries no tag and no digest. The tag always comes from the <code>version</code> field of the resource that runs the image.</li>
+<li>A value is a full repository, registry included. It carries no tag and no digest. The component version supplies the tag when the operator uses this repository.</li>
 <li>An image that <code>spec.images</code> does not name keeps its default repository. To mirror every image, name every image.</li>
 </ul>
 <p>A value that names a registry with a port needs a path after the port, as in <code>registry:5000/camunda/optimize</code>. The tag goes on the end of the value, so the bare <code>registry:5000</code> becomes the image <code>registry:5000:8.9.9</code>, which no runtime accepts.</p>
-<p>To pin one exact reference, digest or patched tag included, for the clusters of one rollout, use <code>spec.images</code> on a <a href="../camundarelease/">CamundaRelease</a> instead.</p>
+<p>A matching image pin takes precedence over the platform repository. Set <code>spec.images</code> on a <a href="../camundarelease/">CamundaRelease</a> for clusters or a <a href="../camundamanagementrelease/#pin-images-and-set-the-environment">CamundaManagementRelease</a> for planes. A plane uses the release pin only when the component version matches the release.</p>
 <p>Two images need care in a mirror:</p>
 <ul>
 <li>Keycloak pulls the tag <code>quay-optimized-&lt;version&gt;</code>, not the bare version. Copy that tag into your mirror. Camunda publishes its Keycloak build under it, see <a href="https://docs.camunda.io/docs/self-managed/deployment/helm/configure/operator-based-infrastructure/#keycloak-deployment">Keycloak deployment</a>.</li>

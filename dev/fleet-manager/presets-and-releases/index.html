@@ -1026,6 +1026,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#management-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Management releases
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1583,6 +1594,8 @@
       
         
       
+        
+      
     
     
     
@@ -1722,6 +1735,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3252,6 +3293,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#management-releases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Management releases
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -3463,6 +3515,11 @@
 <p><strong>Confirm downgrade</strong> moves one cluster at a time. It also sets <code>allowVersionDowngrade</code> to the version of the release. <a href="../../crds/camundacluster/#downgrade-on-purpose">Downgrade on purpose</a> tells when a downgrade is safe.</p>
 <h3 id="delete-a-release">Delete a release<a class="headerlink" href="#delete-a-release" title="Permanent link">&para;</a></h3>
 <p>You can delete a release only when it is unused and no environment allows it. Select its checkbox, or <strong>Select all that can be deleted</strong>, then <strong>Delete 1 release</strong>, and confirm with <strong>Delete</strong>. In Git mode, GitOps must prune the release to delete it from the cluster.</p>
+<h2 id="management-releases">Management releases<a class="headerlink" href="#management-releases" title="Permanent link">&para;</a></h2>
+<p>Open <strong>Setup → Management releases</strong> to create or edit a <a href="../../crds/camundamanagementrelease/">CamundaManagementRelease</a>. Give each enabled app a version. Set a PostgreSQL major for the built-in server. Check which planes use the release before saving a change. The change reaches all followers. An inline version on a direct plane takes precedence.</p>
+<p>For a staged rollout, create a second release. Allow it in the environments of the claim namespaces. Open <strong>Rollout</strong> on the target release, filter by the current release and select one eligible claim. Check the applied versions and readiness on the plane before moving the rest. Planes without claims stay read-only.</p>
+<p>In Git mode review and push the changes together. In direct mode check which writes succeeded before retrying. For a lower version, confirm one plane at a time. Check the <a href="../../crds/camundamanagementrelease/#confirm-a-downgrade">recovery procedure</a> first. A PostgreSQL major change requires a separate data move.</p>
+<p>Remove all references before deleting a management release. Check the environment lists, claims, planes and database servers. If Fleet Manager cannot read all those resources, it cannot verify that deletion is safe.</p>
 
 
 

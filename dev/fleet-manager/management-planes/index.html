@@ -1605,6 +1605,8 @@
       
         
       
+        
+      
     
     
     
@@ -1744,6 +1746,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3333,20 +3363,20 @@
 <p><img alt="The Basics step of the plane form with the environment, the name, the namespace, and Where users sign in." src="../images/plane-create-basics.png" /></p>
 <h3 id="environments-served">Environments served<a class="headerlink" href="#environments-served" title="Permanent link">&para;</a></h3>
 <p>The plane serves the clusters of the environments that you select. <strong>Cluster labels</strong> narrow the clusters. Leave them empty to serve every cluster in these environments. <strong>Expected clusters</strong> shows what each cluster can expect.</p>
-<p>The plane form cannot create a plane for Camunda 8.10 yet. A plane of 8.10 runs Hub. If the default release of an environment is on 8.10, the step shows an error. To serve that environment, create a <code>CamundaManagementCluster</code> with Hub. See <a href="../../crds/camundamanagementcluster/#hub">Hub</a>.</p>
 <h3 id="components-and-versions">Components and versions<a class="headerlink" href="#components-and-versions" title="Permanent link">&para;</a></h3>
+<p>Select a <a href="../../crds/camundamanagementrelease/">management release</a> allowed by the environment of the claim namespace. The form selects its default when available. It saves the selected name on the claim. A change to the default leaves that choice in place. The environments served by the plane do not pick the release.</p>
 <p>Management Identity always runs. Enter its first administrator:</p>
 <ul>
 <li>With Keycloak, enter a <strong>Username</strong> and an <strong>Email</strong>. Without a <strong>Password Secret</strong>, the operator generates a password.</li>
 <li>With OIDC, enter the <strong>Claim name</strong> and the <strong>Claim value</strong> of the token claim that identifies the administrator. An example is <code>sub</code> and the ID of the user.</li>
 </ul>
 <p>Management Identity reads the first administrator once, at its first start.</p>
-<p>Select <strong>Run Console</strong> and <strong>Run Web Modeler</strong> to run them. Web Modeler sends mail, so it needs an SMTP server. Enter the host, the port, and the sender address. If the server needs a sign-in, pick a <strong>Credentials Secret</strong> with the keys <code>username</code> and <code>password</code>.</p>
-<p>The step fills one version for each component, for the Camunda minor of the default release of the first environment that the plane serves. You can type another version. Management Identity, Console, and Web Modeler need <code>8.9.0</code> or later. Keycloak needs a version from <code>26.0.0</code>, below <code>27.0.0</code>. Management Identity 8.9 cannot create its realm in Keycloak <code>26.7.0</code> or later, and the step shows a warning. <a href="../../crds/camundamanagementcluster/#the-operator-runs-keycloak">The operator runs Keycloak</a> gives the reason.</p>
+<p>On 8.9 you can enable Console and Web Modeler. On 8.10 you can enable Hub. Each enabled app needs a version in the selected release. Web Modeler and Hub need an SMTP host, port and sender address. Supply a credentials Secret if the server requires authentication.</p>
+<p>For an existing Web Modeler database, follow the <a href="../../crds/camundamanagementcluster/#move-from-web-modeler-to-hub">Hub migration steps</a>. A release move never confirms a backup.</p>
 <h3 id="storage-and-access">Storage and access<a class="headerlink" href="#storage-and-access" title="Permanent link">&para;</a></h3>
 <p><strong>Databases</strong> offers the database options that the environment allows:</p>
 <ul>
-<li><strong>New PostgreSQL server</strong> creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a <a href="../create-a-cluster/#storage-and-access">new cluster</a>.</li>
+<li><strong>New PostgreSQL server</strong> takes the major version from the management release. It creates one database server for the plane, with a database for each component. Pick the class and the size of the server, as for a <a href="../create-a-cluster/#storage-and-access">new cluster</a>.</li>
 <li><strong>Existing databases</strong> uses a <code>DatabaseConfig</code> of the namespace for each component. Two components cannot use the same one.</li>
 </ul>
 <p><strong>Access</strong> offers the access options that the environment allows, and <strong>No access from outside</strong>. An access option gives the plane one host, for example <code>my-plane.my-plane-ns.example.com</code>. Each component serves under its own path on that host:</p>
@@ -3377,6 +3407,14 @@
 <tr>
 <td>Web Modeler websockets</td>
 <td><code>/modeler-ws</code></td>
+</tr>
+<tr>
+<td>Hub</td>
+<td><code>/hub</code></td>
+</tr>
+<tr>
+<td>Hub websockets</td>
+<td><code>/hub-ws</code></td>
 </tr>
 </tbody>
 </table>
@@ -3411,10 +3449,7 @@
 </span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="w">        </span><span class="nt">keycloak</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-keycloak-db</span>
 </span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="w">      </span><span class="nt">registration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">existing-database-configs</span>
 </span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="w">      </span><span class="nt">section</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">management-database</span>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">  </span><span class="nt">versions</span><span class="p">:</span>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="w">    </span><span class="nt">console</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8.9.130</span>
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a><span class="w">    </span><span class="nt">identity</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8.9.12</span>
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a><span class="w">    </span><span class="nt">keycloak</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">26.6.4</span>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="w">  </span><span class="nt">releaseRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plane-8-9</span>
 </span></code></pre></div>
 <p>Select <strong>Create</strong>, or <strong>Push to Git</strong> in Git mode.</p>
 <p><img alt="The Review step of the plane form with the claim as YAML." src="../images/plane-create-review.png" /></p>
@@ -3483,7 +3518,7 @@
 <tbody>
 <tr>
 <td>Another platform config</td>
-<td>Management Identity, Console, and Web Modeler restart. In OIDC mode, add the Optimize callbacks to the new identity provider.</td>
+<td>Management Identity and the enabled web apps restart. In OIDC mode, add the Optimize callbacks to the new identity provider.</td>
 </tr>
 <tr>
 <td>Another sign-in option</td>
@@ -3498,12 +3533,20 @@
 <td>The served clusters lose their Console settings and restart once.</td>
 </tr>
 <tr>
-<td>Web Modeler off</td>
-<td>The database of Web Modeler stays. Each served cluster with basic authentication loses the Web Modeler user of the plane.</td>
+<td>Replace Web Modeler with Hub</td>
+<td>Each cluster that stays attached and uses basic authentication keeps its deploy user and password.</td>
 </tr>
 <tr>
-<td>Other versions</td>
-<td>The page warns when a version goes down or skips a minor, or when the apps run on different minors.</td>
+<td>Turn off Web Modeler or Hub without a replacement</td>
+<td>Its database stays. Each served cluster with basic authentication loses the deploy user of the plane.</td>
+</tr>
+<tr>
+<td>Detach a cluster from Web Modeler or Hub</td>
+<td>A cluster with basic authentication loses the deploy user of the plane.</td>
+</tr>
+<tr>
+<td>Another management release</td>
+<td>Check the target apps, the PostgreSQL major and <a href="../presets-and-releases/#management-releases">any downgrade</a>.</td>
 </tr>
 </tbody>
 </table>

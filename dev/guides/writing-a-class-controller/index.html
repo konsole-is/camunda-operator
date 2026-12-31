@@ -1720,6 +1720,8 @@
       
         
       
+        
+      
     
     
     
@@ -1859,6 +1861,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3657,7 +3687,32 @@
 <li><code>status.ignoredFields</code>, each field that is set and that your class does not use, as a path from <code>spec</code>.</li>
 <li><code>status.parameters</code>, the PostgreSQL parameters that you give to your provider. See <a href="#postgresql-parameters">PostgreSQL parameters</a>.</li>
 </ul>
-<p>The PostgreSQL major comes from <code>spec.version</code>. Without it, read <code>spec.databaseServer.version</code> of the <a href="../../crds/camundarelease/">CamundaRelease</a> that <code>spec.releaseRef</code> names. A server of the built-in option <code>database-server</code> sets only <code>releaseRef</code>. The operator supports PostgreSQL 14 and later. When no version resolves, the class <code>cloudnative-pg</code> reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>. When the version is below 14, the reason is <code>UnsupportedVersion</code>.</p>
+<p>Use <code>spec.version</code> for the PostgreSQL major when the server sets it.
+Otherwise read <code>spec.databaseServer.version</code> from the release that the server names.</p>
+<table>
+<thead>
+<tr>
+<th>Built-in option</th>
+<th>Server field</th>
+<th>Release kind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>database-server</code></td>
+<td><code>spec.releaseRef</code></td>
+<td><a href="../../crds/camundarelease/">CamundaRelease</a></td>
+</tr>
+<tr>
+<td><code>management-database-server</code></td>
+<td><code>spec.managementReleaseRef</code></td>
+<td><a href="../../crds/camundamanagementrelease/">CamundaManagementRelease</a></td>
+</tr>
+</tbody>
+</table>
+<p>Watch both kinds and reconcile the servers that use a release when it changes.
+The two kinds can share a name. Keep the running major when a release changes it and report <code>VersionChangeRefused</code>.</p>
+<p>The operator supports PostgreSQL 14 and later. When no version resolves, the class <code>cloudnative-pg</code> reports <code>Ready</code> <code>False</code> with reason <code>InvalidReference</code>. When the version is below 14, the reason is <code>UnsupportedVersion</code>.</p>
 <p>When a check of the server fails, set <code>Ready</code> to <code>False</code> with a reason of the API. The message names the field:</p>
 <table>
 <thead>
@@ -4019,7 +4074,7 @@
 <li>The checks do not reach your provider. They cannot prove that a deleted server left nothing behind there.</li>
 <li><code>CLASS-SUSPEND</code> reads only <code>Ready</code>. It cannot prove that the database stopped, or that it kept its data.</li>
 <li>No check covers the <a href="#postgresql-parameters">PostgreSQL parameters</a>: <code>status.parameters</code>, <code>ParametersReady</code>, and <code>parameters</code> in <code>status.ignoredFields</code>.</li>
-<li>No check covers the version from <code>spec.releaseRef</code>, or the reasons <code>StorageSizeMissing</code> and <code>BackupStorageMissing</code>.</li>
+<li>No check covers the version from <code>spec.releaseRef</code> or <code>spec.managementReleaseRef</code>, or the reasons <code>StorageSizeMissing</code> and <code>BackupStorageMissing</code>.</li>
 <li>No check deletes the contract. So no check proves that you publish the recovery answer again on a contract that is created again.</li>
 </ul>
 <h2 id="give-the-controller-its-rights">Give the controller its rights<a class="headerlink" href="#give-the-controller-its-rights" title="Permanent link">&para;</a></h2>
@@ -4030,7 +4085,7 @@
 </span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="w">  </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">managed-postgres-controller</span>
 </span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="nt">rules</span><span class="p">:</span>
 </span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiGroups</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"core.camunda.io"</span><span class="p p-Indicator">]</span>
-</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"databaseserverclasses"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"databaseservers"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"camundareleases"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"objectstorageconfigs"</span><span class="p p-Indicator">]</span>
+</span><span id="__span-10-7"><a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"databaseserverclasses"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"databaseservers"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"camundareleases"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"camundamanagementreleases"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"objectstorageconfigs"</span><span class="p p-Indicator">]</span>
 </span><span id="__span-10-8"><a id="__codelineno-10-8" name="__codelineno-10-8" href="#__codelineno-10-8"></a><span class="w">  </span><span class="nt">verbs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"get"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"list"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"watch"</span><span class="p p-Indicator">]</span>
 </span><span id="__span-10-9"><a id="__codelineno-10-9" name="__codelineno-10-9" href="#__codelineno-10-9"></a><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">apiGroups</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"core.camunda.io"</span><span class="p p-Indicator">]</span>
 </span><span id="__span-10-10"><a id="__codelineno-10-10" name="__codelineno-10-10" href="#__codelineno-10-10"></a><span class="w">  </span><span class="nt">resources</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"databaseserverclasses"</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="s">"databaseservers"</span><span class="p p-Indicator">]</span>

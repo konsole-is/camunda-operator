@@ -1658,6 +1658,8 @@
       
         
       
+        
+      
     
     
     
@@ -1797,6 +1799,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3625,6 +3655,7 @@ A <code>SearchServer</code> writes a <code>SearchConfig</code>. A <code>Database
 <h2 id="references-and-namespaces">References and namespaces<a class="headerlink" href="#references-and-namespaces" title="Permanent link">&para;</a></h2>
 <p>A reference by name points into the namespace of the resource that holds it. A <code>CamundaCluster</code> in <code>my-cluster-ns</code> reads the contract of <code>spec.storage</code> and the <code>ObjectStorageConfig</code> of <code>backupStorageRef</code> in <code>my-cluster-ns</code>. A reference to a cluster-scoped kind carries a plain name. <code>CamundaPlatformConfig</code>, <code>ManagementAuthConfig</code>, <code>CamundaRelease</code>, <code>DatabaseServerClass</code>, <code>CloudNativePGSettings</code>, <code>SearchServerClass</code>, <code>ECKSettings</code>, and the two preset kinds are cluster-scoped.</p>
 <p>The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. <code>CamundaPlatformConfig</code> and <code>ManagementAuthConfig</code> are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.</p>
+<p>A <a href="../crds/camundamanagementrelease/">CamundaManagementRelease</a> holds the app versions of management planes and the major of their built-in PostgreSQL servers. The plane and server controllers resolve their own references and watch the release. A plane claim passes the selected name to both. The plane records the declared version on each workload and the last fully applied set in status.</p>
 <p>The management plane is the one place where a resource reaches across namespaces. A <code>CamundaManagementCluster</code> selects <code>CamundaClusters</code> with <code>clusterSelector</code>, in the namespaces that <code>namespaceSelector</code> admits, and annotates the clusters that it serves. A <code>CamundaCluster</code> never references a management plane.</p>
 <h2 id="some-settings-are-fixed-at-creation">Some settings are fixed at creation<a class="headerlink" href="#some-settings-are-fixed-at-creation" title="Permanent link">&para;</a></h2>
 <p>A few fields cannot change after the resource exists. The API server rejects the change with the message of the rule:</p>

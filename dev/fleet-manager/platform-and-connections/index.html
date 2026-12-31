@@ -1605,6 +1605,8 @@
       
         
       
+        
+      
     
     
     
@@ -1744,6 +1746,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../crds/camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3366,7 +3396,7 @@
 </span></code></pre></div>
 <p>Create the Secret with the key, or pick another one.</p>
 <h3 id="image-repositories">Image repositories<a class="headerlink" href="#image-repositories" title="Permanent link">&para;</a></h3>
-<p>The part <strong>Image repositories</strong> shows the default repository under each field. A field that you leave empty uses the default. The page shows repositories only. The tag always comes from the version that the cluster or plane runs.</p>
+<p>The part <strong>Image repositories</strong> shows the default repository under each field. A field that you leave empty uses the default. Enter the registry and repository without a tag. The component version supplies the tag. A matching image pin on a cluster or <a href="../../crds/camundamanagementrelease/#pin-images-and-set-the-environment">management release</a> overrides the whole reference.</p>
 <h3 id="delete-a-platform-config">Delete a platform config<a class="headerlink" href="#delete-a-platform-config" title="Permanent link">&para;</a></h3>
 <p>The page offers the delete only when nothing uses the platform config. Type its name, select <strong>Review the delete</strong>, then select <strong>Delete the platform config</strong>. In Git mode, the button is <strong>Push the delete to Git</strong>.</p>
 <h2 id="connections">Connections<a class="headerlink" href="#connections" title="Permanent link">&para;</a></h2>

@@ -1414,6 +1414,8 @@
       
         
       
+        
+      
     
     
     
@@ -1553,6 +1555,34 @@
     
   
     CamundaRelease
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../camundamanagementrelease/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CamundaManagementRelease
   
 
     
@@ -3378,7 +3408,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>management-database-server</code></td>
 <td><code>management-database</code></td>
 <td><code>Default</code></td>
-<td><code>class</code> (required), <code>version</code> (the PostgreSQL major version, default <code>17</code>), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
+<td><code>class</code> (required), <code>releaseRef</code> (required, set by the claim controller), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
 <td><code>class</code>, <code>overrides</code></td>
 <td><code>volume-encryption/storageClassName</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code></td>
@@ -3394,6 +3424,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 </tbody>
 </table>
+<p>The claim sets a top-level string parameter named <code>releaseRef</code> to its resolved release name, even if a plugin selection supplies another value. On a plane claim the name refers to a <a href="../camundamanagementrelease/">CamundaManagementRelease</a>. The built-in <code>management-database-server</code> requires this parameter.</p>
 <p>In <code>database-server</code> and <code>management-database-server</code>, <code>parameters</code> holds PostgreSQL parameters of the server. <code>overrides.parameters</code> merges with it one name at a time, while each other field of <code>overrides</code> replaces its field as a whole. See <a href="../pluginrequest/#postgresql-parameters-of-a-built-in-server">PostgreSQL parameters of a built-in server</a>.</p>
 <p>Without an <code>Environment</code>, a new cluster claim selects <code>search-server</code> for its secondary storage, and a new management plane claim selects <code>management-database-server</code> for its databases. A claim selects the other options only when you pick them.</p>
 <p>In a namespace of an <code>Environment</code>, the <code>class</code> of <code>search-server</code> must be in <code>spec.searchServerClasses</code>. The <code>class</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.databaseServerClasses</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
@@ -3436,7 +3467,9 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p><code>outputs</code> lists the values that the plugin writes to the status of a request. It includes the outputs of each section that the option serves.</p>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">&para;</a></h2>
 <p><code>parameters</code> is the OpenAPI v3 schema of the parameters of a request for the option. <code>parameterValues</code> are the values that the admin set in the plugin chart. <code>claimEditable</code> lists the parameters that a claim can change. An <code>Environment</code> can override <code>parameterValues</code> and <code>claimEditable</code>. Without one, these two fields apply.</p>
-<p>A claim fills the parameter <code>releaseRef</code> with the name of its <code>CamundaRelease</code> when the schema has a top-level string property <code>releaseRef</code>. The built-ins <code>search-server</code> and <code>database-server</code> use it.</p>
+<p>When the schema declares a top-level string property <code>releaseRef</code>, the claim controller fills it with the release name.
+A cluster claim supplies its <a href="../camundarelease/">CamundaRelease</a> to <code>search-server</code> and <code>database-server</code>.
+A plane claim supplies its <a href="../camundamanagementrelease/">CamundaManagementRelease</a> to <code>management-database-server</code>.</p>
 <p>A parameter whose schema has <code>x-fleet-template: true</code> holds a template. The request gets the template from <code>parameterValues</code>, and the plugin fills it in. It can use the placeholders of <a href="#grant-templates">Grant templates</a>, except <code>{{ .outputs.&lt;key&gt; }}</code>, because the outputs do not exist yet at that time.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">plugins.camunda.io/v1alpha1</span>
 </span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">PluginRegistration</span>
