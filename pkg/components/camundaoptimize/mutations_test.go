@@ -105,8 +105,8 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	}
 }
 
-// Each override fires only on the component whose block sets it.
-// SchedulingConstraints fires on both, because it also sets the default rule.
+// Each override but SchedulingConstraints fires only on the component whose
+// block sets it. SchedulingConstraints fires on both, because it also sets the default rule.
 func TestMutationsFireOnTheirOwnComponent(t *testing.T) {
 	t.Parallel()
 

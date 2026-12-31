@@ -52,8 +52,7 @@ type YamlEditor = Extract<SchemaEditor, { kind: "yaml" }>;
  *     or its requests or limits do not take the shape that this editor
  *     writes.
  *  3. Without openAPI, a field of fullSchemaOf: YAML checked against that
- *     schema. For podAntiAffinity an empty map is a value: it turns the
- *     default rule off.
+ *     schema. For podAntiAffinity an empty map is a value.
  *  4. An enum: a select of its values. A boolean: a toggle. An integer or a
  *     number: a number in its range. A string or an int-or-string: text.
  *  5. An object: a map of strings, with the rules of Kubernetes for the
@@ -383,12 +382,12 @@ export function fieldSchemaFromOpenAPI(
 
 /**
  * claimValueOf returns the claim value of an editor input, or undefined for
- * an empty input, which resets the field: an empty string, a number that is
- * not finite, an empty list, an empty YAML map unless emptyMapIsValue,
- * resources without a request or a limit, and no Secret reference. A toggle
- * keeps false, a list of
- * choices keeps an empty list, and a map of strings keeps {}. Resources
- * drop an empty requests or limits.
+ * an empty input, which resets the field: an empty string or a number that
+ * is not finite outside YAML, an empty list outside choices, an empty YAML
+ * map unless the editor has emptyMapIsValue, resources without a request or
+ * a limit, and no Secret reference. A toggle keeps false, a list of choices
+ * keeps an empty list, and a map of strings keeps {}. Resources drop an
+ * empty requests or limits.
  */
 export function claimValueOf(editor: SettingEditor, value: unknown): unknown {
   switch (editor.kind) {

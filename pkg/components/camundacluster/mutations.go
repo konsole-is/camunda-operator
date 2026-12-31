@@ -40,7 +40,8 @@ const (
 	MutationResources = "Resources"
 	// MutationSchedulingConstraints sets the affinity, the tolerations, and the
 	// topology spread of the pods (scheduling of the component block, else of
-	// the cluster), or the default rule that prefers separate nodes.
+	// the cluster). When scheduling sets no podAntiAffinity, it adds the default
+	// rule that prefers separate nodes.
 	MutationSchedulingConstraints = "SchedulingConstraints"
 	// MutationPodMetadata adds the user pod labels and annotations of the
 	// cluster and the component block; a discovery label always wins.

@@ -38,8 +38,9 @@ const (
 	// component block).
 	MutationResources = "Resources"
 	// MutationSchedulingConstraints sets the affinity, the tolerations, and the
-	// topology spread of the pods (scheduling of the component block), or the
-	// default rule that prefers separate nodes.
+	// topology spread of the pods (scheduling of the component block). When
+	// scheduling sets no podAntiAffinity, it adds the default rule that prefers
+	// separate nodes.
 	MutationSchedulingConstraints = "SchedulingConstraints"
 	// MutationPodMetadata adds the user pod labels and annotations of the
 	// component block; a discovery label always wins.
@@ -52,12 +53,13 @@ const (
 	MutationExtraEnvFrom = "ExtraEnvFrom"
 )
 
-// Mutations returns the override mutations of spec, each gated on its field.
-// SchedulingConstraints has no gate, because it also sets the default rule. A
-// Deployment registers all of them. container is the container that the
-// resource and environment mutations edit; a sidecar keeps what it was rendered
-// with. selector is the pod selector of the Deployment. A scheduling rule
-// without a selector gets it.
+// Mutations returns the override mutations of spec, each but
+// SchedulingConstraints gated on its field. SchedulingConstraints has no gate,
+// because it also sets the default rule. A Deployment registers all of them.
+// container is the container that the resource and environment mutations edit; a
+// sidecar keeps what it was rendered with. selector is the pod selector of the
+// Deployment. A podAntiAffinity term or a topology spread constraint without a
+// label selector gets it.
 func Mutations(spec v1.WorkloadSpec, container string, selector map[string]string) []deployment.Mutation {
 	return []deployment.Mutation{
 		{
