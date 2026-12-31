@@ -1,12 +1,11 @@
 "use client";
 
-import { SetupLink } from "@/components/auth/setup-link";
 import { errorsAt } from "@/components/cluster/settings-editor";
-import { hrefOf } from "@/components/setup/management-releases/model";
 import type { Step } from "@/lib/fields";
 import { runningOfClaim } from "@/lib/planes/components";
 import { controlsPlane } from "@/lib/planes/versions";
 import { claimAfter } from "@/lib/session";
+import { DowngradeLink } from "../downgrade-link";
 import { ReleasePicker } from "../release-picker";
 import { FieldErrors } from "./fields";
 import { usePlaneClaimEdit } from "./plane-claim-edit";
@@ -52,12 +51,9 @@ export function VersionsPanel() {
       )}
       <FieldErrors errors={errorsAt(edit.errors, RELEASE)} />
       {name && (
-        <SetupLink
-          className="inline-flex min-h-6 w-fit items-center text-sm break-all underline"
-          href={hrefOf(name) + "?tab=rollout"}
-        >
+        <DowngradeLink release={name}>
           Review rollout and downgrade options for {name}
-        </SetupLink>
+        </DowngradeLink>
       )}
     </div>
   );

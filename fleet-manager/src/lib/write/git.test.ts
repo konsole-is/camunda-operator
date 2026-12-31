@@ -2360,8 +2360,9 @@ describe("management release Git writes", slow, () => {
         uids: { [refKey(ref)]: "u" },
         generations: { [refKey(ref)]: 1 },
       };
-      const result =
-        await writerFor()[step === "preview" ? "preview" : "apply"](change);
+      const result = await writerFor()[
+        step === "preview" ? "preview" : "apply"
+      ](change, ada);
       expect(result).toMatchObject({
         errors: [{ code: "Conflict", message: expect.stringContaining(env) }],
       });
@@ -2399,13 +2400,16 @@ describe("management release Git writes", slow, () => {
       },
       "Edit next",
     );
-    const result = await writerFor().apply({
-      intent: "Delete next",
-      apply: [],
-      delete: [ref],
-      uids: { [refKey(ref)]: "u" },
-      preconditions: { [refKey(ref)]: "1" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Delete next",
+        apply: [],
+        delete: [ref],
+        uids: { [refKey(ref)]: "u" },
+        preconditions: { [refKey(ref)]: "1" },
+      },
+      ada,
+    );
     expect(result).toMatchObject({
       ok: false,
       errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
@@ -2441,18 +2445,21 @@ describe("management release Git writes", slow, () => {
         },
         "Edit next",
       );
-      const result = await writerFor().apply({
-        intent: "Move east",
-        apply: [
-          {
-            apiVersion: "fleet.camunda.io/v1alpha1",
-            kind: "CamundaManagementClusterClaim",
-            metadata: { name: "east", namespace: "prod" },
-            spec: { releaseRef: "next" },
-          },
-        ],
-        preconditions: { "CamundaManagementRelease//next": "1" },
-      });
+      const result = await writerFor().apply(
+        {
+          intent: "Move east",
+          apply: [
+            {
+              apiVersion: "fleet.camunda.io/v1alpha1",
+              kind: "CamundaManagementClusterClaim",
+              metadata: { name: "east", namespace: "prod" },
+              spec: { releaseRef: "next" },
+            },
+          ],
+          preconditions: { "CamundaManagementRelease//next": "1" },
+        },
+        ada,
+      );
       expect(result).toMatchObject({
         ok: false,
         errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
@@ -2528,14 +2535,19 @@ describe("management release Git writes", slow, () => {
         { [file]: JSON.stringify(committed) },
         "Edit east",
       );
-      const result = await writerFor().apply({
-        intent: "Move east",
-        apply: [{ ...current, spec: { ...current.spec, releaseRef: "next" } }],
-        preconditions: {
-          "CamundaManagementClusterClaim/prod/east": "2",
-          "CamundaManagementRelease//next": "1",
+      const result = await writerFor().apply(
+        {
+          intent: "Move east",
+          apply: [
+            { ...current, spec: { ...current.spec, releaseRef: "next" } },
+          ],
+          preconditions: {
+            "CamundaManagementClusterClaim/prod/east": "2",
+            "CamundaManagementRelease//next": "1",
+          },
         },
-      });
+        ada,
+      );
       if (pending) {
         expect(result).toMatchObject({
           ok: false,
@@ -2569,18 +2581,21 @@ describe("management release Git writes", slow, () => {
       metadata: { name: "next", resourceVersion: "1" },
       spec: { identity: { version: "8.10.8" } },
     });
-    const result = await writerFor().apply({
-      intent: "Move east",
-      apply: [
-        {
-          apiVersion: "fleet.camunda.io/v1alpha1",
-          kind: "CamundaManagementClusterClaim",
-          metadata: { name: "east", namespace: "prod" },
-          spec: { releaseRef: "next" },
-        },
-      ],
-      preconditions: { "CamundaManagementRelease//next": "1" },
-    });
+    const result = await writerFor().apply(
+      {
+        intent: "Move east",
+        apply: [
+          {
+            apiVersion: "fleet.camunda.io/v1alpha1",
+            kind: "CamundaManagementClusterClaim",
+            metadata: { name: "east", namespace: "prod" },
+            spec: { releaseRef: "next" },
+          },
+        ],
+        preconditions: { "CamundaManagementRelease//next": "1" },
+      },
+      ada,
+    );
     expect(result).toMatchObject({
       ok: false,
       errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
@@ -2597,7 +2612,7 @@ describe("management release Git writes", slow, () => {
       spec: { identity: { version: "8.10.8" } },
     };
     const created = ok(
-      await writerFor().apply({ intent: "Create next", apply: [release] }),
+      await writerFor().apply({ intent: "Create next", apply: [release] }, ada),
     );
     expect(created.paths["CamundaManagementRelease//next"]).toBe(
       "_cluster/camundamanagementreleases/next.yaml",
@@ -2627,7 +2642,7 @@ describe("management release Git writes", slow, () => {
       ...release,
       metadata: { ...release.metadata, resourceVersion: "1" },
     });
-    expect(await writerFor().apply(move)).toMatchObject({
+    expect(await writerFor().apply(move, ada)).toMatchObject({
       ok: false,
       errors: [{ code: "Conflict" }],
     });
@@ -2643,7 +2658,7 @@ describe("management release Git writes", slow, () => {
         },
       },
     });
-    const result = ok(await writerFor().apply(move));
+    const result = ok(await writerFor().apply(move, ada));
     expect(result.paths).toEqual({
       "CamundaManagementClusterClaim/prod/east":
         "prod/camundamanagementclusterclaims/east.yaml",
@@ -2664,7 +2679,7 @@ describe("management release Git writes", slow, () => {
       metadata: { name: "east", namespace: "prod" },
     };
     expect(
-      await writerFor().apply({ intent: "edit", apply: [plane] }),
+      await writerFor().apply({ intent: "edit", apply: [plane] }, ada),
     ).toMatchObject({ ok: false, errors: [{ code: "Invalid" }] });
     expect(await repo.log()).toEqual(["Initial commit"]);
   });

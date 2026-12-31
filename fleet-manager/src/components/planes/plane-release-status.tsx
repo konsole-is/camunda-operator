@@ -8,6 +8,7 @@ import {
   selectedRelease,
   VERSION_LABEL,
 } from "@/lib/planes/versions";
+import { DowngradeLink } from "./downgrade-link";
 
 type Plane = Resource<"CamundaManagementCluster">;
 type Claim = Resource<"CamundaManagementClusterClaim">;
@@ -152,12 +153,9 @@ export function PlaneReleaseStatus({
         </p>
       )}
       {refused && name && claim && (
-        <SetupLink
-          className="inline-flex min-h-6 w-fit items-center break-all underline"
-          href={hrefOf(name) + "?tab=rollout"}
-        >
+        <DowngradeLink release={name}>
           Review the refused downgrade on the rollout page
-        </SetupLink>
+        </DowngradeLink>
       )}
       <div className="overflow-x-auto">
         <table className="w-full text-left">

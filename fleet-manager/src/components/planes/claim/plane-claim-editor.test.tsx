@@ -13,6 +13,7 @@ import {
   applyPlaneClaimChange,
   previewPlaneClaimChange,
 } from "@/app/fleet/planes/[namespace]/[name]/actions";
+import { PersonProvider } from "@/components/auth/person-context";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import {
   SecretRefsReaderContext,
@@ -33,6 +34,7 @@ import {
 import type { PlaneClaim } from "@/lib/session";
 import type { KubeObject, WriteMode } from "@/lib/write/types";
 import { FakeEventSource } from "../../../../test/fakes/event-source";
+import { carl } from "../../../../test/fakes/people";
 import { fakeWriter } from "../../../../test/fakes/writer";
 import type { PlanePageData } from "../plane-view";
 import type { PlaneClaimTabData } from "./data";
@@ -808,6 +810,21 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
     expect(
       screen.getByRole("link", { name: /rollout/i }).getAttribute("href"),
     ).toBe("/setup/management-releases/previous?tab=rollout");
+    expect(reviewButton().disabled).toBe(true);
+  });
+
+  it("tells a cluster manager who can confirm a downgrade, without a link to Setup", () => {
+    const plane = planeOf();
+    plane.status = { versions: { identity: "8.9.14", console: "8.9.133" } };
+    render(<PersonProvider person={carl}>{tree({ plane })}</PersonProvider>);
+    open("Versions");
+    fireEvent.change(screen.getByLabelText("Management release"), {
+      target: { value: "previous" },
+    });
+    expect(
+      screen.getByText("Only an admin can confirm a downgrade."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /rollout/i })).toBeNull();
     expect(reviewButton().disabled).toBe(true);
   });
 
