@@ -146,13 +146,22 @@ export type VolumeCapacityData = {
 export type VolumeCapacityAnswer = VolumeCapacityData | Unavailable | "unread";
 
 /**
+ * ExporterLagData gives the five-minute mean delay in seconds per partition.
+ * The window identifies missing steps, including gaps at either end.
+ * An empty list means no samples. "unavailable" means the query failed.
+ */
+export type ExporterLagData = {
+  window: TimeRange;
+  series: Series[] | Unavailable;
+};
+
+/**
  * MetricsAnswer is the answer of the charts of a MetricsRef. "notConfigured"
  * means that the app has no Prometheus URL, and "unavailable" that
- * Prometheus answered no query. An answer leaves out the chart of a query
- * without a finite point. hiddenForVersion is set when a Camunda query of
- * the component does not apply to the Camunda version of the cluster, or
- * the cluster reports none. Its version is set only when the cluster
- * reports one.
+ * Prometheus answered no query. Only charts with finite points appear in
+ * charts. For broker pods on supported versions, exporterLag also reports
+ * empty or failed queries. With pods, hiddenForVersion names the version
+ * that excludes a chart. It is empty if the cluster reports no version.
  */
 export type MetricsAnswer =
   | { prometheus: "notConfigured" }
@@ -166,6 +175,7 @@ export type MetricsAnswer =
       charts: MetricChartData[];
       errors: ChartError[];
       volumeCapacity?: VolumeCapacityAnswer;
+      exporterLag?: ExporterLagData;
       hiddenForVersion?: { version?: string };
     };
 

@@ -258,23 +258,25 @@ describe("componentMetrics", () => {
     expect(get).toHaveBeenCalledWith("CamundaCluster", "team-a", "gone");
   });
 
-  it("renders the broker queries of the cluster version for its pods and volumes over the range", async () => {
+  it("starts the broker, lag and volume queries together for the selected pods and range", async () => {
     objects({ CamundaCluster: cluster("8.9.4") });
     lists({ Pod: [broker(0), broker(1)] });
+    const pending = Promise.withResolvers<Series[]>();
+    vi.mocked(promRange).mockReturnValue(pending.promise);
 
-    const answer = await componentMetrics(
-      "team-a",
-      "orders",
-      "zeebe",
-      "6h",
-      NOW,
-    );
+    const result = componentMetrics("team-a", "orders", "zeebe", "6h", NOW);
+    try {
+      await vi.waitFor(() => expect(new Set(queries()).size).toBe(11));
+    } finally {
+      pending.resolve(one);
+    }
+    const answer = await result;
 
     expect(list).toHaveBeenCalledWith("Pod", {
       namespace: "team-a",
       labelSelector: "camunda.io/cluster=orders,camunda.io/component=zeebe",
     });
-    expect(queries()).toHaveLength(10);
+    expect(queries()).toHaveLength(11);
     expect(queries()).toContainEqual(
       expect.stringContaining('pod=~"orders-zeebe-0|orders-zeebe-1"'),
     );
@@ -288,7 +290,221 @@ describe("componentMetrics", () => {
       end: NOW,
       stepSeconds: 120,
     });
-    expect(answer).toMatchObject({ prometheus: "answered", errors: [] });
+    expect(answer).toMatchObject({
+      prometheus: "answered",
+      errors: [],
+      volumeCapacity: { backend: "Brokers" },
+      exporterLag: { window: { stepSeconds: 120 } },
+    });
+  });
+
+  it.each(["8.9.0", "8.9.31", "8.10.0", "8.10.13"])(
+    "reads the five-minute mean pickup delay for each broker partition on %s",
+    async (version) => {
+      objects({ CamundaCluster: cluster(version) });
+      lists({ Pod: [broker(1), broker(0)] });
+      vi.mocked(promRange).mockImplementation(async (query) =>
+        query.includes("zeebe_exporting_latency")
+          ? [
+              { name: 'partition="10"', points: [[NOW, 0]] },
+              {
+                name: 'partition="2"',
+                points: [
+                  [NOW - 120_000, 1],
+                  [NOW, 3.5],
+                ],
+              },
+            ]
+          : one,
+      );
+
+      const answer = await componentMetrics(
+        "team-a",
+        "orders",
+        "zeebe",
+        "6h",
+        NOW,
+      );
+
+      const match =
+        'namespace="team-a", pod=~"orders-zeebe-0|orders-zeebe-1", partition=~"[1-9][0-9]*"';
+      const window = { start: NOW - 21_600_000, end: NOW, stepSeconds: 120 };
+      expect(promRange).toHaveBeenCalledWith(
+        `sum by (partition, physicalTenant) (rate(zeebe_exporting_latency_seconds_sum{${match}}[5m])) / (sum by (partition, physicalTenant) (rate(zeebe_exporting_latency_seconds_count{${match}}[5m])) > 0)`,
+        window,
+      );
+      expect(answer).toMatchObject({
+        prometheus: "answered",
+        exporterLag: {
+          window,
+          series: [
+            {
+              name: "Partition 2",
+              points: [
+                [NOW - 120_000, 1],
+                [NOW, 3.5],
+              ],
+            },
+            { name: "Partition 10", points: [[NOW, 0]] },
+          ],
+        },
+      });
+    },
+  );
+
+  it("keeps the same partition number on two physical tenants separate", async () => {
+    objects({ CamundaCluster: cluster("8.10.0") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockResolvedValue([
+      { name: 'partition="1", physicalTenant="default"', points: [[NOW, 1]] },
+      { name: 'partition="1", physicalTenant="west"', points: [[NOW, 2]] },
+    ]);
+    expect(
+      await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+    ).toMatchObject({
+      exporterLag: {
+        series: [
+          { name: "Partition 1", points: [[NOW, 1]] },
+          { name: "Partition 1 (west)", points: [[NOW, 2]] },
+        ],
+      },
+    });
+  });
+
+  it.each(["8.8.9", "8.10.0-rc1", "8.11.0", undefined])(
+    "does not ask for exporter lag on %s",
+    async (version) => {
+      objects({ CamundaCluster: cluster(version) });
+      lists({ Pod: [broker(0)] });
+      expect(
+        await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+      ).not.toHaveProperty("exporterLag");
+      expect(queries().join(" ")).not.toContain("zeebe_exporting_latency");
+    },
+  );
+
+  it("keeps an idle range empty when Prometheus reports no pickups", async () => {
+    objects({ CamundaCluster: cluster("8.9.4") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockResolvedValue([]);
+    expect(
+      await componentMetrics("team-a", "orders", "zeebe", "24h", NOW),
+    ).toMatchObject({
+      prometheus: "answered",
+      exporterLag: {
+        series: [],
+        window: { start: NOW - 86_400_000, end: NOW, stepSeconds: 150 },
+      },
+    });
+  });
+
+  it("overlaps five-minute lag windows on the 24-hour chart without changing throughput", async () => {
+    objects({ CamundaCluster: cluster("8.9.4") });
+    lists({ Pod: [broker(0)] });
+    await componentMetrics("team-a", "orders", "zeebe", "24h", NOW);
+
+    const range = { start: NOW - 86_400_000, end: NOW };
+    expect(promRange).toHaveBeenCalledWith(
+      expect.stringContaining("zeebe_exporting_latency"),
+      { ...range, stepSeconds: 150 },
+    );
+    expect(promRange).toHaveBeenCalledWith(
+      expect.stringContaining("zeebe_stream_processor_records_total"),
+      { ...range, stepSeconds: 300 },
+    );
+  });
+
+  it("distinguishes a failed lag query from an idle partition", async () => {
+    objects({ CamundaCluster: cluster("8.10.2") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockImplementation(async (query) =>
+      query.includes("zeebe_exporting_latency") ? "unavailable" : one,
+    );
+    expect(
+      await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+    ).toMatchObject({
+      prometheus: "answered",
+      exporterLag: { series: "unavailable" },
+    });
+  });
+
+  it("keeps lag when only its query succeeded", async () => {
+    objects({ CamundaCluster: cluster("8.10.2") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockImplementation(async (query) =>
+      query.includes("zeebe_exporting_latency")
+        ? [{ name: 'partition="1"', points: [[NOW, 0.02]] }]
+        : "unavailable",
+    );
+    expect(
+      await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+    ).toMatchObject({
+      prometheus: "answered",
+      charts: [],
+      volumeCapacity: "unavailable",
+      exporterLag: { series: [{ name: "Partition 1" }] },
+    });
+  });
+
+  it.each([
+    { available: "volume capacity alone", lag: false },
+    { available: "volume capacity and lag", lag: true },
+  ])(
+    "keeps $available when broker throughput and pod queries fail",
+    async ({ lag }) => {
+      objects({ CamundaCluster: cluster("8.9.4") });
+      lists({ Pod: [broker(0)] });
+      vi.mocked(promRange).mockImplementation(async (query) => {
+        if (lag && query.includes("zeebe_exporting_latency")) {
+          return [{ name: 'partition="1"', points: [[NOW, 0.2]] }];
+        }
+        if (!query.includes("kubelet_volume_stats_")) return "unavailable";
+        const bytes = query.includes("used_bytes")
+          ? 60
+          : query.includes("available_bytes")
+            ? 40
+            : 100;
+        return [
+          {
+            name: 'persistentvolumeclaim="data-orders-zeebe-0"',
+            points: [[NOW, bytes]],
+          },
+        ];
+      });
+
+      expect(
+        await componentMetrics("team-a", "orders", "zeebe", "24h", NOW),
+      ).toMatchObject({
+        prometheus: "answered",
+        charts: [],
+        volumeCapacity: {
+          window: { stepSeconds: 300 },
+          volumes: [
+            {
+              name: "data-orders-zeebe-0",
+              used: [[NOW, 60]],
+              free: [[NOW, 40]],
+              capacity: 100,
+            },
+          ],
+        },
+        exporterLag: {
+          window: { stepSeconds: 150 },
+          series: lag
+            ? [{ name: "Partition 1", points: [[NOW, 0.2]] }]
+            : "unavailable",
+        },
+      });
+    },
+  );
+
+  it("reports an unavailable Prometheus when all broker queries fail", async () => {
+    objects({ CamundaCluster: cluster("8.9.4") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockResolvedValue("unavailable");
+    expect(
+      await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+    ).toEqual({ prometheus: "unavailable" });
   });
 
   it.each([
@@ -300,6 +516,7 @@ describe("componentMetrics", () => {
 
     await componentMetrics("team-a", "orders", "gateway", range, NOW);
 
+    expect(queries().join(" ")).not.toContain("zeebe_exporting_latency");
     expect(vi.mocked(promRange).mock.calls[0][1]).toEqual({
       start: NOW - ms,
       end: NOW,
@@ -341,14 +558,36 @@ describe("componentMetrics", () => {
     },
   );
 
-  it("answers no charts for a component without pods", async () => {
-    objects({ CamundaCluster: cluster("8.9.4") });
-    lists({});
+  it.each(["8.9.4", "8.10.0"])(
+    "omits charts and version warnings without broker pods on %s",
+    async (version) => {
+      objects({ CamundaCluster: cluster(version) });
+      lists({});
 
+      expect(
+        await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
+      ).toEqual({ prometheus: "answered", charts: [], errors: [] });
+      expect(promRange).not.toHaveBeenCalled();
+    },
+  );
+
+  it("distinguishes the default tenant from earlier samples during an upgrade", async () => {
+    objects({ CamundaCluster: cluster("8.10.0") });
+    lists({ Pod: [broker(0)] });
+    vi.mocked(promRange).mockResolvedValue([
+      { name: 'partition="1"', points: [[NOW - 30_000, 1]] },
+      { name: 'partition="1", physicalTenant="default"', points: [[NOW, 2]] },
+    ]);
     expect(
       await componentMetrics("team-a", "orders", "zeebe", "1h", NOW),
-    ).toEqual({ prometheus: "answered", charts: [], errors: [] });
-    expect(promRange).not.toHaveBeenCalled();
+    ).toMatchObject({
+      exporterLag: {
+        series: [
+          { name: "Partition 1", points: [[NOW - 30_000, 1]] },
+          { name: "Partition 1 (default)", points: [[NOW, 2]] },
+        ],
+      },
+    });
   });
 
   it("selects the pods of the CamundaOptimize of the cluster", async () => {

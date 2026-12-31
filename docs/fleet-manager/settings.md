@@ -199,6 +199,7 @@ The **Metrics** tab of a component on [the cluster page](cluster-page.md) shows 
 | Disk used | `kubelet_volume_stats_used_bytes` |
 | [Volume capacity](cluster-page.md#volume-capacity) | `kubelet_volume_stats_used_bytes`, `kubelet_volume_stats_available_bytes`, `kubelet_volume_stats_capacity_bytes` |
 | Process instances activated | `zeebe_element_instance_events_total` |
+| Exporter lag | `zeebe_exporting_latency_seconds_sum` and `zeebe_exporting_latency_seconds_count` |
 | Records processed | `zeebe_stream_processor_records_total` |
 | Records exported | `zeebe_exporter_events_total` |
 | Requests dropped by backpressure | `zeebe_dropped_request_count_total` |
@@ -210,7 +211,11 @@ For the volume charts, collect the kubelet metrics at `/metrics`. Keep `persiste
 
 For pod metrics, Prometheus must keep the labels `namespace` and `pod`. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics.
 
-The charts for [Camunda broker metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics) show for Camunda 8.9.
+The **Metrics** tab of **Brokers** shows **Exporter lag** for Camunda 8.9 and 8.10. The other charts that use broker metrics appear only for 8.9.
+
+The delay runs from the time the broker writes a record until the [export attempt](https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80) starts. Each retry counts as a separate observation. The delay excludes the time to write to secondary storage. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes.
+
+Scrape `/actuator/prometheus` on the broker management port. Keep the `partition` label and, on 8.10, `physicalTenant` to separate partitions with the same number. The chart leaves a gap when no export attempts occurred or Prometheus lacks enough samples.
 
 ## Secrets in Git mode
 
