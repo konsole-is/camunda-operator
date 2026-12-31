@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { PodWarnings } from "@/lib/warnings";
 import type {
+  HealthHistoryAnswer,
   MetricsAnswer,
   MetricsRange,
   MetricsRef,
@@ -13,6 +14,23 @@ import type {
 
 const REFETCH_MS = 15_000;
 const METRICS_REFETCH_MS = 30_000;
+
+/** Returns undefined until the first answer and "unavailable" on a failed request. */
+export function useHealthHistory(
+  namespace: string,
+  cluster: string,
+  range: MetricsRange,
+  uid: string | undefined,
+): HealthHistoryAnswer | Unavailable | undefined {
+  const params = new URLSearchParams({ namespace, cluster, range });
+  return usePolled(
+    ["health-history", namespace, cluster, uid ?? "", range],
+    `/api/health-history?${params}`,
+    "history",
+    true,
+    METRICS_REFETCH_MS,
+  );
+}
 
 /**
  * usePodUsage polls /api/usage every 15 seconds for the usage of the pods in
@@ -80,7 +98,9 @@ export function useMetrics(
   params.set("range", range);
   const url = `/api/metrics?${params}`;
   const { data } = useQuery({
-    queryKey: ["metrics", url],
+    queryKey: ref?.storageKey
+      ? ["metrics", url, ref.storageKey]
+      : ["metrics", url],
     queryFn: async (): Promise<MetricsAnswer | "failed"> => {
       try {
         const response = await fetch(url, { cache: "no-store" });
@@ -120,6 +140,7 @@ function usePolled<T>(
   url: string,
   field: string,
   enabled = true,
+  refetchInterval = REFETCH_MS,
 ): T | Unavailable | undefined {
   const { data } = useQuery({
     enabled,
@@ -134,7 +155,7 @@ function usePolled<T>(
         return "unavailable";
       }
     },
-    refetchInterval: REFETCH_MS,
+    refetchInterval,
   });
   return data;
 }

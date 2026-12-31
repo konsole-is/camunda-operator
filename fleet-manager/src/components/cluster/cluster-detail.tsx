@@ -60,7 +60,10 @@ export function ClusterComponentDetail({
   const title =
     own?.label ?? host?.embedded.find((e) => e.process === id)?.label ?? id;
 
-  const hostId = host && !isSectionId(host.id) ? host.id : undefined;
+  const hostId =
+    host && host.id !== "storage" && !isSectionId(host.id)
+      ? host.id
+      : undefined;
   const component: MetricsComponent =
     id === "optimize" ? "optimize" : (hostId ?? id);
   const selector = componentPodSelector(
@@ -95,7 +98,11 @@ export function ClusterComponentDetail({
       namespace={namespace}
       podSelector={selector}
       relatedSelector={componentObjectSelector(podSelector, component)}
-      metrics={{ cluster: cluster.metadata?.name ?? "", component }}
+      metrics={{
+        cluster: cluster.metadata?.name ?? "",
+        component,
+        ...(component === "zeebe" && { storageKey: cluster.metadata?.uid }),
+      }}
       eventRefs={eventRefs}
       conditions={rows}
       ready={componentReady(id, rows)}

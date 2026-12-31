@@ -59,6 +59,27 @@ spec:
   # ... the rest of your cluster
 ```
 
+## Node drains
+
+Each StatefulSet or Deployment with two or more replicas gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of a component changes the limit or removes the budget. The cluster in this example has five copies of each partition, so two brokers can be down at the same time:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    replicas: 5
+    replicationFactor: 5
+    podDisruptionBudget:
+      maxUnavailable: 2
+  # ... the rest of your cluster
+```
+
+See [Drain a node](../guides/operations.md#drain-a-node) for the highest safe value, and for a budget that you create yourself.
+
 ## Endpoints
 
 Each enabled process gets a workload and a Service named `<name>-<component>`. A standalone gateway serves on the Service `<name>-gateway`, with gRPC on port `26500` and HTTP on port `8080`. An embedded gateway serves the same ports on `<name>-zeebe`. HTTP serves the REST API under `/v2/` and the embedded web applications under `/operate/`, `/tasklist/`, and `/admin/`. A standalone web application serves on its own Service on port `8080`.
@@ -729,7 +750,7 @@ Deleting the cluster removes every resource that the operator created for it, an
 
 `kubectl get camundacluster` shows `Ready`, its reason, the Camunda version, and the age. A suspended cluster shows no version.
 
-`Ready` is `True` only when every process that the cluster needs is `True`. Its reason and message come from the first process that is not `True`. An embedded gateway or web application, and disabled connectors, read `True` with reason `Disabled` and stay out of `Ready`.
+`Ready` is `True` only when every process that the cluster needs and `DisruptionBudgetsReady` are `True`. Its reason and message come from the condition that holds it back. An embedded gateway or web application, and disabled connectors, read `True` with reason `Disabled` and stay out of `Ready`.
 
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
@@ -742,6 +763,8 @@ Deleting the cluster removes every resource that the operator created for it, an
 | `AdminSecretReady` | `InvalidCredentials` | A change of the `admin` user is not applied yet, because the cluster refused the password that the Secret publishes. | The operator tries again. Set the password from the Secret on the `admin` user in the Admin web application. |
 | `AdminSecretReady` | `Rejected` | A change of the `admin` user is not applied yet, because the cluster refused the call itself. | Read the message, which names the reason. |
 | `MirroredSecretsReady` | `Healthy` / `Disabled` | Every copy of a Secret that the [CamundaPlatformConfig](camundaplatformconfig.md) names is applied, or no such Secret exists. | Nothing. |
+| `DisruptionBudgetsReady` | `Healthy` | Every PodDisruptionBudget that the cluster needs is applied, or it needs none. | Nothing. |
+| `DisruptionBudgetsReady` | `Error` | The operator failed to apply or delete a PodDisruptionBudget, for example because an admission policy refused it. The workloads run without waiting for it. | Read the message. The operator tries again. See [Drain a node](../guides/operations.md#drain-a-node). |
 | `Ready` | `Healthy` | Every process that the cluster needs is healthy. | Nothing. |
 | `Ready` | `Creating` / `Updating` / `Scaling` | A process rolls out or scales. The reason stays while a replica does not become ready, until the [grace period](../architecture.md#status-conventions) ends, 30 minutes by default. | Wait. If the reason stays, read the pods and events of the process that the message names. |
 | `Ready` | `Failing` | A process has replicas that do not become ready. | Read the pods of the named process. |

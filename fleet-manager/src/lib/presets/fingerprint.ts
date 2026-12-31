@@ -1,6 +1,16 @@
 import type { CamundaClusterPresetSpec } from "@/generated/crds/camundaclusterpreset";
 import { equalJSON } from "@/lib/policy";
 
+/** PROCESSES are the blocks of a preset that can hold a podDisruptionBudget. */
+const PROCESSES = [
+  "zeebe",
+  "gateway",
+  "operate",
+  "tasklist",
+  "admin",
+  "connectors",
+] as const;
+
 /**
  * renderedPreset returns a copy of spec as PresetFingerprint in
  * pkg/components/camundacluster/confighash.go hashes it: without the fields
@@ -23,9 +33,12 @@ export function renderedPreset(
     }
     if (Object.keys(cluster.auth).length === 0) delete cluster.auth;
   }
-  if (cluster.connectors) {
-    delete cluster.connectors.serviceAccount;
-    if (Object.keys(cluster.connectors).length === 0) delete cluster.connectors;
+  delete cluster.connectors?.serviceAccount;
+  for (const name of PROCESSES) {
+    const block = cluster[name];
+    if (!block) continue;
+    delete block.podDisruptionBudget;
+    if (Object.keys(block).length === 0) delete cluster[name];
   }
   return rendered;
 }

@@ -314,6 +314,11 @@ type ManagedKeycloakSpec struct {
 	// Scheduling constraints of the Keycloak pods.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
+	// PodDisruptionBudget limits how many Keycloak pods the drain of a node
+	// can stop at the same time. By default, a Keycloak with two or more
+	// replicas loses at most one pod at a time.
+	// +optional
+	PodDisruptionBudget *PodDisruptionBudgetSpec `json:"podDisruptionBudget,omitempty"`
 }
 
 // ExternalKeycloakSpec connects Management Identity to a Keycloak that you
@@ -684,12 +689,12 @@ type CamundaManagementClusterStatus struct {
 	// the ManagementAuthConfig is the first failed step, Ready holds
 	// WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when
 	// spec.identity.admin changed after Management Identity first started.
-	// Otherwise it follows the conditions of the deployed components. When
-	// all of them are True, a failed OptimizeCallbacksReady makes Ready False
-	// with its reason. The per-component conditions (KeycloakReady,
-	// IdentityReady, ConsoleReady, WebModelerReady, HubReady,
-	// ManagementAuthReady, SecretsReady, MirroredSecretsReady,
-	// ServiceAccountsReady) and
+	// Otherwise it follows DisruptionBudgetsReady and the conditions of the
+	// deployed components. When all of them are True, a failed
+	// OptimizeCallbacksReady makes Ready False with its reason. The
+	// per-component conditions (KeycloakReady, IdentityReady, ConsoleReady,
+	// WebModelerReady, HubReady, ManagementAuthReady, SecretsReady,
+	// MirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and
 	// OptimizeCallbacksReady also appear here.
 	// +listType=map
 	// +listMapKey=type

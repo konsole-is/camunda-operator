@@ -36,6 +36,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 )
 
 // updateGolden refreshes the golden manifests with the rendered output:
@@ -75,6 +76,17 @@ func assertGoldens(t *testing.T, dir string, in Input) {
 	for _, comp := range enabledComponents(comps) {
 		golden.AssertComponentYAML(
 			t, filepath.Join(base, comp.GetName()+".yaml"), comp,
+			golden.WithScheme(scheme), golden.Update(*updateGolden),
+		)
+	}
+
+	budgets, err := Budgets(in)
+	require.NoError(t, err)
+	applied, err := budgets.Preview()
+	require.NoError(t, err)
+	if len(applied) > 0 {
+		golden.AssertComponentYAML(
+			t, filepath.Join(base, disruptionbudget.ComponentName+".yaml"), budgets,
 			golden.WithScheme(scheme), golden.Update(*updateGolden),
 		)
 	}

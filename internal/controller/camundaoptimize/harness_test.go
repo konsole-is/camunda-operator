@@ -73,7 +73,9 @@ type reconcileHarness struct {
 	failApply func(obj client.Object) error
 	// failPatch answers every other patch, such as the patch that stops a
 	// workload on a failed check.
-	failPatch func(obj client.Object) error
+	failPatch  func(obj client.Object) error
+	failCreate func(obj client.Object) error
+	failDelete func(obj client.Object) error
 	// failStatusUpdate answers a write of the status subresource, which is the
 	// flush at the end of every reconcile.
 	failStatusUpdate func(obj client.Object) error
@@ -242,6 +244,34 @@ func (h *reconcileHarness) interceptors() interceptor.Funcs {
 			}
 
 			return c.Patch(ctx, obj, patch, opts...)
+		},
+		Create: func(
+			ctx context.Context,
+			c client.WithWatch,
+			obj client.Object,
+			opts ...client.CreateOption,
+		) error {
+			if h.failCreate != nil {
+				if err := h.failCreate(obj); err != nil {
+					return err
+				}
+			}
+
+			return c.Create(ctx, obj, opts...)
+		},
+		Delete: func(
+			ctx context.Context,
+			c client.WithWatch,
+			obj client.Object,
+			opts ...client.DeleteOption,
+		) error {
+			if h.failDelete != nil {
+				if err := h.failDelete(obj); err != nil {
+					return err
+				}
+			}
+
+			return c.Delete(ctx, obj, opts...)
 		},
 		SubResourceUpdate: func(
 			ctx context.Context,

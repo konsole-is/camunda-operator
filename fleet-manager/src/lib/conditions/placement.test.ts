@@ -76,12 +76,14 @@ describe("placement maps", () => {
       ConnectorsReady: "connectors",
       AdminSecretReady: "resource",
       MirroredSecretsReady: "resource",
+      DisruptionBudgetsReady: "resource",
     });
     expect(CAMUNDA_OPTIMIZE_PLACEMENT).toEqual({
       Ready: "optimize",
       WebappReady: "optimize",
       ImporterReady: "optimize",
       MirroredSecretsReady: "resource",
+      DisruptionBudgetsReady: "resource",
     });
     expect(CLAIM_PLACEMENT).toEqual({
       Ready: "header",
@@ -98,6 +100,7 @@ describe("placement maps", () => {
       HubReady: "resource",
       SecretsReady: "resource",
       MirroredSecretsReady: "resource",
+      DisruptionBudgetsReady: "resource",
       ServiceAccountsReady: "resource",
       ManagementAuthReady: "resource",
       OptimizeCallbacksReady: "resource",
@@ -118,6 +121,7 @@ describe("placement maps", () => {
         .map((r) => r.type)
         .sort(),
     ).toEqual([
+      "DisruptionBudgetsReady",
       "HubReady",
       "ManagementAuthReady",
       "MirroredSecretsReady",

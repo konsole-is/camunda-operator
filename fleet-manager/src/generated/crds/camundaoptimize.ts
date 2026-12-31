@@ -267,6 +267,26 @@ export interface CamundaOptimizeSpec {
       [k: string]: string;
     };
     /**
+     * PodDisruptionBudget limits how many pods of this process the drain of a
+     * node can stop at the same time. By default, a process with two or more
+     * replicas loses at most one pod at a time. It has no effect on an
+     * embedded web application, and none on the importer of a CamundaOptimize,
+     * which runs one pod.
+     */
+    podDisruptionBudget?: {
+      /**
+       * Enabled creates the PodDisruptionBudget. Defaults to true.
+       */
+      enabled?: boolean;
+      /**
+       * MaxUnavailable is how many pods of the workload can be unavailable
+       * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+       * copies of each partition. With a replicationFactor of 3, at most 1
+       * broker can be unavailable. With 5, at most 2 can.
+       */
+      maxUnavailable?: number;
+    };
+    /**
      * PodLabels are extra labels of the pods of this process.
      */
     podLabels?: {
@@ -1067,6 +1087,26 @@ export interface CamundaOptimizeSpec {
       [k: string]: string;
     };
     /**
+     * PodDisruptionBudget limits how many pods of this process the drain of a
+     * node can stop at the same time. By default, a process with two or more
+     * replicas loses at most one pod at a time. It has no effect on an
+     * embedded web application, and none on the importer of a CamundaOptimize,
+     * which runs one pod.
+     */
+    podDisruptionBudget?: {
+      /**
+       * Enabled creates the PodDisruptionBudget. Defaults to true.
+       */
+      enabled?: boolean;
+      /**
+       * MaxUnavailable is how many pods of the workload can be unavailable
+       * during an eviction. Defaults to 1. Zeebe brokers need a majority of the
+       * copies of each partition. With a replicationFactor of 3, at most 1
+       * broker can be unavailable. With 5, at most 2 can.
+       */
+      maxUnavailable?: number;
+    };
+    /**
      * PodLabels are extra labels of the pods of this process.
      */
     podLabels?: {
@@ -1606,9 +1646,10 @@ export interface CamundaOptimizeStatus {
   /**
    * Conditions represent the current state. Ready holds the reason of a
    * failed pre-check. Otherwise it follows the conditions of the two
-   * workloads, and MirroredSecretsReady when the Optimize references a
-   * Secret in another namespace. The per-workload conditions (WebappReady,
-   * ImporterReady) and MirroredSecretsReady also appear here.
+   * workloads, DisruptionBudgetsReady, and MirroredSecretsReady when the
+   * Optimize references a Secret in another namespace. The per-workload
+   * conditions (WebappReady, ImporterReady), DisruptionBudgetsReady, and
+   * MirroredSecretsReady also appear here.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */

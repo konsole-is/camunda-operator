@@ -3,6 +3,7 @@
 import { useId, useState, useSyncExternalStore } from "react";
 import {
   CartesianGrid,
+  type DotItemDotProps,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -10,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { Series, Unavailable } from "@/lib/observe/types";
+import type { Series, TimeRange, Unavailable } from "@/lib/observe/types";
 import { dateTime, formatAxis, formatClock } from "./units";
 
 const COLORS = ["var(--info)", "var(--accent)", "var(--ok)", "var(--warn)"];
@@ -27,28 +28,29 @@ const CHART_FONT = '400 11px "IBM Plex Sans"';
 export const FONT_WAIT_MS = 3000;
 
 /**
- * MetricChart draws Prometheus range series as lines. It renders nothing
- * for "unavailable", so a page without Prometheus hides the chart. A range
- * without points says "No data for this range". note shows under the title.
- * It draws the lines once the font of the app has loaded, or after
- * FONT_WAIT_MS, so the axis labels fit that font.
+ * MetricChart renders nothing for "unavailable". An empty range says "No data for
+ * this range". The note appears below the title. With a query window,
+ * lines break at missing steps and dots mark isolated readings.
+ * To size axis labels, the chart waits up to FONT_WAIT_MS for the app font.
  */
 export function MetricChart({
   title,
   unit,
   note,
   series,
+  window,
 }: {
   title: string;
   unit?: string;
   note?: string;
   series: Series[] | Unavailable;
+  window?: TimeRange;
 }) {
   const captionId = useId();
   const fontReady = useChartFont();
   if (series === "unavailable") return null;
   const empty = series.every((s) => s.points.length === 0);
-  const rows = toRows(series);
+  const rows = toRows(series, window);
   return (
     <figure
       aria-labelledby={captionId}
@@ -90,7 +92,7 @@ export function MetricChart({
                 <YAxis
                   stroke="var(--muted)"
                   fontSize={11}
-                  width={56}
+                  width={unit === "bytes" ? 72 : 56}
                   tickFormatter={(v: number) => formatAxis(v, unit)}
                 />
                 <Tooltip
@@ -110,7 +112,7 @@ export function MetricChart({
                     dataKey={seriesKey(i)}
                     name={s.name}
                     stroke={COLORS[i % COLORS.length]}
-                    dot={false}
+                    dot={window ? isolatedPoint : false}
                     strokeWidth={1.5}
                     isAnimationActive={false}
                   />
@@ -125,6 +127,17 @@ export function MetricChart({
       )}
     </figure>
   );
+}
+
+function isolatedPoint({ cx, cy, points, index, stroke }: DotItemDotProps) {
+  if (
+    cx === undefined ||
+    cy === undefined ||
+    typeof points[index - 1]?.y === "number" ||
+    typeof points[index + 1]?.y === "number"
+  )
+    return null;
+  return <circle cx={cx} cy={cy} r={2.5} fill={stroke} />;
 }
 
 function useChartFont(): boolean {
@@ -155,8 +168,20 @@ function fontWait() {
   };
 }
 
-function toRows(series: Series[]): Record<string, number>[] {
+function toRows(
+  series: Series[],
+  window?: TimeRange,
+): Record<string, number>[] {
   const byTime = new Map<number, Record<string, number>>();
+  if (window && window.stepSeconds > 0) {
+    for (
+      let time = window.start;
+      time <= window.end;
+      time += window.stepSeconds * 1000
+    ) {
+      byTime.set(time, { time });
+    }
+  }
   series.forEach((s, i) => {
     for (const [time, value] of s.points) {
       byTime.set(time, {

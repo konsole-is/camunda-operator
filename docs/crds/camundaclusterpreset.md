@@ -58,6 +58,7 @@ The cluster starts from `spec.cluster` of the preset. The [CamundaRelease](camun
 | `extraEnvFrom` | Concatenated: preset entries first, then release entries, then cluster entries. |
 | `podLabels`, `podAnnotations` | Merged by key. The cluster wins on a conflict. |
 | `connectors.serviceAccount` | `create` replaces the preset value when the cluster sets it. `annotations` merge by key, and the cluster wins on a conflict. `name` is instance-bound. |
+| per-component `podDisruptionBudget` | Each of its two fields overrides individually. A cluster that sets only `enabled` keeps the `maxUnavailable` of the preset. |
 | `scheduling` (top-level, per component, and `backup.dump.scheduling`) | Never merged. A block set on the cluster replaces the preset block at that level entirely. |
 | `auth.clientId`, `auth.audience`, `auth.clientSecretRef` | A cluster that sets `clientId` replaces the whole client. Its audience and its secret come from the cluster only, and the audience defaults to its client id. A cluster without `clientId` keeps the client id of the preset. Its `audience` and `clientSecretRef` each replace the preset value. When the preset sets `clientId` and neither layer sets `audience`, the audience is that client id. |
 | `auth.admin` | Never merged. A block set on the cluster replaces the whole preset block, so one manifest names every administrator. |
@@ -71,7 +72,7 @@ Each cluster reads the Secret of `auth.clientSecretRef` in its own namespace. Ev
 
 ## Changes
 
-When you edit the spec of a preset, every cluster that references it takes the new baseline and rolls its pods. A change of `auth.basic.adminEmail` rolls no pods. A change under `connectors.serviceAccount` restarts only the connectors pods, and only in a cluster that runs connectors. The connectors pods restart after one of these changes:
+When you edit the spec of a preset, every cluster that references it takes the new baseline and rolls its pods. A change of `auth.basic.adminEmail` or of a `podDisruptionBudget` rolls no pods. A change under `connectors.serviceAccount` restarts only the connectors pods, and only in a cluster that runs connectors. The connectors pods restart after one of these changes:
 
 - The preset adds or removes the whole block, and the cluster does not set a block of its own. The connectors then move between the ServiceAccount `default` and an account of their own. See [Connectors](camundacluster.md#connectors).
 - The annotations change on an account that the operator creates. A switch of `create` also restarts the pods when the account has annotations.

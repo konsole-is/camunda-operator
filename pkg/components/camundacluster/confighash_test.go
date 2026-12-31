@@ -214,3 +214,49 @@ func TestPresetFingerprintIgnoresTheConnectorsAccount(t *testing.T) {
 	assert.Equal(t, onlyEnabled, withEnabled)
 	assert.NotEqual(t, bare, onlyEnabled, "every other connectors change still rolls the workloads")
 }
+
+// A budget is an object of its own beside the workload. A restart for it is
+// the disruption that it exists to prevent.
+func TestPresetFingerprintIgnoresTheDisruptionBudgets(t *testing.T) {
+	t.Parallel()
+
+	workload := v1.WorkloadSpec{PodDisruptionBudget: &v1.PodDisruptionBudgetSpec{MaxUnavailable: new(int32(2))}}
+	budget := func(set func(*v1.CamundaClusterSpec)) v1.CamundaClusterPresetSpec {
+		spec := v1.CamundaClusterPresetSpec{Cluster: v1.CamundaClusterSpec{Version: "8.9.9"}}
+		set(&spec.Cluster)
+
+		return spec
+	}
+	bare, err := PresetFingerprint(budget(func(*v1.CamundaClusterSpec) {}))
+	require.NoError(t, err)
+
+	for name, preset := range map[string]v1.CamundaClusterPresetSpec{
+		"zeebe": budget(func(c *v1.CamundaClusterSpec) { c.Zeebe = &v1.ZeebeSpec{WorkloadSpec: workload} }),
+		"gateway": budget(func(c *v1.CamundaClusterSpec) {
+			c.Gateway = &v1.GatewaySpec{WorkloadSpec: workload}
+		}),
+		"operate": budget(func(c *v1.CamundaClusterSpec) {
+			c.Operate = &v1.WebAppSpec{WorkloadSpec: workload}
+		}),
+		"tasklist": budget(func(c *v1.CamundaClusterSpec) {
+			c.Tasklist = &v1.WebAppSpec{WorkloadSpec: workload}
+		}),
+		"admin": budget(func(c *v1.CamundaClusterSpec) { c.Admin = &v1.WebAppSpec{WorkloadSpec: workload} }),
+		"connectors": budget(func(c *v1.CamundaClusterSpec) {
+			c.Connectors = &v1.ConnectorsSpec{WorkloadSpec: workload}
+		}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := PresetFingerprint(preset)
+			require.NoError(t, err)
+			assert.Equal(t, bare, got)
+		})
+	}
+
+	partitions := budget(func(c *v1.CamundaClusterSpec) {
+		c.Zeebe = &v1.ZeebeSpec{WorkloadSpec: workload, Partitions: new(int32(3))}
+	})
+	moved, err := PresetFingerprint(partitions)
+	require.NoError(t, err)
+	assert.NotEqual(t, bare, moved, "every other change of the same block still rolls the workloads")
+}

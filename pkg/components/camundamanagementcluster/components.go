@@ -22,6 +22,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -31,6 +32,13 @@ type Built struct {
 	Components []*component.Component
 	// Ready are the components that the Ready condition aggregates over.
 	Ready []*component.Component
+	// Budgets are the PodDisruptionBudgets of the workloads. Their components
+	// are in Ready and not in Components.
+	Budgets disruptionbudget.Budgets
+
+	// budgetWorkloads are the workloads that a builder hands to the
+	// PodDisruptionBudgets.
+	budgetWorkloads []disruptionbudget.Workload
 }
 
 // The probe timings of the management plane. The startup probe allows five
@@ -64,8 +72,7 @@ var builders = []func(Input) (Built, error){
 	hubComponents,
 }
 
-// Build renders every component of one management plane, in the order the
-// builders are registered.
+// Build renders every component of one management plane, in reconcile order.
 func Build(in Input) (Built, error) {
 	var built Built
 	for _, build := range builders {
@@ -75,9 +82,47 @@ func Build(in Input) (Built, error) {
 		}
 		built.Components = append(built.Components, rendered.Components...)
 		built.Ready = append(built.Ready, rendered.Ready...)
+		built.budgetWorkloads = append(built.budgetWorkloads, rendered.budgetWorkloads...)
 	}
 
+	budgets, err := disruptionbudget.Build(built.budgetWorkloads, in.OtherBudgets)
+	if err != nil {
+		return Built{}, err
+	}
+	built.Ready = append(built.Ready, budgets.Components...)
+	built.Budgets = budgets
+
 	return built, nil
+}
+
+// budgetWorkload describes the workload comp, which is called name, to its
+// PodDisruptionBudget. podLabels are the labels that the operator sets on the
+// pods. The labels of the workload block join them.
+func budgetWorkload(
+	in Input,
+	comp, name string,
+	podLabels map[string]string,
+	runs bool,
+) disruptionbudget.Workload {
+	spec := in.workload(comp)
+	budgetSpec := spec.PodDisruptionBudget
+	selector := discoveryLabels(in, comp)
+	if keycloak := in.Cluster.Spec.IdentityProvider.Keycloak; comp == ComponentKeycloak && keycloak != nil {
+		budgetSpec = keycloak.PodDisruptionBudget
+		// The pods of a KeycloakRealmImport carry the discovery labels too.
+		selector[keycloakAppLabel] = keycloakApp
+	}
+
+	return disruptionbudget.Workload{
+		Namespace: in.Cluster.Namespace,
+		Name:      name,
+		Labels:    managedLabels(in, comp),
+		Selector:  selector,
+		PodLabels: labels.Merge(spec.PodLabels, podLabels),
+		Runs:      runs,
+		Replicas:  in.replicas(comp),
+		Spec:      budgetSpec,
+	}
 }
 
 // managedLabels returns the labels of an object that the operator applies for
@@ -96,11 +141,11 @@ func discoveryLabels(in Input, comp string) map[string]string {
 // discovery labels, the config hash, what the ServiceAccount of the pods asks
 // for, and the container.
 func podTemplate(in Input, comp string, container corev1.Container) corev1.PodTemplateSpec {
-	accountLabels, accountAnnotations := podAccountMetadata(in.Cluster, comp)
+	_, accountAnnotations := podAccountMetadata(in.Cluster, comp)
 
 	return corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
-			Labels: labels.Merge(accountLabels, discoveryLabels(in, comp)),
+			Labels: podLabels(in, comp),
 			Annotations: labels.Merge(
 				accountAnnotations, map[string]string{ConfigHashAnnotation: ConfigHash(in, comp)},
 			),
@@ -110,6 +155,14 @@ func podTemplate(in Input, comp string, container corev1.Container) corev1.PodTe
 			Containers:         []corev1.Container{container},
 		},
 	}
+}
+
+// podLabels returns the labels that the operator sets on the pods of the
+// workload comp.
+func podLabels(in Input, comp string) map[string]string {
+	accountLabels, _ := podAccountMetadata(in.Cluster, comp)
+
+	return labels.Merge(accountLabels, discoveryLabels(in, comp))
 }
 
 // probe builds an HTTP probe on a health endpoint of a named port. A zero

@@ -28,6 +28,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -41,11 +42,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/disruptionbudgets"
 	"github.com/konsole-is/camunda-operator/internal/observability"
 	"github.com/konsole-is/camunda-operator/internal/ownerstatus"
 	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundaoptimize"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
+	"github.com/konsole-is/camunda-operator/pkg/disruptionbudget"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
 	"github.com/konsole-is/camunda-operator/pkg/workloadsuspend"
 )
@@ -111,6 +114,10 @@ type Reconciler struct {
 	// restMapper resolves whether the cluster serves the ServiceMonitor kind.
 	// SetupWithManager sets it from the manager.
 	restMapper meta.RESTMapper
+
+	// budgets records an event when a PodDisruptionBudget of another owner
+	// takes the place of one of this controller.
+	budgets disruptionbudgets.Reporter
 }
 
 // +kubebuilder:rbac:groups=core.camunda.io,resources=camundaoptimizes,verbs=get;list;watch;create;update;patch;delete
@@ -130,6 +137,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=apps,resources=replicasets;statefulsets,verbs=list
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=servicemonitors,verbs=get;list;watch;create;update;patch;delete
+// +kubebuilder:rbac:groups=policy,resources=poddisruptionbudgets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch
 
 // Reconcile converges a CamundaOptimize. A CR under deletion withdraws the
@@ -154,6 +162,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var optimize v1.CamundaOptimize
 	if err := r.APIReader.Get(ctx, req.NamespacedName, &optimize); err != nil {
 		if apierrors.IsNotFound(err) {
+			r.budgets.Forget(req.NamespacedName)
 			observability.Forget(r.Metrics, new(v1.CamundaOptimize).GetKind(), req.NamespacedName)
 			return ctrl.Result{}, nil
 		}
@@ -269,6 +278,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 	res.Input.GracePeriod = r.GracePeriods.Workload
 
+	res.Input.OtherBudgets, err = disruptionbudgets.Others(ctx, r.APIReader, &optimize)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
 	if err := r.patchExporter(ctx, res); err != nil {
 		return ctrl.Result{}, err
 	}
@@ -278,7 +292,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, err
 	}
+	r.budgets.Report(r.EventRecorder, &optimize, built.budgets.Yields)
+
 	failed, reconcileErr := reconcileComponents(ctx, rec, built.all)
+	reconcileErr = errors.Join(reconcileErr, disruptionbudgets.Reconcile(ctx, rec, built.budgets))
 	conditions.Stage(&optimize, conditions.Aggregate(&optimize, built.ready...))
 	optimize.Status.Endpoints = components.Endpoints(&optimize)
 	// A rejected apply leaves the webapp, which a management plane links, on
@@ -321,17 +338,19 @@ func (r *Reconciler) retryInterval() time.Duration {
 }
 
 // optimizeComponents are the components of one CamundaOptimize: all of them
-// are reconciled in order, and the ready ones make up Ready.
+// are reconciled in order, and the ready ones make up Ready. The components in
+// the field budgets are also in the field ready, but not in the field all.
 type optimizeComponents struct {
-	all    []*component.Component
-	ready  []*component.Component
-	webapp *component.Component
+	all     []*component.Component
+	ready   []*component.Component
+	webapp  *component.Component
+	budgets disruptionbudget.Budgets
 }
 
-// buildComponents builds every component in reconcile order: the copies of
-// referenced Secrets, then the two workloads. The copies component is always
-// built, so a reference that moved into this namespace has its copy deleted,
-// and it takes part in Ready only when there is a copy to make.
+// buildComponents builds every component in reconcile order. The copies
+// component is always built, so a reference that moved into this namespace
+// has its copy deleted, and it takes part in Ready only when there is a copy
+// to make.
 func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 	mirrored, err := components.MirroredSecretComponent(res.Input.Optimize, res.Mirrors)
 	if err != nil {
@@ -343,15 +362,23 @@ func (r *Reconciler) buildComponents(res resolved) (optimizeComponents, error) {
 		return optimizeComponents{}, fmt.Errorf("building workload components: %w", err)
 	}
 
-	comps := optimizeComponents{all: append([]*component.Component{mirrored}, workloads...)}
-	comps.ready = workloads
+	budgets, err := components.Budgets(res.Input)
+	if err != nil {
+		return optimizeComponents{}, err
+	}
+
+	comps := optimizeComponents{
+		all:     append([]*component.Component{mirrored}, workloads...),
+		ready:   slices.Concat(workloads, budgets.Components),
+		budgets: budgets,
+	}
 	for _, workload := range workloads {
 		if workload.GetName() == components.ComponentWebapp {
 			comps.webapp = workload
 		}
 	}
 	if len(res.Mirrors) > 0 {
-		comps.ready = append([]*component.Component{mirrored}, workloads...)
+		comps.ready = append([]*component.Component{mirrored}, comps.ready...)
 	}
 
 	return comps, nil

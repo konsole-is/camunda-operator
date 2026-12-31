@@ -46,6 +46,25 @@ const valueOf = (card: HTMLElement, label: string) =>
     ?.textContent;
 
 describe("ComponentCards", () => {
+  it("keeps card order and separate links for the host and embedded apps", () => {
+    render(
+      <ComponentCards
+        cards={[brokers, gateway, connectors]}
+        hrefOf={overviewHref}
+      />,
+    );
+    expect(
+      screen.getAllByRole("article").map((c) => c.getAttribute("aria-label")),
+    ).toEqual(["Brokers", "Gateway", "Connectors"]);
+    expect(
+      screen.getAllByRole("link").map((a) => a.getAttribute("href")),
+    ).toEqual([
+      "?tab=overview&component=zeebe",
+      "?tab=overview&component=gateway",
+      "?tab=overview&component=operate",
+    ]);
+  });
+
   it("a used card shows its name, its dot, and its two numbers", () => {
     render(<ComponentCards cards={[brokers]} />);
     const card = within(

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -134,6 +135,10 @@ type Input struct {
 	// ServiceMonitorSupported reports whether the Kubernetes cluster serves
 	// the ServiceMonitor kind. When false, no ServiceMonitor is rendered.
 	ServiceMonitorSupported bool
+	// OtherBudgets are the PodDisruptionBudgets of the namespace that this
+	// cluster does not control. One that selects the pods of a workload takes
+	// the place of the budget of that workload.
+	OtherBudgets []policyv1.PodDisruptionBudget
 	// GracePeriod is how long a process may take to become ready before
 	// its condition reports Degraded or Down. Zero keeps the progress reason.
 	GracePeriod time.Duration
