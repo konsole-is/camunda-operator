@@ -40,7 +40,8 @@ func TestEachSkillLoadsInEveryAgent(t *testing.T) {
 			content, err := os.ReadFile(filepath.Join(root, ".agents/skills", skill.Name(), "SKILL.md"))
 			require.NoError(t, err)
 
-			rest, opened := strings.CutPrefix(string(content), "---\n")
+			text := strings.ReplaceAll(string(content), "\r\n", "\n")
+			rest, opened := strings.CutPrefix(text, "---\n")
 			block, _, closed := strings.Cut(rest, "\n---\n")
 			require.True(t, opened && closed, "SKILL.md must start with a frontmatter block")
 
