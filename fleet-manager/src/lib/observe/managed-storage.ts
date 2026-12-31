@@ -6,7 +6,6 @@ import { ownerName } from "@/lib/labels/owner-name";
 type Servers = {
   searchServers: readonly Resource<"SearchServer">[];
   databaseServers: readonly Resource<"DatabaseServer">[];
-  databaseServerConfigs: readonly Resource<"DatabaseServerConfig">[];
 };
 
 export function blockedFromStorage(cluster: Resource<"CamundaCluster">) {
@@ -16,29 +15,44 @@ export function blockedFromStorage(cluster: Resource<"CamundaCluster">) {
   return reason === "StorageAlreadyAttached" || reason === "WaitingForHandover";
 }
 
-/**
- * managedStorage returns the server that publishes the storage contract
- * and the selector of its instance pods. A contract without a live owner
- * has no managed storage, even if a server claims the same contract name.
- */
-export function managedStorage(
+/** storagePublisher identifies the controller of the search or database server contract. */
+export function storagePublisher(
   storage: StorageObject | undefined,
-  servers: Servers,
+  databaseServerConfigs: readonly Resource<"DatabaseServerConfig">[],
 ) {
   if (!storage) return;
   const namespace = storage.metadata.namespace;
   const contract =
     storage.kind === "SearchConfig"
       ? storage
-      : servers.databaseServerConfigs.find(
+      : databaseServerConfigs.find(
           (c) =>
             c.metadata.namespace === namespace &&
             c.metadata.name === storage.spec.serverRef,
         );
   const owner = contract?.metadata.ownerReferences?.find((r) => r.controller);
   if (!contract || !owner?.uid) return;
+  const kind =
+    contract.kind === "SearchConfig" ? "SearchServer" : "DatabaseServer";
+  if (owner.kind !== kind || owner.apiVersion !== apiVersionOf(KindMap[kind]))
+    return;
+  return { contract, owner };
+}
+
+/**
+ * managedStorage returns the server that publishes the storage contract
+ * and the selector of its instance pods. A contract without a live owner
+ * has no managed storage, even if a server claims the same contract name.
+ */
+export function managedStorage(
+  publisher: ReturnType<typeof storagePublisher>,
+  servers: Servers,
+) {
+  if (!publisher) return;
+  const { contract, owner } = publisher;
+  const namespace = contract.metadata.namespace;
   const server =
-    storage.kind === "SearchConfig"
+    contract.kind === "SearchConfig"
       ? servers.searchServers.find(
           (s) =>
             s.metadata.uid === owner.uid &&
@@ -52,9 +66,8 @@ export function managedStorage(
   if (
     !server ||
     server.metadata.namespace !== namespace ||
-    server.metadata.name !== owner.name ||
     server.kind !== owner.kind ||
-    owner.apiVersion !== apiVersionOf(KindMap[server.kind])
+    server.metadata.name !== owner.name
   )
     return;
 

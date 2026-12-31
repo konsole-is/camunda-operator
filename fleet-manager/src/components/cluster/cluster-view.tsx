@@ -47,6 +47,7 @@ import { mergeCluster } from "@/lib/merge";
 import {
   blockedFromStorage,
   managedStorage,
+  storagePublisher,
 } from "@/lib/observe/managed-storage";
 import { usePartitions, usePodUsage } from "@/lib/observe/use-observe";
 import { runningBackup, runningRestore } from "@/lib/policy/backups";
@@ -561,11 +562,13 @@ export function ClusterView({
     : [];
   const storage =
     live && !blockedFromStorage(live)
-      ? managedStorage(storageObject, {
-          searchServers: searchServers.items,
-          databaseServers: databaseServers.items,
-          databaseServerConfigs: databaseServerConfigs.items,
-        })
+      ? managedStorage(
+          storagePublisher(storageObject, databaseServerConfigs.items),
+          {
+            searchServers: searchServers.items,
+            databaseServers: databaseServers.items,
+          },
+        )
       : undefined;
   const storageSection = sectionList.find((s) =>
     sections.items.some(
@@ -577,6 +580,16 @@ export function ClusterView({
   const storageConditions =
     conditionRows(storage?.server.status?.conditions) ?? [];
   const storageReady = storageConditions.find((c) => c.type === "Ready");
+  const storageUnread = unreadKinds({
+    errors,
+    stale: clusterStale ? [...stale, "CamundaCluster"] : stale,
+  }).filter(
+    (kind) =>
+      kind === "CamundaCluster" ||
+      kind === storageObject?.kind ||
+      kind === storage?.contract.kind ||
+      kind === storage?.server.kind,
+  );
   const cards = [
     ...(live
       ? componentCards({
@@ -600,10 +613,14 @@ export function ClusterView({
       id: "storage",
       label: "Secondary storage",
       used: true,
-      condition: storageReady,
+      ...(storageUnread.length
+        ? { unknown: true as const }
+        : { condition: storageReady }),
       embedded: [],
       pods: [],
-      numbers: [{ label: "Backend", value: storage.backend }],
+      numbers: storageUnread.length
+        ? [{ label: "Backend", value: "Not known", severity: "Warning" }]
+        : [{ label: "Backend", value: storage.backend }],
     });
   }
   const processConditions: Partial<Record<Process, ConditionLike>> =
@@ -825,25 +842,29 @@ export function ClusterView({
                 All components
               </a>
               {openId === "storage" ? (
-                storage && (
-                  <ComponentDetail
-                    title="Secondary storage"
-                    subtitle={storage.backend}
-                    namespace={ns}
-                    podSelector={storage.selector}
-                    metrics={{ cluster: name, component: "storage" }}
-                    now={clock}
-                    conditions={storageConditions}
-                    ready={storageReady}
-                    eventRefs={[
-                      {
-                        kind: storage.server.kind,
-                        name: storage.server.metadata.name ?? "",
-                        namespace: ns,
-                        uid: storage.server.metadata.uid,
-                      },
-                    ]}
-                  />
+                storageUnread.length ? (
+                  <NotRead kinds={storageUnread} />
+                ) : (
+                  storage && (
+                    <ComponentDetail
+                      title="Secondary storage"
+                      subtitle={storage.backend}
+                      namespace={ns}
+                      podSelector={storage.selector}
+                      metrics={{ cluster: name, component: "storage" }}
+                      now={clock}
+                      conditions={storageConditions}
+                      ready={storageReady}
+                      eventRefs={[
+                        {
+                          kind: storage.server.kind,
+                          name: storage.server.metadata.name ?? "",
+                          namespace: ns,
+                          uid: storage.server.metadata.uid,
+                        },
+                      ]}
+                    />
+                  )
                 )
               ) : isSectionId(openId) ? (
                 openSection && (

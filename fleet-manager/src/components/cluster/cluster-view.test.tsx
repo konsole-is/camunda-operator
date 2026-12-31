@@ -1830,6 +1830,36 @@ describe("Component detail", () => {
     },
   );
 
+  it.each([
+    "DatabaseConfig",
+    "DatabaseServerConfig",
+    "DatabaseServer",
+    "CamundaCluster",
+    "SearchConfig",
+    "SearchServer",
+  ])(
+    "withholds stale storage details until the %s watch reconnects",
+    async (kind) => {
+      const initial = kind.startsWith("Search") ? data(managed) : pgPage();
+      const page = render(view({ initial }));
+      await open("Secondary storage");
+      expect(detail("Secondary storage")).toBeTruthy();
+      live.stale = [kind];
+      page.rerender(view({ initial }));
+      expect(
+        screen.queryByRole("region", { name: "Secondary storage" }),
+      ).toBeNull();
+      expect(
+        screen.getByText(
+          `Not known: the fleet manager has no current list of ${kind}.`,
+        ),
+      ).toBeTruthy();
+      live.stale = [];
+      page.rerender(view({ initial }));
+      expect(detail("Secondary storage")).toBeTruthy();
+    },
+  );
+
   it("adds no storage card for an external search engine", () => {
     render(
       view({

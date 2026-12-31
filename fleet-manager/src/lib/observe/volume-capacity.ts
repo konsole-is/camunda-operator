@@ -4,7 +4,11 @@ import { storageContractOf } from "@/lib/clusters/storage-contract";
 import type { Resource } from "@/lib/k8s/kinds";
 import { get, list } from "@/lib/k8s/read";
 import { CLAIM_LABEL } from "@/lib/labels";
-import { blockedFromStorage, managedStorage } from "./managed-storage";
+import {
+  blockedFromStorage,
+  managedStorage,
+  storagePublisher,
+} from "./managed-storage";
 import { promRange } from "./prometheus";
 import { podsPattern } from "./queries";
 import type {
@@ -50,10 +54,11 @@ export async function storageVolumes(
   const databaseServerConfigs = search
     ? []
     : await list("DatabaseServerConfig");
-  const managed = managedStorage(storage, {
+  const publisher = storagePublisher(storage, databaseServerConfigs);
+  if (!publisher) return;
+  const managed = managedStorage(publisher, {
     searchServers: search ? await list("SearchServer", { namespace }) : [],
     databaseServers: search ? [] : await list("DatabaseServer", { namespace }),
-    databaseServerConfigs,
   });
   if (!managed) return;
   const pods = await list("Pod", {

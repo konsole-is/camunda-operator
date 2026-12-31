@@ -651,9 +651,7 @@ describe("Volume capacity", () => {
     });
   });
 
-  it("reports a storage read failure even when a request has no other metrics", async () => {
-    postgres();
-    stale = "DatabaseServerConfig";
+  function selectStorage() {
     objects.PluginRequest = [
       {
         metadata: { namespace, name: "selection" },
@@ -668,6 +666,31 @@ describe("Volume capacity", () => {
     objects.PluginSection = [
       { metadata: { name: "store" }, spec: { slot: "secondaryStorage" } },
     ];
+  }
+
+  it.each(["SearchServer", "DatabaseServer"] as const)(
+    "omits capacity for external storage even if the %s watch is stale",
+    async (kind) => {
+      selectStorage();
+      const external = { metadata: { namespace, name: "contract" } };
+      if (kind === "SearchServer") {
+        objects.SearchConfig = [external];
+      } else {
+        postgres();
+        objects.DatabaseServerConfig = [external];
+      }
+      stale = kind;
+      expect(
+        await requestMetrics(namespace, "selection", "1h", now),
+      ).not.toHaveProperty("volumeCapacity");
+      expect(queries).toEqual([]);
+    },
+  );
+
+  it("reports a storage read failure even when a request has no other metrics", async () => {
+    postgres();
+    stale = "DatabaseServerConfig";
+    selectStorage();
     expect(
       await requestMetrics(namespace, "selection", "1h", now),
     ).toMatchObject({
@@ -733,20 +756,7 @@ describe("Volume capacity", () => {
 
   it("uses the live cluster behind a secondary storage selection and identifies other users of its server", async () => {
     objects.CamundaCluster!.push(cluster("other", { search: "contract" }));
-    objects.PluginRequest = [
-      {
-        metadata: { namespace, name: "selection" },
-        spec: {
-          registration: "existing",
-          section: "store",
-          claimRef: { kind: "CamundaClusterClaim", name: "orders" },
-          target: { kind: "CamundaCluster", name: "orders" },
-        },
-      },
-    ];
-    objects.PluginSection = [
-      { metadata: { name: "store" }, spec: { slot: "secondaryStorage" } },
-    ];
+    selectStorage();
     expect(
       await requestMetrics(namespace, "selection", "1h", now),
     ).toMatchObject({
