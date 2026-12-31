@@ -123,28 +123,34 @@ describe("management rollout", () => {
     data.databaseServers = [];
     expect(row(data).reason).toMatch(/database/i);
   });
-  it("can recover from an in-place PostgreSQL change only on the running major", () => {
-    const data = managementFixtures();
-    data.releases[0].spec.databaseServer = { version: "18" };
-    const claim = data.claims[0].status!.conditions!;
-    Object.assign(claim[0], { status: "False", reason: "BackingNotReady" });
-    claim.push({ ...claim[1], type: "ManagementClusterReady" });
-    Object.assign(data.requests[0].status!.conditions![0], {
-      status: "False",
-      reason: "BackingNotReady",
-    });
-    const server = data.databaseServers[0].status!.conditions![0];
-    Object.assign(server, { status: "False", reason: "VersionChangeRefused" });
-    expect(row(data).action).toBe("move");
-    data.releases[1].spec.databaseServer = { version: "18" };
-    expect(row(data).action).toBeUndefined();
-    data.releases[1].spec.databaseServer = { version: "17" };
-    server.reason = "Progressing";
-    expect(row(data).action).toBeUndefined();
-    server.reason = "VersionChangeRefused";
-    claim[0].reason = "ReconcileError";
-    expect(row(data).action).toBeUndefined();
-  });
+  it.each([
+    ["18", "VersionChangeRefused"],
+    ["13", "UnsupportedVersion"],
+  ])(
+    "can recover from PostgreSQL %s only on the running major",
+    (version, reason) => {
+      const data = managementFixtures();
+      data.releases[0].spec.databaseServer = { version };
+      const claim = data.claims[0].status!.conditions!;
+      Object.assign(claim[0], { status: "False", reason: "BackingNotReady" });
+      claim.push({ ...claim[1], type: "ManagementClusterReady" });
+      Object.assign(data.requests[0].status!.conditions![0], {
+        status: "False",
+        reason: "BackingNotReady",
+      });
+      const server = data.databaseServers[0].status!.conditions![0];
+      Object.assign(server, { status: "False", reason });
+      expect(row(data).action).toBe("move");
+      data.releases[1].spec.databaseServer = { version: "18" };
+      expect(row(data).action).toBeUndefined();
+      data.releases[1].spec.databaseServer = { version: "17" };
+      server.reason = "Progressing";
+      expect(row(data).action).toBeUndefined();
+      server.reason = reason;
+      claim[0].reason = "ReconcileError";
+      expect(row(data).action).toBeUndefined();
+    },
+  );
 
   it("ignores PostgreSQL and Keycloak with external providers and runs 8.9 apps", () => {
     const data = managementFixtures();

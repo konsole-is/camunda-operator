@@ -2100,6 +2100,54 @@ describe("management release Git writes", slow, () => {
     },
   );
 
+  it.each(["retained", "missing"])(
+    "stops a rollout after a manual edit with a %s revision annotation",
+    async (revision) => {
+      repo = await serveBareRepository();
+      const file = "_cluster/camundamanagementreleases/next.yaml";
+      const release = {
+        apiVersion: "core.camunda.io/v1",
+        kind: "CamundaManagementRelease",
+        metadata: {
+          name: "next",
+          annotations:
+            revision === "retained" ? { [REVISION_ANNOTATION]: "same" } : {},
+        },
+        spec: { identity: { version: "8.10.8" } },
+      };
+      live.set("CamundaManagementRelease//next", {
+        ...release,
+        metadata: { ...release.metadata, resourceVersion: "1" },
+      });
+      await repo.commitFromOtherClone(
+        {
+          [file]: JSON.stringify({
+            ...release,
+            spec: { identity: { version: "8.10.9" } },
+          }),
+        },
+        "Edit next",
+      );
+      const result = await writerFor().apply({
+        intent: "Move east",
+        apply: [
+          {
+            apiVersion: "fleet.camunda.io/v1alpha1",
+            kind: "CamundaManagementClusterClaim",
+            metadata: { name: "east", namespace: "prod" },
+            spec: { releaseRef: "next" },
+          },
+        ],
+        preconditions: { "CamundaManagementRelease//next": "1" },
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+      });
+      expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+    },
+  );
+
   it("stops a rollout when another writer changes the target during the push", async () => {
     const file = "_cluster/camundamanagementreleases/next.yaml";
     repo = await serveBareRepository({

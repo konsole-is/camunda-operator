@@ -537,6 +537,7 @@ export function checkDatabaseMove(
     (recovering
       ? health?.status !== "False" ||
         (health.reason !== "VersionChangeRefused" &&
+          health.reason !== "UnsupportedVersion" &&
           health.reason !== "InvalidReference")
       : health?.status !== "True" || requested !== source)
   )

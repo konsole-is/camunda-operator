@@ -17,6 +17,7 @@ import { parse } from "yaml";
 import { z } from "zod";
 import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
+import { equalJSON } from "@/lib/policy/json";
 import { inOrder } from "@/lib/serial";
 import { apiErrorsOf, existsError, reasonOf, staleError } from "./errors";
 import { type GitAuthor, gitCredentials } from "./git-auth";
@@ -337,7 +338,10 @@ export function gitWriter(options: GitWriterOptions): Writer {
       const uid = change.uids?.[refKey(ref)];
       if (expected === undefined && generation === undefined) continue;
       const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
-      const committed = await revisionOf(dir, file);
+      const manifest = await committedObject(dir, file);
+      const committed = (
+        manifest?.metadata?.annotations as Record<string, string> | undefined
+      )?.[REVISION_ANNOTATION];
       try {
         // GitOps can apply an earlier save during the clone.
         const object = await read(ref);
@@ -355,6 +359,25 @@ export function gitWriter(options: GitWriterOptions): Writer {
         const annotations = object.metadata.annotations as
           Record<string, string> | undefined;
         const live = annotations?.[REVISION_ANNOTATION];
+        // A manual edit can leave the revision annotation unchanged.
+        if (
+          ref.kind === "CamundaManagementRelease" &&
+          change.apply.some(
+            (o) => o.kind === "CamundaManagementClusterClaim",
+          ) &&
+          manifest !== undefined &&
+          (manifest.apiVersion !== ref.apiVersion ||
+            manifest.kind !== ref.kind ||
+            manifest.metadata?.name !== ref.name ||
+            !equalJSON(manifest.spec, object.spec))
+        ) {
+          errors.push({
+            code: "Conflict",
+            message: `${file} in ${target.url} differs from the live management release. Wait for GitOps to apply it or correct the file, then open the page again.`,
+            ref,
+          });
+          continue;
+        }
         if (committed === undefined) {
           // GitOps applied the object from a file that the branch no longer
           // holds, so a write would undo a pushed delete.
@@ -695,18 +718,17 @@ async function releaseDeleteErrors(
   return [];
 }
 
-// revisionOf returns the revision annotation of the file in the clone at
-// dir, or undefined when the file does not exist or carries none.
-async function revisionOf(
+// An absent file leaves room for a release managed outside Git. An unreadable
+// file cannot confirm a rollout target, even if neither side has a revision.
+async function committedObject(
   dir: string,
   file: string,
-): Promise<string | undefined> {
-  if (await throughLink(dir, file)) return undefined;
+): Promise<Partial<KubeObject> | undefined> {
+  if (await throughLink(dir, file)) return {};
   try {
-    const object = parse(await readFile(path.join(dir, file), "utf8"));
-    return object?.metadata?.annotations?.[REVISION_ANNOTATION];
-  } catch {
-    return undefined;
+    return parse(await readFile(path.join(dir, file), "utf8")) ?? {};
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : {};
   }
 }
 
