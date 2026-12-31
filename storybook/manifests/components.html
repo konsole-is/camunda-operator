@@ -620,7 +620,7 @@
 <header>
   <div class="wrap">
     <h1>Manifest Debugger</h1>
-    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">4/172 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">12/172 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/172 without API description</a><span class="filter-pill ok" aria-disabled="true">647 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">371/647 incomplete snippets</a></div>
+    <div class="summary"><a class="filter-pill all" data-k="all" href="#filter-all">All</a><a class="filter-pill err" data-k="errors" href="#filter-errors">4/172 API errors</a><a class="filter-pill info" data-k="infos" href="#filter-infos">12/172 infos</a><a class="filter-pill" data-k="no-api" href="#filter-no-api">4/172 without API description</a><span class="filter-pill ok" aria-disabled="true">648 stories ok</span><a class="filter-pill info" data-k="story-warnings" href="#filter-story-warnings">372/648 incomplete snippets</a></div>
   </div>
 </header>
 <main>
@@ -12143,8 +12143,8 @@ import { fn } from 'storybook/test';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>No component file found for the &quot;Editor&quot; component.
-src/components/planes/claim/plane-claim-editor.stories.tsx: (253:0)
-&gt; 253 | const meta = {
+src/components/planes/claim/plane-claim-editor.stories.tsx: (275:0)
+&gt; 275 | const meta = {
       | ^
 
 ./src/components/planes/claim/plane-claim-editor.stories.tsx:
@@ -12211,12 +12211,7 @@ const keycloakClaim = {
         },
       },
     },
-    versions: {
-      identity: &quot;8.9.14&quot;,
-      keycloak: &quot;26.6.4&quot;,
-      console: &quot;8.9.133&quot;,
-      webModeler: &quot;8.9.15&quot;,
-    },
+    releaseRef: &quot;standard&quot;,
     plugins: [
       {
         section: &quot;databases&quot;,
@@ -12252,7 +12247,7 @@ const oidcClaim = {
       identity: { admin: { claimName: &quot;sub&quot;, claimValue: &quot;4f1c&quot; } },
       console: {},
     },
-    versions: { identity: &quot;8.9.14&quot;, console: &quot;8.9.133&quot; },
+    releaseRef: &quot;standard&quot;,
     plugins: [{ section: &quot;databases&quot;, registration: &quot;postgres&quot; }],
   },
 } as PlaneClaim;
@@ -12300,6 +12295,25 @@ const data: PlanePageData = {
   pods: [],
   platformConfigs: [],
   registrations: [],
+  releases: [
+    {
+      metadata: { name: &quot;standard&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        webModeler: { version: &quot;8.9.15&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+      },
+    },
+    {
+      metadata: { name: &quot;next&quot; },
+      spec: {
+        identity: { version: &quot;8.10.7&quot; },
+        hub: { version: &quot;8.10.9&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+      },
+    },
+  ] as Resource&lt;&quot;CamundaManagementRelease&quot;&gt;[],
   claimTab: {
     clusters: [
       cluster(&quot;team-orders&quot;, &quot;orders&quot;, { team: &quot;orders&quot; }),
@@ -12375,7 +12389,15 @@ const environments = [
     ({
       kind: &quot;Environment&quot;,
       metadata: { name },
-      spec: ref ? { platformConfigRef: ref } : {},
+      spec: ref
+        ? {
+            platformConfigRef: ref,
+            managementReleases: {
+              allowed: [&quot;standard&quot;, &quot;next&quot;],
+              default: &quot;standard&quot;,
+            },
+          }
+        : {},
     }) as unknown as Resource&lt;&quot;Environment&quot;&gt;,
 );
 
@@ -12503,18 +12525,16 @@ export const ConsoleAndWebModelerOff: Story = {
   },
 };
 
-export const AVersionErrorAndAWarning: Story = {
-  name: &quot;A version error and a warning&quot;,
+export const ReleaseNeedsHub: Story = {
+  name: &quot;A release that needs a different layout&quot;,
   args: { requested: &quot;versions&quot; },
   play: async ({ canvasElement }) =&gt; {
     const canvas = within(canvasElement);
-    const keycloak = canvas.getByLabelText(&quot;Keycloak version&quot;);
-    await userEvent.clear(keycloak);
-    await userEvent.type(keycloak, &quot;27.0.0&quot;);
-    const identity = canvas.getByLabelText(&quot;Management Identity version&quot;);
-    await userEvent.clear(identity);
-    await userEvent.type(identity, &quot;8.9.10&quot;);
-    await expect(canvas.getByText(/moves down/)).toBeVisible();
+    await userEvent.selectOptions(
+      canvas.getByLabelText(&quot;Management release&quot;),
+      &quot;next&quot;,
+    );
+    await expect(canvas.getByText(&quot;8.10.7&quot;)).toBeVisible();
   },
 };
 
@@ -12603,12 +12623,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -12664,7 +12679,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
           identity: { admin: { claimName: &quot;sub&quot;, claimValue: &quot;4f1c&quot; } },
           console: {},
         },
-        versions: { identity: &quot;8.9.14&quot;, console: &quot;8.9.133&quot; },
+        releaseRef: &quot;standard&quot;,
         plugins: [{ section: &quot;databases&quot;, registration: &quot;postgres&quot; }],
         deletionPolicy: &quot;Delete&quot;,
       },
@@ -12723,12 +12738,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -12794,12 +12804,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -12865,12 +12870,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -12936,12 +12936,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -12975,12 +12970,12 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">A version error and a warning</span>
+                <span class="ex-name">A release that needs a different layout</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const AVersionErrorAndAWarning = () =&gt; (
+              <pre><code>const ReleaseNeedsHub = () =&gt; (
   &lt;Editor
     claim={{
       apiVersion: &quot;fleet.camunda.io/v1alpha1&quot;,
@@ -13007,12 +13002,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -13078,12 +13068,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -13149,12 +13134,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -13220,12 +13200,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -13291,12 +13266,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -19675,7 +19645,7 @@ import { planeFields } from '@/lib/fields';</code></pre>
           },
           console: { externalUrl: &quot;https://mgmt.example.com/console&quot; },
         },
-        versions: { identity: &quot;8.9.14&quot;, console: &quot;8.9.133&quot; },
+        releaseRef: &quot;standard&quot;,
       },
     }}
     urls={{}}
@@ -20039,7 +20009,7 @@ unread?: readonly string[] = []</code></pre>
       <div class="badges">
         <label for="c-104-planes-create-planecreateflow-err" class="badge err as-toggle">API error</label>
         <label for="c-104-planes-create-planecreateflow-info" class="badge info as-toggle">1 info</label>
-        <label for="c-104-planes-create-planecreateflow-stories" class="badge ok as-toggle">18 stories · 18 incomplete</label>
+        <label for="c-104-planes-create-planecreateflow-stories" class="badge ok as-toggle">19 stories · 19 incomplete</label>
         
         
       </div>
@@ -20065,8 +20035,8 @@ unread?: readonly string[] = []</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>No component file found for the &quot;PlaneCreateHarness&quot; component.
-src/components/planes/create/plane-create-flow.stories.tsx: (530:0)
-&gt; 530 | const meta = {
+src/components/planes/create/plane-create-flow.stories.tsx: (536:0)
+&gt; 536 | const meta = {
       | ^
 
 ./src/components/planes/create/plane-create-flow.stories.tsx:
@@ -20110,7 +20080,10 @@ const environment = (
     displayName,
     color,
     ...(platformConfigRef &amp;&amp; { platformConfigRef }),
-    releases: { allowed: [&quot;camunda-8-9-23&quot;], default: &quot;camunda-8-9-23&quot; },
+    managementReleases: {
+      allowed: [&quot;standard&quot;, &quot;next&quot;, &quot;warning&quot;],
+      default: &quot;standard&quot;,
+    },
     namespaceCreation: { allowed: true, requiredLabelKeys: [&quot;team&quot;] },
     sections: {
       &quot;management-database&quot;: {
@@ -20321,35 +20294,38 @@ const data = {
   ],
   releases: [
     {
-      apiVersion: &quot;core.camunda.io/v1&quot;,
-      kind: &quot;CamundaRelease&quot;,
-      metadata: { name: &quot;camunda-8-9-23&quot; },
-      spec: { version: &quot;8.9.23&quot; },
-    },
-  ],
-  images: {
-    schemaVersion: 1,
-    minors: {
-      &quot;8.9&quot;: {
-        identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-        console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-        &quot;web-modeler-restapi&quot;: {
-          repository: &quot;camunda/web-modeler-restapi&quot;,
-          version: &quot;8.9.11&quot;,
-        },
-        keycloak: {
-          repository: &quot;camunda/keycloak&quot;,
-          tagPrefix: &quot;quay-optimized-&quot;,
-          version: &quot;26.6.4&quot;,
-        },
+      metadata: { name: &quot;standard&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        webModeler: { version: &quot;8.9.15&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+        databaseServer: { version: &quot;17&quot; },
       },
     },
-  },
+    {
+      metadata: { name: &quot;next&quot; },
+      spec: {
+        identity: { version: &quot;8.10.7&quot; },
+        hub: { version: &quot;8.10.9&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+        databaseServer: { version: &quot;17&quot; },
+      },
+    },
+    {
+      metadata: { name: &quot;warning&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        keycloak: { version: &quot;26.7.0&quot; },
+      },
+    },
+  ],
   sections: [
     pluginSection(
       &quot;management-database&quot;,
       &quot;Databases&quot;,
-      &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+      &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
       &quot;managementDatabases&quot;,
       80,
     ),
@@ -20372,9 +20348,10 @@ const data = {
         controller: builtin,
         parameters: {
           type: &quot;object&quot;,
-          required: [&quot;class&quot;],
+          required: [&quot;class&quot;, &quot;releaseRef&quot;],
           properties: {
             class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+            releaseRef: { type: &quot;string&quot; },
             databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
             overrides: {
               type: &quot;object&quot;,
@@ -20499,7 +20476,7 @@ const progressClaim = {
   spec: {
     environments: [&quot;production&quot;],
     management: { identityProvider: { keycloak: {} }, identity: { admin: {} } },
-    versions: { identity: &quot;8.9.10&quot; },
+    releaseRef: &quot;standard&quot;,
     plugins: reviewStorage[&quot;management-database&quot;],
   },
   status: {
@@ -20565,7 +20542,6 @@ function PlaneCreateHarness({
     },
     planes: planesOf(data.planes),
     sources: data.planes,
-    images: data.images,
   };
   const [selectorErrors, setSelectorErrors] = useState&lt;ValidationError[]&gt;([]);
   const [sectionErrors, setSectionErrors] = useState&lt;
@@ -20679,11 +20655,28 @@ export const ComponentsAndVersionsInOidcMode: Story = {
   },
 };
 
+export const Hub: Story = {
+  args: {
+    step: &quot;components&quot;,
+    initial: {
+      ...components,
+      console: false,
+      releaseRef: &quot;next&quot;,
+      hub: true,
+      mail: {
+        ...components.mail,
+        smtpHost: &quot;smtp.example.com&quot;,
+        fromAddress: &quot;hub@example.com&quot;,
+      },
+    },
+  },
+};
+
 export const KeycloakVersionWithAWarning: Story = {
   name: &quot;Keycloak version with a warning&quot;,
   args: {
     step: &quot;components&quot;,
-    initial: { ...components, versions: { keycloak: &quot;26.7.0&quot; } },
+    initial: { ...components, releaseRef: &quot;warning&quot; },
   },
 };
 
@@ -20923,35 +20916,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -20974,9 +20970,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -21124,35 +21121,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -21175,9 +21175,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -21322,35 +21323,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -21373,9 +21377,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -21528,35 +21533,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -21579,9 +21587,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -21731,35 +21740,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -21782,9 +21794,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -21935,35 +21948,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -21986,9 +22002,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -22133,35 +22150,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -22184,9 +22204,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -22289,12 +22310,12 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Keycloak version with a warning</span>
+                <span class="ex-name">Hub</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const KeycloakVersionWithAWarning = (args) =&gt; &lt;PlaneCreateHarness
+              <pre><code>const Hub = (args) =&gt; &lt;PlaneCreateHarness
   key={JSON.stringify(args.initial)}
   data={{
     environments: [
@@ -22336,35 +22357,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -22387,9 +22411,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -22475,7 +22500,219 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
       environments: [],
     },
   }}
-  initial={{ ...components, versions: { keycloak: &quot;26.7.0&quot; } }}
+  initial={{
+    ...components,
+    console: false,
+    releaseRef: &quot;next&quot;,
+    hub: true,
+    mail: {
+      ...components.mail,
+      smtpHost: &quot;smtp.example.com&quot;,
+      fromAddress: &quot;hub@example.com&quot;,
+    },
+  }}
+  step=&quot;components&quot;
+  mode=&quot;direct&quot;
+  preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
+  create={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+  onWritten={fn()}
+  onBack={fn()}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `environment`, `namespace`, `cluster`, `pluginSection`, `registration`, `builtin`, `serverSize`, `databaseApp`, `databaseServerClass`, `databaseConfig`, `...components`, `components` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Keycloak version with a warning</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const KeycloakVersionWithAWarning = (args) =&gt; &lt;PlaneCreateHarness
+  key={JSON.stringify(args.initial)}
+  data={{
+    environments: [
+      environment(&quot;production&quot;, &quot;Production&quot;, &quot;#2E7D32&quot;, &quot;basic-auth&quot;),
+      environment(&quot;staging&quot;, &quot;Staging&quot;, &quot;#F9A825&quot;, &quot;basic-auth&quot;),
+    ],
+    namespaces: [
+      namespace(&quot;platform&quot;, &quot;production&quot;),
+      namespace(&quot;team-orders&quot;, &quot;production&quot;),
+      namespace(&quot;team-billing&quot;, &quot;production&quot;),
+      namespace(&quot;team-search&quot;, &quot;staging&quot;),
+      namespace(&quot;sandbox&quot;),
+    ],
+    clusters: [
+      cluster(&quot;team-orders&quot;, &quot;orders&quot;),
+      cluster(&quot;team-billing&quot;, &quot;billing&quot;, { holder: &quot;ops/plane-legacy&quot; }),
+      cluster(&quot;team-orders&quot;, &quot;orders-next&quot;, { gateway: false }),
+      cluster(&quot;team-billing&quot;, &quot;billing-sso&quot;, { config: &quot;sso&quot; }),
+      cluster(&quot;team-search&quot;, &quot;search&quot;, { config: &quot;&quot; }),
+    ],
+    platformConfigs: [
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;CamundaPlatformConfig&quot;,
+        metadata: { name: &quot;basic-auth&quot; },
+        spec: {},
+      },
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;CamundaPlatformConfig&quot;,
+        metadata: { name: &quot;sso&quot; },
+        spec: {
+          auth: {
+            method: &quot;oidc&quot;,
+            oidc: { issuerUrl: &quot;https://login.example.com/realms/camunda&quot; },
+          },
+        },
+      },
+    ],
+    releases: [
+      {
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
+    sections: [
+      pluginSection(
+        &quot;management-database&quot;,
+        &quot;Databases&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
+        &quot;managementDatabases&quot;,
+        80,
+      ),
+      pluginSection(
+        &quot;access&quot;,
+        &quot;Access&quot;,
+        &quot;How users and clients reach the cluster or the management plane from outside.&quot;,
+        &quot;externalAccess&quot;,
+        60,
+        &quot;No access from outside&quot;,
+      ),
+    ],
+    registrations: [
+      registration(
+        &quot;management-database-server&quot;,
+        &quot;New PostgreSQL server&quot;,
+        &quot;Runs a PostgreSQL server with one database for each component of the management plane.&quot;,
+        {
+          sections: [&quot;management-database&quot;],
+          controller: builtin,
+          parameters: {
+            type: &quot;object&quot;,
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
+            properties: {
+              class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
+              databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
+              overrides: {
+                type: &quot;object&quot;,
+                title: &quot;Overrides&quot;,
+                properties: {
+                  size: serverSize,
+                  instances: { type: &quot;integer&quot;, minimum: 1, title: &quot;Instances&quot; },
+                  storageSize: { type: &quot;string&quot;, title: &quot;Storage size&quot; },
+                },
+              },
+            },
+          },
+        },
+      ),
+      registration(
+        &quot;existing-database-configs&quot;,
+        &quot;Existing databases&quot;,
+        &quot;Uses DatabaseConfigs that are already in the namespace, one for each component.&quot;,
+        {
+          sections: [&quot;management-database&quot;],
+          controller: builtin,
+          parameters: {
+            type: &quot;object&quot;,
+            properties: {
+              keycloak: databaseApp(&quot;Keycloak&quot;),
+              identity: databaseApp(&quot;Management Identity&quot;),
+              webModeler: databaseApp(&quot;Web Modeler&quot;),
+            },
+          },
+        },
+      ),
+      registration(
+        &quot;gateway&quot;,
+        &quot;Gateway&quot;,
+        &quot;Routes the plane through the shared Gateway.&quot;,
+        {
+          sections: [&quot;access&quot;],
+          parameterValues: {
+            managementHostnamePattern: &quot;{name}.mgmt.example.com&quot;,
+          },
+        },
+      ),
+    ],
+    accessRequests: [],
+    authConfigs: [
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;ManagementAuthConfig&quot;,
+        metadata: { name: &quot;plane-legacy&quot; },
+      },
+    ],
+    databaseServerClasses: [databaseServerClass],
+    databaseConfigs: [
+      databaseConfig(&quot;keycloak-db&quot;),
+      databaseConfig(&quot;identity-db&quot;),
+      databaseConfig(&quot;modeler-db&quot;),
+    ],
+    planes: {
+      clusters: [
+        {
+          apiVersion: &quot;core.camunda.io/v1&quot;,
+          kind: &quot;CamundaManagementCluster&quot;,
+          metadata: {
+            namespace: &quot;ops&quot;,
+            name: &quot;plane-legacy&quot;,
+            labels: { [CLAIM_LABEL]: &quot;plane-legacy&quot; },
+          },
+          spec: { identityProvider: { keycloak: {} } },
+        },
+      ],
+      claims: [
+        {
+          apiVersion: &quot;fleet.camunda.io/v1alpha1&quot;,
+          kind: &quot;CamundaManagementClusterClaim&quot;,
+          metadata: { namespace: &quot;ops&quot;, name: &quot;plane-legacy&quot; },
+          spec: {
+            environments: [&quot;staging&quot;],
+            management: { identityProvider: { keycloak: {} } },
+          },
+        },
+      ],
+      namespaces: [],
+      environments: [],
+    },
+  }}
+  initial={{ ...components, releaseRef: &quot;warning&quot; }}
   step=&quot;components&quot;
   mode=&quot;direct&quot;
   preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
@@ -22534,35 +22771,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -22585,9 +22825,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -22735,35 +22976,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -22786,9 +23030,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -22948,35 +23193,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
         ],
         releases: [
           {
-            apiVersion: &quot;core.camunda.io/v1&quot;,
-            kind: &quot;CamundaRelease&quot;,
-            metadata: { name: &quot;camunda-8-9-23&quot; },
-            spec: { version: &quot;8.9.23&quot; },
-          },
-        ],
-        images: {
-          schemaVersion: 1,
-          minors: {
-            &quot;8.9&quot;: {
-              identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-              console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-              &quot;web-modeler-restapi&quot;: {
-                repository: &quot;camunda/web-modeler-restapi&quot;,
-                version: &quot;8.9.11&quot;,
-              },
-              keycloak: {
-                repository: &quot;camunda/keycloak&quot;,
-                tagPrefix: &quot;quay-optimized-&quot;,
-                version: &quot;26.6.4&quot;,
-              },
+            metadata: { name: &quot;standard&quot; },
+            spec: {
+              identity: { version: &quot;8.9.14&quot; },
+              console: { version: &quot;8.9.133&quot; },
+              webModeler: { version: &quot;8.9.15&quot; },
+              keycloak: { version: &quot;26.6.4&quot; },
+              databaseServer: { version: &quot;17&quot; },
             },
           },
-        },
+          {
+            metadata: { name: &quot;next&quot; },
+            spec: {
+              identity: { version: &quot;8.10.7&quot; },
+              hub: { version: &quot;8.10.9&quot; },
+              keycloak: { version: &quot;26.6.4&quot; },
+              databaseServer: { version: &quot;17&quot; },
+            },
+          },
+          {
+            metadata: { name: &quot;warning&quot; },
+            spec: {
+              identity: { version: &quot;8.9.14&quot; },
+              console: { version: &quot;8.9.133&quot; },
+              keycloak: { version: &quot;26.7.0&quot; },
+            },
+          },
+        ],
         sections: [
           pluginSection(
             &quot;management-database&quot;,
             &quot;Databases&quot;,
-            &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+            &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
             &quot;managementDatabases&quot;,
             80,
           ),
@@ -22999,9 +23247,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
               controller: builtin,
               parameters: {
                 type: &quot;object&quot;,
-                required: [&quot;class&quot;],
+                required: [&quot;class&quot;, &quot;releaseRef&quot;],
                 properties: {
                   class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+                  releaseRef: { type: &quot;string&quot; },
                   databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
                   overrides: {
                     type: &quot;object&quot;,
@@ -23160,35 +23409,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -23211,9 +23463,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -23376,35 +23629,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -23427,9 +23683,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -23580,35 +23837,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -23631,9 +23891,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -23778,35 +24039,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -23829,9 +24093,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -23976,35 +24241,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -24027,9 +24295,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -24522,7 +24791,7 @@ component switch reads On or Off, and the identity provider its mode.</div>
           lock: { reason: &quot;immutableAfterStart&quot; },
         },
       ),
-      field(&quot;versions.identity&quot;, &quot;Management Identity version&quot;, &quot;8.9.14&quot;),
+      field(&quot;releaseRef&quot;, &quot;Management release&quot;, &quot;plane-8-9&quot;),
       field(
         &quot;url.identity&quot;,
         &quot;Management Identity URL&quot;,
@@ -24548,7 +24817,7 @@ component switch reads On or Off, and the identity provider its mode.</div>
         note: &quot;A new username creates a second user.&quot;,
       }),
       field(&quot;admin.email&quot;, &quot;Administrator email&quot;, &quot;admin@example.com&quot;),
-      field(&quot;versions.identity&quot;, &quot;Management Identity version&quot;, &quot;8.9.14&quot;),
+      field(&quot;releaseRef&quot;, &quot;Management release&quot;, &quot;plane-8-9&quot;),
     ]}
   /&gt;
 );</code></pre>
@@ -24569,7 +24838,7 @@ component switch reads On or Off, and the identity provider its mode.</div>
         fromAddress: &quot;modeler@example.com&quot;,
         smtpHost: &quot;smtp.example.com&quot;,
       }),
-      field(&quot;versions.webModeler&quot;, &quot;Web Modeler version&quot;, &quot;8.9.15&quot;),
+      field(&quot;releaseRef&quot;, &quot;Management release&quot;, &quot;plane-8-9&quot;),
       field(
         &quot;url.webModeler&quot;,
         &quot;Web Modeler URL&quot;,
@@ -35350,8 +35619,8 @@ import { fn } from 'storybook/test';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>No component file found for the &quot;Editor&quot; component.
-src/components/planes/claim/plane-claim-editor.stories.tsx: (253:0)
-&gt; 253 | const meta = {
+src/components/planes/claim/plane-claim-editor.stories.tsx: (275:0)
+&gt; 275 | const meta = {
       | ^
 
 ./src/components/planes/claim/plane-claim-editor.stories.tsx:
@@ -35418,12 +35687,7 @@ const keycloakClaim = {
         },
       },
     },
-    versions: {
-      identity: &quot;8.9.14&quot;,
-      keycloak: &quot;26.6.4&quot;,
-      console: &quot;8.9.133&quot;,
-      webModeler: &quot;8.9.15&quot;,
-    },
+    releaseRef: &quot;standard&quot;,
     plugins: [
       {
         section: &quot;databases&quot;,
@@ -35459,7 +35723,7 @@ const oidcClaim = {
       identity: { admin: { claimName: &quot;sub&quot;, claimValue: &quot;4f1c&quot; } },
       console: {},
     },
-    versions: { identity: &quot;8.9.14&quot;, console: &quot;8.9.133&quot; },
+    releaseRef: &quot;standard&quot;,
     plugins: [{ section: &quot;databases&quot;, registration: &quot;postgres&quot; }],
   },
 } as PlaneClaim;
@@ -35507,6 +35771,25 @@ const data: PlanePageData = {
   pods: [],
   platformConfigs: [],
   registrations: [],
+  releases: [
+    {
+      metadata: { name: &quot;standard&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        webModeler: { version: &quot;8.9.15&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+      },
+    },
+    {
+      metadata: { name: &quot;next&quot; },
+      spec: {
+        identity: { version: &quot;8.10.7&quot; },
+        hub: { version: &quot;8.10.9&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+      },
+    },
+  ] as Resource&lt;&quot;CamundaManagementRelease&quot;&gt;[],
   claimTab: {
     clusters: [
       cluster(&quot;team-orders&quot;, &quot;orders&quot;, { team: &quot;orders&quot; }),
@@ -35582,7 +35865,15 @@ const environments = [
     ({
       kind: &quot;Environment&quot;,
       metadata: { name },
-      spec: ref ? { platformConfigRef: ref } : {},
+      spec: ref
+        ? {
+            platformConfigRef: ref,
+            managementReleases: {
+              allowed: [&quot;standard&quot;, &quot;next&quot;],
+              default: &quot;standard&quot;,
+            },
+          }
+        : {},
     }) as unknown as Resource&lt;&quot;Environment&quot;&gt;,
 );
 
@@ -35710,18 +36001,16 @@ export const ConsoleAndWebModelerOff: Story = {
   },
 };
 
-export const AVersionErrorAndAWarning: Story = {
-  name: &quot;A version error and a warning&quot;,
+export const ReleaseNeedsHub: Story = {
+  name: &quot;A release that needs a different layout&quot;,
   args: { requested: &quot;versions&quot; },
   play: async ({ canvasElement }) =&gt; {
     const canvas = within(canvasElement);
-    const keycloak = canvas.getByLabelText(&quot;Keycloak version&quot;);
-    await userEvent.clear(keycloak);
-    await userEvent.type(keycloak, &quot;27.0.0&quot;);
-    const identity = canvas.getByLabelText(&quot;Management Identity version&quot;);
-    await userEvent.clear(identity);
-    await userEvent.type(identity, &quot;8.9.10&quot;);
-    await expect(canvas.getByText(/moves down/)).toBeVisible();
+    await userEvent.selectOptions(
+      canvas.getByLabelText(&quot;Management release&quot;),
+      &quot;next&quot;,
+    );
+    await expect(canvas.getByText(&quot;8.10.7&quot;)).toBeVisible();
   },
 };
 
@@ -35810,12 +36099,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -35871,7 +36155,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
           identity: { admin: { claimName: &quot;sub&quot;, claimValue: &quot;4f1c&quot; } },
           console: {},
         },
-        versions: { identity: &quot;8.9.14&quot;, console: &quot;8.9.133&quot; },
+        releaseRef: &quot;standard&quot;,
         plugins: [{ section: &quot;databases&quot;, registration: &quot;postgres&quot; }],
         deletionPolicy: &quot;Delete&quot;,
       },
@@ -35930,12 +36214,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36001,12 +36280,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36072,12 +36346,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36143,12 +36412,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36182,12 +36446,12 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">A version error and a warning</span>
+                <span class="ex-name">A release that needs a different layout</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const AVersionErrorAndAWarning = () =&gt; (
+              <pre><code>const ReleaseNeedsHub = () =&gt; (
   &lt;Editor
     claim={{
       apiVersion: &quot;fleet.camunda.io/v1alpha1&quot;,
@@ -36214,12 +36478,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36285,12 +36544,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36356,12 +36610,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36427,12 +36676,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36498,12 +36742,7 @@ import { IDENTITY_INITIAL_CLAIM_ANNOTATION } from '@/lib/fields';</code></pre>
             },
           },
         },
-        versions: {
-          identity: &quot;8.9.14&quot;,
-          keycloak: &quot;26.6.4&quot;,
-          console: &quot;8.9.133&quot;,
-          webModeler: &quot;8.9.15&quot;,
-        },
+        releaseRef: &quot;standard&quot;,
         plugins: [
           {
             section: &quot;databases&quot;,
@@ -36761,7 +37000,7 @@ import { fn } from 'storybook/test';</code></pre>
       <div class="badges">
         <label for="c-error-2-planes-create-planecreateflow-err" class="badge err as-toggle">API error</label>
         <label for="c-error-2-planes-create-planecreateflow-info" class="badge info as-toggle">1 info</label>
-        <label for="c-error-2-planes-create-planecreateflow-stories" class="badge ok as-toggle">18 stories · 18 incomplete</label>
+        <label for="c-error-2-planes-create-planecreateflow-stories" class="badge ok as-toggle">19 stories · 19 incomplete</label>
         
         
       </div>
@@ -36787,8 +37026,8 @@ import { fn } from 'storybook/test';</code></pre>
     <div class="note err">
       <div class="note-title">API error</div>
       <div class="note-body"><pre><code>No component file found for the &quot;PlaneCreateHarness&quot; component.
-src/components/planes/create/plane-create-flow.stories.tsx: (530:0)
-&gt; 530 | const meta = {
+src/components/planes/create/plane-create-flow.stories.tsx: (536:0)
+&gt; 536 | const meta = {
       | ^
 
 ./src/components/planes/create/plane-create-flow.stories.tsx:
@@ -36832,7 +37071,10 @@ const environment = (
     displayName,
     color,
     ...(platformConfigRef &amp;&amp; { platformConfigRef }),
-    releases: { allowed: [&quot;camunda-8-9-23&quot;], default: &quot;camunda-8-9-23&quot; },
+    managementReleases: {
+      allowed: [&quot;standard&quot;, &quot;next&quot;, &quot;warning&quot;],
+      default: &quot;standard&quot;,
+    },
     namespaceCreation: { allowed: true, requiredLabelKeys: [&quot;team&quot;] },
     sections: {
       &quot;management-database&quot;: {
@@ -37043,35 +37285,38 @@ const data = {
   ],
   releases: [
     {
-      apiVersion: &quot;core.camunda.io/v1&quot;,
-      kind: &quot;CamundaRelease&quot;,
-      metadata: { name: &quot;camunda-8-9-23&quot; },
-      spec: { version: &quot;8.9.23&quot; },
-    },
-  ],
-  images: {
-    schemaVersion: 1,
-    minors: {
-      &quot;8.9&quot;: {
-        identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-        console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-        &quot;web-modeler-restapi&quot;: {
-          repository: &quot;camunda/web-modeler-restapi&quot;,
-          version: &quot;8.9.11&quot;,
-        },
-        keycloak: {
-          repository: &quot;camunda/keycloak&quot;,
-          tagPrefix: &quot;quay-optimized-&quot;,
-          version: &quot;26.6.4&quot;,
-        },
+      metadata: { name: &quot;standard&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        webModeler: { version: &quot;8.9.15&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+        databaseServer: { version: &quot;17&quot; },
       },
     },
-  },
+    {
+      metadata: { name: &quot;next&quot; },
+      spec: {
+        identity: { version: &quot;8.10.7&quot; },
+        hub: { version: &quot;8.10.9&quot; },
+        keycloak: { version: &quot;26.6.4&quot; },
+        databaseServer: { version: &quot;17&quot; },
+      },
+    },
+    {
+      metadata: { name: &quot;warning&quot; },
+      spec: {
+        identity: { version: &quot;8.9.14&quot; },
+        console: { version: &quot;8.9.133&quot; },
+        keycloak: { version: &quot;26.7.0&quot; },
+      },
+    },
+  ],
   sections: [
     pluginSection(
       &quot;management-database&quot;,
       &quot;Databases&quot;,
-      &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+      &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
       &quot;managementDatabases&quot;,
       80,
     ),
@@ -37094,9 +37339,10 @@ const data = {
         controller: builtin,
         parameters: {
           type: &quot;object&quot;,
-          required: [&quot;class&quot;],
+          required: [&quot;class&quot;, &quot;releaseRef&quot;],
           properties: {
             class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+            releaseRef: { type: &quot;string&quot; },
             databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
             overrides: {
               type: &quot;object&quot;,
@@ -37221,7 +37467,7 @@ const progressClaim = {
   spec: {
     environments: [&quot;production&quot;],
     management: { identityProvider: { keycloak: {} }, identity: { admin: {} } },
-    versions: { identity: &quot;8.9.10&quot; },
+    releaseRef: &quot;standard&quot;,
     plugins: reviewStorage[&quot;management-database&quot;],
   },
   status: {
@@ -37287,7 +37533,6 @@ function PlaneCreateHarness({
     },
     planes: planesOf(data.planes),
     sources: data.planes,
-    images: data.images,
   };
   const [selectorErrors, setSelectorErrors] = useState&lt;ValidationError[]&gt;([]);
   const [sectionErrors, setSectionErrors] = useState&lt;
@@ -37401,11 +37646,28 @@ export const ComponentsAndVersionsInOidcMode: Story = {
   },
 };
 
+export const Hub: Story = {
+  args: {
+    step: &quot;components&quot;,
+    initial: {
+      ...components,
+      console: false,
+      releaseRef: &quot;next&quot;,
+      hub: true,
+      mail: {
+        ...components.mail,
+        smtpHost: &quot;smtp.example.com&quot;,
+        fromAddress: &quot;hub@example.com&quot;,
+      },
+    },
+  },
+};
+
 export const KeycloakVersionWithAWarning: Story = {
   name: &quot;Keycloak version with a warning&quot;,
   args: {
     step: &quot;components&quot;,
-    initial: { ...components, versions: { keycloak: &quot;26.7.0&quot; } },
+    initial: { ...components, releaseRef: &quot;warning&quot; },
   },
 };
 
@@ -37645,35 +37907,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -37696,9 +37961,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -37846,35 +38112,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -37897,9 +38166,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -38044,35 +38314,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -38095,9 +38368,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -38250,35 +38524,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -38301,9 +38578,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -38453,35 +38731,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -38504,9 +38785,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -38657,35 +38939,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -38708,9 +38993,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -38855,35 +39141,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -38906,9 +39195,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -39011,12 +39301,12 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
             </div>
             <div class="note ok">
               <div class="row">
-                <span class="ex-name">Keycloak version with a warning</span>
+                <span class="ex-name">Hub</span>
                 <span class="badge info">incomplete example</span>
               </div>
               
               
-              <pre><code>const KeycloakVersionWithAWarning = (args) =&gt; &lt;PlaneCreateHarness
+              <pre><code>const Hub = (args) =&gt; &lt;PlaneCreateHarness
   key={JSON.stringify(args.initial)}
   data={{
     environments: [
@@ -39058,35 +39348,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -39109,9 +39402,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -39197,7 +39491,219 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
       environments: [],
     },
   }}
-  initial={{ ...components, versions: { keycloak: &quot;26.7.0&quot; } }}
+  initial={{
+    ...components,
+    console: false,
+    releaseRef: &quot;next&quot;,
+    hub: true,
+    mail: {
+      ...components.mail,
+      smtpHost: &quot;smtp.example.com&quot;,
+      fromAddress: &quot;hub@example.com&quot;,
+    },
+  }}
+  step=&quot;components&quot;
+  mode=&quot;direct&quot;
+  preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
+  create={fn(async () =&gt; ({ ok: true as const, mode: &quot;direct&quot; as const }))}
+  onWritten={fn()}
+  onBack={fn()}
+/&gt;;</code></pre>
+              <div class="snippet-warning">Incomplete snippet: `environment`, `namespace`, `cluster`, `pluginSection`, `registration`, `builtin`, `serverSize`, `databaseApp`, `databaseServerClass`, `databaseConfig`, `...components`, `components` could not be resolved statically.</div>
+            </div>
+            <div class="note ok">
+              <div class="row">
+                <span class="ex-name">Keycloak version with a warning</span>
+                <span class="badge info">incomplete example</span>
+              </div>
+              
+              
+              <pre><code>const KeycloakVersionWithAWarning = (args) =&gt; &lt;PlaneCreateHarness
+  key={JSON.stringify(args.initial)}
+  data={{
+    environments: [
+      environment(&quot;production&quot;, &quot;Production&quot;, &quot;#2E7D32&quot;, &quot;basic-auth&quot;),
+      environment(&quot;staging&quot;, &quot;Staging&quot;, &quot;#F9A825&quot;, &quot;basic-auth&quot;),
+    ],
+    namespaces: [
+      namespace(&quot;platform&quot;, &quot;production&quot;),
+      namespace(&quot;team-orders&quot;, &quot;production&quot;),
+      namespace(&quot;team-billing&quot;, &quot;production&quot;),
+      namespace(&quot;team-search&quot;, &quot;staging&quot;),
+      namespace(&quot;sandbox&quot;),
+    ],
+    clusters: [
+      cluster(&quot;team-orders&quot;, &quot;orders&quot;),
+      cluster(&quot;team-billing&quot;, &quot;billing&quot;, { holder: &quot;ops/plane-legacy&quot; }),
+      cluster(&quot;team-orders&quot;, &quot;orders-next&quot;, { gateway: false }),
+      cluster(&quot;team-billing&quot;, &quot;billing-sso&quot;, { config: &quot;sso&quot; }),
+      cluster(&quot;team-search&quot;, &quot;search&quot;, { config: &quot;&quot; }),
+    ],
+    platformConfigs: [
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;CamundaPlatformConfig&quot;,
+        metadata: { name: &quot;basic-auth&quot; },
+        spec: {},
+      },
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;CamundaPlatformConfig&quot;,
+        metadata: { name: &quot;sso&quot; },
+        spec: {
+          auth: {
+            method: &quot;oidc&quot;,
+            oidc: { issuerUrl: &quot;https://login.example.com/realms/camunda&quot; },
+          },
+        },
+      },
+    ],
+    releases: [
+      {
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
+    sections: [
+      pluginSection(
+        &quot;management-database&quot;,
+        &quot;Databases&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
+        &quot;managementDatabases&quot;,
+        80,
+      ),
+      pluginSection(
+        &quot;access&quot;,
+        &quot;Access&quot;,
+        &quot;How users and clients reach the cluster or the management plane from outside.&quot;,
+        &quot;externalAccess&quot;,
+        60,
+        &quot;No access from outside&quot;,
+      ),
+    ],
+    registrations: [
+      registration(
+        &quot;management-database-server&quot;,
+        &quot;New PostgreSQL server&quot;,
+        &quot;Runs a PostgreSQL server with one database for each component of the management plane.&quot;,
+        {
+          sections: [&quot;management-database&quot;],
+          controller: builtin,
+          parameters: {
+            type: &quot;object&quot;,
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
+            properties: {
+              class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
+              databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
+              overrides: {
+                type: &quot;object&quot;,
+                title: &quot;Overrides&quot;,
+                properties: {
+                  size: serverSize,
+                  instances: { type: &quot;integer&quot;, minimum: 1, title: &quot;Instances&quot; },
+                  storageSize: { type: &quot;string&quot;, title: &quot;Storage size&quot; },
+                },
+              },
+            },
+          },
+        },
+      ),
+      registration(
+        &quot;existing-database-configs&quot;,
+        &quot;Existing databases&quot;,
+        &quot;Uses DatabaseConfigs that are already in the namespace, one for each component.&quot;,
+        {
+          sections: [&quot;management-database&quot;],
+          controller: builtin,
+          parameters: {
+            type: &quot;object&quot;,
+            properties: {
+              keycloak: databaseApp(&quot;Keycloak&quot;),
+              identity: databaseApp(&quot;Management Identity&quot;),
+              webModeler: databaseApp(&quot;Web Modeler&quot;),
+            },
+          },
+        },
+      ),
+      registration(
+        &quot;gateway&quot;,
+        &quot;Gateway&quot;,
+        &quot;Routes the plane through the shared Gateway.&quot;,
+        {
+          sections: [&quot;access&quot;],
+          parameterValues: {
+            managementHostnamePattern: &quot;{name}.mgmt.example.com&quot;,
+          },
+        },
+      ),
+    ],
+    accessRequests: [],
+    authConfigs: [
+      {
+        apiVersion: &quot;core.camunda.io/v1&quot;,
+        kind: &quot;ManagementAuthConfig&quot;,
+        metadata: { name: &quot;plane-legacy&quot; },
+      },
+    ],
+    databaseServerClasses: [databaseServerClass],
+    databaseConfigs: [
+      databaseConfig(&quot;keycloak-db&quot;),
+      databaseConfig(&quot;identity-db&quot;),
+      databaseConfig(&quot;modeler-db&quot;),
+    ],
+    planes: {
+      clusters: [
+        {
+          apiVersion: &quot;core.camunda.io/v1&quot;,
+          kind: &quot;CamundaManagementCluster&quot;,
+          metadata: {
+            namespace: &quot;ops&quot;,
+            name: &quot;plane-legacy&quot;,
+            labels: { [CLAIM_LABEL]: &quot;plane-legacy&quot; },
+          },
+          spec: { identityProvider: { keycloak: {} } },
+        },
+      ],
+      claims: [
+        {
+          apiVersion: &quot;fleet.camunda.io/v1alpha1&quot;,
+          kind: &quot;CamundaManagementClusterClaim&quot;,
+          metadata: { namespace: &quot;ops&quot;, name: &quot;plane-legacy&quot; },
+          spec: {
+            environments: [&quot;staging&quot;],
+            management: { identityProvider: { keycloak: {} } },
+          },
+        },
+      ],
+      namespaces: [],
+      environments: [],
+    },
+  }}
+  initial={{ ...components, releaseRef: &quot;warning&quot; }}
   step=&quot;components&quot;
   mode=&quot;direct&quot;
   preview={fn(async () =&gt; ({ objects: [], errors: [] }))}
@@ -39256,35 +39762,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -39307,9 +39816,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -39457,35 +39967,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -39508,9 +40021,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -39670,35 +40184,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
         ],
         releases: [
           {
-            apiVersion: &quot;core.camunda.io/v1&quot;,
-            kind: &quot;CamundaRelease&quot;,
-            metadata: { name: &quot;camunda-8-9-23&quot; },
-            spec: { version: &quot;8.9.23&quot; },
-          },
-        ],
-        images: {
-          schemaVersion: 1,
-          minors: {
-            &quot;8.9&quot;: {
-              identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-              console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-              &quot;web-modeler-restapi&quot;: {
-                repository: &quot;camunda/web-modeler-restapi&quot;,
-                version: &quot;8.9.11&quot;,
-              },
-              keycloak: {
-                repository: &quot;camunda/keycloak&quot;,
-                tagPrefix: &quot;quay-optimized-&quot;,
-                version: &quot;26.6.4&quot;,
-              },
+            metadata: { name: &quot;standard&quot; },
+            spec: {
+              identity: { version: &quot;8.9.14&quot; },
+              console: { version: &quot;8.9.133&quot; },
+              webModeler: { version: &quot;8.9.15&quot; },
+              keycloak: { version: &quot;26.6.4&quot; },
+              databaseServer: { version: &quot;17&quot; },
             },
           },
-        },
+          {
+            metadata: { name: &quot;next&quot; },
+            spec: {
+              identity: { version: &quot;8.10.7&quot; },
+              hub: { version: &quot;8.10.9&quot; },
+              keycloak: { version: &quot;26.6.4&quot; },
+              databaseServer: { version: &quot;17&quot; },
+            },
+          },
+          {
+            metadata: { name: &quot;warning&quot; },
+            spec: {
+              identity: { version: &quot;8.9.14&quot; },
+              console: { version: &quot;8.9.133&quot; },
+              keycloak: { version: &quot;26.7.0&quot; },
+            },
+          },
+        ],
         sections: [
           pluginSection(
             &quot;management-database&quot;,
             &quot;Databases&quot;,
-            &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+            &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
             &quot;managementDatabases&quot;,
             80,
           ),
@@ -39721,9 +40238,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
               controller: builtin,
               parameters: {
                 type: &quot;object&quot;,
-                required: [&quot;class&quot;],
+                required: [&quot;class&quot;, &quot;releaseRef&quot;],
                 properties: {
                   class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+                  releaseRef: { type: &quot;string&quot; },
                   databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
                   overrides: {
                     type: &quot;object&quot;,
@@ -39882,35 +40400,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -39933,9 +40454,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -40098,35 +40620,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -40149,9 +40674,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -40302,35 +40828,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -40353,9 +40882,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -40500,35 +41030,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -40551,9 +41084,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
@@ -40698,35 +41232,38 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
     ],
     releases: [
       {
-        apiVersion: &quot;core.camunda.io/v1&quot;,
-        kind: &quot;CamundaRelease&quot;,
-        metadata: { name: &quot;camunda-8-9-23&quot; },
-        spec: { version: &quot;8.9.23&quot; },
-      },
-    ],
-    images: {
-      schemaVersion: 1,
-      minors: {
-        &quot;8.9&quot;: {
-          identity: { repository: &quot;camunda/identity&quot;, version: &quot;8.9.10&quot; },
-          console: { repository: &quot;camunda/console&quot;, version: &quot;8.9.122&quot; },
-          &quot;web-modeler-restapi&quot;: {
-            repository: &quot;camunda/web-modeler-restapi&quot;,
-            version: &quot;8.9.11&quot;,
-          },
-          keycloak: {
-            repository: &quot;camunda/keycloak&quot;,
-            tagPrefix: &quot;quay-optimized-&quot;,
-            version: &quot;26.6.4&quot;,
-          },
+        metadata: { name: &quot;standard&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          webModeler: { version: &quot;8.9.15&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
         },
       },
-    },
+      {
+        metadata: { name: &quot;next&quot; },
+        spec: {
+          identity: { version: &quot;8.10.7&quot; },
+          hub: { version: &quot;8.10.9&quot; },
+          keycloak: { version: &quot;26.6.4&quot; },
+          databaseServer: { version: &quot;17&quot; },
+        },
+      },
+      {
+        metadata: { name: &quot;warning&quot; },
+        spec: {
+          identity: { version: &quot;8.9.14&quot; },
+          console: { version: &quot;8.9.133&quot; },
+          keycloak: { version: &quot;26.7.0&quot; },
+        },
+      },
+    ],
     sections: [
       pluginSection(
         &quot;management-database&quot;,
         &quot;Databases&quot;,
-        &quot;The databases of Keycloak, Management Identity, and Web Modeler.&quot;,
+        &quot;The databases of Keycloak, Management Identity, Web Modeler and Hub.&quot;,
         &quot;managementDatabases&quot;,
         80,
       ),
@@ -40749,9 +41286,10 @@ import { EMPTY_ADMIN } from '@/lib/planes/components';</code></pre>
           controller: builtin,
           parameters: {
             type: &quot;object&quot;,
-            required: [&quot;class&quot;],
+            required: [&quot;class&quot;, &quot;releaseRef&quot;],
             properties: {
               class: { type: &quot;string&quot;, minLength: 1, title: &quot;Class&quot; },
+              releaseRef: { type: &quot;string&quot; },
               databases: { type: &quot;array&quot;, items: { type: &quot;string&quot; } },
               overrides: {
                 type: &quot;object&quot;,
