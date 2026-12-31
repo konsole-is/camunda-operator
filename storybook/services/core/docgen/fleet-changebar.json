@@ -4,7 +4,7 @@
       "id": "fleet-changebar",
       "path": "./src/components/fleet/change-bar.stories.tsx",
       "name": "ChangeBar",
-      "description": "ChangeBar says how many changes wait for review and offers Discard and\nReview. It renders nothing while count is 0. Review is disabled while\nblocked is set or errors is not empty. It shows blocked and the errors\nwithout a path; an error with a path shows next to its field. reviewRef\ngets the Review button.",
+      "description": "ChangeBar says how many changes wait for review and offers Discard and\nReview. It renders nothing while count is 0. Review is disabled while\nblocked is set, errors is not empty, or the session of the person is\nover. It shows these reasons: blocked, the sign-in, and the errors\nwithout a path; an error with a path shows next to its field. reviewRef\ngets the Review button.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "ChangeBar",

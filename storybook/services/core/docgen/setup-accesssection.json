@@ -4,7 +4,7 @@
       "id": "setup-accesssection",
       "path": "./src/components/setup/access-section.stories.tsx",
       "name": "AccessSection",
-      "description": "AccessSection shows the kubectl port-forward command that opens the app.\nWithout serviceName, the command names a placeholder for the Service.",
+      "description": "AccessSection shows how to open the app: the address externalUrl of an app\nwith login, or the kubectl port-forward command. Without serviceName, the\ncommand names a placeholder for the Service.",
       "jsDocTags": {},
       "reactComponentMeta": {
         "displayName": "AccessSection",
@@ -40,6 +40,21 @@
                 "fileName": "src/components/setup/access-section.tsx"
               }
             ]
+          },
+          "externalUrl": {
+            "name": "externalUrl",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/access-section.tsx"
+              }
+            ]
           }
         }
       },
@@ -59,6 +74,19 @@
         },
         "serviceName": {
           "name": "serviceName",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "externalUrl": {
+          "name": "externalUrl",
           "description": "",
           "type": {
             "required": false,

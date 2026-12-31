@@ -4,7 +4,7 @@
       "id": "fleet-appshell",
       "name": "AppShell",
       "path": "./src/components/fleet/app-shell.stories.tsx",
-      "import": "import { AppShell } from './app-shell';\nimport { GitBannerView } from './git-banner';\nimport { GitWaitingLine } from './git-waiting-line';\nimport { SetupBreadcrumb } from './setup-breadcrumb';\nimport { SetupNav } from './setup-nav';\nimport { heading, claimPush, now, namespacePush } from './fixtures';",
+      "import": "import { AppShell } from './app-shell';\nimport { ChangeBar } from './change-bar';\nimport { GitBannerView } from './git-banner';\nimport { GitWaitingLine } from './git-waiting-line';\nimport { PersonProvider } from '@/components/auth/person-context';\nimport { ResourcesEditor } from './resources-editor';\nimport { SessionEndedBannerView } from '@/components/auth/session-ended-banner';\nimport { SetupBreadcrumb } from './setup-breadcrumb';\nimport { SetupNav } from './setup-nav';\nimport { heading, claimPush, now, namespacePush } from './fixtures';\nimport { fn } from 'storybook/test';",
       "stories": {
         "fleet-appshell--fleet-page": {
           "id": "fleet-appshell--fleet-page",
@@ -34,6 +34,112 @@
               "kind": "text",
               "arg": "children",
               "text": "\n    {heading(\"Fleet\")}",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        },
+        "fleet-appshell--fleet-page-as-admin": {
+          "id": "fleet-appshell--fleet-page-as-admin",
+          "name": "Fleet page as admin",
+          "snippet": "const FleetPageAsAdmin = () => (\n  <AppShell pathname=\"/fleet\">\n    {heading(\"Fleet\")}\n  </AppShell>\n);",
+          "template": [
+            "const FleetPageAsAdmin = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/fleet\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {heading(\"Fleet\")}",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        },
+        "fleet-appshell--fleet-page-as-cluster-manager": {
+          "id": "fleet-appshell--fleet-page-as-cluster-manager",
+          "name": "Fleet page as cluster manager",
+          "snippet": "const FleetPageAsClusterManager = () => (\n  <AppShell pathname=\"/fleet\">\n    {heading(\"Fleet\")}\n  </AppShell>\n);",
+          "template": [
+            "const FleetPageAsClusterManager = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/fleet\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    {heading(\"Fleet\")}",
+              "space": "\n    "
+            },
+            "\n  </AppShell>\n);"
+          ]
+        },
+        "fleet-appshell--session-ended-during-an-edit": {
+          "id": "fleet-appshell--session-ended-during-an-edit",
+          "name": "Session ended during an edit",
+          "snippet": "const SessionEndedDuringAnEdit = () => (\n  <AppShell pathname=\"/fleet\" banner={<SessionEndedBannerView />}>\n    <div className=\"flex flex-col gap-6\">\n      {heading(\"orders\")}\n      <ResourcesEditor\n        label=\"Zeebe resources\"\n        onChange={fn()}\n        defaultValue={{\n          requests: { cpu: \"1\", memory: \"4Gi\" },\n          limits: { cpu: \"2\", memory: \"4Gi\" },\n        }}\n      />\n      <ChangeBar count={2} blocked=\"Sign in before you review.\" />\n    </div>\n  </AppShell>\n);",
+          "template": [
+            "const SessionEndedDuringAnEdit = () => (\n  <AppShell",
+            {
+              "kind": "attr",
+              "arg": "pathname",
+              "text": " pathname=\"/fleet\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "banner",
+              "text": " banner={<SessionEndedBannerView />}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "pathname",
+                "banner",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">",
+            {
+              "kind": "text",
+              "arg": "children",
+              "text": "\n    <div className=\"flex flex-col gap-6\">\n      {heading(\"orders\")}\n      <ResourcesEditor\n        label=\"Zeebe resources\"\n        onChange={fn()}\n        defaultValue={{\n          requests: { cpu: \"1\", memory: \"4Gi\" },\n          limits: { cpu: \"2\", memory: \"4Gi\" },\n        }}\n      />\n      <ChangeBar count={2} blocked=\"Sign in before you review.\" />\n    </div>",
               "space": "\n    "
             },
             "\n  </AppShell>\n);"

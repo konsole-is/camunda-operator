@@ -1,6 +1,50 @@
 {
   "v": 1,
   "components": {
+    "auth-accountmenu": {
+      "id": "auth-accountmenu",
+      "name": "AccountMenu",
+      "description": "AccountMenu shows the name, the email, and the role of the person, and\nsigns out. A person without a name goes by the email, else by the id. It\nrenders nothing without login.",
+      "docgen": {
+        "$ref": "../services/core/docgen/auth-accountmenu.json#/components/auth-accountmenu"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/auth-accountmenu.json#/components/auth-accountmenu"
+      }
+    },
+    "auth-sessionendedbanner": {
+      "id": "auth-sessionendedbanner",
+      "name": "SessionEndedBannerView",
+      "description": "SessionEndedBannerView asks the person to sign in on a new tab, so that\nthe page keeps its edits. It brings its own page gutter.",
+      "docgen": {
+        "$ref": "../services/core/docgen/auth-sessionendedbanner.json#/components/auth-sessionendedbanner"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/auth-sessionendedbanner.json#/components/auth-sessionendedbanner"
+      }
+    },
+    "auth-setuplink": {
+      "id": "auth-setuplink",
+      "name": "SetupLink",
+      "description": "SetupLink is a link from a Fleet page to a Setup page. For a cluster\nmanager, who cannot open Setup, it is the plain text.",
+      "docgen": {
+        "$ref": "../services/core/docgen/auth-setuplink.json#/components/auth-setuplink"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/auth-setuplink.json#/components/auth-setuplink"
+      }
+    },
+    "auth-signincard": {
+      "id": "auth-signincard",
+      "name": "SignInCard",
+      "description": "SignInCard is a whole page of sign-in, without the navigation of the app.\nprovider is the host of the login provider. account is the name of the\naccount of the state no-access. href is the address of the button, which\nthe state signed-in does not have. It needs a ThemeProvider above it.",
+      "docgen": {
+        "$ref": "../services/core/docgen/auth-signincard.json#/components/auth-signincard"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/auth-signincard.json#/components/auth-signincard"
+      }
+    },
     "cluster-activitybanner": {
       "id": "cluster-activitybanner",
       "name": "ActivityBanner",
@@ -498,7 +542,7 @@
     "fleet-appshell": {
       "id": "fleet-appshell",
       "name": "AppShell",
-      "description": "AppShell is the frame of every page: the logo, the top navigation, and the\ntheme switch, an optional banner (the Git waiting banner), an optional side\nnavigation, and the page. A banner needs its own page gutter, because\nAppShell adds none. A page without a side navigation is at most 1280 px\nwide, and the CSS variable --page-gutter in it holds the width of the\nempty space on each side. pathname goes to TopNav, for a story. AppShell\nneeds a ThemeProvider above it.",
+      "description": "AppShell is the frame of every page: the logo, the top navigation, the\ntheme switch, and the account menu of the person, the banner of a session\nthat ended, an optional banner (the Git waiting banner), an optional side\nnavigation, and the page. A banner needs its own page gutter, because\nAppShell adds none. A page without a side navigation is at most 1280 px\nwide, and the CSS variable --page-gutter in it holds the width of the\nempty space on each side. pathname goes to TopNav, for a story. AppShell\nneeds a ThemeProvider above it.",
       "docgen": {
         "$ref": "../services/core/docgen/fleet-appshell.json#/components/fleet-appshell"
       },
@@ -509,7 +553,7 @@
     "fleet-changebar": {
       "id": "fleet-changebar",
       "name": "ChangeBar",
-      "description": "ChangeBar says how many changes wait for review and offers Discard and\nReview. It renders nothing while count is 0. Review is disabled while\nblocked is set or errors is not empty. It shows blocked and the errors\nwithout a path; an error with a path shows next to its field. reviewRef\ngets the Review button.",
+      "description": "ChangeBar says how many changes wait for review and offers Discard and\nReview. It renders nothing while count is 0. Review is disabled while\nblocked is set, errors is not empty, or the session of the person is\nover. It shows these reasons: blocked, the sign-in, and the errors\nwithout a path; an error with a path shows next to its field. reviewRef\ngets the Review button.",
       "docgen": {
         "$ref": "../services/core/docgen/fleet-changebar.json#/components/fleet-changebar"
       },
@@ -520,7 +564,7 @@
     "fleet-changereview": {
       "id": "fleet-changereview",
       "name": "ChangeReview",
-      "description": "ChangeReview previews change once for each change object and shows the\ndiff of each object of the preview, also of each object that a field of\nanother tool stops, the first under diffLabel, with the effects and the\ncaution. The confirm stays disabled until the preview is clean and\nwrites something, and while hold is set.\n\nIn direct mode, unless offerTakeOver is false, it asks in TakeOverChoice\nbefore the save takes over a field of another tool. The choice starts off\nfor each new change. While it is on, preview and apply get the change of\nwithTakeOver. Set offerTakeOver to false when apply refuses takeOver and\nremove. Set otherWrite when preview gives the ownership of a write other\nthan change, such as the policy write before the delete of a claim. apply\nthen also gets the ownership that the choice takes over, which is empty\nwithout the choice. While the choice is on, preview gets that ownership\ntoo.\n\nA confirm writes once, and Back is hidden while it runs. An ok write goes\nto show with savedMessage, then onWritten. A refused write shows its\nerrors and keeps the confirm off, unless the API server did not answer.\nonWriting gets true when the write starts and false when it settles.",
+      "description": "ChangeReview previews change once for each change object, and again after\na new sign-in, and shows the diff of each object of the preview, also of\neach object that a field of another tool stops, the first under diffLabel,\nwith the effects and the caution. The confirm stays disabled until the\npreview is clean and writes something, and while hold is set.\n\nIn direct mode, unless offerTakeOver is false, it asks in TakeOverChoice\nbefore the save takes over a field of another tool. The choice starts off\nfor each new change and after a new sign-in. While it is on, preview and\napply get the change of withTakeOver. Set offerTakeOver to false when\napply refuses takeOver and remove. Set otherWrite when preview gives the\nownership of a write other than change, such as the policy write before\nthe delete of a claim. apply then also gets the ownership that the choice\ntakes over, which is empty without the choice. While the choice is on,\npreview gets that ownership too.\n\nA confirm writes once, and Back is hidden while it runs. An ok write goes\nto show with savedMessage, then onWritten. A refused write shows its\nerrors and keeps the confirm off, unless the API server did not answer or\nthe session ended. onWriting gets true when the write starts and false\nwhen it settles.",
       "docgen": {
         "$ref": "../services/core/docgen/fleet-changereview.json#/components/fleet-changereview"
       },
@@ -960,7 +1004,7 @@
     "fleet-topnav": {
       "id": "fleet-topnav",
       "name": "TopNav",
-      "description": "TopNav holds the two parts of the app, Fleet and Setup, and marks the part\nof the current path with aria-current=\"page\". pathname replaces the route\npath, for a story.",
+      "description": "TopNav holds the two parts of the app, Fleet and Setup, and marks the part\nof the current path with aria-current=\"page\". It shows Setup only to an\nadmin. pathname replaces the route path, for a story.",
       "docgen": {
         "$ref": "../services/core/docgen/fleet-topnav.json#/components/fleet-topnav"
       },
@@ -1178,7 +1222,7 @@
     "setup-accesssection": {
       "id": "setup-accesssection",
       "name": "AccessSection",
-      "description": "AccessSection shows the kubectl port-forward command that opens the app.\nWithout serviceName, the command names a placeholder for the Service.",
+      "description": "AccessSection shows how to open the app: the address externalUrl of an app\nwith login, or the kubectl port-forward command. Without serviceName, the\ncommand names a placeholder for the Service.",
       "docgen": {
         "$ref": "../services/core/docgen/setup-accesssection.json#/components/setup-accesssection"
       },

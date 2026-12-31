@@ -62,6 +62,38 @@
             },
             " />\n);"
           ]
+        },
+        "setup-accesssection--with-login": {
+          "id": "setup-accesssection--with-login",
+          "name": "With login",
+          "snippet": "const WithLogin = () => (\n  <AccessSection\n    namespace=\"camunda-system\"\n    externalUrl=\"https://fleet.example.com\"\n  />\n);",
+          "template": [
+            "const WithLogin = () => (\n  <AccessSection",
+            {
+              "kind": "attr",
+              "arg": "namespace",
+              "text": "\n    namespace=\"camunda-system\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "externalUrl",
+              "text": "\n    externalUrl=\"https://fleet.example.com\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespace",
+                "externalUrl"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
         }
       }
     }
