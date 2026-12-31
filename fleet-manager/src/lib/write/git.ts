@@ -326,12 +326,13 @@ export function gitWriter(options: GitWriterOptions): Writer {
   // The live object of a ref with a precondition or a generation passes
   // the stale check until GitOps applies a pushed save, so a second save
   // from the same read would undo the first in the repository.
-  const pendingErrors = async (
+  const prepareChange = async (
     dir: string,
     base: string,
     change: Change,
-  ): Promise<ApiError[]> => {
+  ): Promise<{ errors: ApiError[]; change: Change }> => {
     const errors: ApiError[] = [];
+    const metadata = new Map<RefKey, KubeObject["metadata"]>();
     for (const ref of checkedRefs(change)) {
       const expected = change.preconditions?.[refKey(ref)];
       const generation = change.generations?.[refKey(ref)];
@@ -359,24 +360,30 @@ export function gitWriter(options: GitWriterOptions): Writer {
         const annotations = object.metadata.annotations as
           Record<string, string> | undefined;
         const live = annotations?.[REVISION_ANNOTATION];
-        // A manual edit can leave the revision annotation unchanged.
         if (
           (ref.kind === "CamundaManagementRelease" ||
             ref.kind === "CamundaManagementClusterClaim") &&
           change.apply.length > 0 &&
-          manifest !== undefined &&
-          (manifest.apiVersion !== ref.apiVersion ||
+          manifest !== undefined
+        ) {
+          // A manual edit can leave the revision annotation unchanged.
+          if (
+            manifest.apiVersion !== ref.apiVersion ||
             manifest.kind !== ref.kind ||
             manifest.metadata?.name !== ref.name ||
             manifest.metadata?.namespace !== ref.namespace ||
-            !matchesWrittenSpec(ref.kind, object.spec, manifest.spec))
-        ) {
-          errors.push({
-            code: "Conflict",
-            message: `${file} in ${target.url} differs from the live ${ref.kind} ${ref.name}. Wait for GitOps to apply it or correct the file, then open the page again.`,
-            ref,
-          });
-          continue;
+            !matchesWrittenSpec(ref.kind, object.spec, manifest.spec)
+          ) {
+            errors.push({
+              code: "Conflict",
+              message: `${file} in ${target.url} differs from the live ${ref.kind} ${ref.name}. Wait for GitOps to apply it or correct the file, then open the page again.`,
+              ref,
+            });
+            continue;
+          }
+          // Plane and release edits change only the spec. Preserve labels
+          // and annotations that GitOps has not applied yet.
+          metadata.set(refKey(ref), manifest.metadata);
         }
         if (committed === undefined) {
           // GitOps applied the object from a file that the branch no longer
@@ -404,7 +411,11 @@ export function gitWriter(options: GitWriterOptions): Writer {
         errors.push(...apiErrorsOf(error, ref, false));
       }
     }
-    return errors;
+    const apply = change.apply.map((object) => {
+      const existing = metadata.get(refKey(refOf(object)));
+      return existing ? { ...object, metadata: existing } : object;
+    });
+    return { errors, change: { ...change, apply } };
   };
 
   // A file of create can be in the repository while GitOps has not applied
@@ -453,12 +464,12 @@ export function gitWriter(options: GitWriterOptions): Writer {
       });
     }
     const cloned = await git.resolveRef({ fs, dir, ref: "HEAD" });
-    const pending = await pendingErrors(dir, base, change);
-    if (pending.length > 0) return failure(...pending);
+    const prepared = await prepareChange(dir, base, change);
+    if (prepared.errors.length > 0) return failure(...prepared.errors);
     const taken = await takenErrors(dir, base, change);
     if (taken.length > 0) return failure(...taken);
 
-    const written = await writeFiles(dir, base, change);
+    const written = await writeFiles(dir, base, prepared.change);
     if (!written.ok) return failure(...written.errors);
     const { revisions, paths, deleted, files } = written;
     if (!(await changed(dir, files))) {
@@ -522,7 +533,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
       force: true,
     });
     await git.checkout({ fs, dir, ref: branch, force: true });
-    const again = await writeFiles(dir, base, change);
+    const again = await writeFiles(dir, base, prepared.change);
     if (!again.ok) return failure(...again.errors);
     try {
       const commit = await commitAndPush();

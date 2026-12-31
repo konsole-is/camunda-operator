@@ -2171,7 +2171,12 @@ describe("management release Git writes", slow, () => {
       };
       const current = {
         ...claim,
-        metadata: { ...metadata, resourceVersion: "2" },
+        metadata: {
+          ...metadata,
+          resourceVersion: "2",
+          labels: { team: "ops", retired: "yes" },
+          annotations: { ...metadata.annotations, note: "old" },
+        },
         spec: {
           ...claim.spec,
           management: {
@@ -2198,7 +2203,14 @@ describe("management release Git writes", slow, () => {
       });
       const committed = pending
         ? { ...claim, spec: { ...claim.spec, suspend: true } }
-        : claim;
+        : {
+            ...claim,
+            metadata: {
+              ...metadata,
+              labels: { team: "platform" },
+              annotations: { ...metadata.annotations, note: "new" },
+            },
+          };
       await repo.commitFromOtherClone(
         { [file]: JSON.stringify(committed) },
         "Edit east",
@@ -2221,6 +2233,10 @@ describe("management release Git writes", slow, () => {
         expect(await repo.log()).toEqual(["Edit east", "Initial commit"]);
       } else {
         expect(result.ok).toBe(true);
+        const moved = parse((await repo.show(file))!);
+        expect(moved.metadata.labels).toEqual({ team: "platform" });
+        expect(moved.metadata.annotations.note).toBe("new");
+        expect(moved.spec.releaseRef).toBe("next");
       }
     },
   );
