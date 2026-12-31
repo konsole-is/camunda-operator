@@ -37,6 +37,7 @@ import type {
   WriteMode,
   WriteResult,
 } from "./types";
+import { takenNameRefusals } from "./taken-names";
 import { firstExisting, getWriter, listObjects, readLive } from "./writer";
 
 /** kubeObjectSchema accepts an object with apiVersion, kind, and metadata.name, and keeps every other field. */
@@ -1004,8 +1005,9 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
  * getWriter, logs one line for it, and returns the result. It never throws:
  * input that schema refuses gives one Invalid per issue, an object that
  * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden,
- * and a check or a writer that throws gives Unavailable. refusalsOf gives
- * the errors of a change that the caller refuses, or none.
+ * a claim that takenNameRefusals names gives Stale, and a check or a writer
+ * that throws gives Unavailable. refusalsOf gives the errors of a change
+ * that the caller refuses, or none.
  */
 export async function runChange(
   person: Person,
@@ -1061,6 +1063,8 @@ async function checkedChange(
     const errors = releaseNamespaceRefusals(person, parsed.data);
     if (errors.length === 0)
       errors.push(...(await newNamespaceRefusals(person, parsed.data)));
+    if (errors.length === 0)
+      errors.push(...(await takenNameRefusals(parsed.data)));
     return errors.length > 0 ? { errors } : { change: parsed.data };
   } catch (error) {
     return { errors: [unavailable(error)] };
