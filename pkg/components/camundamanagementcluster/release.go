@@ -96,12 +96,11 @@ func ResolveRelease(
 	}
 	var failure *conditions.PreCheckFailure
 	merge := func(field string, workload *v1.WorkloadSpec, defaults *v1.ReleaseEnvSpec) *v1.WorkloadSpec {
-		if defaults == nil || failure != nil {
+		if failure != nil || (workload == nil && defaults == nil) {
 			return workload
 		}
-		if workload == nil {
-			workload = &v1.WorkloadSpec{}
-		}
+		workload = cmp.Or(workload, &v1.WorkloadSpec{})
+		defaults = cmp.Or(defaults, &v1.ReleaseEnvSpec{})
 		env, cycle := mergeReleaseEnv(defaults.ExtraEnv, workload.ExtraEnv)
 		if cycle != "" {
 			failure = &conditions.PreCheckFailure{
@@ -117,9 +116,10 @@ func ResolveRelease(
 
 	use(&s.Identity.Version, r.Identity.Version, images.Identity, pins.Identity)
 	merge("spec.identity", &s.Identity.WorkloadSpec, &r.Identity.ReleaseEnvSpec)
-	if c := s.Console; c != nil && r.Console != nil {
-		use(&c.Version, r.Console.Version, images.Console, pins.Console)
-		merge("spec.console", &c.WorkloadSpec, &r.Console.ReleaseEnvSpec)
+	if c := s.Console; c != nil {
+		console := cmp.Or(r.Console, &v1.ManagementAppRelease{})
+		use(&c.Version, console.Version, images.Console, pins.Console)
+		merge("spec.console", &c.WorkloadSpec, &console.ReleaseEnvSpec)
 	}
 	if k := s.IdentityProvider.Keycloak; k != nil && r.Keycloak != nil {
 		use(&k.Version, r.Keycloak.Version, images.Keycloak, pins.Keycloak)
@@ -133,17 +133,19 @@ func ResolveRelease(
 			settings.KeycloakEnv = append(settings.KeycloakEnv, entry)
 		}
 	}
-	if h := s.Hub; h != nil && r.Hub != nil {
-		use(&h.Version, r.Hub.Version, images.HubRestapi, pins.HubRestapi)
-		use(&h.Version, r.Hub.Version, images.HubWebsockets, pins.HubWebsockets)
-		h.Restapi = merge("spec.hub.restapi", h.Restapi, r.Hub.Restapi)
-		h.Websockets = merge("spec.hub.websockets", h.Websockets, r.Hub.Websockets)
+	if h := s.Hub; h != nil {
+		hub := cmp.Or(r.Hub, &v1.ManagementWebRelease{})
+		use(&h.Version, hub.Version, images.HubRestapi, pins.HubRestapi)
+		use(&h.Version, hub.Version, images.HubWebsockets, pins.HubWebsockets)
+		h.Restapi = merge("spec.hub.restapi", h.Restapi, hub.Restapi)
+		h.Websockets = merge("spec.hub.websockets", h.Websockets, hub.Websockets)
 	}
-	if w := s.WebModeler; w != nil && r.WebModeler != nil {
-		use(&w.Version, r.WebModeler.Version, images.WebModelerRestapi, pins.WebModelerRestapi)
-		use(&w.Version, r.WebModeler.Version, images.WebModelerWebsockets, pins.WebModelerWebsockets)
-		w.Restapi = merge("spec.webModeler.restapi", w.Restapi, r.WebModeler.Restapi)
-		w.Websockets = merge("spec.webModeler.websockets", w.Websockets, r.WebModeler.Websockets)
+	if w := s.WebModeler; w != nil {
+		modeler := cmp.Or(r.WebModeler, &v1.ManagementWebRelease{})
+		use(&w.Version, modeler.Version, images.WebModelerRestapi, pins.WebModelerRestapi)
+		use(&w.Version, modeler.Version, images.WebModelerWebsockets, pins.WebModelerWebsockets)
+		w.Restapi = merge("spec.webModeler.restapi", w.Restapi, modeler.Restapi)
+		w.Websockets = merge("spec.webModeler.websockets", w.Websockets, modeler.Websockets)
 	}
 	return *s, settings, failure
 }
@@ -152,10 +154,10 @@ var envReference = regexp.MustCompile(`\$\$|\$\(([^)]*)\)`)
 
 // Kubernetes expands $(NAME) from earlier entries or external sources. $$ escapes a dollar sign.
 func mergeReleaseEnv(defaults, overrides []corev1.EnvVar) ([]corev1.EnvVar, string) {
-	if len(defaults) == 0 {
-		return overrides, ""
-	}
 	vars := slices.Concat(defaults, overrides)
+	if len(vars) < 2 {
+		return vars, ""
+	}
 	pending := make(map[string]int, len(vars))
 	for i := range vars {
 		pending[vars[i].Name] = i

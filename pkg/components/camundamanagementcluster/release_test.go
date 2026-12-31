@@ -165,6 +165,58 @@ func TestReleaseOrdersEnvAcrossBothLayers(t *testing.T) {
 	)
 }
 
+func TestReleaseOrdersPlaneEnvWithoutLiteralDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		from []corev1.EnvFromSource
+	}{
+		{name: "version only"},
+		{name: "sources only", from: []corev1.EnvFromSource{{ConfigMapRef: &corev1.ConfigMapEnvSource{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "shared"},
+		}}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var release v1.CamundaManagementReleaseSpec
+			release.Identity.Version = "8.10.7"
+			release.Identity.ExtraEnvFrom = tc.from
+			var spec v1.CamundaManagementClusterSpec
+			spec.Identity.ExtraEnv = []corev1.EnvVar{{Name: "A", Value: "$(B)"}, {Name: "B", Value: "host"}}
+
+			resolved, _, failure := ResolveRelease(spec, &release)
+			require.Nil(t, failure)
+			assert.Equal(
+				t,
+				[]corev1.EnvVar{{Name: "B", Value: "host"}, {Name: "A", Value: "$(B)"}},
+				resolved.Identity.ExtraEnv,
+			)
+			assert.Equal(t, tc.from, resolved.Identity.ExtraEnvFrom)
+
+			spec.Identity.ExtraEnv[1].Value = "$(A)"
+			_, _, failure = ResolveRelease(spec, &release)
+			require.NotNil(t, failure)
+			assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+			assert.Contains(t, failure.Message, "spec.identity.extraEnv")
+		})
+	}
+}
+
+func TestReleaseChecksPlaneEnvForOmittedProcesses(t *testing.T) {
+	var release v1.CamundaManagementReleaseSpec
+	release.Identity.Version = "8.10.7"
+	release.Hub = &v1.ManagementWebRelease{Version: "8.10.9"}
+	var spec v1.CamundaManagementClusterSpec
+	spec.Hub = &v1.HubSpec{Version: "8.10.9", Websockets: &v1.WorkloadSpec{
+		ExtraEnv: []corev1.EnvVar{{Name: "A", Value: "$(B)"}, {Name: "B", Value: "$(A)"}},
+	}}
+	for _, app := range []*v1.ManagementWebRelease{release.Hub, nil} {
+		release.Hub = app
+		_, _, failure := ResolveRelease(spec, &release)
+		require.NotNil(t, failure)
+		assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
+		assert.Contains(t, failure.Message, "spec.hub.websockets.extraEnv")
+	}
+}
+
 func TestMissingReleaseVersion(t *testing.T) {
 	mc := &v1.CamundaManagementCluster{Spec: v1.CamundaManagementClusterSpec{Hub: &v1.HubSpec{}}}
 	mc.Spec.Identity.Version = "8.10.7"
