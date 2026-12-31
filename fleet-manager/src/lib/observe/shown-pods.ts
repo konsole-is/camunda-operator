@@ -28,11 +28,11 @@ const PLANE_CARDS = Object.keys(PLANE_COMPONENTS) as Exclude<
 >[];
 
 /**
- * isShownPod says whether a log view of the app names pod: a pod of a
- * component of a CamundaCluster, its CamundaOptimize, or a
- * CamundaManagementCluster, a pod of a PluginRequest, or a controller pod
- * of a PluginRegistration, each of an object that exists. The pod of the
- * fleet manager is never one of them.
+ * isShownPod says whether pod belongs to a live object that the app shows:
+ * as a component, enabled or not, of a CamundaCluster, its CamundaOptimize,
+ * or a CamundaManagementCluster, as a pod of a PluginRequest, or as the
+ * controller of a PluginRegistration. The pod of the fleet manager never
+ * does.
  */
 export async function isShownPod(pod: Pod): Promise<boolean> {
   if (isFleetManager(pod)) return false;
@@ -64,15 +64,17 @@ async function isClusterPod(pod: Pod): Promise<boolean> {
   return clusters.some((cluster) => {
     const name = cluster.metadata?.name ?? "";
     const optimizeUid = clusterOptimize(name, optimizes)?.metadata?.uid;
-    return CLUSTER_COMPONENTS.some((component) =>
-      selects(
-        componentPodSelector(
-          `${CLUSTER_LABEL}=${ownerName(name)}`,
-          component,
-          optimizeUid,
+    return CLUSTER_COMPONENTS.some(
+      (component) =>
+        (component !== "optimize" || optimizeUid !== undefined) &&
+        selects(
+          componentPodSelector(
+            `${CLUSTER_LABEL}=${ownerName(name)}`,
+            component,
+            optimizeUid,
+          ),
+          pod,
         ),
-        pod,
-      ),
     );
   });
 }

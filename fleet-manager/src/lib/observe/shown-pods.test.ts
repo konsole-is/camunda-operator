@@ -116,6 +116,11 @@ describe("isShownPod for the pods of a CamundaOptimize", () => {
   it("hides a pod of another CamundaOptimize", async () => {
     expect(await isShownPod(pod("team-a", optimizePod("uid-2")))).toBe(false);
   });
+
+  it("hides a pod with an empty UID when the cluster has no CamundaOptimize", async () => {
+    live.CamundaOptimize = [];
+    expect(await isShownPod(pod("team-a", optimizePod("")))).toBe(false);
+  });
 });
 
 describe("isShownPod for the pods of a management plane", () => {
