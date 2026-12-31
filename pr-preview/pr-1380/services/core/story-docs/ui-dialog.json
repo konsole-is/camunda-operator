@@ -1,0 +1,46 @@
+{
+  "components": {
+    "ui-dialog": {
+      "id": "ui-dialog",
+      "name": "Dialog",
+      "path": "./src/components/ui/dialog.stories.tsx",
+      "import": "import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './dialog';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "ui-dialog--open": {
+          "id": "ui-dialog--open",
+          "name": "Open",
+          "snippet": "const Open = () => <Dialog defaultOpen onOpenChange={fn()}>\n  <DialogContent>\n    <DialogHeader>\n      <DialogTitle>Delete cluster orders</DialogTitle>\n      <DialogDescription>\n        The claim goes. The backups stay.\n      </DialogDescription>\n    </DialogHeader>\n  </DialogContent>\n</Dialog>;",
+          "template": [
+            "const Open = () => <Dialog",
+            {
+              "kind": "attr",
+              "arg": "defaultOpen",
+              "text": " defaultOpen",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": " onOpenChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultOpen",
+                "onOpenChange",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">\n  <DialogContent>\n    <DialogHeader>\n      <DialogTitle>Delete cluster orders</DialogTitle>\n      <DialogDescription>\n        The claim goes. The backups stay.\n      </DialogDescription>\n    </DialogHeader>\n  </DialogContent>\n</Dialog>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

@@ -1,0 +1,53 @@
+{
+  "components": {
+    "setup-environments-templatepreview": {
+      "id": "setup-environments-templatepreview",
+      "name": "TemplatePreview",
+      "path": "./src/components/setup/environments/template-preview.stories.tsx",
+      "import": "import { TemplatePreview } from './template-preview';\nimport { previewClaims, emptyPreviewText } from './preview';\nimport { renderJSON } from '@/lib/gotemplate';\nimport { templateData } from '@/lib/claims/templates';",
+      "stories": {
+        "setup-environments-templatepreview--inline-policy": {
+          "id": "setup-environments-templatepreview--inline-policy",
+          "name": "Inline policy",
+          "snippet": "const InlinePolicy = () => (\n  <TemplatePreview\n    claims={previewClaims(sources, \"production\", \"aws-connectors-role\")}\n    empty={emptyPreviewText(sources, \"production\")}\n    render={(claim) =>\n      renderJSON(\n        production.spec.parameters?.[\"aws-connectors-role\"]?.inlinePolicy\n          ?.value,\n        templateData({\n          claim,\n          section: permissions,\n          registration: role,\n          environment: production,\n          registrations: sources.registrations,\n          requests: sources.requests,\n        }),\n        \"parameter\",\n      )}\n  />\n);",
+          "template": [
+            "const InlinePolicy = () => (\n  <TemplatePreview",
+            {
+              "kind": "attr",
+              "arg": "claims",
+              "text": "\n    claims={previewClaims(sources, \"production\", \"aws-connectors-role\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "empty",
+              "text": "\n    empty={emptyPreviewText(sources, \"production\")}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "render",
+              "text": "\n    render={(claim) =>\n      renderJSON(\n        production.spec.parameters?.[\"aws-connectors-role\"]?.inlinePolicy\n          ?.value,\n        templateData({\n          claim,\n          section: permissions,\n          registration: role,\n          environment: production,\n          registrations: sources.registrations,\n          requests: sources.requests,\n        }),\n        \"parameter\",\n      )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "claims",
+                "empty",
+                "render"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `sources`, `production`, `permissions`, `role` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
