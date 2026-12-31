@@ -58,7 +58,8 @@ func TestReleaseDefaultsOnlyEnabledApps(t *testing.T) {
 		Images: &v1.ManagementReleaseImages{Identity: "mirror/identity:1", HubRestapi: "mirror/hub:1"},
 	}
 	before := release.DeepCopy()
-	resolved, settings := ResolveRelease(spec, release)
+	resolved, settings, failure := ResolveRelease(spec, release)
+	require.Nil(t, failure)
 	assert.Equal(t, v1.ManagementVersions{Identity: "8.10.7", Keycloak: "26.6.4", Hub: "8.10.10"}, Versions(resolved))
 	assert.Nil(t, resolved.Console)
 	assert.Equal(t, []corev1.EnvVar{{Name: "A"}, {Name: "B", Value: "plane"}}, resolved.Identity.ExtraEnv)
@@ -100,13 +101,66 @@ func TestReleaseKeepsPlaneEnvDependenciesInOrder(t *testing.T) {
 		{Name: "LOG_LEVEL", Value: "info"},
 	}
 
-	resolved, _ := ResolveRelease(spec, &release)
+	resolved, _, failure := ResolveRelease(spec, &release)
+	require.Nil(t, failure)
 
 	assert.Equal(
 		t, []corev1.EnvVar{
 			{Name: "LOG_LEVEL", Value: "info"},
 			{Name: "APP_HOST", Value: "internal"},
 			{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+		}, resolved.Identity.ExtraEnv,
+	)
+}
+
+func TestReleaseOrdersInheritedEnvAfterPlaneOverrides(t *testing.T) {
+	var spec v1.CamundaManagementClusterSpec
+	spec.Identity.ExtraEnv = []corev1.EnvVar{{Name: "APP_HOST", Value: "custom"}}
+	var release v1.CamundaManagementReleaseSpec
+	release.Identity.Version = "8.10.7"
+	release.Identity.ExtraEnv = []corev1.EnvVar{
+		{Name: "APP_HOST", Value: "default"},
+		{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+	}
+
+	resolved, _, failure := ResolveRelease(spec, &release)
+	require.Nil(t, failure)
+
+	assert.Equal(
+		t, []corev1.EnvVar{
+			{Name: "APP_HOST", Value: "custom"},
+			{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+		}, resolved.Identity.ExtraEnv,
+	)
+}
+
+func TestReleaseOrdersEnvAcrossBothLayers(t *testing.T) {
+	var spec v1.CamundaManagementClusterSpec
+	spec.Identity.ExtraEnv = []corev1.EnvVar{
+		{Name: "REGION", ValueFrom: &corev1.EnvVarSource{
+			ConfigMapKeyRef: &corev1.ConfigMapKeySelector{Key: "region"},
+		}},
+		{Name: "APP_HOST", Value: "$(REGION).$(DOMAIN)"},
+		{Name: "ENDPOINT", Value: "$(APP_URL)/status"},
+	}
+	var release v1.CamundaManagementReleaseSpec
+	release.Identity.Version = "8.10.7"
+	release.Identity.ExtraEnv = []corev1.EnvVar{
+		{Name: "DOMAIN", Value: "example.com"},
+		{Name: "LITERAL", Value: "$$(APP_HOST)"},
+		{Name: "PATH", Value: "$(PATH):/opt/bin"},
+		{Name: "APP_HOST", Value: "default"},
+		{Name: "APP_URL", Value: "https://$(APP_HOST):$(SERVICE_PORT)"},
+	}
+
+	resolved, _, failure := ResolveRelease(spec, &release)
+	require.Nil(t, failure)
+
+	assert.Equal(
+		t, []corev1.EnvVar{
+			release.Identity.ExtraEnv[0], release.Identity.ExtraEnv[1], release.Identity.ExtraEnv[2],
+			spec.Identity.ExtraEnv[0], spec.Identity.ExtraEnv[1],
+			release.Identity.ExtraEnv[4], spec.Identity.ExtraEnv[2],
 		}, resolved.Identity.ExtraEnv,
 	)
 }
@@ -142,14 +196,17 @@ func TestReleaseRequiresAStableHubMigrationAddress(t *testing.T) {
 		},
 	}
 	spec := mc.Spec
-	mc.Spec, _ = ResolveRelease(spec, release)
-	failure := ValidateSpec(mc)
+	resolved, _, failure := ResolveRelease(spec, release)
+	require.Nil(t, failure)
+	mc.Spec = resolved
+	failure = ValidateSpec(mc)
 	require.NotNil(t, failure)
 	assert.Equal(t, v1.ReasonInvalidReference, failure.Reason)
 	assert.Contains(t, failure.Message, "SPRING_DATASOURCE_URL")
 	spec.Hub.Restapi = &v1.WorkloadSpec{ExtraEnv: []corev1.EnvVar{{
 		Name: "SPRING_DATASOURCE_URL", Value: "jdbc:postgresql://fixed:5432/modeler",
 	}}}
-	mc.Spec, _ = ResolveRelease(spec, release)
+	mc.Spec, _, failure = ResolveRelease(spec, release)
+	require.Nil(t, failure)
 	assert.Nil(t, ValidateSpec(mc))
 }

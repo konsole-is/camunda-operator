@@ -90,7 +90,11 @@ func (r *Reconciler) preCheck(ctx context.Context, mc *v1.CamundaManagementClust
 			}
 			return out, fmt.Errorf("reading CamundaManagementRelease %q: %w", name, err)
 		}
-		mc.Spec, out.Input.Release = components.ResolveRelease(mc.Spec, &release.Spec)
+		var failure *conditions.PreCheckFailure
+		mc.Spec, out.Input.Release, failure = components.ResolveRelease(mc.Spec, &release.Spec)
+		if failure != nil {
+			return out, failure
+		}
 	}
 	if failure := components.ValidateSpec(mc); failure != nil {
 		return out, failure

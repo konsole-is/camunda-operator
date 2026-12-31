@@ -71,7 +71,9 @@ Each entry under `spec.images` takes a full image reference. For a digest, use t
 | Web Modeler | `webModelerRestapi`, `webModelerWebsockets` | `webModeler.restapi`, `webModeler.websockets` |
 | Hub | `hubRestapi`, `hubWebsockets` | `hub.restapi`, `hub.websockets` |
 
-Set `extraEnv` and `extraEnvFrom` in the block for each process. The plane wins for a variable of the same name. The remaining release variables come first, followed by the plane variables in their declared order. Put a variable before any value that refers to it with `$(NAME)`. The sources of the plane follow those of the release. Refer to Secrets and ConfigMaps in each plane's namespace. Identity reserves `KEYCLOAK_URL` and `KEYCLOAK_REALM`.
+Set `extraEnv` and `extraEnvFrom` in the block for each process. The plane wins for a variable of the same name. Its `extraEnvFrom` sources follow those of the release. Refer to Secrets and ConfigMaps in each plane's namespace. Identity reserves `KEYCLOAK_URL` and `KEYCLOAK_REALM`.
+
+The operator puts release variables first unless a value needs a variable from the plane. For example, a release can set `APP_HOST=default` and `APP_URL=https://$(APP_HOST)`. If the plane sets `APP_HOST=custom`, Kubernetes expands the inherited URL to `https://custom`. Use `$$(APP_HOST)` for the literal text `$(APP_HOST)`. If the merged variables form a cycle, the plane reports `InvalidReference` and keeps its running workloads.
 
 Hub needs a stable database address for its migration and backup checks. On a plane that follows a release, omit `SPRING_DATASOURCE_URL` in `hub.restapi.extraEnv` to use the database contract. If you override it, write the address without variables such as `$(DB_HOST)`. For a URL from a Secret or ConfigMap, use a new name or key for each database. The operator tracks the reference and cannot see a change behind the same key.
 

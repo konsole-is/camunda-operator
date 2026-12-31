@@ -38,6 +38,45 @@ import (
 
 var _ = Describe("CamundaManagementCluster controller", func() {
 	Context("with an external OIDC provider", func() {
+		It("orders inherited environment values after overrides and refuses a circular reference", func() {
+			release := &v1.CamundaManagementRelease{
+				ObjectMeta: metav1.ObjectMeta{GenerateName: "management-"},
+				Spec:       v1.CamundaManagementReleaseSpec{Identity: v1.ManagementAppRelease{Version: "8.9.14"}},
+			}
+			release.Spec.Identity.ExtraEnv = []corev1.EnvVar{
+				{Name: "APP_HOST", Value: "default"},
+				{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+			}
+			Expect(k8sClient.Create(ctx, release)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
+			s := newScenario(func(f *fixture) {
+				f.mc.Spec.ReleaseRef = release.Name
+				f.mc.Spec.Identity.Version = ""
+				f.mc.Spec.Identity.ExtraEnv = []corev1.EnvVar{{Name: "APP_HOST", Value: "custom"}}
+			})
+			key := client.ObjectKey{Namespace: s.namespace, Name: components.IdentityName(s.mc)}
+			checkEnv := func(g Gomega) {
+				var deployment appsv1.Deployment
+				g.Expect(k8sClient.Get(ctx, key, &deployment)).To(Succeed())
+				var app []corev1.EnvVar
+				for _, v := range deployment.Spec.Template.Spec.Containers[0].Env {
+					if v.Name == "APP_HOST" || v.Name == "APP_URL" {
+						app = append(app, v)
+					}
+				}
+				g.Expect(app).To(Equal([]corev1.EnvVar{
+					{Name: "APP_HOST", Value: "custom"},
+					{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+				}))
+			}
+			Eventually(checkEnv, timeout, interval).Should(Succeed())
+			updatePlane(s.mc, func(mc *v1.CamundaManagementCluster) {
+				mc.Spec.Identity.ExtraEnv[0].Value = "$(APP_URL)"
+			})
+			expectReadyReason(s.mc, v1.ReasonInvalidReference)
+			checkEnv(Default)
+		})
+
 		It("updates only the followers and recovers after deletion without copying the release", func() {
 			makeRelease := func() *v1.CamundaManagementRelease {
 				rel := &v1.CamundaManagementRelease{

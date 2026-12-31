@@ -225,8 +225,8 @@ func downgradeAnnotations(in Input, spec v1.CamundaManagementClusterSpec) (map[s
 	if a == nil || in.Live == nil || a.PlaneUID != in.Live.UID || a.Sequence != plane.NextSequence(in.Live) {
 		return nil, nil
 	}
-	effective, _ := plane.ResolveRelease(spec, in.Release)
-	if a.Versions != plane.Versions(effective) {
+	effective, _, failure := plane.ResolveRelease(spec, in.Release)
+	if failure != nil || a.Versions != plane.Versions(effective) {
 		return nil, nil
 	}
 	data, err := json.Marshal(a)

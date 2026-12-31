@@ -18,11 +18,13 @@ package camundamanagementcluster
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 
 	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/images"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
@@ -70,14 +72,14 @@ type ReleaseSettings struct {
 	KeycloakEnv []keycloak.KeycloakValueOrSecret
 }
 
-// ResolveRelease applies defaults to a copy. Only a plane can enable an app.
+// ResolveRelease applies defaults to a copy of the enabled apps and refuses cycles in merged extraEnv.
 func ResolveRelease(
 	spec v1.CamundaManagementClusterSpec,
 	release *v1.CamundaManagementReleaseSpec,
-) (v1.CamundaManagementClusterSpec, ReleaseSettings) {
+) (v1.CamundaManagementClusterSpec, ReleaseSettings, *conditions.PreCheckFailure) {
 	var settings ReleaseSettings
 	if release == nil {
-		return spec, settings
+		return spec, settings, nil
 	}
 	s := spec.DeepCopy()
 	r := release.DeepCopy()
@@ -92,11 +94,32 @@ func ResolveRelease(
 			settings.Pins[image] = string(pin)
 		}
 	}
+	var failure *conditions.PreCheckFailure
+	merge := func(field string, workload *v1.WorkloadSpec, defaults *v1.ReleaseEnvSpec) *v1.WorkloadSpec {
+		if defaults == nil || failure != nil {
+			return workload
+		}
+		if workload == nil {
+			workload = &v1.WorkloadSpec{}
+		}
+		env, cycle := mergeReleaseEnv(defaults.ExtraEnv, workload.ExtraEnv)
+		if cycle != "" {
+			failure = &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: field + ".extraEnv: circular variable reference involving " + cycle,
+			}
+			return workload
+		}
+		workload.ExtraEnv = env
+		workload.ExtraEnvFrom = slices.Concat(defaults.ExtraEnvFrom, workload.ExtraEnvFrom)
+		return workload
+	}
+
 	use(&s.Identity.Version, r.Identity.Version, images.Identity, pins.Identity)
-	mergeReleaseEnv(&s.Identity.WorkloadSpec, &r.Identity.ReleaseEnvSpec)
+	merge("spec.identity", &s.Identity.WorkloadSpec, &r.Identity.ReleaseEnvSpec)
 	if c := s.Console; c != nil && r.Console != nil {
 		use(&c.Version, r.Console.Version, images.Console, pins.Console)
-		mergeReleaseEnv(&c.WorkloadSpec, &r.Console.ReleaseEnvSpec)
+		merge("spec.console", &c.WorkloadSpec, &r.Console.ReleaseEnvSpec)
 	}
 	if k := s.IdentityProvider.Keycloak; k != nil && r.Keycloak != nil {
 		use(&k.Version, r.Keycloak.Version, images.Keycloak, pins.Keycloak)
@@ -113,38 +136,65 @@ func ResolveRelease(
 	if h := s.Hub; h != nil && r.Hub != nil {
 		use(&h.Version, r.Hub.Version, images.HubRestapi, pins.HubRestapi)
 		use(&h.Version, r.Hub.Version, images.HubWebsockets, pins.HubWebsockets)
-		h.Restapi = mergeReleaseEnv(h.Restapi, r.Hub.Restapi)
-		h.Websockets = mergeReleaseEnv(h.Websockets, r.Hub.Websockets)
+		h.Restapi = merge("spec.hub.restapi", h.Restapi, r.Hub.Restapi)
+		h.Websockets = merge("spec.hub.websockets", h.Websockets, r.Hub.Websockets)
 	}
 	if w := s.WebModeler; w != nil && r.WebModeler != nil {
 		use(&w.Version, r.WebModeler.Version, images.WebModelerRestapi, pins.WebModelerRestapi)
 		use(&w.Version, r.WebModeler.Version, images.WebModelerWebsockets, pins.WebModelerWebsockets)
-		w.Restapi = mergeReleaseEnv(w.Restapi, r.WebModeler.Restapi)
-		w.Websockets = mergeReleaseEnv(w.Websockets, r.WebModeler.Websockets)
+		w.Restapi = merge("spec.webModeler.restapi", w.Restapi, r.WebModeler.Restapi)
+		w.Websockets = merge("spec.webModeler.websockets", w.Websockets, r.WebModeler.Websockets)
 	}
-	return *s, settings
+	return *s, settings, failure
 }
 
-func mergeReleaseEnv(workload *v1.WorkloadSpec, defaults *v1.ReleaseEnvSpec) *v1.WorkloadSpec {
-	if defaults == nil {
-		return workload
+var envReference = regexp.MustCompile(`\$\$|\$\(([^)]*)\)`)
+
+// Kubernetes expands $(NAME) from earlier entries or external sources. $$ escapes a dollar sign.
+func mergeReleaseEnv(defaults, overrides []corev1.EnvVar) ([]corev1.EnvVar, string) {
+	if len(defaults) == 0 {
+		return overrides, ""
 	}
-	if workload == nil {
-		workload = &v1.WorkloadSpec{}
+	vars := slices.Concat(defaults, overrides)
+	pending := make(map[string]int, len(vars))
+	for i := range vars {
+		pending[vars[i].Name] = i
 	}
-	overridden := make(map[string]bool, len(workload.ExtraEnv))
-	for _, variable := range workload.ExtraEnv {
-		overridden[variable.Name] = true
+	const visiting = -1
+	ordered := make([]corev1.EnvVar, 0, len(pending))
+	var visit func(string) string
+	visit = func(name string) string {
+		i, ok := pending[name]
+		if !ok {
+			return ""
+		}
+		if i == visiting {
+			return name
+		}
+		pending[name] = visiting
+		for _, match := range envReference.FindAllStringSubmatch(vars[i].Value, -1) {
+			// A self-reference can read the original value from envFrom.
+			if match[1] == "" || match[1] == name {
+				continue
+			}
+			if cycle := visit(match[1]); cycle != "" {
+				return cycle
+			}
+		}
+		delete(pending, name)
+		ordered = append(ordered, vars[i])
+		return ""
 	}
-	var inherited []corev1.EnvVar
-	for _, variable := range defaults.ExtraEnv {
-		if !overridden[variable.Name] {
-			inherited = append(inherited, variable)
+	for i := range vars {
+		name := vars[i].Name
+		if pos, ok := pending[name]; !ok || pos != i {
+			continue
+		}
+		if cycle := visit(name); cycle != "" {
+			return nil, cycle
 		}
 	}
-	workload.ExtraEnv = append(inherited, workload.ExtraEnv...)
-	workload.ExtraEnvFrom = slices.Concat(defaults.ExtraEnvFrom, workload.ExtraEnvFrom)
-	return workload
+	return ordered, ""
 }
 
 func (in Input) image(name images.Image, version string) string {
