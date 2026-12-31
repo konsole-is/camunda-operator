@@ -371,6 +371,8 @@ A [PointInTimeRestore](../crds/pointintimerestore.md#who-rolls-the-database-back
 
 The restore waits in `Pending` until the brokers are stopped and the cluster carries that version. It erases nothing in `Pending`. Then it rebuilds the secondary storage (logical kinds only) and gives every broker a new data volume.
 
+One pod for each broker writes these volumes. The pods follow the `scheduling` rules of the brokers, so the new volumes land where the brokers can run. The rules hold only between pods that run at the same time. Before a restore, make sure that the nodes have room for all brokers at once. After the restore, a broker can stay `Pending` because its volume is in the wrong zone. Then make room and create a new restore.
+
 A logical restore fails at once when the backup is more than one minor newer than the brokers. It leaves the cluster as it was. The [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md#a-backup-more-than-one-minor-newer-than-the-brokers) and [LogicalRestoreSearch](../crds/logicalrestoresearch.md#a-backup-more-than-one-minor-newer-than-the-brokers) pages say what to do.
 
 Each write carries a field manager of its own. A GitOps tool shows these names in a conflict message:

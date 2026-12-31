@@ -23,7 +23,6 @@ import (
 	"slices"
 	"strconv"
 
-	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -108,8 +107,8 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 
 	managed := JobLabels(in.OwnerLabel, in.Target.ClusterName)
 
-	// The pods look like broker pods to a topology spread constraint, so the
-	// recreated volumes land where the brokers can schedule afterwards.
+	// The pods keep the other labels of the brokers, so a placement rule that
+	// selects the brokers by one of those counts these pods too.
 	podLabels := labels.Merge(in.Target.StatefulSet.Spec.Template.Labels, managed)
 
 	pod := *in.Target.StatefulSet.Spec.Template.Spec.DeepCopy()
@@ -119,8 +118,7 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 	// container mounts, and without it the restore cannot reach the backup
 	// store over TLS.
 	pod.InitContainers = keepTrustStore(pod.InitContainers)
-	pod.TopologySpreadConstraints = spreadOverRestorePods(pod.TopologySpreadConstraints, in.OwnerLabel)
-	keepRestorePodsApart(&pod, in.Target.StatefulSet, podLabels, in.OwnerLabel)
+	placeLikeBrokers(&pod, in.Target.StatefulSet.Spec.Template.Labels, podLabels)
 	pod.Volumes = append(
 		slices.Clone(pod.Volumes),
 		corev1.Volume{
@@ -268,103 +266,82 @@ func keepTrustStore(containers []corev1.Container) []corev1.Container {
 	return nil
 }
 
-// spreadOverRestorePods keeps the broker spread constraints but selects the
-// restore pods. A selector of the broker component counts no restore pod, so
-// every restore pod can land in one zone. With a WaitForFirstConsumer storage
-// class the recreated volumes then bind in that zone, and the brokers cannot
-// spread over them afterwards.
-func spreadOverRestorePods(
-	constraints []corev1.TopologySpreadConstraint,
-	owner labels.Owner,
-) []corev1.TopologySpreadConstraint {
-	if len(constraints) == 0 {
-		return nil
+// placeLikeBrokers makes each placement rule of pod that counts the brokers
+// count the restore pods too. Without it, the recreated volumes can land where
+// the brokers cannot start: with a WaitForFirstConsumer storage class, a volume
+// binds where its restore pod runs.
+//
+// The scheduler does not count a pod that completed, so the rules hold only
+// between restore pods that run at the same time. pod must share no rule with
+// the StatefulSet.
+func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[string]string) {
+	for i := range pod.TopologySpreadConstraints {
+		constraint := &pod.TopologySpreadConstraints[i]
+		constraint.LabelSelector = selectRestorePodsToo(constraint.LabelSelector, brokerLabels, restoreLabels)
 	}
 
-	retargeted := make([]corev1.TopologySpreadConstraint, 0, len(constraints))
-	for _, constraint := range constraints {
-		constraint.LabelSelector = &metav1.LabelSelector{MatchLabels: JobSelector(owner)}
-		// A Job stamps a per-Job identity label onto its pods, so a match
-		// label key that keeps the broker pods together keeps restore pods apart.
-		constraint.MatchLabelKeys = nil
-		retargeted = append(retargeted, constraint)
-	}
-
-	return retargeted
-}
-
-// keepRestorePodsApart adds to pod, for each anti-affinity term that keeps the
-// brokers apart, an equal term for the restore pods. Without it, the recreated
-// volumes can land where the brokers cannot run apart. pod must not share its
-// affinity with the StatefulSet.
-func keepRestorePodsApart(
-	pod *corev1.PodSpec,
-	brokers *appsv1.StatefulSet,
-	restoreLabels map[string]string,
-	owner labels.Owner,
-) {
 	if pod.Affinity == nil || pod.Affinity.PodAntiAffinity == nil {
 		return
 	}
 
-	restorePods := func(topologyKey string) corev1.PodAffinityTerm {
-		return corev1.PodAffinityTerm{
-			TopologyKey:   topologyKey,
-			LabelSelector: &metav1.LabelSelector{MatchLabels: JobSelector(owner)},
-		}
-	}
-
 	rules := pod.Affinity.PodAntiAffinity
-	for _, term := range rules.RequiredDuringSchedulingIgnoredDuringExecution {
-		if selectsOnlyBrokers(term, brokers, restoreLabels) {
-			rules.RequiredDuringSchedulingIgnoredDuringExecution = append(
-				rules.RequiredDuringSchedulingIgnoredDuringExecution,
-				restorePods(term.TopologyKey),
-			)
-		}
+	for i := range rules.RequiredDuringSchedulingIgnoredDuringExecution {
+		term := &rules.RequiredDuringSchedulingIgnoredDuringExecution[i]
+		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
 	}
-	for _, term := range rules.PreferredDuringSchedulingIgnoredDuringExecution {
-		if selectsOnlyBrokers(term.PodAffinityTerm, brokers, restoreLabels) {
-			rules.PreferredDuringSchedulingIgnoredDuringExecution = append(
-				rules.PreferredDuringSchedulingIgnoredDuringExecution,
-				corev1.WeightedPodAffinityTerm{
-					Weight:          term.Weight,
-					PodAffinityTerm: restorePods(term.PodAffinityTerm.TopologyKey),
-				},
-			)
-		}
+	for i := range rules.PreferredDuringSchedulingIgnoredDuringExecution {
+		term := &rules.PreferredDuringSchedulingIgnoredDuringExecution[i].PodAffinityTerm
+		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
 	}
 }
 
-// selectsOnlyBrokers reports whether term selects the pods of brokers but no
-// pod with the labels restoreLabels in the same namespace. It is false for a
-// term that selects its namespaces by label, because the labels of the
-// namespace are not known here.
-func selectsOnlyBrokers(
-	term corev1.PodAffinityTerm,
-	brokers *appsv1.StatefulSet,
-	restoreLabels map[string]string,
-) bool {
-	brokerLabels := brokers.Spec.Template.Labels
-	// Such a key leaves out the pods that share its value with a broker.
-	if slices.ContainsFunc(term.MismatchLabelKeys, func(key string) bool {
-		_, found := brokerLabels[key]
-		return found
-	}) {
-		return false
+// selectRestorePodsToo returns a selector for the pods of selector and the pods
+// with the labels restoreLabels. It returns selector itself when selector does
+// not select the brokers. restoreLabels must hold each key of brokerLabels.
+func selectRestorePodsToo(
+	selector *metav1.LabelSelector,
+	brokerLabels, restoreLabels map[string]string,
+) *metav1.LabelSelector {
+	parsed, err := metav1.LabelSelectorAsSelector(selector)
+	if err != nil || !parsed.Matches(k8slabels.Set(brokerLabels)) || parsed.Matches(k8slabels.Set(restoreLabels)) {
+		return selector
 	}
 
-	ownNamespace := len(term.Namespaces) == 0 && term.NamespaceSelector == nil
-	allNamespaces := term.NamespaceSelector != nil &&
-		len(term.NamespaceSelector.MatchLabels) == 0 && len(term.NamespaceSelector.MatchExpressions) == 0
-	if !ownNamespace && !allNamespaces && !slices.Contains(term.Namespaces, brokers.Namespace) {
-		return false
+	wider := selector.DeepCopy()
+	for _, key := range slices.Sorted(maps.Keys(selector.MatchLabels)) {
+		value := selector.MatchLabels[key]
+		if value == restoreLabels[key] {
+			continue
+		}
+		delete(wider.MatchLabels, key)
+		wider.MatchExpressions = append(wider.MatchExpressions, metav1.LabelSelectorRequirement{
+			Key: key, Operator: metav1.LabelSelectorOpIn, Values: []string{value},
+		})
 	}
 
-	selector, err := metav1.LabelSelectorAsSelector(term.LabelSelector)
+	var expressions []metav1.LabelSelectorRequirement
+	for _, expression := range wider.MatchExpressions {
+		value, found := restoreLabels[expression.Key]
+		switch expression.Operator {
+		case metav1.LabelSelectorOpIn:
+			if !slices.Contains(expression.Values, value) {
+				expression.Values = append(expression.Values, value)
+			}
+		case metav1.LabelSelectorOpNotIn:
+			expression.Values = slices.DeleteFunc(expression.Values, func(v string) bool { return found && v == value })
+			if len(expression.Values) == 0 {
+				continue
+			}
+		case metav1.LabelSelectorOpDoesNotExist:
+			if found {
+				continue
+			}
+		}
+		expressions = append(expressions, expression)
+	}
+	wider.MatchExpressions = expressions
 
-	return err == nil && selector.Matches(k8slabels.Set(brokerLabels)) &&
-		!selector.Matches(k8slabels.Set(restoreLabels))
+	return wider
 }
 
 // JobSelector returns the labels that select the Jobs that BuildJob renders for
