@@ -632,17 +632,7 @@ func TestKeycloakCRCarriesTheSchedulingConstraints(t *testing.T) {
 
 	kc := keycloakCR(in)
 	require.NotNil(t, kc.Spec.Scheduling)
-	assert.Equal(
-		t,
-		&corev1.Affinity{
-			NodeAffinity: affinity,
-			PodAntiAffinity: scheduling.PreferSeparateNodes(
-				budgetWorkload(in, ComponentKeycloak, "", nil, true).Selector,
-			),
-		},
-		kc.Spec.Scheduling.Affinity,
-		"a Keycloak Operator before 26.4 drops its own rule for a pod with an affinity",
-	)
+	assert.Equal(t, affinity, kc.Spec.Scheduling.Affinity.NodeAffinity)
 	require.Len(t, kc.Spec.Scheduling.TopologySpreadConstraints, 1)
 	selector := kc.Spec.Scheduling.TopologySpreadConstraints[0].LabelSelector
 	require.NotNil(t, selector)
@@ -650,6 +640,32 @@ func TestKeycloakCRCarriesTheSchedulingConstraints(t *testing.T) {
 	assert.Equal(t, []corev1.Toleration{toleration}, kc.Spec.Scheduling.Tolerations)
 
 	assert.Nil(t, keycloakCR(newKeycloakInput(t, true, nil)).Spec.Scheduling)
+}
+
+// A Keycloak Operator before 26.4 drops its own rule for separate nodes for a
+// pod with an affinity. A later one keeps its rule beside each affinity.
+func TestKeycloakPodsPreferSeparateNodesBesideAnotherAffinity(t *testing.T) {
+	t.Parallel()
+
+	for version, added := range map[string]bool{
+		"26.0.0": true, "26.3.5": true, "26.4.0": false, "26.6.4": false,
+	} {
+		t.Run(version, func(t *testing.T) {
+			t.Parallel()
+
+			in := newKeycloakInput(t, true, func(in *Input) {
+				kc := in.Cluster.Spec.IdentityProvider.Keycloak
+				kc.Version = version
+				kc.Scheduling = &v1.SchedulingSpec{NodeAffinity: &corev1.NodeAffinity{}}
+			})
+
+			var want *corev1.PodAntiAffinity
+			if added {
+				want = scheduling.PreferSeparateNodes(budgetWorkload(in, ComponentKeycloak, "", nil, true).Selector)
+			}
+			assert.Equal(t, want, keycloakCR(in).Spec.Scheduling.Affinity.PodAntiAffinity)
+		})
+	}
 }
 
 func TestKeycloakTakesItsReplicasFromTheSpec(t *testing.T) {

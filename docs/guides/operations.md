@@ -230,7 +230,7 @@ spec:
 
 When a block sets only other fields, such as `tolerations`, the default preference stays. A `scheduling` block on one component, such as `spec.zeebe.scheduling`, replaces all of `spec.scheduling` for that component. Repeat in it each field that you want to keep. A change of `scheduling` restarts the pods that it applies to, in a rolling update.
 
-The Deployments of a `CamundaManagementCluster` and a `CamundaOptimize` follow the same rules. They have a `scheduling` block on each component only. For Elasticsearch and PostgreSQL, set the block in [ECKSettings](../crds/ecksettings.md#scheduling-and-pod-metadata) and [CloudNativePGSettings](../crds/cloudnativepgsettings.md#scheduling-and-pod-metadata). For Keycloak, see [The operator runs Keycloak](../crds/camundamanagementcluster.md#the-operator-runs-keycloak).
+The Deployments of a `CamundaManagementCluster` and a `CamundaOptimize` follow the same rules. They have a `scheduling` block on each component only. The importer of Optimize stops before its new pod starts. For Elasticsearch and PostgreSQL, set the block in [ECKSettings](../crds/ecksettings.md#scheduling-and-pod-metadata) and [CloudNativePGSettings](../crds/cloudnativepgsettings.md#scheduling-and-pod-metadata). For Keycloak, see [The operator runs Keycloak](../crds/camundamanagementcluster.md#the-operator-runs-keycloak).
 
 ## Drain a node
 
@@ -371,7 +371,9 @@ A [PointInTimeRestore](../crds/pointintimerestore.md#who-rolls-the-database-back
 
 The restore waits in `Pending` until the brokers are stopped and the cluster carries that version. It erases nothing in `Pending`. Then it rebuilds the secondary storage (logical kinds only) and gives every broker a new data volume.
 
-One pod for each broker writes these volumes. The pods follow the `scheduling` rules of the brokers, so the new volumes land where the brokers can run. The rules hold only between pods that run at the same time. Before a restore, make sure that the nodes have room for all brokers at once. After the restore, a broker can stay `Pending` because its volume is in the wrong zone. Then make room and create a new restore.
+One pod for each broker writes these volumes. The pods follow the `scheduling` rules of the brokers, so the new volumes land where the brokers can run. The rules hold only between pods that run at the same time.
+
+> **Caution:** Before a restore, make sure that the nodes have room for all brokers at once. If a required rule leaves a pod of the restore no node for 10 minutes, the restore fails, and the old broker volumes are gone. If the pods do not run at the same time, a new volume can be in a zone where its broker stays `Pending`. In both cases, make room and create a new restore.
 
 A logical restore fails at once when the backup is more than one minor newer than the brokers. It leaves the cluster as it was. The [LogicalRestoreRDBMS](../crds/logicalrestorerdbms.md#a-backup-more-than-one-minor-newer-than-the-brokers) and [LogicalRestoreSearch](../crds/logicalrestoresearch.md#a-backup-more-than-one-minor-newer-than-the-brokers) pages say what to do.
 

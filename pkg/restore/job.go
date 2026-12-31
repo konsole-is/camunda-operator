@@ -280,18 +280,30 @@ func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[strin
 		constraint.LabelSelector = selectRestorePodsToo(constraint.LabelSelector, brokerLabels, restoreLabels)
 	}
 
-	if pod.Affinity == nil || pod.Affinity.PodAntiAffinity == nil {
+	placeTerms := func(required []corev1.PodAffinityTerm, preferred []corev1.WeightedPodAffinityTerm) {
+		for i := range required {
+			term := &required[i]
+			term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+		}
+		for i := range preferred {
+			term := &preferred[i].PodAffinityTerm
+			term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+		}
+	}
+	if pod.Affinity == nil {
 		return
 	}
-
-	rules := pod.Affinity.PodAntiAffinity
-	for i := range rules.RequiredDuringSchedulingIgnoredDuringExecution {
-		term := &rules.RequiredDuringSchedulingIgnoredDuringExecution[i]
-		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+	if rules := pod.Affinity.PodAffinity; rules != nil {
+		placeTerms(
+			rules.RequiredDuringSchedulingIgnoredDuringExecution,
+			rules.PreferredDuringSchedulingIgnoredDuringExecution,
+		)
 	}
-	for i := range rules.PreferredDuringSchedulingIgnoredDuringExecution {
-		term := &rules.PreferredDuringSchedulingIgnoredDuringExecution[i].PodAffinityTerm
-		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+	if rules := pod.Affinity.PodAntiAffinity; rules != nil {
+		placeTerms(
+			rules.RequiredDuringSchedulingIgnoredDuringExecution,
+			rules.PreferredDuringSchedulingIgnoredDuringExecution,
+		)
 	}
 }
 
