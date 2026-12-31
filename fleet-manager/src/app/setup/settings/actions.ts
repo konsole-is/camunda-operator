@@ -15,8 +15,8 @@ export async function saveSettings(
   patch: Partial<Settings>,
   resourceVersion: string,
 ): Promise<WriteResult> {
-  await requireAction("admin");
-  return updateSettings(patch, resourceVersion);
+  const person = await requireAction("admin");
+  return updateSettings(person, patch, resourceVersion);
 }
 
 /** testGitConnection tests the saved Git settings. */

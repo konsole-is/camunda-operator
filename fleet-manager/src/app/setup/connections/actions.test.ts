@@ -7,6 +7,7 @@ import { REGISTRATION_LABEL } from "@/lib/labels";
 import type { ContractKind } from "@/lib/usage";
 import type { Change } from "@/lib/write/types";
 import { fakeWriter } from "../../../../test/fakes/writer";
+import { captureWriteLog } from "../../../../test/fakes/write-log";
 import { applyContractChange, previewContractChange } from "./actions";
 
 vi.mock("@/lib/write/writer", () => import("../../../../test/fakes/writer"));
@@ -689,6 +690,20 @@ describe("applyContractChange", () => {
       expect((await applyContractChange(change)).ok).toBe(true);
       expect(fakeWriter.applied).toEqual([change]);
     });
+  });
+
+  it("gives a refused delete one log line, and its preview none", async () => {
+    const change = remove("ObjectStorageConfig", "team-a", "backups");
+    const lines = captureWriteLog();
+    await previewContractChange(change);
+    expect(lines()).toEqual([]);
+    await applyContractChange(change);
+    expect(lines()).toEqual([
+      expect.objectContaining({
+        intent: change.intent,
+        result: ["Forbidden"],
+      }),
+    ]);
   });
 });
 

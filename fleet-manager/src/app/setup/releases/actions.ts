@@ -33,9 +33,9 @@ export async function previewReleaseChange(change: Change): Promise<Preview> {
  */
 export async function applyReleaseChange(change: Change): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const errors = await deleteRefusals(change, releaseSchema, releaseRule);
-  if (errors.length > 0) return { ok: false, errors };
-  return runChange(person, change, releaseSchema);
+  return runChange(person, change, releaseSchema, (c) =>
+    deleteRefusals(c, releaseSchema, releaseRule),
+  );
 }
 
 const releaseRule: DeleteRule<typeof RELEASE_SOURCE_KINDS> = {

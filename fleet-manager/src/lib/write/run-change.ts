@@ -24,6 +24,7 @@ import {
 import { existsError, staleError } from "./errors";
 import { MAX_KEEP_PATHS } from "./ownership";
 import { newNamespaceRefusals } from "./new-namespace";
+import { recordWrite } from "./record";
 import { refKey, refOf } from "./refs";
 import { releaseNamespaceRefusals } from "./release-namespace";
 import type {
@@ -296,39 +297,47 @@ export async function runClaimDelete(
   input: unknown,
   kind: ClaimKind,
 ): Promise<WriteResult> {
-  const checked = await checkedChange(person, input, claimDeleteSchema(kind));
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  const { change } = checked;
-  const ref = change.delete![0];
-  try {
-    const writer = await getWriter();
-    for (let attempt = 0; attempt < CLAIM_DELETE_ATTEMPTS; attempt++) {
-      const live = await readLive(ref);
-      const refusal =
-        reviewRefusalOf(change, ref, live) ??
-        (await cleanupRefusalOf(ref, live!, writer.mode));
-      if (refusal !== undefined) return { ok: false, errors: [refusal] };
-      if (writer.mode === "git") return await writer.apply(change);
-      const result = await writer.apply({
-        ...change,
-        preconditions: { [refKey(ref)]: live!.metadata.resourceVersion ?? "" },
-      });
-      if (result.ok || !result.errors.every((e) => e.code === "Stale"))
-        return result;
+  return recordWrite(person, input, async (began) => {
+    const checked = await checkedChange(person, input, claimDeleteSchema(kind));
+    if ("errors" in checked) return { ok: false, errors: checked.errors };
+    const { change } = checked;
+    const ref = change.delete![0];
+    try {
+      const writer = await getWriter();
+      began(writer.mode);
+      for (let attempt = 0; attempt < CLAIM_DELETE_ATTEMPTS; attempt++) {
+        const live = await readLive(ref);
+        const refusal =
+          reviewRefusalOf(change, ref, live) ??
+          (await cleanupRefusalOf(ref, live!, writer.mode));
+        if (refusal !== undefined) return { ok: false, errors: [refusal] };
+        if (writer.mode === "git") return await writer.apply(change, person);
+        const result = await writer.apply(
+          {
+            ...change,
+            preconditions: {
+              [refKey(ref)]: live!.metadata.resourceVersion ?? "",
+            },
+          },
+          person,
+        );
+        if (result.ok || !result.errors.every((e) => e.code === "Stale"))
+          return result;
+      }
+    } catch (error) {
+      return { ok: false, errors: [unavailable(error)] };
     }
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return {
-    ok: false,
-    errors: [
-      {
-        code: "Stale",
-        message: `The ${ref.kind} ${ref.name} kept changing during the delete. Delete it again.`,
-        ref,
-      },
-    ],
-  };
+    return {
+      ok: false,
+      errors: [
+        {
+          code: "Stale",
+          message: `The ${ref.kind} ${ref.name} kept changing during the delete. Delete it again.`,
+          ref,
+        },
+      ],
+    };
+  });
 }
 
 /**
@@ -466,15 +475,7 @@ export async function runClaimMove(
   person: Person,
   input: unknown,
 ): Promise<WriteResult> {
-  const checked = await checkedChange(person, input, claimBatchChangeSchema);
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  try {
-    const refusals = await moveRefusalsOf(checked.change);
-    if (refusals.length > 0) return { ok: false, errors: refusals };
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return runChange(person, checked.change, claimBatchChangeSchema);
+  return runChange(person, input, claimBatchChangeSchema, moveRefusalsOf);
 }
 
 /**
@@ -667,16 +668,15 @@ export async function runBackupChange(
   cluster: { namespace: string; name: string },
   input: unknown,
 ): Promise<WriteResult> {
-  const schema = backupChangeSchema(cluster);
-  const checked = await checkedChange(person, input, schema);
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  try {
-    const refusal = await backupRefusalOf(cluster, checked.change);
-    if (refusal !== undefined) return { ok: false, errors: [refusal] };
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
-  return runChange(person, checked.change, schema);
+  return runChange(
+    person,
+    input,
+    backupChangeSchema(cluster),
+    async (change) => {
+      const refusal = await backupRefusalOf(cluster, change);
+      return refusal === undefined ? [] : [refusal];
+    },
+  );
 }
 
 const RESTORE_OF = {
@@ -1001,23 +1001,32 @@ function onlyKeys(object: object, keys: readonly string[]): boolean {
 /**
  * runChange is the one helper that a server action calls to write. It
  * checks input with schema, applies it for person with the writer of
- * getWriter, and returns the result. It never throws: input that schema
- * refuses gives one Invalid per issue, an object that
- * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden, and a writer that throws
- * gives Unavailable.
+ * getWriter, logs one line for it, and returns the result. It never throws:
+ * input that schema refuses gives one Invalid per issue, an object that
+ * releaseNamespaceRefusals or newNamespaceRefusals names gives Forbidden,
+ * and a check or a writer that throws gives Unavailable. refusalsOf gives
+ * the errors of a change that the caller refuses, or none.
  */
 export async function runChange(
   person: Person,
   input: unknown,
   schema: z.ZodType<Change> = changeSchema,
+  refusalsOf?: (change: Change) => Promise<ApiError[]>,
 ): Promise<WriteResult> {
-  const checked = await checkedChange(person, input, schema);
-  if ("errors" in checked) return { ok: false, errors: checked.errors };
-  try {
-    return await (await getWriter()).apply(checked.change);
-  } catch (error) {
-    return { ok: false, errors: [unavailable(error)] };
-  }
+  return recordWrite(person, input, async (began) => {
+    try {
+      const checked = await checkedChange(person, input, schema);
+      if ("errors" in checked) return { ok: false, errors: checked.errors };
+      const { change } = checked;
+      const refusals = (await refusalsOf?.(change)) ?? [];
+      if (refusals.length > 0) return { ok: false, errors: refusals };
+      const writer = await getWriter();
+      began(change.directOnly ? "direct" : writer.mode);
+      return await writer.apply(change, person);
+    } catch (error) {
+      return { ok: false, errors: [unavailable(error)] };
+    }
+  });
 }
 
 /**

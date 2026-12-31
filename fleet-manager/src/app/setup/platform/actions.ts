@@ -39,13 +39,9 @@ export async function applyPlatformConfigChange(
   change: Change,
 ): Promise<WriteResult> {
   const person = await requireAction("admin");
-  const errors = await deleteRefusals(
-    change,
-    platformConfigSchema,
-    platformRule,
+  return runChange(person, change, platformConfigSchema, (c) =>
+    deleteRefusals(c, platformConfigSchema, platformRule),
   );
-  if (errors.length > 0) return { ok: false, errors };
-  return runChange(person, change, platformConfigSchema);
 }
 
 const platformRule: DeleteRule<typeof PLATFORM_SOURCE_KINDS> = {
