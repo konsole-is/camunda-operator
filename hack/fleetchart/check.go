@@ -619,14 +619,20 @@ func checkPublicAccess(c chart, login bool) []string {
 	return problems
 }
 
-// selectsOnlyLogin reports whether the selector matches the pod of c, and no
-// longer matches it without loginLabel.
+// selectsOnlyLogin reports whether the selector matches the pod of c, and has
+// each label of the Deployment selector and loginLabel. A selector with fewer
+// labels can match a pod of another release.
 func selectsOnlyLogin(c chart, selector labels.Selector) bool {
-	pod := c.deployment.Spec.Template.Labels
-	without := maps.Clone(pod)
-	delete(without, loginLabel)
+	spec := c.deployment.Spec
+	if spec.Selector == nil {
+		return false
+	}
 
-	return selector.Matches(labels.Set(pod)) && !selector.Matches(labels.Set(without))
+	want := map[string]string{loginLabel: "true"}
+	maps.Copy(want, spec.Selector.MatchLabels)
+
+	return selector.String() == labels.SelectorFromSet(want).String() &&
+		selector.Matches(labels.Set(spec.Template.Labels))
 }
 
 func leadsToApp(c chart, ports []corev1.ServicePort) bool {

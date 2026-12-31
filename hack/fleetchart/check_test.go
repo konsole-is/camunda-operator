@@ -791,6 +791,11 @@ func TestCheckEnabledRequiresThePublicObjectsToSelectOnlyAPodWithLogin(t *testin
 		"a pod without login too": appLabels,
 		"another pod":             {"fleet.camunda.io/login": "true", "app.kubernetes.io/component": "other"},
 		"each pod":                nil,
+		"a pod with login of another release": {
+			"fleet.camunda.io/login":      "true",
+			"app.kubernetes.io/component": "fleet-manager",
+		},
+		"each pod with login": {"fleet.camunda.io/login": "true"},
 	}
 	for name, selector := range tests {
 		t.Run(name, func(t *testing.T) {
