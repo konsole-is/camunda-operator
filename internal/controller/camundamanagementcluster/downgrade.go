@@ -165,10 +165,10 @@ func (r *Reconciler) observeVersions(
 			if w.target == "" {
 				obj = nil
 			} else if owner := metav1.GetControllerOf(obj); owner != nil {
-				return nil, false, &conditions.PreCheckFailure{
-					Reason:  v1.ReasonInvalidReference,
-					Message: fmt.Sprintf("%s is controlled by %s %s", w.name, owner.Kind, owner.Name),
-				}
+				return nil, false, conditions.NewUnwatchedFailure(
+					v1.ReasonInvalidReference,
+					fmt.Sprintf("%s is controlled by %s %s", w.name, owner.Kind, owner.Name),
+				)
 			}
 		}
 		v := parseVersion(workloadBaseline(obj, w))
@@ -183,14 +183,15 @@ func (r *Reconciler) observeVersions(
 			}
 		}
 		if v == nil {
-			return nil, false, &conditions.PreCheckFailure{
-				Reason: v1.ReasonInvalidReference,
-				Message: fmt.Sprintf(
-					"Cannot verify the version of %s. Set %s to its verified version on that workload.",
-					w.name,
-					components.ManagementVersionAnnotation,
-				),
+			message := fmt.Sprintf(
+				"Cannot verify the version of %s. Set %s to its verified version on that workload.",
+				w.name,
+				components.ManagementVersionAnnotation,
+			)
+			if obj != nil && !metav1.IsControlledBy(obj, mc) {
+				return nil, false, conditions.NewUnwatchedFailure(v1.ReasonInvalidReference, message)
 			}
+			return nil, false, &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: message}
 		}
 		recorded := rememberHigherVersion(mc, w, v)
 		if w.target == "" {

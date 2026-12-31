@@ -212,6 +212,18 @@ describe("management rollout", () => {
       },
     });
   });
+  it("rejects a stale refusal after the release returns to the applied version", () => {
+    const data = managementFixtures();
+    const plane = data.planes[0];
+    Object.assign(plane.status!.conditions![0], {
+      status: "False",
+      reason: "VersionDowngradeRefused",
+    });
+    const rows = rolloutRows(data.releases[0], data);
+    expect(planMove(rows, true)).toBeUndefined();
+    expect(rows[0].action).toBeUndefined();
+  });
+
   it("offers a confirmation on the current release after an in-place downgrade refusal", () => {
     const data = managementFixtures();
     data.releases[0].spec.hub = { version: "8.10.7" };

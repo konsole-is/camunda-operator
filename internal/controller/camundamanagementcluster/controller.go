@@ -288,11 +288,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: time.Millisecond}, nil
 	}
 	if err != nil {
-		failure, err := r.precheckFailure(ctx, &mc, err)
-		if err != nil {
-			return ctrl.Result{}, err
+		failure, checkErr := r.precheckFailure(ctx, &mc, err)
+		if checkErr != nil {
+			return ctrl.Result{}, checkErr
 		}
-		return r.reconcileUnresolved(ctx, &mc, failure)
+		var unwatched *conditions.UnwatchedPreCheckFailure
+		return r.reconcileUnresolved(ctx, &mc, failure, errors.As(err, &unwatched))
 	}
 
 	// The realm goes before anything that would touch it: the components
@@ -438,6 +439,7 @@ func (r *Reconciler) reconcileUnresolved(
 	ctx context.Context,
 	mc *v1.CamundaManagementCluster,
 	failure *conditions.PreCheckFailure,
+	unwatched bool,
 ) (ctrl.Result, error) {
 	conditions.Stage(mc, conditions.Failed(mc, failure))
 
@@ -462,7 +464,7 @@ func (r *Reconciler) reconcileUnresolved(
 		// on its own.
 		return ctrl.Result{}, errors.Join(sweepErr, callbackErr, releaseErr)
 	}
-	if retry || heldRealm || removalRefused {
+	if unwatched || retry || heldRealm || removalRefused {
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 

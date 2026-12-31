@@ -213,6 +213,32 @@ describe("PlaneView", () => {
     ).toContain("Rollout pending");
   });
 
+  it.each([
+    [true, 1, "True", "Suspended", "Suspension pending"],
+    [true, 2, "False", "Suspending", "Suspending"],
+    [true, 2, "False", "WriteFailed", "Unhealthy (WriteFailed)"],
+    [true, 2, "True", "Suspended", "Suspended"],
+    [false, 2, "False", "Scaling", "Rollout in progress"],
+  ] as const)(
+    "shows %s at generation %i with Ready=%s and %s as %s",
+    (suspend, observedGeneration, status, reason, expected) => {
+      const plane = planeOf({});
+      plane.metadata.generation = 2;
+      plane.spec.suspend = suspend;
+      plane.status = {
+        observedGeneration,
+        conditions: [
+          { ...condition("Ready", status, reason), observedGeneration },
+        ],
+      };
+      render(<PlaneView data={data({ plane })} />);
+      const section = screen.getByRole("region", {
+        name: "Management release",
+      });
+      expect(within(section).getByText(expected)).toBeTruthy();
+    },
+  );
+
   it("reports an unhealthy plane even when the release exists and all versions match", () => {
     const plane = planeOf({});
     plane.spec.releaseRef = "next";

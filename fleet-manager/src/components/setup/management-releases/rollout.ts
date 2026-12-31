@@ -225,7 +225,8 @@ function block(row: RolloutRow, data: ManagementData): string | undefined {
   if (database.block) return database.block;
   if (!ready || (ready.status !== "True" && !refused))
     return "Wait for the plane to become ready.";
-  if (source === name && !refused) return "Already on this release.";
+  if (source === name && (!refused || !row.lowered.length))
+    return "Already on this release.";
 }
 
 /** A refused downgrade can refer to an app ahead of status.versions after a partial rollout. */
@@ -253,16 +254,7 @@ export function rolloutRows(
       row.reason = unread.length
         ? `Wait for current data from ${unread.join(", ")}.`
         : block(row, data);
-      if (!row.reason) {
-        const refused = plane.status?.conditions?.some(
-          (c) => c.type === "Ready" && c.reason === "VersionDowngradeRefused",
-        );
-        row.action =
-          row.lowered.length ||
-          (row.source === release.metadata.name && refused)
-            ? "downgrade"
-            : "move";
-      }
+      if (!row.reason) row.action = row.lowered.length ? "downgrade" : "move";
       return row;
     })
     .sort((a, b) => byCodeUnit(a.key, b.key));

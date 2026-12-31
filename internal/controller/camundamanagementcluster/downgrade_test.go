@@ -33,6 +33,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundamanagementcluster"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/keycloak"
 )
 
@@ -98,6 +99,19 @@ func TestRestoredDeploymentNeedsDowngradeApprovalBeforeAdoption(t *testing.T) {
 	require.NoError(t, c.Update(ctx, console))
 	_, err = r.guardVersions(ctx, mc)
 	require.ErrorContains(t, err, "controlled by CamundaManagementCluster west")
+	var unwatched *conditions.UnwatchedPreCheckFailure
+	require.ErrorAs(t, err, &unwatched)
+
+	console.OwnerReferences = nil
+	console.Spec.Template.Spec.Containers[0].Image = "mirror/console@sha256:abc"
+	require.NoError(t, c.Update(ctx, console))
+	_, err = r.guardVersions(ctx, mc)
+	require.ErrorAs(t, err, &unwatched)
+	require.ErrorContains(t, err, components.ManagementVersionAnnotation)
+	console.Annotations = map[string]string{components.ManagementVersionAnnotation: "8.9.132"}
+	require.NoError(t, c.Update(ctx, console))
+	_, err = r.guardVersions(ctx, mc)
+	require.NoError(t, err)
 }
 
 func TestDisabledAppNeedsAKnownVersionBeforeDeletion(t *testing.T) {

@@ -14,18 +14,32 @@ type Claim = Resource<"CamundaManagementClusterClaim">;
 
 function readiness(plane: Plane, pending: boolean) {
   const ready = plane.status?.conditions?.find((c) => c.type === "Ready");
-  if (plane.spec.suspend) return "Suspended";
+  const generation = plane.metadata.generation;
   if (
-    plane.metadata.generation !== undefined &&
-    plane.metadata.generation !== plane.status?.observedGeneration
+    generation !== undefined &&
+    (generation !== plane.status?.observedGeneration ||
+      (ready?.observedGeneration !== undefined &&
+        generation !== ready.observedGeneration))
   )
-    return "Rollout pending";
+    return plane.spec.suspend ? "Suspension pending" : "Rollout pending";
   if (!ready || ready.status === "Unknown") return "Waiting for readiness";
-  if (ready.status === "True") return pending ? "Rollout pending" : "Ready";
+  if (ready.status === "True") {
+    if (plane.spec.suspend)
+      return currentCondition(plane)?.reason === "Suspended"
+        ? "Suspended"
+        : "Suspension pending";
+    return pending ? "Rollout pending" : "Ready";
+  }
+  if (ready.reason === "Suspending") return "Suspending";
   if (
-    ["Progressing", "Updating", "RollingOut", "Migrating", "Creating"].includes(
-      ready.reason,
-    )
+    [
+      "Progressing",
+      "Updating",
+      "RollingOut",
+      "Migrating",
+      "Creating",
+      "Scaling",
+    ].includes(ready.reason)
   )
     return "Rollout in progress";
   return `Unhealthy (${ready.reason})`;
