@@ -118,7 +118,7 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 	// container mounts, and without it the restore cannot reach the backup
 	// store over TLS.
 	pod.InitContainers = keepTrustStore(pod.InitContainers)
-	placeLikeBrokers(&pod, in.Target.StatefulSet.Spec.Template.Labels, podLabels)
+	placeLikeBrokers(&pod, in.Target.StatefulSet.Spec.Template.Labels, labels.Merge(podLabels, jobPodLabels))
 	pod.Volumes = append(
 		slices.Clone(pod.Volumes),
 		corev1.Volume{
@@ -266,10 +266,19 @@ func keepTrustStore(containers []corev1.Container) []corev1.Container {
 	return nil
 }
 
-// placeLikeBrokers makes each placement rule of pod that counts the brokers
-// count the restore pods too. Without it, the recreated volumes can land where
-// the brokers cannot start: with a WaitForFirstConsumer storage class, a volume
-// binds where its restore pod runs.
+// jobPodLabels holds the labels that Kubernetes sets on the pod of a Job. Their
+// values are empty here, because Kubernetes sets another value for each Job.
+var jobPodLabels = map[string]string{
+	batchv1.JobNameLabel:       "",
+	batchv1.ControllerUidLabel: "",
+	"job-name":                 "",
+	"controller-uid":           "",
+}
+
+// placeLikeBrokers makes each placement rule of pod count the restore pods if
+// and only if it counts the brokers. Without it, the recreated volumes can land
+// where the brokers cannot start: with a WaitForFirstConsumer storage class, a
+// volume binds where its restore pod runs.
 //
 // The scheduler does not count a pod that completed, so the rules hold only
 // between restore pods that run at the same time. pod must share no rule with
@@ -277,13 +286,20 @@ func keepTrustStore(containers []corev1.Container) []corev1.Container {
 func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[string]string) {
 	for i := range pod.TopologySpreadConstraints {
 		constraint := &pod.TopologySpreadConstraints[i]
-		constraint.LabelSelector = selectRestorePodsToo(constraint.LabelSelector, brokerLabels, restoreLabels)
-		constraint.MatchLabelKeys = withoutJobKeys(constraint.MatchLabelKeys)
+		constraint.MatchLabelKeys = resolveMatchKeys(
+			constraint.LabelSelector, constraint.MatchLabelKeys, metav1.LabelSelectorOpIn, brokerLabels, restoreLabels,
+		)
+		constraint.LabelSelector = selectRestorePodsAsBrokers(constraint.LabelSelector, brokerLabels, restoreLabels)
 	}
 
 	placeTerm := func(term *corev1.PodAffinityTerm) {
-		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
-		term.MatchLabelKeys = withoutJobKeys(term.MatchLabelKeys)
+		term.MatchLabelKeys = resolveMatchKeys(
+			term.LabelSelector, term.MatchLabelKeys, metav1.LabelSelectorOpIn, brokerLabels, restoreLabels,
+		)
+		term.MismatchLabelKeys = resolveMatchKeys(
+			term.LabelSelector, term.MismatchLabelKeys, metav1.LabelSelectorOpNotIn, brokerLabels, restoreLabels,
+		)
+		term.LabelSelector = selectRestorePodsAsBrokers(term.LabelSelector, brokerLabels, restoreLabels)
 	}
 	placeTerms := func(required []corev1.PodAffinityTerm, preferred []corev1.WeightedPodAffinityTerm) {
 		for i := range required {
@@ -310,16 +326,60 @@ func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[strin
 	}
 }
 
-// selectRestorePodsToo returns a selector for the pods of selector and the pods
-// with the labels restoreLabels. It returns selector itself when selector does
-// not select the brokers. restoreLabels must hold each key of brokerLabels.
-func selectRestorePodsToo(
+// resolveMatchKeys returns the keys of a broker rule that mean the same on a
+// restore pod. Kubernetes takes the value of such a key from the pod that it
+// places, and it ignores a key that the pod does not have. A key with another
+// value on the brokers goes into selector, with that value and operator.
+func resolveMatchKeys(
+	selector *metav1.LabelSelector,
+	keys []string,
+	operator metav1.LabelSelectorOperator,
+	brokerLabels, restoreLabels map[string]string,
+) []string {
+	// Kubernetes refuses these keys on a rule without a selector.
+	if selector == nil {
+		return keys
+	}
+
+	var same []string
+	for _, key := range keys {
+		value, onBroker := brokerLabels[key]
+		restoreValue, onRestore := restoreLabels[key]
+		switch {
+		case onBroker && value != restoreValue:
+			selector.MatchExpressions = append(selector.MatchExpressions, metav1.LabelSelectorRequirement{
+				Key: key, Operator: operator, Values: []string{value},
+			})
+		case onBroker || !onRestore:
+			same = append(same, key)
+		}
+	}
+
+	return same
+}
+
+// selectRestorePodsAsBrokers returns a selector for the pods of selector that
+// has the pods with the labels restoreLabels if and only if it has the brokers.
+// restoreLabels must hold each key of brokerLabels.
+func selectRestorePodsAsBrokers(
 	selector *metav1.LabelSelector,
 	brokerLabels, restoreLabels map[string]string,
 ) *metav1.LabelSelector {
 	parsed, err := metav1.LabelSelectorAsSelector(selector)
-	if err != nil || !parsed.Matches(k8slabels.Set(brokerLabels)) || parsed.Matches(k8slabels.Set(restoreLabels)) {
+	if err != nil {
 		return selector
+	}
+	hasBrokers := parsed.Matches(k8slabels.Set(brokerLabels))
+	if hasBrokers == parsed.Matches(k8slabels.Set(restoreLabels)) {
+		return selector
+	}
+	if !hasBrokers {
+		narrower := selector.DeepCopy()
+		narrower.MatchExpressions = append(narrower.MatchExpressions, metav1.LabelSelectorRequirement{
+			Key: labels.ComponentKey, Operator: metav1.LabelSelectorOpNotIn, Values: []string{ComponentRestore},
+		})
+
+		return narrower
 	}
 
 	wider := selector.DeepCopy()
@@ -363,21 +423,6 @@ func selectRestorePodsToo(
 	wider.MatchExpressions = expressions
 
 	return wider
-}
-
-// withoutJobKeys returns the matchLabelKeys of a broker rule without the labels
-// that Kubernetes sets on the pod of a Job. Their values differ for each Job, so
-// with such a key a restore pod does not count the others. A broker has none of
-// them, so its rule ignores these keys.
-func withoutJobKeys(keys []string) []string {
-	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
-		switch key {
-		case batchv1.JobNameLabel, batchv1.ControllerUidLabel, "job-name", "controller-uid":
-			return true
-		}
-
-		return false
-	})
 }
 
 // JobSelector returns the labels that select the Jobs that BuildJob renders for
