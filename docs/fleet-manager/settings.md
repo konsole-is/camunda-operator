@@ -23,6 +23,8 @@ helm upgrade --install camunda-operator \
   --set fleetManager.settings.prometheus.url=http://prometheus.monitoring:9090
 ```
 
+Use this command for a new release. For an existing release, add these values to its values file and upgrade with the whole file. A command without the values of the [login](sign-in.md#turn-login-on) turns login off.
+
 The fleet manager creates the ConfigMap from these values the first time that it reads its settings. After that, a `helm upgrade` with other `fleetManager.settings.*` values does not change the ConfigMap. Use the Settings page or edit the ConfigMap instead.
 
 ## Settings

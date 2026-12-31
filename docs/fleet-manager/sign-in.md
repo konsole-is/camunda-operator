@@ -9,7 +9,8 @@ Each person who signs in gets one of two roles from their groups at the provider
 | What a person can do | Cluster manager | Admin |
 | --- | --- | --- |
 | See every cluster and management plane, with logs and metrics | yes | yes |
-| Create them, also in a new namespace | yes | yes |
+| Create them | yes | yes |
+| Create a namespace with them, when the environment [allows it](environments.md#namespace-creation) | yes | yes |
 | Change, suspend, delete, back up, and restore them, except those that show **Not managed** | yes | yes |
 | Use the **Setup** pages: environments, presets, releases, classes, connections, plugins, and settings | no | yes |
 
