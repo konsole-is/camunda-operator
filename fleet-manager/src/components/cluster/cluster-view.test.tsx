@@ -73,7 +73,13 @@ vi.mock("@/lib/observe/use-observe", () => ({
           backend: "Elasticsearch",
           shared: false,
           window: { start: 0, end: 3600000, stepSeconds: 30 },
-          volumes: [{ name: "data-es-0", used: [], free: [] }],
+          volumes: [
+            {
+              name: ref?.request ? "request-es-0" : "data-es-0",
+              used: [],
+              free: [],
+            },
+          ],
         },
       };
   },
@@ -1785,17 +1791,43 @@ describe("Component detail", () => {
     ],
   };
 
-  it.each([false, true])(
-    "opens one Secondary storage card with volume metrics, with a claim selection %s",
-    async (selection) => {
+  it.each([
+    ["no selection", undefined, "data-es-0"],
+    ["a request", fixtureRequests, "request-es-0"],
+    ["a missing request", [], "data-es-0"],
+    [
+      "empty In values",
+      [
+        fixtureRequest("secondary-storage", {
+          podSelector: {
+            matchExpressions: [{ key: "app", operator: "In", values: [] }],
+          },
+        }),
+      ],
+      "data-es-0",
+    ],
+    [
+      "an invalid request selector",
+      [
+        fixtureRequest("secondary-storage", {
+          podSelector: {
+            matchExpressions: [{ key: "app", operator: "in", values: ["es"] }],
+          },
+        }),
+      ],
+      "data-es-0",
+    ],
+  ] as const)(
+    "opens one Secondary storage card with volume metrics for %s",
+    async (state, requests, volume) => {
       render(
         view({
           initial: data({
             ...managed,
-            ...(selection && {
+            ...(requests && {
               claims: [fixtureClaim()],
               sections: coreSections,
-              requests: fixtureRequests,
+              requests: [...requests],
               registrations: fixtureRegistrations,
             }),
           }),
@@ -1803,10 +1835,17 @@ describe("Component detail", () => {
       );
       await open("Secondary storage");
       const storage = detail("Secondary storage");
+      if (
+        state === "an invalid request selector" ||
+        state === "empty In values"
+      )
+        expect(
+          within(storage).getByText(/pod selector of the request is not valid/),
+        ).toBeTruthy();
       await userEvent.click(
         within(storage).getByRole("tab", { name: "Metrics" }),
       );
-      expect(within(storage).getByText("data-es-0")).toBeTruthy();
+      expect(within(storage).getByText(volume)).toBeTruthy();
     },
   );
 

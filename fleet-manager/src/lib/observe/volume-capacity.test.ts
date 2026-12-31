@@ -786,6 +786,10 @@ describe("Volume capacity", () => {
 
   it.each([
     ["an external contract", { metadata: { namespace, name: "contract" } }],
+    [
+      "a different controller kind",
+      published("contract", "DatabaseServer", "es"),
+    ],
     ["a replaced server", published("contract", "SearchServer", "es", "old")],
     ["another server", published("contract", "SearchServer", "other")],
   ])("omits capacity for %s", async (_, contract) => {

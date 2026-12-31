@@ -3,6 +3,7 @@ import type { ConditionRow } from "@/components/fleet/conditions-table";
 import { NotRead } from "@/components/fleet/not-read";
 import type { SectionComponent } from "@/lib/claims/sections";
 import type { Resource } from "@/lib/k8s/kinds";
+import { parseSelector } from "@/lib/k8s/selector";
 import { labelSelectorString } from "@/lib/labels";
 import { conditionsOf } from "@/lib/policy";
 import { ComponentDetail } from "./component-detail";
@@ -46,6 +47,9 @@ export function SectionComponentDetail({
     registrations.find((r) => r.metadata?.name === registration)?.spec.label ??
     registration;
   const request = component.request;
+  const storageMetrics = storageCluster
+    ? { cluster: storageCluster, component: "storage" as const }
+    : undefined;
   const ready = component.condition as ConditionRow | undefined;
   const unread = requestsError !== undefined || requestsStale;
   const why =
@@ -63,11 +67,7 @@ export function SectionComponentDetail({
         title={component.label}
         subtitle={subtitle}
         namespace={namespace}
-        metrics={
-          storageCluster
-            ? { cluster: storageCluster, component: "storage" }
-            : undefined
-        }
+        metrics={storageMetrics}
         eventRefs={[]}
         conditions={[]}
         ready={ready}
@@ -90,7 +90,7 @@ export function SectionComponentDetail({
   }
 
   const name = request.metadata?.name ?? "";
-  const pods = podSelectorOf(request);
+  const pods = podSelectorOf(request, storageMetrics !== undefined);
   const read = conditionsOf(request.status?.conditions);
   return (
     <ComponentDetail
@@ -98,7 +98,9 @@ export function SectionComponentDetail({
       subtitle={subtitle}
       namespace={namespace}
       podSelector={pods.selector}
-      metrics={{ request: name }}
+      metrics={
+        pods.error && storageMetrics ? storageMetrics : { request: name }
+      }
       controllerLogs={{
         registration: request.spec.registration,
         request: { namespace, name },
@@ -128,15 +130,19 @@ export function SectionComponentDetail({
   );
 }
 
-// podSelectorOf reads the pod selector of request. The CRD does not limit
-// the operator of a match expression, so a plugin can write one that
-// labelSelectorString refuses.
-function podSelectorOf(request: Resource<"PluginRequest">): {
+// A plugin can write a selector such as "app in ()" that formats as text
+// but fails when the metrics server parses it.
+function podSelectorOf(
+  request: Resource<"PluginRequest">,
+  checkStorageSelector: boolean,
+): {
   selector?: string;
   error?: string;
 } {
   try {
-    return { selector: labelSelectorString(request.status?.podSelector) };
+    const selector = labelSelectorString(request.status?.podSelector);
+    if (checkStorageSelector) parseSelector(selector);
+    return { selector };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
   }
