@@ -16,6 +16,22 @@ A cluster that has a claim also has **Change topology**, as [Change the topology
 
 ![The Overview tab of the cluster orders with the topology, the component cards, and the Secondary storage card.](images/cluster-page-overview.png)
 
+## Health history
+
+On **Overview**, look below **Components** for **Health history**. The first row shows when the cluster was ready. Compare it with the rows for the components in use. In **Range**, select the last hour, 6 hours, or 24 hours.
+
+Select **Cluster** or a component name to see the start and end of each interval in UTC. Tap the name or use Tab to reach it and press Enter.
+
+For all three ranges, the panel samples readiness every 30 seconds. Set Prometheus to scrape the operator at least every 30 seconds. The panel can miss a short outage that starts and ends between scrapes or between samples.
+
+Only **Not ready** counts toward the time that the cluster was not ready. During a [suspension](../crds/camundacluster.md#suspend-and-pause), **Suspended** takes precedence over a component failure. **No data** marks a gap in the readings or an unknown state. It also marks conflicting states with the same transition time.
+
+For PostgreSQL, **Secondary storage** shows **Ready** only when both the [DatabaseConfig](../crds/databaseconfig.md) and its [DatabaseServerConfig](../crds/databaseserverconfig.md#server-probe) are ready. If either reports a failure, the row shows **Not ready** even if the other reading is missing. Otherwise, a missing or unknown reading gives **No data**.
+
+The operator checks a reachable PostgreSQL server every 10 minutes. It retries a failed connection after 30 seconds. An outage between checks can go unnoticed.
+
+Without `prometheus.url` in [Settings](settings.md), the page omits **Health history**. If Prometheus does not answer, the panel says so. If you see **No health data**, make sure that Prometheus collects the [condition metric](../observability.md#metrics) from the operator.
+
 ## Before the cluster exists
 
 The cluster appears when each option that fills a setting of the cluster gives its values, as the **Outputs** box of that option shows. For a built-in option, this takes seconds. For a cloud option, it can take minutes.
@@ -43,6 +59,16 @@ On the **Overview** tab, select a card, for example **Brokers**, to open that co
 An app that runs inside another process, such as Operate inside the gateway, shows **Embedded in Gateway**. Its tabs show the pods, the logs, and the events of that process.
 
 The CPU and memory of the pods need metrics-server. The charts need Prometheus at `prometheus.url` of the [settings](settings.md).
+
+### Volume capacity
+
+Open **Brokers** or **Secondary storage** and select **Metrics**. **Volume capacity** lists the persistent volumes of the brokers or the managed Elasticsearch or PostgreSQL server. The fullest volume comes first, by percentage of capacity in use.
+
+Each row shows one persistent volume claim, even when several pods mount it. On a shared server, the figures include all users of the server. Separate PostgreSQL volumes for the write-ahead log (WAL) and tablespaces have their own rows.
+
+Select the last hour, 6 hours, or 24 hours in **Range**. Expand a row to compare used and free space over that time. The change in used space needs readings at both ends of the range.
+
+The panel stays hidden without a Prometheus URL or a mounted volume. An external server has no panel. Gaps mean that Prometheus has no reading for that time. If readings are missing, make sure that Prometheus collects the [volume metrics](settings.md#metrics-of-the-charts) from the kubelet.
 
 ## Storage and access cards
 

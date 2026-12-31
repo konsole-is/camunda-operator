@@ -445,10 +445,10 @@ function ready(database: Resource<"Database">): boolean {
   );
 }
 
-// identityOfServer gives the system identifier of the server only when the
-// last probe reached the endpoint and the Secret that the spec names now, as
-// DatabaseServerConfig.ProbedForCurrentSpec in api/v1 says.
-function identityOfServer(
+/** identityOfServer returns the system identifier only for a probe of
+ * the current endpoint and Secret, as DatabaseServerConfig.ProbedForCurrentSpec
+ * in api/v1 requires. */
+export function identityOfServer(
   config: Resource<"DatabaseServerConfig">,
 ): string | undefined {
   const { spec, status } = config;

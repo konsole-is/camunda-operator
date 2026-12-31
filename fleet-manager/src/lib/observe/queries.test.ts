@@ -247,11 +247,10 @@ describe("inVersionRange", () => {
 });
 
 describe("queriesFor", () => {
-  it("gives the brokers of 8.9 the pod queries and the Camunda queries", () =>
+  it("gives the brokers of 8.9 CPU, memory and Camunda charts alongside volume capacity", () =>
     expect(queriesFor("zeebe", "8.9.4").map((q) => q.label)).toEqual([
       "CPU",
       "Memory",
-      "Disk used",
       "Process instances activated",
       "Records processed",
       "Records exported",
@@ -260,12 +259,11 @@ describe("queriesFor", () => {
     ]));
 
   it.each([["8.10.0"], [undefined]])(
-    "gives the brokers of %j only the pod queries",
+    "gives the brokers of %j only CPU and memory alongside volume capacity",
     (version) =>
       expect(queriesFor("zeebe", version).map((q) => q.label)).toEqual([
         "CPU",
         "Memory",
-        "Disk used",
       ]),
   );
 

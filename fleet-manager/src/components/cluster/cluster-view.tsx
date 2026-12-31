@@ -44,6 +44,11 @@ import { type SectionClaim, sectionComponents } from "@/lib/claims/sections";
 import { clusterFields } from "@/lib/fields";
 import type { WriteMode } from "@/lib/write/types";
 import { mergeCluster } from "@/lib/merge";
+import {
+  blockedFromStorage,
+  managedStorage,
+  storagePublisher,
+} from "@/lib/observe/managed-storage";
 import { usePartitions, usePodUsage } from "@/lib/observe/use-observe";
 import { runningBackup, runningRestore } from "@/lib/policy/backups";
 import { ActionSlot, rowActionsOf } from "./action-slot";
@@ -61,6 +66,7 @@ import {
 import { claimNameOf, claimView } from "./claim";
 import { ClaimTab } from "./claim-tab";
 import { BuiltinStorage } from "./builtin-storage";
+import { ComponentDetail } from "./component-detail";
 import { ClusterComponentDetail } from "./cluster-detail";
 import { ClusterHeader } from "./cluster-header";
 import { ClusterWaiting } from "./cluster-waiting";
@@ -68,6 +74,7 @@ import { ComponentCards } from "./component-card";
 import { ComponentSettings } from "./component-settings";
 import { endpointRows } from "./endpoints";
 import { EndpointsTab } from "./endpoints-tab";
+import { HealthHistory } from "./health-history";
 import { launchLinks } from "./launch";
 import { clusterOptimize } from "./optimize";
 import { OverviewConditions } from "./overview-conditions";
@@ -531,10 +538,27 @@ export function ClusterView({
       ? undefined
       : (environmentObject?.spec?.displayName ?? environmentName);
   const storageContract = storageContractOf(subject.spec);
+  const storageLists = {
+    searchConfigs: answered.has("SearchConfig")
+      ? searchConfigs.items
+      : initial.searchConfigs,
+    searchServers: answered.has("SearchServer")
+      ? searchServers.items
+      : initial.searchServers,
+    databaseConfigs: answered.has("DatabaseConfig")
+      ? databaseConfigs.items
+      : initial.backupStorage.databaseConfigs,
+    databaseServerConfigs: answered.has("DatabaseServerConfig")
+      ? databaseServerConfigs.items
+      : initial.backupStorage.databaseServerConfigs,
+    databaseServers: answered.has("DatabaseServer")
+      ? databaseServers.items
+      : initial.backupStorage.databaseServers,
+  };
   const storageObjects: readonly StorageObject[] =
     storageContract?.kind === "SearchConfig"
-      ? searchConfigs.items
-      : databaseConfigs.items;
+      ? storageLists.searchConfigs
+      : storageLists.databaseConfigs;
   const storageObject =
     storageContract &&
     storageObjects.find((o) => o.metadata?.name === storageContract.name);
@@ -554,6 +578,44 @@ export function ClusterView({
         requests: claimRequests,
       })
     : [];
+  const storage =
+    live && !blockedFromStorage(live)
+      ? managedStorage(
+          storagePublisher(storageObject, storageLists.databaseServerConfigs),
+          storageLists,
+        )
+      : undefined;
+  const storageMetrics = storage
+    ? {
+        cluster: name,
+        component: "storage" as const,
+        storageKey: [
+          live?.metadata.uid,
+          storage.server.metadata.uid,
+          storage.selector,
+        ].join("/"),
+      }
+    : undefined;
+  const storageSection = sectionList.find((s) =>
+    sections.items.some(
+      (section) =>
+        section.metadata.name === s.section &&
+        section.spec.slot === "secondaryStorage",
+    ),
+  );
+  const storageConditions =
+    conditionRows(storage?.server.status?.conditions) ?? [];
+  const storageReady = storageConditions.find((c) => c.type === "Ready");
+  const storageUnread = unreadKinds({
+    errors,
+    stale: clusterStale ? [...stale, "CamundaCluster"] : stale,
+  }).filter(
+    (kind) =>
+      kind === "CamundaCluster" ||
+      kind === storageObject?.kind ||
+      kind === storage?.contract.kind ||
+      kind === storage?.server.kind,
+  );
   const cards = [
     ...(live
       ? componentCards({
@@ -572,10 +634,28 @@ export function ClusterView({
         requestsError === undefined,
     ),
   ];
+  if (storage && !storageSection) {
+    cards.push({
+      id: "storage",
+      label: "Secondary storage",
+      used: true,
+      ...(storageUnread.length
+        ? { unknown: true as const }
+        : { condition: storageReady }),
+      embedded: [],
+      pods: [],
+      numbers: storageUnread.length
+        ? [{ label: "Backend", value: "Not known", severity: "Warning" }]
+        : [{ label: "Backend", value: storage.backend }],
+    });
+  }
   const processConditions: Partial<Record<Process, ConditionLike>> =
     Object.fromEntries(
       cards.flatMap((c) =>
-        c.id !== "optimize" && !isSectionId(c.id) && c.condition
+        c.id !== "optimize" &&
+        c.id !== "storage" &&
+        !isSectionId(c.id) &&
+        c.condition
           ? [[c.id, c.condition]]
           : [],
       ),
@@ -787,10 +867,39 @@ export function ClusterView({
               >
                 All components
               </a>
-              {isSectionId(openId) ? (
+              {(openId === "storage" || openId === storageSection?.id) &&
+              storageUnread.length > 0 ? (
+                <NotRead kinds={storageUnread} />
+              ) : openId === "storage" ? (
+                storage && (
+                  <ComponentDetail
+                    title="Secondary storage"
+                    subtitle={storage.backend}
+                    namespace={ns}
+                    podSelector={storage.selector}
+                    metrics={storageMetrics}
+                    now={clock}
+                    conditions={storageConditions}
+                    ready={storageReady}
+                    eventRefs={[
+                      {
+                        kind: storage.server.kind,
+                        name: storage.server.metadata.name ?? "",
+                        namespace: ns,
+                        uid: storage.server.metadata.uid,
+                      },
+                    ]}
+                  />
+                )
+              ) : isSectionId(openId) ? (
                 openSection && (
                   <SectionComponentDetail
                     component={openSection}
+                    storageMetrics={
+                      storageSection === openSection
+                        ? storageMetrics
+                        : undefined
+                    }
                     registrations={registrations.items}
                     namespace={ns}
                     requestsError={requestsError}
@@ -872,6 +981,13 @@ export function ClusterView({
                 hrefOf={overviewHref}
                 onOpen={openComponent}
               />
+              {live && (
+                <HealthHistory
+                  namespace={ns}
+                  cluster={name}
+                  uid={live.metadata?.uid}
+                />
+              )}
               {/* Without a cluster, ClusterWaiting already names the claim kind. */}
               {claimUnread && live && (
                 <NotRead kinds={["CamundaClusterClaim"]} />

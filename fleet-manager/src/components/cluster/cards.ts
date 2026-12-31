@@ -34,10 +34,9 @@ import {
 export type ProcessCardId = Process | "optimize";
 
 /**
- * CardId names one component card: a process card, or the card of a
- * selection of the claim.
+ * CardId names a process, managed storage, or a selection of the claim.
  */
-export type CardId = ProcessCardId | SectionComponentId;
+export type CardId = ProcessCardId | "storage" | SectionComponentId;
 
 /**
  * CardNumber is one number of a card, as the card shows it. severity marks

@@ -1,9 +1,10 @@
-import { CircleAlert, TriangleAlert } from "lucide-react";
+import { ArrowRight, CircleAlert, TriangleAlert } from "lucide-react";
 import { Fragment, type MouseEvent } from "react";
 import { StatusDot } from "@/components/fleet/status-dot";
 import { breakParts } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import type { CardId, CardNumber, ComponentCardModel } from "./cards";
+import styles from "./component-card.module.css";
 import { statValueClass } from "./stat-tile";
 
 /**
@@ -24,12 +25,12 @@ export function ComponentCards<Id extends string = CardId>({
   return (
     <section
       aria-label="Components"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-panel p-4"
+      className="flex flex-col rounded-lg border border-border bg-panel p-4 @container"
     >
       <h2 className="font-heading text-base font-semibold">Components</h2>
-      <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]">
+      <ul className={styles.cards}>
         {cards.map((card) => (
-          <li key={card.id} className="flex">
+          <li key={card.id} className="row-span-4 mt-3 grid grid-rows-subgrid">
             <ComponentCard
               card={card}
               hrefOf={card.used ? hrefOf : undefined}
@@ -58,11 +59,11 @@ function ComponentCard<Id extends string>({
   return (
     <article
       aria-label={card.label}
-      className={`relative flex w-full flex-col gap-3 rounded-md border p-3 ${frame} ${href ? "hover:bg-panel" : ""}`}
+      className={`relative row-span-4 grid min-w-0 grid-cols-1 grid-rows-subgrid rounded-md border p-3 text-center ${frame} ${href ? "hover:border-control-edge-strong hover:bg-panel" : ""}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-start justify-center gap-2 px-5 font-medium wrap-anywhere">
         {/* Above the link that covers the card, so its title shows. */}
-        <span className="relative z-10 flex">
+        <span className="relative z-10 mt-2 flex shrink-0">
           <StatusDot
             label={card.label}
             condition={card.condition}
@@ -78,19 +79,23 @@ function ComponentCard<Id extends string>({
             className="font-medium text-text outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
           >
             {card.label}
+            <ArrowRight
+              aria-hidden
+              className="absolute top-3.5 right-3 size-4 text-info"
+            />
           </a>
         ) : (
           <span className="font-medium text-text">{card.label}</span>
         )}
       </div>
       {card.embedded.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
+        <ul className="flex flex-wrap items-start justify-center gap-1.5 pt-3">
           {card.embedded.map((e) => {
             const appHref = hrefOf?.(e.process);
             const chip =
               "rounded border border-dashed border-faint px-2 py-0.5 text-xs text-text-2";
             return (
-              <li key={e.process} className="flex">
+              <li key={e.process} className="flex min-h-6">
                 {appHref ? (
                   <a
                     href={appHref}
@@ -108,13 +113,13 @@ function ComponentCard<Id extends string>({
         </ul>
       )}
       {card.used ? (
-        <dl className="mt-auto grid grid-cols-[minmax(0,max-content)_minmax(0,max-content)] justify-between gap-x-2 gap-y-3">
+        <dl className="row-span-2 row-start-3 grid grid-flow-col auto-cols-fr grid-rows-subgrid gap-x-2 pt-3">
           {card.numbers.map((n, i) => (
-            <div key={i} className="flex min-w-0 flex-col-reverse gap-0.5">
-              <dt className="text-xs break-words text-muted">
+            <div key={i} className="row-span-2 grid min-w-0 grid-rows-subgrid">
+              <dt className="row-start-2 pt-0.5 text-xs break-words text-muted">
                 <Breakable text={n.label} />
               </dt>
-              <dd className={numberClass(n)}>
+              <dd className={`row-start-1 min-h-7 ${numberClass(n)}`}>
                 {n.severity && <SeverityMark severity={n.severity} />}
                 <Breakable text={n.value} />
               </dd>
@@ -122,7 +127,9 @@ function ComponentCard<Id extends string>({
           ))}
         </dl>
       ) : (
-        <p className="mt-auto text-sm text-muted">Not used</p>
+        <p className="row-span-2 row-start-3 pt-3 text-sm text-muted">
+          Not used
+        </p>
       )}
     </article>
   );

@@ -193,15 +193,20 @@ The **Metrics** tab of a component on [the cluster page](cluster-page.md) shows 
 | CPU | `container_cpu_usage_seconds_total` |
 | Memory | `container_memory_working_set_bytes` |
 | Disk used | `kubelet_volume_stats_used_bytes` |
+| [Volume capacity](cluster-page.md#volume-capacity) | `kubelet_volume_stats_used_bytes`, `kubelet_volume_stats_available_bytes`, `kubelet_volume_stats_capacity_bytes` |
 | Process instances activated | `zeebe_element_instance_events_total` |
 | Records processed | `zeebe_stream_processor_records_total` |
 | Records exported | `zeebe_exporter_events_total` |
 | Requests dropped by backpressure | `zeebe_dropped_request_count_total` |
 | Partition health | `zeebe_health` |
 
-The first three come from the kubelet and cAdvisor, the others from the brokers. Prometheus must keep the labels `namespace` and `pod`, and `persistentvolumeclaim` on the disk metric. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics. Camunda documents the broker metrics in [Camunda components metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics).
+CPU, memory and volume readings come from the kubelet and cAdvisor for every Camunda version. Brokers show **Volume capacity** in place of **Disk used**. Other Camunda components with mounted persistent volume claims still show **Disk used**.
 
-The broker charts show for Camunda 8.9. For another version, the tab shows only CPU, Memory, and Disk used.
+For the volume charts, collect the kubelet metrics at `/metrics`. Keep `persistentvolumeclaim` and the namespace of the claim in `namespace`. If the scrape target sets `namespace`, **Volume capacity** can read the namespace of the claim from `exported_namespace`. Free space comes from the available bytes that the kubelet reports.
+
+For pod metrics, Prometheus must keep the labels `namespace` and `pod`. A `ServiceMonitor` or a `PodMonitor` of the Prometheus Operator adds these labels to the broker metrics.
+
+The charts for [Camunda broker metrics](https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics) show for Camunda 8.9.
 
 ## Secrets in Git mode
 

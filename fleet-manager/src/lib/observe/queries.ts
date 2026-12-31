@@ -31,9 +31,8 @@ const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
 export const CAMUNDA_8_9: VersionRange = { min: "8.9.0", below: "8.10.0" };
 
 /**
- * POD_QUERIES are the queries of every component: CPU, memory, and the
- * disk used of the volumes of the pods. They read kubelet metrics, so they
- * apply to every Camunda version.
+ * POD_QUERIES read CPU, memory and disk usage for every Camunda version.
+ * Brokers show disk usage in the volume capacity panel.
  */
 export const POD_QUERIES: CoreQuery[] = [
   // The kubelet reports a series for each container and one for the pod
@@ -143,7 +142,7 @@ export const BACKPRESSURE_RATES: CoreQuery = {
  * queriesFor picks the queries of a Camunda version.
  */
 export const coreQueries: Record<MetricsComponent, CoreQuery[]> = {
-  zeebe: [...POD_QUERIES, ...ZEEBE],
+  zeebe: [...POD_QUERIES.filter((q) => q.over !== "volumes"), ...ZEEBE],
   gateway: POD_QUERIES,
   operate: POD_QUERIES,
   tasklist: POD_QUERIES,

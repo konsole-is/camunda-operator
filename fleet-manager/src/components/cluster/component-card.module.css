@@ -1,0 +1,57 @@
+.cards {
+  display: grid;
+  column-gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Two tracks per card let the last row start half a card further in. */
+@container (width >= 29rem) {
+  .cards:has(> :nth-child(2)) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cards:has(> :nth-child(2)) > li {
+    grid-column: span 2;
+  }
+}
+
+@container (29rem <= width < 44rem) {
+  .cards:has(> :nth-child(2)) > :nth-child(odd):last-child {
+    grid-column-start: 2;
+    grid-column-end: span 2;
+  }
+}
+
+@container (width >= 44rem) {
+  .cards:has(> :nth-child(3)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@container (44rem <= width < 59rem) {
+  .cards:has(> :nth-child(3)) > :nth-child(3n + 1):nth-last-child(2) {
+    grid-column: 2 / span 2;
+  }
+
+  .cards:has(> :nth-child(3)) > :nth-child(3n + 1):last-child {
+    grid-column: 3 / span 2;
+  }
+}
+
+@container (width >= 59rem) {
+  .cards:has(> :nth-child(4)) {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .cards:has(> :nth-child(4)) > :nth-child(4n + 1):nth-last-child(3) {
+    grid-column: 2 / span 2;
+  }
+
+  .cards:has(> :nth-child(4)) > :nth-child(4n + 1):nth-last-child(2) {
+    grid-column: 3 / span 2;
+  }
+
+  .cards:has(> :nth-child(4)) > :nth-child(4n + 1):last-child {
+    grid-column: 4 / span 2;
+  }
+}
