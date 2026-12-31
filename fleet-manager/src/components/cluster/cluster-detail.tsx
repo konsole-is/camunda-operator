@@ -98,7 +98,11 @@ export function ClusterComponentDetail({
       namespace={namespace}
       podSelector={selector}
       relatedSelector={componentObjectSelector(podSelector, component)}
-      metrics={{ cluster: cluster.metadata?.name ?? "", component }}
+      metrics={{
+        cluster: cluster.metadata?.name ?? "",
+        component,
+        ...(component === "zeebe" && { storageKey: cluster.metadata?.uid }),
+      }}
       eventRefs={eventRefs}
       conditions={rows}
       ready={componentReady(id, rows)}

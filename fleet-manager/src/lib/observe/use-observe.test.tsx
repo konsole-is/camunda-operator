@@ -135,10 +135,11 @@ describe("usePartitions", () => {
 
 describe("useMetrics", () => {
   it.each([
+    { cluster: "orders", component: "zeebe" as const },
     { cluster: "orders", component: "storage" as const },
     { request: "orders-secondary-storage" },
   ])(
-    "drops the previous server's charts on a storage cutover for %o",
+    "drops cached charts when the cluster or server changes for %o",
     async (source) => {
       const client = new QueryClient();
       const fetchMock = stubFetch(async () =>

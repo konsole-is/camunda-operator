@@ -59,10 +59,11 @@ function detailOf(
 }
 
 describe("ClusterComponentDetail", () => {
-  it("asks the charts of the brokers of the cluster", () =>
+  it("ties broker charts to the UID of the cluster that owns the volumes", () =>
     expect(detailOf("zeebe").metrics).toEqual({
       cluster: "orders",
       component: "zeebe",
+      storageKey: "u-cluster",
     }));
 
   it("asks the charts of the host for an embedded app", () =>
