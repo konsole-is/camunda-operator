@@ -216,7 +216,7 @@ func modelingComponents(in Input, app modelingApp) (Built, error) {
 	// everything else that the application needs. The budgets follow, so that
 	// a budget that the API server refuses never holds back a Deployment.
 	// The status relies on this order: it counts the Deployments as applied
-	// when only the apply of a budget failed.
+	// when only a write of a budget failed.
 	comp, err := component.NewComponentBuilder().
 		WithName(app.component).
 		WithConditionType(component.ConditionType(app.condition)).

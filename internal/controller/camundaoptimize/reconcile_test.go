@@ -179,30 +179,47 @@ func TestReconcileKeepsTheDeployedVersionAndURLWhenAnApplyFails(t *testing.T) {
 	assert.Equal(t, "https://next.example.com", applied.ExternalURL)
 }
 
-// The API server can refuse the budget of the webapp and accept its Deployment.
-// The status then names what the Deployment runs.
-func TestReconcileFollowsTheWebappWhenOnlyItsBudgetApplyFails(t *testing.T) {
-	h := newReconcileHarness(t)
-	h.start(t)
-
-	optimize := h.latest(t)
-	optimize.Spec.Version = "8.9.5"
-	optimize.Spec.ExternalURL = "https://next.example.com"
-	optimize.Spec.Webapp = &v1.WorkloadSpec{Replicas: new(int32(2))}
-	require.NoError(t, h.client.Update(t.Context(), optimize))
-	h.failApply = func(obj client.Object) error {
+// The API server can refuse a write of the webapp budget after it accepted the
+// Deployment. The status then names what the Deployment runs.
+func TestReconcileFollowsTheWebappWhenOnlyItsBudgetIsRefused(t *testing.T) {
+	refuse := func(obj client.Object) error {
 		if _, ok := obj.(*policyv1.PodDisruptionBudget); ok {
 			return errors.New("admission webhook denied the request")
 		}
 
 		return nil
 	}
-	require.ErrorContains(t, h.reconcile(t), "admission webhook denied the request")
+	tests := []struct {
+		name          string
+		before, after int32
+		refuse        func(h *reconcileHarness)
+	}{
+		{"apply", 1, 2, func(h *reconcileHarness) { h.failApply = refuse }},
+		{"delete", 2, 1, func(h *reconcileHarness) { h.failDelete = refuse }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			h := newReconcileHarness(t)
+			h.start(t)
+			optimize := h.latest(t)
+			optimize.Spec.Webapp = &v1.WorkloadSpec{Replicas: new(tt.before)}
+			require.NoError(t, h.client.Update(t.Context(), optimize))
+			require.NoError(t, h.reconcile(t))
 
-	status := h.latest(t).Status
-	assert.Equal(t, "8.9.5", status.Version)
-	assert.Equal(t, "https://next.example.com", status.ExternalURL)
-	assert.False(t, meta.IsStatusConditionTrue(status.Conditions, v1.ConditionReady))
+			optimize = h.latest(t)
+			optimize.Spec.Version = "8.9.5"
+			optimize.Spec.ExternalURL = "https://next.example.com"
+			optimize.Spec.Webapp.Replicas = new(tt.after)
+			require.NoError(t, h.client.Update(t.Context(), optimize))
+			tt.refuse(h)
+			require.ErrorContains(t, h.reconcile(t), "admission webhook denied the request")
+
+			status := h.latest(t).Status
+			assert.Equal(t, "8.9.5", status.Version)
+			assert.Equal(t, "https://next.example.com", status.ExternalURL)
+			assert.False(t, meta.IsStatusConditionTrue(status.Conditions, v1.ConditionReady))
+		})
+	}
 }
 
 // TestReconcileKeepsTheWebappWhenItsServiceApplyFails covers a change whose

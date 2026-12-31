@@ -219,7 +219,7 @@ func zeebeComponent(in Input, p Process, budget disruptionbudget.Budget) (*compo
 		// The workload goes after what its pods need, and the budget after
 		// the workload: a budget that the API server refuses then never holds
 		// back a change of the workload. The status relies on this order: it
-		// counts the workload as applied when only the budget apply failed.
+		// counts the workload as applied when only a budget write failed.
 		WithResource(sts).
 		WithResource(budget.Resource, budget.Options...).
 		WithGracePeriod(in.GracePeriod).
