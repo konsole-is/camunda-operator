@@ -3002,6 +3002,20 @@ _Appears in:_
 | `target` _[ManagementVersions](#managementversions)_ | Target holds the approved versions until the apply succeeds or the target changes. |  | Optional: \{\} <br /> |
 
 
+#### ManagementImage
+
+_Underlying type:_ _string_
+
+ManagementImage is a repository with an explicit tag or digest.
+
+_Validation:_
+- Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]|__|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127})?@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$`
+
+_Appears in:_
+- [ManagementReleaseImages](#managementreleaseimages)
+
+
+
 #### ManagementKeycloakRelease
 
 
@@ -3066,13 +3080,13 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `identity` _string_ | Identity is the image of Management Identity. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `keycloak` _string_ | Keycloak is the image of managed Keycloak. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `console` _string_ | Console is the image of Console. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `webModelerRestapi` _string_ | WebModelerRestapi is the image of the Web Modeler REST API. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `webModelerWebsockets` _string_ | WebModelerWebsockets is the image of the Web Modeler WebSocket server. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `hubRestapi` _string_ | HubRestapi is the image of the Hub REST API. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
-| `hubWebsockets` _string_ | HubWebsockets is the image of the Hub WebSocket server. |  | Pattern: `^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `identity` _[ManagementImage](#managementimage)_ | Identity is the image of Management Identity. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `keycloak` _[ManagementImage](#managementimage)_ | Keycloak is the image of managed Keycloak. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `console` _[ManagementImage](#managementimage)_ | Console is the image of Console. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `webModelerRestapi` _[ManagementImage](#managementimage)_ | WebModelerRestapi is the image of the Web Modeler REST API. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `webModelerWebsockets` _[ManagementImage](#managementimage)_ | WebModelerWebsockets is the image of the Web Modeler WebSocket server. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `hubRestapi` _[ManagementImage](#managementimage)_ | HubRestapi is the image of the Hub REST API. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
+| `hubWebsockets` _[ManagementImage](#managementimage)_ | HubWebsockets is the image of the Hub WebSocket server. |  | Pattern: `^(([a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*\|\[[a-fA-F0-9:]+\])(:[0-9]+)?/)?[a-z0-9]+(([._/]\|__\|-+)[a-z0-9]+)*(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\}\|(:[a-zA-Z0-9_][a-zA-Z0-9_.-]\{0,127\})?@(sha256:[a-f0-9]\{64\}\|sha384:[a-f0-9]\{96\}\|sha512:[a-f0-9]\{128\}))$` <br />Optional: \{\} <br /> |
 
 
 #### ManagementVersions

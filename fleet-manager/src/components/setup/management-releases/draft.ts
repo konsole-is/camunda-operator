@@ -15,6 +15,14 @@ import {
 } from "./model";
 import { projectVersions, versionChanges } from "./rollout";
 
+const registryLabel = "[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?";
+const host = String.raw`(${registryLabel}(\.${registryLabel})*|\[[a-fA-F0-9:]+\])`;
+const repository = `(${host}(:[0-9]+)?/)?[a-z0-9]+(([._/]|__|-+)[a-z0-9]+)*`;
+const tag = ":[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}";
+const digest =
+  "@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128})";
+const pinnedImage = new RegExp(`^${repository}(${tag}|(${tag})?${digest})$`);
+
 type Spec = Release["spec"];
 export type Draft = { name: string; spec: Spec };
 
@@ -95,14 +103,9 @@ export function draftErrors(
     errors.databaseServer = "Use a PostgreSQL major such as 17.";
   for (const { app, image, label } of PROCESSES) {
     const pin = spec.images?.[image];
-    if (
-      pin &&
-      !/^[^@\s]+(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}|@(sha256:[a-f0-9]{64}|sha384:[a-f0-9]{96}|sha512:[a-f0-9]{128}))$/.test(
-        pin,
-      )
-    )
+    if (pin && !pinnedImage.test(pin))
       errors["image." + image] =
-        `The ${label} image needs an explicit tag or digest.`;
+        `The ${label} image needs a repository with an explicit tag or digest. Leave out the URL scheme.`;
     else if (pin && !spec[app]?.version)
       errors["image." + image] =
         `The ${label} image needs a ${APP_LABELS[app]} version.`;

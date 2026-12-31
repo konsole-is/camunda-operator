@@ -66,6 +66,27 @@ it("requires a tag or digest on a pin and permits dotted release names", () => {
   expect(draftErrors(draft, [])).toEqual({});
 });
 
+it.each([
+  "https://mirror.example.com/camunda/identity:8.10.7",
+  "mirror.example.com//identity:8.10.7",
+  "mirror.example.com/Identity:8.10.7",
+  "registry:port/identity:8.10.7",
+])("rejects a malformed image repository in %s", (identity) => {
+  const spec = { identity: { version: "8.10.7" }, images: { identity } };
+  expect(draftErrors({ name: "plane", spec }, [])).toHaveProperty([
+    "image.identity",
+  ]);
+});
+
+it.each([
+  "registry.example:5000/camunda/identity:8.10.7",
+  "[2001:db8::1]:5000/team_1/my--image:RC-1",
+  "camunda/identity:8.10.7@sha256:" + "a".repeat(64),
+])("accepts a pinned image %s", (identity) => {
+  const spec = { identity: { version: "8.10.7" }, images: { identity } };
+  expect(draftErrors({ name: "plane", spec }, [])).toEqual({});
+});
+
 it("creates a management release with per-process pins and variables", async () => {
   const writes = actions();
   render(

@@ -154,6 +154,21 @@ var _ = Describe("CamundaManagementRelease schema", func() {
 			}, "spec.images.identity",
 		),
 		Entry(
+			"rejects a URL as a repository", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{Identity: "https://mirror.example.com/camunda/identity:8.10.7"}
+			}, "spec.images.identity",
+		),
+		Entry(
+			"rejects an empty path segment", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{Identity: "mirror.example.com//identity:8.10.7"}
+			}, "spec.images.identity",
+		),
+		Entry(
+			"accepts a registry port and a tag", func(s *v1.CamundaManagementReleaseSpec) {
+				s.Images = &v1.ManagementReleaseImages{Identity: "registry.example:5000/camunda/identity:8.10.7"}
+			}, "",
+		),
+		Entry(
 			"rejects a truncated SHA256 digest", func(s *v1.CamundaManagementReleaseSpec) {
 				s.Images = &v1.ManagementReleaseImages{
 					Identity: "mirror/identity@sha256:0123456789abcdef0123456789abcdef",

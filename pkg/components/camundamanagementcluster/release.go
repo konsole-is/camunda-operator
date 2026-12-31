@@ -86,10 +86,10 @@ func ResolveRelease(
 		pins = &v1.ManagementReleaseImages{}
 	}
 	settings.Pins = make(map[images.Image]string)
-	use := func(version *string, fallback string, image images.Image, pin string) {
+	use := func(version *string, fallback string, image images.Image, pin v1.ManagementImage) {
 		*version = cmp.Or(*version, fallback)
 		if *version == fallback && pin != "" {
-			settings.Pins[image] = pin
+			settings.Pins[image] = string(pin)
 		}
 	}
 	use(&s.Identity.Version, r.Identity.Version, images.Identity, pins.Identity)
