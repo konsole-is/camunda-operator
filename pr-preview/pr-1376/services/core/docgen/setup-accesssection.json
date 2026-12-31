@@ -1,0 +1,76 @@
+{
+  "components": {
+    "setup-accesssection": {
+      "id": "setup-accesssection",
+      "path": "./src/components/setup/access-section.stories.tsx",
+      "name": "AccessSection",
+      "description": "AccessSection shows the kubectl port-forward command that opens the app.\nWithout serviceName, the command names a placeholder for the Service.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "AccessSection",
+        "exportName": "AccessSection",
+        "filePath": "src/components/setup/access-section.tsx",
+        "props": {
+          "namespace": {
+            "name": "namespace",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/access-section.tsx"
+              }
+            ]
+          },
+          "serviceName": {
+            "name": "serviceName",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/access-section.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "namespace": {
+          "name": "namespace",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "serviceName": {
+          "name": "serviceName",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

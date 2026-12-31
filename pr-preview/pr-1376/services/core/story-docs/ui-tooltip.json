@@ -1,0 +1,46 @@
+{
+  "components": {
+    "ui-tooltip": {
+      "id": "ui-tooltip",
+      "name": "Tooltip",
+      "path": "./src/components/ui/tooltip.stories.tsx",
+      "import": "import { Button } from './button';\nimport { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './tooltip';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "ui-tooltip--open": {
+          "id": "ui-tooltip--open",
+          "name": "Open",
+          "snippet": "const Open = () => <Tooltip defaultOpen onOpenChange={fn()}>\n  <TooltipTrigger asChild>\n    <Button variant=\"outline\">Version</Button>\n  </TooltipTrigger>\n  <TooltipContent>Set by the release</TooltipContent>\n</Tooltip>;",
+          "template": [
+            "const Open = () => <Tooltip",
+            {
+              "kind": "attr",
+              "arg": "defaultOpen",
+              "text": " defaultOpen",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenChange",
+              "text": " onOpenChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "defaultOpen",
+                "onOpenChange",
+                "children"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            ">\n  <TooltipTrigger asChild>\n    <Button variant=\"outline\">Version</Button>\n  </TooltipTrigger>\n  <TooltipContent>Set by the release</TooltipContent>\n</Tooltip>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
