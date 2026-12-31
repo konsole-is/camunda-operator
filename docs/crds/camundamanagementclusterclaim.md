@@ -91,7 +91,7 @@ A change of `spec.environments` changes the selector. `spec.clusterSelector` of 
 
 ## Databases
 
-The claim must select an option of the section `management-database`. Without it, the claim is refused with `MissingInput`. The request of that section gets the parameter `databases`. It lists the components of the plane that need a database:
+The claim must select an option from a section with the `managementDatabases` slot. The built-in section is `management-database`. Without a selection, the controller refuses the claim with `MissingInput`. The request gets the parameter `databases`, which lists the components that need a database.
 
 | Claim | `databases` |
 | --- | --- |
@@ -190,7 +190,9 @@ kubectl annotate camundamanagementcluster my-plane -n my-plane-ns camunda.io/hub
 
 ## The plane
 
-The claim creates a `CamundaManagementCluster` named `<claim>` once its requests supply the required outputs. Before creation or a release move, the database request must also report `Ready=True` for its current settings. If a move stalls on a database refusal, set `spec.suspend: true` on the claim to stop the current plane. The plane keeps its previous release until the move can proceed.
+The claim creates a `CamundaManagementCluster` named `<claim>` once its requests supply the required outputs. Before creation or a release move, the database request must also report `Ready=True` for its current settings. The `Ready` condition must report the current request generation in `observedGeneration`.
+
+To stop the current plane, set `spec.suspend: true` on the claim. This works even when release or namespace checks fail or the database refuses a move. The plane keeps its release and app settings until the checks pass.
 
 The plane gets these fields from the claim:
 

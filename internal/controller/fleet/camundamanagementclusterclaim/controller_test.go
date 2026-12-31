@@ -278,6 +278,48 @@ var _ = Describe("CamundaManagementClusterClaim controller", func() {
 		})
 	})
 
+	DescribeTable(
+		"suspends only the existing plane when release selection fails",
+		func(refuse func(*fleetv1alpha1.Environment) error, reason string) {
+			env := planeEnvironment()
+			claim := newClaim(newEnvironmentNamespace(env), env.Name)
+			create(claim)
+			first := eventuallyPlane(claim, nil)
+			Expect(first.Spec.Console).NotTo(BeNil())
+
+			Expect(refuse(env)).To(Succeed())
+			expectNotReady(claim, reason, Not(BeEmpty()))
+			update(claim, func(c *fleetv1alpha1.CamundaManagementClusterClaim) {
+				c.Spec.Suspend = true
+				c.Spec.Management.Console = nil
+			})
+			first.Spec.Suspend = true
+			eventuallyPlane(claim, func(g Gomega, plane *v1.CamundaManagementCluster) {
+				g.Expect(plane.UID).To(Equal(first.UID))
+				g.Expect(plane.Spec).To(Equal(first.Spec))
+			})
+			expectNotReady(claim, reason, Not(BeEmpty()))
+		},
+		Entry(
+			"missing release", func(env *fleetv1alpha1.Environment) error {
+				env.Spec.ManagementReleases.Allowed = append(env.Spec.ManagementReleases.Allowed, "missing")
+				env.Spec.ManagementReleases.Default = "missing"
+				return k8sClient.Update(ctx, env)
+			}, v1.ReasonInvalidReference,
+		),
+		Entry(
+			"removed namespace default", func(env *fleetv1alpha1.Environment) error {
+				env.Spec.ManagementReleases.Default = ""
+				return k8sClient.Update(ctx, env)
+			}, fleetv1alpha1.ReasonMissingInput,
+		),
+		Entry(
+			"removed namespace environment", func(env *fleetv1alpha1.Environment) error {
+				return k8sClient.Delete(ctx, env)
+			}, fleetv1alpha1.ReasonUnknownEnvironment,
+		),
+	)
+
 	It("follows the namespace default and leaves the plane on a forbidden move", func() {
 		env := planeEnvironment()
 		claim := newClaim(newEnvironmentNamespace(env), env.Name)

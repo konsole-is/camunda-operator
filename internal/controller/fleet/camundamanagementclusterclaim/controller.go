@@ -91,7 +91,7 @@ type Reconciler struct {
 // policy is Orphan and a selected registration does not support it or does
 // not exist, the pass reports NotAllowed instead of writing the policy,
 // before every precheck refusal. A failed precheck reports its reason on
-// Ready. The first pass that passes the precheck adds the finalizer and
+// Ready and allows suspension. The first accepted pass adds the finalizer and
 // records status.environment and status.resolvedPolicy, or reports NotAllowed
 // for an unsupported deletion policy. It applies no request and no plane.
 // Later passes apply the requests, then the plane, and set Ready from
@@ -173,7 +173,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	res, err := r.preCheck(ctx, &claim)
 	if errors.As(err, &failure) {
 		conditions.Stage(&claim, conditions.Failed(&claim, failure))
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.reconcileSuspension(ctx, &claim, res.live, true)
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -221,7 +221,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if reconcileErr == nil {
-		reconcileErr = r.reconcileSuspension(ctx, in, comps.PlaneBlocked)
+		reconcileErr = r.reconcileSuspension(ctx, &claim, res.live, comps.PlaneBlocked)
 	}
 
 	// A component joins the messages of its requests, and the claim schema
@@ -249,18 +249,22 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 // A blocked release move must still let the owner stop the current plane.
 // A separate manager can give up suspend once the full apply resumes.
-func (r *Reconciler) reconcileSuspension(ctx context.Context, in components.Input, blocked bool) error {
-	live := in.Live
-	if live == nil || !live.DeletionTimestamp.IsZero() || !metav1.IsControlledBy(live, in.Claim) {
+func (r *Reconciler) reconcileSuspension(
+	ctx context.Context,
+	claim *fleetv1alpha1.CamundaManagementClusterClaim,
+	live *v1.CamundaManagementCluster,
+	blocked bool,
+) error {
+	if live == nil || !live.DeletionTimestamp.IsZero() || !metav1.IsControlledBy(live, claim) {
 		return nil
 	}
 
-	manager := fleetv1alpha1.FieldManagerPrefixPlaneClaim + "suspend/" + string(in.Claim.UID)
+	manager := fleetv1alpha1.FieldManagerPrefixPlaneClaim + "suspend/" + string(claim.UID)
 	patch := &unstructured.Unstructured{Object: map[string]any{}}
 	switch {
-	case blocked && in.Claim.Spec.Suspend && !live.Spec.Suspend:
+	case blocked && claim.Spec.Suspend && !live.Spec.Suspend:
 		patch.Object["spec"] = map[string]any{"suspend": true}
-	case !blocked && !in.Claim.Spec.Suspend && live.Spec.Suspend:
+	case !blocked && !claim.Spec.Suspend && live.Spec.Suspend:
 		if !slices.ContainsFunc(live.ManagedFields, func(entry metav1.ManagedFieldsEntry) bool {
 			return entry.Manager == manager
 		}) {

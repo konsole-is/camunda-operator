@@ -66,6 +66,15 @@ func (r *Reconciler) preCheck(
 ) (resolved, error) {
 	var res resolved
 
+	var live v1.CamundaManagementCluster
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(claim), &live)
+	switch {
+	case err == nil:
+		res.live = &live
+	case !apierrors.IsNotFound(err):
+		return res, fmt.Errorf("reading the CamundaManagementCluster of the claim: %w", err)
+	}
+
 	var namespace corev1.Namespace
 	if err := r.APIReader.Get(ctx, client.ObjectKey{Name: claim.Namespace}, &namespace); err != nil {
 		return res, fmt.Errorf("reading the namespace: %w", err)
@@ -132,15 +141,6 @@ func (r *Reconciler) preCheck(
 		claim.Spec.Plugins,
 		res.sections,
 	)
-
-	var live v1.CamundaManagementCluster
-	err = r.APIReader.Get(ctx, client.ObjectKeyFromObject(claim), &live)
-	switch {
-	case err == nil:
-		res.live = &live
-	case !apierrors.IsNotFound(err):
-		return res, fmt.Errorf("reading the CamundaManagementCluster of the claim: %w", err)
-	}
 
 	name := claim.Spec.ReleaseRef
 	if name == "" && environment != nil && environment.Spec.ManagementReleases != nil {
