@@ -479,7 +479,7 @@ function postgresError(version: string | undefined) {
     return `The built-in database needs PostgreSQL ${POSTGRESQL_FLOOR} or later.`;
 }
 
-/** A move can resolve a refused PostgreSQL change if it keeps the running major. */
+/** A release move can supply the first PostgreSQL version or keep the running major. */
 export function checkDatabaseMove(
   claim: Resource<"CamundaManagementClusterClaim">,
   source: string | undefined,
@@ -528,8 +528,8 @@ export function checkDatabaseMove(
     (s) =>
       s.metadata.namespace === namespace && s.metadata.name === names[0]?.name,
   );
-  if (names.length !== 1 || !server?.status?.version)
-    return { block: "The database server or its running version is unknown." };
+  const unknown = "The database server or its running version is unknown.";
+  if (names.length !== 1 || !server) return { block: unknown };
   const health = currentCondition(server);
   if (
     server.metadata.deletionTimestamp ||
@@ -545,6 +545,17 @@ export function checkDatabaseMove(
   const version = server.spec.version || release.spec.databaseServer?.version;
   const problem = postgresError(version);
   if (problem) return { block: problem };
+  if (!server.status?.version) {
+    if (
+      initialClaim &&
+      recovering &&
+      !server.spec.version &&
+      (health?.reason === "InvalidReference" ||
+        health?.reason === "UnsupportedVersion")
+    )
+      return {};
+    return { block: unknown };
+  }
   if (server.status.version !== version)
     return {
       block: `The database runs PostgreSQL ${server.status.version}. Move its data to another server before using PostgreSQL ${version}.`,

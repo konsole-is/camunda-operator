@@ -2073,16 +2073,20 @@ describe("management release Git writes", slow, () => {
       repo = await serveBareRepository(
         step === "retry" ? { beforeFirstPush: addReference } : {},
       );
+      const release = {
+        apiVersion: ref.apiVersion,
+        kind: ref.kind,
+        metadata: { name: ref.name },
+        spec: { identity: { version: "8.10.8" } },
+      };
       await repo.commitFromOtherClone(
-        { [file]: "spec: {identity: {version: 8.10.8}}" },
+        { [file]: JSON.stringify(release) },
         "Add next",
       );
       if (step !== "retry") await addReference();
       live.set(refKey(ref), {
-        apiVersion: ref.apiVersion,
-        kind: ref.kind,
-        metadata: { name: ref.name, uid: "u", generation: 1 },
-        spec: { identity: { version: "8.10.8" } },
+        ...release,
+        metadata: { ...release.metadata, uid: "u", generation: 1 },
       });
       const change = {
         intent: "Delete next",
@@ -2099,6 +2103,50 @@ describe("management release Git writes", slow, () => {
       expect(await repo.show(file)).toBeDefined();
     },
   );
+
+  it("keeps a manually edited management release when a delete races GitOps", async () => {
+    repo = await serveBareRepository();
+    const ref = {
+      apiVersion: "core.camunda.io/v1",
+      kind: "CamundaManagementRelease",
+      name: "next",
+    };
+    const file = "_cluster/camundamanagementreleases/next.yaml";
+    const release = {
+      apiVersion: ref.apiVersion,
+      kind: ref.kind,
+      metadata: {
+        name: ref.name,
+        annotations: { [REVISION_ANNOTATION]: "same" },
+      },
+      spec: { identity: { version: "8.10.8" } },
+    };
+    live.set(refKey(ref), {
+      ...release,
+      metadata: { ...release.metadata, uid: "u", resourceVersion: "1" },
+    });
+    await repo.commitFromOtherClone(
+      {
+        [file]: JSON.stringify({
+          ...release,
+          spec: { identity: { version: "8.10.9" } },
+        }),
+      },
+      "Edit next",
+    );
+    const result = await writerFor().apply({
+      intent: "Delete next",
+      apply: [],
+      delete: [ref],
+      uids: { [refKey(ref)]: "u" },
+      preconditions: { [refKey(ref)]: "1" },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      errors: [{ code: "Conflict", message: expect.stringContaining(file) }],
+    });
+    expect(await repo.log()).toEqual(["Edit next", "Initial commit"]);
+  });
 
   it.each(["retained", "missing"])(
     "stops a rollout after a manual edit with a %s revision annotation",

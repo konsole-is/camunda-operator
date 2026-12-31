@@ -653,6 +653,59 @@ describe("validatePlaneClaim", () => {
     },
   );
 
+  it.each(["InvalidReference", "UnsupportedVersion"])(
+    "can correct an initial PostgreSQL selection after %s before the server has a version",
+    (reason) => {
+      const live = planeClaim({
+        plugins: [
+          {
+            section: "management-database",
+            registration: "management-database-server",
+          },
+        ],
+      });
+      const edit = changed(live, [at("spec", "releaseRef"), "next"]);
+      const context = ctx({ plane: undefined });
+      context.releases[0].spec.databaseServer =
+        reason === "InvalidReference" ? undefined : { version: "13" };
+      context.releases[1].spec.databaseServer = { version: "17" };
+      context.requests = [
+        {
+          metadata: { namespace: "mgmt-ns", generation: 1 },
+          spec: {
+            parameters: { releaseRef: "standard" },
+            section: "management-database",
+            registration: "management-database-server",
+            claimRef: { name: "mgmt", kind: live.kind },
+          },
+          status: {
+            observedGeneration: 1,
+            conditions: [{ type: "Ready", status: "False" }],
+            resources: [{ kind: "DatabaseServer", name: "mgmt-db" }],
+          },
+        },
+      ] as unknown as PlaneClaimContext["requests"];
+      const health = { type: "Ready", status: "False", reason };
+      context.databaseServers = [
+        {
+          metadata: { namespace: "mgmt-ns", name: "mgmt-db", generation: 1 },
+          spec: { managementReleaseRef: "standard" },
+          status: { observedGeneration: 1, conditions: [health] },
+        },
+      ] as unknown as PlaneClaimContext["databaseServers"];
+      const errors = () =>
+        validatePlaneClaim(edit, context).filter(
+          (e) => e.path === "spec.releaseRef",
+        );
+      expect(errors()).toEqual([]);
+      context.releases[1].spec.databaseServer = undefined;
+      expect(errors()).not.toEqual([]);
+      context.releases[1].spec.databaseServer = { version: "17" };
+      health.reason = "VersionChangeRefused";
+      expect(errors()).not.toEqual([]);
+    },
+  );
+
   it.each(["VersionChangeRefused", "InvalidReference"])(
     "can return to the plane release after the default database reports %s",
     (reason) => {

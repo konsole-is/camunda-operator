@@ -363,7 +363,6 @@ export function gitWriter(options: GitWriterOptions): Writer {
         if (
           (ref.kind === "CamundaManagementRelease" ||
             ref.kind === "CamundaManagementClusterClaim") &&
-          change.apply.length > 0 &&
           manifest !== undefined
         ) {
           // A manual edit can leave the revision annotation unchanged.
