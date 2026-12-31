@@ -84,7 +84,7 @@
         "cluster-healthhistory--empty": {
           "id": "cluster-healthhistory--empty",
           "name": "Empty",
-          "snippet": "const Empty = () => (\n  <HealthHistoryView\n    range=\"6h\"\n    history={{\n      prometheus: \"answered\",\n      range: { start: end - 21600000, end, stepSeconds: 120 },\n      rows: [],\n    }}\n  />\n);",
+          "snippet": "const Empty = () => (\n  <HealthHistoryView\n    range=\"6h\"\n    history={{\n      prometheus: \"answered\",\n      range: { start: end - 21600000, end, stepSeconds: 30 },\n      rows: [],\n    }}\n  />\n);",
           "template": [
             "const Empty = () => (\n  <HealthHistoryView",
             {
@@ -96,7 +96,7 @@
             {
               "kind": "attr",
               "arg": "history",
-              "text": "\n    history={{\n      prometheus: \"answered\",\n      range: { start: end - 21600000, end, stepSeconds: 120 },\n      rows: [],\n    }}",
+              "text": "\n    history={{\n      prometheus: \"answered\",\n      range: { start: end - 21600000, end, stepSeconds: 30 },\n      rows: [],\n    }}",
               "space": "\n    "
             },
             {
