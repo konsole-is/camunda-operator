@@ -7,8 +7,15 @@ import { isShownPod } from "./shown-pods";
 
 // live holds the objects of the cluster by kind. The reads run as they are.
 let live: Record<string, unknown[]> = {};
+// unread is the kind whose read fails.
+let unread: string | undefined;
 vi.mock("@/lib/k8s/cache", () => ({
-  defaultCache: () => ({ objects: async (kind: string) => live[kind] ?? [] }),
+  defaultCache: () => ({
+    objects: async (kind: string) => {
+      if (kind === unread) throw new Error(`no ${kind}`);
+      return live[kind] ?? [];
+    },
+  }),
 }));
 
 const object = (name: string, namespace?: string, rest: object = {}) => ({
@@ -62,6 +69,7 @@ const keycloak = {
 
 beforeEach(() => {
   live = {};
+  unread = undefined;
   vi.stubEnv("FLEET_NAMESPACE", "camunda-system");
   vi.stubEnv("FLEET_SERVICE_NAME", "camunda-operator-fleet-manager");
 });
@@ -185,6 +193,47 @@ describe("isShownPod for the pods of a PluginRequest", () => {
       expect(await isShownPod(pod("team-a", server))).toBe(true);
     },
   );
+});
+
+describe("isShownPod for a selector that Kubernetes refuses", () => {
+  it.each([
+    ["a second requirement in a value", { matchLabels: { app: "web,env!=a" } }],
+    [
+      "values for DoesNotExist",
+      {
+        matchExpressions: [
+          { key: "env", operator: "DoesNotExist", values: ["a"] },
+        ],
+      },
+    ],
+  ])("hides a pod that %s would select", async (_, selector) => {
+    live.PluginRequest = [request(selector)];
+    expect(await isShownPod(pod("team-a", { app: "web" }))).toBe(false);
+  });
+});
+
+describe("isShownPod when the read of a kind fails", () => {
+  beforeEach(() => {
+    live.CamundaCluster = [object("orders", "team-a")];
+    live.CamundaManagementCluster = [object("main", "team-a")];
+  });
+
+  it.each([
+    ["CamundaOptimize", broker],
+    ["CamundaOptimize", keycloak],
+    ["CamundaCluster", keycloak],
+    ["PluginRegistration", broker],
+  ])("without %s, shows a pod that another kind owns", async (kind, labels) => {
+    unread = kind;
+    expect(await isShownPod(pod("team-a", labels))).toBe(true);
+  });
+
+  it("fails for a pod that no other kind owns", async () => {
+    unread = "CamundaCluster";
+    await expect(isShownPod(pod("team-a", broker))).rejects.toThrow(
+      "no CamundaCluster",
+    );
+  });
 });
 
 describe("isShownPod for the controller of a PluginRegistration", () => {

@@ -21,7 +21,9 @@ import type { MetricsComponent } from "./types";
 
 type Pod = Resource<"Pod">;
 
-const CLUSTER_COMPONENTS = Object.keys(coreQueries) as MetricsComponent[];
+const CLUSTER_COMPONENTS = (
+  Object.keys(coreQueries) as MetricsComponent[]
+).filter((component) => component !== "optimize");
 const PLANE_CARDS = Object.keys(PLANE_COMPONENTS) as Exclude<
   PlaneCardId,
   "identityProvider"
@@ -32,16 +34,21 @@ const PLANE_CARDS = Object.keys(PLANE_COMPONENTS) as Exclude<
  * as a component, enabled or not, of a CamundaCluster, its CamundaOptimize,
  * or a CamundaManagementCluster, as a pod of a PluginRequest, or as the
  * controller of a PluginRegistration. The pod of the fleet manager never
- * does.
+ * does. It throws when the read of a kind fails and no other kind owns pod.
  */
 export async function isShownPod(pod: Pod): Promise<boolean> {
   if (isFleetManager(pod)) return false;
-  return (
-    (await isClusterPod(pod)) ||
-    (await isPlanePod(pod)) ||
-    (await isRequestPod(pod)) ||
-    (await isControllerPod(pod))
-  );
+  const checks = await Promise.allSettled([
+    isClusterPod(pod),
+    isOptimizePod(pod),
+    isPlanePod(pod),
+    isRequestPod(pod),
+    isControllerPod(pod),
+  ]);
+  if (checks.some((c) => c.status === "fulfilled" && c.value)) return true;
+  const failed = checks.find((c) => c.status === "rejected");
+  if (failed) throw failed.reason;
+  return false;
 }
 
 // The chart gives the ServiceAccount and the Service of the fleet manager
@@ -56,27 +63,34 @@ function isFleetManager(pod: Pod): boolean {
 }
 
 async function isClusterPod(pod: Pod): Promise<boolean> {
+  const clusters = await list("CamundaCluster", {
+    namespace: pod.metadata?.namespace,
+  });
+  return clusters.some((cluster) =>
+    CLUSTER_COMPONENTS.some((component) =>
+      selects(componentPodSelector(podsOf(cluster), component), pod),
+    ),
+  );
+}
+
+async function isOptimizePod(pod: Pod): Promise<boolean> {
   const inNamespace = { namespace: pod.metadata?.namespace };
   const [clusters, optimizes] = await Promise.all([
     list("CamundaCluster", inNamespace),
     list("CamundaOptimize", inNamespace),
   ]);
   return clusters.some((cluster) => {
-    const name = cluster.metadata?.name ?? "";
-    const optimizeUid = clusterOptimize(name, optimizes)?.metadata?.uid;
-    return CLUSTER_COMPONENTS.some(
-      (component) =>
-        (component !== "optimize" || optimizeUid !== undefined) &&
-        selects(
-          componentPodSelector(
-            `${CLUSTER_LABEL}=${ownerName(name)}`,
-            component,
-            optimizeUid,
-          ),
-          pod,
-        ),
+    const optimize = clusterOptimize(cluster.metadata?.name ?? "", optimizes);
+    const uid = optimize?.metadata?.uid;
+    return (
+      uid !== undefined &&
+      selects(componentPodSelector(podsOf(cluster), "optimize", uid), pod)
     );
   });
+}
+
+function podsOf(cluster: Resource<"CamundaCluster">): string {
+  return `${CLUSTER_LABEL}=${ownerName(cluster.metadata?.name ?? "")}`;
 }
 
 async function isPlanePod(pod: Pod): Promise<boolean> {
