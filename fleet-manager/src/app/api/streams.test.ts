@@ -67,4 +67,31 @@ describe.each(routes)("GET %s", (...route) => {
 
     await vi.waitFor(() => expect(stream.ended()).toBe(true));
   });
+
+  it("sends a comment every 25 s while nothing happens, and stops with the stream", async () => {
+    vi.useFakeTimers();
+    try {
+      const signOut = new AbortController();
+      session.access = { person: carl, ended: signOut.signal };
+      const [path, get, query] = route;
+      const response = await get(
+        new Request(`http://localhost${path}?${query}`),
+      );
+      let text = "";
+      const read = response
+        .body!.pipeThrough(new TextDecoderStream())
+        .pipeTo(new WritableStream({ write: (chunk) => void (text += chunk) }));
+      await vi.advanceTimersByTimeAsync(24_000);
+      expect(text).not.toContain(": keep-alive");
+
+      await vi.advanceTimersByTimeAsync(27_000);
+      expect(text.match(/^: keep-alive\n\n/gm)).toHaveLength(2);
+
+      signOut.abort();
+      await read;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -1,5 +1,6 @@
 import "server-only";
 import type { KubernetesObject } from "@kubernetes/client-node";
+import { KEEP_ALIVE_MS, keepAlive } from "@/lib/keep-alive";
 import type { ResourceCache } from "./cache";
 import { deltaType, objectKey, type CacheChange } from "./deltas";
 import { isKindName, KindMap, type KindName } from "./kinds";
@@ -115,7 +116,7 @@ export function watchStream(
   watches: WatchEntry[],
   signal: AbortSignal,
   {
-    heartbeatMs = 25_000,
+    heartbeatMs = KEEP_ALIVE_MS,
     retryMs = 5_000,
     maxPendingBytes = 8 * 1024 * 1024,
   }: WatchStreamOptions = {},
@@ -127,12 +128,12 @@ export function watchStream(
   // queuedBytes counts the changes of all watches that wait for room. They
   // are not in the stream queue yet, so they count here.
   let queuedBytes = 0;
-  let heartbeat: NodeJS.Timeout | undefined;
+  let stopKeepAlive: (() => void) | undefined;
   let closed = false;
 
   const close = () => {
     closed = true;
-    clearInterval(heartbeat);
+    stopKeepAlive?.();
     unsubscribes.splice(0).forEach((unsubscribe) => unsubscribe());
     drained.splice(0).forEach((wake) => wake());
     stops.forEach((stop) => stop());
@@ -186,12 +187,7 @@ export function watchStream(
           end();
           return;
         }
-        // A comment line every heartbeatMs keeps idle proxies from closing
-        // the connection. A full queue has data for the proxy already.
-        const keepAlive = encoder.encode(": keep-alive\n\n");
-        heartbeat = setInterval(() => {
-          if ((controller.desiredSize ?? 0) > 0) controller.enqueue(keepAlive);
-        }, heartbeatMs);
+        stopKeepAlive = keepAlive(controller, heartbeatMs);
 
         const runWatch = async (entry: WatchEntry) => {
           const { id } = entry;

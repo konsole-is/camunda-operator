@@ -822,11 +822,11 @@ fleet-build-envtest: fleet-install ## Build the fleet manager with FLEET_ENVTEST
 	$(FLEET_PNPM) run build:envtest
 
 .PHONY: fleet-app-test
-fleet-app-test: fleet-build fleet-build-envtest fleet-playwright setup-envtest ## Check that the production build of the fleet manager has no test page and no test reader, and that a page of 8 data hooks opens one watch connection on envtest.
+fleet-app-test: fleet-build fleet-build-envtest fleet-playwright setup-envtest ## Check that the production build of the fleet manager has no test page and no test reader, that a page of 8 data hooks opens one watch connection on envtest, and that sign-in works on the production build with a stub OIDC provider. Needs openssl.
 	export KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && $(FLEET_PNPM) run app-test
 
 .PHONY: fleet-scenarios-test
-fleet-scenarios-test: fleet-build-envtest fleet-playwright setup-envtest ## Run the fleet manager pages in Playwright against the page scenarios on envtest, with screenshots in the dark and the light theme in fleet-manager/ui-pages. Fails on a serious or critical axe violation in either theme.
+fleet-scenarios-test: fleet-build-envtest fleet-playwright setup-envtest ## Run the fleet manager pages in Playwright against the page scenarios on envtest, with screenshots in the dark and the light theme in fleet-manager/ui-pages. Fails on a serious or critical axe violation in either theme, and on a violation of the Content-Security-Policy.
 	export KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" && $(FLEET_PNPM) run scenarios
 
 FLEET_DOCS_IMAGES := docs/fleet-manager/images
