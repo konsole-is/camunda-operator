@@ -475,6 +475,18 @@ describe("validatePlaneClaim", () => {
     });
   });
 
+  it("can leave an incompatible 8.10 release when the plane only applied 8.9", () => {
+    const s = changed(planeClaim({ releaseRef: "next" }), [
+      at("spec", "releaseRef"),
+      "standard",
+    ]);
+    const plane = {
+      spec: { releaseRef: "next" },
+      status: { versions: { identity: "8.9.14", keycloak: "26.6.4" } },
+    } as PlaneClaimContext["plane"];
+    expect(validatePlaneClaim(s, ctx({ plane }))).toEqual([]);
+  });
+
   it("rules out a return to 8.9 from a known 8.10 source even before status is available", () => {
     const s = changed(planeClaim({ releaseRef: "next" }), [
       at("spec", "releaseRef"),

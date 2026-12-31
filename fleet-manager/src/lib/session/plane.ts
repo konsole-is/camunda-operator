@@ -511,7 +511,9 @@ export function releaseErrorsOf(
     (ambiguous ||
       parseVersion(current.identity)?.[1] === 10 ||
       ctx.plane?.spec?.hub ||
-      (ctx.plane && releaseMinor(source) === "8.10"))
+      (ctx.plane &&
+        !parseVersion(current.identity) &&
+        releaseMinor(source) === "8.10"))
   ) {
     return [
       fieldError(

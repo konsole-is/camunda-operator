@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { GitPushesProvider } from "@/components/fleet/git-pushes";
 import { managementFixtures } from "@/components/setup/management-releases/fixtures";
@@ -49,6 +49,28 @@ it("opens a new release without a live name", async () => {
   expect(screen.getByLabelText("Management release name")).toHaveProperty(
     "value",
     "",
+  );
+});
+it("keeps an unsaved change while the admin checks which environments use the release", async () => {
+  render(
+    <GitPushesProvider>
+      {await ManagementReleasePage({
+        params: Promise.resolve({ name: "stable" }),
+        searchParams: Promise.resolve({ tab: "settings" }),
+      })}
+    </GitPushesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("PostgreSQL major"), {
+    target: { value: "18" },
+  });
+  const switchTo = (name: string) =>
+    fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+  switchTo("Environments");
+  expect(screen.getByRole("link", { name: "live" })).toBeTruthy();
+  switchTo("Settings");
+  expect(screen.getByLabelText("PostgreSQL major")).toHaveProperty(
+    "value",
+    "18",
   );
 });
 it.each(["settings", "environments", "rollout"])(

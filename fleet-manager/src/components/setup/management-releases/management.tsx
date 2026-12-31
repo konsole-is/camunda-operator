@@ -156,7 +156,9 @@ export function ManagementDetailLive({
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent value="settings">{settings}</TabsContent>
+          <TabsContent value="settings" forceMount hidden={tab !== "settings"}>
+            {settings}
+          </TabsContent>
           <TabsContent value="environments">
             <DataTable
               label="Environments"
