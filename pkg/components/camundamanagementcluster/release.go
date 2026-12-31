@@ -132,19 +132,17 @@ func mergeReleaseEnv(workload *v1.WorkloadSpec, defaults *v1.ReleaseEnvSpec) *v1
 	if workload == nil {
 		workload = &v1.WorkloadSpec{}
 	}
-	positions := make(map[string]int)
-	var merged []corev1.EnvVar
-	for _, vars := range [][]corev1.EnvVar{defaults.ExtraEnv, workload.ExtraEnv} {
-		for _, variable := range vars {
-			if i, ok := positions[variable.Name]; ok {
-				merged[i] = variable
-				continue
-			}
-			positions[variable.Name] = len(merged)
-			merged = append(merged, variable)
+	overridden := make(map[string]bool, len(workload.ExtraEnv))
+	for _, variable := range workload.ExtraEnv {
+		overridden[variable.Name] = true
+	}
+	var inherited []corev1.EnvVar
+	for _, variable := range defaults.ExtraEnv {
+		if !overridden[variable.Name] {
+			inherited = append(inherited, variable)
 		}
 	}
-	workload.ExtraEnv = merged
+	workload.ExtraEnv = append(inherited, workload.ExtraEnv...)
 	workload.ExtraEnvFrom = slices.Concat(defaults.ExtraEnvFrom, workload.ExtraEnvFrom)
 	return workload
 }

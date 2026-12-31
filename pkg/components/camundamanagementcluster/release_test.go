@@ -87,6 +87,30 @@ func TestReleaseDefaultsOnlyEnabledApps(t *testing.T) {
 	assert.Empty(t, spec.Identity.Version)
 }
 
+func TestReleaseKeepsPlaneEnvDependenciesInOrder(t *testing.T) {
+	var spec v1.CamundaManagementClusterSpec
+	spec.Identity.ExtraEnv = []corev1.EnvVar{
+		{Name: "APP_HOST", Value: "internal"},
+		{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+	}
+	var release v1.CamundaManagementReleaseSpec
+	release.Identity.Version = "8.10.7"
+	release.Identity.ExtraEnv = []corev1.EnvVar{
+		{Name: "APP_URL", Value: "https://default"},
+		{Name: "LOG_LEVEL", Value: "info"},
+	}
+
+	resolved, _ := ResolveRelease(spec, &release)
+
+	assert.Equal(
+		t, []corev1.EnvVar{
+			{Name: "LOG_LEVEL", Value: "info"},
+			{Name: "APP_HOST", Value: "internal"},
+			{Name: "APP_URL", Value: "https://$(APP_HOST)"},
+		}, resolved.Identity.ExtraEnv,
+	)
+}
+
 func TestMissingReleaseVersion(t *testing.T) {
 	mc := &v1.CamundaManagementCluster{Spec: v1.CamundaManagementClusterSpec{Hub: &v1.HubSpec{}}}
 	mc.Spec.Identity.Version = "8.10.7"
