@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3360,7 +3360,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>Most fields merge like this, value by value. A few blocks replace as a whole: <code>scheduling</code>, <code>auth.admin</code>, <code>auth.basic</code>, and <code>backup.dump.scratchVolume</code>. A cluster that sets <code>auth.admin</code> names every administrator again. The <a href="../../crds/camundaclusterpreset/#merge-rules">merge rules</a> hold the full table.</p>
 <h2 id="change-a-fleet">Change a fleet<a class="headerlink" href="#change-a-fleet" title="Permanent link">&para;</a></h2>
-<p>When you edit a preset, every cluster that references it takes the new baseline and rolls its pods. A change of <code>auth.basic.adminEmail</code> rolls no pods. A new <code>auth.basic.passwordRotation</code> rotates the admin password of each cluster and rolls only the connectors pods. A larger <code>storageSize</code> grows the volumes of every cluster in place. A lower <code>storageSize</code> is ignored for a cluster that applied a larger size. That cluster keeps its volumes and records the event <code>StorageShrinkIgnored</code>. A new <code>storageClassName</code> reaches only the clusters that do not have a broker StatefulSet yet. A cluster that inherits the class and has a broker StatefulSet, also a suspended one, keeps its class and records the event <code>StorageClassChangeIgnored</code>. Volumes that <code>whenDeleted: Retain</code> kept from a deleted cluster of the same name keep their class.</p>
+<p>When you edit a preset, every cluster that references it takes the new baseline and rolls its pods. A change of <code>auth.basic.adminEmail</code> or of a <code>podDisruptionBudget</code> rolls no pods. A new <code>auth.basic.passwordRotation</code> rotates the admin password of each cluster and rolls only the connectors pods. A larger <code>storageSize</code> grows the volumes of every cluster in place. A lower <code>storageSize</code> is ignored for a cluster that applied a larger size. That cluster keeps its volumes and records the event <code>StorageShrinkIgnored</code>. A new <code>storageClassName</code> reaches only the clusters that do not have a broker StatefulSet yet. A cluster that inherits the class and has a broker StatefulSet, also a suspended one, keeps its class and records the event <code>StorageClassChangeIgnored</code>. Volumes that <code>whenDeleted: Retain</code> kept from a deleted cluster of the same name keep their class.</p>
 <p>You can roll versions in two ways. Name the release for the way you pick:</p>
 <ul>
 <li>To move every resource at one time, edit the release in place. Name it for the minor line, for example <code>camunda-8-10</code>. Every resource that references it rolls its pods, whatever preset sizes it.</li>

@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3317,6 +3317,10 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>create</code> replaces the preset value when the cluster sets it. <code>annotations</code> merge by key, and the cluster wins on a conflict. <code>name</code> is instance-bound.</td>
 </tr>
 <tr>
+<td>per-component <code>podDisruptionBudget</code></td>
+<td>Each of its two fields overrides individually. A cluster that sets only <code>enabled</code> keeps the <code>maxUnavailable</code> of the preset.</td>
+</tr>
+<tr>
 <td><code>scheduling</code> (top-level, per component, and <code>backup.dump.scheduling</code>)</td>
 <td>Never merged. A block set on the cluster replaces the preset block at that level entirely.</td>
 </tr>
@@ -3352,7 +3356,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </table>
 <p>Each cluster reads the Secret of <code>auth.clientSecretRef</code> in its own namespace. Every namespace with a cluster that inherits the client needs that Secret.</p>
 <h2 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
-<p>When you edit the spec of a preset, every cluster that references it takes the new baseline and rolls its pods. A change of <code>auth.basic.adminEmail</code> rolls no pods. A change under <code>connectors.serviceAccount</code> restarts only the connectors pods, and only in a cluster that runs connectors. The connectors pods restart after one of these changes:</p>
+<p>When you edit the spec of a preset, every cluster that references it takes the new baseline and rolls its pods. A change of <code>auth.basic.adminEmail</code> or of a <code>podDisruptionBudget</code> rolls no pods. A change under <code>connectors.serviceAccount</code> restarts only the connectors pods, and only in a cluster that runs connectors. The connectors pods restart after one of these changes:</p>
 <ul>
 <li>The preset adds or removes the whole block, and the cluster does not set a block of its own. The connectors then move between the ServiceAccount <code>default</code> and an account of their own. See <a href="../camundacluster/#connectors">Connectors</a>.</li>
 <li>The annotations change on an account that the operator creates. A switch of <code>create</code> also restarts the pods when the account has annotations.</li>

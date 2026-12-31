@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3604,6 +3604,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tbody>
 </table>
 <p>A name that is too long for the suffix is cut, and a hash of the full name is added. Both Deployments carry the label <code>camunda.io/cluster</code> with the name of the cluster, so <code>kubectl get deploy,svc -l camunda.io/cluster=my-cluster</code> lists them next to the workloads of the cluster.</p>
+<p>When <code>spec.webapp.replicas</code> is 2 or more, the operator also creates a PodDisruptionBudget named <code>&lt;name&gt;-webapp</code>, so a node drain stops one webapp pod at a time. <code>spec.webapp.podDisruptionBudget</code> changes the limit or removes the budget. The importer runs as one pod and gets no budget, so the import stops until its new pod runs. See <a href="../../guides/operations/#drain-a-node">Drain a node</a>.</p>
 <p>The operator creates no Ingress. To open the user interface, publish <code>&lt;name&gt;-webapp</code> yourself, or reach it for a moment with a port forward:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>kubectl<span class="w"> </span>port-forward<span class="w"> </span>-n<span class="w"> </span>my-cluster-ns<span class="w"> </span>svc/my-cluster-optimize-webapp<span class="w"> </span><span class="m">8090</span>:8090
 </span></code></pre></div>
@@ -3814,7 +3815,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>Set <code>spec.monitoring.serviceMonitor.enabled</code> to <code>true</code> to get one ServiceMonitor per Deployment, with the name of the Deployment. It scrapes <code>/actuator/prometheus</code> on the <code>management</code> port, 8092. Add the label that your Prometheus selects on with <code>spec.monitoring.serviceMonitor.labels</code>.</p>
 <p>The operator creates them only when the Kubernetes cluster serves the <code>ServiceMonitor</code> kind. If you install the Prometheus operator later, the operator creates them then.</p>
 <h2 id="deletion">Deletion<a class="headerlink" href="#deletion" title="Permanent link">&para;</a></h2>
-<p>When you delete the <code>CamundaOptimize</code>, the operator removes its exporter entries from the cluster and records the event <code>ExporterRemoved</code>. Entries that you own stay. Kubernetes removes the Deployments, the Services, the ServiceMonitors, and the copies of Secrets.</p>
+<p>When you delete the <code>CamundaOptimize</code>, the operator removes its exporter entries from the cluster and records the event <code>ExporterRemoved</code>. Entries that you own stay. Kubernetes removes the Deployments, the PodDisruptionBudget, the Services, the ServiceMonitors, and the copies of Secrets.</p>
 <p>The analytics indices in Elasticsearch stay. Delete them yourself if you want the storage back. A new <code>CamundaOptimize</code> on the same cluster reads the indices that are already there.</p>
 <p>The <code>zeebe-record</code> indices also stay. The cluster stops writing new records to them.</p>
 <p>A <code>CamundaOptimize</code> that never held the cluster removes nothing from it.</p>
@@ -3834,6 +3835,18 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>Healthy</code> / <code>Disabled</code></td>
 <td>Every copy of a Secret from another namespace is applied, or there is no such Secret.</td>
 <td>Nothing.</td>
+</tr>
+<tr>
+<td><code>DisruptionBudgetsReady</code></td>
+<td><code>Healthy</code></td>
+<td>Every PodDisruptionBudget that the webapp needs is applied, or it needs none.</td>
+<td>Nothing.</td>
+</tr>
+<tr>
+<td><code>DisruptionBudgetsReady</code></td>
+<td><code>Error</code></td>
+<td>The operator failed to apply or delete a PodDisruptionBudget, for example because an admission policy refused it. The workloads run without waiting for it.</td>
+<td>Read the message. The operator tries again. See <a href="../../guides/operations/#drain-a-node">Drain a node</a>.</td>
 </tr>
 <tr>
 <td><code>WebappReady</code> / <code>ImporterReady</code></td>
@@ -3933,7 +3946,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 </tbody>
 </table>
-<p><code>Ready</code> is <code>True</code> only when every condition that takes part in it is <code>True</code>. <code>WebappReady</code> and <code>ImporterReady</code> always take part. <code>MirroredSecretsReady</code> takes part only when a copy exists.</p>
+<p><code>Ready</code> is <code>True</code> only when every condition that takes part in it is <code>True</code>. <code>WebappReady</code>, <code>ImporterReady</code>, and <code>DisruptionBudgetsReady</code> always take part. <code>MirroredSecretsReady</code> takes part only when a copy exists.</p>
 <p><code>status.suspendedBy</code> is described under <a href="#suspension">Suspension</a>.</p>
 <p><code>status.version</code>, <code>status.externalUrl</code>, and <code>status.managementAuthRef</code> are the version, the external URL, and the <code>ManagementAuthConfig</code> that run. A failed check or a refused change keeps the values of the last deployment. A <a href="../camundamanagementcluster/#hub">CamundaManagementCluster</a> that runs Hub then links what runs. It links this Optimize only while <code>spec.managementAuthRef</code> and <code>status.managementAuthRef</code> both name its <code>ManagementAuthConfig</code>. All three are empty while another <code>CamundaOptimize</code> holds the cluster, and while the cluster is gone.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="nt">status</span><span class="p">:</span>

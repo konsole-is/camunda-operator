@@ -60,7 +60,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -4562,6 +4562,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#poddisruptionbudgetspec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PodDisruptionBudgetSpec
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#podmonitorspec" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7798,6 +7809,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#poddisruptionbudgetspec" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        PodDisruptionBudgetSpec
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#podmonitorspec" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -10505,7 +10527,7 @@ to one cluster only.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or it follows the conditions of the components that<br />the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,<br />OperateReady, TasklistReady, AdminReady, ConnectorsReady) also appear<br />here.</td>
+<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or it follows the conditions of the components that<br />the cluster needs. The per-process conditions (ZeebeReady, GatewayReady,<br />OperateReady, TasklistReady, AdminReady, ConnectorsReady) and<br />DisruptionBudgetsReady also appear here.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -10711,7 +10733,7 @@ CamundaManagementCluster.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows the conditions of the deployed components. When<br />all of them are True, a failed OptimizeCallbacksReady makes Ready False<br />with its reason. The per-component conditions (KeycloakReady,<br />IdentityReady, ConsoleReady, WebModelerReady, HubReady,<br />ManagementAuthReady, SecretsReady, MirroredSecretsReady,<br />ServiceAccountsReady) and<br />OptimizeCallbacksReady also appear here.</td>
+<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check, or StepFailed for a failed step. When the write of<br />the ManagementAuthConfig is the first failed step, Ready holds<br />WriteFailed instead. In the oidc mode it holds ImmutableAfterStart when<br />spec.identity.admin changed after Management Identity first started.<br />Otherwise it follows DisruptionBudgetsReady and the conditions of the<br />deployed components. When all of them are True, a failed<br />OptimizeCallbacksReady makes Ready False with its reason. The<br />per-component conditions (KeycloakReady, IdentityReady, ConsoleReady,<br />WebModelerReady, HubReady, ManagementAuthReady, SecretsReady,<br />MirroredSecretsReady, ServiceAccountsReady), DisruptionBudgetsReady, and<br />OptimizeCallbacksReady also appear here.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -10855,7 +10877,7 @@ the cluster cannot have different values.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check. Otherwise it follows the conditions of the two<br />workloads, and MirroredSecretsReady when the Optimize references a<br />Secret in another namespace. The per-workload conditions (WebappReady,<br />ImporterReady) and MirroredSecretsReady also appear here.</td>
+<td>Conditions represent the current state. Ready holds the reason of a<br />failed pre-check. Otherwise it follows the conditions of the two<br />workloads, DisruptionBudgetsReady, and MirroredSecretsReady when the<br />Optimize references a Secret in another namespace. The per-workload<br />conditions (WebappReady, ImporterReady), DisruptionBudgetsReady, and<br />MirroredSecretsReady also appear here.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -11519,6 +11541,12 @@ Deployment.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="consolespec">ConsoleSpec<a class="headerlink" href="#consolespec" title="Permanent link">&para;</a></h4>
@@ -11592,6 +11620,12 @@ Deployment.</p>
 <tr>
 <td><code>scheduling</code> <em><a href="#schedulingspec">SchedulingSpec</a></em></td>
 <td>Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -13459,6 +13493,12 @@ takes.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="hubmigrationphase">HubMigrationPhase<a class="headerlink" href="#hubmigrationphase" title="Permanent link">&para;</a></h4>
@@ -13781,6 +13821,12 @@ it.</p>
 <tr>
 <td><code>scheduling</code> <em><a href="#schedulingspec">SchedulingSpec</a></em></td>
 <td>Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -15175,6 +15221,12 @@ the Keycloak Operator.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many Keycloak pods the drain of a node<br />can stop at the same time. By default, a Keycloak with two or more<br />replicas loses at most one pod at a time.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="managementauth">ManagementAuth<a class="headerlink" href="#managementauth" title="Permanent link">&para;</a></h4>
@@ -16052,6 +16104,50 @@ cluster that references the platform config.</p>
 <td>OIDC is the identity provider connection. Required when method is<br />oidc. Forbidden with other methods.</td>
 <td></td>
 <td>Optional: {} <br /></td>
+</tr>
+</tbody>
+</table>
+<h4 id="poddisruptionbudgetspec">PodDisruptionBudgetSpec<a class="headerlink" href="#poddisruptionbudgetspec" title="Permanent link">&para;</a></h4>
+<p>PodDisruptionBudgetSpec configures the PodDisruptionBudget of one workload. It
+limits how many pods of the workload evictions, such as those of a node
+drain, can stop at the same time. The operator creates the budget only while
+the workload has two or more replicas.</p>
+<p>Kubernetes refuses to evict a pod that two budgets match. So the operator
+deletes its budget when another PodDisruptionBudget in the namespace selects
+the pods of the workload or has its name. It never changes the other budget.</p>
+<p><em>Appears in:</em>
+- <a href="#connectorsspec">ConnectorsSpec</a>
+- <a href="#consoleoverrides">ConsoleOverrides</a>
+- <a href="#consolespec">ConsoleSpec</a>
+- <a href="#gatewayspec">GatewaySpec</a>
+- <a href="#identityoverrides">IdentityOverrides</a>
+- <a href="#identityspec">IdentitySpec</a>
+- <a href="#keycloakoverrides">KeycloakOverrides</a>
+- <a href="#managedkeycloakspec">ManagedKeycloakSpec</a>
+- <a href="#webappspec">WebAppSpec</a>
+- <a href="#workloadspec">WorkloadSpec</a>
+- <a href="#zeebespec">ZeebeSpec</a></p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+<th>Default</th>
+<th>Validation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>enabled</code> <em>boolean</em></td>
+<td>Enabled creates the PodDisruptionBudget. Defaults to true.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>maxUnavailable</code> <em>integer</em></td>
+<td>MaxUnavailable is how many pods of the workload can be unavailable<br />during an eviction. Defaults to 1. Zeebe brokers need a majority of the<br />copies of each partition. With a replicationFactor of 3, at most 1<br />broker can be unavailable. With 5, at most 2 can.</td>
+<td></td>
+<td>Minimum: 1 <br />Optional: {} <br /></td>
 </tr>
 </tbody>
 </table>
@@ -18244,6 +18340,12 @@ Admin.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="webmodelerapiclientspec">WebModelerAPIClientSpec<a class="headerlink" href="#webmodelerapiclientspec" title="Permanent link">&para;</a></h4>
@@ -18479,6 +18581,12 @@ CamundaCluster uses it, and so does each workload of a CamundaOptimize.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="zeebespec">ZeebeSpec<a class="headerlink" href="#zeebespec" title="Permanent link">&para;</a></h4>
@@ -18535,6 +18643,12 @@ with persistent volumes.</p>
 <tr>
 <td><code>scheduling</code> <em><a href="#schedulingspec">SchedulingSpec</a></em></td>
 <td>Scheduling holds the scheduling constraints of the pods of this process.<br />When set, it replaces all other scheduling blocks for this process, with<br />no merge. On a CamundaCluster, these are the top-level block and the<br />block of a preset.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -19053,6 +19167,12 @@ required while it is set.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="environment">Environment<a class="headerlink" href="#environment" title="Permanent link">&para;</a></h4>
@@ -19391,6 +19511,12 @@ while it is set.</p>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many pods of this process the drain of a<br />node can stop at the same time. By default, a process with two or more<br />replicas loses at most one pod at a time. It has no effect on an<br />embedded web application, and none on the importer of a CamundaOptimize,<br />which runs one pod.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
 </tbody>
 </table>
 <h4 id="keycloakoverrides">KeycloakOverrides<a class="headerlink" href="#keycloakoverrides" title="Permanent link">&para;</a></h4>
@@ -19429,6 +19555,12 @@ plane claim.</p>
 <tr>
 <td><code>scheduling</code> <em><a href="#schedulingspec">SchedulingSpec</a></em></td>
 <td>Scheduling constraints of the Keycloak pods.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>podDisruptionBudget</code> <em><a href="#poddisruptionbudgetspec">PodDisruptionBudgetSpec</a></em></td>
+<td>PodDisruptionBudget limits how many Keycloak pods the drain of a node<br />can stop at the same time. By default, a Keycloak with two or more<br />replicas loses at most one pod at a time.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
