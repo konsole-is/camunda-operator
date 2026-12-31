@@ -537,10 +537,27 @@ export function ClusterView({
       ? undefined
       : (environmentObject?.spec?.displayName ?? environmentName);
   const storageContract = storageContractOf(subject.spec);
+  const storageLists = {
+    searchConfigs: answered.has("SearchConfig")
+      ? searchConfigs.items
+      : initial.searchConfigs,
+    searchServers: answered.has("SearchServer")
+      ? searchServers.items
+      : initial.searchServers,
+    databaseConfigs: answered.has("DatabaseConfig")
+      ? databaseConfigs.items
+      : initial.backupStorage.databaseConfigs,
+    databaseServerConfigs: answered.has("DatabaseServerConfig")
+      ? databaseServerConfigs.items
+      : initial.backupStorage.databaseServerConfigs,
+    databaseServers: answered.has("DatabaseServer")
+      ? databaseServers.items
+      : initial.backupStorage.databaseServers,
+  };
   const storageObjects: readonly StorageObject[] =
     storageContract?.kind === "SearchConfig"
-      ? searchConfigs.items
-      : databaseConfigs.items;
+      ? storageLists.searchConfigs
+      : storageLists.databaseConfigs;
   const storageObject =
     storageContract &&
     storageObjects.find((o) => o.metadata?.name === storageContract.name);
@@ -563,11 +580,8 @@ export function ClusterView({
   const storage =
     live && !blockedFromStorage(live)
       ? managedStorage(
-          storagePublisher(storageObject, databaseServerConfigs.items),
-          {
-            searchServers: searchServers.items,
-            databaseServers: databaseServers.items,
-          },
+          storagePublisher(storageObject, storageLists.databaseServerConfigs),
+          storageLists,
         )
       : undefined;
   const storageMetrics = storage

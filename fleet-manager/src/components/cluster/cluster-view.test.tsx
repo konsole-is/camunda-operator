@@ -1856,7 +1856,7 @@ describe("Component detail", () => {
   );
 
   it.each([false, true])(
-    "changes the metrics source when the PostgreSQL host switches, with a claim selection %s",
+    "uses the server's PostgreSQL host on a return visit and follows host changes, with a claim selection %s",
     async (selection) => {
       const initial = pgPage();
       if (selection)
@@ -1866,6 +1866,13 @@ describe("Component detail", () => {
           requests: fixtureRequests,
           registrations: fixtureRegistrations,
         });
+      const contract = initial.backupStorage.databaseServerConfigs[0];
+      const host = (name: string) => ({
+        ...contract,
+        spec: { ...contract.spec, host: `${name}-rw.team-a.svc` },
+      });
+      live.stale = ["DatabaseServerConfig", "DatabaseServer"];
+      live.objects.DatabaseServerConfig = [host("old-pg")];
       const page = render(view({ initial }));
       await open("Secondary storage");
       await userEvent.click(
@@ -1875,20 +1882,59 @@ describe("Component detail", () => {
       );
       const source = () =>
         live.observed.findLast((call) => call.hook === "useMetrics")?.args[0];
-      const before = source();
-      const contract = initial.backupStorage.databaseServerConfigs[0];
-      live.objects.DatabaseServerConfig = [
-        {
-          ...contract,
-          spec: { ...contract.spec, host: "orders-pg-r1-rw.team-a.svc" },
-        },
-      ];
+      expect(source()).toContain("cnpg.io/cluster=orders-pg");
+      live.stale = ["DatabaseServer"];
+      live.objects.DatabaseServerConfig = [host("orders-pg-r1")];
       page.rerender(view({ initial }));
-      expect(source()).not.toBe(before);
-      expect(before).toBeTruthy();
-      expect(source()).toBeTruthy();
+      expect(source()).toContain("cnpg.io/cluster=orders-pg-r1");
+      live.objects.DatabaseServerConfig = [host("orders-pg-r2")];
+      page.rerender(view({ initial }));
+      expect(source()).toContain("cnpg.io/cluster=orders-pg-r2");
     },
   );
+
+  it.each([
+    "DatabaseConfig",
+    "DatabaseServerConfig",
+    "DatabaseServer",
+    "SearchConfig",
+    "SearchServer",
+  ])(
+    "uses the initial %s list until its watch answers with an empty list",
+    (kind) => {
+      const search = kind.startsWith("Search");
+      const initial = search ? data(managed) : pgPage();
+      live.stale = search
+        ? ["SearchConfig", "SearchServer"]
+        : ["DatabaseConfig", "DatabaseServerConfig", "DatabaseServer"];
+      live.objects[kind] = [];
+      const page = render(view({ initial }));
+      const card = () =>
+        within(components()).queryByRole("article", {
+          name: "Secondary storage",
+        });
+      expect(card()).toBeTruthy();
+      live.stale = live.stale.filter((other) => other !== kind);
+      page.rerender(view({ initial }));
+      expect(card()).toBeNull();
+    },
+  );
+
+  it("ignores an Elasticsearch owner from an earlier visit when the server now reports external storage", () => {
+    live.stale = ["SearchConfig", "SearchServer"];
+    live.objects.SearchConfig = managed.searchConfigs;
+    live.objects.SearchServer = managed.searchServers;
+    const initial = data({
+      ...managed,
+      searchConfigs: [fixtureContract("orders-storage")],
+    });
+    render(view({ initial }));
+    expect(
+      within(components()).queryByRole("article", {
+        name: "Secondary storage",
+      }),
+    ).toBeNull();
+  });
 
   it.each(["StorageAlreadyAttached", "WaitingForHandover"])(
     "hides the holder's storage detail while this cluster reports %s",
