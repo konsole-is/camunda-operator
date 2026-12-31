@@ -13,8 +13,8 @@ The docs tell a person how to use the operator and what happens to their cluster
 
 Do these in order, before the first sentence goes on a page. Not after the draft. Not "in spirit".
 
-1. Invoke `simple-english:simple-english` with the Skill tool. It holds the sentence rules: 20 or 25 words, active voice, one word for one thing, no semicolons, no em-dashes, no contractions. Use pragmatic mode. Every sentence you write after this point follows it, and its self-check runs before you call the page done.
-2. Invoke `feature-dev-workflow:writing-docs` with the Skill tool. It decides which surface a change belongs on, names the reader personas, and runs the fresh-reader RED and GREEN loop that decides when the docs are done.
+1. Load the skill `simple-english:simple-english`. It holds the sentence rules: 20 or 25 words, active voice, one word for one thing, no semicolons, no em-dashes, no contractions. Use pragmatic mode. Every sentence you write after this point follows it, and its self-check runs before you call the page done.
+2. Load the skill `feature-dev-workflow:writing-docs`. It decides which surface a change belongs on, names the reader personas, and runs the fresh-reader RED and GREEN loop that decides when the docs are done.
 3. Read the rest of this skill. It adds what is specific to this operator's docs.
 
 A draft written before step 1 is a draft you rewrite. Do not patch it.
