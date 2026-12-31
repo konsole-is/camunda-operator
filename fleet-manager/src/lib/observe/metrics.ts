@@ -8,16 +8,19 @@ import { getSettings } from "@/lib/settings";
 import { requestPods } from "./kube";
 import { promRange } from "./prometheus";
 import {
+  EXPORTER_LAG,
   POD_QUERIES,
   coreMetricDefs,
   coreQueries,
   inVersionRange,
   queriesFor,
   registrationQueries,
+  renderCoreQuery,
 } from "./queries";
 import { componentPodSelector } from "./selectors";
 import type {
   ChartError,
+  ExporterLagData,
   MetricDef,
   MetricsAnswer,
   MetricsComponent,
@@ -68,11 +71,18 @@ export function chartsOf(
   answers: readonly (Series[] | Unavailable)[],
   errors: readonly ChartError[],
   capacity?: VolumeCapacityAnswer | "sizeOnly",
+  exporterLag?: ExporterLagData,
 ): MetricsAnswer {
-  const queried = defs.length > 0 || capacity === "unavailable";
+  const queried =
+    defs.length > 0 || !!exporterLag || capacity === "unavailable";
   const noVolumeAnswer =
     capacity === "unavailable" || capacity === "unread" || !capacity;
-  if (queried && noVolumeAnswer && answers.every((a) => a === "unavailable")) {
+  if (
+    queried &&
+    noVolumeAnswer &&
+    !Array.isArray(exporterLag?.series) &&
+    answers.every((a) => a === "unavailable")
+  ) {
     return {
       prometheus: "unavailable",
       ...(capacity === "unread" && { volumeCapacity: capacity }),
@@ -107,12 +117,14 @@ export function chartsOf(
     charts,
     errors: [...errors],
     ...(volumeCapacity && { volumeCapacity }),
+    ...(exporterLag && { exporterLag }),
   };
 }
 
 /**
  * componentMetrics returns charts over the range ending at now. A missing
  * cluster gives undefined. Camunda charts depend on the cluster version.
+ * Brokers also report exporter lag per partition on supported versions.
  * Optimize needs a CamundaOptimize whose pods supply the metrics.
  * Brokers and managed storage include volumeCapacity. If the read of
  * persistent volume claims fails, volumeCapacity is "unread". Other cache
@@ -160,6 +172,8 @@ export async function componentMetrics(
     ),
   });
   const version = live.status?.management?.version;
+  const names = podNames(pods);
+  if (!names.length) return chartsOf([], [], []);
   const volumes = podVolumes(
     component === "zeebe"
       ? pods.filter(
@@ -170,7 +184,7 @@ export async function componentMetrics(
       : pods,
   );
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
-    pods: podNames(pods),
+    pods: names,
     volumes,
   });
   const result = await answer(
@@ -181,6 +195,9 @@ export async function componentMetrics(
     namespace,
     component === "zeebe"
       ? { backend: "Brokers", shared: false, claims: volumes }
+      : undefined,
+    component === "zeebe" && inVersionRange(version, EXPORTER_LAG.versions)
+      ? names
       : undefined,
   );
   const hidden = coreQueries[component].some(
@@ -252,15 +269,50 @@ async function answer(
   now: number,
   namespace: string,
   target?: VolumeTarget | "unread",
+  lagPods?: string[],
 ): Promise<MetricsAnswer> {
   const window = timeRange(range, now);
-  const [answers, capacity] = await Promise.all([
+  const [answers, capacity, lag] = await Promise.all([
     Promise.all(defs.map((def) => promRange(def.query, window))),
     target && target !== "unread"
       ? volumeCapacity(namespace, target, window)
       : target,
+    lagPods && exporterLag(namespace, lagPods, window),
   ]);
-  return chartsOf(defs, answers, errors, capacity);
+  return chartsOf(defs, answers, errors, capacity, lag);
+}
+
+async function exporterLag(
+  namespace: string,
+  pods: string[],
+  range: TimeRange,
+): Promise<ExporterLagData> {
+  // Without overlap, a counter increase between scrapes on either side
+  // of a five-minute boundary can fall outside both rate calculations.
+  const window = { ...range, stepSeconds: Math.min(range.stepSeconds, 150) };
+  const answer = await promRange(
+    renderCoreQuery(EXPORTER_LAG, namespace, pods),
+    window,
+  );
+  if (answer === "unavailable") return { window, series: answer };
+  // A range across an upgrade can include both 8.9 and 8.10 labels.
+  const hasLegacyPartitions = answer.some(({ name }) =>
+    /^partition="\d+"$/.test(name),
+  );
+  const series = answer.flatMap(({ name, points }) => {
+    const labels = /^partition="(\d+)"(?:, physicalTenant="([^"]+)")?$/.exec(
+      name,
+    );
+    if (!labels || !points.length) return [];
+    const [, partition, tenant] = labels;
+    const suffix =
+      tenant && (tenant !== "default" || hasLegacyPartitions)
+        ? ` (${tenant})`
+        : "";
+    return [{ name: `Partition ${partition}${suffix}`, points }];
+  });
+  series.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+  return { window, series };
 }
 
 async function prometheusConfigured(): Promise<boolean> {

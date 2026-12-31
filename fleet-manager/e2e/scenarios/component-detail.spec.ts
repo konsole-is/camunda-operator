@@ -75,14 +75,31 @@ test("Overview shows cluster health from Prometheus and opens the brokers", asyn
 });
 
 function brokersRange(url: URL): unknown {
-  if (
-    url.pathname !== "/api/v1/query_range" ||
-    !url.searchParams
-      .get("query")
-      ?.includes("zeebe_element_instance_events_total")
-  ) {
-    return undefined;
+  if (url.pathname !== "/api/v1/query_range") return undefined;
+  const query = url.searchParams.get("query");
+  if (query?.includes("zeebe_exporting_latency")) {
+    const end = Number(url.searchParams.get("end"));
+    const step = Number(url.searchParams.get("step"));
+    return {
+      status: "success",
+      data: {
+        resultType: "matrix",
+        result: [
+          {
+            metric: { partition: "2" },
+            values: [
+              [end - 4 * step, "1"],
+              [end - 3 * step, "2"],
+              [end - 2 * step, "NaN"],
+              [end - step, "3"],
+              [end, "4"],
+            ],
+          },
+        ],
+      },
+    };
   }
+  if (!query?.includes("zeebe_element_instance_events_total")) return undefined;
   return {
     status: "success",
     data: {
@@ -121,6 +138,16 @@ test("the Metrics tab of the brokers shows the live usage and a chart that the s
   await expect(
     page.getByRole("figure", { name: /Process instances activated/ }),
   ).toBeVisible();
+  const lag = page.getByRole("figure", { name: /Exporter lag/ });
+  await expect(lag).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Partition 2" }),
+  ).toContainText("4 s");
+  // Both stretches have samples. No line crosses the missing step between them.
+  await expect(lag.locator(".recharts-line-curve")).toHaveAttribute(
+    "d",
+    /M.*M/,
+  );
 
   const queries = scenario.prometheus.requests.map(
     (u) => u.searchParams.get("query") ?? "",

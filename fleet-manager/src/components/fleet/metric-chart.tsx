@@ -16,6 +16,11 @@ import { dateTime, formatAxis, formatClock } from "./units";
 
 const COLORS = ["var(--info)", "var(--accent)", "var(--ok)", "var(--warn)"];
 
+/** seriesColor gives a legend the same color as the line at index in MetricChart. */
+export function seriesColor(index: number) {
+  return COLORS[index % COLORS.length];
+}
+
 // Recharts keeps the width of each axis label for the life of the page, and
 // the label style names no font, so a label measured in the fallback font
 // keeps that width.
@@ -111,7 +116,7 @@ export function MetricChart({
                     key={s.name}
                     dataKey={seriesKey(i)}
                     name={s.name}
-                    stroke={COLORS[i % COLORS.length]}
+                    stroke={seriesColor(i)}
                     dot={window ? isolatedPoint : false}
                     strokeWidth={1.5}
                     isAnimationActive={false}

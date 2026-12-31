@@ -27,6 +27,8 @@ function stubFonts(fonts: {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   Reflect.deleteProperty(document, "fonts");
   vi.useRealTimers();
 });
@@ -42,6 +44,29 @@ describe("MetricChart", () => {
   it("says so when the range has no data", () => {
     render(<MetricChart title="Exported records" series={[]} />);
     expect(screen.getByText("No data for this range")).toBeTruthy();
+  });
+
+  it("draws the recorded samples even when the query step is zero", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(0, 0, 500, 200),
+    );
+    const { container } = render(
+      <MetricChart
+        title="Exporter lag"
+        series={series}
+        window={{ start: 0, end: 60_000, stepSeconds: 0 }}
+      />,
+    );
+    expect(
+      container.querySelector(".recharts-line-curve")?.getAttribute("d"),
+    ).toMatch(/M.*L/);
   });
 
   it("shows the note under the title", () => {
