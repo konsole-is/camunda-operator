@@ -1,0 +1,153 @@
+{
+  "components": {
+    "fleet-deletionchoicefield": {
+      "id": "fleet-deletionchoicefield",
+      "path": "./src/components/fleet/deletion-choice-field.stories.tsx",
+      "name": "DeletionChoiceField",
+      "description": "DeletionChoiceField asks \"When the <subject> is deleted\": \"Keep the\nresources\" or \"Delete the resources\", with \"Default\" on the default of\nchoice and choice.policy checked. Keep is disabled while\nchoice.keepAllowed is false, with the options that always delete what\nthey made, else the options whose registration does not exist. When the\ndefault keeps and Keep is disabled, a line says why Delete is chosen.\nEach item of choice.alwaysDeleted shows with \"Always deleted\", and each\nitem of choice.missing with \"Registration does not exist\".",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "DeletionChoiceField",
+        "exportName": "DeletionChoiceField",
+        "filePath": "src/components/fleet/deletion-choice.tsx",
+        "props": {
+          "subject": {
+            "name": "subject",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"cluster\" | \"management plane\"",
+              "value": [
+                {
+                  "value": "\"cluster\""
+                },
+                {
+                  "value": "\"management plane\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/deletion-choice.tsx"
+              }
+            ]
+          },
+          "choice": {
+            "name": "choice",
+            "required": true,
+            "type": {
+              "name": "DeletionChoice"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/deletion-choice.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": true,
+            "type": {
+              "name": "(policy: \"Delete\" | \"Orphan\") => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/deletion-choice.tsx"
+              }
+            ]
+          },
+          "disabled": {
+            "name": "disabled",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/deletion-choice.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "subject": {
+          "name": "subject",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"cluster\" | \"management plane\"",
+            "name": "enum",
+            "value": [
+              "cluster",
+              "management plane"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"cluster\" | \"management plane\""
+            }
+          }
+        },
+        "choice": {
+          "name": "choice",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "DeletionChoice"
+          },
+          "table": {
+            "type": {
+              "summary": "DeletionChoice"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(policy: \"Delete\" | \"Orphan\") => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(policy: \"Delete\" | \"Orphan\") => void"
+            }
+          }
+        },
+        "disabled": {
+          "name": "disabled",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}
