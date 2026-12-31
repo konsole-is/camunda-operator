@@ -53,7 +53,7 @@ const (
 	// a message.
 	forClassSettings = " for class settings"
 	// appPort is the port of the server in the pod, and portName is its name
-	// on the Service.
+	// in the pod and on the Service.
 	appPort  = 3000
 	portName = "http"
 	// clientSecretVariable holds the client secret of the login, and
@@ -570,12 +570,32 @@ func checkPublicAccess(c chart, login bool) []string {
 		return problems
 	}
 
+	if namespace := c.publicServices[0].Namespace; namespace != c.deployment.Namespace {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the public Service is in namespace %q, want the app namespace %q",
+				namespace,
+				c.deployment.Namespace,
+			),
+		)
+	}
 	service := c.publicServices[0].Spec
 	if service.Type != "" && service.Type != corev1.ServiceTypeClusterIP {
 		problems = append(problems, fmt.Sprintf("the public Service has type %s, want ClusterIP", service.Type))
 	}
 	if !selectsOnlyLogin(c, labels.SelectorFromSet(service.Selector)) {
 		problems = append(problems, "the public Service does not select only a fleet manager pod with login")
+	}
+	if !leadsToApp(c, service.Ports) {
+		problems = append(
+			problems,
+			fmt.Sprintf(
+				"the public Service does not lead from its port %s, %d, to the port of the app",
+				portName,
+				appPort,
+			),
+		)
 	}
 
 	policy := c.publicPolicies[0].Spec
@@ -609,6 +629,18 @@ func selectsOnlyLogin(c chart, selector labels.Selector) bool {
 	return selector.Matches(labels.Set(pod)) && !selector.Matches(labels.Set(without))
 }
 
+func leadsToApp(c chart, ports []corev1.ServicePort) bool {
+	want := []corev1.ServicePort{{Name: portName, Port: appPort, TargetPort: intstr.FromString(portName)}}
+	named := func(container corev1.Container) bool {
+		return slices.ContainsFunc(container.Ports, func(p corev1.ContainerPort) bool {
+			return p.Name == portName && p.ContainerPort == appPort
+		})
+	}
+
+	return equality.Semantic.DeepEqual(ports, want) &&
+		slices.ContainsFunc(c.deployment.Spec.Template.Spec.Containers, named)
+}
+
 // checkIngress returns a problem when a render without login has an Ingress,
 // or when the Ingress of a render with login does not serve the host of the
 // external URL, over TLS, from the public Service.
@@ -625,7 +657,10 @@ func checkIngress(c chart, login bool) []string {
 	}
 
 	var problems []string
-	publicName := c.service.Name + publicSuffix
+	var publicName string
+	if len(c.publicServices) == 1 {
+		publicName = c.publicServices[0].Name
+	}
 	ingress := c.ingresses[0]
 	if ingress.Namespace != c.deployment.Namespace {
 		problems = append(

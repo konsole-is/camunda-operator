@@ -78,7 +78,8 @@ func validChart() chart {
 						ServiceAccountName: testName,
 						SecurityContext:    &corev1.PodSecurityContext{RunAsNonRoot: new(true)},
 						Containers: []corev1.Container{{
-							Name: "fleet-manager",
+							Name:  "fleet-manager",
+							Ports: []corev1.ContainerPort{{Name: "http", ContainerPort: 3000}},
 							Env: []corev1.EnvVar{
 								{Name: "HOSTNAME", Value: "0.0.0.0"},
 								{Name: "FLEET_EXTERNAL_URL"},
@@ -215,7 +216,11 @@ func loginChart() (chart, *publicObjects) {
 		service: corev1.Service{
 			TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Service"},
 			ObjectMeta: public,
-			Spec:       corev1.ServiceSpec{Type: corev1.ServiceTypeClusterIP, Selector: loginLabels},
+			Spec: corev1.ServiceSpec{
+				Type:     corev1.ServiceTypeClusterIP,
+				Selector: loginLabels,
+				Ports:    []corev1.ServicePort{{Name: "http", Port: 3000, TargetPort: intstr.FromString("http")}},
+			},
 		},
 		policy: networkingv1.NetworkPolicy{
 			TypeMeta:   metav1.TypeMeta{APIVersion: "networking.k8s.io/v1", Kind: "NetworkPolicy"},
@@ -825,6 +830,57 @@ func TestCheckEnabledRequiresAPublicClusterIPService(t *testing.T) {
 	assert.Equal(
 		t,
 		[]string{"the public Service has type LoadBalancer, want ClusterIP"},
+		checkEnabled(render(t, c, public.all()...), testKinds, true),
+	)
+}
+
+func TestCheckEnabledRequiresThePublicServiceToLeadToThePortOfTheApp(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(*chart, *corev1.Service){
+		"no port":             func(_ *chart, s *corev1.Service) { s.Spec.Ports = nil },
+		"another name":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Name = "web" },
+		"another port":        func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].Port = 80 },
+		"another target port": func(_ *chart, s *corev1.Service) { s.Spec.Ports[0].TargetPort = intstr.FromInt32(80) },
+		"a target port that the container does not have": func(c *chart, _ *corev1.Service) {
+			c.deployment.Spec.Template.Spec.Containers[0].Ports = nil
+		},
+	}
+	for name, change := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c, public := loginChart()
+			change(&c, &public.service)
+
+			assert.Equal(
+				t,
+				[]string{"the public Service does not lead from its port http, 3000, to the port of the app"},
+				checkEnabled(render(t, c, public.all()...), testKinds, true),
+			)
+		})
+	}
+}
+
+func TestCheckEnabledAcceptsAPublicServiceWithAShortenedName(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Name = "verify-camunda-op-fleet-manager-public"
+	public.ingress.Spec.Rules[0].HTTP.Paths[0].Backend.Service.Name = public.service.Name
+
+	assert.Empty(t, checkEnabled(render(t, c, public.all()...), testKinds, true))
+}
+
+func TestCheckEnabledRequiresThePublicServiceInTheAppNamespace(t *testing.T) {
+	t.Parallel()
+
+	c, public := loginChart()
+	public.service.Namespace = "other"
+
+	assert.Equal(
+		t,
+		[]string{`the public Service is in namespace "other", want the app namespace "default"`},
 		checkEnabled(render(t, c, public.all()...), testKinds, true),
 	)
 }
