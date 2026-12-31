@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -741,6 +741,17 @@
     <span class="md-ellipsis">
       
         The tabs of the cluster
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#health-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health history
       
     </span>
   </a>
@@ -3181,6 +3192,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#health-history" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Health history
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#before-the-cluster-exists" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3383,6 +3405,14 @@
 </table>
 <p>A cluster that has a claim also has <strong>Change topology</strong>, as <a href="../change-a-cluster/#change-the-topology">Change the topology</a> shows, and <strong>Delete</strong> in its header.</p>
 <p><img alt="The Overview tab of the cluster orders with the topology, the component cards, and the Secondary storage card." src="../images/cluster-page-overview.png" /></p>
+<h2 id="health-history">Health history<a class="headerlink" href="#health-history" title="Permanent link">&para;</a></h2>
+<p>On <strong>Overview</strong>, look below <strong>Components</strong> for <strong>Health history</strong>. The first row shows when the cluster was ready. Compare it with the rows for the components in use. In <strong>Range</strong>, select the last hour, 6 hours, or 24 hours.</p>
+<p>Select <strong>Cluster</strong> or a component name to see the start and end of each interval in UTC. Tap the name or use Tab to reach it and press Enter.</p>
+<p>For all three ranges, the panel samples readiness every 30 seconds. Set Prometheus to scrape the operator at least every 30 seconds. The panel can miss a short outage that starts and ends between scrapes or between samples.</p>
+<p>Only <strong>Not ready</strong> counts toward the time that the cluster was not ready. During a <a href="../../crds/camundacluster/#suspend-and-pause">suspension</a>, <strong>Suspended</strong> takes precedence over a component failure. <strong>No data</strong> marks a gap in the readings or an unknown state. It also marks conflicting states with the same transition time.</p>
+<p>For PostgreSQL, <strong>Secondary storage</strong> shows <strong>Ready</strong> only when both the <a href="../../crds/databaseconfig/">DatabaseConfig</a> and its <a href="../../crds/databaseserverconfig/#server-probe">DatabaseServerConfig</a> are ready. If either reports a failure, the row shows <strong>Not ready</strong> even if the other reading is missing. Otherwise, a missing or unknown reading gives <strong>No data</strong>.</p>
+<p>The operator checks a reachable PostgreSQL server every 10 minutes. It retries a failed connection after 30 seconds. An outage between checks can go unnoticed.</p>
+<p>Without <code>prometheus.url</code> in <a href="../settings/">Settings</a>, the page omits <strong>Health history</strong>. If Prometheus does not answer, the panel says so. If you see <strong>No health data</strong>, make sure that Prometheus collects the <a href="../../observability/#metrics">condition metric</a> from the operator.</p>
 <h2 id="before-the-cluster-exists">Before the cluster exists<a class="headerlink" href="#before-the-cluster-exists" title="Permanent link">&para;</a></h2>
 <p>The cluster appears when each option that fills a setting of the cluster gives its values, as the <strong>Outputs</strong> box of that option shows. For a built-in option, this takes seconds. For a cloud option, it can take minutes.</p>
 <p>Until then, the page shows the claim and its options. The box <strong>The cluster does not exist yet</strong> names each option that the claim waits for, with the name of its request. The <strong>Overview</strong> tab shows a card for each option and the conditions of the claim. Select a card to see why its option waits.</p>
