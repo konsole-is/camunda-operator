@@ -9,7 +9,7 @@
         "cluster-detailmetrics--charts-of-the-brokers": {
           "id": "cluster-detailmetrics--charts-of-the-brokers",
           "name": "Charts of the brokers",
-          "snippet": "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}\n/>;",
+          "snippet": "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness\n  key=\"1h\"\n  pods={brokers}\n  usage={[\n    usage(\"orders-zeebe-0\", 0.8, 2.6),\n    usage(\"orders-zeebe-1\", 1.1, 3.1),\n    usage(\"orders-zeebe-2\", 0.4, 1.4),\n  ].map((u) => ({\n    ...u,\n    cpu: { ...u.cpu, requestCores: 1 },\n    memory: { ...u.memory, requestBytes: 2 * GiB },\n  }))}\n  range=\"1h\"\n  onRange={fn()}\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    volumeCapacity: {\n      backend: \"Brokers\",\n      shared: false,\n      window: lagWindow,\n      volumes: brokers.map((broker, index) => {\n        const used = [74, 95, 48][index];\n        const points = (free: boolean): Series[\"points\"] =>\n          Array.from({ length: 121 }, (_, i): [number, number] => {\n            const amount = used - (120 - i) / 80;\n            return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];\n          }).filter((_, i) => index !== 1 || i < 53 || i > 71);\n        return {\n          name: \"data-\" + broker.metadata.name,\n          capacity: 100 * GiB,\n          used: points(false),\n          free: points(true),\n        };\n      }),\n    },\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}\n/>;",
           "template": [
             "const ChartsOfTheBrokers = () => <DetailMetricsViewHarness",
             {
@@ -45,7 +45,7 @@
             {
               "kind": "attr",
               "arg": "charts",
-              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}",
+              "text": "\n  charts={{\n    prometheus: \"answered\",\n    charts: [\n      ...brokerCharts,\n      throughput,\n      {\n        label: \"Requests dropped by backpressure\",\n        unit: \"requests/s\",\n        source: \"\",\n        series: sine(2, 2),\n      },\n      {\n        label: \"Partition health\",\n        source: \"\",\n        series: sine(1, 0).slice(0, 1),\n      },\n    ],\n    errors: [],\n    volumeCapacity: {\n      backend: \"Brokers\",\n      shared: false,\n      window: lagWindow,\n      volumes: brokers.map((broker, index) => {\n        const used = [74, 95, 48][index];\n        const points = (free: boolean): Series[\"points\"] =>\n          Array.from({ length: 121 }, (_, i): [number, number] => {\n            const amount = used - (120 - i) / 80;\n            return [start + i * 30_000, (free ? 100 - amount : amount) * GiB];\n          }).filter((_, i) => index !== 1 || i < 53 || i > 71);\n        return {\n          name: \"data-\" + broker.metadata.name,\n          capacity: 100 * GiB,\n          used: points(false),\n          free: points(true),\n        };\n      }),\n    },\n    exporterLag: { window: lagWindow, series: lagSeries },\n  }}",
               "space": "\n  "
             },
             {
@@ -65,7 +65,7 @@
             },
             "\n/>;"
           ],
-          "warning": "Incomplete snippet: `GiB`, `brokerCharts`, `throughput`, `sine`, `lagWindow`, `lagSeries` could not be resolved statically."
+          "warning": "Incomplete snippet: `GiB`, `brokerCharts`, `throughput`, `sine`, `lagWindow`, `start`, `lagSeries` could not be resolved statically."
         },
         "cluster-detailmetrics--gaps-in-exporter-lag": {
           "id": "cluster-detailmetrics--gaps-in-exporter-lag",

@@ -126,7 +126,7 @@
               "name": "readonly (keyof KindTypes)[]",
               "element": {
                 "name": "enum",
-                "raw": "\"BackupSchedule\" | \"CamundaCluster\" | \"CamundaClusterClaim\" | \"CamundaClusterPreset\" | \"CamundaManagementCluster\" | \"CamundaManagementClusterClaim\" | \"CamundaOptimize\" | \"CamundaPlatformConfig\" | \"CamundaRelease\" | \"CloudNativePGSettings\" | \"Database\" | \"DatabaseBackup\" | \"DatabaseConfig\" | \"DatabaseRestore\" | \"DatabaseServer\" | \"DatabaseServerClass\" | \"DatabaseServerConfig\" | \"ECKSettings\" | \"Environment\" | \"Event\" | \"ExternalSecret\" | \"GRPCRoute\" | \"Grant\" | \"HTTPRoute\" | \"LogicalBackupRDBMS\" | \"LogicalBackupSearch\" | \"LogicalRestoreRDBMS\" | \"LogicalRestoreSearch\" | \"ManagementAuthConfig\" | \"Namespace\" | \"ObjectStorageConfig\" | \"PersistentVolumeClaim\" | \"PluginRegistration\" | \"PluginRequest\" | \"PluginSection\" | \"Pod\" | \"PointInTimeRestore\" | \"SearchConfig\" | \"SearchServer\" | \"SearchServerClass\" | \"Secret\" | \"Service\"",
+                "raw": "\"BackupSchedule\" | \"CamundaCluster\" | \"CamundaClusterClaim\" | \"CamundaClusterPreset\" | \"CamundaManagementCluster\" | \"CamundaManagementClusterClaim\" | \"CamundaManagementRelease\" | \"CamundaOptimize\" | \"CamundaPlatformConfig\" | \"CamundaRelease\" | \"CloudNativePGSettings\" | \"Database\" | \"DatabaseBackup\" | \"DatabaseConfig\" | \"DatabaseRestore\" | \"DatabaseServer\" | \"DatabaseServerClass\" | \"DatabaseServerConfig\" | \"ECKSettings\" | \"Environment\" | \"Event\" | \"ExternalSecret\" | \"GRPCRoute\" | \"Grant\" | \"HTTPRoute\" | \"LogicalBackupRDBMS\" | \"LogicalBackupSearch\" | \"LogicalRestoreRDBMS\" | \"LogicalRestoreSearch\" | \"ManagementAuthConfig\" | \"Namespace\" | \"ObjectStorageConfig\" | \"PersistentVolumeClaim\" | \"PluginRegistration\" | \"PluginRequest\" | \"PluginSection\" | \"Pod\" | \"PointInTimeRestore\" | \"SearchConfig\" | \"SearchServer\" | \"SearchServerClass\" | \"Secret\" | \"Service\"",
                 "value": [
                   {
                     "value": "\"BackupSchedule\""
@@ -145,6 +145,9 @@
                   },
                   {
                     "value": "\"CamundaManagementClusterClaim\""
+                  },
+                  {
+                    "value": "\"CamundaManagementRelease\""
                   },
                   {
                     "value": "\"CamundaOptimize\""
@@ -378,7 +381,7 @@
             "raw": "readonly (keyof KindTypes)[]",
             "name": "array",
             "value": {
-              "raw": "\"BackupSchedule\" | \"CamundaCluster\" | \"CamundaClusterClaim\" | \"CamundaClusterPreset\" | \"CamundaManagementCluster\" | \"CamundaManagementClusterClaim\" | \"CamundaOptimize\" | \"CamundaPlatformConfig\" | \"CamundaRelease\" | \"CloudNativePGSettings\" | \"Database\" | \"DatabaseBackup\" | \"DatabaseConfig\" | \"DatabaseRestore\" | \"DatabaseServer\" | \"DatabaseServerClass\" | \"DatabaseServerConfig\" | \"ECKSettings\" | \"Environment\" | \"Event\" | \"ExternalSecret\" | \"GRPCRoute\" | \"Grant\" | \"HTTPRoute\" | \"LogicalBackupRDBMS\" | \"LogicalBackupSearch\" | \"LogicalRestoreRDBMS\" | \"LogicalRestoreSearch\" | \"ManagementAuthConfig\" | \"Namespace\" | \"ObjectStorageConfig\" | \"PersistentVolumeClaim\" | \"PluginRegistration\" | \"PluginRequest\" | \"PluginSection\" | \"Pod\" | \"PointInTimeRestore\" | \"SearchConfig\" | \"SearchServer\" | \"SearchServerClass\" | \"Secret\" | \"Service\"",
+              "raw": "\"BackupSchedule\" | \"CamundaCluster\" | \"CamundaClusterClaim\" | \"CamundaClusterPreset\" | \"CamundaManagementCluster\" | \"CamundaManagementClusterClaim\" | \"CamundaManagementRelease\" | \"CamundaOptimize\" | \"CamundaPlatformConfig\" | \"CamundaRelease\" | \"CloudNativePGSettings\" | \"Database\" | \"DatabaseBackup\" | \"DatabaseConfig\" | \"DatabaseRestore\" | \"DatabaseServer\" | \"DatabaseServerClass\" | \"DatabaseServerConfig\" | \"ECKSettings\" | \"Environment\" | \"Event\" | \"ExternalSecret\" | \"GRPCRoute\" | \"Grant\" | \"HTTPRoute\" | \"LogicalBackupRDBMS\" | \"LogicalBackupSearch\" | \"LogicalRestoreRDBMS\" | \"LogicalRestoreSearch\" | \"ManagementAuthConfig\" | \"Namespace\" | \"ObjectStorageConfig\" | \"PersistentVolumeClaim\" | \"PluginRegistration\" | \"PluginRequest\" | \"PluginSection\" | \"Pod\" | \"PointInTimeRestore\" | \"SearchConfig\" | \"SearchServer\" | \"SearchServerClass\" | \"Secret\" | \"Service\"",
               "name": "enum",
               "value": [
                 "BackupSchedule",
@@ -387,6 +390,7 @@
                 "CamundaClusterPreset",
                 "CamundaManagementCluster",
                 "CamundaManagementClusterClaim",
+                "CamundaManagementRelease",
                 "CamundaOptimize",
                 "CamundaPlatformConfig",
                 "CamundaRelease",
