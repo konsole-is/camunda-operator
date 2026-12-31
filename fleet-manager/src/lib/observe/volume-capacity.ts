@@ -186,6 +186,10 @@ export async function volumeCapacity(
   ]);
   if (used === "unavailable" && free === "unavailable")
     return capacity === "unavailable" ? "unavailable" : "sizeOnly";
+  const failed: NonNullable<VolumeCapacityData["failed"]> = [];
+  if (used === "unavailable") failed.push("used");
+  if (free === "unavailable") failed.push("available");
+  if (capacity === "unavailable") failed.push("capacity");
   function points(series: Series[] | Unavailable, name: string) {
     if (series === "unavailable") return [];
     return (
@@ -197,6 +201,7 @@ export async function volumeCapacity(
     backend: target.backend,
     shared: target.shared,
     window,
+    ...(failed.length > 0 && { failed }),
     volumes: target.claims.map((name) => ({
       name,
       used: points(used, name),

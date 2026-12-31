@@ -114,6 +114,7 @@ export type ChartError = { label: string; declaredBy: string; error: string };
 export type VolumeCapacityData = {
   backend: "Brokers" | "Elasticsearch" | "PostgreSQL";
   shared: boolean;
+  failed?: ("used" | "available" | "capacity")[];
   window: TimeRange;
   volumes: {
     name: string;

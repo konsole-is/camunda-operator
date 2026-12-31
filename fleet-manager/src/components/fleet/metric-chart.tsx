@@ -92,7 +92,7 @@ export function MetricChart({
                 <YAxis
                   stroke="var(--muted)"
                   fontSize={11}
-                  width={56}
+                  width={unit === "bytes" ? 72 : 56}
                   tickFormatter={(v: number) => formatAxis(v, unit)}
                 />
                 <Tooltip

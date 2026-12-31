@@ -138,6 +138,20 @@ describe("Volume capacity", () => {
     },
   );
 
+  it("names the failed query while keeping readings from other queries", () => {
+    const panel = show({
+      ...data,
+      failed: ["used"],
+      volumes: [
+        { name: "one", used: [], free: [] },
+        { name: "two", used: [], free: [[end, GiB]] },
+      ],
+    });
+    expect(panel.getByText(/Could not read used space/)).toBeTruthy();
+    expect(panel.getByText(/1 GiB free/)).toBeTruthy();
+    expect(panel.queryByText("No data for this range")).toBeNull();
+  });
+
   it("shows a storage read error alongside a Prometheus outage", () => {
     render(
       <DetailMetricsView

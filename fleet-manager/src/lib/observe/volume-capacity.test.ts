@@ -187,6 +187,33 @@ describe("Volume capacity", () => {
     }
   });
 
+  it("excludes old broker mounts after a cluster is recreated with the same name", async () => {
+    objects.CamundaCluster = [
+      {
+        ...cluster("orders", {}),
+        metadata: { name: "orders", namespace, uid: "current" },
+      },
+    ];
+    objects.Pod = [
+      pod(
+        "orders-zeebe-0",
+        { ...brokers, "camunda.io/cluster-uid": "previous" },
+        "old",
+      ),
+      pod(
+        "orders-zeebe-1",
+        { ...brokers, "camunda.io/cluster-uid": "current" },
+        "new",
+      ),
+    ];
+    expect(
+      await componentMetrics(namespace, "orders", "zeebe", "1h", now),
+    ).toMatchObject({
+      volumeCapacity: { volumes: [{ name: "new" }] },
+    });
+    expect(queries.join(" ")).not.toContain("old");
+  });
+
   it("resolves the search server through its contract and excludes exporter and unrelated server pods", async () => {
     objects.Pod!.push(
       pod(
@@ -468,6 +495,30 @@ describe("Volume capacity", () => {
       prometheus: "answered",
       charts: [{ label: "CPU" }, { label: "Memory" }],
     });
+    objects.PluginRequest[0] = {
+      ...(objects.PluginRequest[0] as object),
+      status: {},
+    };
+    objects.PluginRegistration = [
+      {
+        metadata: { name: "backup" },
+        spec: {
+          label: "Backup",
+          metricQueries: [
+            { label: "Bad", query: "{{ if .namespace }}x{{ end }}" },
+          ],
+        },
+      },
+    ];
+    expect(await requestMetrics(namespace, "backup", "1h", now)).toMatchObject({
+      errors: [
+        {
+          label: "Bad",
+          declaredBy: "Backup",
+          error: expect.stringContaining("if"),
+        },
+      ],
+    });
   });
 
   it("reports a storage read failure even when a request has no other metrics", async () => {
@@ -639,6 +690,25 @@ describe("Volume capacity", () => {
     ).not.toHaveProperty("volumeCapacity");
     expect(queries).toEqual([]);
   });
+
+  it.each(["used", "available", "capacity"])(
+    "shows a failed %s query even when the remaining series are empty",
+    async (stat) => {
+      vi.stubGlobal("fetch", async (input: URL) =>
+        input.searchParams.get("query")?.includes(stat + "_bytes")
+          ? new Response("", { status: 503 })
+          : matrix("data.es"),
+      );
+      expect(
+        await componentMetrics(namespace, "orders", "storage", "1h", now),
+      ).toMatchObject({
+        volumeCapacity: {
+          failed: [stat],
+          volumes: [{ name: "data.es", used: [], free: [] }],
+        },
+      });
+    },
+  );
 
   it("keeps earlier samples and missing readings separate from a real zero", async () => {
     vi.stubGlobal("fetch", async (input: URL) => {

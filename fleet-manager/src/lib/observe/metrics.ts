@@ -158,7 +158,15 @@ export async function componentMetrics(
     ),
   });
   const version = live.status?.management?.version;
-  const volumes = podVolumes(pods);
+  const volumes = podVolumes(
+    component === "zeebe"
+      ? pods.filter(
+          (pod) =>
+            pod.metadata?.labels?.["camunda.io/cluster-uid"] ===
+            live.metadata.uid,
+        )
+      : pods,
+  );
   const defs = coreMetricDefs(queriesFor(component, version), namespace, {
     pods: podNames(pods),
     volumes,
@@ -229,7 +237,7 @@ export async function requestMetrics(
     now,
     namespace,
     await requestVolumes(namespace, live).catch((error) => {
-      if (!defs.length) throw error;
+      if (!defs.length && !errors.length) throw error;
       return undefined;
     }),
   );

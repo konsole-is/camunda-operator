@@ -12,6 +12,12 @@ import type {
 
 type Volume = VolumeCapacityData["volumes"][number];
 
+const measurement = {
+  used: "used space",
+  available: "free space",
+  capacity: "capacity",
+};
+
 function reading(volume: Volume, { start, end }: VolumeCapacityData["window"]) {
   const used = volume.used.find(([t]) => t === end)?.[1];
   const free = volume.free.find(([t]) => t === end)?.[1];
@@ -59,6 +65,13 @@ export function VolumeCapacity({
               Usage includes all users of the shared server.
             </p>
           )}
+          {data.failed?.length ? (
+            <p className="mt-1 text-xs text-warn">
+              Could not read{" "}
+              {data.failed.map((stat) => measurement[stat]).join(" and ")} from
+              Prometheus.
+            </p>
+          ) : null}
           <ul className="divide-y divide-divider">
             {data.volumes
               .map((v) => reading(v, data.window))
@@ -108,7 +121,11 @@ function VolumeRow({
           </span>
           <span className="col-span-2 row-start-2 sm:col-span-1 sm:row-auto">
             {empty ? (
-              <span className="text-muted">No data for this range</span>
+              <span className="text-muted">
+                {data.failed?.length
+                  ? "No readings available"
+                  : "No data for this range"}
+              </span>
             ) : (
               <>
                 <span className="flex flex-wrap items-center justify-between gap-2 tabular-nums">
