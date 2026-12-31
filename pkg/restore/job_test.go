@@ -247,6 +247,10 @@ func TestBuildJobPlacesTheRestorePodsLikeTheBrokers(t *testing.T) {
 		}
 	}
 
+	// Not empty, because an empty selector counts no pod in a topology spread
+	// constraint.
+	everyPod := expression("camunda.io/on-no-pod", metav1.LabelSelectorOpDoesNotExist)
+
 	for name, tc := range map[string]struct {
 		broker  metav1.LabelSelector
 		restore metav1.LabelSelector
@@ -270,11 +274,11 @@ func TestBuildJobPlacesTheRestorePodsLikeTheBrokers(t *testing.T) {
 		},
 		"all pods but the restore pods": {
 			expression(component, metav1.LabelSelectorOpNotIn, "restore"),
-			expression(component, metav1.LabelSelectorOpExists),
+			everyPod,
 		},
 		"all pods without the label of a restore": {
 			expression("camunda.io/point-in-time-restore", metav1.LabelSelectorOpDoesNotExist),
-			expression(component, metav1.LabelSelectorOpExists),
+			everyPod,
 		},
 		"the brokers and the restore pods already": {
 			metav1.LabelSelector{MatchLabels: map[string]string{cluster: "my-cluster"}},
@@ -338,8 +342,67 @@ func TestBuildJobPlacesTheRestorePodsLikeTheBrokers(t *testing.T) {
 
 			assert.Equal(t, brokers.Affinity, pod.Affinity, "the live StatefulSet stays as it is")
 			assert.Equal(t, brokers.TopologySpreadConstraints, pod.TopologySpreadConstraints)
+
+			before, err := metav1.LabelSelectorAsSelector(&tc.broker)
+			require.NoError(t, err)
+			after, err := metav1.LabelSelectorAsSelector(
+				job.Spec.Template.Spec.TopologySpreadConstraints[0].LabelSelector,
+			)
+			require.NoError(t, err)
+			for _, other := range []k8slabels.Set{
+				{"app": "nginx"},
+				{component: "elasticsearch"},
+				{cluster: "my-cluster", component: "gateway"},
+				in.Target.StatefulSet.Spec.Template.Labels,
+			} {
+				if before.Matches(other) {
+					assert.True(t, after.Matches(other), "the restore must still count %v", other)
+				}
+			}
 		})
 	}
+}
+
+// Kubernetes gives the pod of each Job its own value of these labels, and a
+// broker has none of them.
+func TestBuildJobCountsTheRestorePodsOfTheOtherJobs(t *testing.T) {
+	t.Parallel()
+
+	jobKeys := []string{
+		"batch.kubernetes.io/job-name", "batch.kubernetes.io/controller-uid", "job-name", "controller-uid",
+	}
+	in := restoreInput()
+	pod := &in.Target.StatefulSet.Spec.Template.Spec
+	term := corev1.PodAffinityTerm{
+		TopologyKey:    corev1.LabelHostname,
+		LabelSelector:  &metav1.LabelSelector{MatchLabels: map[string]string{"camunda.io/cluster": "my-cluster"}},
+		MatchLabelKeys: append([]string{"camunda.io/component"}, jobKeys...),
+	}
+	pod.Affinity = &corev1.Affinity{PodAntiAffinity: &corev1.PodAntiAffinity{
+		RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{term},
+		PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+			{Weight: 40, PodAffinityTerm: term},
+		},
+	}}
+	pod.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{{
+		MaxSkew:           1,
+		TopologyKey:       corev1.LabelTopologyZone,
+		WhenUnsatisfiable: corev1.DoNotSchedule,
+		LabelSelector:     term.LabelSelector,
+		MatchLabelKeys:    term.MatchLabelKeys,
+	}}
+	before := pod.DeepCopy()
+
+	job, err := BuildJob(in)
+	require.NoError(t, err)
+
+	placed := job.Spec.Template.Spec
+	rules := placed.Affinity.PodAntiAffinity
+	shared := []string{"camunda.io/component"}
+	assert.Equal(t, shared, rules.RequiredDuringSchedulingIgnoredDuringExecution[0].MatchLabelKeys)
+	assert.Equal(t, shared, rules.PreferredDuringSchedulingIgnoredDuringExecution[0].PodAffinityTerm.MatchLabelKeys)
+	assert.Equal(t, shared, placed.TopologySpreadConstraints[0].MatchLabelKeys)
+	assert.Equal(t, before, pod, "the live StatefulSet stays as it is")
 }
 
 // Kubernetes selects no pod for a rule without a selector.

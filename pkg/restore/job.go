@@ -278,16 +278,19 @@ func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[strin
 	for i := range pod.TopologySpreadConstraints {
 		constraint := &pod.TopologySpreadConstraints[i]
 		constraint.LabelSelector = selectRestorePodsToo(constraint.LabelSelector, brokerLabels, restoreLabels)
+		constraint.MatchLabelKeys = withoutJobKeys(constraint.MatchLabelKeys)
 	}
 
+	placeTerm := func(term *corev1.PodAffinityTerm) {
+		term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+		term.MatchLabelKeys = withoutJobKeys(term.MatchLabelKeys)
+	}
 	placeTerms := func(required []corev1.PodAffinityTerm, preferred []corev1.WeightedPodAffinityTerm) {
 		for i := range required {
-			term := &required[i]
-			term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+			placeTerm(&required[i])
 		}
 		for i := range preferred {
-			term := &preferred[i].PodAffinityTerm
-			term.LabelSelector = selectRestorePodsToo(term.LabelSelector, brokerLabels, restoreLabels)
+			placeTerm(&preferred[i].PodAffinityTerm)
 		}
 	}
 	if pod.Affinity == nil {
@@ -354,12 +357,27 @@ func selectRestorePodsToo(
 	// An empty selector counts no pod in a topology spread constraint.
 	if len(wider.MatchLabels) == 0 && len(expressions) == 0 {
 		expressions = []metav1.LabelSelectorRequirement{
-			{Key: labels.ComponentKey, Operator: metav1.LabelSelectorOpExists},
+			{Key: "camunda.io/on-no-pod", Operator: metav1.LabelSelectorOpDoesNotExist},
 		}
 	}
 	wider.MatchExpressions = expressions
 
 	return wider
+}
+
+// withoutJobKeys returns the matchLabelKeys of a broker rule without the labels
+// that Kubernetes sets on the pod of a Job. Their values differ for each Job, so
+// with such a key a restore pod does not count the others. A broker has none of
+// them, so its rule ignores these keys.
+func withoutJobKeys(keys []string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(key string) bool {
+		switch key {
+		case batchv1.JobNameLabel, batchv1.ControllerUidLabel, "job-name", "controller-uid":
+			return true
+		}
+
+		return false
+	})
 }
 
 // JobSelector returns the labels that select the Jobs that BuildJob renders for

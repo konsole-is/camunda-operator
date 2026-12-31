@@ -139,6 +139,49 @@ func TestARuleWithoutASelectorSelectsThePodsOfTheWorkload(t *testing.T) {
 	assert.Equal(t, before, spec, "the block of a shared preset must not change")
 }
 
+// Kubernetes takes the value of such a key from the pod, and it refuses a rule
+// that also has the key in its labelSelector.
+func TestTheDefaultSelectorLeavesOutTheMatchLabelKeysOfTheRule(t *testing.T) {
+	t.Parallel()
+
+	spread := zoneSpread(nil)
+	spread.MatchLabelKeys = []string{"camunda.io/component"}
+	spec := &v1.SchedulingSpec{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname, MatchLabelKeys: []string{"camunda.io/component", "team"}},
+				{
+					TopologyKey:       corev1.LabelHostname,
+					MatchLabelKeys:    []string{"camunda.io/component"},
+					MismatchLabelKeys: []string{"camunda.io/cluster"},
+				},
+			},
+			PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{{
+				Weight: 10,
+				PodAffinityTerm: corev1.PodAffinityTerm{
+					TopologyKey:       corev1.LabelTopologyZone,
+					MismatchLabelKeys: []string{"camunda.io/cluster"},
+				},
+			}},
+		},
+		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{spread},
+	}
+
+	got := scheduling.ForPods(spec, brokers)
+
+	required := got.Affinity.PodAntiAffinity.RequiredDuringSchedulingIgnoredDuringExecution
+	preferred := got.Affinity.PodAntiAffinity.PreferredDuringSchedulingIgnoredDuringExecution
+	cluster := &metav1.LabelSelector{MatchLabels: map[string]string{"camunda.io/cluster": "my-cluster"}}
+	component := &metav1.LabelSelector{MatchLabels: map[string]string{"camunda.io/component": "zeebe"}}
+	assert.Equal(t, cluster, required[0].LabelSelector)
+	assert.Equal(t, []string{"camunda.io/component", "team"}, required[0].MatchLabelKeys)
+	require.NotNil(t, required[1].LabelSelector, "Kubernetes refuses these keys without a labelSelector")
+	assert.Empty(t, required[1].LabelSelector.MatchLabels)
+	assert.Equal(t, component, preferred[0].PodAffinityTerm.LabelSelector)
+	assert.Equal(t, cluster, got.TopologySpreadConstraints[0].LabelSelector)
+	assert.Len(t, brokers, 2, "the labels of the caller must not change")
+}
+
 func TestForOperatorPodsAddsTheRuleBesideAnotherAffinityOnly(t *testing.T) {
 	t.Parallel()
 

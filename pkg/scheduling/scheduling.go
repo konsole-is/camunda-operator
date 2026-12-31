@@ -20,6 +20,9 @@ limitations under the License.
 package scheduling
 
 import (
+	"maps"
+	"slices"
+
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
@@ -119,7 +122,7 @@ func selectingSpread(
 	selecting := make([]corev1.TopologySpreadConstraint, 0, len(constraints))
 	for _, constraint := range constraints {
 		if constraint.LabelSelector == nil {
-			constraint.LabelSelector = &metav1.LabelSelector{MatchLabels: selector}
+			constraint.LabelSelector = ownPods(selector, constraint.MatchLabelKeys)
 		}
 		selecting = append(selecting, constraint)
 	}
@@ -147,6 +150,18 @@ func selectingAntiAffinity(rules *corev1.PodAntiAffinity, selector map[string]st
 // selectPods sets selector on term when term has no label selector.
 func selectPods(term *corev1.PodAffinityTerm, selector map[string]string) {
 	if term.LabelSelector == nil {
-		term.LabelSelector = &metav1.LabelSelector{MatchLabels: selector}
+		term.LabelSelector = ownPods(selector, slices.Concat(term.MatchLabelKeys, term.MismatchLabelKeys))
 	}
+}
+
+// ownPods returns the selector for a rule on the pods with the labels
+// selector. Kubernetes takes the values of matchKeys from the pod, and it
+// refuses a rule that also has one of these keys in its label selector.
+func ownPods(selector map[string]string, matchKeys []string) *metav1.LabelSelector {
+	own := maps.Clone(selector)
+	for _, key := range matchKeys {
+		delete(own, key)
+	}
+
+	return &metav1.LabelSelector{MatchLabels: own}
 }
