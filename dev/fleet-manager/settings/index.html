@@ -3606,6 +3606,10 @@
 <td><code>zeebe_element_instance_events_total</code></td>
 </tr>
 <tr>
+<td>Exporter lag</td>
+<td><code>zeebe_exporting_latency_seconds_sum</code> and <code>zeebe_exporting_latency_seconds_count</code></td>
+</tr>
+<tr>
 <td>Records processed</td>
 <td><code>zeebe_stream_processor_records_total</code></td>
 </tr>
@@ -3626,7 +3630,9 @@
 <p>CPU, memory and volume readings come from the kubelet and cAdvisor for every Camunda version. Brokers show <strong>Volume capacity</strong> in place of <strong>Disk used</strong>. Other Camunda components with mounted persistent volume claims still show <strong>Disk used</strong>.</p>
 <p>For the volume charts, collect the kubelet metrics at <code>/metrics</code>. Keep <code>persistentvolumeclaim</code> and the namespace of the claim in <code>namespace</code>. If the scrape target sets <code>namespace</code>, <strong>Volume capacity</strong> can read the namespace of the claim from <code>exported_namespace</code>. Free space comes from the available bytes that the kubelet reports.</p>
 <p>For pod metrics, Prometheus must keep the labels <code>namespace</code> and <code>pod</code>. A <code>ServiceMonitor</code> or a <code>PodMonitor</code> of the Prometheus Operator adds these labels to the broker metrics.</p>
-<p>The charts for <a href="https://docs.camunda.io/docs/self-managed/operational-guides/monitoring/metrics/#available-metrics">Camunda broker metrics</a> show for Camunda 8.9.</p>
+<p>The <strong>Metrics</strong> tab of <strong>Brokers</strong> shows <strong>Exporter lag</strong> for Camunda 8.9 and 8.10. The other charts that use broker metrics appear only for 8.9.</p>
+<p>The delay runs from the time the broker writes a record until the <a href="https://github.com/camunda/camunda/blob/8.10.0/zeebe/broker/src/main/java/io/camunda/zeebe/broker/exporter/stream/RecordExporter.java#L60-L80">export attempt</a> starts. Each retry counts as a separate observation. The delay excludes the time to write to secondary storage. For each partition, Prometheus estimates the mean delay in seconds over the previous five minutes.</p>
+<p>Scrape <code>/actuator/prometheus</code> on the broker management port. Keep the <code>partition</code> label and, on 8.10, <code>physicalTenant</code> to separate partitions with the same number. The chart leaves a gap when no export attempts occurred or Prometheus lacks enough samples.</p>
 <h2 id="secrets-in-git-mode">Secrets in Git mode<a class="headerlink" href="#secrets-in-git-mode" title="Permanent link">&para;</a></h2>
 <p>In Git mode, the fleet manager never writes a Secret value to Git. It commits an <code>ExternalSecret</code>, and External Secrets makes the Secret from the store of <code>secretStore.kind</code> and <code>secretStore.name</code>. For the Secret <code>db</code> in the namespace <code>orders</code>:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">external-secrets.io/v1</span>
