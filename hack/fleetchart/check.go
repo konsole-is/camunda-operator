@@ -180,6 +180,13 @@ func isApp(o *unstructured.Unstructured) bool {
 
 func checkWorkload(c chart) []string {
 	var problems []string
+	if c.deployment.Spec.Strategy.Type != appsv1.RecreateDeploymentStrategyType {
+		problems = append(
+			problems,
+			"the Deployment does not have the strategy Recreate, so a pod without login can serve the public address",
+		)
+	}
+
 	pod := c.deployment.Spec.Template.Spec
 	if pod.SecurityContext == nil || !ptr.Deref(pod.SecurityContext.RunAsNonRoot, false) {
 		problems = append(problems, "the fleet manager pod does not set runAsNonRoot: true")

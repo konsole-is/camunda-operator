@@ -51,6 +51,9 @@ The issuer address is `https://<your Keycloak>/realms/<realm>`. If you keep **Fu
 
 The Keycloak of a management plane works too. The issuer address is `spec.issuerUrl` of the [ManagementAuthConfig](../crds/managementauthconfig.md) of the plane. If you suspend or delete that plane, nobody can sign in to the fleet manager. [Turn login off](#turn-login-off) first, or use another provider.
 
+!!! warning "Do not give out the role cluster manager when the login uses the Keycloak of a plane"
+    The administrator password of that Keycloak is in a Secret in the namespace of the plane. A cluster manager can load it into a cluster, and then make themselves an admin. The same is true for each provider whose administrator credentials are in a Secret outside the release namespace.
+
 ### Microsoft Entra ID
 
 Use app roles, not groups. Entra ID leaves the groups out of the token of a person who is in many groups.
@@ -113,7 +116,7 @@ fleetManager:
         tlsSecretName: fleet-manager-tls
     ```
 
-4. Upgrade the release. `helm list -n camunda-operator-system` shows the version that you run now. Add the other values files and `--set` options of your release, because Helm sets each value that you leave out back to its default. `helm get values camunda-operator -n camunda-operator-system` lists them:
+4. Upgrade the release. `helm list -n camunda-operator-system` shows the version that you run now. Add the other values files and `--set` options of your release. Helm sets each value that you leave out back to its default. `helm get values camunda-operator -n camunda-operator-system` lists the values that your release has now:
 
     ```bash
     helm upgrade camunda-operator \
@@ -151,7 +154,8 @@ The pod of the fleet manager itself connects to these addresses. Allow them if y
 
 - The Kubernetes API and the DNS of the Kubernetes cluster.
 - The addresses of your OIDC provider. Its `/.well-known/openid-configuration` document lists them.
-- Prometheus and the Git server, if you use them, as the [settings](settings.md) name them.
+- The pods of the Zeebe brokers, on their management port. The cluster page shows the health of the partitions from there.
+- Prometheus and the Git server, if you use them, as the [settings](settings.md) name them. With a GitHub App, also the API of GitHub, such as `https://api.github.com`.
 
 ## Use a Gateway
 
@@ -178,7 +182,7 @@ spec:
 
 ## Sessions
 
-A session lasts 8 hours, and you cannot change this. Then the person signs in again, and unsaved changes on an open page stay. The fleet manager asks the provider only at the sign-in. So a person who loses a group or their account keeps their access until the session ends. You cannot end the session of one person. To end every session at once, restart the fleet manager:
+A session lasts 8 hours, and you cannot change this. Then the person signs in again, and unsaved changes on an open page stay. The fleet manager asks the provider only at the sign-in. So a person who loses a group or their account keeps their access until the session ends. You cannot end the session of one person. An upgrade that changes the fleet manager also ends every session. To end them at once, restart the fleet manager:
 
 ```bash
 kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-fleet-manager
@@ -214,9 +218,9 @@ In [Git mode](settings.md#git-mode), each commit message also names the person, 
 
 | What the person sees | What to do |
 | --- | --- |
-| An error page of the provider about the redirect address. Keycloak shows "Invalid parameter: redirect_uri". | Register `<externalUrl>/auth/callback` at the provider, exactly as `externalUrl` is in the values. |
+| An error page of the provider about the redirect address. Keycloak shows "Invalid parameter: redirect_uri". | Register `https://<host name>/auth/callback` at the provider. Write the host name in small letters, and leave the port `443` out. |
 | "is in no group that can use the fleet manager" | Read `groups` in the `sign-in-refused` line of the log, then use the steps below. |
-| "The login provider … does not answer." | Make sure that the pod of the fleet manager can reach the issuer address and trusts its certificate. The `sign-in-failed` line shows the reason. |
+| "The login provider … does not answer." | Read the reason in the `sign-in-failed` line. Make sure that `auth.issuerUrl` is correct, that the pod can reach it, and that the pod trusts its certificate. |
 | "The sign-in did not finish." | Try again. If it fails again, read the reason in the `sign-in-failed` line. A wrong client secret is a common cause. |
 
 For a person who is in no group, `groups` in the log line tells you what to do. Then the person signs in again:
@@ -225,7 +229,7 @@ For a person who is in no group, `groups` in the log line tells you what to do. 
 - **The list holds the correct group in another form**, such as `/platform-admins`. Correct the client at the provider, or the group values, and upgrade the release.
 - **The list is empty.** The person has no group, or the provider does not send the claim `auth.groupsClaim`. Correct the mapper or the app role at the provider.
 
-If the pod shows `CreateContainerConfigError` and does not start, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist.
+If the pod shows `CreateContainerConfigError` and does not start, the Secret of `auth.clientSecretRef` or its key `client-secret` does not exist. Nobody can open the fleet manager until you correct this, because the old pod stops before the new one starts.
 
 ## Replace the client secret
 

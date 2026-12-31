@@ -70,6 +70,7 @@ func validChart() chart {
 			TypeMeta:   metav1.TypeMeta{APIVersion: "apps/v1", Kind: "Deployment"},
 			ObjectMeta: meta,
 			Spec: appsv1.DeploymentSpec{
+				Strategy: appsv1.DeploymentStrategy{Type: appsv1.RecreateDeploymentStrategyType},
 				Selector: &metav1.LabelSelector{MatchLabels: appLabels},
 				Template: corev1.PodTemplateSpec{
 					ObjectMeta: metav1.ObjectMeta{Labels: appLabels},
@@ -598,6 +599,30 @@ func TestCheckEnabledRequiresAClusterIPService(t *testing.T) {
 		[]string{"the Service has type NodePort, want ClusterIP"},
 		checkEnabled(render(t, c), testKinds, false),
 	)
+}
+
+func TestCheckEnabledRequiresTheOldPodToStopFirst(t *testing.T) {
+	t.Parallel()
+
+	for name, strategy := range map[string]appsv1.DeploymentStrategyType{
+		"the default of Kubernetes": "",
+		"a rolling update":          appsv1.RollingUpdateDeploymentStrategyType,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			c := validChart()
+			c.deployment.Spec.Strategy.Type = strategy
+
+			assert.Equal(
+				t,
+				[]string{
+					"the Deployment does not have the strategy Recreate, so a pod without login can serve the public address",
+				},
+				checkEnabled(render(t, c), testKinds, false),
+			)
+		})
+	}
 }
 
 func TestCheckEnabledRequiresANonRootPod(t *testing.T) {
