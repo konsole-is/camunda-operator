@@ -14,9 +14,8 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Command tsversionfloors writes the lowest search engine version of each
-// supported Camunda minor to TypeScript, so the fleet manager checks a version
-// with the floors that the operator applies.
+// Command tsversionfloors writes the search and PostgreSQL version floors
+// that the operator applies so Fleet Manager can check the same versions.
 //
 // Usage: tsversionfloors -out <file>
 package main
@@ -53,6 +52,12 @@ func main() {
 func render() string {
 	var b strings.Builder
 	b.WriteString(header)
+	fmt.Fprintf(
+		&b,
+		"\n/** POSTGRESQL_FLOOR is the lowest major for a built-in database server. */\n"+
+			"export const POSTGRESQL_FLOOR = %d;\n",
+		camundaversion.LowestPostgresMajor(),
+	)
 
 	b.WriteString("\n/** SEARCH_FLOORS holds the floor of each search engine, by Camunda minor. */\n")
 	b.WriteString("export const SEARCH_FLOORS: Readonly<Record<string, Readonly<Record<string, SearchFloor>>>> = {\n")

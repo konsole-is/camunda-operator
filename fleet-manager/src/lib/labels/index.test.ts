@@ -151,6 +151,8 @@ it("PLANE_COMPONENTS match the component constants of pkg/components/camundamana
     keycloak: goConstant(names, "ComponentKeycloak"),
     identity: goConstant(names, "ComponentIdentity"),
     console: goConstant(names, "ComponentConsole"),
+    hubRestapi: goConstant(names, "ComponentHubRestapi"),
+    hubWebsockets: goConstant(names, "ComponentHubWebsockets"),
     webModelerRestapi: goConstant(names, "ComponentWebModelerRestapi"),
     webModelerWebsockets: goConstant(names, "ComponentWebModelerWebsockets"),
   });

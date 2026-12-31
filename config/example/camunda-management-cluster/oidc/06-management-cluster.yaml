@@ -20,21 +20,18 @@ metadata:
   name: my-management
   namespace: my-management-ns
 spec:
+  releaseRef: plane-8-10
   platformConfigRef: my-platform-config
   clusterSelector: {}
   identityProvider:
     oidc: {}
   identity:
-    # renovate: datasource=docker depName=camunda/identity
-    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: my-identity-db
     admin:
       claimName: "oid"
       claimValue: "<the claim value of your first administrator>"
   hub:
-    # renovate: datasource=docker depName=camunda/hub
-    version: "8.10.9"
     externalUrl: "https://hub.camunda.example.com"
     websocketsExternalUrl: "https://hub.camunda.example.com/ws"
     databaseConfigRef: my-hub-db

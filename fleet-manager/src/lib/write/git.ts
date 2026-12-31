@@ -14,8 +14,11 @@ import path from "node:path";
 import git, { type HttpClient } from "isomorphic-git";
 import gitHttp from "isomorphic-git/http/node";
 import { parse } from "yaml";
+import { z } from "zod";
+import { apiVersionOf, KindMap } from "@/lib/k8s/kinds";
 import { REVISION_ANNOTATION, isDNSLabel, isDNSSubdomain } from "@/lib/labels";
 import type { Person } from "@/lib/auth/person";
+import { matchesWrittenSpec } from "@/lib/policy/written-spec";
 import { inOrder } from "@/lib/serial";
 import { apiErrorsOf, existsError, reasonOf, staleError } from "./errors";
 import { type GitAuthor, gitCredentials } from "./git-auth";
@@ -234,7 +237,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
 
   const staleErrors = async (change: Change): Promise<ApiError[]> => {
     const errors: ApiError[] = [];
-    for (const ref of refsOf(change)) {
+    for (const ref of checkedRefs(change)) {
       const expected = change.preconditions?.[refKey(ref)];
       const uid = change.uids?.[refKey(ref)];
       const generation = change.generations?.[refKey(ref)];
@@ -331,19 +334,23 @@ export function gitWriter(options: GitWriterOptions): Writer {
   // The live object of a ref with a precondition or a generation passes
   // the stale check until GitOps applies a pushed save, so a second save
   // from the same read would undo the first in the repository.
-  const pendingErrors = async (
+  const prepareChange = async (
     dir: string,
     base: string,
     change: Change,
-  ): Promise<ApiError[]> => {
+  ): Promise<{ errors: ApiError[]; change: Change }> => {
     const errors: ApiError[] = [];
-    for (const ref of refsOf(change)) {
+    const metadata = new Map<RefKey, KubeObject["metadata"]>();
+    for (const ref of checkedRefs(change)) {
       const expected = change.preconditions?.[refKey(ref)];
       const generation = change.generations?.[refKey(ref)];
       const uid = change.uids?.[refKey(ref)];
       if (expected === undefined && generation === undefined) continue;
       const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
-      const committed = await revisionOf(dir, file);
+      const manifest = await committedObject(dir, file);
+      const committed = (
+        manifest?.metadata?.annotations as Record<string, string> | undefined
+      )?.[REVISION_ANNOTATION];
       try {
         // GitOps can apply an earlier save during the clone.
         const object = await read(ref);
@@ -361,12 +368,37 @@ export function gitWriter(options: GitWriterOptions): Writer {
         const annotations = object.metadata.annotations as
           Record<string, string> | undefined;
         const live = annotations?.[REVISION_ANNOTATION];
+        if (
+          (ref.kind === "CamundaManagementRelease" ||
+            ref.kind === "CamundaManagementClusterClaim") &&
+          manifest !== undefined
+        ) {
+          // A manual edit can leave the revision annotation unchanged.
+          if (
+            manifest.apiVersion !== ref.apiVersion ||
+            manifest.kind !== ref.kind ||
+            manifest.metadata?.name !== ref.name ||
+            manifest.metadata?.namespace !== ref.namespace ||
+            !matchesWrittenSpec(ref.kind, object.spec, manifest.spec)
+          ) {
+            errors.push({
+              code: "Conflict",
+              message: `${file} in ${target.url} differs from the live ${ref.kind} ${ref.name}. Wait for GitOps to apply it or correct the file, then open the page again.`,
+              ref,
+            });
+            continue;
+          }
+          // Plane and release edits change only the spec. Preserve labels
+          // and annotations that GitOps has not applied yet.
+          metadata.set(refKey(ref), manifest.metadata);
+        }
         if (committed === undefined) {
           // GitOps applied the object from a file that the branch no longer
           // holds, so a write would undo a pushed delete.
           if (
             live !== undefined &&
-            appliedRef(change, ref) &&
+            (appliedRef(change, ref) ||
+              ref.kind === "CamundaManagementRelease") &&
             !(await exists(path.join(dir, file)))
           )
             errors.push({
@@ -386,7 +418,11 @@ export function gitWriter(options: GitWriterOptions): Writer {
         errors.push(...apiErrorsOf(error, ref, false));
       }
     }
-    return errors;
+    const apply = change.apply.map((object) => {
+      const existing = metadata.get(refKey(refOf(object)));
+      return existing ? { ...object, metadata: existing } : object;
+    });
+    return { errors, change: { ...change, apply } };
   };
 
   // A file of create can be in the repository while GitOps has not applied
@@ -436,12 +472,12 @@ export function gitWriter(options: GitWriterOptions): Writer {
       });
     }
     const cloned = await git.resolveRef({ fs, dir, ref: "HEAD" });
-    const pending = await pendingErrors(dir, base, change);
-    if (pending.length > 0) return failure(...pending);
+    const prepared = await prepareChange(dir, base, change);
+    if (prepared.errors.length > 0) return failure(...prepared.errors);
     const taken = await takenErrors(dir, base, change);
     if (taken.length > 0) return failure(...taken);
 
-    const written = await writeFiles(dir, base, change);
+    const written = await writeFiles(dir, base, prepared.change);
     if (!written.ok) return failure(...written.errors);
     const { revisions, paths, deleted, files } = written;
     if (!(await changed(dir, files))) {
@@ -486,7 +522,8 @@ export function gitWriter(options: GitWriterOptions): Writer {
         message: `${target.url} refused the push to the branch ${branch}.`,
       });
     }
-    for (const file of files) {
+    for (const ref of checkedRefs(change)) {
+      const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
       if (
         (await blobOf(dir, cloned, file)) !== (await blobOf(dir, fetched, file))
       ) {
@@ -504,7 +541,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
       force: true,
     });
     await git.checkout({ fs, dir, ref: branch, force: true });
-    const again = await writeFiles(dir, base, change);
+    const again = await writeFiles(dir, base, prepared.change);
     if (!again.ok) return failure(...again.errors);
     try {
       const commit = await commitAndPush();
@@ -541,7 +578,7 @@ export function gitWriter(options: GitWriterOptions): Writer {
         singleBranch: true,
         ...(target.branch ? { ref: target.branch } : {}),
       });
-      const errors: ApiError[] = [];
+      const errors = await releaseDeleteErrors(dir, base, refs);
       for (const ref of refs) {
         const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
         if (await throughLink(dir, file)) errors.push(linkError(file, ref));
@@ -589,7 +626,8 @@ async function writeFiles(
   const paths: Record<RefKey, string> = {};
   const deleted: Record<RefKey, string> = {};
   const files: string[] = [];
-  const errors: ApiError[] = [];
+  const errors = await releaseDeleteErrors(dir, base, change.delete ?? []);
+  if (errors.length) return { ok: false, errors };
   for (const object of change.apply) {
     const ref = refOf(object);
     const file = gitPath(base, kindInfoOf(ref.kind)!, ref);
@@ -626,18 +664,90 @@ async function writeFiles(
   return { ok: true, revisions, paths, deleted, files };
 }
 
-// revisionOf returns the revision annotation of the file in the clone at
-// dir, or undefined when the file does not exist or carries none.
-async function revisionOf(
+const releaseConsumers = [
+  "Environment",
+  "CamundaManagementClusterClaim",
+  "CamundaManagementCluster",
+  "DatabaseServer",
+] as const;
+const consumerSpec = z.object({
+  releaseRef: z.string().nullish(),
+  managementReleaseRef: z.string().nullish(),
+  managementReleases: z
+    .object({
+      default: z.string().nullish(),
+      allowed: z.array(z.string()).nullish(),
+    })
+    .nullish(),
+});
+
+// Git can hold references that the live lists do not show until GitOps applies them.
+async function releaseDeleteErrors(
+  dir: string,
+  base: string,
+  refs: readonly ObjectRef[],
+): Promise<ApiError[]> {
+  const releases = refs.filter(
+    (ref) => ref.kind === "CamundaManagementRelease",
+  );
+  if (!releases.length) return [];
+  const prefix = base ? base + "/" : "";
+  for (const file of await git.listFiles({ fs, dir })) {
+    if (!file.startsWith(prefix) || !file.endsWith(".yaml")) continue;
+    const parts = file.slice(prefix.length).split("/");
+    if (parts.length !== 3) continue;
+    const kind = releaseConsumers.find((k) => KindMap[k].plural === parts[1]);
+    if (!kind) continue;
+    try {
+      if (await throughLink(dir, file)) return [linkError(file, releases[0])];
+      const object = parse(await readFile(path.join(dir, file), "utf8"));
+      if (object?.kind !== kind) throw new Error("Unexpected kind");
+      const spec = consumerSpec.parse(object.spec);
+      const ref = releases.find(({ name }) => {
+        switch (kind) {
+          case "Environment":
+            return (
+              spec.managementReleases?.default === name ||
+              spec.managementReleases?.allowed?.includes(name)
+            );
+          case "DatabaseServer":
+            return spec.managementReleaseRef === name;
+          default:
+            return spec.releaseRef === name;
+        }
+      });
+      if (ref)
+        return [
+          {
+            code: "Conflict",
+            message: `${file} still references management release ${ref.name}. Remove the reference before deleting the release.`,
+            ref,
+          },
+        ];
+    } catch {
+      return [
+        {
+          code: "Unavailable",
+          message: `Could not check management release references in ${file}.`,
+          ref: releases[0],
+        },
+      ];
+    }
+  }
+  return [];
+}
+
+// An absent file leaves room for a release managed outside Git. An unreadable
+// file cannot confirm a rollout target, even if neither side has a revision.
+async function committedObject(
   dir: string,
   file: string,
-): Promise<string | undefined> {
-  if (await throughLink(dir, file)) return undefined;
+): Promise<Partial<KubeObject> | undefined> {
+  if (await throughLink(dir, file)) return {};
   try {
-    const object = parse(await readFile(path.join(dir, file), "utf8"));
-    return object?.metadata?.annotations?.[REVISION_ANNOTATION];
-  } catch {
-    return undefined;
+    return parse(await readFile(path.join(dir, file), "utf8")) ?? {};
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : {};
   }
 }
 
@@ -699,6 +809,26 @@ async function exists(file: string): Promise<boolean> {
 function isRejected(error: unknown): boolean {
   const code = (error as { code?: string }).code;
   return code === "PushRejectedError" || code === "GitPushError";
+}
+
+// A plane move writes only claims, but a pending edit to its target can change
+// the versions that GitOps applies after the move.
+function checkedRefs(change: Change): ObjectRef[] {
+  const refs = refsOf(change);
+  if (
+    !refs.length ||
+    !refs.every((r) => r.kind === "CamundaManagementClusterClaim")
+  )
+    return refs;
+  const kind = "CamundaManagementRelease";
+  const prefix = kind + "//";
+  for (const key of Object.keys(change.preconditions ?? {})) {
+    if (!key.startsWith(prefix)) continue;
+    const name = key.slice(prefix.length);
+    if (isDNSSubdomain(name))
+      refs.push({ kind, apiVersion: apiVersionOf(KindMap[kind]), name });
+  }
+  return refs;
 }
 
 // takeOverRefusalsOf refuses each object of a take-over list of change.

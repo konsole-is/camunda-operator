@@ -7,6 +7,7 @@ import { LockedField } from "@/components/fleet/locked-field";
 import { SecretRefsReaderContext } from "@/components/fleet/namespaced-secret-ref-picker";
 import { type ClusterField, lockLabel, type PlaneField } from "@/lib/fields";
 import { child } from "@/lib/merge";
+import { EXISTING_DATABASE_CONFIGS } from "@/lib/planes/storage";
 import { objectOrEmpty } from "@/lib/policy/json";
 import type { OpenAPISchema } from "@/lib/schema";
 import { claimAfter } from "@/lib/session";
@@ -77,6 +78,13 @@ export function PlaneSectionPanel({
               value={registrationName}
               reason={lockLabel(option.lock!)}
             />
+            {registrationName === EXISTING_DATABASE_CONFIGS &&
+              after.spec?.management?.hub && (
+                <p className="text-sm text-muted">
+                  Hub uses the database named in webModeler. Keep that database
+                  when moving from Web Modeler to Hub.
+                </p>
+              )}
             {editable ? (
               <SelectionSettingsEditor
                 key={generation}

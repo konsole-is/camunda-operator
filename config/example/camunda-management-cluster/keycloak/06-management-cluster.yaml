@@ -17,27 +17,22 @@ metadata:
   name: my-management
   namespace: my-management-ns
 spec:
+  releaseRef: plane-8-10
   platformConfigRef: my-platform-config
   clusterSelector:
     matchLabels:
       environment: production
   identityProvider:
     keycloak:
-      # renovate: datasource=docker depName=camunda/keycloak extractVersion=^quay-optimized-(?<version>\d+\.\d+\.\d+)$
-      version: "26.6.4"
       externalUrl: "https://camunda.example.com/auth"
       databaseConfigRef: my-keycloak-db
   identity:
-    # renovate: datasource=docker depName=camunda/identity
-    version: "8.10.7"
     externalUrl: "https://identity.camunda.example.com"
     databaseConfigRef: my-identity-db
     admin:
       username: admin
       email: admin@example.com
   hub:
-    # renovate: datasource=docker depName=camunda/hub
-    version: "8.10.9"
     externalUrl: "https://hub.camunda.example.com"
     websocketsExternalUrl: "https://hub.camunda.example.com/ws"
     databaseConfigRef: my-hub-db

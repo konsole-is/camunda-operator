@@ -28,6 +28,7 @@ describe("SETUP_ITEMS", () => {
       "Database classes",
       "Search classes",
       "Releases",
+      "Management releases",
       "Platform",
       "Connections",
       "Plugins",
@@ -67,6 +68,10 @@ describe("SETUP_ITEMS", () => {
       { href: "/setup/new-environment", label: "New environment" },
       { href: "/setup/new-preset", label: "New preset" },
       { href: "/setup/new-release", label: "New release" },
+      {
+        href: "/setup/new-management-release",
+        label: "New management release",
+      },
       { href: "/setup/new-platform-config", label: "New platform config" },
       {
         href: "/setup/new-connection-contract",

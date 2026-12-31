@@ -4,6 +4,9 @@
 /** SearchFloor is the lowest version of a search engine per major, and its text for a message. */
 export type SearchFloor = { major8Minor: number; major9Minor: number; text: string };
 
+/** POSTGRESQL_FLOOR is the lowest major for a built-in database server. */
+export const POSTGRESQL_FLOOR = 14;
+
 /** SEARCH_FLOORS holds the floor of each search engine, by Camunda minor. */
 export const SEARCH_FLOORS: Readonly<Record<string, Readonly<Record<string, SearchFloor>>>> = {
   elasticsearch: {

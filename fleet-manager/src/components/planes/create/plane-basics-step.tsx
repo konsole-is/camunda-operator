@@ -20,7 +20,7 @@ import {
   type PlaneDraft,
   platformConfigOf,
 } from "@/lib/planes/draft";
-import { environmentOf } from "@/lib/policy";
+import { environmentOf, managementReleaseAllowed } from "@/lib/policy";
 import { environmentCounts } from "@/lib/usage";
 import { ExternalKeycloakFields, IdentityCards } from "./identity-cards";
 
@@ -79,6 +79,9 @@ export function PlaneBasicsStep({
     if (name === draft.environment) return;
     set(["environment"], name);
     set(["namespace"], undefined);
+    const next = ctx.environments.find((e) => e.metadata.name === name);
+    if (draft.releaseRef && !managementReleaseAllowed(draft.releaseRef, next))
+      set(["releaseRef"], undefined);
   };
 
   return (

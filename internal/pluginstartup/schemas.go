@@ -192,10 +192,10 @@ var (
 
 	managementDatabaseServerParameters = `{
   "type": "object",
-  "required": ["class"],
+  "required": ["class", "releaseRef"],
   "properties": {
     "class": ` + databaseServerClassProperty + `,
-    "version": {"type": "string", "title": "PostgreSQL version", "pattern": "^\\d+$", "default": "` + ManagementDatabaseServerVersion + `", "description": "The PostgreSQL major version of the server, for example 17."},
+    "releaseRef": {"type":"string","minLength":1,"title":"Release","description":"The name of the CamundaManagementRelease that gives the PostgreSQL major version. The claim controller sets it to the release of the claim."},
     "databases": {
       "type": "array",
       "title": "Databases",

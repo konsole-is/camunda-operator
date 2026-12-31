@@ -14,6 +14,7 @@ import {
   parseVersion,
   type PluginSelection,
   releaseAllowed,
+  managementReleaseAllowed,
   resolve,
   type ResolvedPolicy,
   type StorageChoiceKind,
@@ -41,20 +42,26 @@ export type ClaimRef = { kind: ClaimKind; namespace: string; name: string };
 export type ReferenceWarning =
   | {
       claim: ClaimRef;
-      kind: "CamundaRelease" | "CamundaClusterPreset" | StorageChoiceKind;
+      kind:
+        | "CamundaRelease"
+        | "CamundaManagementRelease"
+        | "CamundaClusterPreset"
+        | StorageChoiceKind;
       name: string;
       removed: true;
     }
   | {
       claim: ClaimRef;
-      kind: "CamundaRelease" | "CamundaPlatformConfig";
+      kind:
+        "CamundaRelease" | "CamundaManagementRelease" | "CamundaPlatformConfig";
       name: string;
       followsDefault: true;
       refused?: "VersionDowngradeRefused" | "VersionSkipRefused";
     }
   | {
       claim: ClaimRef;
-      kind: "CamundaRelease" | "CamundaPlatformConfig";
+      kind:
+        "CamundaRelease" | "CamundaManagementRelease" | "CamundaPlatformConfig";
       cleared: true;
     };
 
@@ -204,16 +211,19 @@ export function namespaceImpact(
       name: claim.metadata.name ?? "",
     };
     const running = runningVersion(claim, undefined, s);
-    const release = environment.spec.releases?.default;
+    const plane = claim.kind === "CamundaManagementClusterClaim";
+    const release = (
+      plane ? environment.spec.managementReleases : environment.spec.releases
+    )?.default;
     const config = environment.spec.platformConfigRef;
     const warnings: ReferenceWarning[] = [
-      ...(claim.kind === "CamundaClusterClaim" &&
-      !claim.spec.releaseRef &&
-      release
+      ...(!claim.spec.releaseRef && release
         ? [
             {
               claim: ref,
-              kind: "CamundaRelease" as const,
+              kind: plane
+                ? ("CamundaManagementRelease" as const)
+                : ("CamundaRelease" as const),
               name: release,
               followsDefault: true as const,
             },
@@ -258,26 +268,25 @@ function warningsOf(
   edited: Environment,
 ): ReferenceWarning[] {
   const warnings: ReferenceWarning[] = [];
-  if (claim.kind === "CamundaClusterClaim") {
-    const release = claim.spec.releaseRef;
-    if (release) {
-      if (releaseAllowed(release, live) && !releaseAllowed(release, edited))
-        warnings.push({
-          claim: ref,
-          kind: "CamundaRelease",
-          name: release,
-          removed: true,
-        });
-    } else {
-      warnings.push(
-        ...defaultWarnings(
-          ref,
-          "CamundaRelease",
-          live.spec.releases?.default,
-          edited.spec.releases?.default,
-        ),
-      );
-    }
+  const plane = claim.kind === "CamundaManagementClusterClaim";
+  const kind = plane ? "CamundaManagementRelease" : "CamundaRelease";
+  const field = plane ? "managementReleases" : "releases";
+  const allowed = plane ? managementReleaseAllowed : releaseAllowed;
+  const release = claim.spec.releaseRef;
+  if (release) {
+    if (allowed(release, live) && !allowed(release, edited))
+      warnings.push({ claim: ref, kind, name: release, removed: true });
+  } else {
+    warnings.push(
+      ...defaultWarnings(
+        ref,
+        kind,
+        live.spec[field]?.default,
+        edited.spec[field]?.default,
+      ),
+    );
+  }
+  if (!plane) {
     const preset = claim.spec.presetRef;
     if (preset && presetAllowed(preset, live) && !presetAllowed(preset, edited))
       warnings.push({
@@ -366,7 +375,7 @@ function storageChoiceWarnings(
 
 function defaultWarnings(
   claim: ClaimRef,
-  kind: "CamundaRelease" | "CamundaPlatformConfig",
+  kind: "CamundaRelease" | "CamundaManagementRelease" | "CamundaPlatformConfig",
   before: string | undefined,
   after: string | undefined,
 ): ReferenceWarning[] {
@@ -429,14 +438,18 @@ export function withoutKept(
     if ("cleared" in w)
       return w.kind === "CamundaRelease"
         ? Boolean(kept.releases?.default)
-        : Boolean(kept.platformConfigRef);
+        : w.kind === "CamundaManagementRelease"
+          ? Boolean(kept.managementReleases?.default)
+          : Boolean(kept.platformConfigRef);
     if (!("removed" in w)) return false;
     const list =
       w.kind === "CamundaRelease"
         ? kept.releases?.allowed
-        : w.kind === "CamundaClusterPreset"
-          ? kept.presets?.camundaCluster
-          : storageChoicesOf(kept, w.kind);
+        : w.kind === "CamundaManagementRelease"
+          ? kept.managementReleases?.allowed
+          : w.kind === "CamundaClusterPreset"
+            ? kept.presets?.camundaCluster
+            : storageChoicesOf(kept, w.kind);
     return (list ?? []).includes(w.name);
   };
   return { ...impact, warnings: impact.warnings.filter((w) => !still(w)) };

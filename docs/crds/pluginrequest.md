@@ -132,7 +132,7 @@ The operator serves the requests of seven [built-in registrations](pluginregistr
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
 | `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
 | `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
-| `management-database-server` | `class` (required), `version`, `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
+| `management-database-server` | `class` and `releaseRef` (required), `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
 
 The operator serves a request only when its label `plugins.camunda.io/registration` and `spec.registration` name the same built-in registration. A request that already holds the finalizer `plugins.camunda.io/cleanup` stays served after a change of the label, so that its deletion completes.
 
@@ -475,6 +475,7 @@ spec:
     storageClassName: encrypted-ssd
   parameters:
     class: cloudnative-pg
+    releaseRef: plane-8-10
     size:
       resources:
         requests:
@@ -485,7 +486,7 @@ spec:
   # ... the rest of your request
 ```
 
-`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. `version` is the PostgreSQL major version of the server. Without `version`, the server runs PostgreSQL 17. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `parameters` and `overrides.parameters` set the PostgreSQL parameters of the server. See [PostgreSQL parameters of a built-in server](#postgresql-parameters-of-a-built-in-server). `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
+`class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. The claim supplies `releaseRef`. It names the [management release](camundamanagementrelease.md) that supplies the PostgreSQL major. The request writes that name to `spec.managementReleaseRef` of the server. The old `version` parameter gives `InvalidParameters`. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `parameters` and `overrides.parameters` set the PostgreSQL parameters of the server. See [PostgreSQL parameters of a built-in server](#postgresql-parameters-of-a-built-in-server). `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 
 A parameter that the registration does not know, or a value of the wrong type, gives `OutputsReady` and `Ready` `False` with reason `InvalidParameters`. The message names the parameter.
 

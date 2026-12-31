@@ -52,6 +52,12 @@ export const coreCamundaManagementClusterConditionTypes = [
 ] as const;
 export type CoreCamundaManagementClusterConditionType = (typeof coreCamundaManagementClusterConditionTypes)[number];
 
+export const coreCamundaManagementReleaseConditionTypes = [
+  "MirroredSecretsReady",
+  "Ready",
+] as const;
+export type CoreCamundaManagementReleaseConditionType = (typeof coreCamundaManagementReleaseConditionTypes)[number];
+
 export const coreCamundaOptimizeConditionTypes = [
   "DisruptionBudgetsReady",
   "ImporterReady",

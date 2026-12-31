@@ -1895,3 +1895,21 @@ describe("directWriter with a take-over", () => {
     });
   });
 });
+
+it("refuses direct plane writes before making an API request", async () => {
+  const plane = {
+    kind: "CamundaManagementCluster",
+    apiVersion: "core.camunda.io/v1",
+    metadata: { name: "east", namespace: "prod" },
+  };
+  const writer = directWriter(kc);
+  const change = { intent: "edit", apply: [plane] };
+  expect(await writer.preview(change)).toMatchObject({
+    errors: [{ code: "Invalid" }],
+  });
+  expect(await writer.apply(change)).toMatchObject({
+    ok: false,
+    errors: [{ code: "Invalid" }],
+  });
+  expect(requests).toBe(0);
+});

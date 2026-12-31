@@ -728,13 +728,13 @@ describe("builtinOption", () => {
     expect(builtinOption(option, [foreign], ctx(undefined))).toBe(option);
   });
 
-  it("hides databases of the built-in management database server", () => {
+  it("hides databases and releaseRef of the built-in management database server", () => {
     const server = builtin("management-database-server", {
       parameters: {
         type: "object",
         properties: {
           class: { type: "string" },
-          version: { type: "string" },
+          releaseRef: { type: "string" },
           databases: { type: "array" },
         },
       },
@@ -746,7 +746,7 @@ describe("builtinOption", () => {
       ctx(undefined),
     );
 
-    expect(option.parameters.map((r) => r.name)).toEqual(["class", "version"]);
+    expect(option.parameters.map((r) => r.name)).toEqual(["class"]);
   });
 });
 

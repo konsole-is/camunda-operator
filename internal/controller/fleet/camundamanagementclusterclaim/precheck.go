@@ -24,6 +24,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
@@ -49,6 +50,7 @@ type resolved struct {
 	// requests holds only the requests whose claimRef names this claim.
 	requests       []pluginsv1alpha1.PluginRequest
 	platformConfig string
+	release        v1.CamundaManagementRelease
 	// live is nil before the CamundaManagementCluster of the claim exists.
 	live *v1.CamundaManagementCluster
 }
@@ -64,12 +66,21 @@ func (r *Reconciler) preCheck(
 ) (resolved, error) {
 	var res resolved
 
+	var live v1.CamundaManagementCluster
+	err := r.APIReader.Get(ctx, client.ObjectKeyFromObject(claim), &live)
+	switch {
+	case err == nil:
+		res.live = &live
+	case !apierrors.IsNotFound(err):
+		return res, fmt.Errorf("reading the CamundaManagementCluster of the claim: %w", err)
+	}
+
 	var namespace corev1.Namespace
 	if err := r.APIReader.Get(ctx, client.ObjectKey{Name: claim.Namespace}, &namespace); err != nil {
 		return res, fmt.Errorf("reading the namespace: %w", err)
 	}
 	var environments fleetv1alpha1.EnvironmentList
-	if err := r.List(ctx, &environments); err != nil {
+	if err := r.APIReader.List(ctx, &environments); err != nil {
 		return res, fmt.Errorf("listing the Environments: %w", err)
 	}
 	environment, err := claimpolicy.EnvironmentOf(&namespace, environments.Items)
@@ -131,7 +142,22 @@ func (r *Reconciler) preCheck(
 		res.sections,
 	)
 
+	name := claim.Spec.ReleaseRef
+	if name == "" && environment != nil && environment.Spec.ManagementReleases != nil {
+		name = environment.Spec.ManagementReleases.Default
+	}
+	if name == "" {
+		return res, &conditions.PreCheckFailure{
+			Reason:  fleetv1alpha1.ReasonMissingInput,
+			Message: "spec.releaseRef is required when the namespace Environment has no management release default",
+		}
+	}
+	changed := name
+	if res.live != nil && metav1.IsControlledBy(res.live, claim) && res.live.Spec.ReleaseRef == name {
+		changed = ""
+	}
 	if err := claimpolicy.CheckAllowed(claimpolicy.AllowedInput{
+		ReleaseRef:  changed,
 		Environment: environment,
 		Kind:        pluginsv1alpha1.ClaimKindCamundaManagementClusterClaim,
 		Sections:    res.sections,
@@ -140,6 +166,16 @@ func (r *Reconciler) preCheck(
 		Requests:    res.requests,
 	}); err != nil {
 		return res, err
+	}
+
+	if err := r.APIReader.Get(ctx, client.ObjectKey{Name: name}, &res.release); err != nil {
+		if apierrors.IsNotFound(err) {
+			return res, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: fmt.Sprintf("CamundaManagementRelease %q not found", name),
+			}
+		}
+		return res, fmt.Errorf("reading CamundaManagementRelease %q: %w", name, err)
 	}
 
 	if err := claimpolicy.CheckSlotConflicts(
@@ -166,15 +202,6 @@ func (r *Reconciler) preCheck(
 	)
 	if err != nil {
 		return res, err
-	}
-
-	var live v1.CamundaManagementCluster
-	err = r.Get(ctx, client.ObjectKeyFromObject(claim), &live)
-	switch {
-	case err == nil:
-		res.live = &live
-	case !apierrors.IsNotFound(err):
-		return res, fmt.Errorf("reading the CamundaManagementCluster of the claim: %w", err)
 	}
 
 	return res, nil

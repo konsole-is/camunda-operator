@@ -53,7 +53,7 @@ const environmentRef = (name: string) => ({
 const planeClaim = (
   namespace: string,
   name: string,
-  identity = "8.9.0",
+  releaseRef = "plane-8-9",
 ): KubeObject => ({
   apiVersion: "fleet.camunda.io/v1alpha1",
   kind: "CamundaManagementClusterClaim",
@@ -64,7 +64,7 @@ const planeClaim = (
       identityProvider: { oidc: {} },
       identity: { admin: { claimName: "sub", claimValue: "admin" } },
     },
-    versions: { identity },
+    releaseRef,
   },
 });
 const planeClaimRef = (namespace: string, name: string) => ({
@@ -1102,7 +1102,7 @@ describe("the direct writer against envtest", () => {
 
     const result = await writer.apply({
       intent: `Create ${ns} with the plane plane-a`,
-      apply: [newNamespace(ns), planeClaim(ns, "plane-a", "8.9")],
+      apply: [newNamespace(ns), planeClaim(ns, "plane-a", "Bad name")],
       create: [
         `Namespace//${ns}`,
         `CamundaManagementClusterClaim/${ns}/plane-a`,
@@ -1139,7 +1139,7 @@ describe("the direct writer against envtest", () => {
   it("a create of a claim in an existing namespace is dry-run, so the API server refuses an invalid claim", async () => {
     const result = await writer.apply({
       intent: "Create the plane plane-a",
-      apply: [planeClaim(namespace, "plane-a", "8.9")],
+      apply: [planeClaim(namespace, "plane-a", "Bad name")],
       create: [`CamundaManagementClusterClaim/${namespace}/plane-a`],
     });
 

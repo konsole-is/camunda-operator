@@ -318,7 +318,7 @@ const (
 {
   "type": "object",
   "required": [
-    "class"
+    "class","releaseRef"
   ],
   "properties": {
     "class": {
@@ -327,13 +327,7 @@ const (
       "title": "Class",
       "description": "The name of the DatabaseServerClass of the PostgreSQL server. The class cannot change once the server exists."
     },
-    "version": {
-      "type": "string",
-      "title": "PostgreSQL version",
-      "pattern": "^\\d+$",
-      "default": "17",
-      "description": "The PostgreSQL major version of the server, for example 17."
-    },
+    "releaseRef": {"type":"string","minLength":1,"title":"Release","description":"The name of the CamundaManagementRelease that gives the PostgreSQL major version. The claim controller sets it to the release of the claim."},
     "databases": {
       "type": "array",
       "title": "Databases",

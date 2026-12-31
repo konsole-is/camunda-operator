@@ -1,14 +1,11 @@
-# Shared release
+# Shared releases
 
-One `CamundaRelease`, written once and named by every resource in these
-inventories that follows a fleet version. A release holds what runs: the
-Camunda version, the connectors version, the Elasticsearch version, the
-PostgreSQL version, an optional pinned image per Camunda process, and the
-environment that a version needs.
+The orchestration cluster and management plane have separate release schedules. Each release supplies versions to every resource that names it.
 
 | File | Kind | Name | Inherited through |
 | --- | --- | --- | --- |
 | `camunda-release.yaml` | `CamundaRelease` | `camunda-8-10` | `CamundaCluster.spec.releaseRef`, `SearchServer.spec.releaseRef`, `DatabaseServer.spec.releaseRef` |
+| `management-release.yaml` | `CamundaManagementRelease` | `plane-8-10` | `CamundaManagementCluster.spec.releaseRef`, `DatabaseServer.spec.managementReleaseRef` |
 
 `CamundaRelease` is cluster scoped and passive. No controller reconciles it,
 it creates nothing, and it reports no status. The file carries no number,

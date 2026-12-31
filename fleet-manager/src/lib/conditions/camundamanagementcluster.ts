@@ -8,8 +8,7 @@ export const MANAGEMENT_CLUSTER_PLACEMENT: PlacementMap<CoreCamundaManagementClu
     IdentityReady: "identity",
     ConsoleReady: "console",
     WebModelerReady: "webModeler",
-    // TODO(#830): give Hub a card of the plane page and place HubReady there.
-    HubReady: "resource",
+    HubReady: "hub",
     SecretsReady: "resource",
     MirroredSecretsReady: "resource",
     DisruptionBudgetsReady: "resource",

@@ -36,8 +36,8 @@ type Values struct {
 	Server string
 	// Class is the name of the DatabaseServerClass of the server.
 	Class string
-	// Version is the PostgreSQL major version of the server.
-	Version string
+	// ReleaseRef names the management release that supplies the PostgreSQL major.
+	ReleaseRef string
 	// Size is the size of each instance of the server.
 	Size *v1.ServerSize
 	// Instances is the number of instances. Nil leaves the choice to the
@@ -65,7 +65,7 @@ func Server(v Values) *v1.DatabaseServer {
 		ObjectMeta: metav1.ObjectMeta{Name: v.Server, Namespace: v.Namespace, Labels: v.Labels},
 		Spec: v1.DatabaseServerSpec{
 			Class:                v.Class,
-			Version:              v.Version,
+			ManagementReleaseRef: v.ReleaseRef,
 			Size:                 v.Size,
 			Instances:            v.Instances,
 			Parameters:           v.Parameters,

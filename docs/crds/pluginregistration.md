@@ -39,8 +39,10 @@ The operator writes seven built-in registrations:
 | `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
 | `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
 | `existing-object-storage` | `backup-storage` | `Optional` | `name` (required): an `ObjectStorageConfig` in the namespace of the claim | none | none | `objectStorageConfig` |
-| `management-database-server` | `management-database` | `Default` | `class` (required), `version` (the PostgreSQL major version, default `17`), `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
+| `management-database-server` | `management-database` | `Default` | `class` (required), `releaseRef` (required, set by the claim controller), `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 | `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
+
+The claim sets a top-level string parameter named `releaseRef` to its resolved release name, even if a plugin selection supplies another value. On a plane claim the name refers to a [CamundaManagementRelease](camundamanagementrelease.md). The built-in `management-database-server` requires this parameter.
 
 In `database-server` and `management-database-server`, `parameters` holds PostgreSQL parameters of the server. `overrides.parameters` merges with it one name at a time, while each other field of `overrides` replaces its field as a whole. See [PostgreSQL parameters of a built-in server](pluginrequest.md#postgresql-parameters-of-a-built-in-server).
 
@@ -104,7 +106,9 @@ With `required: true`, a claim that selects this option must also select an opti
 
 `parameters` is the OpenAPI v3 schema of the parameters of a request for the option. `parameterValues` are the values that the admin set in the plugin chart. `claimEditable` lists the parameters that a claim can change. An `Environment` can override `parameterValues` and `claimEditable`. Without one, these two fields apply.
 
-A claim fills the parameter `releaseRef` with the name of its `CamundaRelease` when the schema has a top-level string property `releaseRef`. The built-ins `search-server` and `database-server` use it.
+When the schema declares a top-level string property `releaseRef`, the claim controller fills it with the release name.
+A cluster claim supplies its [CamundaRelease](camundarelease.md) to `search-server` and `database-server`.
+A plane claim supplies its [CamundaManagementRelease](camundamanagementrelease.md) to `management-database-server`.
 
 A parameter whose schema has `x-fleet-template: true` holds a template. The request gets the template from `parameterValues`, and the plugin fills it in. It can use the placeholders of [Grant templates](#grant-templates), except `{{ .outputs.<key> }}`, because the outputs do not exist yet at that time.
 

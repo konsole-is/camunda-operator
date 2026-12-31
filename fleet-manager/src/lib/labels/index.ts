@@ -102,6 +102,8 @@ export const PLANE_COMPONENTS = {
   console: "console",
   webModelerRestapi: "web-modeler-restapi",
   webModelerWebsockets: "web-modeler-websockets",
+  hubRestapi: "hub-restapi",
+  hubWebsockets: "hub-websockets",
 } as const;
 
 /**

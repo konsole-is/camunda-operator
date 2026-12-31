@@ -6,6 +6,7 @@ import type { Environment } from "@/generated/crds/environment";
 import { ENVIRONMENT_LABEL } from "@/lib/labels";
 import type { EnvironmentDraft } from "./draft";
 import { environmentImpact, namespaceImpact, withoutKept } from "./impact";
+import { impactLines } from "./impact-line";
 import type { EnvironmentSources } from "./sources";
 
 type Recorded = NonNullable<
@@ -76,6 +77,7 @@ function sources(s: Partial<EnvironmentSources>): EnvironmentSources {
     databaseServerClasses: [],
     searchServerClasses: [],
     releases: [],
+    managementReleases: [],
     platformConfigs: [],
     ...s,
   };
@@ -908,4 +910,33 @@ describe("withoutKept", () => {
   it("keeps every warning without a saved spec", () => {
     expect(withoutKept(impact, undefined)).toEqual(impact);
   });
+});
+
+it("shows plane claims that follow a changed management default or keep a removed release", () => {
+  const changes = environmentImpact(
+    environment({ managementReleases: { allowed: ["old"], default: "old" } }),
+    edit({ managementReleases: { allowed: ["new"], default: "new" } }),
+    sources({
+      planeClaims: [
+        planeClaim("inherited"),
+        planeClaim("explicit", { releaseRef: "old" }),
+      ],
+      clusterClaims: [clusterClaim("cluster")],
+    }),
+  );
+  const [summary, inherited] = impactLines(changes);
+  expect(summary).not.toContain("new claims only");
+  expect(inherited).toContain("follows new");
+  expect(changes.warnings).toEqual([
+    expect.objectContaining({
+      kind: "CamundaManagementRelease",
+      name: "new",
+      followsDefault: true,
+    }),
+    expect.objectContaining({
+      kind: "CamundaManagementRelease",
+      name: "old",
+      removed: true,
+    }),
+  ]);
 });

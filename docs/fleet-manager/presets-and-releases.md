@@ -161,3 +161,13 @@ A move of many clusters is one change, or one commit in Git mode. If the move st
 ### Delete a release
 
 You can delete a release only when it is unused and no environment allows it. Select its checkbox, or **Select all that can be deleted**, then **Delete 1 release**, and confirm with **Delete**. In Git mode, GitOps must prune the release to delete it from the cluster.
+
+## Management releases
+
+Open **Setup → Management releases** to create or edit a [CamundaManagementRelease](../crds/camundamanagementrelease.md). Give each enabled app a version. Set a PostgreSQL major for the built-in server. Check which planes use the release before saving a change. The change reaches all followers. An inline version on a direct plane takes precedence.
+
+For a staged rollout, create a second release. Allow it in the environments of the claim namespaces. Open **Rollout** on the target release, filter by the current release and select one eligible claim. Check the applied versions and readiness on the plane before moving the rest. Planes without claims stay read-only.
+
+In Git mode review and push the changes together. In direct mode check which writes succeeded before retrying. For a lower version, confirm one plane at a time. Check the [recovery procedure](../crds/camundamanagementrelease.md#confirm-a-downgrade) first. A PostgreSQL major change requires a separate data move.
+
+Remove all references before deleting a management release. Check the environment lists, claims, planes and database servers. If Fleet Manager cannot read all those resources, it cannot verify that deletion is safe.

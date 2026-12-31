@@ -154,8 +154,11 @@ export function PlaneActions({
   };
 
   const suspended = claim.spec.suspend === true;
+  const apps = claim.spec.management?.hub
+    ? "Hub and Optimize"
+    : "Console, Web Modeler, and Optimize";
   const goes = [
-    `Every workload of the plane stops. Sign-in to Console, Web Modeler, and Optimize stops for every cluster that this plane serves (${served}).`,
+    `Every workload of the plane stops. Sign-in to ${apps} stops for every cluster that this plane serves (${served}).`,
     ...(ownKeycloak ? [KEYCLOAK_SUSPENDED] : []),
   ];
   const stays = [

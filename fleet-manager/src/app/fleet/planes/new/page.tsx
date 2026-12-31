@@ -1,6 +1,5 @@
 import { PlaneCreateFlow } from "@/components/planes/create/plane-create-flow";
 import { requirePage } from "@/lib/auth/access";
-import { loadImagesTable } from "@/lib/bundled/images";
 import { list } from "@/lib/k8s/read";
 import { ACCESS_SECTION, SECTION_LABEL } from "@/lib/labels";
 import { writeMode } from "@/lib/write/writer";
@@ -28,14 +27,13 @@ export default async function NewPlanePage() {
     authConfigs,
     databaseServerClasses,
     databaseConfigs,
-    images,
     mode,
   ] = await Promise.all([
     list("Environment").catch(() => []),
     list("Namespace").catch(() => []),
     list("CamundaCluster").catch(() => []),
     list("CamundaPlatformConfig").catch(() => []),
-    list("CamundaRelease").catch(() => []),
+    list("CamundaManagementRelease").catch(() => []),
     list("CamundaManagementCluster").catch(() => []),
     list("CamundaManagementClusterClaim").catch(() => []),
     list("PluginSection").catch(() => []),
@@ -46,7 +44,6 @@ export default async function NewPlanePage() {
     list("ManagementAuthConfig").catch(() => []),
     list("DatabaseServerClass").catch(() => []),
     list("DatabaseConfig").catch(() => []),
-    loadImagesTable(),
     writeMode(),
   ]);
   return (
@@ -73,7 +70,6 @@ export default async function NewPlanePage() {
             namespaces,
             environments,
           },
-          images,
         }}
         mode={mode}
         preview={previewPlaneCreate}

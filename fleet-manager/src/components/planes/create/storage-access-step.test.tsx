@@ -154,8 +154,16 @@ const ctxOf = (access: boolean): PlaneContext => ({
   platformConfigs: [],
   takenNames: [],
   namespaces: [{ name: "platform", environment: "production" }],
-  releases: [],
-  images: { schemaVersion: 1, minors: {} },
+  releases: [
+    {
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.14" },
+        keycloak: { version: "26.6.4" },
+        databaseServer: { version: "17" },
+      },
+    },
+  ],
   sections,
   registrations,
   accessRequests: [],
@@ -167,6 +175,7 @@ const keycloak: PlaneDraft = {
   ...EMPTY_PLANE_DRAFT,
   environment: "production",
   name: "plane-a",
+  releaseRef: "standard",
   namespace: { kind: "existing", name: "platform" },
   mode: "keycloak",
   admin: { ...EMPTY_ADMIN, username: "admin" },
@@ -222,6 +231,12 @@ const stepErrors = () =>
 const databases = () => screen.getByRole("group", { name: /Databases/ });
 
 describe("StorageAccessStep", () => {
+  it("offers a database and both external URLs for Hub", () => {
+    render(<Harness initial={{ ...keycloak, hub: true }} />);
+    expect(screen.getByRole("combobox", { name: "Hub" })).toBeTruthy();
+    expect(screen.getByLabelText("Hub URL")).toBeTruthy();
+    expect(screen.getByLabelText("Hub websockets URL")).toBeTruthy();
+  });
   it("offers only the allowed database options of the environment, with the Default label of the policy", () => {
     render(<Harness />);
     const options = within(databases()).getAllByRole("radio");

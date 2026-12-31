@@ -92,6 +92,18 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(apply(oidcManagementPlatformConfig(planeClaimPlatform, planeClaimNamespace))).To(Succeed())
 
 		By("creating the Environment and waiting until it finds every object it names")
+		release := &v1.CamundaManagementRelease{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "CamundaManagementRelease"},
+			ObjectMeta: metav1.ObjectMeta{Name: planeClaimEnvironment},
+			Spec: v1.CamundaManagementReleaseSpec{
+				Identity:       v1.ManagementAppRelease{Version: os.Getenv(envIdentityVersion)},
+				DatabaseServer: &v1.ManagementDatabaseRelease{Version: os.Getenv(envPostgresVersion)},
+			},
+		}
+		if runsHub() {
+			release.Spec.Hub = &v1.ManagementWebRelease{Version: os.Getenv(envHubVersion)}
+		}
+		Expect(apply(release)).To(Succeed())
 		Expect(apply(planeClaimEnvironmentObject())).To(Succeed())
 		Eventually(func(g Gomega) {
 			expectReady(g, environmentResource, planeClaimEnvironment, "", v1.ReasonHealthy)
@@ -105,6 +117,12 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 			"--ignore-not-found", "--wait=false",
 		)
 		_, _ = utils.Kubectl("delete", environmentResource, planeClaimEnvironment, "--ignore-not-found")
+		_, _ = utils.Kubectl(
+			"delete",
+			"camundamanagementreleases.core.camunda.io",
+			planeClaimEnvironment,
+			"--ignore-not-found",
+		)
 		_, _ = utils.Kubectl("delete", ccPlatformResource, planeClaimPlatform, "--ignore-not-found")
 		_, _ = utils.Kubectl(
 			"delete", "secret", mcOIDCClientSecretName, "-n", namespace, "--ignore-not-found",
@@ -132,6 +150,9 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		var current v1.DatabaseServer
 		Expect(utils.Get(dsResource, server, planeClaimNamespace, &current)).To(Succeed())
 		Expect(current.Spec.Class).To(Equal(cloudnativepg.ShippedClass))
+		Expect(current.Spec.ManagementReleaseRef).To(Equal(planeClaimEnvironment))
+		Expect(current.Spec.Version).To(BeEmpty())
+		Expect(current.Status.Version).To(Equal(os.Getenv(envPostgresVersion)))
 		exists, err := utils.Exists(
 			"clusters.postgresql.cnpg.io",
 			cloudnativepg.ClusterName(serverState(Default, &current)),
@@ -158,6 +179,10 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(utils.Get(mcResource, planeClaimName, planeClaimNamespace, &plane)).To(Succeed())
 		Expect(plane.Labels).To(HaveKeyWithValue(fleetv1alpha1.LabelClaim, planeClaimName))
 		Expect(plane.Spec.PlatformConfigRef).To(Equal(planeClaimPlatform))
+		Expect(plane.Spec.ReleaseRef).To(Equal(planeClaimEnvironment))
+		Expect(plane.Spec.Identity.Version).To(BeEmpty())
+		Expect(plane.Status.Versions).NotTo(BeNil())
+		Expect(plane.Status.Versions.Identity).To(Equal(os.Getenv(envIdentityVersion)))
 		Expect(plane.Spec.Identity.DatabaseConfigRef).To(Equal(database))
 		Expect(plane.Spec.IdentityProvider.OIDC).NotTo(BeNil())
 
@@ -187,7 +212,11 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 		TypeMeta:   metav1.TypeMeta{APIVersion: fleetv1alpha1.GroupVersion.String(), Kind: "Environment"},
 		ObjectMeta: metav1.ObjectMeta{Name: planeClaimEnvironment},
 		Spec: fleetv1alpha1.EnvironmentSpec{
-			PlatformConfigRef:     planeClaimPlatform,
+			PlatformConfigRef: planeClaimPlatform,
+			ManagementReleases: &fleetv1alpha1.EnvironmentReleases{
+				Allowed: []string{planeClaimEnvironment},
+				Default: planeClaimEnvironment,
+			},
 			DatabaseServerClasses: []string{cloudnativepg.ShippedClass},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionManagementDatabase: {
@@ -196,8 +225,6 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 					Allowed:  []string{pluginstartup.RegistrationManagementDatabaseServer},
 				},
 			},
-			// No version: the plane runs the default major of the
-			// registration.
 			Parameters: map[string]fleetv1alpha1.ParameterPolicies{
 				pluginstartup.RegistrationManagementDatabaseServer: {
 					"class": {Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(cloudnativepg.ShippedClass))}},
@@ -238,7 +265,6 @@ func planeClaimObject() *fleetv1alpha1.CamundaManagementClusterClaim {
 					WorkloadSpec: v1.WorkloadSpec{Resources: capped("150m", "512Mi", "1280Mi")},
 				},
 			},
-			Versions: fleetv1alpha1.ManagementVersions{Identity: os.Getenv(envIdentityVersion)},
 			Plugins: []fleetv1alpha1.PluginSelection{{
 				Section:      pluginstartup.SectionManagementDatabase,
 				Registration: pluginstartup.RegistrationManagementDatabaseServer,
@@ -247,7 +273,6 @@ func planeClaimObject() *fleetv1alpha1.CamundaManagementClusterClaim {
 	}
 	if runsHub() {
 		claim.Spec.Management.Hub = planeClaimHub(plane)
-		claim.Spec.Versions.Hub = os.Getenv(envHubVersion)
 	}
 
 	return claim

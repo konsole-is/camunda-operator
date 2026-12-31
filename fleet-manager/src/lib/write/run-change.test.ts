@@ -1935,7 +1935,7 @@ describe("take-over lists", () => {
         intent: "Move the plane",
         apply: [planeClaim],
         preconditions: { [planeKey]: "3" },
-        takeOver: { [planeKey]: ["spec.versions.identity"] },
+        takeOver: { [planeKey]: ["spec.releaseRef"] },
         remove: { [planeKey]: ["spec.deletionPolicy"] },
       }).success,
     ).toBe(true);

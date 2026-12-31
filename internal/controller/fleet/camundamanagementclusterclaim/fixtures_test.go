@@ -70,6 +70,22 @@ var databaseOutputs = map[string]string{
 // write for each registration.
 func createFixtures() {
 	GinkgoHelper()
+	for _, name := range []string{"plane", "hub", "canary", "forbidden"} {
+		release := &v1.CamundaManagementRelease{
+			ObjectMeta: metav1.ObjectMeta{Name: name},
+			Spec: v1.CamundaManagementReleaseSpec{
+				Identity:   v1.ManagementAppRelease{Version: "8.9.10"},
+				Keycloak:   &v1.ManagementKeycloakRelease{Version: "26.6.4"},
+				Console:    &v1.ManagementAppRelease{Version: "8.9.122"},
+				WebModeler: &v1.ManagementWebRelease{Version: "8.9.11"},
+			},
+		}
+		if name == "hub" {
+			release.Spec.Identity.Version = "8.10.7"
+			release.Spec.Hub = &v1.ManagementWebRelease{Version: "8.10.9"}
+		}
+		Expect(k8sClient.Create(ctx, release)).To(Succeed())
+	}
 
 	for _, section := range pluginstartup.Sections() {
 		Expect(k8sClient.Create(ctx, &section)).To(Succeed())
@@ -168,6 +184,10 @@ func planeEnvironment() *fleetv1alpha1.Environment {
 		ObjectMeta: metav1.ObjectMeta{Name: uniqueName("env")},
 		Spec: fleetv1alpha1.EnvironmentSpec{
 			PlatformConfigRef: platformConfigName,
+			ManagementReleases: &fleetv1alpha1.EnvironmentReleases{
+				Allowed: []string{"plane", "hub", "canary"},
+				Default: "plane",
+			},
 			Sections: map[string]fleetv1alpha1.SectionPolicy{
 				pluginstartup.SectionManagementDatabase: {Allowed: []string{
 					pluginstartup.RegistrationManagementDatabaseServer,
@@ -219,12 +239,6 @@ func newClaim(namespace string, environments ...string) *fleetv1alpha1.CamundaMa
 					Mail: v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "modeler@example.com"},
 				},
 			},
-			Versions: fleetv1alpha1.ManagementVersions{
-				Identity:   "8.9.10",
-				Keycloak:   "26.3.1",
-				Console:    "8.9.122",
-				WebModeler: "8.9.11",
-			},
 			Plugins: []fleetv1alpha1.PluginSelection{
 				selection(pluginstartup.SectionAccess, registrationAccess),
 				selection(pluginstartup.SectionManagementDatabase, pluginstartup.RegistrationManagementDatabaseServer),
@@ -241,11 +255,7 @@ func useHub(claim *fleetv1alpha1.CamundaManagementClusterClaim) {
 	m.Hub = &fleetv1alpha1.HubOverrides{
 		Mail: v1.WebModelerMailSpec{SMTPHost: "smtp.example.com", FromAddress: "hub@example.com"},
 	}
-	claim.Spec.Versions = fleetv1alpha1.ManagementVersions{
-		Identity: "8.10.7",
-		Keycloak: claim.Spec.Versions.Keycloak,
-		Hub:      "8.10.9",
-	}
+	claim.Spec.ReleaseRef = "hub"
 }
 
 // newPlaneClaim creates an Environment and a namespace with its label, and

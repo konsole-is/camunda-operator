@@ -70,7 +70,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const condition = (type: string, status = "True", reason = "Healthy") => ({
+const condition = (
+  type: string,
+  status: "True" | "False" | "Unknown" = "True",
+  reason = "Healthy",
+) => ({
   type,
   status,
   reason,
@@ -118,7 +122,7 @@ function claimOf(
           admin: { claimName: "email", claimValue: "a@example.com" },
         },
       },
-      versions: { identity: "8.9.14" },
+      releaseRef: "standard",
     },
     status: {
       conditions: [
@@ -172,6 +176,147 @@ function fact(term: string): string | null {
 }
 
 describe("PlaneView", () => {
+  it("shows release versions, inline overrides and the last apply during rollout", () => {
+    const plane = planeOf({});
+    plane.spec.releaseRef = "next";
+    plane.spec.identity.version = "8.10.8";
+    plane.status = {
+      versions: { identity: "8.10.6" },
+      conditions: [condition("Ready", "False", "Progressing")],
+    };
+    const releases = [
+      { metadata: { name: "next" }, spec: { identity: { version: "8.10.7" } } },
+    ] as Resource<"CamundaManagementRelease">[];
+    render(<PlaneView data={data({ plane, releases })} />);
+    const section = screen.getByRole("region", { name: "Management release" });
+    expect(section.textContent).toMatch(/rollout/i);
+    expect(
+      within(section).getByRole("row", {
+        name: /Management Identity 8.10.7 8.10.8 8.10.6/,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("flags a pending rollout while the Ready condition still describes the old versions", () => {
+    const plane = planeOf({});
+    plane.spec.releaseRef = "next";
+    plane.status = {
+      versions: { identity: "8.10.6" },
+      conditions: [condition("Ready")],
+    };
+    const releases = [
+      { metadata: { name: "next" }, spec: { identity: { version: "8.10.7" } } },
+    ] as Resource<"CamundaManagementRelease">[];
+    render(<PlaneView data={data({ plane, releases })} />);
+    expect(
+      screen.getByRole("region", { name: "Management release" }).textContent,
+    ).toContain("Rollout pending");
+  });
+
+  it.each([
+    [true, 1, "True", "Suspended", "Suspension pending"],
+    [true, 2, "False", "Suspending", "Suspending"],
+    [true, 2, "False", "WriteFailed", "Unhealthy (WriteFailed)"],
+    [true, 2, "True", "Suspended", "Suspended"],
+    [false, 2, "False", "Scaling", "Rollout in progress"],
+  ] as const)(
+    "shows %s at generation %i with Ready=%s and %s as %s",
+    (suspend, observedGeneration, status, reason, expected) => {
+      const plane = planeOf({});
+      plane.metadata.generation = 2;
+      plane.spec.suspend = suspend;
+      plane.status = {
+        observedGeneration,
+        conditions: [
+          { ...condition("Ready", status, reason), observedGeneration },
+        ],
+      };
+      render(<PlaneView data={data({ plane })} />);
+      const section = screen.getByRole("region", {
+        name: "Management release",
+      });
+      expect(within(section).getByText(expected)).toBeTruthy();
+    },
+  );
+
+  it("reports an unhealthy plane even when the release exists and all versions match", () => {
+    const plane = planeOf({});
+    plane.spec.releaseRef = "next";
+    plane.status = {
+      versions: { identity: "8.10.7" },
+      conditions: [condition("Ready", "False", "MissingSecret")],
+    };
+    const releases = [
+      { metadata: { name: "next" }, spec: { identity: { version: "8.10.7" } } },
+    ] as Resource<"CamundaManagementRelease">[];
+    render(<PlaneView data={data({ plane, releases })} />);
+    expect(
+      screen.getByRole("region", { name: "Management release" }).textContent,
+    ).toContain("Unhealthy (MissingSecret)");
+  });
+
+  it("shows a missing management release and the Hub backup instruction", () => {
+    const plane = planeOf();
+    plane.metadata.generation = 3;
+    plane.spec.releaseRef = "standard";
+    plane.spec.hub = {
+      externalUrl: "https://h/hub",
+      websocketsExternalUrl: "https://h/hub-ws",
+    } as NonNullable<typeof plane.spec.hub>;
+    plane.status = {
+      conditions: [
+        condition("Ready", "False", "InvalidReference"),
+        {
+          ...condition("HubReady", "False", "AwaitingBackup"),
+          observedGeneration: 3,
+        },
+      ],
+      observedGeneration: 3,
+      hub: {
+        migration: "Quiesced",
+        migrationDatabaseAddress: "storage:5432/modeler",
+      },
+    };
+    render(<PlaneView data={data({ plane, releases: [] })} />);
+    expect(
+      screen.getByText(/Management release standard does not exist/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/camunda.io\/hub-migration-backup-taken=true/),
+    ).toBeTruthy();
+    expect(screen.getByText(/storage:5432\/modeler/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Hub REST API" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Hub websockets" })).toBeTruthy();
+  });
+
+  it.each([
+    [1, "Quiesced", false],
+    [2, "Completed", false],
+    [2, "Quiesced", true],
+  ] as const)(
+    "hides outdated backup instructions for generation %s, phase %s, stale watch %s",
+    (observedGeneration, migration, stale) => {
+      const plane = planeOf();
+      plane.metadata.generation = 2;
+      plane.spec.hub = {} as NonNullable<typeof plane.spec.hub>;
+      plane.status = {
+        observedGeneration: 2,
+        conditions: [
+          {
+            ...condition("HubReady", "False", "AwaitingBackup"),
+            observedGeneration,
+          },
+        ],
+        hub: { migration, migrationDatabaseAddress: "db:5432/old" },
+      };
+      if (stale) live.overdue.add("CamundaManagementCluster");
+      render(<PlaneView data={data({ plane })} />);
+      expect(
+        screen.queryByText(/camunda.io\/hub-migration-backup-taken=true/),
+      ).toBeNull();
+    },
+  );
+
   it("a managed plane shows the header and the Conditions section", () => {
     render(<PlaneView data={data()} />);
     expect(

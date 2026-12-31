@@ -10,9 +10,9 @@ metadata:
 spec:
   class: cloudnative-pg
   databaseServerConfig: ops-db
+  managementReleaseRef: plane
   storage:
     size: 20Gi
-  version: "17"
 ---
 apiVersion: core.camunda.io/v1
 kind: Database

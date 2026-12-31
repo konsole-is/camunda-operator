@@ -274,7 +274,7 @@ describe("OptionSettings", () => {
       );
     });
 
-    it("names the claim kind and the section when only some claims get no value", () => {
+    it("both claim kinds supply the release to a plugin shared by both", () => {
       const sources = sectionFixtures();
       const rustfs = sources.registrations.find(
         (r) => r.metadata.name === "rustfs",
@@ -287,10 +287,10 @@ describe("OptionSettings", () => {
       sources.environments[0].spec.sections!.access = { allowed: ["rustfs"] };
       renderEditor("production", sources);
       expect(
-        within(group("RustFS", "Release")).getByText(
-          "This parameter needs a value for a management plane claim in Access. Such a claim is refused until you give it a value or let a claim change it.",
+        within(group("RustFS", "Release")).queryByText(
+          /This parameter needs a value/,
         ),
-      ).toBeTruthy();
+      ).toBeNull();
     });
 
     it("does not warn for an option that no section allows", () => {

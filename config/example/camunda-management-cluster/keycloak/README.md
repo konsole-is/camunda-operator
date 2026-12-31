@@ -15,12 +15,9 @@ The sizing of the `CamundaCluster` lives in
 operator creates both classes when it starts. `CamundaManagementCluster` and
 `CamundaOptimize` have no preset kind, so every value on them is their own.
 
-The versions live in [`config/example/releases`](../../releases). The
-`CamundaCluster`, the `SearchServer`, and the `DatabaseServer` all name
-the release `camunda-8-10` and set no `version` of their own. Raise a version in
-that one file, and every resource that names the release follows. The
-management plane keeps its versions on itself, because Management Identity
-and Hub each carry a patch line of their own.
+The [shared releases](../../releases) supply the versions. The plane and its
+PostgreSQL server follow `plane-8-10`. The orchestration cluster and its
+search server follow `camunda-8-10`.
 
 ## Before you start
 
@@ -28,7 +25,7 @@ and Hub each carry a patch line of their own.
   operator, and the Camunda operator. See
   [Installation](https://konsole-is.github.io/camunda-operator/dev/installation/).
   Install the Keycloak Operator release that matches
-  `spec.identityProvider.keycloak.version`.
+  `spec.keycloak.version` of `plane-8-10`.
 - Give the Kubernetes cluster a default StorageClass that can bind 40Gi in
   total. The volumes are 16Gi for the Zeebe broker, 16Gi for the
   Elasticsearch node, and 8Gi for PostgreSQL. The `SearchServer`
@@ -63,7 +60,7 @@ files in their number order:
 3. `02-secrets.yaml` creates the license Secret and the SMTP Secret.
 4. `03-database-server.yaml` creates the `DatabaseServer` `my-db` of the
    class `cloudnative-pg`, which takes its version from the release
-   `camunda-8-10`. Wait for it:
+   `plane-8-10`. Wait for it:
 
     ```sh
     kubectl wait databaseserver/my-db -n my-management-ns \

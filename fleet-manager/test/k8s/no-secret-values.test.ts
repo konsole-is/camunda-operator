@@ -62,6 +62,12 @@ import {
   previewPresetChange,
 } from "@/app/setup/presets/actions";
 import {
+  applyManagementMove,
+  applyManagementReleaseChange,
+  previewManagementMove,
+  previewManagementReleaseChange,
+} from "@/app/setup/management-releases/actions";
+import {
   applyReleaseChange,
   applyReleaseMove,
   previewReleaseChange,
@@ -552,7 +558,19 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
     async () => applyClaimDelete(await staleClaimDelete()),
   ),
   "app/fleet/planes/[namespace]/[name]/actions.ts#previewPlaneClaimChange":
-    previewed(() => previewPlaneClaimChange(planeClaimChange())),
+    previewed(async () => {
+      const claim = planeClaimChange().apply[0];
+      claim.metadata.name = "edit-" + randomUUID().slice(0, 8);
+      const live: KubernetesObject = await api.create(claim);
+      return previewPlaneClaimChange({
+        intent: "Suspend the plane",
+        apply: [{ ...claim, spec: { ...claim.spec, suspend: true } }],
+        preconditions: {
+          [`CamundaManagementClusterClaim/${namespace}/${claim.metadata.name}`]:
+            live.metadata?.resourceVersion ?? "",
+        },
+      });
+    }),
   // The precondition names a claim that does not exist, so the write
   // refuses with Stale and leaves nothing behind.
   "app/fleet/planes/[namespace]/[name]/actions.ts#applyPlaneClaimChange":
@@ -697,6 +715,33 @@ const ACTION_CALLS: Record<string, () => Promise<unknown>> = {
   // does not exist, so the delete refuses with Stale and removes nothing.
   "app/setup/presets/actions.ts#applyPresetChange": refused("Stale", () =>
     applyPresetChange(deleteOf("CamundaClusterPreset")),
+  ),
+  "app/setup/management-releases/actions.ts#previewManagementReleaseChange":
+    previewed(() =>
+      previewManagementReleaseChange({
+        intent: "Create a management release",
+        apply: [
+          {
+            apiVersion: "core.camunda.io/v1",
+            kind: "CamundaManagementRelease",
+            metadata: { name: namespace },
+            spec: { identity: { version: "8.9.16" } },
+          },
+        ],
+        create: [`CamundaManagementRelease//${namespace}`],
+      }),
+    ),
+  "app/setup/management-releases/actions.ts#applyManagementReleaseChange":
+    refused("Stale", () =>
+      applyManagementReleaseChange(deleteOf("CamundaManagementRelease")),
+    ),
+  "app/setup/management-releases/actions.ts#previewManagementMove": refused(
+    "Stale",
+    () => previewManagementMove(stalePlaneMove()),
+  ),
+  "app/setup/management-releases/actions.ts#applyManagementMove": refused(
+    "Stale",
+    () => applyManagementMove(stalePlaneMove()),
   ),
   "app/setup/releases/actions.ts#previewReleaseChange": previewed(() =>
     previewReleaseChange({
@@ -981,6 +1026,12 @@ async function stalePlaneClaimDelete() {
     generations: { [key]: (live.metadata?.generation ?? 1) + 1 },
   };
 }
+function stalePlaneMove(): Change {
+  return {
+    ...planeClaimChange(),
+    preconditions: { "CamundaManagementRelease//plane-8-9": "1" },
+  };
+}
 function planeClaimChange() {
   return {
     intent: "Change the plane claim leak",
@@ -1020,7 +1071,7 @@ function planeSpec() {
         admin: { claimName: "sub", claimValue: "42" },
       },
     },
-    versions: { identity: "8.9.14" },
+    releaseRef: "plane-8-9",
   };
 }
 

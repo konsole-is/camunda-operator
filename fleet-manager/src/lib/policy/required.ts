@@ -7,8 +7,8 @@ import type { ClaimKind } from "./types";
 
 /**
  * declaresRelease reports whether the parameter schema of registration has
- * a top-level string property releaseRef. The claim controller of a cluster
- * claim sets that parameter to the release of the claim
+ * a top-level string property releaseRef. Both claim controllers
+ * set that parameter to the release of the claim
  * (requestParameters of pkg/components/claimrequests).
  */
 export function declaresRelease(registration: PluginRegistration): boolean {
@@ -88,10 +88,10 @@ export function unsetRequired(
   const release = declaresRelease(registration);
   // The claim controller sets databases in a section with the slot
   // managementDatabases (WithDatabases of camundamanagementclusterclaim), and
-  // releaseRef to the release that a cluster claim names or gets from its
+  // releaseRef to the release that a claim names or gets from its
   // environment (requestParameters of claimrequests).
   const setByController = (name: string, pick: OptionPick) =>
-    (name === "releaseRef" && release && pick.kind === "CamundaClusterClaim") ||
+    (name === "releaseRef" && release && pick.kind !== undefined) ||
     (name === "databases" &&
       pick.kind === "CamundaManagementClusterClaim" &&
       sections.find((s) => s.metadata.name === pick.section)?.spec.slot ===

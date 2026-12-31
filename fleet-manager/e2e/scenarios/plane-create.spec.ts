@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs";
 import type { CamundaManagementClusterClaim } from "../../src/generated/crds/camundamanagementclusterclaim";
-import { parseImagesTable } from "../../src/startup/bundled-data";
 import { kubeRequest } from "../../test/scenarios/kube";
 import { PAGES_DIR, shot } from "../shot";
 import { docShot } from "./docs-shot";
@@ -36,7 +34,8 @@ test("creates a plane with no access from outside and existing database configs"
   await expect(page.getByRole("checkbox", { name: /Platform/ })).toBeChecked();
   await next.click();
 
-  // Components and versions
+  // Components and management release
+  await expect(page.getByLabel("Management release")).toHaveValue("plane-8-9");
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Email").fill("admin@example.com");
   await page.getByRole("checkbox", { name: "Run Console" }).click();
@@ -103,10 +102,6 @@ test("creates a plane with no access from outside and existing database configs"
     "GET",
     "/apis/fleet.camunda.io/v1alpha1/namespaces/platform/camundamanagementclusterclaims/plane-a",
   );
-  const table = parseImagesTable(
-    JSON.parse(readFileSync("../pkg/images/table.json", "utf8")),
-  );
-  const row = table.minors["8.9"];
   const { spec } = claim;
   expect(spec.environments).toEqual(["platform"]);
   expect(spec.clusterSelector).toEqual({});
@@ -122,11 +117,8 @@ test("creates a plane with no access from outside and existing database configs"
     externalUrl: `${URL_BASE}/console`,
   });
   expect(spec.management).not.toHaveProperty("webModeler");
-  expect(spec.versions).toEqual({
-    identity: row.identity.version,
-    console: row.console.version,
-    keycloak: row.keycloak.version,
-  });
+  expect(spec.releaseRef).toBe("plane-8-9");
+  expect(spec).not.toHaveProperty("versions");
   expect(spec.plugins).toEqual([
     {
       section: "management-database",
@@ -135,4 +127,67 @@ test("creates a plane with no access from outside and existing database configs"
     },
   ]);
   expect(spec).not.toHaveProperty("managementAuthConfigName");
+});
+
+test("creates a Hub plane on 8.10 using the shared Web Modeler database", async ({
+  page,
+  scenario,
+}) => {
+  const next = page.getByRole("button", { name: "Next" });
+  await page.goto("/fleet/planes/new");
+  await page.getByRole("radio", { name: /Platform/ }).check();
+  await page.getByLabel("Name", { exact: true }).fill("plane-hub");
+  await page
+    .getByRole("combobox", { name: "Namespace" })
+    .selectOption("platform");
+  await page
+    .getByRole("radio", { name: /Keycloak, run by this plane/ })
+    .check();
+  await next.click();
+  await expect(page.getByRole("checkbox", { name: /Platform/ })).toBeChecked();
+  await next.click();
+  await page.getByLabel("Management release").selectOption("plane-8-10");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Email").fill("admin@example.com");
+  await page.getByRole("checkbox", { name: "Run Hub" }).click();
+  await page.getByLabel("SMTP host").fill("smtp.example.com");
+  await page.getByLabel("From address").fill("hub@example.com");
+  await next.click();
+  const databases = page.getByRole("group", { name: /Databases/ });
+  for (const [name, value] of [
+    ["Keycloak", "keycloak-db"],
+    ["Management Identity", "identity-db"],
+    ["Hub", "modeler-db"],
+  ]) {
+    await databases.getByRole("combobox", { name }).selectOption(value);
+  }
+  await page.getByLabel("Keycloak URL").fill(`${URL_BASE}/auth`);
+  await page.getByLabel("Management Identity URL").fill(`${URL_BASE}/identity`);
+  await page.getByLabel("Hub URL").fill(`${URL_BASE}/hub`);
+  await page.getByLabel("Hub websockets URL").fill(`${URL_BASE}/hub-ws`);
+  await next.click();
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Creating the management plane plane-hub",
+    }),
+  ).toBeVisible();
+  const { spec } = await kubeRequest<CamundaManagementClusterClaim>(
+    scenario.admin,
+    "GET",
+    "/apis/fleet.camunda.io/v1alpha1/namespaces/platform/camundamanagementclusterclaims/plane-hub",
+  );
+  expect(spec.releaseRef).toBe("plane-8-10");
+  expect(spec.management.hub).toMatchObject({
+    externalUrl: `${URL_BASE}/hub`,
+    websocketsExternalUrl: `${URL_BASE}/hub-ws`,
+    mail: { smtpHost: "smtp.example.com", fromAddress: "hub@example.com" },
+  });
+  expect(spec.management).not.toHaveProperty("webModeler");
+  expect(spec.plugins).toMatchObject([
+    {
+      registration: "existing-database-configs",
+      parameters: { webModeler: "modeler-db" },
+    },
+  ]);
 });

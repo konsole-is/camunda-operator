@@ -61,12 +61,7 @@ const keycloakClaim = {
         },
       },
     },
-    versions: {
-      identity: "8.9.14",
-      keycloak: "26.6.4",
-      console: "8.9.133",
-      webModeler: "8.9.15",
-    },
+    releaseRef: "standard",
     plugins: [
       {
         section: "databases",
@@ -102,7 +97,7 @@ const oidcClaim = {
       identity: { admin: { claimName: "sub", claimValue: "4f1c" } },
       console: {},
     },
-    versions: { identity: "8.9.14", console: "8.9.133" },
+    releaseRef: "standard",
     plugins: [{ section: "databases", registration: "postgres" }],
   },
 } as PlaneClaim;
@@ -150,6 +145,25 @@ const data: PlanePageData = {
   pods: [],
   platformConfigs: [],
   registrations: [],
+  releases: [
+    {
+      metadata: { name: "standard" },
+      spec: {
+        identity: { version: "8.9.14" },
+        console: { version: "8.9.133" },
+        webModeler: { version: "8.9.15" },
+        keycloak: { version: "26.6.4" },
+      },
+    },
+    {
+      metadata: { name: "next" },
+      spec: {
+        identity: { version: "8.10.7" },
+        hub: { version: "8.10.9" },
+        keycloak: { version: "26.6.4" },
+      },
+    },
+  ] as Resource<"CamundaManagementRelease">[],
   claimTab: {
     clusters: [
       cluster("team-orders", "orders", { team: "orders" }),
@@ -225,7 +239,15 @@ const environments = [
     ({
       kind: "Environment",
       metadata: { name },
-      spec: ref ? { platformConfigRef: ref } : {},
+      spec: ref
+        ? {
+            platformConfigRef: ref,
+            managementReleases: {
+              allowed: ["standard", "next"],
+              default: "standard",
+            },
+          }
+        : {},
     }) as unknown as Resource<"Environment">,
 );
 
@@ -353,18 +375,16 @@ export const ConsoleAndWebModelerOff: Story = {
   },
 };
 
-export const AVersionErrorAndAWarning: Story = {
-  name: "A version error and a warning",
+export const ReleaseNeedsHub: Story = {
+  name: "A release that needs a different layout",
   args: { requested: "versions" },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const keycloak = canvas.getByLabelText("Keycloak version");
-    await userEvent.clear(keycloak);
-    await userEvent.type(keycloak, "27.0.0");
-    const identity = canvas.getByLabelText("Management Identity version");
-    await userEvent.clear(identity);
-    await userEvent.type(identity, "8.9.10");
-    await expect(canvas.getByText(/moves down/)).toBeVisible();
+    await userEvent.selectOptions(
+      canvas.getByLabelText("Management release"),
+      "next",
+    );
+    await expect(canvas.getByText("8.10.7")).toBeVisible();
   },
 };
 

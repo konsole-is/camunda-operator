@@ -3,6 +3,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.9.133
   creationTimestamp: "2026-01-01T00:00:00Z"
   generation: 1
   labels:
@@ -14,6 +16,8 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:metadata:
+        f:annotations:
+          f:camunda.io/management-version: {}
         f:labels:
           f:app.kubernetes.io/managed-by: {}
           f:camunda.io/component: {}
@@ -245,6 +249,8 @@ status:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.9.14
   creationTimestamp: "2026-01-01T00:00:00Z"
   generation: 1
   labels:
@@ -256,6 +262,8 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:metadata:
+        f:annotations:
+          f:camunda.io/management-version: {}
         f:labels:
           f:app.kubernetes.io/managed-by: {}
           f:camunda.io/component: {}
@@ -556,6 +564,8 @@ status:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.9.15
   creationTimestamp: "2026-01-01T00:00:00Z"
   generation: 1
   labels:
@@ -567,6 +577,8 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:metadata:
+        f:annotations:
+          f:camunda.io/management-version: {}
         f:labels:
           f:app.kubernetes.io/managed-by: {}
           f:camunda.io/component: {}
@@ -980,6 +992,8 @@ status:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  annotations:
+    camunda.io/management-version: 8.9.15
   creationTimestamp: "2026-01-01T00:00:00Z"
   generation: 1
   labels:
@@ -991,6 +1005,8 @@ metadata:
     fieldsType: FieldsV1
     fieldsV1:
       f:metadata:
+        f:annotations:
+          f:camunda.io/management-version: {}
         f:labels:
           f:app.kubernetes.io/managed-by: {}
           f:camunda.io/component: {}
@@ -4661,18 +4677,17 @@ metadata:
         f:clusterSelector: {}
         f:console:
           f:externalUrl: {}
-          f:version: {}
         f:identity:
           f:admin:
             f:claimName: {}
             f:claimValue: {}
           f:databaseConfigRef: {}
           f:externalUrl: {}
-          f:version: {}
         f:identityProvider:
           f:oidc: {}
         f:namespaceSelector: {}
         f:platformConfigRef: {}
+        f:releaseRef: {}
         f:webModeler:
           f:databaseConfigRef: {}
           f:externalUrl: {}
@@ -4680,7 +4695,6 @@ metadata:
             f:fromAddress: {}
             f:smtpHost: {}
             f:smtpPort: {}
-          f:version: {}
           f:websocketsExternalUrl: {}
     manager: CamundaManagementClusterClaim/managementcluster/174be989-b35a-57da-90c3-0607a676f137
     operation: Apply
@@ -4844,6 +4858,11 @@ metadata:
         f:managementAuthConfig: {}
         f:observedGeneration: {}
         f:serviceAccountName: {}
+        f:versions:
+          .: {}
+          f:console: {}
+          f:identity: {}
+          f:webModeler: {}
     manager: manager
     operation: Update
     subresource: status
@@ -4862,14 +4881,12 @@ spec:
   clusterSelector: {}
   console:
     externalUrl: https://management.example.com/console
-    version: 8.9.133
   identity:
     admin:
       claimName: email
       claimValue: admin@example.com
     databaseConfigRef: identity-db
     externalUrl: https://management.example.com/identity
-    version: 8.9.14
   identityProvider:
     oidc: {}
   namespaceSelector:
@@ -4879,6 +4896,7 @@ spec:
       values:
       - platform
   platformConfigRef: oidc-platform
+  releaseRef: plane-8-9
   webModeler:
     databaseConfigRef: modeler-db
     externalUrl: https://management.example.com/modeler
@@ -4886,7 +4904,6 @@ spec:
       fromAddress: modeler@example.com
       smtpHost: smtp.example.com
       smtpPort: 587
-    version: 8.9.15
     websocketsExternalUrl: https://management.example.com/modeler-ws
 status:
   clusters:
@@ -4993,6 +5010,39 @@ status:
   managementAuthConfig: plane-a
   observedGeneration: 1
   serviceAccountName: plane-a-management
+  versions:
+    console: 8.9.133
+    identity: 8.9.14
+    webModeler: 8.9.15
+---
+apiVersion: core.camunda.io/v1
+kind: CamundaManagementRelease
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  generation: 1
+  managedFields:
+  - apiVersion: core.camunda.io/v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:spec:
+        f:console:
+          f:version: {}
+        f:identity:
+          f:version: {}
+        f:webModeler:
+          f:version: {}
+    manager: kubectl
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: plane-8-9
+  uid: 84663ada-ec31-50e5-b459-2e85328f4631
+spec:
+  console:
+    version: 8.9.133
+  identity:
+    version: 8.9.14
+  webModeler:
+    version: 8.9.15
 ---
 apiVersion: core.camunda.io/v1
 kind: CamundaOptimize
@@ -7163,10 +7213,7 @@ metadata:
               f:webModeler: {}
             f:registration: {}
             f:section: {}
-        f:versions:
-          f:console: {}
-          f:identity: {}
-          f:webModeler: {}
+        f:releaseRef: {}
     manager: kubectl
     operation: Apply
     time: "2026-01-01T00:00:00Z"
@@ -7281,10 +7328,7 @@ spec:
       webModeler: modeler-db
     registration: existing-database-configs
     section: management-database
-  versions:
-    console: 8.9.133
-    identity: 8.9.14
-    webModeler: 8.9.15
+  releaseRef: plane-8-9
 status:
   conditions:
   - lastTransitionTime: "2026-01-01T00:00:00Z"
@@ -7341,6 +7385,10 @@ metadata:
     fieldsV1:
       f:spec:
         f:displayName: {}
+        f:managementReleases:
+          f:allowed:
+            v:"plane-8-9": {}
+          f:default: {}
         f:parameters:
           f:existing-database-configs:
             .: {}
@@ -7387,6 +7435,10 @@ metadata:
 spec:
   deletionPolicy: Delete
   displayName: Platform
+  managementReleases:
+    allowed:
+    - plane-8-9
+    default: plane-8-9
   parameters:
     existing-database-configs:
       identity:
@@ -8551,6 +8603,12 @@ metadata:
               f:title: {}
               f:type: {}
               f:x-kubernetes-validations: {}
+            f:releaseRef:
+              .: {}
+              f:description: {}
+              f:minLength: {}
+              f:title: {}
+              f:type: {}
             f:size:
               .: {}
               f:description: {}
@@ -8599,13 +8657,6 @@ metadata:
             f:storageSize:
               .: {}
               f:description: {}
-              f:title: {}
-              f:type: {}
-            f:version:
-              .: {}
-              f:default: {}
-              f:description: {}
-              f:pattern: {}
               f:title: {}
               f:type: {}
           f:required: {}
@@ -8815,6 +8866,12 @@ spec:
         - message: a parameter value must not hold a control character, such as a
             line break, or a backslash
           rule: self.all(k, !self[k].matches('[[:cntrl:]\\\\]'))
+      releaseRef:
+        description: The name of the CamundaManagementRelease that gives the PostgreSQL
+          major version. The claim controller sets it to the release of the claim.
+        minLength: 1
+        title: Release
+        type: string
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed
@@ -8855,14 +8912,9 @@ spec:
           only grows, and it is not removed once the server has one.
         title: Storage size
         type: string
-      version:
-        default: "17"
-        description: The PostgreSQL major version of the server, for example 17.
-        pattern: ^\d+$
-        title: PostgreSQL version
-        type: string
     required:
     - class
+    - releaseRef
     type: object
   sections:
   - management-database

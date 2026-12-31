@@ -37,12 +37,8 @@ export function ReferencesSection({
 }) {
   const configs = namesOf(sources.platformConfigs);
   const config = spec.platformConfigRef ?? "";
-  const allowed = spec.releases?.allowed ?? [];
-  const defaultRelease = spec.releases?.default ?? "";
   const presets = (key: keyof NonNullable<Spec["presets"]>, list: string[]) =>
     onSpec({ ...spec, presets: { ...spec.presets, [key]: list } });
-  const releases = (next: NonNullable<Spec["releases"]>) =>
-    onSpec({ ...spec, releases: { ...spec.releases, ...next } });
   return (
     <>
       <EditorSection title="Platform config">
@@ -100,39 +96,54 @@ export function ReferencesSection({
           onChange={(list) => onSpec({ ...spec, searchServerClasses: list })}
         />
       </EditorSection>
-      <EditorSection title="Releases">
-        <NameChecklist
-          legend="Allowed releases"
-          available={namesOf(sources.releases)}
-          selected={allowed}
-          empty="No release exists."
-          noneText="No release is allowed, so a claim can use none."
-          error={
-            errors.find((e) => e.path === "spec.releases.allowed")?.message
-          }
-          onChange={(list) => releases({ allowed: list })}
-        />
-        <SelectField
-          label="Default release"
-          value={defaultRelease}
-          error={
-            errors.find((e) => e.path === "spec.releases.default")?.message
-          }
-          options={[
-            ["", "No default"],
-            ...[
-              ...new Set([
-                ...allowed,
-                ...(defaultRelease ? [defaultRelease] : []),
-              ]),
-            ].map((name) => [name, name] as const),
-          ]}
-          onChange={(value) => releases({ default: value })}
-        />
-        <p className="max-w-2xl text-sm text-muted">
-          A claim that names no release gets the default release.
-        </p>
-      </EditorSection>
+      {(["releases", "managementReleases"] as const).map((field) => {
+        const isPlane = field === "managementReleases";
+        const label = isPlane ? "management release" : "release";
+        const allowed = spec[field]?.allowed ?? [];
+        const defaultRelease = spec[field]?.default ?? "";
+        const update = (patch: NonNullable<Spec["releases"]>) =>
+          onSpec({ ...spec, [field]: { ...spec[field], ...patch } });
+        return (
+          <EditorSection
+            key={field}
+            title={isPlane ? "Management releases" : "Releases"}
+          >
+            <NameChecklist
+              legend={`Allowed ${label}s`}
+              available={namesOf(sources[field])}
+              selected={allowed}
+              empty={`No ${label} exists.`}
+              noneText={`No ${label} is allowed, so a claim can use none.`}
+              error={
+                errors.find((e) => e.path === `spec.${field}.allowed`)?.message
+              }
+              onChange={(list) => update({ allowed: list })}
+            />
+            <SelectField
+              label={`Default ${label}`}
+              value={defaultRelease}
+              error={
+                errors.find((e) => e.path === `spec.${field}.default`)?.message
+              }
+              options={[
+                ["", "No default"],
+                ...[
+                  ...new Set([
+                    ...allowed,
+                    ...(defaultRelease ? [defaultRelease] : []),
+                  ]),
+                ].map((name) => [name, name] as const),
+              ]}
+              onChange={(value) => update({ default: value })}
+            />
+            <p className="max-w-2xl text-sm text-muted">
+              {isPlane
+                ? "A plane claim that names no release follows this default in its own namespace."
+                : "A claim that names no release gets the default release."}
+            </p>
+          </EditorSection>
+        );
+      })}
     </>
   );
 }

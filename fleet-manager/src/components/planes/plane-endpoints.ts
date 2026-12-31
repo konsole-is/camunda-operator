@@ -13,6 +13,8 @@ const ROUTE_URL: Record<string, PlaneUrlId> = {
   keycloak: "keycloak",
   identity: "identity",
   console: "console",
+  hub: "hub",
+  "hub-websockets": "hubWebsockets",
   "web-modeler": "webModeler",
   "web-modeler-websockets": "webModelerWebsockets",
 };

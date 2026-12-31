@@ -55,6 +55,7 @@ var lookupObjects = map[string]func() client.Object{
 	kindClusterPreset:       func() client.Object { return &v1.CamundaClusterPreset{} },
 	kindDatabaseServerClass: func() client.Object { return &v1.DatabaseServerClass{} },
 	kindSearchServerClass:   func() client.Object { return &v1.SearchServerClass{} },
+	kindManagementRelease:   func() client.Object { return &v1.CamundaManagementRelease{} },
 	kindRelease:             func() client.Object { return &v1.CamundaRelease{} },
 	kindSection:             func() client.Object { return &pluginsv1alpha1.PluginSection{} },
 	kindRegistration:        func() client.Object { return &pluginsv1alpha1.PluginRegistration{} },
@@ -71,7 +72,7 @@ type Reconciler struct {
 
 // +kubebuilder:rbac:groups=fleet.camunda.io,resources=environments,verbs=get;list;watch
 // +kubebuilder:rbac:groups=fleet.camunda.io,resources=environments/status,verbs=get;update;patch
-// +kubebuilder:rbac:groups=core.camunda.io,resources=camundareleases;camundaclusterpresets;databaseserverclasses;searchserverclasses;camundaplatformconfigs,verbs=get;list;watch
+// +kubebuilder:rbac:groups=core.camunda.io,resources=camundamanagementreleases;camundareleases;camundaclusterpresets;databaseserverclasses;searchserverclasses;camundaplatformconfigs,verbs=get;list;watch
 // +kubebuilder:rbac:groups=plugins.camunda.io,resources=pluginsections;pluginregistrations,verbs=get;list;watch
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
 
@@ -170,6 +171,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&v1.DatabaseServerClass{}, all).
 		Watches(&v1.SearchServerClass{}, all).
 		Watches(&v1.CamundaRelease{}, all).
+		Watches(&v1.CamundaManagementRelease{}, all).
 		Watches(&pluginsv1alpha1.PluginSection{}, all).
 		Watches(&pluginsv1alpha1.PluginRegistration{}, all).
 		Named(controllerName).
