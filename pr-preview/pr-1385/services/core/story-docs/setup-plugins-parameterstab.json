@@ -1,0 +1,110 @@
+{
+  "components": {
+    "setup-plugins-parameterstab": {
+      "id": "setup-plugins-parameterstab",
+      "name": "ParametersTab",
+      "path": "./src/components/setup/plugins/parameters-tab.stories.tsx",
+      "import": "import { ParametersTab } from './parameters-tab';\nimport { parameterRows } from './parameters';\nimport { pluginRegistration } from './fixtures';",
+      "stories": {
+        "setup-plugins-parameterstab--three-parameters": {
+          "id": "setup-plugins-parameterstab--three-parameters",
+          "name": "Three parameters and two environments",
+          "snippet": "const ThreeParameters = () => (\n  <ParametersTab rows={parameterRows(kms, environments, [])} unread={[]} />\n);",
+          "template": [
+            "const ThreeParameters = () => (\n  <ParametersTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": " rows={parameterRows(kms, environments, [])}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": " unread={[]}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `kms`, `environments` could not be resolved statically."
+        },
+        "setup-plugins-parameterstab--no-parameters": {
+          "id": "setup-plugins-parameterstab--no-parameters",
+          "name": "No parameters",
+          "snippet": "const NoParameters = () => (\n  <ParametersTab\n    rows={parameterRows(pluginRegistration(\"rustfs\", {}), [], [])}\n    unread={[]}\n  />\n);",
+          "template": [
+            "const NoParameters = () => (\n  <ParametersTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={parameterRows(pluginRegistration(\"rustfs\", {}), [], [])}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "setup-plugins-parameterstab--bad-values": {
+          "id": "setup-plugins-parameterstab--bad-values",
+          "name": "Parameter values that are not an object",
+          "snippet": "const BadValues = () => (\n  <ParametersTab\n    rows={parameterRows(\n      pluginRegistration(\"aws-kms\", { parameterValues: [30] }),\n      [],\n      [],\n    )}\n    unread={[]}\n  />\n);",
+          "template": [
+            "const BadValues = () => (\n  <ParametersTab",
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={parameterRows(\n      pluginRegistration(\"aws-kms\", { parameterValues: [30] }),\n      [],\n      [],\n    )}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "unread",
+              "text": "\n    unread={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "rows",
+                "unread"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
