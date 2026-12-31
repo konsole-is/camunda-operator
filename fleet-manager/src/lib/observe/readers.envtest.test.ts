@@ -11,12 +11,14 @@ import {
   parseObserveFile,
   podUsage,
 } from "./readers.envtest";
+import { isShownPod } from "./shown-pods";
 
 vi.mock("./kube", () => ({ podUsage: vi.fn(), podUsageFrom: vi.fn() }));
 vi.mock("./pod-log", async (real) => ({
   ...(await real<typeof import("./pod-log")>()),
   followPodLog: vi.fn(),
 }));
+vi.mock("./shown-pods", () => ({ isShownPod: vi.fn() }));
 vi.mock("@/lib/k8s/read", () => ({ get: vi.fn(), list: vi.fn() }));
 
 let dir = "";
@@ -40,6 +42,7 @@ const pod = (...containers: string[]) =>
 
 beforeEach(async () => {
   vi.resetAllMocks();
+  vi.mocked(isShownPod).mockResolvedValue(true);
   dir = await mkdtemp(path.join(tmpdir(), "observe-"));
 });
 afterEach(async () => {
@@ -107,6 +110,20 @@ logs:
       PodLogNotFound,
     );
     expect(realFollowPodLog).toHaveBeenCalledWith(req, signal);
+  });
+
+  it("does what the real reader does for a pod that no page shows", async () => {
+    await observe(`schemaVersion: 1
+logs:
+  - { namespace: team-a, pod: p-0, lines: [a] }
+`);
+    vi.mocked(get).mockResolvedValue(pod("main"));
+    vi.mocked(isShownPod).mockResolvedValue(false);
+    const missing = new PodLogNotFound("The pod team-a/p-0 does not exist");
+    vi.mocked(realFollowPodLog).mockRejectedValue(missing);
+    await expect(
+      followPodLog({ namespace: "team-a", pod: "p-0" }, signal),
+    ).rejects.toBe(missing);
   });
 
   it("reads the lines of an init container of the pod", async () => {

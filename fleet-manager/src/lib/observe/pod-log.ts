@@ -4,6 +4,7 @@ import https from "node:https";
 import { kubeConfig } from "@/lib/k8s/client";
 import { pathSegment } from "@/lib/k8s/kinds";
 import { get } from "@/lib/k8s/read";
+import { isShownPod } from "./shown-pods";
 
 /** PodLogRequest names the log to follow. sinceSeconds and tailLines are positive integers. */
 export type PodLogRequest = {
@@ -14,7 +15,7 @@ export type PodLogRequest = {
   tailLines?: number;
 };
 
-/** PodLogNotFound is a pod or a container that does not exist. */
+/** PodLogNotFound is a pod or a container that does not exist, or a pod that isShownPod refuses. */
 export class PodLogNotFound extends Error {
   constructor(message: string) {
     super(message);
@@ -44,14 +45,16 @@ export class PodLogUnavailable extends Error {
  * chunk. The stream closes when the log ends, and errors when the
  * connection breaks. An abort of signal stops the request. It rejects with
  * PodLogNotFound for a pod or a container that does not exist, and with
- * PodLogUnavailable for another answer outside 200.
+ * PodLogUnavailable for another answer outside 200. A pod that isShownPod
+ * refuses gets the answer of a pod that does not exist.
  */
 export async function followPodLog(
   req: PodLogRequest,
   signal: AbortSignal,
 ): Promise<ReadableStream<string>> {
   const { namespace, pod: name } = req;
-  const pod = await get("Pod", namespace, name);
+  const found = await get("Pod", namespace, name);
+  const pod = found && (await isShownPod(found)) ? found : undefined;
   const names = [
     ...(pod?.spec?.containers ?? []),
     ...(pod?.spec?.initContainers ?? []),
