@@ -8,7 +8,7 @@ import {
 } from "@/lib/policy";
 import { currentCondition } from "@/lib/planes/conditions";
 import { checkDatabaseMove } from "@/lib/planes/storage";
-import { versionWarnings } from "@/lib/planes/versions";
+import { controlsPlane, versionWarnings } from "@/lib/planes/versions";
 import { precheckOf } from "@/lib/session/precheck";
 import { refKey } from "@/lib/write/refs";
 import type { Change, KubeObject, RefKey } from "@/lib/write/types";
@@ -46,10 +46,10 @@ export function projectVersions(
   plane: Plane,
   spec: Release["spec"],
 ): Projection {
-  const current: Versions = { ...plane.status?.versions };
-  if (currentCondition(plane)?.reason === "VersionDowngradeRefused") {
-    Object.assign(current, plane.status?.downgrade?.observed);
-  }
+  const current: Versions = {
+    ...plane.status?.versions,
+    ...plane.status?.downgrade?.observed,
+  };
   const target: Versions = {};
   const inline: App[] = [];
   const lowered: App[] = [];
@@ -120,18 +120,9 @@ function block(row: RolloutRow, data: ManagementData): string | undefined {
     incompatible,
   } = row;
   const name = release.metadata.name;
-  const owner = plane.metadata.ownerReferences?.find((r) => r.controller);
   if (!plane.metadata.labels?.[CLAIM_LABEL]) return "Managed outside a claim.";
   if (!claim) return "The plane claim is missing.";
-  if (
-    !claim.metadata.uid ||
-    !owner ||
-    owner.kind !== claim.kind ||
-    owner.name !== claim.metadata.name ||
-    owner.uid !== claim.metadata.uid ||
-    owner.apiVersion !== claim.apiVersion ||
-    claim.metadata.name !== plane.metadata.name
-  )
+  if (!controlsPlane(claim, plane))
     return "The claim does not control this plane.";
   if (
     !name ||

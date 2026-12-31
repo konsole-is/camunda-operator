@@ -1,5 +1,6 @@
 // This module runs in the browser and on the server.
 import type { CamundaManagementRelease } from "@/generated/crds/camundamanagementrelease";
+import type { Resource } from "@/lib/k8s/kinds";
 import type { Running } from "@/lib/fields/plane-urls";
 import type { Environment } from "@/generated/crds/environment";
 import {
@@ -56,6 +57,23 @@ const FIELDS: readonly PlaneVersionField[] = [
 /** runningFields returns the version fields of the apps that run, in screen order. */
 export function runningFields(running: Running): PlaneVersionField[] {
   return FIELDS.filter((field) => field === "identity" || running[field]);
+}
+
+export function controlsPlane(
+  claim: Resource<"CamundaManagementClusterClaim">,
+  plane: Resource<"CamundaManagementCluster">,
+): boolean {
+  const owner = plane.metadata?.ownerReferences?.find((ref) => ref.controller);
+  return Boolean(
+    claim.metadata.uid &&
+    owner &&
+    owner.uid === claim.metadata.uid &&
+    owner.kind === claim.kind &&
+    owner.apiVersion === claim.apiVersion &&
+    owner.name === claim.metadata.name &&
+    plane.metadata.namespace === claim.metadata.namespace &&
+    plane.metadata.name === claim.metadata.name,
+  );
 }
 
 export function selectedRelease<T extends ManagementRelease>(

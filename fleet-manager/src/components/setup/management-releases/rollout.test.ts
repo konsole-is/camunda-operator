@@ -61,6 +61,22 @@ describe("management rollout", () => {
     expect(row(data).reason).toMatch(/live/);
     expect(planMove([row(data)], false)).toBeUndefined();
   });
+  it("warns before saving a release below a partially applied version", () => {
+    const data = managementFixtures();
+    const status = data.planes[0].status!;
+    status.downgrade = { sequence: 0, observed: { hub: "8.10.10" } };
+    Object.assign(status.conditions![0], {
+      status: "False",
+      reason: "Progressing",
+    });
+    const effects = effectsOf(
+      { name: "stable", spec: data.releases[0].spec },
+      data,
+    ).join(" ");
+    expect(effects).toContain("Hub 8.10.10 → 8.10.9");
+    expect(effects).toContain("Confirm a downgrade of Hub");
+  });
+
   it("uses the inline version for an unmanaged plane and cannot write to it", () => {
     const data = managementFixtures();
     delete data.planes[0].metadata.ownerReferences;

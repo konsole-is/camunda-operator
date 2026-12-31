@@ -730,6 +730,30 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
     expect(screen.getByText(WEB_MODELER_OFF)).toBeTruthy();
   });
 
+  it("offers a removed release for the claim that controls its current plane", () => {
+    const plane = planeOf();
+    const claim = claimOf({ releaseRef: "standard" });
+    claim.metadata.uid = "owner";
+    plane.spec.releaseRef = "retired";
+    plane.metadata.ownerReferences = [
+      {
+        apiVersion: claim.apiVersion,
+        kind: claim.kind,
+        name: claim.metadata.name!,
+        uid: "owner",
+        controller: true,
+      },
+    ];
+    const data = dataOf();
+    data.releases = [
+      ...data.releases!,
+      { ...data.releases![0], metadata: { name: "retired" } },
+    ];
+    editor({ plane, claim, data });
+    open("Versions");
+    expect(screen.getByRole("option", { name: "retired" })).toBeTruthy();
+  });
+
   it("sends the management release version the user reviewed", async () => {
     const data = dataOf();
     const target = data.releases![1];

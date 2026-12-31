@@ -23,6 +23,7 @@ import {
 } from "@/lib/planes/storage";
 import { planeUrlFields, urlErrors } from "@/lib/planes/urls";
 import {
+  controlsPlane,
   runningFields,
   releaseErrors,
   releaseMinor,
@@ -128,7 +129,7 @@ export function validatePlaneClaim(
       : []),
     ...(mode === "externalKeycloak" ? externalErrors(spec.management) : []),
     ...urlErrorsOf(s.claim, after, ctx),
-    ...releaseErrorsOf(live, after, ctx),
+    ...releaseErrorsOf(s.claim, after, ctx),
     ...mailErrorsOf(live, spec),
   ];
 
@@ -458,12 +459,13 @@ export function preparePlaneClaim(
 }
 
 export function releaseErrorsOf(
-  live: Spec,
+  claim: PlaneClaim,
   after: PlaneClaim,
   ctx: ReleaseContext,
 ): FieldError[] {
   const spec = after.spec ?? {};
   const name = releaseName(spec, ctx);
+  const live = claim.spec ?? {};
   const old = releaseName(live, ctx);
   if (!needsReleaseCheck(live, spec)) return [];
   const running = runningOfClaim(spec.management);
@@ -477,7 +479,9 @@ export function releaseErrorsOf(
     generated<Environment | undefined>(ctx.environment),
     release,
     running,
-    live.releaseRef === spec.releaseRef ? old : undefined,
+    ctx.plane && controlsPlane(claim, ctx.plane)
+      ? ctx.plane.spec.releaseRef
+      : undefined,
   );
   if (errors.length || !release || name === old) return errors.map(fieldError);
 

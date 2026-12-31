@@ -108,6 +108,27 @@ describe("release edits", () => {
     return { data, spec, proposed };
   }
 
+  it("lets a claim keep the release on its own plane after the environment default moves", async () => {
+    const { data, proposed } = edit();
+    delete data.claims[0].spec.releaseRef;
+    data.environments[0].spec.managementReleases = {
+      allowed: ["next"],
+      default: "next",
+    };
+    proposed.apply[0].spec = { ...data.claims[0].spec, releaseRef: "stable" };
+    proposed.preconditions = {
+      "CamundaManagementClusterClaim/prod/east": "2",
+      "CamundaManagementRelease//stable": "1",
+    };
+    expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);
+    data.planes[0].metadata.ownerReferences![0].uid = "someone-else";
+    expect(await applyPlaneClaimChange(proposed)).toMatchObject({
+      ok: false,
+      errors: [{ message: expect.stringMatching(/allow/i) }],
+    });
+    expect(fakeWriter.applied).toEqual([]);
+  });
+
   it("refuses a compatible release edited after preview", async () => {
     const { data, proposed } = edit();
     expect((await previewPlaneClaimChange(proposed)).errors).toEqual([]);

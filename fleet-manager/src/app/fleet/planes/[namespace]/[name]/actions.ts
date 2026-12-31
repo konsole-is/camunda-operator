@@ -84,7 +84,7 @@ async function checkedEdit(input: Change): Promise<Change | ApiError[]> {
         r.spec.claimRef.kind === KIND &&
         r.spec.claimRef.name === ref.name,
     );
-    const errors = releaseErrorsOf(live.spec, after, {
+    const errors = releaseErrorsOf(live, after, {
       ...data,
       environment,
       plane,
