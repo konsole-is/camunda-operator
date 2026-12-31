@@ -1,7 +1,6 @@
 import "server-only";
 import { getJSON, kubeConfig, unlessNotFound } from "@/lib/k8s/client";
 import { KindMap, objectPath } from "@/lib/k8s/kinds";
-import type { KubeObject } from "@/lib/write/types";
 import { WRITE_TIMEOUT_MS } from "@/lib/write/writer";
 
 /**
@@ -13,29 +12,18 @@ export async function readSecretValues(
   namespace: string,
   name: string,
 ): Promise<Record<string, string> | undefined> {
-  const secret = await readSecret(namespace, name);
+  const secret = await unlessNotFound(
+    getJSON<{ data?: Record<string, string> }>(
+      kubeConfig(),
+      objectPath(KindMap.Secret, namespace, name),
+      WRITE_TIMEOUT_MS,
+    ),
+  );
   if (!secret) return undefined;
   return Object.fromEntries(
     Object.entries(secret.data ?? {}).map(([key, value]) => [
       key,
       Buffer.from(value, "base64").toString("utf8"),
     ]),
-  );
-}
-
-/** RawSecret is a Secret as the API server returns it, with base64 data. */
-export type RawSecret = KubeObject & { data?: Record<string, string> };
-
-/** readSecret returns the Secret with its base64 data, or undefined when it does not exist. */
-export function readSecret(
-  namespace: string,
-  name: string,
-): Promise<RawSecret | undefined> {
-  return unlessNotFound(
-    getJSON<RawSecret>(
-      kubeConfig(),
-      objectPath(KindMap.Secret, namespace, name),
-      WRITE_TIMEOUT_MS,
-    ),
   );
 }

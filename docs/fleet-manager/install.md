@@ -27,7 +27,7 @@ These names are for the release `camunda-operator`. For a release whose name doe
 
 ## Open it
 
-The fleet manager has no Ingress and no login. Open a port to the Service:
+By default, the fleet manager has no Ingress and no login. Open a port to the Service:
 
 ```bash
 kubectl -n camunda-operator-system port-forward service/camunda-operator-fleet-manager 3000:3000
@@ -88,9 +88,9 @@ kubectl -n camunda-operator-system rollout restart deployment/camunda-operator-f
 ## Who can reach it
 
 !!! warning "Give `pods/portforward`, `pods/proxy`, and `services/proxy` only to the people who manage the fleet"
-    A person who has one of these rights in the release namespace can reach the fleet manager and use every right of it. The fleet manager can create and change the claims, environments, presets, releases, platform configs, contracts, backups, restores, namespaces, and Secrets of the Kubernetes cluster. It can also change the CloudNativePG settings. It gets each right of a ClusterRole with the label `fleet.camunda.io/read-class-settings: "true"` too. A plugin chart adds such a ClusterRole to let the fleet manager read the settings of its class controller.
+    Without login, a person who has one of these rights in the release namespace can reach the fleet manager and use every right of it. The fleet manager can create and change the claims, environments, presets, releases, platform configs, contracts, backups, restores, and namespaces of the Kubernetes cluster. It can read every Secret, but it cannot write one. It can also change the CloudNativePG settings. It gets each right of a ClusterRole with the label `fleet.camunda.io/read-class-settings: "true"` too. A plugin chart adds such a ClusterRole to let the fleet manager read the settings of its class controller.
 
-The chart adds a NetworkPolicy that allows no traffic from other pods to the fleet manager. Another NetworkPolicy that selects this pod, such as one that allows all traffic in the namespace, lets other pods in again. Make sure that no other NetworkPolicy of the release namespace selects the pod of the fleet manager. A NetworkPolicy has an effect only when the network plugin of the Kubernetes cluster enforces it.
+Without login, the chart adds a NetworkPolicy that allows no traffic from other pods to the fleet manager. Another NetworkPolicy that selects this pod, such as one that allows all traffic in the namespace, lets other pods in again. Make sure that no other NetworkPolicy of the release namespace selects the pod of the fleet manager. A NetworkPolicy has an effect only when the network plugin of the Kubernetes cluster enforces it.
 
 ## Size
 

@@ -1,0 +1,35 @@
+{{- if and .Values.fleetManager.enabled .Values.fleetManager.ingress.enabled (include "fleet-manager.login" .) }}
+{{- $host := (urlParse (trim .Values.fleetManager.externalUrl)).hostname | lower }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "fleet-manager.name" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "fleet-manager.labels" . | nindent 4 }}
+  {{- with .Values.fleetManager.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.fleetManager.ingress.className }}
+  ingressClassName: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.fleetManager.ingress.tlsSecretName }}
+  tls:
+    - hosts:
+        - {{ $host | quote }}
+      secretName: {{ . | quote }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "fleet-manager.name" . }}
+                port:
+                  name: http
+{{- end }}
