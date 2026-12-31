@@ -30,6 +30,8 @@ export async function startSignIn(
   config: AuthConfig,
   { returnTo, otherAccount }: { returnTo: string; otherAccount: boolean },
 ): Promise<{ url: URL; attempt: SignInAttempt }> {
+  // The browser goes to the provider next, so an outage must show here, also
+  // when the endpoints are known.
   const provider = await discover(config);
   const attempt = {
     state: oidc.randomState(),
@@ -85,7 +87,7 @@ async function claimsOf(
   query: string,
   attempt: SignInAttempt,
 ): Promise<Claims> {
-  const provider = await discover(config);
+  const provider = known ?? (await discover(config));
   const answer = callbackUrl(config);
   answer.search = query;
   try {
@@ -118,26 +120,28 @@ function callbackUrl(config: AuthConfig): URL {
   return new URL("/auth/callback", config.externalUrl);
 }
 
-let discovered: Promise<oidc.Configuration> | undefined;
+let known: oidc.Configuration | undefined;
+let asked: Promise<oidc.Configuration> | undefined;
 
-/** discover reads the endpoints of the provider once per process. A failure is not kept, so the next sign-in tries again. */
+/** discover asks the provider for its endpoints. Calls at the same time share one request. */
 async function discover(config: AuthConfig): Promise<oidc.Configuration> {
-  discovered ??= oidc.discovery(
-    new URL(config.issuerUrl),
-    config.clientId,
-    undefined,
-    clientSecret(config.clientSecret),
-    {
-      timeout: TIMEOUT_SECONDS,
-      // The library trusts the TLS connection to the provider, and checks
-      // the signature of the ID token only when it is told to.
-      execute: [oidc.enableNonRepudiationChecks],
-    },
-  );
+  asked ??= oidc
+    .discovery(
+      new URL(config.issuerUrl),
+      config.clientId,
+      undefined,
+      clientSecret(config.clientSecret),
+      {
+        timeout: TIMEOUT_SECONDS,
+        // The library trusts the TLS connection to the provider, and checks
+        // the signature of the ID token only when it is told to.
+        execute: [oidc.enableNonRepudiationChecks],
+      },
+    )
+    .finally(() => (asked = undefined));
   try {
-    return await discovered;
+    return (known = await asked);
   } catch (error) {
-    discovered = undefined;
     throw new SignInError(textOf(error), true);
   }
 }

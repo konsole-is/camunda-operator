@@ -138,12 +138,34 @@ describe("a provider that does not answer", () => {
     }
   });
 
-  it("reads the endpoints of a provider that answers one time", async () => {
-    await Promise.all([start(), start()]);
+  it("fails each new sign-in also after a sign-in that worked", async () => {
     await signIn();
+    network = async () => {
+      throw new TypeError("fetch failed");
+    };
+    await expect(start()).rejects.toMatchObject({ unreachable: true });
+
+    network = (request) => provider.handle(request);
+    expect((await signIn()).sub).toBe(ada.id);
+  });
+
+  it("is asked one time by sign-ins that start together, and not again when they finish", async () => {
+    const [{ url, attempt }] = await Promise.all([start(), start()]);
+    const back = await signInAt(provider, url, "ada");
+    await finishSignIn(config, back.search, attempt);
     expect(
       provider.requests.filter((r) => r.includes("openid-configuration")),
     ).toHaveLength(1);
+  });
+
+  it("finishes a sign-in that started before this process", async () => {
+    const { url, attempt } = await start();
+    const back = await signInAt(provider, url, "ada");
+    vi.resetModules();
+    const restarted = await import("./provider");
+    expect(
+      (await restarted.finishSignIn(config, back.search, attempt)).sub,
+    ).toBe(ada.id);
   });
 });
 
