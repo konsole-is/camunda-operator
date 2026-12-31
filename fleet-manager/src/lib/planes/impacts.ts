@@ -77,12 +77,11 @@ export const CONSOLE_ON =
 /** CONSOLE_OFF is the impact of turning Console off. */
 export const CONSOLE_OFF =
   "Console stops. Served clusters lose their Console settings and restart once.";
-/** WEB_MODELER_OFF is the impact of turning Web Modeler off. */
+/** WEB_MODELER_OFF describes removing Web Modeler without replacing it with Hub. */
 export const WEB_MODELER_OFF =
-  "Removes Web Modeler. Its database stays. Each served cluster with basic authentication loses the Web Modeler user of the plane.";
-/** WEB_MODELER_USER_REMOVED is the impact on a basic-auth cluster that detaches from a plane that runs Web Modeler. */
-export const WEB_MODELER_USER_REMOVED =
-  "It loses the Web Modeler user of the plane.";
+  "Removes Web Modeler. Its database stays. Each served cluster with basic authentication loses the plane's deploy user.";
+/** DEPLOY_USER_REMOVED applies when a basic-auth cluster detaches from Web Modeler or Hub. */
+export const DEPLOY_USER_REMOVED = "It loses the plane's deploy user.";
 /** ACCESS_ISSUER_MOVES is the impact of a change of the access settings of a plane that runs Keycloak. */
 export const ACCESS_ISSUER_MOVES =
   "A new access host moves the public URL of Keycloak. Served clusters that sign in with OIDC and trust the old public URL then detach, lose their Console settings, and restart once. Clusters that trust the Keycloak Service address stay.";
@@ -97,6 +96,21 @@ export const PREVIEW_NEEDS_ISSUER =
   "The attach preview needs the OIDC issuer of the platform config. The operator decides which clusters attach.";
 
 type Spec = Partial<PlaneClaim["spec"]>;
+
+/** deployUserImpact describes the change for basic-auth clusters that stay attached. */
+export function deployUserImpact(
+  before: Spec["management"],
+  after: Spec["management"],
+): string | undefined {
+  if (before?.webModeler != null && after?.webModeler == null)
+    return after?.hub != null
+      ? "Hub keeps the deploy user and password on each attached cluster with basic authentication."
+      : WEB_MODELER_OFF;
+  if (before?.hub != null && after?.hub == null)
+    return after?.webModeler != null
+      ? "Web Modeler keeps the deploy user and password on each attached cluster with basic authentication."
+      : "Removes Hub. Its database stays. Each served cluster with basic authentication loses the plane's deploy user.";
+}
 
 /**
  * servedChanges returns the clusters that the change attaches and detaches,
@@ -167,13 +181,14 @@ function keycloakUrlMoves(live: Spec, spec: Spec): boolean {
  * planeImpacts returns what the change of the session does, as lines for
  * the review, in this order: the move of the identity mode or of the
  * External Keycloak realm and where the callbacks go, each cluster that
- * attaches or detaches, Console on, Console off and Web Modeler off, then
+ * attaches or detaches, Console changes and deploy user changes, then
  * each version move with the version warnings. A change that moves nothing
  * gives no line.
  */
 export function planeImpacts(input: PlaneChangeInput): string[] {
   const live: Spec = input.session.claim.spec ?? {};
   const spec: Spec = claimAfter(input.session).spec ?? {};
+  const deploy = deployUserImpact(live.management, spec.management);
   return [
     ...platformConfigLines(input, live, spec),
     ...moveLines(input),
@@ -186,10 +201,7 @@ export function planeImpacts(input: PlaneChangeInput): string[] {
     ...(live.management?.console != null && spec.management?.console == null
       ? [CONSOLE_OFF]
       : []),
-    ...(live.management?.webModeler != null &&
-    spec.management?.webModeler == null
-      ? [WEB_MODELER_OFF]
-      : []),
+    ...(deploy ? [deploy] : []),
     ...versionLines(input, live, spec),
   ];
 }
@@ -299,12 +311,10 @@ export function servedChangeLines(
 ): string[] {
   const live: Spec = input.session.claim.spec ?? {};
   const spec: Spec = claimAfter(input.session).spec ?? {};
-  // The plane keeps a Web Modeler user only on a basic-auth cluster
-  // (basicUserSecret of camundamanagementcluster).
+  const deploys =
+    live.management?.webModeler != null || live.management?.hub != null;
   const user = (r: PreviewRow) =>
-    live.management?.webModeler != null && basicAuth(r, input)
-      ? ` ${WEB_MODELER_USER_REMOVED}`
-      : "";
+    deploys && basicAuth(r, input) ? ` ${DEPLOY_USER_REMOVED}` : "";
   // The plane writes the Console settings only while it runs Console.
   return [
     ...changes.attach.map((r) =>

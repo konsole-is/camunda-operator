@@ -730,6 +730,24 @@ describe("PlaneClaimEditor served clusters, components, and versions", () => {
     expect(screen.getByText(WEB_MODELER_OFF)).toBeTruthy();
   });
 
+  it("keeps the deploy user warning in sync when Hub takes over", () => {
+    const claim = claimOf();
+    delete claim.spec.management.console;
+    claim.spec.management.webModeler = {
+      mail: { smtpHost: "smtp", smtpPort: 587, fromAddress: "a@example.com" },
+    };
+    editor({ claim });
+    open("Versions");
+    fireEvent.change(screen.getByLabelText("Management release"), {
+      target: { value: "next" },
+    });
+    open("Components");
+    fireEvent.click(screen.getByLabelText("Run Web Modeler"));
+    fireEvent.click(screen.getByLabelText("Run Hub"));
+    expect(screen.queryByText(WEB_MODELER_OFF)).toBeNull();
+    expect(screen.getByText(/keeps the deploy user/i)).toBeTruthy();
+  });
+
   it("offers a removed release for the claim that controls its current plane", () => {
     const plane = planeOf();
     const claim = claimOf({ releaseRef: "standard" });

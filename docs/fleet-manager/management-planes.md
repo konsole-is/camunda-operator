@@ -147,11 +147,13 @@ The **Claim** tab shows the choices of the plane. Select **Edit** on a part to c
 
 | Change | What happens |
 | --- | --- |
-| Another platform config | Management Identity, Console, and Web Modeler restart. In OIDC mode, add the Optimize callbacks to the new identity provider. |
+| Another platform config | Management Identity and the enabled web apps restart. In OIDC mode, add the Optimize callbacks to the new identity provider. |
 | Another sign-in option | Enter the first administrator of the new option. The old administrator stays in Management Identity, so a new username makes a second user. |
 | Other environments or cluster labels | The page lists each cluster that the change attaches or detaches. With Console, each such cluster restarts once. |
 | Console off | The served clusters lose their Console settings and restart once. |
-| Web Modeler off | The database of Web Modeler stays. Each served cluster with basic authentication loses the Web Modeler user of the plane. |
+| Replace Web Modeler with Hub | Each cluster that stays attached and uses basic authentication keeps its deploy user and password. |
+| Turn off Web Modeler or Hub without a replacement | Its database stays. Each served cluster with basic authentication loses the deploy user of the plane. |
+| Detach a cluster from Web Modeler or Hub | A cluster with basic authentication loses the deploy user of the plane. |
 | Another management release | Check the target apps, the PostgreSQL major and [any downgrade](presets-and-releases.md#management-releases). |
 
 The bar at the bottom of the page counts your changes. **Review** shows the change and the apps that restart. A change of where users sign in asks you to type the name of the plane before **Save**. In Git mode, the button is **Push to Git**.

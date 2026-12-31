@@ -26,7 +26,7 @@ import {
   PREVIEW_NEEDS_ISSUER,
   SECOND_USER,
   WEB_MODELER_OFF,
-  WEB_MODELER_USER_REMOVED,
+  DEPLOY_USER_REMOVED,
   planeSignInMoves,
   planeImpacts,
   planeModeMove,
@@ -276,7 +276,7 @@ describe("planeImpacts", () => {
     ]);
   });
 
-  it("says that a basic-auth cluster that detaches loses the Web Modeler user of the plane", () => {
+  it("says that a basic-auth cluster that detaches loses the deploy user of the plane", () => {
     const live = planeClaim({
       environments: ["production", "staging"],
       management: {
@@ -287,11 +287,11 @@ describe("planeImpacts", () => {
     });
     const s = changed(live, [at("spec", "environments"), ["production"]]);
     expect(planeImpacts(input(s))).toEqual([
-      `team-qa/qa detaches. ${WEB_MODELER_USER_REMOVED}`,
+      `team-qa/qa detaches. ${DEPLOY_USER_REMOVED}`,
     ]);
   });
 
-  it("says that a cluster whose platform config sets no auth loses the Web Modeler user of the plane", () => {
+  it("says that a cluster whose platform config sets no auth loses the deploy user of the plane", () => {
     const live = planeClaim({
       environments: ["production", "staging"],
       management: {
@@ -311,7 +311,7 @@ describe("planeImpacts", () => {
     ];
     expect(
       planeImpacts(input(s, { platformConfigs: noAuth, clusters })),
-    ).toEqual([`team-qa/qa detaches. ${WEB_MODELER_USER_REMOVED}`]);
+    ).toEqual([`team-qa/qa detaches. ${DEPLOY_USER_REMOVED}`]);
   });
 
   it("names no restart for a cluster that attaches or detaches while the plane runs no Console", () => {
@@ -555,6 +555,29 @@ describe("planeImpacts", () => {
     expect(planeImpacts(input(served, configs))).toEqual([
       PREVIEW_NEEDS_ISSUER,
     ]);
+  });
+
+  it("keeps the deploy user when Hub replaces Web Modeler", () => {
+    const live = planeClaim();
+    live.spec.management.webModeler = { mail: mailOf(EMPTY_MAIL) };
+    const s = changed(
+      live,
+      [at("spec", "management", "webModeler"), undefined],
+      [at("spec", "management", "hub"), { mail: mailOf(EMPTY_MAIL) }],
+      [at("spec", "releaseRef"), "next"],
+    );
+    const lines = planeImpacts(input(s));
+    expect(lines).not.toContain(WEB_MODELER_OFF);
+    expect(lines.join(" ")).toMatch(/keeps the deploy user/i);
+  });
+
+  it("removes the deploy user when a basic-auth cluster detaches from Hub", () => {
+    const live = planeClaim({ environments: ["production", "staging"] });
+    live.spec.management.hub = { mail: mailOf(EMPTY_MAIL) };
+    const s = changed(live, [at("spec", "environments"), ["production"]]);
+    expect(planeImpacts(input(s)).join(" ")).toMatch(
+      /team-qa.*loses.*deploy user/i,
+    );
   });
 
   it("says what Console off and Web Modeler off do", () => {

@@ -9,7 +9,11 @@ import type { Step } from "@/lib/fields";
 import type { MailDraft } from "@/lib/planes/components";
 import { mailDraftOf } from "@/lib/planes/draft";
 import { componentEdits } from "@/lib/planes/edits";
-import { CONSOLE_OFF, CONSOLE_ON, WEB_MODELER_OFF } from "@/lib/planes/impacts";
+import {
+  CONSOLE_OFF,
+  CONSOLE_ON,
+  deployUserImpact,
+} from "@/lib/planes/impacts";
 import {
   releaseMinor,
   selectedRelease,
@@ -32,6 +36,7 @@ export function ComponentsPanel() {
   const after = claimAfter(session);
   const live = session.claim.spec?.management;
   const management = after.spec?.management;
+  const deploy = deployUserImpact(live, management);
   const runs = (app: App) => management?.[app] != null;
   const ran = (app: App) => live?.[app] != null;
   const turn = (app: App, on: boolean) => {
@@ -115,8 +120,8 @@ export function ComponentsPanel() {
                 {runs(app) ? CONSOLE_ON : CONSOLE_OFF}
               </p>
             )}
-            {app === "webModeler" && ran(app) && !runs(app) && (
-              <p className="text-sm text-muted">{WEB_MODELER_OFF}</p>
+            {app !== "console" && ran(app) && !runs(app) && deploy && (
+              <p className="text-sm text-muted">{deploy}</p>
             )}
             {app !== "console" && runs(app) && mailFields(app)}
           </div>
