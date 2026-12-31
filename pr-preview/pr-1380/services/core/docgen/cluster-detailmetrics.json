@@ -48,7 +48,7 @@
             "name": "charts",
             "required": false,
             "type": {
-              "name": "MetricsAnswer | \"failed\" | \"loading\" | undefined"
+              "name": "\"failed\" | MetricsAnswer | \"loading\" | undefined"
             },
             "description": "",
             "defaultValue": null,
@@ -159,11 +159,11 @@
           "type": {
             "required": false,
             "name": "other",
-            "value": "MetricsAnswer | \"failed\" | \"loading\" | undefined"
+            "value": "\"failed\" | MetricsAnswer | \"loading\" | undefined"
           },
           "table": {
             "type": {
-              "summary": "MetricsAnswer | \"failed\" | \"loading\" | undefined"
+              "summary": "\"failed\" | MetricsAnswer | \"loading\" | undefined"
             }
           }
         },

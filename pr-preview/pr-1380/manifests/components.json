@@ -34,6 +34,17 @@
         "$ref": "../services/core/story-docs/auth-setuplink.json#/components/auth-setuplink"
       }
     },
+    "auth-signincard": {
+      "id": "auth-signincard",
+      "name": "SignInCard",
+      "description": "SignInCard is a whole page of sign-in, without the navigation of the app.\nprovider is the host of the login provider. account is the name of the\naccount of the state no-access. href is the address of the button, which\nthe state signed-in does not have. It needs a ThemeProvider above it.",
+      "docgen": {
+        "$ref": "../services/core/docgen/auth-signincard.json#/components/auth-signincard"
+      },
+      "stories": {
+        "$ref": "../services/core/story-docs/auth-signincard.json#/components/auth-signincard"
+      }
+    },
     "cluster-activitybanner": {
       "id": "cluster-activitybanner",
       "name": "ActivityBanner",
