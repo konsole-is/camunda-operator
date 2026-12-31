@@ -1,0 +1,88 @@
+{
+  "components": {
+    "cluster-volumecapacity": {
+      "id": "cluster-volumecapacity",
+      "name": "StorageMetrics",
+      "path": "./src/components/cluster/volume-capacity.stories.tsx",
+      "import": "import { ComponentDetailView } from './component-detail';\nimport { DetailMetricsView } from './detail-metrics';",
+      "stories": {
+        "cluster-volumecapacity--brokers": {
+          "id": "cluster-volumecapacity--brokers",
+          "name": "Brokers",
+          "snippet": "const Brokers = () => <StorageMetrics backend=\"Brokers\" />;",
+          "template": [
+            "const Brokers = () => <StorageMetrics",
+            {
+              "kind": "attr",
+              "arg": "backend",
+              "text": " backend=\"Brokers\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "backend"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-volumecapacity--elasticsearch": {
+          "id": "cluster-volumecapacity--elasticsearch",
+          "name": "Elasticsearch",
+          "snippet": "const Elasticsearch = () => <StorageMetrics backend=\"Elasticsearch\" />;",
+          "template": [
+            "const Elasticsearch = () => <StorageMetrics",
+            {
+              "kind": "attr",
+              "arg": "backend",
+              "text": " backend=\"Elasticsearch\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "backend"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "cluster-volumecapacity--shared-postgre-sql": {
+          "id": "cluster-volumecapacity--shared-postgre-sql",
+          "name": "Shared Postgre SQL",
+          "snippet": "const SharedPostgreSQL = () => <StorageMetrics backend=\"PostgreSQL\" />;",
+          "template": [
+            "const SharedPostgreSQL = () => <StorageMetrics",
+            {
+              "kind": "attr",
+              "arg": "backend",
+              "text": " backend=\"PostgreSQL\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "backend"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
