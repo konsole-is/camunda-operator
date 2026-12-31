@@ -273,8 +273,10 @@ test("a cluster manager gets Fleet and its actions, and nothing of Setup", async
 test("an account in no group gets no session, and can use another account", async ({
   page,
 }) => {
-  await signIn(page, "nina");
-  await expect(page).toHaveURL(`${origin}/auth/no-access`);
+  await signIn(page, "nina", "/fleet/planes");
+  await expect(page).toHaveURL(
+    `${origin}/auth/no-access?return=%2Ffleet%2Fplanes`,
+  );
   await expect(page.getByText("nina@example.com")).toBeVisible();
   expect(await sessionId(page)).toBeUndefined();
   expect(lines("sign-in-refused").at(-1)).toMatchObject({
@@ -288,7 +290,7 @@ test("an account in no group gets no session, and can use another account", asyn
   await atProvider(page);
   expect(new URL(page.url()).searchParams.get("prompt")).toBe("login");
   await page.getByRole("link", { name: "carl" }).click();
-  await expect(page).toHaveURL(`${origin}/fleet`);
+  await expect(page).toHaveURL(`${origin}/fleet/planes`);
 });
 
 test("nothing answers with data without a session", async ({ request }) => {

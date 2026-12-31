@@ -122,9 +122,9 @@ describe("GET /auth/callback", () => {
     const browser = new Browser();
     const { id, session } = startSession(ada);
     browser.cookies.set(SESSION_COOKIE, id);
-    expect(await browser.finish(await browser.start(), "nina")).toBe(
-      "https://fleet.example.com/auth/no-access",
-    );
+    expect(
+      await browser.finish(await browser.start("/fleet/planes"), "nina"),
+    ).toBe("https://fleet.example.com/auth/no-access?return=%2Ffleet%2Fplanes");
     expect([...browser.cookies]).toEqual([
       [ACCOUNT_COOKIE, encodeURIComponent("nina@example.com")],
     ]);

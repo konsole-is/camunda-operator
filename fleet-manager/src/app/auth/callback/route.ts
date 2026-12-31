@@ -58,7 +58,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   const role = roleOf(groups, config);
   if (!role) {
     logEvent("sign-in-refused", { person, groups: groupsOf(groups) });
-    const response = goTo("/auth/no-access");
+    const response = goTo(withReturn("/auth/no-access", returnTo));
     remove(response, SIGN_IN_COOKIE);
     remove(response, SESSION_COOKIE);
     // A browser drops a cookie over 4096 bytes, and one character can take 12.

@@ -86,13 +86,13 @@ it("/auth/signed-in has nothing more to do", async () => {
 
 it("/auth/no-access names the account and offers another one", async () => {
   account.value = "nina@example.com";
-  await show(NoAccessPage());
+  await show(NoAccessPage(query("/fleet/planes")));
   expect(screen.getByText("nina@example.com")).toBeTruthy();
-  expect(button()).toBe("/auth/sign-in?account=other");
+  expect(button()).toBe("/auth/sign-in?return=%2Ffleet%2Fplanes&account=other");
 });
 
 it("/auth/no-access also works after the name of the account is gone", async () => {
-  await show(NoAccessPage());
+  await show(NoAccessPage(query()));
   expect(
     screen.getByText(
       "Your account is in no group that can use the fleet manager.",
@@ -102,7 +102,7 @@ it("/auth/no-access also works after the name of the account is gone", async () 
 
 it.each([
   ["session-ended", () => SessionEndedPage(query())],
-  ["no-access", () => NoAccessPage()],
+  ["no-access", () => NoAccessPage(query())],
 ])("/auth/%s opens Fleet in an app without login", async (_, page) => {
   vi.unstubAllEnvs();
   await expect(page()).rejects.toEqual(new Redirected("/fleet"));
