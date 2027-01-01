@@ -1,1 +1,0 @@
-import{t as e}from"./iframe-p-Pb5_2k.js";e();
