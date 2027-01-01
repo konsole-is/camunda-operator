@@ -1048,7 +1048,7 @@
     "fleet-yamleditor": {
       "id": "fleet-yamleditor",
       "name": "YamlEditor",
-      "description": "YamlEditor edits a value as YAML text. It is for fields without a\nstructured editor: affinity, extraEnvFrom, and a parameter of SectionCards\nthat no other field of SectionCards fits. Empty text is no value. With a\nschema, the parsed value is validated against it. onChange gets the value\nand its schema errors, or undefined and the errors while the text has an\nerror that is not of the schema. It is called when the value or the errors\nchange, not at mount. error is an error of the parent, such as a missing\nvalue, and shows while the text has no error of its own. describedBy is\nthe id of an element outside the editor that also describes the field.\nonErrors gets the errors of the text, also at mount.",
+      "description": "YamlEditor edits a value as YAML text. It is for fields without a\nstructured editor: affinity, topologySpreadConstraints, extraEnvFrom, and a\nparameter of SectionCards that no other field of SectionCards fits. Empty text is no value. With a\nschema, the parsed value is validated against it. onChange gets the value\nand its schema errors, or undefined and the errors while the text has an\nerror that is not of the schema. It is called when the value or the errors\nchange, not at mount. error is an error of the parent, such as a missing\nvalue, and shows while the text has no error of its own. describedBy is\nthe id of an element outside the editor that also describes the field.\nonErrors gets the errors of the text, also at mount.",
       "docgen": {
         "$ref": "../services/core/docgen/fleet-yamleditor.json#/components/fleet-yamleditor"
       },
