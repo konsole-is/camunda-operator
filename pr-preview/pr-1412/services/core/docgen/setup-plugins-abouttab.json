@@ -1,0 +1,120 @@
+{
+  "components": {
+    "setup-plugins-abouttab": {
+      "id": "setup-plugins-abouttab",
+      "path": "./src/components/setup/plugins/about-tab.stories.tsx",
+      "name": "AboutTab",
+      "description": "AboutTab shows what registration is: its description, its documentation,\nits controller and the other options of that controller in\nregistrations, its ServiceAccount, its mode, and the limits set at\ninstall. unread holds the kinds that are not read: while\nPluginRegistration is in it, the other options are not known.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "AboutTab",
+        "exportName": "AboutTab",
+        "filePath": "src/components/setup/plugins/about-tab.tsx",
+        "props": {
+          "registration": {
+            "name": "registration",
+            "required": true,
+            "type": {
+              "name": "PluginRegistration"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/about-tab.tsx"
+              }
+            ]
+          },
+          "registrations": {
+            "name": "registrations",
+            "required": true,
+            "type": {
+              "name": "readonly PluginRegistration[]",
+              "element": {
+                "name": "PluginRegistration"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/about-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/about-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "registration": {
+          "name": "registration",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "PluginRegistration"
+          },
+          "table": {
+            "type": {
+              "summary": "PluginRegistration"
+            }
+          }
+        },
+        "registrations": {
+          "name": "registrations",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly PluginRegistration[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PluginRegistration"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly PluginRegistration[]"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}
