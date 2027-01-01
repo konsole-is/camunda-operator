@@ -1,0 +1,124 @@
+{
+  "components": {
+    "cluster-healthhistory": {
+      "id": "cluster-healthhistory",
+      "path": "./src/components/cluster/health-history.stories.tsx",
+      "name": "HealthHistoryView",
+      "description": "Keep the selector mounted while a new range loads so it retains focus.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "HealthHistoryView",
+        "exportName": "HealthHistoryView",
+        "filePath": "src/components/cluster/health-history.tsx",
+        "props": {
+          "history": {
+            "name": "history",
+            "required": true,
+            "type": {
+              "name": "\"unavailable\" | HealthHistoryAnswer | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/health-history.tsx"
+              }
+            ]
+          },
+          "range": {
+            "name": "range",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"1h\" | \"6h\" | \"24h\"",
+              "value": [
+                {
+                  "value": "\"1h\""
+                },
+                {
+                  "value": "\"6h\""
+                },
+                {
+                  "value": "\"24h\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/health-history.tsx"
+              }
+            ]
+          },
+          "onRange": {
+            "name": "onRange",
+            "required": false,
+            "type": {
+              "name": "(range: MetricsRange) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/health-history.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "history": {
+          "name": "history",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"unavailable\" | HealthHistoryAnswer | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "\"unavailable\" | HealthHistoryAnswer | undefined"
+            }
+          }
+        },
+        "range": {
+          "name": "range",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"1h\" | \"6h\" | \"24h\"",
+            "name": "enum",
+            "value": [
+              "1h",
+              "6h",
+              "24h"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"1h\" | \"6h\" | \"24h\""
+            }
+          }
+        },
+        "onRange": {
+          "name": "onRange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(range: MetricsRange) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(range: MetricsRange) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
