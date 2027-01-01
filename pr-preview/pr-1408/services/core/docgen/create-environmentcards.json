@@ -1,0 +1,224 @@
+{
+  "components": {
+    "create-environmentcards": {
+      "id": "create-environmentcards",
+      "path": "./src/components/create/environment-cards.stories.tsx",
+      "name": "EnvironmentCards",
+      "description": "EnvironmentCards is the environment choice of a create flow: one card for\neach environment, by name, with its display name, its color, its counts,\nand extra under the counts. An environment that is not ready shows its\nmessage, and in single mode it cannot be picked. counts can lack an\nenvironment: it then shows zeros. In multiple mode each card names the\nenvironment by its object name, with the display name next to it.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "EnvironmentCards",
+        "exportName": "EnvironmentCards",
+        "filePath": "src/components/create/environment-cards.tsx",
+        "props": {
+          "environments": {
+            "name": "environments",
+            "required": true,
+            "type": {
+              "name": "readonly Environment[]",
+              "element": {
+                "name": "Environment"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          },
+          "counts": {
+            "name": "counts",
+            "required": true,
+            "type": {
+              "name": "Readonly<Record<string, EnvironmentCount>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          },
+          "extra": {
+            "name": "extra",
+            "required": false,
+            "type": {
+              "name": "(environment: Environment) => ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          },
+          "multiple": {
+            "name": "multiple",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          },
+          "value": {
+            "name": "value",
+            "required": false,
+            "type": {
+              "name": "string | string[] | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "((name: string) => void) | ((names: string[]) => void) | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "EnvironmentCardsProps",
+              "fileName": "src/components/create/environment-cards.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/environment-cards.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "environments": {
+          "name": "environments",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly Environment[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Environment"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly Environment[]"
+            }
+          }
+        },
+        "counts": {
+          "name": "counts",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Readonly<Record<string, EnvironmentCount>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Readonly<Record<string, EnvironmentCount>>"
+            }
+          }
+        },
+        "extra": {
+          "name": "extra",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(environment: Environment) => ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "(environment: Environment) => ReactNode"
+            }
+          }
+        },
+        "multiple": {
+          "name": "multiple",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            }
+          }
+        },
+        "value": {
+          "name": "value",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "string | string[] | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "string | string[] | undefined"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "((name: string) => void) | ((names: string[]) => void) | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "((name: string) => void) | ((names: string[]) => void) | undefined"
+            }
+          }
+        }
+      }
+    }
+  }
+}

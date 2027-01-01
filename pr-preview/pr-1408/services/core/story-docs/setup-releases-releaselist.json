@@ -1,0 +1,220 @@
+{
+  "components": {
+    "setup-releases-releaselist": {
+      "id": "setup-releases-releaselist",
+      "name": "ReleaseList",
+      "path": "./src/components/setup/releases/release-list.stories.tsx",
+      "import": "import { ReleaseList } from './release-list';\nimport { fn } from 'storybook/test';\nimport { releaseRows } from './rows';\nimport { releaseFixtures } from './fixtures';",
+      "stories": {
+        "setup-releases-releaselist--four-facts-and-the-filters": {
+          "id": "setup-releases-releaselist--four-facts-and-the-filters",
+          "name": "Four facts and the filters",
+          "snippet": "const FourFactsAndTheFilters = () => (\n  <ReleaseList\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const FourFactsAndTheFilters = () => (\n  <ReleaseList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...listOf(releaseFixtures())` could not be resolved statically."
+        },
+        "setup-releases-releaselist--release-that-only-a-claim-uses": {
+          "id": "setup-releases-releaselist--release-that-only-a-claim-uses",
+          "name": "A release that only a claim uses",
+          "snippet": "const ReleaseThatOnlyAClaimUses = () => (\n  <ReleaseList\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const ReleaseThatOnlyAClaimUses = () => (\n  <ReleaseList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...listOf(releaseFixtures())`, `args: listOf(claimOnly())` could not be resolved statically."
+        },
+        "setup-releases-releaselist--no-release": {
+          "id": "setup-releases-releaselist--no-release",
+          "name": "No release",
+          "snippet": "const NoRelease = () => (\n  <ReleaseList\n    errors={[]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const NoRelease = () => (\n  <ReleaseList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...listOf(releaseFixtures())`, `args: listOf({ ...releaseFixtures(), releases: [] })` could not be resolved statically."
+        },
+        "setup-releases-releaselist--changes-off": {
+          "id": "setup-releases-releaselist--changes-off",
+          "name": "Changes off",
+          "snippet": "const ChangesOff = () => (\n  <ReleaseList\n    errors={[]}\n    mode={undefined}\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const ChangesOff = () => (\n  <ReleaseList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode={undefined}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...listOf(releaseFixtures())` could not be resolved statically."
+        },
+        "setup-releases-releaselist--list-that-cannot-be-read": {
+          "id": "setup-releases-releaselist--list-that-cannot-be-read",
+          "name": "A list that cannot be read",
+          "snippet": "const ListThatCannotBeRead = () => (\n  <ReleaseList\n    errors={[\n      {\n        kind: \"CamundaClusterClaim\",\n        message:\n          'camundaclusterclaims.fleet.camunda.io is forbidden: User \"fleet-manager\" cannot list resource \"camundaclusterclaims\"',\n      },\n    ]}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n    rows={releaseRows({ ...releaseFixtures(), errors: CLAIMS_FORBIDDEN })}\n  />\n);",
+          "template": [
+            "const ListThatCannotBeRead = () => (\n  <ReleaseList",
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[\n      {\n        kind: \"CamundaClusterClaim\",\n        message:\n          'camundaclusterclaims.fleet.camunda.io is forbidden: User \"fleet-manager\" cannot list resource \"camundaclusterclaims\"',\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n      previewMove: fn(async () => ({ objects: [], errors: [] })),\n      applyMove: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "rows",
+              "text": "\n    rows={releaseRows({ ...releaseFixtures(), errors: CLAIMS_FORBIDDEN })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "errors",
+                "mode",
+                "actions",
+                "rows"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...listOf(releaseFixtures())`, `CLAIMS_FORBIDDEN` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
