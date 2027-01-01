@@ -17,7 +17,6 @@ limitations under the License.
 package camundaadmin_test
 
 import (
-	"bytes"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -91,22 +90,119 @@ func TestExportingPauseAndResume(t *testing.T) {
 	assert.Equal(t, "running", server.Exporting())
 }
 
-// The exporting endpoints always answer HTTP 200. The outcome is the status
-// field of the body: 204 succeeded, 500 failed. A client that reads the HTTP
-// status alone reports every call as a success.
-func TestExportingErrorsAreRejected(t *testing.T) {
-	ctx := context.Background()
-	client, server := newClient(t)
+// exportingCalls are the two calls of the exporting endpoints.
+var exportingCalls = map[string]func(context.Context, *camundaadmin.Client) error{
+	"pause": func(ctx context.Context, c *camundaadmin.Client) error {
+		return c.PauseExporting(ctx, true)
+	},
+	"resume": func(ctx context.Context, c *camundaadmin.Client) error {
+		return c.ResumeExporting(ctx)
+	},
+}
 
-	server.FailNext("resume", 1)
-	err := client.ResumeExporting(ctx)
-	require.ErrorIs(t, err, camundaadmin.ErrRejected)
-	assert.Contains(t, err.Error(), "injected resume failure")
+// answeringClient builds a client of a cluster that gives every call the same
+// answer.
+func answeringClient(t *testing.T, status int, body string) *camundaadmin.Client {
+	t.Helper()
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		if body != "" {
+			_, _ = w.Write([]byte(body))
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	client, err := camundaadmin.New(camundaadmin.Binding{Endpoint: server.URL, Version: "8.10.13"})
+	require.NoError(t, err)
+
+	return client
+}
+
+func TestExportingSucceedsInBothAnswerForms(t *testing.T) {
+	answers := map[string]struct {
+		status int
+		body   string
+	}{
+		"envelope up to 8.10.13":   {http.StatusOK, `{"body":null,"status":204,"contentType":null}`},
+		"HTTP status from 8.10.14": {http.StatusNoContent, ""},
+	}
+
+	for name, answer := range answers {
+		for operation, call := range exportingCalls {
+			t.Run(name+"/"+operation, func(t *testing.T) {
+				client := answeringClient(t, answer.status, answer.body)
+
+				assert.NoError(t, call(context.Background(), client))
+			})
+		}
+	}
+}
+
+// The cluster reports a partial pause like every other failure, so each
+// failure form must reach the caller as a rejection with the reason.
+func TestExportingFailuresAreRejectedInEveryAnswerForm(t *testing.T) {
+	const reason = "Expected 3 members of partition 1 but found 2"
+	answers := map[string]struct {
+		status int
+		body   string
+		want   string
+	}{
+		"envelope with the exception, as 8.9.0 answers": {
+			http.StatusOK,
+			`{"body":{"cause":null,"message":"` + reason + `"},"status":500,"contentType":null}`,
+			"reported status 500: " + reason,
+		},
+		"envelope with the text, as 8.10.13 answers": {
+			http.StatusOK,
+			`{"body":"` + reason + `","status":500,"contentType":null}`,
+			"reported status 500: " + reason,
+		},
+		"envelope without a reason": {
+			http.StatusOK,
+			`{"body":null,"status":500,"contentType":null}`,
+			`reported status 500: {"body":null,"status":500,"contentType":null}`,
+		},
+		"HTTP status with the text, as 8.10.14 answers": {
+			http.StatusInternalServerError,
+			reason,
+			"returned 500: " + reason,
+		},
+	}
+
+	for name, answer := range answers {
+		for operation, call := range exportingCalls {
+			t.Run(name+"/"+operation, func(t *testing.T) {
+				client := answeringClient(t, answer.status, answer.body)
+
+				err := call(context.Background(), client)
+				require.ErrorIs(t, err, camundaadmin.ErrRejected)
+				assert.True(t, strings.HasSuffix(err.Error(), answer.want), err.Error())
+			})
+		}
+	}
+}
+
+// An HTTP 200 proves nothing without the outcome in an envelope, so an answer
+// that carries none is never a success.
+func TestExportingOKWithoutAnOutcomeIsAFailure(t *testing.T) {
+	for name, body := range map[string]string{
+		"empty body":      "",
+		"not JSON":        "<html></html>",
+		"no status field": `{}`,
+	} {
+		for operation, call := range exportingCalls {
+			t.Run(name+"/"+operation, func(t *testing.T) {
+				client := answeringClient(t, http.StatusOK, body)
+
+				assert.Error(t, call(context.Background(), client))
+			})
+		}
+	}
 }
 
 // A pause that fails may still have paused some partitions, so the caller
-// must see the failure and resume. The cluster reports it as HTTP 200 with an
-// envelope status of 500.
+// must see the failure and resume.
 func TestExportingPartialPauseIsAFailure(t *testing.T) {
 	ctx := context.Background()
 	client, server := newClient(t)
@@ -372,19 +468,25 @@ func TestDeleteRuntimeBackupIsIdempotent(t *testing.T) {
 // that is far larger than a condition allows must not travel whole into the
 // error, or every status flush that carries it is refused.
 func TestRejectedErrorBoundsTheBody(t *testing.T) {
-	ctx := context.Background()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		_, _ = w.Write(bytes.Repeat([]byte("x"), 100_000))
-	}))
-	t.Cleanup(server.Close)
-	client, err := camundaadmin.New(camundaadmin.Binding{Endpoint: server.URL, Version: "8.9.9"})
-	require.NoError(t, err)
+	reason := strings.Repeat("x", 100_000)
+	answers := map[string]struct {
+		status int
+		body   string
+	}{
+		"HTTP status": {http.StatusInternalServerError, reason},
+		"envelope":    {http.StatusOK, `{"body":"` + reason + `","status":500,"contentType":null}`},
+	}
 
-	err = client.ResumeExporting(ctx)
-	require.ErrorIs(t, err, camundaadmin.ErrRejected)
-	assert.Less(t, len(err.Error()), 2_000)
-	assert.Contains(t, err.Error(), "(truncated, 100000 bytes)")
+	for name, answer := range answers {
+		t.Run(name, func(t *testing.T) {
+			client := answeringClient(t, answer.status, answer.body)
+
+			err := client.ResumeExporting(context.Background())
+			require.ErrorIs(t, err, camundaadmin.ErrRejected)
+			assert.Less(t, len(err.Error()), 2_000)
+			assert.Contains(t, err.Error(), "(truncated, 100000 bytes)")
+		})
+	}
 }
 
 func TestRejectedErrorKeepsASmallBodyWhole(t *testing.T) {

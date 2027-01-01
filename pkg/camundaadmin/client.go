@@ -206,26 +206,30 @@ func (c *Client) ResumeExporting(ctx context.Context) error {
 	return c.exporting(ctx, "/actuator/exporting/resume")
 }
 
-// exporting posts to an exporting endpoint and reads the outcome from the
-// body. These endpoints always answer HTTP 200 and carry the real status in
-// an envelope: 204 succeeded, and 500 failed with the reason under
-// body.message. Reading the HTTP status alone would report every call, and
-// every partial pause, as a success.
+// exporting posts to an exporting endpoint. Camunda answers in one of two
+// forms. From 8.10.14 the HTTP status is the outcome: 204, or an error status
+// with the reason as text. Camunda 8.9 and 8.10 up to 8.10.13 answer HTTP 200
+// for every outcome, with the real status in an envelope. An HTTP 200 alone is
+// therefore never a success.
 func (c *Client) exporting(ctx context.Context, path string) error {
-	payload, _, err := c.api.Do(ctx, adminhttp.Request{
+	payload, status, err := c.api.Do(ctx, adminhttp.Request{
 		Method: http.MethodPost,
 		Path:   path,
-		Accept: adminhttp.Status(http.StatusOK),
+		Accept: func(status int) bool {
+			return status == http.StatusNoContent || status == http.StatusOK
+		},
 	})
 	if err != nil {
 		return err
 	}
 
+	if status == http.StatusNoContent {
+		return nil
+	}
+
 	var envelope struct {
-		Status int `json:"status"`
-		Body   struct {
-			Message string `json:"message"`
-		} `json:"body"`
+		Status int             `json:"status"`
+		Body   json.RawMessage `json:"body"`
 	}
 	if err := json.Unmarshal(payload, &envelope); err != nil {
 		return fmt.Errorf("decoding exporting response of %s: %w", path, err)
@@ -235,12 +239,34 @@ func (c *Client) exporting(ctx context.Context, path string) error {
 		return nil
 	}
 
-	message := envelope.Body.Message
+	message := envelopeMessage(envelope.Body)
 	if message == "" {
-		message = strings.TrimSpace(string(payload))
+		message = string(payload)
 	}
 
-	return fmt.Errorf("%w: POST %s reported status %d: %s", ErrRejected, path, envelope.Status, message)
+	return fmt.Errorf(
+		"%w: POST %s reported status %d: %s",
+		ErrRejected, path, envelope.Status, adminhttp.ErrorBody([]byte(message)),
+	)
+}
+
+// envelopeMessage returns the failure reason in the body of an exporting
+// envelope, or "" when the body holds none. Camunda 8.9.0 sends an object with
+// a message field, and 8.9.31 and 8.10.13 send the text itself.
+func envelopeMessage(body json.RawMessage) string {
+	var text string
+	if json.Unmarshal(body, &text) == nil {
+		return text
+	}
+
+	var failure struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &failure) != nil {
+		return ""
+	}
+
+	return failure.Message
 }
 
 // StartHistoryBackup starts the backup of the web-application indices under

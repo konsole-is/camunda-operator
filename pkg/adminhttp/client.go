@@ -195,7 +195,7 @@ func (c *Client) Do(ctx context.Context, req Request) ([]byte, int, error) {
 		}
 		return payload, resp.StatusCode, fmt.Errorf(
 			"%w: %s %s returned %d: %s",
-			sentinel, req.Method, req.Path, resp.StatusCode, errorBody(payload),
+			sentinel, req.Method, req.Path, resp.StatusCode, ErrorBody(payload),
 		)
 	}
 
@@ -206,9 +206,9 @@ func successful(status int) bool {
 	return status >= 200 && status <= 299
 }
 
-// errorBody returns the trimmed body for an error message, cut to
-// errorBodyLimit bytes on a rune boundary and marked when cut.
-func errorBody(payload []byte) string {
+// ErrorBody returns the trimmed body for an error message, cut to
+// 1 KiB on a rune boundary and marked when cut.
+func ErrorBody(payload []byte) string {
 	body := strings.TrimSpace(string(payload))
 	if len(body) <= errorBodyLimit {
 		return body

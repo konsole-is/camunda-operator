@@ -14,7 +14,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-// Package camundaadmintest fakes the Camunda 8.9 management API for tests.
+// Package camundaadmintest fakes the Camunda management API for tests.
 // It serves the endpoints that pkg/camundaadmin calls with the status codes
 // and body shapes of the real API, tracks every call, and lets a test drive
 // backup states and inject failures.
@@ -100,6 +100,9 @@ type Server struct {
 	// physicalTenants makes the runtime answers carry the physical tenant
 	// fields of Camunda 8.10.
 	physicalTenants bool
+	// exportingHTTPStatus makes the exporting answers carry their outcome in
+	// the HTTP status.
+	exportingHTTPStatus bool
 }
 
 // New starts the fake. Close it with Close.
@@ -223,6 +226,16 @@ func (s *Server) ReportPhysicalTenants() {
 	s.Lock()
 	defer s.Unlock()
 	s.physicalTenants = true
+}
+
+// AnswerExportingWithHTTPStatus makes the exporting endpoints answer the way
+// Camunda 8.10.14 does: 204 without a body, or 500 with the reason as plain
+// text. Without it they answer the envelope of Camunda 8.9 and of 8.10 up to
+// 8.10.13.
+func (s *Server) AnswerExportingWithHTTPStatus() {
+	s.Lock()
+	defer s.Unlock()
+	s.exportingHTTPStatus = true
 }
 
 // HistorySnapshotName is the name of the one snapshot that the fake schedules
@@ -386,8 +399,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleExporting serves the pause and resume operations. Both answer the
-// envelope that Camunda 8.9 answers: HTTP 200 with the outcome inside.
+// handleExporting serves the pause and resume operations.
 func (s *Server) handleExporting(w http.ResponseWriter, r *http.Request, operation string) {
 	switch operation {
 	case "pause":
@@ -395,7 +407,7 @@ func (s *Server) handleExporting(w http.ResponseWriter, r *http.Request, operati
 			return
 		}
 		if s.Failing("pause") {
-			exportingEnvelope(w, http.StatusInternalServerError, "injected pause failure")
+			s.answerExporting(w, http.StatusInternalServerError, "injected pause failure")
 			return
 		}
 		s.pauseCalls++
@@ -404,7 +416,7 @@ func (s *Server) handleExporting(w http.ResponseWriter, r *http.Request, operati
 		} else {
 			s.exporting = "paused"
 		}
-		exportingEnvelope(w, http.StatusNoContent, "")
+		s.answerExporting(w, http.StatusNoContent, "")
 
 	case "resume":
 		s.resumeAttempts++
@@ -412,25 +424,32 @@ func (s *Server) handleExporting(w http.ResponseWriter, r *http.Request, operati
 			return
 		}
 		if s.Failing("resume") {
-			exportingEnvelope(w, http.StatusInternalServerError, "injected resume failure")
+			s.answerExporting(w, http.StatusInternalServerError, "injected resume failure")
 			return
 		}
 		s.resumeCalls++
 		s.exporting = "running"
-		exportingEnvelope(w, http.StatusNoContent, "")
+		s.answerExporting(w, http.StatusNoContent, "")
 
 	default:
 		errorBody(w, http.StatusNotFound, "unknown exporting operation "+operation)
 	}
 }
 
-// exportingEnvelope answers an exporting call the way Camunda 8.9 does: the
-// HTTP status is always 200, and the outcome is the status field of the body.
-// A message produces the failure shape, which nests it under body.
-func exportingEnvelope(w http.ResponseWriter, status int, message string) {
+// answerExporting answers an exporting call with the outcome status and the
+// failure reason message, which is empty for a success. The outcome is the
+// HTTP status, or the status field of an envelope under HTTP 200.
+func (s *Server) answerExporting(w http.ResponseWriter, status int, message string) {
+	if s.exportingHTTPStatus {
+		w.Header().Set("Content-Type", "text/plain;charset=UTF-8")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(message))
+		return
+	}
+
 	envelope := map[string]any{"status": status, "contentType": nil, "body": nil}
 	if message != "" {
-		envelope["body"] = map[string]string{"message": message}
+		envelope["body"] = message
 	}
 
 	adminhttptest.WriteJSON(w, http.StatusOK, envelope)

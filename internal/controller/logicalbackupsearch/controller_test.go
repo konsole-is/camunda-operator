@@ -64,6 +64,10 @@ type rig struct {
 	cluster    *v1.CamundaCluster
 }
 
+// exportingHTTPStatusVersion is the first Camunda version whose exporting
+// endpoints answer with the HTTP status in place of an envelope.
+const exportingHTTPStatusVersion = "8.10.14"
+
 // newNamespace creates a unique namespace for one test.
 func newNamespace() string {
 	GinkgoHelper()
@@ -93,6 +97,9 @@ func newRigOn(version string) *rig {
 	DeferCleanup(r.management.Close)
 	if strings.HasPrefix(version, "8.10.") {
 		r.management.ReportPhysicalTenants()
+	}
+	if version == exportingHTTPStatusVersion {
+		r.management.AnswerExportingWithHTTPStatus()
 	}
 	r.search = esadmintest.NewTLS()
 	DeferCleanup(r.search.Close)
@@ -692,6 +699,7 @@ var _ = Describe("LogicalBackupSearch controller", func() {
 		},
 		Entry("on Camunda 8.9", "8.9.9"),
 		Entry("on Camunda 8.10", "8.10.13"),
+		Entry("on Camunda 8.10 with HTTP status answers", exportingHTTPStatusVersion),
 	)
 
 	It("routes a step failure through resume before the terminal phase", func() {
@@ -1381,6 +1389,22 @@ var _ = Describe("LogicalBackupSearch controller", func() {
 			return k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &gone) != nil
 		}, timeout, interval).Should(BeTrue())
 		expectEvent(backup, eventReasonReleased, corev1.EventTypeWarning)
+	})
+
+	It("resumes exporting and releases a running backup when exporting answers with the HTTP status", func() {
+		r := newRigOn(exportingHTTPStatusVersion)
+		backup := r.newBackup()
+		id := backupID(backup)
+		Eventually(func() int { return r.management.HistoryStarts(id) }, timeout, interval).Should(Equal(1))
+		Expect(r.management.Exporting()).To(Equal("softPaused"))
+
+		Expect(k8sClient.Delete(ctx, backup)).To(Succeed())
+		Eventually(r.management.Exporting, timeout, interval).Should(Equal("running"))
+		r.management.SetHistoryState(id, "COMPLETED", "")
+		Eventually(func() bool {
+			var gone v1.LogicalBackupSearch
+			return apierrors.IsNotFound(k8sClient.Get(ctx, client.ObjectKeyFromObject(backup), &gone))
+		}, timeout, interval).Should(BeTrue())
 	})
 
 	It("routes a pause failure through resume before the terminal phase", func() {
