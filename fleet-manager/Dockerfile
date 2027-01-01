@@ -5,7 +5,7 @@
 # The release of fleet-manager/.node-version. engines in package.json pins the
 # same release, and pnpm refuses to install with another. A custom manager of
 # renovate.json5 reads this line, and make lint fails when it has another shape.
-FROM node:26.13.1-trixie-slim AS build
+FROM node:26.15.1-trixie-slim AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 # The layout of the repository, so the app finds ../pkg/images/table.json as
 # it does in a checkout.
