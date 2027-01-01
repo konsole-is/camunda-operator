@@ -1,0 +1,224 @@
+{
+  "components": {
+    "setup-search-classes-ecksettingseditor": {
+      "id": "setup-search-classes-ecksettingseditor",
+      "path": "./src/components/setup/search-classes/eck-settings-editor.stories.tsx",
+      "name": "ECKSettingsEditor",
+      "description": "ECKSettingsEditor edits the ECKSettings called name, with the form state\nof useSetupEditor and a review with a dry run before the save. It edits\nan existing object only, and never changes monitoring.exporter.resources.\nerrors holds the error of each failed watch, and stale the kind of each\nlist that is not current (staleKinds). While ECKSettings is not read, the\npage says that the settings can be old when the list has them, and shows\nno form and says that it has no current list of ECKSettings when the page\nhas no copy of them. The classes that use the settings, and the number of\ntheir servers, show only while their lists are read. Without mode the\nform is disabled.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ECKSettingsEditor",
+        "exportName": "ECKSettingsEditor",
+        "filePath": "src/components/setup/search-classes/eck-settings-editor.tsx",
+        "props": {
+          "name": {
+            "name": "name",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          },
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "ClassSources<\"search\">"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "SettingsActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/search-classes/eck-settings-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClassSources<\"search\">"
+          },
+          "table": {
+            "type": {
+              "summary": "ClassSources<\"search\">"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "SettingsActions"
+          },
+          "table": {
+            "type": {
+              "summary": "SettingsActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}
