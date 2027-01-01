@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3441,7 +3441,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span></code></pre></div>
 <p>A raised <code>walStorageSize</code> grows the volumes in place when the StorageClass allows volume expansion. A volume cannot shrink. A server whose volume is larger than a lowered value keeps its volume and records a Warning event with reason <code>StorageShrinkIgnored</code>. You can add <code>walStorageSize</code> later, but a server never gives up the volume. If you remove the field, each server that has the volume keeps it and records a Warning event with reason <code>WALStorageKept</code>.</p>
 <h2 id="scheduling-and-pod-metadata">Scheduling and pod metadata<a class="headerlink" href="#scheduling-and-pod-metadata" title="Permanent link">&para;</a></h2>
-<p><code>scheduling</code> holds the node affinity, the pod affinity, and the tolerations of the instance pods. <code>podLabels</code> and <code>podAnnotations</code> are extra labels and annotations on the instance pods. A label of <code>podLabels</code> never replaces a <a href="../../architecture/#discovery-labels">discovery label</a>.</p>
+<p><code>scheduling</code> decides which nodes the instance pods run on. It holds the node affinity, the pod affinity, the pod anti-affinity, the topology spread constraints, and the tolerations. <code>podLabels</code> and <code>podAnnotations</code> are extra labels and annotations on the instance pods. A label of <code>podLabels</code> never replaces a <a href="../../architecture/#discovery-labels">discovery label</a>.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CloudNativePGSettings</span>
 </span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -3457,6 +3457,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-3-13"><a id="__codelineno-3-13" name="__codelineno-3-13" href="#__codelineno-3-13"></a><span class="w">    </span><span class="nt">team</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform</span>
 </span><span id="__span-3-14"><a id="__codelineno-3-14" name="__codelineno-3-14" href="#__codelineno-3-14"></a><span class="w">  </span><span class="c1"># ... the rest of your settings</span>
 </span></code></pre></div>
+<p>The instance pods of a server prefer separate nodes. <code>podAntiAffinity</code> replaces this preference, and <code>podAntiAffinity: {}</code> turns it off. In <code>podAntiAffinity</code> and <code>topologySpreadConstraints</code>, a rule without a <code>labelSelector</code> selects the pods of the same server. So one rule fits every server that uses the settings. See <a href="../../guides/operations/#spread-the-pods-over-nodes-and-zones">Spread the pods over nodes and zones</a> for an example of both fields.</p>
 <h2 id="postgresql-parameters">PostgreSQL parameters<a class="headerlink" href="#postgresql-parameters" title="Permanent link">&para;</a></h2>
 <p><code>parameters</code> gives each server default PostgreSQL parameters, by name:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">providers.camunda.io/v1</span>

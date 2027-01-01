@@ -60,7 +60,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -15617,7 +15617,7 @@ the Keycloak Operator.</p>
 </tr>
 <tr>
 <td><code>scheduling</code> <em><a href="#schedulingspec">SchedulingSpec</a></em></td>
-<td>Scheduling constraints of the Keycloak pods.</td>
+<td>Scheduling constraints of the Keycloak pods. The Keycloak Operator<br />prefers separate nodes for these pods. From Keycloak 26.4,<br />topologySpreadConstraints replaces that preference, and podAntiAffinity<br />only adds a rule. Before 26.4, podAntiAffinity replaces the preference,<br />and topologySpreadConstraints only adds a rule.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -17993,6 +17993,18 @@ block of its preset. The two blocks never merge field by field.</p>
 <tr>
 <td><code>podAffinity</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podaffinity-v1-core">PodAffinity</a></em></td>
 <td>PodAffinity rules for the pods.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>podAntiAffinity</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#podantiaffinity-v1-core">PodAntiAffinity</a></em></td>
+<td>PodAntiAffinity rules for the pods. When this field is absent, the pods<br />of a Camunda process prefer separate nodes: the operator adds one<br />preferred rule with the topology key kubernetes.io/hostname. An empty<br />value ({}) turns that rule off, and a value with rules replaces it.<br />Elasticsearch and PostgreSQL pods prefer separate nodes too, and the<br />field has the same effect on them. A rule without a labelSelector<br />selects the pods of the same workload. The pod of a dump Job gets no<br />default rule and no default labelSelector.</td>
+<td></td>
+<td>Optional: {} <br /></td>
+</tr>
+<tr>
+<td><code>topologySpreadConstraints</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#topologyspreadconstraint-v1-core">TopologySpreadConstraint</a> array</em></td>
+<td>TopologySpreadConstraints spread the pods over zones, nodes, or another<br />topology. A constraint without a labelSelector counts the pods of the<br />same workload. The pod of a dump Job gets no default labelSelector.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>

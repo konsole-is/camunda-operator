@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -4041,6 +4041,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tbody>
 </table>
 <p>In the <code>keycloak</code> mode the operator also creates a <code>Keycloak</code> resource named <code>my-management-keycloak</code>. The Keycloak Operator runs it behind the Service <code>my-management-keycloak-service</code>, on port 8080.</p>
+<p>The pods of one Deployment prefer separate nodes. <code>scheduling</code> in the block of the component, such as <code>spec.identity.scheduling</code>, changes that. See <a href="../../guides/operations/#spread-the-pods-over-nodes-and-zones">Spread the pods over nodes and zones</a>.</p>
 <p>Each Deployment with two or more replicas, and a Keycloak with two or more, gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. <code>podDisruptionBudget</code> in the block of the component changes the limit or removes the budget:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">CamundaManagementCluster</span>
@@ -4105,6 +4106,12 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </blockquote>
 <p>Install the Keycloak Operator of the same release as <code>version</code>. The <a href="https://www.keycloak.org/operator/customizing-keycloak">Keycloak Operator</a> supports the Keycloak that it was released with.</p>
 <p>Keycloak needs a PostgreSQL database of its own. <code>databaseConfigRef</code> names a <a href="../databaseconfig/">DatabaseConfig</a> in the namespace of this resource.</p>
+<p>The Keycloak Operator prefers separate nodes for the Keycloak pods. The field of <code>identityProvider.keycloak.scheduling</code> that changes this preference depends on <code>version</code>:</p>
+<ul>
+<li>From <code>26.4.0</code>, the preference also covers the zones. <code>topologySpreadConstraints</code> replaces it. <code>podAntiAffinity</code> only adds a rule, so <code>podAntiAffinity: {}</code> has no effect.</li>
+<li>Before <code>26.4.0</code>, <code>podAntiAffinity</code> replaces the preference, and <code>podAntiAffinity: {}</code> turns it off. <code>topologySpreadConstraints</code> only adds a rule.</li>
+</ul>
+<p>In both fields, a rule without a <code>labelSelector</code> selects the Keycloak pods.</p>
 <p>The Keycloak Operator writes the first Keycloak administrator into the Secret <code>my-management-keycloak-initial-admin</code>.</p>
 <h3 id="you-run-keycloak">You run Keycloak<a class="headerlink" href="#you-run-keycloak" title="Permanent link">&para;</a></h3>
 <p><code>identityProvider.externalKeycloak</code> connects Management Identity to a Keycloak that you run. Management Identity still creates the realm, the clients, and the first user in it. Run Keycloak 26, below 26.7.0, for the reason in <a href="#the-operator-runs-keycloak">The operator runs Keycloak</a>.</p>
