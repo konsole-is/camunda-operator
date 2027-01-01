@@ -1,0 +1,135 @@
+{
+  "components": {
+    "setup-environments-optionsettings": {
+      "id": "setup-environments-optionsettings",
+      "name": "OptionSettingsHarness",
+      "path": "./src/components/setup/environments/option-settings.stories.tsx",
+      "import": "import { OptionSettingsSection } from './option-settings';\nimport { sectionFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-environments-optionsettings--connectors-role-with-allowed-values": {
+          "id": "setup-environments-optionsettings--connectors-role-with-allowed-values",
+          "name": "Connectors role with allowed values",
+          "snippet": "const ConnectorsRoleWithAllowedValues = (args) => <OptionSettingsHarness\n  key={JSON.stringify(args.environment)}\n  sources={sectionFixtures()}\n  environment={sources.environments[0]}\n  onSpec={fn()}\n  onTextErrors={fn()}\n  registration=\"aws-connectors-role\"\n/>;",
+          "template": [
+            "const ConnectorsRoleWithAllowedValues = (args) => <OptionSettingsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.environment)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={sectionFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n  environment={sources.environments[0]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSpec",
+              "text": "\n  onSpec={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTextErrors",
+              "text": "\n  onTextErrors={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "registration",
+              "text": "\n  registration=\"aws-connectors-role\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "environment",
+                "onSpec",
+                "onTextErrors",
+                "registration"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `sources` could not be resolved statically."
+        },
+        "setup-environments-optionsettings--required-parameter-without-value": {
+          "id": "setup-environments-optionsettings--required-parameter-without-value",
+          "name": "Required parameter without a value",
+          "snippet": "const RequiredParameterWithoutValue = (args) => <OptionSettingsHarness\n  key={JSON.stringify(args.environment)}\n  sources={sectionFixtures()}\n  environment={requiredBucket.environments[0]}\n  onSpec={fn()}\n  onTextErrors={fn()}\n  registration=\"rustfs\"\n/>;",
+          "template": [
+            "const RequiredParameterWithoutValue = (args) => <OptionSettingsHarness",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={JSON.stringify(args.environment)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={sectionFixtures()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n  environment={requiredBucket.environments[0]}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onSpec",
+              "text": "\n  onSpec={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "onTextErrors",
+              "text": "\n  onTextErrors={fn()}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "registration",
+              "text": "\n  registration=\"rustfs\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "environment",
+                "onSpec",
+                "onTextErrors",
+                "registration"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `requiredBucket` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
