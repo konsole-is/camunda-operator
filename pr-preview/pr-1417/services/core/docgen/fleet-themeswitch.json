@@ -1,0 +1,18 @@
+{
+  "components": {
+    "fleet-themeswitch": {
+      "id": "fleet-themeswitch",
+      "path": "./src/components/fleet/theme-switch.stories.tsx",
+      "name": "ThemeSwitch",
+      "description": "ThemeSwitch is a group of three buttons, System, Light, and Dark, that\nmarks the current choice with aria-pressed. It throws outside a\nThemeProvider.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ThemeSwitch",
+        "exportName": "ThemeSwitch",
+        "filePath": "src/components/fleet/theme-switch.tsx",
+        "props": {}
+      },
+      "argTypes": {}
+    }
+  }
+}
