@@ -64,7 +64,7 @@ spec:
       containers:
         - name: traefik
           # renovate: datasource=docker depName=traefik
-          image: traefik:v3.7.9
+          image: traefik:v3.8.3
           args:
             - --providers.kubernetesingress=true
             - --providers.kubernetesingress.ingressclass=fleet-harness
