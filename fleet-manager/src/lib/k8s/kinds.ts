@@ -100,7 +100,6 @@ export interface KindTypes {
   Event: EventsV1Event;
   HTTPRoute: KubernetesObject;
   GRPCRoute: KubernetesObject;
-  ExternalSecret: KubernetesObject;
 }
 
 export type KindName = keyof KindTypes;
@@ -373,12 +372,6 @@ export const KindMap = {
     group: gateway,
     version: "v1",
     plural: "grpcroutes",
-    scope: "Namespaced",
-  },
-  ExternalSecret: {
-    group: "external-secrets.io",
-    version: "v1",
-    plural: "externalsecrets",
     scope: "Namespaced",
   },
 } as const satisfies Record<KindName, KindInfo>;

@@ -142,9 +142,6 @@ fleetManager:
       branch: ""
       path: ""
       credentialsSecretRef: ""
-    secretStore:
-      kind: ""
-      name: ""
     prometheus:
       url: ""
       credentialsSecretRef: ""

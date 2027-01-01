@@ -10,10 +10,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
 import { failureOf } from "@/lib/auth/browser-session";
 import { gitBase } from "@/lib/git-layout";
 import type { KindInfo } from "@/lib/k8s/kinds";
@@ -221,15 +217,6 @@ export function SettingsForm({
               names={names}
               namespace={namespace}
             />
-            <SelectField
-              {...field("secretStore.kind", "SecretStore kind")}
-              options={[
-                ["", "None"],
-                ["SecretStore", "SecretStore"],
-                ["ClusterSecretStore", "ClusterSecretStore"],
-              ]}
-            />
-            <TextField {...field("secretStore.name", "SecretStore name")} />
             <TestButton
               key={resourceVersion}
               label="Test the connection"
@@ -350,27 +337,6 @@ function TextField(props: FieldProps) {
         aria-describedby={describedBy(id, props.error, props.hint)}
         onChange={(event) => props.onChange(event.target.value)}
       />
-    </FieldFrame>
-  );
-}
-
-function SelectField(props: FieldProps & { options: [string, string][] }) {
-  const id = useId();
-  return (
-    <FieldFrame id={id} {...props}>
-      <NativeSelect
-        id={id}
-        value={props.value}
-        aria-invalid={props.error ? true : undefined}
-        aria-describedby={describedBy(id, props.error)}
-        onChange={(event) => props.onChange(event.target.value)}
-      >
-        {props.options.map(([value, text]) => (
-          <NativeSelectOption key={value} value={value}>
-            {text}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
     </FieldFrame>
   );
 }

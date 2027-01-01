@@ -36,7 +36,6 @@ The fleet manager creates the ConfigMap from these values the first time that it
 | `git.branch` | The branch. Empty means the default branch of the repository. |
 | `git.path` | The folder in the repository for the files of the fleet manager. Empty means the root. |
 | `git.credentialsSecretRef` | The Secret with the Git credentials. See [Git credentials](#git-credentials). |
-| `secretStore.kind`, `secretStore.name` | Not used. The fleet manager keeps the values, but they change nothing. See [Secrets in Git mode](#secrets-in-git-mode). |
 | `prometheus.url` | The address of Prometheus, for the charts and the backpressure warning. |
 | `prometheus.credentialsSecretRef` | The Secret with the Prometheus credentials. See [Prometheus credentials](#prometheus-credentials). |
 

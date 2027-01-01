@@ -436,7 +436,7 @@ func TestCheckEnabledRefusesWildcardsAndExternalSecretWrites(t *testing.T) {
 
 	assert.Equal(t, []string{
 		"the ClusterRole has a wildcard rule on apiGroups [apps], resources [*], verbs [get]",
-		"the ClusterRole allows create on externalsecrets.external-secrets.io, which the app only reads",
+		"the ClusterRole allows create on externalsecrets.external-secrets.io, which the app does not use",
 	}, problems)
 }
 
@@ -496,7 +496,7 @@ func TestCheckEnabledRefusesANamedForbiddenGrant(t *testing.T) {
 	)
 
 	assert.Equal(t, []string{
-		"the ClusterRole allows patch on externalsecrets.external-secrets.io, which the app only reads",
+		"the ClusterRole allows patch on externalsecrets.external-secrets.io, which the app does not use",
 		"the ClusterRole allows delete on cloudnativepgsettings.providers.camunda.io, " +
 			"which the app only edits: the operator creates the settings",
 	}, checkEnabled(render(t, c), testKinds, false))

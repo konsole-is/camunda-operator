@@ -40,8 +40,6 @@ const settings = {
   "git.branch": "",
   "git.path": "",
   "git.credentialsSecretRef": "",
-  "secretStore.kind": "",
-  "secretStore.name": "",
   "prometheus.url": "",
   "prometheus.credentialsSecretRef": "prom",
 };

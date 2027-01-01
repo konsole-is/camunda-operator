@@ -57,10 +57,6 @@ spec:
               value: {{ .Values.fleetManager.settings.git.path | quote }}
             - name: FLEET_SETTINGS_GIT_CREDENTIALS_SECRET_REF
               value: {{ .Values.fleetManager.settings.git.credentialsSecretRef | quote }}
-            - name: FLEET_SETTINGS_SECRET_STORE_KIND
-              value: {{ .Values.fleetManager.settings.secretStore.kind | quote }}
-            - name: FLEET_SETTINGS_SECRET_STORE_NAME
-              value: {{ .Values.fleetManager.settings.secretStore.name | quote }}
             - name: FLEET_SETTINGS_PROMETHEUS_URL
               value: {{ .Values.fleetManager.settings.prometheus.url | quote }}
             - name: FLEET_SETTINGS_PROMETHEUS_CREDENTIALS_SECRET_REF
