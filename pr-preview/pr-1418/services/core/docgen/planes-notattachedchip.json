@@ -1,0 +1,89 @@
+{
+  "components": {
+    "planes-notattachedchip": {
+      "id": "planes-notattachedchip",
+      "path": "./src/components/planes/not-attached-chip.stories.tsx",
+      "name": "NotAttachedChip",
+      "description": "NotAttachedChip is the warning \"<n> not attached\" of a plane, as the button\nof a ListDisclosure whose list shows each cluster with its reason and\nmessage. Without clusters it renders nothing.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "NotAttachedChip",
+        "exportName": "NotAttachedChip",
+        "filePath": "src/components/planes/not-attached-chip.tsx",
+        "props": {
+          "clusters": {
+            "name": "clusters",
+            "required": true,
+            "type": {
+              "name": "NotAttached[]",
+              "element": {
+                "name": "NotAttached"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/not-attached-chip.tsx"
+              }
+            ]
+          },
+          "defaultOpen": {
+            "name": "defaultOpen",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/not-attached-chip.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "clusters": {
+          "name": "clusters",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "NotAttached[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "NotAttached"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "NotAttached[]"
+            }
+          }
+        },
+        "defaultOpen": {
+          "name": "defaultOpen",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}
