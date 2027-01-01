@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n,t){return t===`Delete`?`Deleted`:n.onOrphan}function e(){return(e=n((()=>{})))()}export{t as n,e as t};
