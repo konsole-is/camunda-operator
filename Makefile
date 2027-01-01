@@ -469,9 +469,9 @@ GOLANGCI_LINT_VERSION ?= v2.15.0
 # RENOVATE_VERSION is the Renovate release whose validator lint-renovate runs
 # against renovate.json5.
 # renovate: datasource=npm depName=renovate
-RENOVATE_VERSION ?= 45.1.1
+RENOVATE_VERSION ?= 45.51.4
 # renovate: datasource=go depName=golang.org/x/vuln
-GOVULNCHECK_VERSION ?= v1.9.0
+GOVULNCHECK_VERSION ?= v1.11.0
 .PHONY: kustomize
 kustomize: $(KUSTOMIZE) ## Download kustomize locally if necessary.
 $(KUSTOMIZE): $(LOCALBIN)
@@ -566,7 +566,7 @@ HELM_CHART_DIR ?= dist/chart
 HELM_EXTRA_ARGS ?=
 ## Helm version installed by install-helm. Renovate moves it with .tool-versions.
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION ?= v4.3.2
+HELM_VERSION ?= v4.3.3
 
 .PHONY: install-helm
 install-helm: ## Install the pinned version of Helm if it is missing.
