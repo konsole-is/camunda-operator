@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n){return n.length<=2?n.join(` and `):`${n.slice(0,-1).join(`, `)}, and ${n.at(-1)}`}function e(n){return n.split(/(?<=[/.])(?=.)|(?<=[a-z])(?=[A-Z])/)}function r(){return(r=n((()=>{})))()}export{r as n,t as r,e as t};
