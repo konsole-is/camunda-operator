@@ -1,4 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";import{n as e,t}from"./planes-table-BnWWYegc.js";import{r,t as i}from"./fixtures-DfY5i6_t.js";var a,o,s;function c(){return(c=n((()=>{i(),e(),a={title:`planes/PlanesTable`,component:t},o={name:`Planes of production`,args:{planes:r,environment:`production`}},s=[`PlanesOfProduction`],o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
-  name: "Planes of production",
-  args: { planes, environment: "production" },
-}`,...o.parameters?.docs?.source}}}})))()}c();export{o as PlanesOfProduction,s as __namedExportsOrder,a as default};
