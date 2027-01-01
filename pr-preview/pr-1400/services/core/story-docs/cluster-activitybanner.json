@@ -1,0 +1,91 @@
+{
+  "components": {
+    "cluster-activitybanner": {
+      "id": "cluster-activitybanner",
+      "name": "ActivityBanner",
+      "path": "./src/components/cluster/activity-banner.stories.tsx",
+      "import": "import { ActivityBanner } from './banners';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "cluster-activitybanner--backup-running": {
+          "id": "cluster-activitybanner--backup-running",
+          "name": "Backup running",
+          "snippet": "const BackupRunning = () => (\n  <ActivityBanner\n    backupsHref=\"?tab=backups\"\n    onOpenBackups={fn()}\n    backup={{\n      kind: \"LogicalBackupRDBMS\",\n      namespace: \"team-a\",\n      name: \"nightly-1\",\n    }}\n  />\n);",
+          "template": [
+            "const BackupRunning = () => (\n  <ActivityBanner",
+            {
+              "kind": "attr",
+              "arg": "backupsHref",
+              "text": "\n    backupsHref=\"?tab=backups\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenBackups",
+              "text": "\n    onOpenBackups={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "backup",
+              "text": "\n    backup={{\n      kind: \"LogicalBackupRDBMS\",\n      namespace: \"team-a\",\n      name: \"nightly-1\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "backupsHref",
+                "onOpenBackups",
+                "backup"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "cluster-activitybanner--point-in-time-restore-running": {
+          "id": "cluster-activitybanner--point-in-time-restore-running",
+          "name": "Point-in-time restore running",
+          "snippet": "const PointInTimeRestoreRunning = () => (\n  <ActivityBanner\n    backupsHref=\"?tab=backups\"\n    onOpenBackups={fn()}\n    restore={{\n      kind: \"PointInTimeRestore\",\n      namespace: \"team-a\",\n      name: \"before-incident\",\n    }}\n  />\n);",
+          "template": [
+            "const PointInTimeRestoreRunning = () => (\n  <ActivityBanner",
+            {
+              "kind": "attr",
+              "arg": "backupsHref",
+              "text": "\n    backupsHref=\"?tab=backups\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpenBackups",
+              "text": "\n    onOpenBackups={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "restore",
+              "text": "\n    restore={{\n      kind: \"PointInTimeRestore\",\n      namespace: \"team-a\",\n      name: \"before-incident\",\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "backupsHref",
+                "onOpenBackups",
+                "restore"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

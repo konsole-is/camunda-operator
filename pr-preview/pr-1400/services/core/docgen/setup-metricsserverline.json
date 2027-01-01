@@ -1,0 +1,49 @@
+{
+  "components": {
+    "setup-metricsserverline": {
+      "id": "setup-metricsserverline",
+      "path": "./src/components/setup/metrics-server-line.stories.tsx",
+      "name": "MetricsServerLine",
+      "description": "MetricsServerLine says whether metrics-server serves the live CPU and\nmemory that the pages show, or why the check failed.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "MetricsServerLine",
+        "exportName": "MetricsServerLine",
+        "filePath": "src/components/setup/metrics-server-line.tsx",
+        "props": {
+          "state": {
+            "name": "state",
+            "required": true,
+            "type": {
+              "name": "{ found: boolean; } | { error: string; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/metrics-server-line.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "state": {
+          "name": "state",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ found: boolean; } | { error: string; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ found: boolean; } | { error: string; }"
+            }
+          }
+        }
+      }
+    }
+  }
+}
