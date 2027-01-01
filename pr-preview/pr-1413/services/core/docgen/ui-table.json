@@ -1,0 +1,69 @@
+{
+  "components": {
+    "ui-table": {
+      "id": "ui-table",
+      "path": "./src/components/ui/table.stories.tsx",
+      "name": "Table",
+      "description": "Give a label to a table that can be wider than its box. The box is then a\nnamed region that takes focus, so a keyboard user can scroll it.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Table",
+        "exportName": "Table",
+        "filePath": "src/components/ui/table.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/ui/table.tsx"
+              }
+            ]
+          }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "node_modules/.pnpm/@types+react@19.3.4/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "TableHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 289
+          },
+          {
+            "fileName": "node_modules/.pnpm/next@16.4.6_@babel+core@7.29.7_supports-color@7.2.0__@playwright+test@1.66.1_@types+nod_c06fb36bfd1e9dc5938a79e68ee7002c/node_modules/next/dist/compiled/@vercel/og/types.d.ts",
+            "types": [
+              "HTMLAttributes"
+            ],
+            "count": 1
+          }
+        ]
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,289 @@
+{
+  "components": {
+    "setup-plugins-registrationlist": {
+      "id": "setup-plugins-registrationlist",
+      "path": "./src/components/setup/plugins/registration-list.stories.tsx",
+      "name": "RegistrationList",
+      "description": "RegistrationList is the Plugins page: the registrations in the groups of\ntheir sections, the summary line, and the panel of the charts. While\nPluginRegistration is read, charts are the charts that are not installed.\nWhile it is not read, charts must not be empty when the catalog has a\nchart. catalogError is the error of the read of the catalog. Each of\nerrors shows above the groups, and the groups stay. stale holds the kinds\nwhose watch is not fresh (freshKey), as\nuseRegistrationSources gives them. While PluginRegistration is not read,\nthe page shows no health count and no chart as not installed. now is the\ntime that \"Healthy since\" counts to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "RegistrationList",
+        "exportName": "RegistrationList",
+        "filePath": "src/components/setup/plugins/registration-list.tsx",
+        "props": {
+          "groups": {
+            "name": "groups",
+            "required": true,
+            "type": {
+              "name": "RegistrationGroup[]",
+              "element": {
+                "name": "RegistrationGroup"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "summary": {
+            "name": "summary",
+            "required": true,
+            "type": {
+              "name": "{ healthy: number; notHealthy: number; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "charts": {
+            "name": "charts",
+            "required": true,
+            "type": {
+              "name": "readonly CatalogChart[]",
+              "element": {
+                "name": "CatalogChart"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "catalogError": {
+            "name": "catalogError",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "sections": {
+            "name": "sections",
+            "required": true,
+            "type": {
+              "name": "readonly PluginSection[]",
+              "element": {
+                "name": "PluginSection"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/plugins/registration-list.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "groups": {
+          "name": "groups",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "RegistrationGroup[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "RegistrationGroup"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "RegistrationGroup[]"
+            }
+          }
+        },
+        "summary": {
+          "name": "summary",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "{ healthy: number; notHealthy: number; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ healthy: number; notHealthy: number; }"
+            }
+          }
+        },
+        "charts": {
+          "name": "charts",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly CatalogChart[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "CatalogChart"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly CatalogChart[]"
+            }
+          }
+        },
+        "catalogError": {
+          "name": "catalogError",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "sections": {
+          "name": "sections",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly PluginSection[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PluginSection"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly PluginSection[]"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
