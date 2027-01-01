@@ -1,0 +1,162 @@
+{
+  "components": {
+    "fleet-metricchart": {
+      "id": "fleet-metricchart",
+      "path": "./src/components/fleet/metric-chart.stories.tsx",
+      "name": "MetricChart",
+      "description": "MetricChart renders nothing for \"unavailable\". An empty range says \"No data for\nthis range\". The note appears below the title. With a query window,\nlines break at missing steps and dots mark isolated readings.\nTo size axis labels, the chart waits up to FONT_WAIT_MS for the app font.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "MetricChart",
+        "exportName": "MetricChart",
+        "filePath": "src/components/fleet/metric-chart.tsx",
+        "props": {
+          "title": {
+            "name": "title",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "unit": {
+            "name": "unit",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "note": {
+            "name": "note",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "series": {
+            "name": "series",
+            "required": true,
+            "type": {
+              "name": "\"unavailable\" | Series[]"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          },
+          "window": {
+            "name": "window",
+            "required": false,
+            "type": {
+              "name": "TimeRange"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/metric-chart.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "title": {
+          "name": "title",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "unit": {
+          "name": "unit",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "note": {
+          "name": "note",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "series": {
+          "name": "series",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"unavailable\" | Series[]"
+          },
+          "table": {
+            "type": {
+              "summary": "\"unavailable\" | Series[]"
+            }
+          }
+        },
+        "window": {
+          "name": "window",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "TimeRange"
+          },
+          "table": {
+            "type": {
+              "summary": "TimeRange"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "components": {
+    "cluster-builtinstorage": {
+      "id": "cluster-builtinstorage",
+      "path": "./src/components/cluster/builtin-storage.stories.tsx",
+      "name": "BuiltinStorage",
+      "description": "BuiltinStorage shows the SearchServer or DatabaseServer of a request of\nbuilt-in storage, with what its status holds. For a SearchServer: its class\nwith the state of the class, the version, the snapshot repository, the\nfields that the class does not use, and the volumes. For a DatabaseServer:\nits class with the state of the class, the version, the earliest restore\npoint, the recovery, the fields that the class does not use, and the\nPostgreSQL parameters that the server runs, from status.parameters, with a\nnote that a change can restart the instances. Then the conditions. A field\nthat the status does not hold says \"Not reported yet\". unread holds the\nkinds that the page could not read or that are out of date: while it holds\nthe kind of storage, the box names that kind, and for an object that it\nhas, it shows the conditions as Not known, gives Not known in place of \"Not\nreported yet\", and says nothing of missing volumes. While it holds the\nclass kind of the server, SearchServerClass or DatabaseServerClass, the\nstate of the class is Not known. An object that is not in the namespace\nshows nothing, unless its kind is unread. now is the time that the ages\ncount to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "BuiltinStorage",
+        "exportName": "BuiltinStorage",
+        "filePath": "src/components/cluster/builtin-storage.tsx",
+        "props": {
+          "storage": {
+            "name": "storage",
+            "required": true,
+            "type": {
+              "name": "BuiltinStorage"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/builtin-storage.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/builtin-storage.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/builtin-storage.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "storage": {
+          "name": "storage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "BuiltinStorage"
+          },
+          "table": {
+            "type": {
+              "summary": "BuiltinStorage"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
