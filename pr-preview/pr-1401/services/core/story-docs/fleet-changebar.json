@@ -1,0 +1,183 @@
+{
+  "components": {
+    "fleet-changebar": {
+      "id": "fleet-changebar",
+      "name": "ChangeBar",
+      "path": "./src/components/fleet/change-bar.stories.tsx",
+      "import": "import { ChangeBar } from './change-bar';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-changebar--one-change": {
+          "id": "fleet-changebar--one-change",
+          "name": "One change",
+          "snippet": "const OneChange = () => (\n  <ChangeBar count={1} onDiscard={fn()} onReview={fn()} />\n);",
+          "template": [
+            "const OneChange = () => (\n  <ChangeBar",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={1}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDiscard",
+              "text": " onDiscard={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReview",
+              "text": " onReview={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDiscard",
+                "onReview"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-changebar--three-changes": {
+          "id": "fleet-changebar--three-changes",
+          "name": "Three changes",
+          "snippet": "const ThreeChanges = () => (\n  <ChangeBar count={3} onDiscard={fn()} onReview={fn()} />\n);",
+          "template": [
+            "const ThreeChanges = () => (\n  <ChangeBar",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": " count={3}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDiscard",
+              "text": " onDiscard={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReview",
+              "text": " onReview={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDiscard",
+                "onReview"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        },
+        "fleet-changebar--blocked-by-errors": {
+          "id": "fleet-changebar--blocked-by-errors",
+          "name": "Blocked by errors",
+          "snippet": "const BlockedByErrors = () => (\n  <ChangeBar\n    count={2}\n    onDiscard={fn()}\n    onReview={fn()}\n    errors={[\n      {\n        path: \"spec.releaseRef\",\n        message: \"Release camunda-8-10-0 does not exist.\",\n      },\n      {\n        message: \"The section access does not allow the registration aws-alb.\",\n      },\n    ]}\n  />\n);",
+          "template": [
+            "const BlockedByErrors = () => (\n  <ChangeBar",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": "\n    count={2}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDiscard",
+              "text": "\n    onDiscard={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReview",
+              "text": "\n    onReview={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "errors",
+              "text": "\n    errors={[\n      {\n        path: \"spec.releaseRef\",\n        message: \"Release camunda-8-10-0 does not exist.\",\n      },\n      {\n        message: \"The section access does not allow the registration aws-alb.\",\n      },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDiscard",
+                "onReview",
+                "errors"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-changebar--blocked": {
+          "id": "fleet-changebar--blocked",
+          "name": "Blocked",
+          "snippet": "const Blocked = () => (\n  <ChangeBar\n    count={1}\n    onDiscard={fn()}\n    onReview={fn()}\n    blocked=\"The default release must be one of the allowed releases.\"\n  />\n);",
+          "template": [
+            "const Blocked = () => (\n  <ChangeBar",
+            {
+              "kind": "attr",
+              "arg": "count",
+              "text": "\n    count={1}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onDiscard",
+              "text": "\n    onDiscard={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onReview",
+              "text": "\n    onReview={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "blocked",
+              "text": "\n    blocked=\"The default release must be one of the allowed releases.\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "count",
+                "onDiscard",
+                "onReview",
+                "blocked"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

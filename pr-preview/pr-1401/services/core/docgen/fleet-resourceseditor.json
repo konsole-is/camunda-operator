@@ -1,0 +1,230 @@
+{
+  "components": {
+    "fleet-resourceseditor": {
+      "id": "fleet-resourceseditor",
+      "path": "./src/components/fleet/resources-editor.stories.tsx",
+      "name": "ResourcesEditor",
+      "description": "ResourcesEditor edits the CPU and memory requests and limits of a\ncontainer, each as an amount and a unit. A field left empty is not set.\nEvery other resource, such as ephemeral-storage, and every other key stay\nunchanged, and a value in a unit that the list does not hold keeps its\nunit. onChange gets the resources and the errors after each edit: an\namount that is not a number, a negative amount, and a limit below its\nrequest. describedBy names the hint and error elements of the field for\neach amount and unit. With limitsChecked, the caller checks each limit\nagainst its request in the value that the cluster gets: the editor then\nneither shows nor reports a limit below its request, and passes such an\nedit on. onErrors gets the errors that it shows, also at mount.\n\nWith onAmounts, the editor reports amounts in place of the whole value:\nafter each edit, the quantity of each field that the user typed in since\nthe last edit without errors, by its path such as requests.memory, with\nthe errors. An empty field gives \"\". The caller writes them only when\nerrors is empty.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ResourcesEditor",
+        "exportName": "ResourcesEditor",
+        "filePath": "src/components/fleet/resources-editor.tsx",
+        "props": {
+          "label": {
+            "name": "label",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "defaultValue": {
+            "name": "defaultValue",
+            "required": false,
+            "type": {
+              "name": "{ claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "{}"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "describedBy": {
+            "name": "describedBy",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "limitsChecked": {
+            "name": "limitsChecked",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "onChange": {
+            "name": "onChange",
+            "required": false,
+            "type": {
+              "name": "(value: { claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }, errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "onAmounts": {
+            "name": "onAmounts",
+            "required": false,
+            "type": {
+              "name": "(amounts: Readonly<Record<string, string>>, errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          },
+          "onErrors": {
+            "name": "onErrors",
+            "required": false,
+            "type": {
+              "name": "(errors: ValidationError[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/resources-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "defaultValue": {
+          "name": "defaultValue",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "{ claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }"
+          },
+          "table": {
+            "type": {
+              "summary": "{ claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }"
+            },
+            "defaultValue": {
+              "summary": "{  }"
+            }
+          }
+        },
+        "describedBy": {
+          "name": "describedBy",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "limitsChecked": {
+          "name": "limitsChecked",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "onChange": {
+          "name": "onChange",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(value: { claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }, errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(value: { claims?: { name: string; request?: string | undefined; }[] | undefined; limits?: { [k: string]: string | number; } | undefined; requests?: { [k: string]: string | number; } | undefined; }, errors: ValidationError[]) => void"
+            }
+          }
+        },
+        "onAmounts": {
+          "name": "onAmounts",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(amounts: Readonly<Record<string, string>>, errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(amounts: Readonly<Record<string, string>>, errors: ValidationError[]) => void"
+            }
+          }
+        },
+        "onErrors": {
+          "name": "onErrors",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(errors: ValidationError[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(errors: ValidationError[]) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
