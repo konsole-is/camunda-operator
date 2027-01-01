@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";var t,e;function r(){return(r=n((()=>{t={id:`ada-id`,name:`Ada Admin`,email:`ada@example.com`,role:`admin`},e={id:`carl-id`,name:`Carl Manager`,email:`carl@example.com`,role:`cluster-manager`}})))()}export{e as n,r,t};
