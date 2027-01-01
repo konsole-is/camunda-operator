@@ -1,0 +1,173 @@
+{
+  "components": {
+    "planes-planecards": {
+      "id": "planes-planecards",
+      "name": "ComponentCards<PlaneCardId>",
+      "path": "./src/components/planes/plane-cards.stories.tsx",
+      "import": "import { ComponentCards } from '@/components/cluster/component-card';\nimport { planeCardHref, planeCards } from './plane-cards';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "planes-planecards--oidc-ready": {
+          "id": "planes-planecards--oidc-ready",
+          "name": "OIDC ready",
+          "snippet": "const OidcReady = () => (\n  <ComponentCards\n    hrefOf={planeCardHref}\n    onOpen={fn()}\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [\n        condition(\"IdentityReady\"),\n        condition(\"ConsoleReady\"),\n        condition(\"WebModelerReady\"),\n      ]),\n      pods,\n      config,\n      usage: pods.map((p, i) => usage(p.metadata?.name ?? \"\", 0.2 + i * 0.1)),\n    })}\n  />\n);",
+          "template": [
+            "const OidcReady = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={planeCardHref}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [\n        condition(\"IdentityReady\"),\n        condition(\"ConsoleReady\"),\n        condition(\"WebModelerReady\"),\n      ]),\n      pods,\n      config,\n      usage: pods.map((p, i) => usage(p.metadata?.name ?? \"\", 0.2 + i * 0.1)),\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "hrefOf",
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `plane`, `condition`, `pods`, `config`, `usage` could not be resolved statically."
+        },
+        "planes-planecards--keycloak-creating": {
+          "id": "planes-planecards--keycloak-creating",
+          "name": "Keycloak creating",
+          "snippet": "const KeycloakCreating = () => (\n  <ComponentCards\n    hrefOf={planeCardHref}\n    onOpen={fn()}\n    cards={planeCards({\n      plane: plane(\n        { keycloak: {} },\n        [\n          condition(\"KeycloakReady\", \"False\", \"Creating\"),\n          condition(\"IdentityReady\", \"False\", \"PrerequisiteNotMet\"),\n        ],\n        false,\n      ),\n      pods: [\n        pod(\"plane-a-keycloak-0\", \"keycloak\", false),\n        pod(\"plane-a-management-identity-0\", \"management-identity\", false),\n      ],\n      usage: [],\n    })}\n  />\n);",
+          "template": [
+            "const KeycloakCreating = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={planeCardHref}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={planeCards({\n      plane: plane(\n        { keycloak: {} },\n        [\n          condition(\"KeycloakReady\", \"False\", \"Creating\"),\n          condition(\"IdentityReady\", \"False\", \"PrerequisiteNotMet\"),\n        ],\n        false,\n      ),\n      pods: [\n        pod(\"plane-a-keycloak-0\", \"keycloak\", false),\n        pod(\"plane-a-management-identity-0\", \"management-identity\", false),\n      ],\n      usage: [],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "hrefOf",
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `plane`, `condition`, `pod` could not be resolved statically."
+        },
+        "planes-planecards--identity-down": {
+          "id": "planes-planecards--identity-down",
+          "name": "Identity down",
+          "snippet": "const IdentityDown = () => (\n  <ComponentCards\n    hrefOf={planeCardHref}\n    onOpen={fn()}\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [\n        condition(\"IdentityReady\", \"False\", \"Down\"),\n        condition(\"ConsoleReady\"),\n        condition(\"WebModelerReady\"),\n      ]),\n      pods: [\n        pod(\"plane-a-management-identity-0\", \"management-identity\", false),\n        ...pods.slice(1),\n      ],\n      config,\n      usage: [],\n    })}\n  />\n);",
+          "template": [
+            "const IdentityDown = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={planeCardHref}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [\n        condition(\"IdentityReady\", \"False\", \"Down\"),\n        condition(\"ConsoleReady\"),\n        condition(\"WebModelerReady\"),\n      ]),\n      pods: [\n        pod(\"plane-a-management-identity-0\", \"management-identity\", false),\n        ...pods.slice(1),\n      ],\n      config,\n      usage: [],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "hrefOf",
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `plane`, `condition`, `pod`, `pods`, `config` could not be resolved statically."
+        },
+        "planes-planecards--not-read": {
+          "id": "planes-planecards--not-read",
+          "name": "Plane and pods not read",
+          "snippet": "const NotRead = () => (\n  <ComponentCards\n    hrefOf={planeCardHref}\n    onOpen={fn()}\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [condition(\"IdentityReady\")]),\n      pods,\n      config,\n      usage: [],\n      unread: [\"CamundaManagementCluster\", \"Pod\", \"CamundaPlatformConfig\"],\n    })}\n  />\n);",
+          "template": [
+            "const NotRead = () => (\n  <ComponentCards",
+            {
+              "kind": "attr",
+              "arg": "hrefOf",
+              "text": "\n    hrefOf={planeCardHref}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onOpen",
+              "text": "\n    onOpen={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "cards",
+              "text": "\n    cards={planeCards({\n      plane: plane({ oidc: {} }, [condition(\"IdentityReady\")]),\n      pods,\n      config,\n      usage: [],\n      unread: [\"CamundaManagementCluster\", \"Pod\", \"CamundaPlatformConfig\"],\n    })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "hrefOf",
+                "onOpen",
+                "cards"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `plane`, `condition`, `pods`, `config` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

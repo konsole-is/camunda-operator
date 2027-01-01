@@ -1,0 +1,64 @@
+{
+  "components": {
+    "auth-accountmenu": {
+      "id": "auth-accountmenu",
+      "name": "AccountMenu",
+      "path": "./src/components/auth/account-menu.stories.tsx",
+      "import": "import { AccountMenu } from './account-menu';\nimport { PersonProvider } from './person-context';",
+      "stories": {
+        "auth-accountmenu--admin": {
+          "id": "auth-accountmenu--admin",
+          "name": "Admin",
+          "snippet": "const Admin = () => <AccountMenu />;",
+          "template": [
+            "const Admin = () => <AccountMenu",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "auth-accountmenu--cluster-manager": {
+          "id": "auth-accountmenu--cluster-manager",
+          "name": "Cluster manager",
+          "snippet": "const ClusterManager = () => <AccountMenu />;",
+          "template": [
+            "const ClusterManager = () => <AccountMenu",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "auth-accountmenu--long-name-without-spaces": {
+          "id": "auth-accountmenu--long-name-without-spaces",
+          "name": "Long name without spaces",
+          "snippet": "const LongNameWithoutSpaces = () => <AccountMenu />;",
+          "template": [
+            "const LongNameWithoutSpaces = () => <AccountMenu",
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

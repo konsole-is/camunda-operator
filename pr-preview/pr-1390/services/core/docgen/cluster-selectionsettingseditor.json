@@ -1,0 +1,336 @@
+{
+  "components": {
+    "cluster-selectionsettingseditor": {
+      "id": "cluster-selectionsettingseditor",
+      "path": "./src/components/cluster/selection-settings-editor.stories.tsx",
+      "name": "SelectionSettingsEditor",
+      "description": "SelectionSettingsEditor edits the parameters of one selection. fields are\nthe parameterFields of that selection, schema is spec.parameters of its\nregistration. A parameter that the claim cannot change shows its lock\nreason and no editor. An object parameter with properties, such as\noverrides, shows one editor for each property, and a change writes the\nwhole parameter. choices make a parameter pick the names of its\nchoices, whatever its schema. allowed does the same with the choices of\nthe policy. claimed holds the parameters of the selection in the claim.\nIt holds no session: set and reset get claim steps from the root of the\nclaim. invalid gets the error that a parameter shows, as SettingRow\ngives it. errors show at the parameter whose claim path holds them or is\nabove them.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "SelectionSettingsEditor",
+        "exportName": "SelectionSettingsEditor",
+        "filePath": "src/components/cluster/selection-settings-editor.tsx",
+        "props": {
+          "fields": {
+            "name": "fields",
+            "required": true,
+            "type": {
+              "name": "readonly ClusterField[]",
+              "element": {
+                "name": "ClusterField"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "schema": {
+            "name": "schema",
+            "required": true,
+            "type": {
+              "name": "OpenAPISchema | undefined"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "choices": {
+            "name": "choices",
+            "required": false,
+            "type": {
+              "name": "Partial<Record<string, readonly string[]>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "allowed": {
+            "name": "allowed",
+            "required": false,
+            "type": {
+              "name": "Partial<Record<string, readonly Choice[]>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "claimed": {
+            "name": "claimed",
+            "required": false,
+            "type": {
+              "name": "Readonly<Record<string, unknown>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "secrets": {
+            "name": "secrets",
+            "required": false,
+            "type": {
+              "name": "SecretRefs",
+              "element": {
+                "name": "{ name: string; keys: string[]; }"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": false,
+            "type": {
+              "name": "readonly FieldError[]",
+              "element": {
+                "name": "FieldError"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "set": {
+            "name": "set",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[], value: unknown) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "reset": {
+            "name": "reset",
+            "required": true,
+            "type": {
+              "name": "(steps: Step[]) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          },
+          "invalid": {
+            "name": "invalid",
+            "required": false,
+            "type": {
+              "name": "(steps: Step[], message: string | undefined) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/selection-settings-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "fields": {
+          "name": "fields",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly ClusterField[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ClusterField"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly ClusterField[]"
+            }
+          }
+        },
+        "schema": {
+          "name": "schema",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "OpenAPISchema | undefined"
+          },
+          "table": {
+            "type": {
+              "summary": "OpenAPISchema | undefined"
+            }
+          }
+        },
+        "choices": {
+          "name": "choices",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Partial<Record<string, readonly string[]>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Partial<Record<string, readonly string[]>>"
+            }
+          }
+        },
+        "allowed": {
+          "name": "allowed",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Partial<Record<string, readonly Choice[]>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Partial<Record<string, readonly Choice[]>>"
+            }
+          }
+        },
+        "claimed": {
+          "name": "claimed",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "Readonly<Record<string, unknown>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Readonly<Record<string, unknown>>"
+            }
+          }
+        },
+        "secrets": {
+          "name": "secrets",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "SecretRefs",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ name: string; keys: string[]; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "SecretRefs"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly FieldError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "FieldError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly FieldError[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "set": {
+          "name": "set",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[], value: unknown) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], value: unknown) => void"
+            }
+          }
+        },
+        "reset": {
+          "name": "reset",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(steps: Step[]) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[]) => void"
+            }
+          }
+        },
+        "invalid": {
+          "name": "invalid",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(steps: Step[], message: string | undefined) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(steps: Step[], message: string | undefined) => void"
+            }
+          }
+        }
+      }
+    }
+  }
+}
