@@ -1,0 +1,49 @@
+{
+  "components": {
+    "setup-presets-cannotsetsection": {
+      "id": "setup-presets-cannotsetsection",
+      "path": "./src/components/setup/presets/cannot-set-section.stories.tsx",
+      "name": "CannotSetSection",
+      "description": "CannotSetSection lists the fields that a preset of kind cannot set.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "CannotSetSection",
+        "exportName": "CannotSetSection",
+        "filePath": "src/components/setup/presets/cannot-set-section.tsx",
+        "props": {
+          "kind": {
+            "name": "kind",
+            "required": true,
+            "type": {
+              "name": "\"CamundaClusterPreset\""
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/presets/cannot-set-section.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "kind": {
+          "name": "kind",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "\"CamundaClusterPreset\""
+          },
+          "table": {
+            "type": {
+              "summary": "\"CamundaClusterPreset\""
+            }
+          }
+        }
+      }
+    }
+  }
+}
