@@ -131,7 +131,9 @@ func buildComponent(in Input, name string) (*component.Component, error) {
 		WithMutation(tokenClaimsMutation(in)).
 		WithMutation(audiencesMutation(in)).
 		WithMutation(compat89TokenSettingsMutation(in)).
-		WithMutation(workloadmutations.Mutations(in.workload(name), optimizeContainer)...).
+		WithMutation(workloadmutations.Mutations(
+			in.workload(name), optimizeContainer, discoveryLabels(in, name),
+		)...).
 		Build()
 	if err != nil {
 		return nil, err

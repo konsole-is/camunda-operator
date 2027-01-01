@@ -23,9 +23,11 @@ import (
 	"slices"
 	"strconv"
 
+	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	k8slabels "k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -106,9 +108,9 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 
 	managed := JobLabels(in.OwnerLabel, in.Target.ClusterName)
 
-	// The pods look like broker pods to a topology spread constraint, so the
-	// recreated volumes land where the brokers can schedule afterwards.
-	podLabels := labels.Merge(in.Target.StatefulSet.Spec.Template.Labels, managed)
+	// The pod keeps the other labels of its broker, so a placement rule that
+	// selects the brokers by one of those counts this pod too.
+	podLabels := labels.Merge(brokerPodLabels(in.Target.StatefulSet, in.Ordinal), managed)
 
 	pod := *in.Target.StatefulSet.Spec.Template.Spec.DeepCopy()
 	pod.RestartPolicy = corev1.RestartPolicyNever
@@ -117,7 +119,11 @@ func BuildJob(in JobInput) (*batchv1.Job, error) {
 	// container mounts, and without it the restore cannot reach the backup
 	// store over TLS.
 	pod.InitContainers = keepTrustStore(pod.InitContainers)
-	pod.TopologySpreadConstraints = spreadOverRestorePods(pod.TopologySpreadConstraints, in.OwnerLabel)
+	// A rule can select some of the brokers only.
+	for ordinal := range in.Target.Brokers {
+		broker := brokerPodLabels(in.Target.StatefulSet, ordinal)
+		placeLikeBrokers(&pod, broker, labels.Merge(broker, managed, jobPodLabels))
+	}
 	pod.Volumes = append(
 		slices.Clone(pod.Volumes),
 		corev1.Volume{
@@ -255,6 +261,18 @@ func overrideEnv(broker []corev1.EnvVar, overrides ...corev1.EnvVar) []corev1.En
 	return env
 }
 
+// brokerPodLabels returns the labels of the broker pod with the given ordinal,
+// with the labels that Kubernetes sets on a pod of a StatefulSet.
+func brokerPodLabels(brokers *appsv1.StatefulSet, ordinal int32) map[string]string {
+	index := strconv.Itoa(int(ordinal))
+
+	return labels.Merge(brokers.Spec.Template.Labels, map[string]string{
+		appsv1.StatefulSetPodNameLabel:  brokers.Name + "-" + index,
+		appsv1.PodIndexLabel:            index,
+		appsv1.StatefulSetRevisionLabel: brokers.Status.UpdateRevision,
+	})
+}
+
 func keepTrustStore(containers []corev1.Container) []corev1.Container {
 	for _, c := range containers {
 		if c.Name == components.InitContainerTrustStore {
@@ -265,29 +283,163 @@ func keepTrustStore(containers []corev1.Container) []corev1.Container {
 	return nil
 }
 
-// spreadOverRestorePods keeps the broker spread constraints but selects the
-// restore pods. A selector of the broker component counts no restore pod, so
-// every restore pod can land in one zone. With a WaitForFirstConsumer storage
-// class the recreated volumes then bind in that zone, and the brokers cannot
-// spread over them afterwards.
-func spreadOverRestorePods(
-	constraints []corev1.TopologySpreadConstraint,
-	owner labels.Owner,
-) []corev1.TopologySpreadConstraint {
-	if len(constraints) == 0 {
-		return nil
+// jobPodLabels holds the labels that Kubernetes sets on the pod of a Job. Their
+// values are empty here, because Kubernetes sets another value for each Job.
+var jobPodLabels = map[string]string{
+	batchv1.JobNameLabel:       "",
+	batchv1.ControllerUidLabel: "",
+	"job-name":                 "",
+	"controller-uid":           "",
+}
+
+// placeLikeBrokers makes each placement rule of pod count the restore pods if
+// and only if it counts the brokers. Without it, the recreated volumes can land
+// where the brokers cannot start: with a WaitForFirstConsumer storage class, a
+// volume binds where its restore pod runs.
+//
+// The scheduler does not count a pod that completed, so the rules hold only
+// between restore pods that run at the same time. pod must share no rule with
+// the StatefulSet.
+func placeLikeBrokers(pod *corev1.PodSpec, brokerLabels, restoreLabels map[string]string) {
+	for i := range pod.TopologySpreadConstraints {
+		constraint := &pod.TopologySpreadConstraints[i]
+		constraint.MatchLabelKeys = resolveMatchKeys(
+			constraint.LabelSelector, constraint.MatchLabelKeys, metav1.LabelSelectorOpIn, brokerLabels, restoreLabels,
+		)
+		constraint.LabelSelector = selectRestorePodsAsBrokers(constraint.LabelSelector, brokerLabels, restoreLabels)
 	}
 
-	retargeted := make([]corev1.TopologySpreadConstraint, 0, len(constraints))
-	for _, constraint := range constraints {
-		constraint.LabelSelector = &metav1.LabelSelector{MatchLabels: JobSelector(owner)}
-		// A Job stamps a per-Job identity label onto its pods, so a match
-		// label key that keeps the broker pods together keeps restore pods apart.
-		constraint.MatchLabelKeys = nil
-		retargeted = append(retargeted, constraint)
+	placeTerm := func(term *corev1.PodAffinityTerm) {
+		term.MatchLabelKeys = resolveMatchKeys(
+			term.LabelSelector, term.MatchLabelKeys, metav1.LabelSelectorOpIn, brokerLabels, restoreLabels,
+		)
+		term.MismatchLabelKeys = resolveMatchKeys(
+			term.LabelSelector, term.MismatchLabelKeys, metav1.LabelSelectorOpNotIn, brokerLabels, restoreLabels,
+		)
+		term.LabelSelector = selectRestorePodsAsBrokers(term.LabelSelector, brokerLabels, restoreLabels)
+	}
+	placeTerms := func(required []corev1.PodAffinityTerm, preferred []corev1.WeightedPodAffinityTerm) {
+		for i := range required {
+			placeTerm(&required[i])
+		}
+		for i := range preferred {
+			placeTerm(&preferred[i].PodAffinityTerm)
+		}
+	}
+	if pod.Affinity == nil {
+		return
+	}
+	if rules := pod.Affinity.PodAffinity; rules != nil {
+		placeTerms(
+			rules.RequiredDuringSchedulingIgnoredDuringExecution,
+			rules.PreferredDuringSchedulingIgnoredDuringExecution,
+		)
+	}
+	if rules := pod.Affinity.PodAntiAffinity; rules != nil {
+		placeTerms(
+			rules.RequiredDuringSchedulingIgnoredDuringExecution,
+			rules.PreferredDuringSchedulingIgnoredDuringExecution,
+		)
+	}
+}
+
+// resolveMatchKeys returns the keys of a broker rule that mean the same on a
+// restore pod. Kubernetes takes the value of such a key from the pod that it
+// places, and it ignores a key that the pod does not have. A key with another
+// value on the brokers goes into selector, with that value and operator.
+func resolveMatchKeys(
+	selector *metav1.LabelSelector,
+	keys []string,
+	operator metav1.LabelSelectorOperator,
+	brokerLabels, restoreLabels map[string]string,
+) []string {
+	// Kubernetes refuses these keys on a rule without a selector.
+	if selector == nil {
+		return keys
 	}
 
-	return retargeted
+	var same []string
+	for _, key := range keys {
+		value, onBroker := brokerLabels[key]
+		restoreValue, onRestore := restoreLabels[key]
+		switch {
+		case onBroker && value != restoreValue:
+			selector.MatchExpressions = append(selector.MatchExpressions, metav1.LabelSelectorRequirement{
+				Key: key, Operator: operator, Values: []string{value},
+			})
+		case onBroker || !onRestore:
+			same = append(same, key)
+		}
+	}
+
+	return same
+}
+
+// selectRestorePodsAsBrokers returns a selector for the pods of selector that
+// has the pods with the labels restoreLabels if and only if it has the brokers.
+// restoreLabels must hold each key of brokerLabels.
+func selectRestorePodsAsBrokers(
+	selector *metav1.LabelSelector,
+	brokerLabels, restoreLabels map[string]string,
+) *metav1.LabelSelector {
+	parsed, err := metav1.LabelSelectorAsSelector(selector)
+	if err != nil {
+		return selector
+	}
+	hasBrokers := parsed.Matches(k8slabels.Set(brokerLabels))
+	if hasBrokers == parsed.Matches(k8slabels.Set(restoreLabels)) {
+		return selector
+	}
+	if !hasBrokers {
+		narrower := selector.DeepCopy()
+		narrower.MatchExpressions = append(narrower.MatchExpressions, metav1.LabelSelectorRequirement{
+			Key: labels.ComponentKey, Operator: metav1.LabelSelectorOpNotIn, Values: []string{ComponentRestore},
+		})
+
+		return narrower
+	}
+
+	wider := selector.DeepCopy()
+	for _, key := range slices.Sorted(maps.Keys(selector.MatchLabels)) {
+		value := selector.MatchLabels[key]
+		if value == restoreLabels[key] {
+			continue
+		}
+		delete(wider.MatchLabels, key)
+		wider.MatchExpressions = append(wider.MatchExpressions, metav1.LabelSelectorRequirement{
+			Key: key, Operator: metav1.LabelSelectorOpIn, Values: []string{value},
+		})
+	}
+
+	var expressions []metav1.LabelSelectorRequirement
+	for _, expression := range wider.MatchExpressions {
+		value, found := restoreLabels[expression.Key]
+		switch expression.Operator {
+		case metav1.LabelSelectorOpIn:
+			if !slices.Contains(expression.Values, value) {
+				expression.Values = append(expression.Values, value)
+			}
+		case metav1.LabelSelectorOpNotIn:
+			expression.Values = slices.DeleteFunc(expression.Values, func(v string) bool { return found && v == value })
+			if len(expression.Values) == 0 {
+				continue
+			}
+		case metav1.LabelSelectorOpDoesNotExist:
+			if found {
+				continue
+			}
+		}
+		expressions = append(expressions, expression)
+	}
+	// An empty selector counts no pod in a topology spread constraint.
+	if len(wider.MatchLabels) == 0 && len(expressions) == 0 {
+		expressions = []metav1.LabelSelectorRequirement{
+			{Key: "camunda.io/on-no-pod", Operator: metav1.LabelSelectorOpDoesNotExist},
+		}
+	}
+	wider.MatchExpressions = expressions
+
+	return wider
 }
 
 // JobSelector returns the labels that select the Jobs that BuildJob renders for

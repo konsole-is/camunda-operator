@@ -26,6 +26,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // workloadMutationNames are the mutations of every process, in registration
@@ -35,8 +36,8 @@ var workloadMutationNames = []string{
 	MutationServiceAccountHash, MutationSecrets, MutationTrustStore,
 }
 
-// A process without overrides registers every mutation and fires none: the
-// preview is the base workload only.
+// A process without overrides fires no mutation but SchedulingConstraints,
+// which makes its pods prefer separate nodes.
 func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 	t.Parallel()
 
@@ -53,11 +54,18 @@ func TestMutationsAreGatedOffWithoutOverrides(t *testing.T) {
 
 		firing, err := pc.Component.FiringSet()
 		require.NoError(t, err)
-		assert.Empty(t, firing, pc.Process.Component)
+		assert.Equal(t, []string{MutationSchedulingConstraints}, firing, pc.Process.Component)
 
 		template := previewedPodTemplate(t, previewObjects(t, pc.Component))
 		assert.Empty(t, template.Spec.Containers[0].Resources, pc.Process.Component)
-		assert.Nil(t, template.Spec.Affinity, pc.Process.Component)
+		assert.Equal(
+			t,
+			&corev1.Affinity{
+				PodAntiAffinity: scheduling.PreferSeparateNodes(discoveryLabels(in.Cluster, pc.Process.Component)),
+			},
+			template.Spec.Affinity,
+			pc.Process.Component,
+		)
 		assert.Empty(t, template.Spec.Tolerations, pc.Process.Component)
 		// The connectors name the default account in the base workload, so
 		// that an apply moves them off an account they ran under before.
@@ -138,15 +146,16 @@ func TestMutationsFireOnOverrides(t *testing.T) {
 	)
 
 	// The gateway inherits the preset resources and the cluster pod labels
-	// but has no scheduling of its own and the cluster sets none. It reads
-	// the same Elasticsearch, so TrustStore fires on it too.
+	// but has no scheduling of its own and the cluster sets none, so it keeps
+	// the default rule only. It reads the same Elasticsearch, so TrustStore
+	// fires on it too.
 	gateway, err := byName[ComponentGateway].Component.FiringSet()
 	require.NoError(t, err)
 	assert.Equal(
 		t,
 		[]string{
-			MutationResources, MutationPodMetadata, MutationServiceAccount, MutationServiceAccountHash,
-			MutationTrustStore,
+			MutationResources, MutationSchedulingConstraints, MutationPodMetadata, MutationServiceAccount,
+			MutationServiceAccountHash, MutationTrustStore,
 		},
 		gateway,
 	)
@@ -178,7 +187,7 @@ func TestVolumeRetentionMutation(t *testing.T) {
 
 	firing, err := comps[0].Component.FiringSet()
 	require.NoError(t, err)
-	assert.Equal(t, []string{MutationVolumeRetention}, firing)
+	assert.Equal(t, []string{MutationSchedulingConstraints, MutationVolumeRetention}, firing)
 
 	for _, obj := range previewObjects(t, comps[0].Component) {
 		if sts, ok := obj.(*appsv1.StatefulSet); ok {

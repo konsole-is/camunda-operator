@@ -66,6 +66,18 @@ describe("editorOf", () => {
       "zeebe.scheduling.nodeAffinity",
       { kind: "yaml", schema: fullSchemas.nodeAffinity },
     ],
+    [
+      "zeebe.scheduling.podAntiAffinity",
+      {
+        kind: "yaml",
+        schema: fullSchemas.podAntiAffinity,
+        emptyMapIsValue: true,
+      },
+    ],
+    [
+      "zeebe.scheduling.topologySpreadConstraints",
+      { kind: "yaml", schema: fullSchemas.topologySpreadConstraints },
+    ],
     ["extraEnvFrom", { kind: "yaml", schema: fullSchemas.extraEnvFrom }],
     ["externalUrl", { kind: "text" }],
     [
@@ -678,6 +690,14 @@ describe("the claim value of each editor", () => {
     ["secretRef", { kind: "secretRef" }, undefined],
   ])("an empty %s is a reset", (_, editor, input) => {
     expect(claimValueOf(editor, input)).toBeUndefined();
+  });
+
+  it("keeps an empty map that means something else than unset", () => {
+    const editor: SettingEditor = { kind: "yaml", emptyMapIsValue: true };
+    expect(claimValueOf(editor, {})).toEqual({});
+    expect(claimValueOf(editor, undefined)).toBeUndefined();
+    expect(claimValueOf(editor, null)).toBeUndefined();
+    expect(claimValueOf(editor, [])).toBeUndefined();
   });
 
   it.each<[SettingEditor, unknown]>([

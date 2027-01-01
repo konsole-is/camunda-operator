@@ -1,5 +1,6 @@
 import type { FieldSchema } from "@/generated/fieldschema";
 import type { OpenAPISchema } from "@/lib/schema";
+import { EMPTY_MAP_IS_VALUE } from "./empty-map";
 import { fullSchemaOf } from "./schema";
 
 /** SettingEditor is the editor of one setting and what it needs. */
@@ -15,7 +16,7 @@ export type SettingEditor =
   | { kind: "keyValue"; format?: KeyValueFormat }
   | { kind: "tolerations" }
   | { kind: "secretRef" }
-  | { kind: "yaml"; schema?: OpenAPISchema };
+  | { kind: "yaml"; schema?: OpenAPISchema; emptyMapIsValue?: true };
 
 /**
  * KeyValueFormat is the rule of Kubernetes for a map of strings: "label"
@@ -51,7 +52,7 @@ type YamlEditor = Extract<SchemaEditor, { kind: "yaml" }>;
  *     or its requests or limits do not take the shape that this editor
  *     writes.
  *  3. Without openAPI, a field of fullSchemaOf: YAML checked against that
- *     schema.
+ *     schema. For podAntiAffinity an empty map is a value.
  *  4. An enum: a select of its values. A boolean: a toggle. An integer or a
  *     number: a number in its range. A string or an int-or-string: text.
  *  5. An object: a map of strings, with the rules of Kubernetes for the
@@ -84,7 +85,12 @@ export function editorOf(
     if (byName && (!openAPI || byName.fits(openAPI)))
       return kept(byName.editor, value, openAPI ?? openAPIOf(schema));
     const full = openAPI ? undefined : fullSchemaOf(path);
-    if (full) return { kind: "yaml", schema: full };
+    if (full)
+      return {
+        kind: "yaml",
+        schema: full,
+        ...(EMPTY_MAP_IS_VALUE.has(last) && { emptyMapIsValue: true }),
+      };
   }
   return schemaEditorOf(schema, {
     choices,
@@ -376,11 +382,12 @@ export function fieldSchemaFromOpenAPI(
 
 /**
  * claimValueOf returns the claim value of an editor input, or undefined for
- * an empty input, which resets the field: an empty string, a number that is
- * not finite, an empty list, an empty YAML map, resources without a request
- * or a limit, and no Secret reference. A toggle keeps false, a list of
- * choices keeps an empty list, and a map of strings keeps {}. Resources
- * drop an empty requests or limits.
+ * an empty input, which resets the field: an empty string or a number that
+ * is not finite outside YAML, an empty list outside choices, an empty YAML
+ * map unless the editor has emptyMapIsValue, resources without a request or
+ * a limit, and no Secret reference. A toggle keeps false, a list of choices
+ * keeps an empty list, and a map of strings keeps {}. Resources drop an
+ * empty requests or limits.
  */
 export function claimValueOf(editor: SettingEditor, value: unknown): unknown {
   switch (editor.kind) {
@@ -399,6 +406,9 @@ export function claimValueOf(editor: SettingEditor, value: unknown): unknown {
     case "choices":
     case "keyValue":
       return value;
+    case "yaml":
+      if (editor.emptyMapIsValue && isObject(value)) return value;
+      return isEmpty(value) ? undefined : value;
     default:
       return isEmpty(value) ? undefined : value;
   }

@@ -122,7 +122,7 @@ func (in Input) buildDeployment(
 	}
 
 	return deployment.NewBuilder(object).
-		WithMutation(workloadmutations.Mutations(workload, container.Name)...).
+		WithMutation(workloadmutations.Mutations(workload, container.Name, discoveryLabels(in, comp))...).
 		WithMutation(mutations...).
 		Build()
 }
@@ -141,8 +141,7 @@ func budgetWorkload(
 	selector := discoveryLabels(in, comp)
 	if keycloak := in.Cluster.Spec.IdentityProvider.Keycloak; comp == ComponentKeycloak && keycloak != nil {
 		budgetSpec = keycloak.PodDisruptionBudget
-		// The pods of a KeycloakRealmImport carry the discovery labels too.
-		selector[keycloakAppLabel] = keycloakApp
+		selector = keycloakSelector(in)
 	}
 
 	return disruptionbudget.Workload{

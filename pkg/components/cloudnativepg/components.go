@@ -41,6 +41,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
@@ -440,9 +441,26 @@ func clusterMutations(
 			Feature: feature.NewBooleanGate(values.Scheduling != nil),
 			Mutate: func(m *cnpgcluster.Mutator) error {
 				m.Edit(func(c *cnpgv1.Cluster) error {
-					c.Spec.Affinity.NodeAffinity = values.Scheduling.NodeAffinity
-					c.Spec.Affinity.AdditionalPodAffinity = values.Scheduling.PodAffinity
-					c.Spec.Affinity.Tolerations = values.Scheduling.Tolerations
+					// The discovery labels do not fit here. The cluster of a
+					// recovery shares them with the one that it replaces, and
+					// the Jobs that create the volumes do not carry them.
+					constraints := scheduling.ForPods(
+						values.Scheduling, map[string]string{CNPGClusterNameLabel: c.Name},
+					)
+					c.Spec.Affinity.Tolerations = constraints.Tolerations
+					c.Spec.TopologySpreadConstraints = constraints.TopologySpreadConstraints
+					if constraints.Affinity == nil {
+						return nil
+					}
+
+					c.Spec.Affinity.NodeAffinity = constraints.Affinity.NodeAffinity
+					c.Spec.Affinity.AdditionalPodAffinity = constraints.Affinity.PodAffinity
+					if constraints.Affinity.PodAntiAffinity != nil {
+						// CloudNativePG adds a rule for separate nodes, and it
+						// keeps that rule beside the additional ones.
+						c.Spec.Affinity.EnablePodAntiAffinity = new(false)
+						c.Spec.Affinity.AdditionalPodAntiAffinity = constraints.Affinity.PodAntiAffinity
+					}
 					return nil
 				})
 				return nil

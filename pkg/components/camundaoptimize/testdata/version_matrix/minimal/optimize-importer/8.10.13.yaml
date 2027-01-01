@@ -51,6 +51,16 @@ spec:
         camunda.io/optimize-uid: ""
         camunda.io/storage-claim: camunda-storage-41e5bf07b51daa6ba0ef1a72ebaa11585bd23e11
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: my-cluster
+                  camunda.io/component: optimize-importer
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_PROFILES_ACTIVE

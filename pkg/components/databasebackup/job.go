@@ -37,6 +37,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 const (
@@ -224,15 +225,8 @@ func podTemplate(
 		},
 	}
 
-	if pod.Scheduling != nil {
-		template.Spec.Tolerations = pod.Scheduling.Tolerations
-		if pod.Scheduling.NodeAffinity != nil || pod.Scheduling.PodAffinity != nil {
-			template.Spec.Affinity = &corev1.Affinity{
-				NodeAffinity: pod.Scheduling.NodeAffinity,
-				PodAffinity:  pod.Scheduling.PodAffinity,
-			}
-		}
-	}
+	// The Job runs one pod, so there is no set of pods to spread or to select.
+	scheduling.ForPods(pod.Scheduling, nil).SetOn(&template.Spec)
 
 	return template
 }

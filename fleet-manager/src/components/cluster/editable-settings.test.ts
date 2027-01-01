@@ -121,6 +121,19 @@ describe("settingsOf", () => {
     });
   });
 
+  it("an empty podAntiAffinity goes into the claim and shows as its value", () => {
+    const at = "scheduling.podAntiAffinity";
+    const unset = setting(processSettings("zeebe", "zeebe", {}), at);
+    expect(settingChange(unset, {}).value).toEqual({});
+    const off = setting(
+      processSettings("zeebe", "zeebe", {
+        claim: { cluster: { zeebe: { scheduling: { podAntiAffinity: {} } } } },
+      }),
+      at,
+    );
+    expect(off).toMatchObject({ value: {}, claimSet: true });
+  });
+
   it("a value that the editor of a field cannot keep opens as YAML", () => {
     const toleration = { key: "spot", operator: "Exists", extra: true };
     const tolerations = setting(

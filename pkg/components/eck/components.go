@@ -36,6 +36,7 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/accounthash"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/eckelasticsearch"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/searchconfig"
 )
@@ -309,14 +310,8 @@ func elasticsearchMutations(
 			Feature: feature.NewBooleanGate(values.Scheduling != nil),
 			Mutate: func(m *eckelasticsearch.Mutator) error {
 				m.Edit(func(es *esv1.Elasticsearch) error {
-					pod := &es.Spec.NodeSets[0].PodTemplate.Spec
-					if values.Scheduling.NodeAffinity != nil || values.Scheduling.PodAffinity != nil {
-						pod.Affinity = &corev1.Affinity{
-							NodeAffinity: values.Scheduling.NodeAffinity,
-							PodAffinity:  values.Scheduling.PodAffinity,
-						}
-					}
-					pod.Tolerations = values.Scheduling.Tolerations
+					constraints := scheduling.ForOperatorPods(values.Scheduling, discoveryLabels(server))
+					constraints.SetOn(&es.Spec.NodeSets[0].PodTemplate.Spec)
 					return nil
 				})
 				return nil

@@ -25,10 +25,10 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/editors"
 	"github.com/sourcehawk/operator-component-framework/pkg/mutation/selectors"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/deployment"
-	corev1 "k8s.io/api/core/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // The names of the mutations, in registration order. They match the mutation
@@ -37,8 +37,10 @@ const (
 	// MutationResources sets the container resources (resources of the
 	// component block).
 	MutationResources = "Resources"
-	// MutationSchedulingConstraints sets the affinity and the tolerations of
-	// the pods (scheduling of the component block).
+	// MutationSchedulingConstraints sets the affinity, the tolerations, and the
+	// topology spread of the pods (scheduling of the component block). When
+	// scheduling sets no podAntiAffinity, it adds the default rule that prefers
+	// separate nodes.
 	MutationSchedulingConstraints = "SchedulingConstraints"
 	// MutationPodMetadata adds the user pod labels and annotations of the
 	// component block; a discovery label always wins.
@@ -51,11 +53,14 @@ const (
 	MutationExtraEnvFrom = "ExtraEnvFrom"
 )
 
-// Mutations returns the override mutations of spec, each gated on its field.
-// A Deployment registers all of them, so a component with no overrides renders
-// the base workload only. container is the container that the resource and
-// environment mutations edit; a sidecar keeps what it was rendered with.
-func Mutations(spec v1.WorkloadSpec, container string) []deployment.Mutation {
+// Mutations returns the override mutations of spec, each but
+// SchedulingConstraints gated on its field. SchedulingConstraints has no gate,
+// because it also sets the default rule. A Deployment registers all of them.
+// container is the container that the resource and environment mutations edit; a
+// sidecar keeps what it was rendered with. selector is the pod selector of the
+// Deployment. A podAntiAffinity term or a topology spread constraint without a
+// label selector gets it.
+func Mutations(spec v1.WorkloadSpec, container string, selector map[string]string) []deployment.Mutation {
 	return []deployment.Mutation{
 		{
 			Name:    MutationResources,
@@ -69,17 +74,10 @@ func Mutations(spec v1.WorkloadSpec, container string) []deployment.Mutation {
 			},
 		},
 		{
-			Name:    MutationSchedulingConstraints,
-			Feature: feature.NewBooleanGate(spec.Scheduling != nil),
+			Name: MutationSchedulingConstraints,
 			Mutate: func(m *deployment.Mutator) error {
 				m.EditPodSpec(func(pod *editors.PodSpecEditor) error {
-					if spec.Scheduling.NodeAffinity != nil || spec.Scheduling.PodAffinity != nil {
-						pod.Raw().Affinity = &corev1.Affinity{
-							NodeAffinity: spec.Scheduling.NodeAffinity,
-							PodAffinity:  spec.Scheduling.PodAffinity,
-						}
-					}
-					pod.Raw().Tolerations = spec.Scheduling.Tolerations
+					scheduling.ForWorkload(spec.Scheduling, selector).SetOn(pod.Raw())
 					return nil
 				})
 				return nil

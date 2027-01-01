@@ -528,6 +528,54 @@ func TestPodLabelsDoNotOverrideDiscoveryLabels(t *testing.T) {
 	assert.Equal(t, "platform", inherited["team"])
 }
 
+// CloudNativePG adds a rule for separate nodes itself. A podAntiAffinity of the
+// settings replaces it, and one that is empty turns it off.
+func TestAPodAntiAffinityReplacesTheRuleOfCloudNativePG(t *testing.T) {
+	t.Parallel()
+
+	own := &metav1.LabelSelector{MatchLabels: map[string]string{"cnpg.io/cluster": "my-cluster-db"}}
+
+	for name, tc := range map[string]struct {
+		rules   *corev1.PodAntiAffinity
+		enabled *bool
+		want    *corev1.PodAntiAffinity
+	}{
+		"absent": {},
+		"empty":  {&corev1.PodAntiAffinity{}, new(false), &corev1.PodAntiAffinity{}},
+		"with a rule": {
+			&corev1.PodAntiAffinity{RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname},
+			}},
+			new(false),
+			&corev1.PodAntiAffinity{RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname, LabelSelector: own},
+			}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			spread := corev1.TopologySpreadConstraint{
+				MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+			}
+			f := goldenRealisticDatabaseServer()
+			f.settings.Scheduling = &v1.SchedulingSpec{
+				PodAntiAffinity:           tc.rules,
+				TopologySpreadConstraints: []corev1.TopologySpreadConstraint{spread},
+			}
+			server, values := f.resolve(t)
+			comp, _, err := ClusterComponent(server, values, RequestedStorage{}, nil, "", "", 0)
+			require.NoError(t, err)
+
+			cluster := previewCluster(t, comp)
+			assert.Equal(t, tc.enabled, cluster.Spec.Affinity.EnablePodAntiAffinity)
+			assert.Equal(t, tc.want, cluster.Spec.Affinity.AdditionalPodAntiAffinity)
+			spread.LabelSelector = own
+			assert.Equal(t, []corev1.TopologySpreadConstraint{spread}, cluster.Spec.TopologySpreadConstraints)
+		})
+	}
+}
+
 // The image of a server is the image repository of the settings, tagged with
 // the major version, so a mirror publishes the same tags.
 func TestClusterImageComesFromTheSettings(t *testing.T) {

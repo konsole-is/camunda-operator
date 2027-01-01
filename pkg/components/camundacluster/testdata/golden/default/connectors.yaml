@@ -69,6 +69,16 @@ spec:
         company.com/team: automation-ops
         team: platform
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: my-cluster
+                  camunda.io/component: connectors
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLIENT_MODE

@@ -55,6 +55,16 @@ spec:
         camunda.io/component: gateway
         camunda.io/storage-claim: camunda-storage-80453ab6cb75a501d29caa39301c01f47f6acacd
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/cluster: my-cluster
+                  camunda.io/component: gateway
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: CAMUNDA_CLUSTER_NAME

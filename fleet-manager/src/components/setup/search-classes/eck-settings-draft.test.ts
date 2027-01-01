@@ -44,6 +44,37 @@ describe("eckSpecOf", () => {
     ).not.toHaveProperty("persistentVolumeClaimRetentionPolicy");
   });
 
+  it("writes the rules that spread the pods, and an empty rule that turns the default off", () => {
+    const zones = [
+      {
+        maxSkew: 1,
+        topologyKey: "topology.kubernetes.io/zone",
+        whenUnsatisfiable: "DoNotSchedule",
+      },
+    ];
+    const on = eckSpecOf(
+      {},
+      {
+        ...eckDraftOf(undefined),
+        podAntiAffinity: {},
+        topologySpreadConstraints: zones,
+      },
+    );
+    expect(on.scheduling).toEqual({
+      podAntiAffinity: {},
+      topologySpreadConstraints: zones,
+    });
+
+    const draft = eckDraftOf({ spec: on } as ECKSettings);
+    expect(draft).toMatchObject({
+      podAntiAffinity: {},
+      topologySpreadConstraints: zones,
+    });
+    draft.podAntiAffinity = undefined;
+    draft.topologySpreadConstraints = [];
+    expect(eckSpecOf(on, draft).scheduling).toEqual({});
+  });
+
   it("writes a keystore Secret with its entries as a list", () => {
     expect(
       eckSpecOf(

@@ -155,11 +155,21 @@ describe("cloudNativePGUpdateChange", () => {
     ).not.toHaveProperty("parameters");
   });
 
+  it("writes an empty pod anti-affinity, which turns the default rule off", () => {
+    const base = full();
+    const draft = cloudNativePGDraftOf(base);
+    draft.podAntiAffinity = {};
+    const spec = cloudNativePGSpecOf(base.spec, draft);
+    expect(spec.scheduling?.podAntiAffinity).toEqual({});
+    expect(cloudNativePGDraftOf({ ...base, spec }).podAntiAffinity).toEqual({});
+  });
+
   it("adds no block for a field that the user added and removed again", () => {
     const base = full();
     delete base.spec.scheduling;
     const draft = cloudNativePGDraftOf(base);
     draft.tolerations = [];
+    draft.topologySpreadConstraints = [];
     expect(
       cloudNativePGUpdateChange(base, draft).apply[0].spec,
     ).not.toHaveProperty("scheduling");
@@ -406,6 +416,30 @@ const CONTROL_EDITS: readonly [
       };
     },
     ["scheduling.podAffinity"],
+  ],
+  [
+    "pod anti-affinity",
+    (d) => {
+      d.podAntiAffinity = {
+        requiredDuringSchedulingIgnoredDuringExecution: [
+          { topologyKey: "kubernetes.io/hostname" },
+        ],
+      };
+    },
+    ["scheduling.podAntiAffinity"],
+  ],
+  [
+    "topology spread constraints",
+    (d) => {
+      d.topologySpreadConstraints = [
+        {
+          maxSkew: 1,
+          topologyKey: "topology.kubernetes.io/zone",
+          whenUnsatisfiable: "DoNotSchedule",
+        },
+      ];
+    },
+    ["scheduling.topologySpreadConstraints"],
   ],
   [
     "pod labels",

@@ -38,6 +38,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/credentials"
 	"github.com/konsole-is/camunda-operator/pkg/objectstore"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 	"github.com/konsole-is/camunda-operator/pkg/snapshotrepository"
 )
 
@@ -584,6 +585,73 @@ func TestPodLabelsDoNotOverrideDiscoveryLabels(t *testing.T) {
 	assert.Equal(t, "my-cluster-es", labels["camunda.io/search-server"])
 	assert.Equal(t, "elasticsearch", labels["camunda.io/component"])
 	assert.Equal(t, "platform", labels["team"])
+}
+
+// ECK adds its rule for separate nodes only to a pod without an affinity, so a
+// block that sets another affinity needs an equal rule from the operator.
+func TestElasticsearchPodsPreferSeparateNodes(t *testing.T) {
+	t.Parallel()
+
+	own := map[string]string{"camunda.io/search-server": "my-cluster-es", "camunda.io/component": "elasticsearch"}
+	nodeAffinity := &corev1.NodeAffinity{}
+	podAffinity := &corev1.PodAffinity{}
+	tolerations := []corev1.Toleration{{Key: "dedicated", Operator: corev1.TolerationOpExists}}
+
+	for name, tc := range map[string]struct {
+		scheduling *v1.SchedulingSpec
+		want       *corev1.Affinity
+	}{
+		"no block":         {nil, nil},
+		"only tolerations": {&v1.SchedulingSpec{Tolerations: tolerations}, nil},
+		"a node affinity": {
+			&v1.SchedulingSpec{NodeAffinity: nodeAffinity},
+			&corev1.Affinity{NodeAffinity: nodeAffinity, PodAntiAffinity: scheduling.PreferSeparateNodes(own)},
+		},
+		"a pod affinity": {
+			&v1.SchedulingSpec{PodAffinity: podAffinity},
+			&corev1.Affinity{PodAffinity: podAffinity, PodAntiAffinity: scheduling.PreferSeparateNodes(own)},
+		},
+		"turned off": {
+			&v1.SchedulingSpec{PodAntiAffinity: &corev1.PodAntiAffinity{}},
+			&corev1.Affinity{PodAntiAffinity: &corev1.PodAntiAffinity{}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			f := goldenMinimal()
+			f.settings.Scheduling = tc.scheduling
+			_, es := renderElasticsearch(t, f, RequestedStorage{}, nil)
+
+			assert.Equal(t, tc.want, es.Spec.NodeSets[0].PodTemplate.Spec.Affinity)
+		})
+	}
+}
+
+// One ECKSettings serves many servers, so its rules cannot name the pods of
+// one.
+func TestElasticsearchRulesSelectThePodsOfTheServer(t *testing.T) {
+	t.Parallel()
+
+	f := goldenMinimal()
+	f.settings.Scheduling = &v1.SchedulingSpec{
+		PodAntiAffinity: &corev1.PodAntiAffinity{
+			RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{
+				{TopologyKey: corev1.LabelHostname},
+			},
+		},
+		TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+			MaxSkew: 1, TopologyKey: corev1.LabelTopologyZone, WhenUnsatisfiable: corev1.DoNotSchedule,
+		}},
+	}
+	_, es := renderElasticsearch(t, f, RequestedStorage{}, nil)
+
+	template := es.Spec.NodeSets[0].PodTemplate
+	terms := template.Spec.Affinity.PodAntiAffinity.RequiredDuringSchedulingIgnoredDuringExecution
+	require.Len(t, terms, 1)
+	assert.Equal(t, template.Labels, terms[0].LabelSelector.MatchLabels)
+	require.Len(t, template.Spec.TopologySpreadConstraints, 1)
+	assert.Equal(t, template.Labels, template.Spec.TopologySpreadConstraints[0].LabelSelector.MatchLabels)
 }
 
 // renderContract renders the SearchConfig of f for storage and registered.

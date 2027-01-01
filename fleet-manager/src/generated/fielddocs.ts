@@ -128,8 +128,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.admin.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.admin.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.admin.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.auth": {
@@ -244,8 +252,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.backup.dump.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.backup.dump.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.backup.dump.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.backup.dump.scratchVolume": {
@@ -348,8 +364,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.connectors.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.connectors.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.connectors.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.connectors.serviceAccount": {
@@ -444,8 +468,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.gateway.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.gateway.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.gateway.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.indexReplicas": {
@@ -528,8 +560,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.operate.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.operate.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.operate.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.pause": {
@@ -568,8 +608,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.secrets": {
@@ -740,8 +788,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.tasklist.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.tasklist.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.tasklist.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.version": {
@@ -816,8 +872,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.zeebe.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.zeebe.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.zeebe.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.zeebe.storageClassName": {
@@ -1018,8 +1082,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.admin.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.admin.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.admin.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.auth": {
@@ -1134,8 +1206,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.backup.dump.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.backup.dump.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.backup.dump.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.backup.dump.scratchVolume": {
@@ -1238,8 +1318,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.connectors.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.connectors.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.connectors.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.connectors.serviceAccount": {
@@ -1334,8 +1422,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.gateway.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.gateway.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.gateway.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.indexReplicas": {
@@ -1418,8 +1514,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.operate.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.operate.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.operate.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.pause": {
@@ -1458,8 +1562,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.secrets": {
@@ -1630,8 +1742,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.tasklist.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.tasklist.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.tasklist.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
@@ -1706,8 +1826,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.zeebe.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.zeebe.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.zeebe.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.zeebe.storageClassName": {
@@ -1784,8 +1912,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.console.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.console.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.console.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.console.serviceAccount": {
@@ -1912,8 +2048,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.hub.restapi.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.hub.restapi.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.restapi.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.hub.serviceAccount": {
@@ -1988,8 +2132,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.hub.websockets.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.hub.websockets.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.hub.websockets.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.hub.websocketsExternalUrl": {
@@ -2088,8 +2240,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.identity.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.identity.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.identity.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.identity.serviceAccount": {
@@ -2189,7 +2349,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.keycloak.scheduling": {
-        "description": "Scheduling constraints of the Keycloak pods.",
+        "description": "Scheduling constraints of the Keycloak pods. The Keycloak Operator\nprefers separate nodes for these pods. From Keycloak 26.4,\ntopologySpreadConstraints replaces that preference, and podAntiAffinity\nonly adds a rule. Before 26.4, podAntiAffinity replaces the preference,\nand topologySpreadConstraints only adds a rule.",
         "anchor": "#managedkeycloakspec"
       },
       "spec.identityProvider.keycloak.scheduling.nodeAffinity": {
@@ -2200,8 +2360,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.identityProvider.keycloak.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.identityProvider.keycloak.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.identityProvider.keycloak.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.identityProvider.keycloak.serviceAccount": {
@@ -2368,8 +2536,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.webModeler.restapi.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.webModeler.restapi.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.webModeler.restapi.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.webModeler.serviceAccount": {
@@ -2444,8 +2620,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.webModeler.websockets.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.webModeler.websockets.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.webModeler.websockets.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.webModeler.websocketsExternalUrl": {
@@ -2888,8 +3072,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.importer.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.importer.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.importer.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.indexReplicas": {
@@ -2976,8 +3168,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.webapp.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.webapp.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.webapp.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "status": {
@@ -3540,8 +3740,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.pod.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.pod.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.pod.scratchVolume": {
@@ -3744,8 +3952,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.pod.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.pod.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.pod.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.pod.scratchVolume": {
@@ -4336,8 +4552,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.dump.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.dump.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.dump.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.dump.scratchVolume": {
@@ -5590,8 +5814,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.attachments.optimize.importer.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.attachments.optimize.importer.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.attachments.optimize.importer.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.attachments.optimize.indexReplicas": {
@@ -5674,8 +5906,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.attachments.optimize.webapp.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.attachments.optimize.webapp.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.attachments.optimize.webapp.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster": {
@@ -5738,8 +5978,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.admin.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.admin.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.admin.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.auth": {
@@ -5854,8 +6102,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.backup.dump.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.backup.dump.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.backup.dump.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.backup.dump.scratchVolume": {
@@ -5958,8 +6214,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.connectors.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.connectors.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.connectors.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.connectors.serviceAccount": {
@@ -6054,8 +6318,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.gateway.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.gateway.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.gateway.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.indexReplicas": {
@@ -6138,8 +6410,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.operate.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.operate.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.operate.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.pause": {
@@ -6178,8 +6458,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.secrets": {
@@ -6350,8 +6638,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.tasklist.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.tasklist.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.tasklist.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.version": {
@@ -6426,8 +6722,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.cluster.zeebe.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.cluster.zeebe.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.cluster.zeebe.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.cluster.zeebe.storageClassName": {
@@ -6652,8 +6956,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.console.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.console.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.console.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.hub": {
@@ -6756,8 +7068,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.hub.restapi.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.hub.restapi.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.restapi.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.hub.websockets": {
@@ -6812,8 +7132,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.hub.websockets.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.hub.websockets.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.hub.websockets.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.hub.websocketsExternalUrl": {
@@ -6908,8 +7236,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.identity.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.identity.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.identity.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.identityProvider": {
@@ -6996,8 +7332,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.identityProvider.keycloak.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.identityProvider.keycloak.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.identityProvider.keycloak.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.identityProvider.oidc": {
@@ -7104,8 +7448,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.webModeler.restapi.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.webModeler.restapi.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.webModeler.restapi.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.webModeler.websockets": {
@@ -7160,8 +7512,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.management.webModeler.websockets.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.management.webModeler.websockets.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.management.webModeler.websockets.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.management.webModeler.websocketsExternalUrl": {
@@ -7852,8 +8212,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.storageClassName": {
@@ -7938,8 +8306,16 @@ export const fieldDocs: FieldDocs = {
         "description": "PodAffinity rules for the pods.",
         "anchor": "#schedulingspec"
       },
+      "spec.scheduling.podAntiAffinity": {
+        "description": "PodAntiAffinity rules for the pods. When this field is absent, the pods\nof a Camunda process prefer separate nodes: the operator adds one\npreferred rule with the topology key kubernetes.io/hostname. An empty\nvalue ({}) turns that rule off, and a value with rules replaces it.\nElasticsearch and PostgreSQL pods prefer separate nodes too, and the\nfield has the same effect on them. A rule without a labelSelector\nselects the pods of the same workload. The pod of a dump Job gets no\ndefault rule and no default labelSelector.",
+        "anchor": "#schedulingspec"
+      },
       "spec.scheduling.tolerations": {
         "description": "Tolerations for the pods.",
+        "anchor": "#schedulingspec"
+      },
+      "spec.scheduling.topologySpreadConstraints": {
+        "description": "TopologySpreadConstraints spread the pods over zones, nodes, or another\ntopology. A constraint without a labelSelector counts the pods of the\nsame workload. The pod of a dump Job gets no default labelSelector.",
         "anchor": "#schedulingspec"
       },
       "spec.secureSettings": {

@@ -59,6 +59,27 @@ spec:
   # ... the rest of your cluster
 ```
 
+## Pod placement
+
+The pods of one process prefer separate nodes. `spec.scheduling` changes where the pods of every process run. `scheduling` in the block of a component replaces all of it for that component, the tolerations included. This cluster never runs two brokers on one node:
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: CamundaCluster
+metadata:
+  name: my-cluster
+  namespace: my-cluster-ns
+spec:
+  zeebe:
+    scheduling:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+  # ... the rest of your cluster
+```
+
+See [Spread the pods over nodes and zones](../guides/operations.md#spread-the-pods-over-nodes-and-zones) for zones, and for how to turn the preference off.
+
 ## Node drains
 
 Each StatefulSet or Deployment with two or more replicas gets a PodDisruptionBudget of the same name. By default, the budget lets a node drain stop one pod of the workload at a time. `podDisruptionBudget` in the block of a component changes the limit or removes the budget. The cluster in this example has five copies of each partition, so two brokers can be down at the same time:

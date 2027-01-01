@@ -35,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/camundacluster"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/scheduling"
 )
 
 // updateGolden refreshes the golden manifests with the rendered output:
@@ -72,6 +73,7 @@ func richTarget() *Target {
 	target := targetFixture()
 	pod := &target.StatefulSet.Spec.Template.Spec
 
+	target.StatefulSet.Status.UpdateRevision = "my-cluster-zeebe-5d7f"
 	target.StatefulSet.Spec.Template.Annotations = map[string]string{
 		"camunda.io/config-hash": "abc123",
 	}
@@ -92,6 +94,9 @@ func richTarget() *Target {
 			MatchLabels: map[string]string{"camunda.io/component": "zeebe"},
 		},
 	}}
+	pod.Affinity = &corev1.Affinity{
+		PodAntiAffinity: scheduling.PreferSeparateNodes(target.StatefulSet.Spec.Template.Labels),
+	}
 	pod.Volumes = []corev1.Volume{{
 		Name: "es-ca",
 		VolumeSource: corev1.VolumeSource{
@@ -227,32 +232,350 @@ func TestBuildJobMirrorsTheBrokerAndPinsTheNodeID(t *testing.T) {
 	assert.Equal(t, corev1.RestartPolicyNever, job.Spec.Template.Spec.RestartPolicy)
 }
 
-func TestBuildJobSpreadsTheRestorePodsLikeTheBrokers(t *testing.T) {
+// A restore pod creates the volume of a broker, so it must land where the
+// placement rules allow that broker. A rule that counts the brokers counts the
+// restore pods too, and the rest of each rule stays as the user wrote it.
+func TestBuildJobPlacesTheRestorePodsLikeTheBrokers(t *testing.T) {
+	t.Parallel()
+
+	const (
+		cluster   = "camunda.io/cluster"
+		component = "camunda.io/component"
+	)
+	expression := func(key string, op metav1.LabelSelectorOperator, values ...string) metav1.LabelSelector {
+		return metav1.LabelSelector{
+			MatchExpressions: []metav1.LabelSelectorRequirement{{Key: key, Operator: op, Values: values}},
+		}
+	}
+
+	// Not empty, because an empty selector counts no pod in a topology spread
+	// constraint.
+	everyPod := expression("camunda.io/on-no-pod", metav1.LabelSelectorOpDoesNotExist)
+
+	for name, tc := range map[string]struct {
+		broker  metav1.LabelSelector
+		restore metav1.LabelSelector
+	}{
+		"the brokers": {
+			metav1.LabelSelector{MatchLabels: map[string]string{cluster: "my-cluster", component: "zeebe"}},
+			metav1.LabelSelector{
+				MatchLabels: map[string]string{cluster: "my-cluster"},
+				MatchExpressions: []metav1.LabelSelectorRequirement{
+					{Key: component, Operator: metav1.LabelSelectorOpIn, Values: []string{"zeebe", "restore"}},
+				},
+			},
+		},
+		"the brokers and other pods": {
+			expression(component, metav1.LabelSelectorOpIn, "zeebe", "elasticsearch"),
+			expression(component, metav1.LabelSelectorOpIn, "zeebe", "elasticsearch", "restore"),
+		},
+		"all pods but some, and but the restore pods": {
+			expression(component, metav1.LabelSelectorOpNotIn, "connectors", "restore"),
+			expression(component, metav1.LabelSelectorOpNotIn, "connectors"),
+		},
+		"all pods but the restore pods": {
+			expression(component, metav1.LabelSelectorOpNotIn, "restore"),
+			everyPod,
+		},
+		"all pods without the label of a restore": {
+			expression("camunda.io/point-in-time-restore", metav1.LabelSelectorOpDoesNotExist),
+			everyPod,
+		},
+		"all pods but the pods of a Job": {
+			expression("batch.kubernetes.io/job-name", metav1.LabelSelectorOpDoesNotExist),
+			everyPod,
+		},
+		"the pods of a Job": {
+			expression("batch.kubernetes.io/job-name", metav1.LabelSelectorOpExists),
+			metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{
+				{Key: "batch.kubernetes.io/job-name", Operator: metav1.LabelSelectorOpExists},
+				{Key: component, Operator: metav1.LabelSelectorOpNotIn, Values: []string{"restore"}},
+			}},
+		},
+		"the brokers and the restore pods already": {
+			metav1.LabelSelector{MatchLabels: map[string]string{cluster: "my-cluster"}},
+			metav1.LabelSelector{MatchLabels: map[string]string{cluster: "my-cluster"}},
+		},
+		"all pods but the brokers": {
+			expression(component, metav1.LabelSelectorOpNotIn, "zeebe"),
+			metav1.LabelSelector{MatchExpressions: []metav1.LabelSelectorRequirement{
+				{Key: component, Operator: metav1.LabelSelectorOpNotIn, Values: []string{"zeebe"}},
+				{Key: component, Operator: metav1.LabelSelectorOpNotIn, Values: []string{"restore"}},
+			}},
+		},
+		"other pods": {
+			metav1.LabelSelector{MatchLabels: map[string]string{component: "elasticsearch"}},
+			metav1.LabelSelector{MatchLabels: map[string]string{component: "elasticsearch"}},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			rules := func(selector metav1.LabelSelector) corev1.PodSpec {
+				term := corev1.PodAffinityTerm{
+					TopologyKey:       corev1.LabelHostname,
+					LabelSelector:     &selector,
+					Namespaces:        []string{"ns"},
+					NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"team": "platform"}},
+					MatchLabelKeys:    []string{"team"},
+					MismatchLabelKeys: []string{"stage"},
+				}
+
+				return corev1.PodSpec{
+					Affinity: &corev1.Affinity{
+						NodeAffinity: &corev1.NodeAffinity{},
+						PodAffinity: &corev1.PodAffinity{
+							RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{term},
+							PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+								{Weight: 30, PodAffinityTerm: term},
+							},
+						},
+						PodAntiAffinity: &corev1.PodAntiAffinity{
+							RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{term},
+							PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+								{Weight: 40, PodAffinityTerm: term},
+							},
+						},
+					},
+					TopologySpreadConstraints: []corev1.TopologySpreadConstraint{{
+						MaxSkew:           1,
+						TopologyKey:       corev1.LabelTopologyZone,
+						WhenUnsatisfiable: corev1.DoNotSchedule,
+						LabelSelector:     &selector,
+						MatchLabelKeys:    []string{"team"},
+					}},
+				}
+			}
+			in := restoreInput()
+			pod := &in.Target.StatefulSet.Spec.Template.Spec
+			brokers := rules(tc.broker)
+			pod.Affinity = brokers.Affinity.DeepCopy()
+			pod.TopologySpreadConstraints = brokers.DeepCopy().TopologySpreadConstraints
+
+			job, err := BuildJob(in)
+			require.NoError(t, err)
+
+			want := rules(tc.restore)
+			assert.Equal(t, want.Affinity, job.Spec.Template.Spec.Affinity)
+			assert.Equal(t, want.TopologySpreadConstraints, job.Spec.Template.Spec.TopologySpreadConstraints)
+
+			assert.Equal(t, brokers.Affinity, pod.Affinity, "the live StatefulSet stays as it is")
+			assert.Equal(t, brokers.TopologySpreadConstraints, pod.TopologySpreadConstraints)
+
+			before, err := metav1.LabelSelectorAsSelector(&tc.broker)
+			require.NoError(t, err)
+			after, err := metav1.LabelSelectorAsSelector(
+				job.Spec.Template.Spec.TopologySpreadConstraints[0].LabelSelector,
+			)
+			require.NoError(t, err)
+			for _, other := range []k8slabels.Set{
+				{"app": "nginx"},
+				{component: "elasticsearch"},
+				{cluster: "my-cluster", component: "gateway"},
+				in.Target.StatefulSet.Spec.Template.Labels,
+			} {
+				if before.Matches(other) {
+					assert.True(t, after.Matches(other), "the restore must still count %v", other)
+				}
+			}
+		})
+	}
+}
+
+// Kubernetes takes the values of matchLabelKeys and mismatchLabelKeys from the
+// pod that it places, and it sets labels of its own on the pods of a StatefulSet
+// and of a Job. A rule must select the pods for a restore pod that it selects
+// for the broker, and another restore pod if and only if it selects that broker.
+func TestBuildJobPlacesARestorePodLikeItsBroker(t *testing.T) {
+	t.Parallel()
+
+	const (
+		cluster   = "camunda.io/cluster"
+		component = "camunda.io/component"
+		restore   = "camunda.io/point-in-time-restore"
+		podName   = "statefulset.kubernetes.io/pod-name"
+		podIndex  = "apps.kubernetes.io/pod-index"
+		revision  = "controller-revision-hash"
+	)
+	brokers := metav1.LabelSelectorRequirement{
+		Key: component, Operator: metav1.LabelSelectorOpIn, Values: []string{"zeebe"},
+	}
+
+	for name, tc := range map[string]struct {
+		match, mismatch []string
+		selects         []metav1.LabelSelectorRequirement
+	}{
+		"no keys":                      {},
+		"the component":                {match: []string{component}},
+		"another component":            {mismatch: []string{component}},
+		"the cluster":                  {match: []string{cluster}},
+		"another cluster":              {mismatch: []string{cluster}},
+		"the component, other cluster": {match: []string{component}, mismatch: []string{cluster}},
+		"a label of a restore":         {match: []string{restore}},
+		"another restore":              {mismatch: []string{restore}},
+		"the labels of a Job": {match: []string{
+			"batch.kubernetes.io/job-name", "batch.kubernetes.io/controller-uid", "job-name", "controller-uid",
+		}},
+		"another Job":              {mismatch: []string{"batch.kubernetes.io/job-name"}},
+		"a label that neither has": {match: []string{"track"}, mismatch: []string{"stage"}},
+		"the revision":             {match: []string{revision}},
+		"another revision":         {mismatch: []string{revision}},
+		"the same pod name":        {match: []string{podName}},
+		"another pod index":        {mismatch: []string{podIndex}},
+		"the pods of a StatefulSet": {selects: []metav1.LabelSelectorRequirement{
+			{Key: podName, Operator: metav1.LabelSelectorOpExists},
+		}},
+		"no pod of a StatefulSet": {selects: []metav1.LabelSelectorRequirement{
+			{Key: podName, Operator: metav1.LabelSelectorOpDoesNotExist},
+		}},
+		"the first broker": {selects: []metav1.LabelSelectorRequirement{
+			brokers, {Key: podIndex, Operator: metav1.LabelSelectorOpIn, Values: []string{"0"}},
+		}},
+		"all brokers but the first": {selects: []metav1.LabelSelectorRequirement{
+			brokers, {Key: podIndex, Operator: metav1.LabelSelectorOpNotIn, Values: []string{"0"}},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			in := restoreInput()
+			set := in.Target.StatefulSet
+			set.Status.UpdateRevision = "my-cluster-zeebe-5d7f"
+			set.Spec.Template.Labels["team"] = "platform"
+			pod := &set.Spec.Template.Spec
+			term := corev1.PodAffinityTerm{
+				TopologyKey: corev1.LabelHostname,
+				LabelSelector: &metav1.LabelSelector{
+					MatchLabels:      map[string]string{"team": "platform"},
+					MatchExpressions: tc.selects,
+				},
+				MatchLabelKeys:    tc.match,
+				MismatchLabelKeys: tc.mismatch,
+			}
+			pod.Affinity = &corev1.Affinity{PodAntiAffinity: &corev1.PodAntiAffinity{
+				RequiredDuringSchedulingIgnoredDuringExecution: []corev1.PodAffinityTerm{term},
+				PreferredDuringSchedulingIgnoredDuringExecution: []corev1.WeightedPodAffinityTerm{
+					{Weight: 40, PodAffinityTerm: term},
+				},
+			}}
+			pod.TopologySpreadConstraints = []corev1.TopologySpreadConstraint{{
+				MaxSkew:           1,
+				TopologyKey:       corev1.LabelTopologyZone,
+				WhenUnsatisfiable: corev1.DoNotSchedule,
+				LabelSelector:     term.LabelSelector,
+				MatchLabelKeys:    tc.match,
+			}}
+			before := pod.DeepCopy()
+
+			broker := func(ordinal string) map[string]string {
+				return labels.Merge(set.Spec.Template.Labels, map[string]string{
+					podName: set.Name + "-" + ordinal, podIndex: ordinal, revision: set.Status.UpdateRevision,
+				})
+			}
+			restorePod := func(job *batchv1.Job) map[string]string {
+				return labels.Merge(job.Spec.Template.Labels, map[string]string{
+					"batch.kubernetes.io/job-name": job.Name, "batch.kubernetes.io/controller-uid": job.Name,
+					"job-name": job.Name, "controller-uid": job.Name,
+				})
+			}
+			first, err := BuildJob(in)
+			require.NoError(t, err)
+			in.Ordinal = 1
+			second, err := BuildJob(in)
+			require.NoError(t, err)
+			assert.Equal(t, before, pod, "the live StatefulSet stays as it is")
+
+			for _, placing := range []struct {
+				job, other            *batchv1.Job
+				ordinal, otherOrdinal string
+			}{
+				{first, second, "0", "1"},
+				{second, first, "1", "0"},
+			} {
+				placed := placing.job.Spec.Template.Spec
+				rules := placed.Affinity.PodAntiAffinity
+				spread := placed.TopologySpreadConstraints[0]
+				for _, rule := range []struct {
+					name           string
+					before, placed corev1.PodAffinityTerm
+				}{
+					{"required", term, rules.RequiredDuringSchedulingIgnoredDuringExecution[0]},
+					{"preferred", term, rules.PreferredDuringSchedulingIgnoredDuringExecution[0].PodAffinityTerm},
+					{
+						"spread",
+						corev1.PodAffinityTerm{LabelSelector: term.LabelSelector, MatchLabelKeys: tc.match},
+						corev1.PodAffinityTerm{LabelSelector: spread.LabelSelector, MatchLabelKeys: spread.MatchLabelKeys},
+					},
+				} {
+					for _, other := range []map[string]string{
+						{"team": "platform", cluster: "other", component: "zeebe", podName: "other-zeebe-0", podIndex: "0"},
+						{"team": "platform", cluster: "my-cluster", component: "gateway"},
+						{"team": "platform", "app": "nginx"},
+						{"team": "payments", cluster: "other", component: "zeebe"},
+					} {
+						assert.Equal(
+							t,
+							termSelects(t, rule.before, broker(placing.ordinal), other),
+							termSelects(t, rule.placed, restorePod(placing.job), other),
+							"the %s rule of broker %s on the pod %v", rule.name, placing.ordinal, other,
+						)
+					}
+					assert.Equal(
+						t,
+						termSelects(t, rule.before, broker(placing.ordinal), broker(placing.otherOrdinal)),
+						termSelects(t, rule.placed, restorePod(placing.job), restorePod(placing.other)),
+						"the %s rule of broker %s on the other restore pod", rule.name, placing.ordinal,
+					)
+				}
+			}
+		})
+	}
+}
+
+// termSelects reports if Kubernetes counts other for term when it places a pod
+// with the labels incoming.
+func termSelects(t *testing.T, term corev1.PodAffinityTerm, incoming, other map[string]string) bool {
+	t.Helper()
+
+	selector := term.LabelSelector.DeepCopy()
+	merge := func(keys []string, operator metav1.LabelSelectorOperator) {
+		for _, key := range keys {
+			for _, expression := range selector.MatchExpressions {
+				require.NotEqual(t, key, expression.Key, "Kubernetes refuses a key in both places")
+			}
+			require.NotContains(t, selector.MatchLabels, key, "Kubernetes refuses a key in both places")
+		}
+		for _, key := range keys {
+			if value, found := incoming[key]; found {
+				selector.MatchExpressions = append(selector.MatchExpressions, metav1.LabelSelectorRequirement{
+					Key: key, Operator: operator, Values: []string{value},
+				})
+			}
+		}
+	}
+	merge(term.MatchLabelKeys, metav1.LabelSelectorOpIn)
+	merge(term.MismatchLabelKeys, metav1.LabelSelectorOpNotIn)
+
+	parsed, err := metav1.LabelSelectorAsSelector(selector)
+	require.NoError(t, err)
+
+	return parsed.Matches(k8slabels.Set(other))
+}
+
+// Kubernetes selects no pod for a rule without a selector.
+func TestBuildJobKeepsARuleWithoutASelector(t *testing.T) {
 	t.Parallel()
 
 	in := restoreInput()
-	broker := in.Target.StatefulSet.Spec.Template.Spec.TopologySpreadConstraints[0]
-	in.Target.StatefulSet.Spec.Template.Spec.TopologySpreadConstraints[0].MatchLabelKeys =
-		[]string{"pod-template-hash"}
+	pod := &in.Target.StatefulSet.Spec.Template.Spec
+	pod.Affinity = nil
+	pod.TopologySpreadConstraints[0].LabelSelector = nil
 
 	job, err := BuildJob(in)
 	require.NoError(t, err)
 
-	require.Len(t, job.Spec.Template.Spec.TopologySpreadConstraints, 1)
-	spread := job.Spec.Template.Spec.TopologySpreadConstraints[0]
-	assert.Equal(t, broker.TopologyKey, spread.TopologyKey)
-	assert.Equal(t, broker.MaxSkew, spread.MaxSkew)
-	assert.Equal(t, broker.WhenUnsatisfiable, spread.WhenUnsatisfiable)
-	assert.Nil(t, spread.MatchLabelKeys)
-	assert.Equal(
-		t,
-		map[string]string{
-			"camunda.io/point-in-time-restore": restoreName,
-			"camunda.io/component":             "restore",
-		},
-		spread.LabelSelector.MatchLabels,
-	)
-	assert.Subset(t, job.Spec.Template.Labels, spread.LabelSelector.MatchLabels)
+	assert.Nil(t, job.Spec.Template.Spec.Affinity)
+	assert.Equal(t, pod.TopologySpreadConstraints, job.Spec.Template.Spec.TopologySpreadConstraints)
 }
 
 func TestBuildJobReplacesTheBrokerCommand(t *testing.T) {

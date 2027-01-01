@@ -661,6 +661,21 @@ describe("keepEmpty", () => {
     expect(clearedAfter(live, change)).toEqual([]);
   });
 
+  it.each([
+    ["itself", "podAntiAffinity", {}],
+    ["in a map", "scheduling", { podAntiAffinity: {} }],
+    ["with an empty list", "podAntiAffinity", { required: [] }],
+  ])(
+    "offers to clear an empty podAntiAffinity %s, which turns a default off",
+    (_, field, value) => {
+      const live = liveWith({ [field]: value });
+      const change = save(environment({ displayName: "Prod" }));
+      const edited = environment({ displayName: "Prod" });
+      expect(keepEmpty(change, live, edited)).toBe(change);
+      expect(clearedAfter(live, change)).toEqual([`spec.${field}`]);
+    },
+  );
+
   it("keeps an empty map that the edit removed", () => {
     const live = liveWith({ images: {} });
     const change = keepEmpty(

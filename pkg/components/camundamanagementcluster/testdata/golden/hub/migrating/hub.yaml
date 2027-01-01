@@ -89,6 +89,16 @@ spec:
         camunda.io/management-cluster: my-management
         team: platform
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: hub-websockets
+                  camunda.io/management-cluster: my-management
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: PUSHER_APP_ID
@@ -155,6 +165,16 @@ spec:
         camunda.io/hub-serving: "false"
         camunda.io/management-cluster: my-management
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: hub-restapi
+                  camunda.io/management-cluster: my-management
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_DATASOURCE_URL

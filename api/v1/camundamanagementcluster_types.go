@@ -321,7 +321,11 @@ type ManagedKeycloakSpec struct {
 	// +kubebuilder:validation:XValidation:rule="!has(self.name) || self.name != 'default' || (has(self.create) && !self.create)",message="identityProvider.keycloak.serviceAccount.name default requires create: false"
 	// +optional
 	ServiceAccount *ServiceAccountSpec `json:"serviceAccount,omitempty"`
-	// Scheduling constraints of the Keycloak pods.
+	// Scheduling constraints of the Keycloak pods. The Keycloak Operator
+	// prefers separate nodes for these pods. From Keycloak 26.4,
+	// topologySpreadConstraints replaces that preference, and podAntiAffinity
+	// only adds a rule. Before 26.4, podAntiAffinity replaces the preference,
+	// and topologySpreadConstraints only adds a rule.
 	// +optional
 	Scheduling *SchedulingSpec `json:"scheduling,omitempty"`
 	// PodDisruptionBudget limits how many Keycloak pods the drain of a node

@@ -84,10 +84,16 @@ it("gives the type of a field", () => {
   expect(fieldSchemaOf("optimize", "zeebe.replicas")).toBeUndefined();
 });
 
-it("gives the whole schema of extraEnvFrom and the affinities by their name", () => {
+it("gives the whole schema of extraEnvFrom and the scheduling fields by their name", () => {
   expect(fullSchemaOf("zeebe.extraEnvFrom")).toBe(fullSchemas.extraEnvFrom);
   expect(fullSchemaOf("scheduling.podAffinity")).toBe(fullSchemas.podAffinity);
   expect(fullSchemaOf("nodeAffinity")).toBe(fullSchemas.nodeAffinity);
+  expect(fullSchemaOf("scheduling.podAntiAffinity")).toBe(
+    fullSchemas.podAntiAffinity,
+  );
+  expect(fullSchemaOf("scheduling.topologySpreadConstraints")).toBe(
+    fullSchemas.topologySpreadConstraints,
+  );
   expect(fullSchemaOf("zeebe.replicas")).toBeUndefined();
 });
 

@@ -62,7 +62,7 @@ The form has these sections:
 | Section | Fields |
 | --- | --- |
 | **Storage** | The StorageClass of the data volumes, and what happens to the volumes when a server is deleted. |
-| **Scheduling** | The tolerations, the node affinity, and the pod affinity of the Elasticsearch nodes. |
+| **Scheduling** | The tolerations, the node affinity, the pod affinity, the pod anti-affinity, and the topology spread constraints of the Elasticsearch nodes. |
 | **Pods** | The labels and the annotations of the Elasticsearch pods. |
 | **Monitoring** | The ServiceMonitor, its labels and annotations, and the image of the exporter. |
 | **Environment** | `extraEnv` and `extraEnvFrom`, as YAML. |

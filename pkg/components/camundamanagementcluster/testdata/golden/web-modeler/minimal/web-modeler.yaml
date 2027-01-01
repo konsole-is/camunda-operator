@@ -84,6 +84,16 @@ spec:
         camunda.io/component: web-modeler-websockets
         camunda.io/management-cluster: my-management
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-websockets
+                  camunda.io/management-cluster: my-management
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: PUSHER_APP_ID
@@ -146,6 +156,16 @@ spec:
         camunda.io/component: web-modeler-restapi
         camunda.io/management-cluster: my-management
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  camunda.io/component: web-modeler-restapi
+                  camunda.io/management-cluster: my-management
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - env:
         - name: SPRING_DATASOURCE_URL

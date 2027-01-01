@@ -16,10 +16,28 @@ spec:
         camunda.io/config-hash: abc123
       labels:
         app.kubernetes.io/managed-by: camunda-operator
+        apps.kubernetes.io/pod-index: "0"
         camunda.io/cluster: my-cluster
         camunda.io/component: restore
         camunda.io/point-in-time-restore: my-cluster-pitr
+        controller-revision-hash: my-cluster-zeebe-5d7f
+        statefulset.kubernetes.io/pod-name: my-cluster-zeebe-0
     spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: camunda.io/component
+                  operator: In
+                  values:
+                  - zeebe
+                  - restore
+                matchLabels:
+                  camunda.io/cluster: my-cluster
+              topologyKey: kubernetes.io/hostname
+            weight: 100
       containers:
       - command:
         - /usr/local/camunda/bin/restore
@@ -73,9 +91,12 @@ spec:
         operator: Exists
       topologySpreadConstraints:
       - labelSelector:
-          matchLabels:
-            camunda.io/component: restore
-            camunda.io/point-in-time-restore: my-cluster-pitr
+          matchExpressions:
+          - key: camunda.io/component
+            operator: In
+            values:
+            - zeebe
+            - restore
         maxSkew: 1
         topologyKey: topology.kubernetes.io/zone
         whenUnsatisfiable: DoNotSchedule
