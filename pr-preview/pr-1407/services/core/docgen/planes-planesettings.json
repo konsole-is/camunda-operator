@@ -1,0 +1,56 @@
+{
+  "components": {
+    "planes-planesettings": {
+      "id": "planes-planesettings",
+      "path": "./src/components/planes/plane-settings.stories.tsx",
+      "name": "PlaneSettings",
+      "description": "PlaneSettings lists fields read-only: the label, the value, and under\nthe value the lock label, or the note of a field without a lock. A\ncomponent switch reads On or Off, and the identity provider its mode.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "PlaneSettings",
+        "exportName": "PlaneSettings",
+        "filePath": "src/components/planes/plane-settings.tsx",
+        "props": {
+          "fields": {
+            "name": "fields",
+            "required": true,
+            "type": {
+              "name": "readonly PlaneField[]",
+              "element": {
+                "name": "PlaneField"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/planes/plane-settings.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "fields": {
+          "name": "fields",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly PlaneField[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "PlaneField"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly PlaneField[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}
