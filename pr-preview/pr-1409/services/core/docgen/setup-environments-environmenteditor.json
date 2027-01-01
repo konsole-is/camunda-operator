@@ -1,0 +1,148 @@
+{
+  "components": {
+    "setup-environments-environmenteditor": {
+      "id": "setup-environments-environmenteditor",
+      "path": "./src/components/setup/environments/environment-editor.stories.tsx",
+      "name": "EnvironmentEditor",
+      "description": "EnvironmentEditor edits the environment name of sources, or a new one\nwithout name, with the form state of useSetupEditor. A save and a delete\neach show a review with a dry run before the write. The delete is offered\nonly while the namespaces are read, their watch is fresh (deleteWaits),\nand no namespace carries the label of the environment. Without mode the\nform is disabled. While Environment is not read, the page says that the\nenvironment can be old when the list has it, and shows no form and says\nthat it has no current list of Environment when the page has no copy of\nit.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "EnvironmentEditor",
+        "exportName": "EnvironmentEditor",
+        "filePath": "src/components/setup/environments/environment-editor.tsx",
+        "props": {
+          "sources": {
+            "name": "sources",
+            "required": true,
+            "type": {
+              "name": "EnvironmentSources & { errors: ReadError[]; stale?: readonly string[] | undefined; unfresh?: readonly string[] | undefined; }"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-editor.tsx"
+              }
+            ]
+          },
+          "name": {
+            "name": "name",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-editor.tsx"
+              }
+            ]
+          },
+          "mode": {
+            "name": "mode",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"direct\" | \"git\"",
+              "value": [
+                {
+                  "value": "\"direct\""
+                },
+                {
+                  "value": "\"git\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-editor.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": true,
+            "type": {
+              "name": "EnvironmentActions"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/environments/environment-editor.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "sources": {
+          "name": "sources",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "EnvironmentSources & { errors: ReadError[]; stale?: readonly string[] | undefined; unfresh?: readonly string[] | undefined; }"
+          },
+          "table": {
+            "type": {
+              "summary": "EnvironmentSources & { errors: ReadError[]; stale?: readonly string[] | undefined; unfresh?: readonly string[] | undefined; }"
+            }
+          }
+        },
+        "name": {
+          "name": "name",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "mode": {
+          "name": "mode",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"direct\" | \"git\"",
+            "name": "enum",
+            "value": [
+              "direct",
+              "git"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"direct\" | \"git\""
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "EnvironmentActions"
+          },
+          "table": {
+            "type": {
+              "summary": "EnvironmentActions"
+            }
+          }
+        }
+      }
+    }
+  }
+}
