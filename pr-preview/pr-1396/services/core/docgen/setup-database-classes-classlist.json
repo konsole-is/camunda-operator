@@ -1,0 +1,161 @@
+{
+  "components": {
+    "setup-database-classes-classlist": {
+      "id": "setup-database-classes-classlist",
+      "path": "./src/components/setup/database-classes/class-list.stories.tsx",
+      "name": "ClassList",
+      "description": "ClassList is the list page of the classes of kind, read-only. Each of\nerrors, except one of the settings kind of kind, shows above the table,\nand the rows stay. While the list of servers is not read, the number of\nservers is Not known. stale holds the kinds whose watch is not fresh\n(freshKey).",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClassList",
+        "exportName": "ClassList",
+        "filePath": "src/components/setup/server-classes/class-list.tsx",
+        "props": {
+          "kind": {
+            "name": "kind",
+            "required": true,
+            "type": {
+              "name": "ServerClassKind"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/server-classes/class-list.tsx"
+              }
+            ]
+          },
+          "rows": {
+            "name": "rows",
+            "required": true,
+            "type": {
+              "name": "ClassRow[]",
+              "element": {
+                "name": "ClassRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/server-classes/class-list.tsx"
+              }
+            ]
+          },
+          "errors": {
+            "name": "errors",
+            "required": true,
+            "type": {
+              "name": "ReadError[]",
+              "element": {
+                "name": "ReadError"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/server-classes/class-list.tsx"
+              }
+            ]
+          },
+          "stale": {
+            "name": "stale",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/setup/server-classes/class-list.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "kind": {
+          "name": "kind",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ServerClassKind"
+          },
+          "table": {
+            "type": {
+              "summary": "ServerClassKind"
+            }
+          }
+        },
+        "rows": {
+          "name": "rows",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ClassRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ClassRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ClassRow[]"
+            }
+          }
+        },
+        "errors": {
+          "name": "errors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ReadError[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ReadError"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ReadError[]"
+            }
+          }
+        },
+        "stale": {
+          "name": "stale",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,183 @@
+{
+  "components": {
+    "fleet-namespacepicker": {
+      "id": "fleet-namespacepicker",
+      "name": "NamespacePicker",
+      "path": "./src/components/fleet/namespace-picker.stories.tsx",
+      "import": "import { NamespacePicker } from './namespace-picker';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-namespacepicker--existing-namespace": {
+          "id": "fleet-namespacepicker--existing-namespace",
+          "name": "Existing namespace",
+          "snippet": "const ExistingNamespace = () => (\n  <NamespacePicker\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}\n    environment={{\n      name: \"prod\",\n      displayName: \"Production\",\n      namespaceCreation: {\n        allowed: true,\n        labels: { \"cost-center\": \"4711\" },\n        requiredLabelKeys: [\"team\"],\n      },\n    }}\n    onChange={fn()}\n    defaultValue={{ kind: \"existing\", name: \"team-orders\" }}\n  />\n);",
+          "template": [
+            "const ExistingNamespace = () => (\n  <NamespacePicker",
+            {
+              "kind": "attr",
+              "arg": "namespaces",
+              "text": "\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n    environment={{\n      name: \"prod\",\n      displayName: \"Production\",\n      namespaceCreation: {\n        allowed: true,\n        labels: { \"cost-center\": \"4711\" },\n        requiredLabelKeys: [\"team\"],\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={{ kind: \"existing\", name: \"team-orders\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespaces",
+                "environment",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-namespacepicker--new-namespace": {
+          "id": "fleet-namespacepicker--new-namespace",
+          "name": "New namespace",
+          "snippet": "const NewNamespace = () => (\n  <NamespacePicker\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}\n    environment={{\n      name: \"prod\",\n      displayName: \"Production\",\n      namespaceCreation: {\n        allowed: true,\n        labels: { \"cost-center\": \"4711\" },\n        requiredLabelKeys: [\"team\"],\n      },\n    }}\n    onChange={fn()}\n    defaultValue={{\n      kind: \"new\",\n      name: \"team-search\",\n      labels: { team: \"search\" },\n    }}\n  />\n);",
+          "template": [
+            "const NewNamespace = () => (\n  <NamespacePicker",
+            {
+              "kind": "attr",
+              "arg": "namespaces",
+              "text": "\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n    environment={{\n      name: \"prod\",\n      displayName: \"Production\",\n      namespaceCreation: {\n        allowed: true,\n        labels: { \"cost-center\": \"4711\" },\n        requiredLabelKeys: [\"team\"],\n      },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={{\n      kind: \"new\",\n      name: \"team-search\",\n      labels: { team: \"search\" },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespaces",
+                "environment",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-namespacepicker--creation-not-allowed": {
+          "id": "fleet-namespacepicker--creation-not-allowed",
+          "name": "Creation not allowed",
+          "snippet": "const CreationNotAllowed = () => (\n  <NamespacePicker\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}\n    environment={{ name: \"prod\", displayName: \"Production\" }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const CreationNotAllowed = () => (\n  <NamespacePicker",
+            {
+              "kind": "attr",
+              "arg": "namespaces",
+              "text": "\n    namespaces={[\n      { name: \"team-payments\", environment: \"prod\" },\n      { name: \"team-orders\", environment: \"prod\" },\n    ]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n    environment={{ name: \"prod\", displayName: \"Production\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespaces",
+                "environment",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-namespacepicker--no-namespace-to-pick": {
+          "id": "fleet-namespacepicker--no-namespace-to-pick",
+          "name": "No namespace to pick",
+          "snippet": "const NoNamespaceToPick = () => (\n  <NamespacePicker\n    namespaces={[]}\n    environment={{ name: \"prod\", displayName: \"Production\" }}\n    onChange={fn()}\n  />\n);",
+          "template": [
+            "const NoNamespaceToPick = () => (\n  <NamespacePicker",
+            {
+              "kind": "attr",
+              "arg": "namespaces",
+              "text": "\n    namespaces={[]}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "environment",
+              "text": "\n    environment={{ name: \"prod\", displayName: \"Production\" }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "namespaces",
+                "environment",
+                "onChange"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
