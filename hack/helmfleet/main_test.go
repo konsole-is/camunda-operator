@@ -78,8 +78,7 @@ func TestAppendValuesAddsTheFleetManagerBlock(t *testing.T) {
 		"git": map[string]any{
 			"repository": "", "branch": "", "path": "", "credentialsSecretRef": "",
 		},
-		"secretStore": map[string]any{"kind": "", "name": ""},
-		"prometheus":  map[string]any{"url": "", "credentialsSecretRef": ""},
+		"prometheus": map[string]any{"url": "", "credentialsSecretRef": ""},
 	}, values.FleetManager.Settings, "the settings keys of contract 6.1")
 	assert.Equal(t, new(""), values.FleetManager.ExternalURL)
 	assert.Equal(t, map[string]any{

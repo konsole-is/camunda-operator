@@ -166,7 +166,7 @@ describe("settings against envtest", () => {
     await getSettings();
     const before = await readConfigMap();
 
-    expect(await updateSettings(ada, { "secretStore.kind": "Vault" })).toEqual({
+    expect(await updateSettings(ada, { "git.repository": "fleet" })).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Invalid" })],
     });

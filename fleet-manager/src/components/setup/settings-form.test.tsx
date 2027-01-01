@@ -35,8 +35,6 @@ const full: Settings = {
   "git.branch": "main",
   "git.path": "clusters/prod",
   "git.credentialsSecretRef": "git",
-  "secretStore.kind": "ClusterSecretStore",
-  "secretStore.name": "vault",
   "prometheus.url": "http://prometheus.monitoring:9090",
   "prometheus.credentialsSecretRef": "prom",
 };
@@ -89,8 +87,6 @@ describe("SettingsForm", () => {
     expect(field("Branch").value).toBe("main");
     expect(field("Path").value).toBe("clusters/prod");
     expect(field("Git credentials Secret").value).toBe("git");
-    expect(field("SecretStore kind").value).toBe("ClusterSecretStore");
-    expect(field("SecretStore name").value).toBe("vault");
     expect(field("Prometheus URL").value).toBe(
       "http://prometheus.monitoring:9090",
     );

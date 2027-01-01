@@ -160,7 +160,7 @@ describe("updateSettings", () => {
   });
 
   it("an invalid patch sends no request", async () => {
-    expect(await updateSettings(ada, { "secretStore.kind": "Vault" })).toEqual({
+    expect(await updateSettings(ada, { "git.repository": "fleet" })).toEqual({
       ok: false,
       errors: [expect.objectContaining({ code: "Invalid" })],
     });
@@ -320,7 +320,7 @@ describe("the log line of a settings save", () => {
   });
 
   it.each([
-    ["a refused value", { "secretStore.kind": "hidden" }, "7", "Invalid"],
+    ["a refused value", { "git.repository": "hidden" }, "7", "Invalid"],
     ["another version", save, "6", "Stale"],
   ])("gives one line for %s", async (_, patch, version, code) => {
     vi.mocked(getJSON).mockResolvedValue(configMap({}, "7"));

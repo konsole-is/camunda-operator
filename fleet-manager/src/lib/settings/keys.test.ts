@@ -128,19 +128,6 @@ describe("checkPatch", () => {
     ]);
   });
 
-  it("refuses a store kind that ExternalSecret does not know", () => {
-    expect(checkPatch({ "secretStore.kind": "Vault" })).toEqual([
-      expect.objectContaining({ code: "Invalid", path: "secretStore.kind" }),
-    ]);
-  });
-
-  it("accepts both store kinds", () => {
-    expect(checkPatch({ "secretStore.kind": "SecretStore" })).toEqual([]);
-    expect(checkPatch({ "secretStore.kind": "ClusterSecretStore" })).toEqual(
-      [],
-    );
-  });
-
   it.each(["git.repository", "prometheus.url"])(
     "refuses a %s that holds credentials",
     (key) => {
@@ -169,9 +156,7 @@ describe("checkPatch", () => {
   });
 
   it("accepts empty values, which unset a setting", () => {
-    expect(
-      checkPatch({ "git.repository": "", "secretStore.kind": "" }),
-    ).toEqual([]);
+    expect(checkPatch({ "git.repository": "", "git.branch": "" })).toEqual([]);
   });
 });
 

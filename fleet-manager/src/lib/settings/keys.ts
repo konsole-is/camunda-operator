@@ -11,8 +11,6 @@ export const SETTING_KEYS = [
   "git.branch",
   "git.path",
   "git.credentialsSecretRef",
-  "secretStore.kind",
-  "secretStore.name",
   "prometheus.url",
   "prometheus.credentialsSecretRef",
 ] as const;
@@ -29,14 +27,11 @@ export const SEED_VARIABLES: Record<SettingKey, string> = {
   "git.branch": "FLEET_SETTINGS_GIT_BRANCH",
   "git.path": "FLEET_SETTINGS_GIT_PATH",
   "git.credentialsSecretRef": "FLEET_SETTINGS_GIT_CREDENTIALS_SECRET_REF",
-  "secretStore.kind": "FLEET_SETTINGS_SECRET_STORE_KIND",
-  "secretStore.name": "FLEET_SETTINGS_SECRET_STORE_NAME",
   "prometheus.url": "FLEET_SETTINGS_PROMETHEUS_URL",
   "prometheus.credentialsSecretRef":
     "FLEET_SETTINGS_PROMETHEUS_CREDENTIALS_SECRET_REF",
 };
 
-const STORE_KINDS = ["", "SecretStore", "ClusterSecretStore"];
 const URL_KEYS: Partial<Record<SettingKey, string>> = {
   "git.repository": "git.credentialsSecretRef",
   "prometheus.url": "prometheus.credentialsSecretRef",
@@ -100,11 +95,6 @@ export function checkPatch(patch: Record<string, unknown>): ApiError[] {
       invalid(key, `${key} is not a setting of the fleet manager`);
     } else if (typeof value !== "string") {
       invalid(key, `${key} must be a string`);
-    } else if (key === "secretStore.kind" && !STORE_KINDS.includes(value)) {
-      invalid(
-        key,
-        "secretStore.kind must be SecretStore or ClusterSecretStore",
-      );
     } else if (URL_KEYS[key] && value !== "") {
       const url = httpURL(value);
       if (!url) {

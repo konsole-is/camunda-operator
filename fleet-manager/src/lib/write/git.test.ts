@@ -380,28 +380,6 @@ describe("the Git writer", slow, () => {
     ]);
   });
 
-  it("skips the dry run of an ExternalSecret and commits it", async () => {
-    repo = await serveBareRepository();
-    const externalSecret: KubeObject = {
-      apiVersion: "external-secrets.io/v1",
-      kind: "ExternalSecret",
-      metadata: { name: "db", namespace: "team-a" },
-      spec: { refreshInterval: "1h" },
-    };
-
-    const result = await writerFor().apply(
-      {
-        intent: "Set the secret db",
-        apply: [externalSecret],
-      },
-      ada,
-    );
-
-    ok(result);
-    expect(directPreview).not.toHaveBeenCalled();
-    expect(await repo.files()).toContain("team-a/externalsecrets/db.yaml");
-  });
-
   it("a directOnly change goes to the direct writer and writes nothing to Git", async () => {
     repo = await serveBareRepository();
     const change: Change = {
@@ -1505,14 +1483,8 @@ describe("the Git writer", slow, () => {
 
     const result = await writerFor().apply(
       {
-        intent: "Set the secret",
-        apply: [
-          {
-            apiVersion: "external-secrets.io/v1",
-            kind: "ExternalSecret",
-            metadata: { name: "../../../escaped", namespace: "team-a" },
-          },
-        ],
+        intent: "Create",
+        apply: [claim("team-a", "../../../escaped")],
       },
       ada,
     );
@@ -1531,18 +1503,14 @@ describe("the Git writer", slow, () => {
     ["team-a", "Orders DB"],
     ["team-a", ".git"],
   ])(
-    "refuses an ExternalSecret in namespace %s with the name %s and writes nothing",
+    "refuses a claim in namespace %s with the name %s and writes nothing",
     async (ns, name) => {
       repo = await serveBareRepository();
-      const object: KubeObject = {
-        apiVersion: "external-secrets.io/v1",
-        kind: "ExternalSecret",
-        metadata: { name, namespace: ns },
-      };
+      const object = claim(ns, name);
 
       const result = await writerFor().apply(
         {
-          intent: "Set the secret",
+          intent: "Create",
           apply: [object],
         },
         ada,
@@ -1554,7 +1522,7 @@ describe("the Git writer", slow, () => {
           {
             code: "Invalid",
             message:
-              "The name or the namespace of the ExternalSecret is not a valid name.",
+              "The name or the namespace of the CamundaClusterClaim is not a valid name.",
             ref: refOf(object),
           },
         ],
@@ -1949,43 +1917,6 @@ describe("the Git writer", slow, () => {
       errors: [expect.objectContaining({ code: "Unavailable" })],
     });
     expect(await repo.log()).toEqual(["Initial commit"]);
-  });
-
-  it("a delete of an ExternalSecret skips the dry run and removes the file", async () => {
-    repo = await serveBareRepository();
-    const ref: ObjectRef = {
-      apiVersion: "external-secrets.io/v1",
-      kind: "ExternalSecret",
-      namespace: "team-a",
-      name: "db",
-    };
-    await writerFor().apply(
-      {
-        intent: "Set",
-        apply: [
-          {
-            apiVersion: ref.apiVersion,
-            kind: ref.kind,
-            metadata: { name: "db", namespace: "team-a" },
-          },
-        ],
-      },
-      ada,
-    );
-
-    ok(
-      await writerFor().apply(
-        {
-          intent: "Remove the secret db",
-          apply: [],
-          delete: [ref],
-        },
-        ada,
-      ),
-    );
-
-    expect(directPreview).not.toHaveBeenCalled();
-    expect(await repo.files()).toEqual(["README.md"]);
   });
 
   it("a missing branch gives Unavailable and commits nothing", async () => {

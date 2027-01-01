@@ -110,20 +110,20 @@ type Remote = {
  * the cluster or has another one there (Stale), an object to delete with a
  * generation has a file that GitOps has not applied yet (Conflict), an object
  * of create exists in the cluster or has a file in the repository (Stale), or
- * the dry run against the cluster fails. The dry run skips an ExternalSecret
- * and an object in a namespace that the same change creates. The preview shows
- * them as rendered. The dry run of an object that GitOps applied with
- * server-side apply, or of a custom resource that GitOps applied with
- * client-side apply, drops each field of GitOps that the change leaves out,
- * except the revision annotation. Any other object is dry-run as the app. A
- * delete of an object without a file, and a file behind a symbolic link of the
- * repository, are Invalid, in the preview too for an object to delete. A name
- * whose file name has more than 255 bytes is Invalid, in the preview too. The
- * UID is checked only before the push: GitOps later deletes the object of that
- * name, whatever its UID. A change with takeOver or remove and without
- * directOnly is Invalid in the preview and in apply: GitOps applies the file
- * under its own field manager, so a take-over by the fleet manager has no
- * meaning there. A preview has no ownership.
+ * the dry run against the cluster fails. The dry run skips an object in a
+ * namespace that the same change creates. The preview shows it as rendered.
+ * The dry run of an object that GitOps applied with server-side apply, or of a
+ * custom resource that GitOps applied with client-side apply, drops each field
+ * of GitOps that the change leaves out, except the revision annotation. Any
+ * other object is dry-run as the app. A delete of an object without a file,
+ * and a file behind a symbolic link of the repository, are Invalid, in the
+ * preview too for an object to delete. A name whose file name has more than
+ * 255 bytes is Invalid, in the preview too. The UID is checked only before the
+ * push: GitOps later deletes the object of that name, whatever its UID. A
+ * change with takeOver or remove and without directOnly is Invalid in the
+ * preview and in apply: GitOps applies the file under its own field manager,
+ * so a take-over by the fleet manager has no meaning there. A preview has no
+ * ownership.
  *
  * When another push lands first, apply fetches and commits again on top
  * of it once. It fails with Conflict when that push changed a file of the
@@ -152,7 +152,9 @@ export function gitWriter(options: GitWriterOptions): Writer {
       ...refsOf(change).flatMap(gitRefusalOf),
     ];
     if (refusals.length > 0) return { objects: [], errors: refusals };
-    const skipped = await notDryRun(change);
+    // The API server cannot dry-run an object in a namespace that only this
+    // change creates.
+    const skipped = await inNewNamespaces(change.apply, read);
     const deletes = change.delete ?? [];
     const { apply, previewManagers, previewMergePatches, errors } =
       await asGitOps(
@@ -167,33 +169,19 @@ export function gitWriter(options: GitWriterOptions): Writer {
       apply,
       previewManagers,
       previewMergePatches,
-      delete: deletes.filter((r) => r.kind !== "ExternalSecret"),
     };
     const result =
-      checked.apply.length + checked.delete!.length > 0
+      checked.apply.length + deletes.length > 0
         ? await direct.preview(checked)
         : { objects: [], errors: [] };
     const shown: PreviewObject[] = [...skipped].map((o) =>
       previewObject(refOf(o), undefined, o),
     );
-    for (const ref of deletes) {
-      if (ref.kind !== "ExternalSecret") continue;
-      shown.push(previewObject(ref, await read(ref), undefined));
-    }
     return {
       objects: [...result.objects, ...shown],
       errors: [...errors, ...result.errors],
     };
   };
-
-  // notDryRun returns the objects that the API server cannot dry-run: an
-  // ExternalSecret, which the app may not write, and an object in a
-  // namespace that only this change creates.
-  const notDryRun = async (change: Change): Promise<Set<KubeObject>> =>
-    new Set([
-      ...change.apply.filter((o) => o.kind === "ExternalSecret"),
-      ...(await inNewNamespaces(change.apply, read)),
-    ]);
 
   // asGitOps marks each object that GitOps applied with server-side apply,
   // and each custom resource that GitOps applied with client-side apply, so
