@@ -1,1 +1,0 @@
-import{n as e}from"./rolldown-runtime-Bjp52BOI.js";var t,n;function r(){return(r=e((()=>{t={id:`ada-id`,name:`Ada Admin`,email:`ada@example.com`,role:`admin`},n={id:`carl-id`,name:`Carl Manager`,email:`carl@example.com`,role:`cluster-manager`}})))()}export{n,r,t};

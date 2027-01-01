@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";var t;function e(){return(e=n((()=>{t={Ready:`header`,RequestsReady:`claim`,ClusterReady:`claim`,AttachmentsReady:`claim`}})))()}export{e as n,t};
