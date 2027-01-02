@@ -1,0 +1,1 @@
+import{t as e}from"./iframe-CXG6-HYl.js";e();
