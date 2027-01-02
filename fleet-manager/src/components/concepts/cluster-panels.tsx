@@ -76,16 +76,15 @@ type Route = ReturnType<typeof routesOf>["apps"][number];
 function OpenAddress({ route }: { route: Route }) {
   if (route.grpc || !/^https?:\/\//i.test(route.url)) return null;
   return (
-    <a
-      aria-label={"Open " + route.name + " in a new tab"}
-      title={"Open " + route.name}
-      target="_blank"
-      rel="noreferrer"
-      href={route.url}
+    <button
+      type="button"
+      disabled
+      aria-label={"Open " + route.name}
+      title="Opening endpoints is disabled in this preview."
       className={cn(styles.icon, "ml-auto shrink-0")}
     >
       <ArrowUpRight size={16} />
-    </a>
+    </button>
   );
 }
 function Address({
