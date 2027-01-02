@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronRight, Copy } from "lucide-react";
 import { keycloakIssuer } from "@/lib/planes/identity";
 import {
@@ -79,6 +79,8 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
             : "Overview",
   );
   const [confirm, setConfirm] = useState(false);
+  const suspendButton = useRef<HTMLButtonElement>(null);
+  const servedTab = useRef<HTMLButtonElement>(null);
   const [pending, setPending] = useState<"git" | "direct">();
   const [discard, setDiscard] = useState(false);
   const [editing, setEditing] = useState(edit);
@@ -121,11 +123,12 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
   return (
     <>
       <Heading
-        key={pending ?? "overview"}
+        key={pending ?? (editing ? "editing" : "overview")}
         tools={
           !unmanaged && (
             <div className={actions}>
               <button
+                ref={suspendButton}
                 className={styles.control}
                 disabled={!!locked}
                 onClick={() => (suspended ? send() : setConfirm(!confirm))}
@@ -183,7 +186,10 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
           <div className={actions}>
             <button
               className={styles.control}
-              onClick={() => setConfirm(false)}
+              onClick={() => {
+                setConfirm(false);
+                suspendButton.current?.focus();
+              }}
             >
               Cancel
             </button>
@@ -197,6 +203,7 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
         {pages.map((title) => (
           <button
             key={title}
+            ref={title === "Clusters served" ? servedTab : undefined}
             className={tab}
             aria-pressed={page === title}
             onClick={() => {
@@ -213,7 +220,10 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
           oidc={oidc}
           suspended={suspended}
           unmanaged={unmanaged}
-          all={() => setPage("Clusters served")}
+          all={() => {
+            setPage("Clusters served");
+            servedTab.current?.focus();
+          }}
         />
       )}
       {page === "Clusters served" && <Served />}

@@ -99,6 +99,7 @@ export function Schedule({
   return (
     <>
       <Heading
+        key={String(stale)}
         tools={
           <span className="text-muted">team-orders · Production · 8.9.23</span>
         }

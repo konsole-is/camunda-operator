@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Box,
   ChevronRight,
@@ -48,6 +48,11 @@ const destinations = [
 
 export function Operations({ start }: { start: Start }) {
   const [toggle, setToggle] = useState(false);
+  const toggleButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (toggle) closeButton.current?.focus();
+  }, [toggle]);
   const plane =
     start === "New plane" ||
     start === "Delete plane" ||
@@ -79,9 +84,13 @@ export function Operations({ start }: { start: Start }) {
             >
               <Logo />
               <button
+                ref={closeButton}
                 aria-label="Close navigation"
                 className={cn(styles.icon, "@min-[1024px]:invisible")}
-                onClick={() => setToggle(false)}
+                onClick={() => {
+                  setToggle(false);
+                  toggleButton.current?.focus();
+                }}
               >
                 <X size={16} />
               </button>
@@ -115,6 +124,7 @@ export function Operations({ start }: { start: Start }) {
         <div className="min-w-0 grow">
           <header className="flex min-h-15 items-center gap-2 border-b border-border px-3 text-[13px] @min-[650px]:px-6">
             <button
+              ref={toggleButton}
               className={styles.icon}
               onClick={() => setToggle(!toggle)}
               aria-label="Toggle navigation"

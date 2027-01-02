@@ -25,6 +25,59 @@ it("keeps focus on Docs navigation when multiple stories mount", () => {
   expect(document.activeElement).toBe(navigation);
 });
 
+it("moves focus into mobile navigation and back to the toggle", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Plane overview" />);
+  const toggle = button("Toggle navigation");
+  toggle.focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(button("Close navigation"));
+  await user.tab();
+  expect(document.activeElement).toBe(
+    screen.getByRole("link", { name: "Fleet overview" }),
+  );
+  await user.tab({ shift: true });
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(toggle);
+});
+
+it("focuses the plane heading when entering claim editing", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Plane overview" />);
+  await user.click(button("Claim"));
+  await user.click(button("Edit"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
+it("focuses the plane heading when closing an unchanged draft", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Edit plane" />);
+  await user.click(button("Reset edits"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
+it("returns focus to Suspend when confirmation is canceled", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Plane overview" />);
+  await user.click(button("Suspend"));
+  await user.click(button("Cancel"));
+  expect(document.activeElement).toBe(button("Suspend"));
+});
+
+it("focuses the served clusters tab when opening the full list", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Plane overview" />);
+  await user.click(button("View all"));
+  expect(document.activeElement).toBe(button("Clusters served"));
+});
+
+it("focuses the cluster heading after comparing a stale draft", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Claim conflict" />);
+  await user.click(button("Compare draft with latest claim"));
+  expect(document.activeElement).toBe(heading("orders"));
+});
+
 it("focuses the heading on plane review and on return to editing", async () => {
   const user = userEvent.setup();
   render(<Operations start="Release change" />);
