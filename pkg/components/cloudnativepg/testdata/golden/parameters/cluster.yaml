@@ -35,6 +35,9 @@ spec:
       log_min_duration_statement: 1s
       max_connections: "300"
       work_mem: 16MB
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     syncReplicaElectionConstraint:
       enabled: false
   resources:

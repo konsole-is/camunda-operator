@@ -31,6 +31,9 @@ spec:
       camunda.io/database-server: my-cluster-db
   instances: 2
   postgresql:
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     syncReplicaElectionConstraint:
       enabled: false
   resources:
