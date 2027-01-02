@@ -507,6 +507,22 @@ func TestRefusalPublicationRetry(t *testing.T) {
 	}
 }
 
+func recoveryTestSecret(contract *v1.DatabaseServerConfig) *corev1.Secret {
+	contract.Spec.AdminCredentialsSecretRef = v1.LocalCredentialsSecretRef{
+		Name: "orders-r1-superuser", UsernameKey: "username", PasswordKey: "password",
+	}
+	contract.Status.ProbedSecretVersion = "42"
+
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            "orders-r1-superuser",
+			Namespace:       contract.Namespace,
+			ResourceVersion: "42",
+		},
+		Data: map[string][]byte{"username": []byte("postgres"), "password": []byte("password")},
+	}
+}
+
 func recordRecoveryProbe(contract *v1.DatabaseServerConfig, id string) {
 	ref := contract.Spec.AdminCredentialsSecretRef
 	contract.Status.SystemIdentifier = id
@@ -565,6 +581,7 @@ func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 			recovered.Name = state.Cluster
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 			contract.Spec.Host = components.ReadWriteHost(state)
+			secret := recoveryTestSecret(contract)
 			recordRecoveryProbe(contract, tc.probedID)
 			switch tc.name {
 			case "probe reported another major":
@@ -572,7 +589,7 @@ func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 			case "stale probe":
 				contract.Spec.Port++
 			}
-			c := versionClient(t, server, previous, recovered, contract)
+			c := versionClient(t, server, previous, recovered, contract, secret)
 
 			pending, err := versionReconciler(c).completeRecovery(t.Context(), state, contract, v1.RecoveryRequest{})
 			if tc.wait {
@@ -616,6 +633,28 @@ func TestVersionStaleRecoveryAnswer(t *testing.T) {
 	contract.Status.SystemIdentifier = current.Status.SystemID
 	answer := &v1.RecoveryOutcome{Result: v1.RecoveryResultCompleted, RequestID: "rollback", CompletedAt: metav1.Now()}
 	contract.Spec.PITR = &v1.PITRCapability{LastRecovery: answer}
+	for _, conflict := range []string{"identifier", "major"} {
+		t.Run(conflict, func(t *testing.T) {
+			t.Parallel()
+
+			published := contract.DeepCopy()
+			recordRecoveryProbe(published, current.Status.SystemID)
+			if conflict == "identifier" {
+				published.Status.SystemIdentifier = "different"
+			} else {
+				published.Status.ServerVersion = "16"
+			}
+			lost := &components.Server{DatabaseServer: versionServer(), Cluster: server.Name}
+			r := versionReconciler(versionClient(t, lost.DatabaseServer, current, published))
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, r.observeVersion(t.Context(), lost), &failure)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+			assert.Empty(t, lost.SystemIdentifier)
+			assert.Empty(t, lost.Status.Version)
+			assert.Empty(t, lost.Status.InitialVersion)
+			assert.Equal(t, server.Name, lost.Cluster)
+		})
+	}
 	c := versionClient(t, server, current, previous, contract)
 	r := versionReconciler(c)
 	require.NoError(t, r.observeVersion(t.Context(), state))
@@ -673,9 +712,10 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 				recovered.Name, recovered.UID, recovered.Status.SystemID = state.Recovery.Cluster, "active", "second"
 				contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 				contract.Spec.Host = "orders-r1-rw.shop.svc"
+				secret := recoveryTestSecret(contract)
 				recordRecoveryProbe(contract, recovered.Status.SystemID)
 				contract.Status.ServerVersion = "017"
-				c := versionClient(t, server, source, recovered, contract)
+				c := versionClient(t, server, source, recovered, contract, secret)
 				r := versionReconciler(c)
 				request := recordedRequest(state.Recovery)
 				_, err := r.advanceRecovery(
@@ -736,7 +776,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 
 	for _, next := range []string{
 		"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe",
-		"failed probe", "unrecoverable replacement",
+		"failed probe", "unrecoverable replacement", "rotated secret",
 	} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
@@ -767,6 +807,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			}
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 			contract.Spec.Host = components.ReadWriteHost(state)
+			secret := recoveryTestSecret(contract)
 			recordRecoveryProbe(contract, active.Status.SystemID)
 			contract.Spec.PITR = &v1.PITRCapability{
 				Enabled: true, Recovery: v1.RecoveryModeOperator,
@@ -778,7 +819,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 				resolved.values.DatabaseServerConfig = "renamed"
 			}
 
-			c := versionClient(t, server, active, previous, contract)
+			c := versionClient(t, server, active, previous, contract, secret)
 			conflict := apierrors.NewConflict(
 				cnpgv1.SchemeGroupVersion.WithResource("clusters").GroupResource(),
 				previous.Name, errors.New("CloudNativePG updated the source"),
@@ -798,9 +839,6 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			require.NoError(t, err)
 			switch next {
 			case "lost contract":
-				secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
-					Name: components.SuperuserSecretName(state), Namespace: server.Namespace,
-				}}
 				c = versionClient(t, server, active, previous, secret)
 				key := client.ObjectKeyFromObject(server)
 				_, err = versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
@@ -809,7 +847,18 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 				assert.Equal(t, components.ReadWriteHost(state), contract.Spec.Host)
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 				recordRecoveryProbe(contract, state.SystemIdentifier)
+				contract.Status.ProbedSecretVersion = secret.ResourceVersion
 				require.NoError(t, c.Update(t.Context(), contract))
+			case "rotated secret":
+				secret.ResourceVersion = "43"
+				c = versionClient(t, server, active, previous, contract, secret)
+				pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
+				require.NoError(t, err)
+				require.True(t, pending)
+				require.Equal(t, "first", state.Recovery.RequestID)
+				contract.Status.ProbedSecretVersion = secret.ResourceVersion
+				c = versionClient(t, server, active, previous, contract, secret)
 			case "stale probe", "conflicting probe", "failed probe", "unrecoverable replacement":
 				switch next {
 				case "stale probe":
@@ -821,7 +870,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 				case "conflicting probe":
 					contract.Status.ServerVersion = "16"
 				}
-				c = versionClient(t, server, active, previous, contract)
+				c = versionClient(t, server, active, previous, contract, secret)
 				pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 				require.Equal(t, "first", state.Recovery.RequestID)

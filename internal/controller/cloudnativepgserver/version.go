@@ -375,6 +375,9 @@ func (r *Reconciler) clusterForContract(
 		if !cluster.DeletionTimestamp.IsZero() {
 			return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
 		}
+		if err := checkProbedIdentity(contract, cluster); err != nil {
+			return nil, err
+		}
 
 		// The contract moves before the probe confirms the replacement.
 		// Without the recovery record, cleanup cannot tell which cluster to keep.

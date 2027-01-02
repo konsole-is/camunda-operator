@@ -35,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
@@ -403,6 +404,9 @@ func (r *Reconciler) recoveredClusterOf(
 
 	if !candidate.DeletionTimestamp.IsZero() {
 		return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
+	}
+	if err := checkProbedIdentity(contract, &candidate); err != nil {
+		return nil, err
 	}
 
 	return &candidate, nil
@@ -840,8 +844,12 @@ func (r *Reconciler) completeRecovery(
 		recovered.Status.PGDataImageInfo == nil || recovered.Status.PGDataImageInfo.MajorVersion == 0 {
 		return true, nil
 	}
-	if waiting, err := awaitRecoveryProbe(contract, recovered.Status.SystemID, current); waiting || err != nil {
+	waiting, err := r.awaitRecoveryProbe(ctx, server, contract)
+	if waiting || err != nil {
 		return waiting, err
+	}
+	if err := checkProbedIdentity(contract, &recovered); err != nil {
+		return false, err
 	}
 
 	// The archive of the cluster that goes ends where the contract left it.
@@ -867,20 +875,45 @@ func (r *Reconciler) completeRecovery(
 
 // Publishing an outcome changes the generation without changing the endpoint.
 // Only the probe record ties both PostgreSQL values to the current connection.
-func awaitRecoveryProbe(contract *v1.DatabaseServerConfig, systemID, major string) (bool, error) {
+func (r *Reconciler) awaitRecoveryProbe(
+	ctx context.Context,
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+) (bool, error) {
 	if contract == nil || !contract.DeletionTimestamp.IsZero() || !contract.ProbedForCurrentSpec() ||
 		!meta.IsStatusConditionTrue(contract.Status.Conditions, v1.ConditionReady) ||
 		contract.Status.SystemIdentifier == "" || contract.Status.ServerVersion == "" {
 		return true, nil
 	}
-	if contract.Status.SystemIdentifier != systemID ||
-		strings.TrimLeft(contract.Status.ServerVersion, "0") != strings.TrimLeft(major, "0") {
-		return false, uncertainVersion(
+
+	ref := contract.Spec.AdminCredentialsSecretRef
+	if ref.Name != components.SuperuserSecretName(server) {
+		return true, nil
+	}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: ref.Name}
+	secret, missing, err := secretref.Get(ctx, r.APIReader, key, ref.UsernameKey, ref.PasswordKey)
+	if err != nil {
+		return false, fmt.Errorf("checking the recovery probe Secret %s: %w", key, err)
+	}
+
+	return missing != "" || !secret.DeletionTimestamp.IsZero() ||
+		secret.ResourceVersion != contract.Status.ProbedSecretVersion, nil
+}
+
+func checkProbedIdentity(contract *v1.DatabaseServerConfig, cluster *cnpgv1.Cluster) error {
+	if !contract.ProbedForCurrentSpec() {
+		return nil
+	}
+
+	major := strings.TrimLeft(imageTag(cluster.Spec.ImageName), "0")
+	if contract.Status.SystemIdentifier != cluster.Status.SystemID ||
+		strings.TrimLeft(contract.Status.ServerVersion, "0") != major {
+		return uncertainVersion(
 			"DatabaseServerConfig %q reports a different PostgreSQL major or system identifier", contract.Name,
 		)
 	}
 
-	return false, nil
+	return nil
 }
 
 // abandonRecovery refuses a request whose cluster the contract already moved
@@ -1082,6 +1115,10 @@ func (r *Reconciler) deleteRecoverySource(
 	if contract != nil && contract.Spec.Host != components.ReadWriteHost(server) {
 		return false, uncertainVersion("DatabaseServerConfig %q names a different endpoint", contract.Name)
 	}
+	waiting, err := r.awaitRecoveryProbe(ctx, server, contract)
+	if err != nil {
+		return false, err
+	}
 
 	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)
 	if err != nil || previous == nil {
@@ -1108,13 +1145,11 @@ func (r *Reconciler) deleteRecoverySource(
 	if phase, failing := cnpgcluster.Failing(current); failing {
 		return false, uncertainVersion("CloudNativePG reports %q for the recovered Cluster %q", phase, current.Name)
 	}
-	if waiting, err := awaitRecoveryProbe(
-		contract,
-		server.SystemIdentifier,
-		server.Status.Version,
-	); waiting ||
-		err != nil {
-		return waiting, err
+	if waiting {
+		return true, nil
+	}
+	if err := checkProbedIdentity(contract, current); err != nil {
+		return false, err
 	}
 
 	return false, r.deleteVerifiedCluster(ctx, previous)

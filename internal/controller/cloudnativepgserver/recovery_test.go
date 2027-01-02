@@ -301,7 +301,7 @@ func probeContract(server *v1.DatabaseServer) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
 		g.Expect(contract.Spec.Host).To(Equal(recoveryHost(server)))
-		recordRecoveryProbe(&contract, recoveredSystemIdentifier)
+		probeRecoveryEndpoint(g, &contract)
 		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -316,9 +316,19 @@ func probeAnyEndpoint(server *v1.DatabaseServer) {
 	Eventually(func(g Gomega) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
-		recordRecoveryProbe(&contract, recoveredSystemIdentifier)
+		probeRecoveryEndpoint(g, &contract)
 		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
+}
+
+func probeRecoveryEndpoint(g Gomega, contract *v1.DatabaseServerConfig) {
+	GinkgoHelper()
+
+	key := client.ObjectKey{Namespace: contract.Namespace, Name: contract.Spec.AdminCredentialsSecretRef.Name}
+	var secret corev1.Secret
+	g.Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
+	recordRecoveryProbe(contract, recoveredSystemIdentifier)
+	contract.Status.ProbedSecretVersion = secret.ResourceVersion
 }
 
 // contractKey is the contract that the server publishes.
