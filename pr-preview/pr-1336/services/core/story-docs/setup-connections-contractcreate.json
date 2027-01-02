@@ -1,0 +1,295 @@
+{
+  "components": {
+    "setup-connections-contractcreate": {
+      "id": "setup-connections-contractcreate",
+      "name": "ContractCreate",
+      "path": "./src/components/setup/connections/contract-create.stories.tsx",
+      "import": "import { ContractCreate } from './contract-create';\nimport { SecretRefsReaderContext } from '@/components/fleet/namespaced-secret-ref-picker';\nimport { connectionFixtures } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-connections-contractcreate--object-storage": {
+          "id": "setup-connections-contractcreate--object-storage",
+          "name": "Object storage",
+          "snippet": "const ObjectStorage = () => (\n  <ContractCreate\n    tab=\"object-storage\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const ObjectStorage = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"object-storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        },
+        "setup-connections-contractcreate--search-engine": {
+          "id": "setup-connections-contractcreate--search-engine",
+          "name": "Search engine",
+          "snippet": "const SearchEngine = () => (\n  <ContractCreate\n    tab=\"search\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const SearchEngine = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"search\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        },
+        "setup-connections-contractcreate--database-server": {
+          "id": "setup-connections-contractcreate--database-server",
+          "name": "Database server",
+          "snippet": "const DatabaseServer = () => (\n  <ContractCreate\n    tab=\"database-servers\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const DatabaseServer = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"database-servers\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        },
+        "setup-connections-contractcreate--database": {
+          "id": "setup-connections-contractcreate--database",
+          "name": "Database",
+          "snippet": "const Database = () => (\n  <ContractCreate\n    tab=\"databases\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const Database = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"databases\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        },
+        "setup-connections-contractcreate--management-identity": {
+          "id": "setup-connections-contractcreate--management-identity",
+          "name": "Management Identity",
+          "snippet": "const ManagementIdentity = () => (\n  <ContractCreate\n    tab=\"management-identity\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode=\"direct\"\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const ManagementIdentity = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"management-identity\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode=\"direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        },
+        "setup-connections-contractcreate--changes-off": {
+          "id": "setup-connections-contractcreate--changes-off",
+          "name": "Changes off",
+          "snippet": "const ChangesOff = () => (\n  <ContractCreate\n    tab=\"object-storage\"\n    sources={{ ...connectionFixtures(), errors: [] }}\n    mode={undefined}\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}\n  />\n);",
+          "template": [
+            "const ChangesOff = () => (\n  <ContractCreate",
+            {
+              "kind": "attr",
+              "arg": "tab",
+              "text": "\n    tab=\"object-storage\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n    sources={{ ...connectionFixtures(), errors: [] }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": "\n    mode={undefined}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": "\n    actions={{\n      previewChange: fn(async () => ({ objects: [], errors: [] })),\n      applyChange: fn(async () => ({\n        ok: true as const,\n        mode: \"direct\" as const,\n      })),\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "tab",
+                "sources",
+                "mode",
+                "actions"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `...connectionFixtures()` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
