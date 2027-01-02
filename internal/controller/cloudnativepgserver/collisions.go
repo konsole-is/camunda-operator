@@ -57,9 +57,15 @@ func (c contractClient) Patch(
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
-	if contract, ok := obj.(*v1.DatabaseServerConfig); ok && c.checked != nil {
-		contract.UID = c.checked.UID
-		contract.ResourceVersion = c.checked.ResourceVersion
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		if c.checked == nil {
+			// The API server accepts version zero on creation but rejects it on custom resource updates.
+			// Otherwise a forced apply can adopt an external contract created during CA publication.
+			contract.ResourceVersion = "0"
+		} else {
+			contract.UID = c.checked.UID
+			contract.ResourceVersion = c.checked.ResourceVersion
+		}
 	}
 	return c.Client.Patch(ctx, obj, patch, opts...)
 }

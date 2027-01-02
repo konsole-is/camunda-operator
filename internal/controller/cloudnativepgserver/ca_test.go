@@ -658,6 +658,54 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(retained.ResourceVersion).To(Equal(other.ResourceVersion))
 	})
 
+	It("leaves a new external contract alone during first CA publication", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		source := writeCertificates(server, server.Name)
+		var leaf corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: source.Name + "-leaf"}
+		Expect(k8sClient.Get(ctx, key, &leaf)).To(Succeed())
+		public, _, err := components.PublicCASecret(
+			providerState(server), source.Data[components.CAKey], leaf.Data[corev1.TLSCertKey],
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		external := &v1.DatabaseServerConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: contractKey(server).Name, Namespace: server.Namespace},
+			Spec: v1.DatabaseServerConfigSpec{
+				Engine: v1.DatabaseEnginePostgres, Host: "external.example.com", Port: 5432,
+				CASecretRef:               &v1.LocalSecretKeyRef{Name: "external-ca", Key: "ca.crt"},
+				AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{Name: "external-admin"},
+			},
+		}
+
+		// The archive applies after the public CA and before the first contract write.
+		created := make(chan error, 1)
+		objectStoreApplies.onApply(func(store *barmanobjectstore.ObjectStore) {
+			if store.Namespace != server.Namespace {
+				return
+			}
+			err := k8sClient.Get(ctx, client.ObjectKeyFromObject(public), &corev1.Secret{})
+			if apierrors.IsNotFound(err) {
+				return
+			}
+			objectStoreApplies.onApply(nil)
+			if err == nil {
+				err = k8sClient.Create(ctx, external)
+			}
+			created <- err
+		})
+		DeferCleanup(func() { objectStoreApplies.onApply(nil) })
+		writeCredentials(server)
+		Eventually(created, timeout, interval).Should(Receive(Succeed()))
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+		current := publishedContract(Default, server)
+		Expect(current.OwnerReferences).To(BeEmpty())
+		Expect(current.Spec).To(Equal(external.Spec))
+	})
+
 	It("rotates the previous CA while quota blocks a new contract name", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)
