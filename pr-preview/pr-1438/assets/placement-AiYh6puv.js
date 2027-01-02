@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n,t){return Object.hasOwn(n,t)?n[t]:`resource`}function e(n,e,r){return(e??[]).filter(e=>t(n,e.type)===r)}function r(){return(r=n((()=>{})))()}export{r as n,t as r,e as t};
