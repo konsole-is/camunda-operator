@@ -86,9 +86,9 @@ export function shownViews(views: PlaneSectionViews): SectionView[] {
 
 /**
  * planeSectionViews returns the sections of step 4 as a plane claim sees
- * them: offeredSection with builtinOption in the namespace of draft, then
- * withMissingInputs over the picks of draft.
- * existing-database-configs has no parameter of an app that does not run.
+ * them, with builtinOption in the draft namespace and withMissingInputs.
+ * A changed backup choice needs a new pick. existing-database-configs
+ * omits parameters for apps that do not run.
  * objects are the source kinds of builtinOption, in every namespace.
  */
 export function planeSectionViews(
@@ -115,9 +115,17 @@ export function planeSectionViews(
     );
     return {
       ...offered,
-      options: offered.options.map((o) =>
-        runningOption(builtinOption(o, ctx.registrations, context), running),
-      ),
+      options: offered.options.map((o) => {
+        const option = builtinOption(o, ctx.registrations, context);
+        if (option.registration === "management-database-server")
+          return currentBackupChoices(
+            option,
+            draft.storage[offered.name]?.[0],
+            draft,
+            ctx,
+          );
+        return runningOption(option, running);
+      }),
     };
   };
   const databases = databaseSection(ctx.sections);
@@ -148,6 +156,64 @@ export function planeSectionViews(
     databases: views.databases && missing(views.databases),
     access: views.access && missing(views.access),
     others: views.others.map(missing),
+  };
+}
+
+/** backupChoices returns the local destination and days behind the names the user picked. */
+export function backupChoices(
+  selection: PluginSelection,
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): NonNullable<PlaneDraft["backupChoices"]> {
+  const resolved = effectiveSelection(selection, draft, ctx).parameters;
+  const { objectStorageRef, retentionDays } = selection.parameters ?? {};
+  const choices: NonNullable<PlaneDraft["backupChoices"]> = {};
+  if (
+    typeof objectStorageRef === "string" &&
+    typeof resolved?.objectStorageRef === "string"
+  )
+    choices.objectStorageRef = {
+      name: objectStorageRef,
+      value: `${draft.namespace?.name}/${resolved.objectStorageRef}`,
+    };
+  if (
+    typeof retentionDays === "string" &&
+    typeof resolved?.retentionDays === "number"
+  )
+    choices.retentionDays = {
+      name: retentionDays,
+      value: resolved.retentionDays,
+    };
+  return choices;
+}
+
+function currentBackupChoices(
+  option: OptionView,
+  selection: PluginSelection | undefined,
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): OptionView {
+  if (!draft.backupChoices || selection?.registration !== option.registration)
+    return option;
+  const current = backupChoices(selection, draft, ctx);
+  return {
+    ...option,
+    parameters: option.parameters.map((rule) => {
+      if (
+        !rule.claimEditable ||
+        !rule.allowed ||
+        (rule.name !== "objectStorageRef" && rule.name !== "retentionDays")
+      )
+        return rule;
+      const saved = draft.backupChoices?.[rule.name];
+      const now = current[rule.name];
+      if (!saved || saved.name !== now?.name || saved.value === now.value)
+        return rule;
+      return {
+        ...rule,
+        allowed: rule.allowed.filter((choice) => choice.name !== saved.name),
+      };
+    }),
   };
 }
 

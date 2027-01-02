@@ -74,6 +74,11 @@ export type PlaneDraft = {
   hub: boolean;
   releaseRef?: string;
   storage: Record<string, PluginSelection[]>;
+  // The claim stores a choice name, which a live policy can redirect before Create.
+  backupChoices?: {
+    objectStorageRef?: { name: string; value: string };
+    retentionDays?: { name: string; value: number };
+  };
   urls: Partial<Record<PlaneUrlId, string>>;
   contractName: string;
   deletionPolicy?: DeletionPolicy;

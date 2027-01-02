@@ -632,6 +632,108 @@ describe("PlaneCreateFlow", () => {
     expect(create().disabled).toBe(true);
   });
 
+  it("requires a fresh choice if a backup alias becomes a different bucket on Review", async () => {
+    const initial = backupData();
+    const policy = initial.environments[0].spec.parameters!;
+    policy["management-database-server"].objectStorageRef.allowed = [
+      { name: "daily", label: "Daily backups", value: "archive" },
+    ];
+    const { rerender } = show(initial);
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Backup storage"),
+      "Daily backups",
+    );
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+
+    const changed = backupData();
+    changed.objectStorageConfigs[0].metadata.name = "daily";
+    rerender(
+      <PlaneCreateFlow
+        initial={changed}
+        mode={fakeWriter.mode}
+        preview={previewPlaneCreate}
+        create={createPlane}
+      />,
+    );
+    expect(create().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(next().disabled).toBe(true);
+    expect(
+      screen.getByRole("option", {
+        name: "daily (unavailable)",
+        selected: true,
+      }),
+    ).toBeTruthy();
+    const bucket = screen.getByLabelText("Backup storage");
+    await userEvent.selectOptions(bucket, "Clear selection");
+    expect(next().disabled).toBe(true);
+    await userEvent.selectOptions(bucket, "daily");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+  });
+
+  it.each(["changed", "removed and restored", "locked and restored"])(
+    "blocks a named retention choice %s with fewer days",
+    async (update) => {
+      const policy = (days: number) => {
+        const data = backupData();
+        const params = data.environments[0].spec.parameters!;
+        params["management-database-server"].retentionDays.allowed = [
+          { name: "standard", label: "Standard", value: days },
+        ];
+        return data;
+      };
+      const { rerender } = show(policy(30));
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText("Retention"),
+        "Standard",
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText("Backup storage"),
+        "archive",
+      );
+      expect(next().disabled).toBe(false);
+      const refresh = (initial: PlaneCreateData) =>
+        rerender(
+          <PlaneCreateFlow
+            initial={initial}
+            mode={fakeWriter.mode}
+            preview={previewPlaneCreate}
+            create={createPlane}
+          />,
+        );
+      if (update === "removed and restored") {
+        refresh(backupData());
+        expect(next().disabled).toBe(true);
+      }
+      if (update === "locked and restored") {
+        const locked = backupData();
+        const params = locked.environments[0].spec.parameters!;
+        params["management-database-server"].retentionDays = { value: 7 };
+        refresh(locked);
+        expect(next().disabled).toBe(false);
+      }
+      refresh(policy(1));
+      expect(next().disabled).toBe(true);
+      expect(
+        screen.getByRole("option", {
+          name: "standard (unavailable)",
+          selected: true,
+        }),
+      ).toBeTruthy();
+    },
+  );
+
   it("can omit backups while the bucket watch is overdue", async () => {
     watch.overdue = ["ObjectStorageConfig"];
     show(backupData());
