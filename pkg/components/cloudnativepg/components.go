@@ -335,11 +335,8 @@ func ServiceAccountName(server *v1.DatabaseServer) string {
 	return server.Name + serviceAccountSuffix
 }
 
-// cluster renders the baseline CloudNativePG cluster: the instance count, the
-// image, the data volume, the ServiceAccount of the pods, the superuser access
-// that the contract publishes, and the metadata that every object of the
-// cluster inherits.
-// clusterMutations layers the optional concerns on top.
+// cluster renders the baseline for both new and recovered clusters.
+// clusterMutations adds the optional settings.
 func cluster(
 	server *Server,
 	values Resolved,
@@ -361,6 +358,14 @@ func cluster(
 			// that password, and the contract would name a Secret that grants
 			// nothing.
 			EnableSuperuserAccess: new(true),
+			// CloudNativePG appends a catch-all host rule after these rules.
+			// Physical replication has no database, so it needs its own rule.
+			PostgresConfiguration: cnpgv1.PostgresConfiguration{
+				PgHBA: []string{
+					"hostnossl all all all reject",
+					"hostnossl replication all all reject",
+				},
+			},
 			StorageConfiguration: cnpgv1.StorageConfiguration{
 				Size:         values.StorageSize.String(),
 				StorageClass: values.StorageClassName,

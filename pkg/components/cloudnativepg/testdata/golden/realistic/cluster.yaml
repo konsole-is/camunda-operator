@@ -41,6 +41,9 @@ spec:
       team: platform
   instances: 3
   postgresql:
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     syncReplicaElectionConstraint:
       enabled: false
   resources:

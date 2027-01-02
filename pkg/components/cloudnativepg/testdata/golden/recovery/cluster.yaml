@@ -39,6 +39,9 @@ spec:
       barmanObjectName: my-cluster-db
       serverName: my-cluster-db-r1
   postgresql:
+    pg_hba:
+    - hostnossl all all all reject
+    - hostnossl replication all all reject
     syncReplicaElectionConstraint:
       enabled: false
   resources:
