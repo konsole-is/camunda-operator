@@ -50,7 +50,7 @@ Ask your PostgreSQL provider for the CA certificates that sign the server certif
 kubectl create secret generic my-db-server-ca -n my-cluster-ns --from-file=ca.crt
 ```
 
-Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. Apply both fields together. The operator checks that the bundle holds only public CA certificates. It checks the bundle again when the Secret changes. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
+Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. Apply both fields together. The operator checks that the bundle holds only public CA certificates. At least one must be valid at the time of the check. It checks the bundle again when the Secret changes. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
 
 To rotate the CA, first publish a bundle with both the old and new CA certificates. Keep both until the server and its clients have switched. Then remove the old certificate.
 

@@ -21,11 +21,13 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"slices"
+	"time"
 )
 
-// ParsePostgresCA returns the public CA certificates in a DatabaseServerConfig
-// bundle. It rejects empty input, PEM headers and any other data apart from
-// whitespace. The caller must verify the server certificate against these CAs.
+// ParsePostgresCA returns the public CA certificates in a PEM bundle with at least one
+// currently valid CA. It rejects PEM headers and other data except whitespace.
+// The caller must verify the server certificate against these CAs.
 func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 	var roots []*x509.Certificate
 	for data = bytes.TrimSpace(data); len(data) != 0; {
@@ -51,6 +53,13 @@ func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 
 	if len(roots) == 0 {
 		return nil, errors.New("the CA bundle is empty")
+	}
+
+	now := time.Now()
+	if !slices.ContainsFunc(roots, func(root *x509.Certificate) bool {
+		return !now.Before(root.NotBefore) && !now.After(root.NotAfter)
+	}) {
+		return nil, errors.New("no CA certificate is currently valid")
 	}
 
 	return roots, nil

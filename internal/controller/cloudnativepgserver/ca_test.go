@@ -17,7 +17,9 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"context"
 	"encoding/pem"
+	"errors"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
@@ -27,12 +29,25 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/cert"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
+
+type unavailableContracts struct {
+	client.Client
+}
+
+// List fails only the check for retained contracts.
+func (c unavailableContracts) List(ctx context.Context, list client.ObjectList, opts ...client.ListOption) error {
+	if _, ok := list.(*v1.DatabaseServerConfigList); ok {
+		return errors.New("contract list unavailable")
+	}
+	return c.Client.List(ctx, list, opts...)
+}
 
 func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
 	GinkgoHelper()
@@ -86,6 +101,16 @@ func publicCA(g Gomega, server *v1.DatabaseServer, contract *v1.DatabaseServerCo
 }
 
 var _ = Describe("PostgreSQL server CA", func() {
+	It("drops the retry delay when the check for retained contracts fails", func() {
+		server := serverInNamespace(nil)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
+		r := *reconciler
+		r.Client = unavailableContracts{r.Client}
+		result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+		Expect(err).To(MatchError(ContainSubstring("contract list unavailable")))
+		Expect(result).To(BeZero())
+	})
+
 	It("rotates the public certificates and preserves the previous immutable copy", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)

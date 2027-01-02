@@ -340,7 +340,9 @@ The answer arrives in `spec.pitr.lastRecovery` on the same contract. [DatabaseSe
 
 Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
 
-When the new cluster is healthy, the operator waits for its credentials and verifies its server certificate. The contract switches the host, superuser Secret and CA reference together. The new host looks like `my-db-r1-rw.my-cluster-ns.svc`. The operator waits for the new server identity before it removes the old cluster and its volumes. A `CamundaCluster` restarts its pods to use them.
+When the new cluster is healthy, the operator waits for its credentials and verifies its server certificate. If the operator cannot verify or publish the replacement CA, the server reports `Ready=False`. Read the condition message and check the replacement cluster’s certificate Secrets. The original contract stays in use.
+
+The contract switches the host, superuser Secret and CA reference together. The new host looks like `my-db-r1-rw.my-cluster-ns.svc`. The operator waits for the new server identity before it removes the old cluster and its volumes. A `CamundaCluster` restarts its pods to use them.
 
 If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 
@@ -531,9 +533,9 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `ClusterTaken`, `ContractTaken`, `ArchiveTaken` | Another owner holds a name that the server derives. | See [Name collisions](#name-collisions). |
 | `Ready` | `CNPGNotInstalled` | The Kubernetes cluster did not serve the CloudNativePG kinds when the operator started. | Install CloudNativePG, then restart the operator. |
 | `Ready` | `BarmanPluginNotInstalled` | The server sets `pitr`, and the Kubernetes cluster did not serve the Barman Cloud plugin when the operator started. | Install the plugin, then restart the operator. |
-| `Ready` | `InvalidReference` | A reference or version is missing, an edit waits for a rollback, or the server cannot verify or publish its CA. | Read the message. Check the spec and the certificates named by the active cluster. |
+| `Ready` | `InvalidReference` | A reference or version is missing, an edit waits for a rollback, or the server cannot verify or publish its CA. | Read the message. Check the spec and the certificates of the active or recovery cluster. |
 | `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
-| `Ready` | `MissingSecret` | The bucket credentials or server certificates are missing. The message names the missing Secret or key. | Check the bucket credentials and the certificate Secrets in the active cluster. |
+| `Ready` | `MissingSecret` | The bucket credentials or server certificates are missing. The message names the missing Secret or key. | Check the bucket credentials and the certificate Secrets of the active or recovery cluster. |
 | `Ready` | `VersionChangeRefused` | `version` names a major other than the one the server runs. The message names both. | Set the version back. See [The PostgreSQL version](#the-postgresql-version). |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
 | `ClusterReady` | `Healthy` | Every instance is ready. | Nothing. |

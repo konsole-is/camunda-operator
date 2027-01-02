@@ -207,14 +207,28 @@ func (r *Reconciler) recoveryCA(
 	cluster *cnpgv1.Cluster,
 ) (*v1.LocalSecretKeyRef, error) {
 	ca, err := r.publishServerCA(ctx, server, cluster)
-	var failure *conditions.PreCheckFailure
-	if errors.As(err, &failure) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
 	}
 	return ca, nil
+}
+
+// recoveryCAStatus separates a CA failure that holds cutover from errors that stop the entire reconcile.
+func recoveryCAStatus(err error) (*conditions.PreCheckFailure, error) {
+	if !errors.Is(err, errRecoveryCA) {
+		return nil, err
+	}
+	var failure *conditions.PreCheckFailure
+	if errors.As(err, &failure) {
+		return &conditions.PreCheckFailure{
+			Reason:  failure.Reason,
+			Message: "Recovery is waiting for the server CA. " + failure.Message,
+		}, nil
+	}
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonInvalidReference,
+		Message: "Could not publish the recovery CA. Check the certificate Secrets, permissions and namespace quota",
+	}, err
 }
 
 func (r *Reconciler) publishServerCA(

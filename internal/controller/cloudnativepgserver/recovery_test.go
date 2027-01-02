@@ -1975,6 +1975,31 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
 	})
 
+	It("reports the invalid CA of the recovery cluster and keeps the original contract", func() {
+		server, from := archivingServer()
+		active := publishedContract(Default, server).Spec
+		askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		source := writeCertificates(server, name)
+		valid := source.Data["ca.crt"]
+		source.Data["ca.crt"] = []byte("invalid")
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		writeRecoveryCredentials(server, name)
+		setRecoveryClusterPhase(server, name, cnpgv1.PhaseHealthy, recoveredSystemIdentifier)
+
+		failed := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(failed.Message).To(ContainSubstring(source.Name))
+		Expect(failed.Message).To(ContainSubstring(recoveryHost(server)))
+		current := publishedContract(Default, server).Spec
+		Expect(current.Host).To(Equal(active.Host))
+		Expect(current.CASecretRef).To(Equal(active.CASecretRef))
+
+		source.Data["ca.crt"] = valid
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		probeContract(server)
+		expectLastRecovery(server, v1.RecoveryResultCompleted)
+	})
+
 	It("rotates archive credentials while quota blocks the recovery CA", func() {
 		server, from := archivingServer()
 		active := publishedContract(Default, server).Spec

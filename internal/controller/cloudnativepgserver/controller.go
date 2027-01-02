@@ -284,7 +284,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var published string
 	defer func() {
 		// A failure before publication can still leave clients using an obsolete CA.
-		err = errors.Join(err, r.reconcileRetainedContracts(ctx, server, read, published))
+		if retainedErr := r.reconcileRetainedContracts(ctx, server, read, published); retainedErr != nil {
+			result, err = ctrl.Result{}, errors.Join(err, retainedErr)
+		}
 		parameters.finish(server)
 		if writeErr := server.WriteStatus(); writeErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, writeErr)
@@ -348,8 +350,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Before the hold below: a suspended server refuses a recovery request,
 	// and a request nobody answers holds whoever asked for good.
 	recovering, recoveryErr := r.reconcileRecovery(ctx, server, resolved)
+	recoveryFailure, recoveryErr := recoveryCAStatus(recoveryErr)
 	// While the recovery waits for its CA, the active archive still needs rotated credentials.
-	if recoveryErr != nil && !errors.Is(recoveryErr, errRecoveryCA) {
+	if recoveryErr != nil && recoveryFailure == nil {
 		return ctrl.Result{}, recoveryErr
 	}
 
@@ -473,6 +476,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// on, so each wins over whatever the components report. The hold goes
 	// last: a rollback that nobody answers holds whoever asked for good, while
 	// a refused version leaves a server that runs.
+	stageReadyFailure(server, recoveryFailure)
 	stageReadyFailure(server, resolved.caFailure)
 	stageReadyFailure(server, takenFailure(resolved))
 	if refusedVersion != nil {
