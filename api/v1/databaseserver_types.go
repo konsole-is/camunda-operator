@@ -164,8 +164,8 @@ const (
 	// backup completed and the write-ahead log of the server still reaches
 	// the bucket. It reads Disabled on a server with no spec.pitr.
 	ConditionArchiveReady = "ArchiveReady"
-	// ConditionContractReady reports whether the DatabaseServerConfig of the
-	// server is published and the superuser Secret behind it exists.
+	// ConditionContractReady reports whether the server published its
+	// DatabaseServerConfig with superuser credentials and a verified CA.
 	ConditionContractReady = "ContractReady"
 	// ConditionMonitoringReady reports whether the PodMonitor over the
 	// instance pods is applied. It reads Disabled when scraping is off.
@@ -202,10 +202,10 @@ const ReasonParametersNotChecked = "ParametersNotChecked"
 // names each parameter with its value.
 const ReasonParameterPendingRestart = "ParameterPendingRestart"
 
-// ReasonCNPGNotInstalled is the Ready reason of a DatabaseServer of the class
-// cloudnative-pg on a cluster that did not serve the CloudNativePG Cluster
-// kind when the operator started. Restart the operator after you install
-// CloudNativePG.
+// ReasonCNPGNotInstalled means the cluster did not serve CloudNativePG
+// when the operator started. A DatabaseServer reports it on Ready and on
+// ContractReady when it withdraws a previous CA reference.
+// Restart the operator after you install CloudNativePG.
 const ReasonCNPGNotInstalled = "CNPGNotInstalled"
 
 // ReasonBarmanPluginNotInstalled is the Ready reason of a DatabaseServer of

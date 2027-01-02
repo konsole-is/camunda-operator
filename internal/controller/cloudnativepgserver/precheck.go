@@ -52,6 +52,13 @@ type derivedCluster struct {
 	outage *components.ArchiveOutage
 }
 
+func cnpgNotInstalled() *conditions.PreCheckFailure {
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonCNPGNotInstalled,
+		Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
+	}
+}
+
 // preCheck resolves the settings of the class, the release, and the archive
 // bucket, and reduces them with the spec to the values of the server. A
 // failed check returns a *conditions.PreCheckFailure that carries its Ready
@@ -64,8 +71,8 @@ type derivedCluster struct {
 // Any other error is a transient API failure.
 //
 // A bucket that stops resolving under a server whose instances are already
-// down is neither: the result carries holdForSuspension, and the caller stops
-// the reconcile so the server keeps the Suspended it reached.
+// down sets holdForSuspension. The bucket alone does not end Suspended.
+// The caller still checks the CA of the published contract.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *components.Server,
@@ -74,10 +81,7 @@ func (r *Reconciler) preCheck(
 	var resolved resolvedSpec
 
 	if !r.cnpgInstalled {
-		return resolved, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonCNPGNotInstalled,
-			Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
-		}
+		return resolved, cnpgNotInstalled()
 	}
 
 	// Not AcceptClass: a server never reads the size offers of its class, so

@@ -3091,9 +3091,7 @@ metadata:
           f:name: {}
           f:passwordKey: {}
           f:usernameKey: {}
-        f:caSecretRef:
-          f:key: {}
-          f:name: {}
+        f:caSecretRef: {}
         f:engine: {}
         f:host: {}
         f:port: {}

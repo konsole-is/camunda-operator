@@ -531,9 +531,9 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `ClusterTaken`, `ContractTaken`, `ArchiveTaken` | Another owner holds a name that the server derives. | See [Name collisions](#name-collisions). |
 | `Ready` | `CNPGNotInstalled` | The Kubernetes cluster did not serve the CloudNativePG kinds when the operator started. | Install CloudNativePG, then restart the operator. |
 | `Ready` | `BarmanPluginNotInstalled` | The server sets `pitr`, and the Kubernetes cluster did not serve the Barman Cloud plugin when the operator started. | Install the plugin, then restart the operator. |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, the version is missing, or an edit waits for a rollback. The message names it. | Create the resource, or fix the spec. |
+| `Ready` | `InvalidReference` | A reference or version is missing, an edit waits for a rollback, or the server cannot verify or publish its CA. | Read the message. Check the spec and the certificates named by the active cluster. |
 | `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
-| `Ready` | `MissingSecret` | The credentials Secret of the bucket is missing or lacks a key. The message names it. | Create the Secret, or fix its keys. |
+| `Ready` | `MissingSecret` | The bucket credentials or server certificates are missing. The message names the missing Secret or key. | Check the bucket credentials and the certificate Secrets in the active cluster. |
 | `Ready` | `VersionChangeRefused` | `version` names a major other than the one the server runs. The message names both. | Set the version back. See [The PostgreSQL version](#the-postgresql-version). |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
 | `ClusterReady` | `Healthy` | Every instance is ready. | Nothing. |
@@ -549,6 +549,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ArchiveReady` | `ArchiveFailing` | Uploads of the write-ahead log have failed for more than five minutes. | Repair the bucket or its credentials. |
 | `ArchiveReady` | `ArchiveTaken` | A Barman Cloud `ObjectStore` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
+| `ContractReady` | `CNPGNotInstalled` | The operator withdrew the CA because CloudNativePG was missing at startup. | Install CloudNativePG, then restart the operator. |
 | `ContractReady` | `MissingSecret` | CloudNativePG has yet to report the certificates or a Secret lacks a required key. | Check the Secrets in the active cluster's `status.certificates` for `ca.crt` and `tls.crt`. |
 | `ContractReady` | `InvalidReference` | The server certificate or CA failed verification, or another Secret blocks publication. | Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
 | `ContractReady` | `Blocked` | The superuser Secret or a credential is missing. | Check the username and password in the superuser Secret. |

@@ -152,6 +152,9 @@ func (r *Reconciler) verifyHeldCA(
 	server *components.Server,
 	published *v1.DatabaseServerConfig,
 ) error {
+	if !r.cnpgInstalled {
+		return cnpgNotInstalled()
+	}
 	active := server.DeepCopy()
 	active.Cluster = components.ClusterFromReadWriteHost(server, published.Spec.Host)
 	if active.Cluster == "" {

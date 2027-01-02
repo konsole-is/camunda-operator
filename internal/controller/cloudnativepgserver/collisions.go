@@ -174,9 +174,6 @@ func (r *Reconciler) serviceAccountTaken(
 func (r *Reconciler) reconcileRetainedContracts(
 	ctx context.Context, server, read *components.Server, current string,
 ) error {
-	if !r.cnpgInstalled {
-		return nil
-	}
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
