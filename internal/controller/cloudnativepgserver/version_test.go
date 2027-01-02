@@ -1010,11 +1010,36 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 				} else {
 					previous.OwnerReferences = nil
 				}
-				c = versionClient(t, server, active, previous, contract, secret)
+				schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+				schedule.UID = "source-schedule"
+				schedule.Spec.Cluster.Name = previous.Name
+				c = versionClient(t, server, active, previous, contract, secret, schedule)
+				unavailable := apierrors.NewServiceUnavailable("schedule delete unavailable")
+				blocked := interceptor.NewClient(c, interceptor.Funcs{
+					Delete: func(_ context.Context, _ client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+						require.Equal(t, schedule.UID, obj.GetUID())
+						pre := (&client.DeleteOptions{}).ApplyOptions(opts).Preconditions
+						require.NotNil(t, pre)
+						require.Equal(t, &schedule.UID, pre.UID)
+						require.Equal(t, new(obj.GetResourceVersion()), pre.ResourceVersion)
+						return unavailable
+					},
+				})
+				_, err = versionReconciler(blocked).reconcileRecovery(t.Context(), state, resolved)
+				require.ErrorIs(t, err, unavailable)
+				assertWithdrawalCondition(
+					t,
+					server,
+					v1.ConditionReady,
+					metav1.ConditionFalse,
+					v1.ReasonPostgresVersionUncertain,
+				)
+				require.Equal(t, previous.UID, state.Recovery.PreviousClusterUID)
 				_, err = versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
 				var failure *conditions.PreCheckFailure
 				require.ErrorAs(t, err, &failure)
 				assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+				assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(schedule), schedule)))
 				require.Equal(t, "first", state.Recovery.RequestID)
 				require.Equal(t, previous.UID, state.Recovery.PreviousClusterUID)
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), previous))

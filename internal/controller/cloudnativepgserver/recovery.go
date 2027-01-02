@@ -1092,7 +1092,14 @@ func (r *Reconciler) removeSupersededCluster(
 			return false, err
 		}
 		if source != nil && source.UID == record.PreviousClusterUID && source.DeletionTimestamp.IsZero() {
-			return false, uncertainVersion("Cannot verify ownership of the recovery source Cluster %q", source.Name)
+			failure := uncertainVersion("Cannot verify ownership of the recovery source Cluster %q", source.Name)
+			if source.Name != current {
+				if err := r.withdrawSchedule(ctx, server, source.Name); err != nil {
+					stageReadyFailure(server, failure)
+					return false, err
+				}
+			}
+			return false, failure
 		}
 	}
 
