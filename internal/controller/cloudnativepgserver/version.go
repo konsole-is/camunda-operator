@@ -255,6 +255,10 @@ func checkRecordedRecovery(server *components.Server, cluster *cnpgv1.Cluster) e
 	}
 	if server.ClusterUID != "" && !cutOver(server) {
 		if cluster == nil {
+			// A pending recovery can still select its replacement. The final read blocks an empty bootstrap.
+			if record != nil && record.CompletedAt == nil && record.Cluster != "" {
+				return nil
+			}
 			return uncertainVersion("Cluster %q is missing", server.Cluster)
 		}
 		if err := verifyRecoveryCluster(server, cluster, server.ClusterUID, server.SystemIdentifier); err != nil {

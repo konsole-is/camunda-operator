@@ -790,12 +790,14 @@ func (r *Reconciler) advanceRecovery(
 	if err != nil {
 		return true, err
 	}
+	previousUID := server.ClusterUID
 	if previous != nil && ownedByServer(server, previous) {
 		if err := checkDerivedCluster(server, previous); err != nil {
 			return true, err
 		}
-		server.Recovery.PreviousClusterUID = previous.UID
+		previousUID = previous.UID
 	}
+	server.Recovery.PreviousClusterUID = previousUID
 	server.Recovery.ClusterUID = recovered.UID
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Recovery.PreviousSystemIdentifier = server.SystemIdentifier

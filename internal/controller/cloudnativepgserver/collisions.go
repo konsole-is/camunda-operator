@@ -59,15 +59,17 @@ func (c checkedClient) Patch(
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	// Version zero allows creation but rejects updates to custom resources.
+	// An unconditional apply can adopt an object created since the last read.
 	switch target := obj.(type) {
 	case *cnpgv1.Cluster:
-		if c.cluster != nil {
+		if c.cluster == nil {
+			target.ResourceVersion = "0"
+		} else {
 			target.UID, target.ResourceVersion = c.cluster.UID, c.cluster.ResourceVersion
 		}
 	case *v1.DatabaseServerConfig:
 		if c.contract == nil {
-			// The API server accepts version zero on creation but rejects it on custom resource updates.
-			// Otherwise a forced apply can adopt an external contract created during CA publication.
 			target.ResourceVersion = "0"
 		} else {
 			target.UID, target.ResourceVersion = c.contract.UID, c.contract.ResourceVersion

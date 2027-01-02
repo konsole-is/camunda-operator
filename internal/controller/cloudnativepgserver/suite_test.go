@@ -206,6 +206,7 @@ type objectStoreApplyBlocker struct {
 	blockedContract client.ObjectKey
 	blockedCutover  client.ObjectKey
 	cutoverAttempt  chan struct{}
+	beforeCluster   func(client.ObjectKey)
 	// beforeApply runs before each ObjectStore apply that passes, when a spec
 	// set it.
 	beforeApply func(store *barmanobjectstore.ObjectStore)
@@ -417,6 +418,12 @@ func (c *objectStoreApplyBlocker) refuseContract(key client.ObjectKey) {
 	c.blockedContract = key
 }
 
+func (c *objectStoreApplyBlocker) onClusterApply(hook func(client.ObjectKey)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.beforeCluster = hook
+}
+
 // Patch can refuse a contract, an ObjectStore or a cluster parameter.
 func (c *objectStoreApplyBlocker) Patch(
 	ctx context.Context,
@@ -437,6 +444,12 @@ func (c *objectStoreApplyBlocker) Patch(
 		}
 	}
 	if cluster, ok := obj.(*cnpgv1.Cluster); ok {
+		c.mu.Lock()
+		hook := c.beforeCluster
+		c.mu.Unlock()
+		if hook != nil && len((&client.PatchOptions{}).ApplyOptions(opts).DryRun) == 0 {
+			hook(client.ObjectKeyFromObject(cluster))
+		}
 		if err := c.refusedParameters(cluster, opts); err != nil {
 			return err
 		}

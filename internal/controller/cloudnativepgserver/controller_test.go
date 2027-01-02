@@ -1613,6 +1613,43 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, 3*time.Second, interval).Should(Succeed())
 	})
 
+	It("leaves a standalone cluster alone when it takes the name during the first apply", func() {
+		namespace := "dbs-" + utilrand.String(8)
+		Expect(k8sClient.Create(ctx, &corev1.Namespace{
+			ObjectMeta: metav1.ObjectMeta{Name: namespace},
+		})).To(Succeed())
+		occupant := &cnpgv1.Cluster{
+			ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
+			Spec: cnpgv1.ClusterSpec{
+				Instances: 1, ImageName: "postgres:18",
+				StorageConfiguration: cnpgv1.StorageConfiguration{Size: "8Gi"},
+			},
+		}
+		key := client.ObjectKeyFromObject(occupant)
+		created := make(chan error, 1)
+		objectStoreApplies.onClusterApply(func(target client.ObjectKey) {
+			if target == key {
+				objectStoreApplies.onClusterApply(nil)
+				created <- k8sClient.Create(ctx, occupant)
+			}
+		})
+		DeferCleanup(func() { objectStoreApplies.onClusterApply(nil) })
+
+		server := serverNamed(namespace, "camunda", "camunda", nil)
+		Eventually(created, timeout, interval).Should(Receive(BeNil()))
+		Eventually(func(g Gomega) {
+			live := mustCluster(g, key)
+			g.Expect(live.Spec.ImageName).To(Equal(occupant.Spec.ImageName))
+			g.Expect(live.OwnerReferences).To(BeEmpty())
+			g.Expect(live.ResourceVersion).To(Equal(occupant.ResourceVersion))
+			ready := conditionOf(server, v1.ConditionReady)
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Reason).To(Equal(v1.ReasonClusterTaken))
+			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.Get(ctx, key, &v1.DatabaseServerConfig{})).To(MatchError(apierrors.IsNotFound, "not found"))
+	})
+
 	It("writes nothing on a CloudNativePG cluster that another server holds", func() {
 		namespace := "dbs-" + utilrand.String(8)
 		Expect(k8sClient.Create(ctx, &corev1.Namespace{

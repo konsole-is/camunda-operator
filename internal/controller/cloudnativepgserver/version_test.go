@@ -237,42 +237,57 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 func TestVersionRecoveryWithoutSource(t *testing.T) {
 	t.Parallel()
 
-	server := versionServer()
-	server.Status.InitialVersion = "17"
-	server.Status.Version = "17"
-	state := &components.Server{
-		DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first",
-		Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1"},
+	for _, source := range []string{"orders", "orders-r1"} {
+		t.Run(source, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			server.Status.Version = "17"
+			state := &components.Server{
+				DatabaseServer: server, Cluster: source, SystemIdentifier: "first",
+				Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r2"},
+			}
+			if source != server.Name {
+				state.ClusterUID = "earlier-replacement"
+			}
+			cluster := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+				Status: cnpgv1.ClusterStatus{
+					Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1, SystemID: "recovered",
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+				},
+			}
+			cluster.Name, cluster.UID = state.Recovery.Cluster, "replacement"
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Spec.Host = components.ReadWriteHost(state)
+			ca, leaf, _ := recoveryCertificates(t, server, cluster)
+			secret := recoveryTestSecret(&v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)})
+			secret.Name = cluster.Name + "-superuser"
+			c := versionClient(t, server, cluster, contract, ca, leaf, secret)
+			r := versionReconciler(c)
+			require.NoError(t, r.observeVersion(t.Context(), state))
+			require.Equal(t, source, state.Cluster)
+			foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "another-owner")}
+			foreign.Name = source
+			require.NoError(t, c.Create(t.Context(), foreign))
+			require.NoError(t, r.observeVersion(t.Context(), state))
+			require.Equal(t, source, state.Cluster)
+			_, err := r.advanceRecovery(
+				t.Context(), state, contract, resolvedSpec{values: components.Resolved{Version: "17"}},
+				recordedRequest(state.Recovery), components.ArchiveRecord{},
+			)
+			require.NoError(t, err)
+			assert.Equal(t, cluster.Name, state.Cluster)
+			assert.Equal(t, "recovered", state.SystemIdentifier)
+			assert.Equal(t, cluster.UID, state.Recovery.ClusterUID)
+			assert.Equal(t, cluster.UID, state.ClusterUID)
+			if source != server.Name {
+				assert.Equal(t, "earlier-replacement", string(state.Recovery.PreviousClusterUID))
+			}
+		})
 	}
-	cluster := &cnpgv1.Cluster{
-		ObjectMeta: ownedClusterMeta(server),
-		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
-		Status: cnpgv1.ClusterStatus{
-			Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1, SystemID: "recovered",
-			PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
-		},
-	}
-	cluster.Name, cluster.UID = state.Recovery.Cluster, "replacement"
-	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
-	contract.Spec.Host = components.ReadWriteHost(state)
-	ca, leaf, _ := recoveryCertificates(t, server, cluster)
-	secret := recoveryTestSecret(&v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)})
-	c := versionClient(t, server, cluster, contract, ca, leaf, secret)
-	r := versionReconciler(c)
-	require.NoError(t, r.observeVersion(t.Context(), state))
-	require.Equal(t, server.Name, state.Cluster)
-	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "another-owner")}
-	require.NoError(t, c.Create(t.Context(), foreign))
-	require.NoError(t, r.observeVersion(t.Context(), state))
-	require.Equal(t, server.Name, state.Cluster)
-	_, err := r.advanceRecovery(
-		t.Context(), state, contract, resolvedSpec{values: components.Resolved{Version: "17"}},
-		recordedRequest(state.Recovery), components.ArchiveRecord{},
-	)
-	require.NoError(t, err)
-	assert.Equal(t, cluster.Name, state.Cluster)
-	assert.Equal(t, "recovered", state.SystemIdentifier)
-	assert.Equal(t, cluster.UID, state.Recovery.ClusterUID)
 }
 
 // TestLostRecoveryState protects both clusters when the server cannot verify a cutover.
