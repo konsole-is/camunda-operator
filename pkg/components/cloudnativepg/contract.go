@@ -27,6 +27,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/cert"
+	"k8s.io/utils/ptr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
@@ -41,7 +42,7 @@ const CAKey = "ca.crt"
 type ContractState struct {
 	// CA names the verified public copy, or nil while it is unavailable.
 	CA *v1.LocalSecretKeyRef
-	// Held is the live contract to keep current while its CA is unavailable.
+	// Held limits archive updates to this live contract while a CA or credential is unavailable.
 	Held *v1.DatabaseServerConfig
 	// Withdrawn names a cluster collision that requires removal of the owned contract.
 	Withdrawn string
@@ -102,7 +103,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.
 // It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
-// After CA withdrawal, it can still update the recovery capability of the same endpoint.
+// A missing CA or credential still permits recovery capability updates on the same endpoint.
 func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
@@ -130,9 +131,9 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 	}
 
 	block := state.Taken
-	if block == "" && state.CA == nil {
+	if block == "" && (state.Held != nil || state.CA == nil) {
 		held := state.Held
-		if held != nil && held.Spec.CASecretRef == nil && metav1.IsControlledBy(held, server) &&
+		if held != nil && ptr.Equal(held.Spec.CASecretRef, state.CA) && metav1.IsControlledBy(held, server) &&
 			held.Name == desired.Name && held.Namespace == desired.Namespace &&
 			held.Spec.Host == desired.Spec.Host && held.Spec.Port == desired.Spec.Port &&
 			held.Spec.AdminCredentialsSecretRef == desired.Spec.AdminCredentialsSecretRef {

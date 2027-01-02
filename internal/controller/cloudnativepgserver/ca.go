@@ -23,6 +23,7 @@ import (
 	"fmt"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -50,7 +51,7 @@ func (r *Reconciler) clusterForApply(
 		return source, err
 	}
 
-	resolved.ca, err = r.publishServerCA(ctx, server, source.cluster)
+	resolved.ca, err = r.publishServerCA(ctx, server, source.cluster, resolved.contract)
 	if err != nil && !errors.As(err, &resolved.caFailure) {
 		// A refused Secret must not stop suspension or changes to the archive.
 		resolved.caError = err
@@ -208,7 +209,7 @@ func (r *Reconciler) recoveryCA(
 	server *components.Server,
 	cluster *cnpgv1.Cluster,
 ) (*v1.LocalSecretKeyRef, error) {
-	ca, err := r.publishServerCA(ctx, server, cluster)
+	ca, err := r.publishServerCA(ctx, server, cluster, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
 	}
@@ -237,6 +238,7 @@ func (r *Reconciler) publishServerCA(
 	ctx context.Context,
 	server *components.Server,
 	cluster *cnpgv1.Cluster,
+	held *v1.DatabaseServerConfig,
 ) (*v1.LocalSecretKeyRef, error) {
 	desired, err := r.serverCA(ctx, server, cluster)
 	if err != nil {
@@ -251,9 +253,15 @@ func (r *Reconciler) publishServerCA(
 		components.SuperuserUsernameKey,
 		components.SuperuserPasswordKey,
 	)
-	if err != nil || msg != "" || !admin.DeletionTimestamp.IsZero() ||
-		len(admin.Data[components.SuperuserUsernameKey]) == 0 || len(admin.Data[components.SuperuserPasswordKey]) == 0 {
+	if err != nil {
 		return nil, err
+	}
+	if msg != "" || !admin.DeletionTimestamp.IsZero() ||
+		len(admin.Data[components.SuperuserUsernameKey]) == 0 || len(admin.Data[components.SuperuserPasswordKey]) == 0 {
+		if held == nil {
+			return nil, nil
+		}
+		return r.heldCA(ctx, server, held, desired)
 	}
 
 	live, err := r.readPublicCA(ctx, server, desired)
@@ -277,6 +285,32 @@ func (r *Reconciler) publishServerCA(
 	}
 
 	return &v1.LocalSecretKeyRef{Name: desired.Name, Key: components.CAKey}, nil
+}
+
+// A missing credential blocks publication but the current contract still needs archive updates.
+// Keep its CA only when the public copy still matches the active cluster.
+func (r *Reconciler) heldCA(
+	ctx context.Context,
+	server *components.Server,
+	held *v1.DatabaseServerConfig,
+	desired *corev1.Secret,
+) (*v1.LocalSecretKeyRef, error) {
+	blocked := &conditions.PreCheckFailure{
+		Reason:  string(component.GuardBlocked),
+		Message: "Check the username and password in Secret " + components.SuperuserSecretName(server),
+	}
+	ref := held.Spec.CASecretRef
+	if ref == nil || ref.Name != desired.Name || ref.Key != components.CAKey {
+		return nil, blocked
+	}
+	live, err := r.readPublicCA(ctx, server, desired)
+	if err != nil {
+		return nil, err
+	}
+	if live == nil {
+		return nil, blocked
+	}
+	return ref, blocked
 }
 
 func (r *Reconciler) readPublicCA(

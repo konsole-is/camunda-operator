@@ -420,6 +420,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
 	)
 
+	// Recording an archive move also persists the component conditions.
+	stageCAFailure(server, resolved.caFailure)
+	preserveTransitionTime(server, read, v1.ConditionContractReady)
 	published = resolved.publishedContractName(server)
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
@@ -465,7 +468,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// belongs to somebody else takes the archive off the cluster, so there are
 	// no uploads of this server to report on.
 	stageArchiveOutage(server, resolved.archiveOutage)
-	stageCAFailure(server, resolved.caFailure)
 	stageTakenNames(server, resolved)
 
 	// After the cluster component reconciled: PostgreSQL is read only on a

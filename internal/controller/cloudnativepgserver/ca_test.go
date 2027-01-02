@@ -20,6 +20,7 @@ import (
 	"context"
 	"encoding/pem"
 	"errors"
+	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
@@ -241,33 +242,69 @@ var _ = Describe("PostgreSQL server CA", func() {
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 	})
 
-	It("updates the recovery capability when archiving stops after CA withdrawal", func() {
+	It("keeps the contract unready when the archive moves during CA withdrawal", func() {
 		server, _ := archivingServer()
-		active := publishedContract(Default, server).Spec
-		Expect(active.PITR.Enabled).To(BeTrue())
 		Expect(k8sClient.Delete(ctx, writeCertificates(server, server.Name))).To(Succeed())
-		Eventually(func(g Gomega) {
-			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
-		}, timeout, interval).Should(Succeed())
+		failed := expectConditionReason(
+			server,
+			v1.ConditionContractReady,
+			metav1.ConditionFalse,
+			v1.ReasonMissingSecret,
+		)
+		Consistently(func() metav1.Time {
+			return conditionOf(server, v1.ConditionContractReady).LastTransitionTime
+		}, 1100*time.Millisecond, interval).Should(Equal(failed.LastTransitionTime))
 
+		second := bucketInNamespace(server.Namespace)
+		setArchive(server, &components.Archive{ObjectStorageRef: second.Name, RetentionPeriodDays: 30})
 		Eventually(func(g Gomega) {
-			var latest v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			applyArchive(&latest.Spec, nil)
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			boundary := providerState(reconciledServer(server)).Archive.Boundary
+			g.Expect(boundary).NotTo(BeNil())
+			g.Expect(boundary.ObjectStorageRef).To(Equal(second.Name))
 		}, timeout, interval).Should(Succeed())
-		expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionTrue, "Disabled")
-
-		Eventually(func(g Gomega) {
-			current := publishedContract(g, server).Spec
-			g.Expect(current.PITR.Enabled).To(BeFalse())
-			g.Expect(current.PITR.Recovery).To(Equal(v1.RecoveryModeExternal))
-			g.Expect(current.Host).To(Equal(active.Host))
-			g.Expect(current.AdminCredentialsSecretRef).To(Equal(active.AdminCredentialsSecretRef))
-			g.Expect(current.CASecretRef).To(BeNil())
-		}, timeout, interval).Should(Succeed())
-		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		current := conditionOf(server, v1.ConditionContractReady)
+		Expect(current.Status).To(Equal(metav1.ConditionFalse))
+		Expect(current.LastTransitionTime).To(Equal(failed.LastTransitionTime))
 	})
+
+	DescribeTable(
+		"updates the recovery capability when archiving stops", func(withdraw bool) {
+			server, _ := archivingServer()
+			active := publishedContract(Default, server).Spec
+			Expect(active.PITR.Enabled).To(BeTrue())
+			if withdraw {
+				Expect(k8sClient.Delete(ctx, writeCertificates(server, server.Name))).To(Succeed())
+				Eventually(func(g Gomega) {
+					g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+				}, timeout, interval).Should(Succeed())
+				active.CASecretRef = nil
+			} else {
+				var admin corev1.Secret
+				key := client.ObjectKey{Namespace: server.Namespace, Name: active.AdminCredentialsSecretRef.Name}
+				Expect(k8sClient.Get(ctx, key, &admin)).To(Succeed())
+				delete(admin.Data, active.AdminCredentialsSecretRef.PasswordKey)
+				Expect(k8sClient.Update(ctx, &admin)).To(Succeed())
+			}
+
+			Eventually(func(g Gomega) {
+				var latest v1.DatabaseServer
+				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+				applyArchive(&latest.Spec, nil)
+				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionTrue, "Disabled")
+
+			Eventually(func(g Gomega) {
+				current := publishedContract(g, server).Spec
+				g.Expect(current.PITR.Enabled).To(BeFalse())
+				g.Expect(current.PITR.Recovery).To(Equal(v1.RecoveryModeExternal))
+				g.Expect(current.Host).To(Equal(active.Host))
+				g.Expect(current.AdminCredentialsSecretRef).To(Equal(active.AdminCredentialsSecretRef))
+				g.Expect(current.CASecretRef).To(Equal(active.CASecretRef))
+			}, timeout, interval).Should(Succeed())
+			expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
+		}, Entry("after CA withdrawal", true), Entry("without the password key", false),
+	)
 
 	It("reports trust loss while suspension holds the archive", func() {
 		bucket := archiveBucket()
