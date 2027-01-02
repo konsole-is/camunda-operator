@@ -1347,10 +1347,12 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	server.Generation = 3
 	server.Status.InitialVersion = "17"
 	server.Status.Version = "17"
-	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
-		Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
-		ObservedGeneration: server.Generation,
-	})
+	for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
+		meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+			Type: kind, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
+			ObservedGeneration: server.Generation,
+		})
+	}
 	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
 	require.NoError(t, state.WriteStatus())
 	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
@@ -1385,11 +1387,13 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	assert.Zero(t, result)
 	require.NoError(t, c.Get(ctx, key, server))
 	assert.Equal(t, generation, server.Generation)
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
-	require.NotNil(t, ready)
-	assert.Equal(t, server.Generation, ready.ObservedGeneration)
-	assert.Equal(t, metav1.ConditionFalse, ready.Status)
-	assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
+	for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
+		ready := meta.FindStatusCondition(server.Status.Conditions, kind)
+		require.NotNil(t, ready, kind)
+		assert.Equal(t, generation, ready.ObservedGeneration, kind)
+		assert.Equal(t, metav1.ConditionFalse, ready.Status, kind)
+		assert.Equal(t, v1.ReasonClusterTaken, ready.Reason, kind)
+	}
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
 	monitorErr := c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})
 	if target == monitor.UID {

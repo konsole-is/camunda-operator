@@ -53,13 +53,16 @@ type derivedCluster struct {
 	outage *components.ArchiveOutage
 }
 
-// reportPreCheckFailure puts a failed check on Ready and returns transient errors for retry.
+// reportPreCheckFailure marks Ready and, for ClusterTaken, ClusterReady. It returns transient errors for retry.
 func reportPreCheckFailure(server *components.Server, err error) error {
 	var failure *conditions.PreCheckFailure
 	if !errors.As(err, &failure) {
 		return err
 	}
 
+	if failure.Reason == v1.ReasonClusterTaken {
+		stageFailure(server, v1.ConditionClusterReady, failure.Reason, failure.Message)
+	}
 	stageReadyFailure(server, failure)
 
 	return nil

@@ -249,7 +249,6 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		_, confirmed := occupant.Annotations[components.ConfirmedVersionAnnotation]
 		if initial || explicit || confirmed {
 			message := components.ClusterTakenMessage(occupant.Name, metav1.GetControllerOf(occupant))
-			stageFailure(server, v1.ConditionClusterReady, v1.ReasonClusterTaken, message)
 
 			return &foreignEndpoint{
 				PreCheckFailure: &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: message},
