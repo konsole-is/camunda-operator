@@ -52,6 +52,37 @@ it("focuses the updated heading when starting a manual backup", async () => {
   expect(document.activeElement).toBe(heading("Back up orders"));
 });
 
+it("focuses the heading when plane deletion starts", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Delete plane" />);
+  await user.type(screen.getByLabelText(/to confirm/), "plane-production");
+  await user.click(button("Delete the management plane"));
+  expect(document.activeElement).toBe(heading("Delete plane-production"));
+});
+
+it("focuses the cluster heading after requesting resume", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Suspended cluster" />);
+  await user.click(button("Resume cluster"));
+  expect(document.activeElement).toBe(heading("orders"));
+});
+
+it("focuses the plane heading after confirming suspension", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Plane overview" />);
+  await user.click(button("Suspend"));
+  expect(document.activeElement).toBe(button("Suspend"));
+  await user.click(button("Suspend the management plane"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
+it("focuses the plane heading after requesting resume", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Suspended plane" />);
+  await user.click(button("Resume"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
 it("keeps the cluster name across steps and refuses an unavailable grant", async () => {
   const user = userEvent.setup();
   render(<Operations start="New cluster" />);
@@ -241,6 +272,7 @@ it("keeps the first policy commit visible after stopping a Git deletion", async 
   await user.type(screen.getByLabelText(/to confirm/), "orders");
   await user.click(button("Push the delete to Git"));
   await user.click(button("Stop waiting"));
+  expect(document.activeElement).toBe(heading("Delete orders"));
   expect(screen.getByRole("status").textContent).toMatch(
     /policy commit stays/i,
   );

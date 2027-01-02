@@ -247,7 +247,9 @@ export function Delete({
   if (sent)
     return (
       <>
-        <Heading tools={cancel}>{title}</Heading>
+        <Heading key={stopped ? "stopped" : "deleting"} tools={cancel}>
+          {title}
+        </Heading>
         <Panel title="Deletion progress">
           {stopped ? (
             <p role="status">
@@ -395,6 +397,7 @@ export function ClusterState({ start }: { start: string }) {
   return (
     <>
       <Heading
+        key={String(resume)}
         tools={
           <span className="rounded-full bg-warn/10 px-3 py-1 text-[13px] font-medium text-warn">
             {status}

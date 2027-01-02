@@ -121,6 +121,7 @@ export function Management({ start }: { start: (typeof planeStarts)[number] }) {
   return (
     <>
       <Heading
+        key={pending ?? "overview"}
         tools={
           !unmanaged && (
             <div className={actions}>
