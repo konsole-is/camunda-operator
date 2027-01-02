@@ -37,6 +37,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
 const caManager client.FieldOwner = "camunda-operator/cloudnativepgserver-ca"
@@ -70,7 +71,22 @@ func (r *Reconciler) clusterForApply(
 		return derivedCluster{}, err
 	}
 	resolved.contract, resolved.contractTaken = contract, taken
-	return r.clusterWithCA(ctx, server, resolved)
+	derived, err := r.clusterWithCA(ctx, server, resolved)
+	if err != nil {
+		return derivedCluster{}, err
+	}
+	if cutOver(server) && derived.cluster != nil && !cnpgcluster.Converged(derived.cluster) &&
+		(contract == nil || contract.Spec.Host != components.ReadWriteHost(server)) {
+		if resolved.caError != nil {
+			return derivedCluster{}, resolved.caError
+		}
+		return derivedCluster{}, &conditions.PreCheckFailure{
+			Reason:  string(component.GuardBlocked),
+			Message: "Waiting for CloudNativePG to report a healthy recovery cluster before switching the endpoint",
+		}
+	}
+
+	return derived, nil
 }
 
 // clusterWithCA can publish the public Secret and sets the CA fields in resolved.
@@ -221,9 +237,6 @@ func (r *Reconciler) renewHeldCA(
 	if err != nil {
 		return r.withdrawHeldCA(ctx, server, published, report, err)
 	}
-	if err := checkHeldReplacement(server, source.cluster); err != nil {
-		return r.withdrawHeldCA(ctx, server, published, report, err)
-	}
 	if source.taken != "" {
 		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}
 	}
@@ -321,15 +334,6 @@ func (r *Reconciler) applyContractFields(
 	return nil
 }
 
-func checkHeldReplacement(server *components.Server, cluster *cnpgv1.Cluster) error {
-	record := server.Recovery
-	if record == nil || record.ClusterUID == "" || cluster == nil || cluster.Name != record.Cluster {
-		return nil
-	}
-
-	return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
-}
-
 func (r *Reconciler) verifyHeldCA(
 	ctx context.Context,
 	server *components.Server,
@@ -359,9 +363,6 @@ func (r *Reconciler) verifyHeldCA(
 	if previous && source.cluster != nil && (source.cluster.UID != record.PreviousClusterUID ||
 		active.SystemIdentifier == "" || source.cluster.Status.SystemID != active.SystemIdentifier) {
 		return uncertainVersion("Cannot verify the original Cluster %q of the retained contract", active.Cluster)
-	}
-	if err := checkHeldReplacement(active, source.cluster); err != nil {
-		return err
 	}
 	verified, err := r.serverCA(ctx, active, source.cluster)
 	if err != nil {

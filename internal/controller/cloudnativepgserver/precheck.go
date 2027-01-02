@@ -375,10 +375,7 @@ func (r *Reconciler) readDerivedCluster(
 
 	controller := metav1.GetControllerOf(&cluster)
 	if ownedByServer(server, &cluster) {
-		if err := checkClusterVersion(
-			server, &cluster,
-			cmp.Or(server.Status.Version, server.Status.InitialVersion),
-		); err != nil {
+		if err := checkDerivedCluster(server, &cluster); err != nil {
 			return derivedCluster{}, err
 		}
 
@@ -390,6 +387,15 @@ func (r *Reconciler) readDerivedCluster(
 	}
 
 	return derivedCluster{taken: components.ClusterTakenMessage(name, controller)}, nil
+}
+
+func checkDerivedCluster(server *components.Server, cluster *cnpgv1.Cluster) error {
+	record := server.Recovery
+	if record != nil && record.ClusterUID != "" && cluster.Name == record.Cluster {
+		return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
+	}
+
+	return checkClusterVersion(server, cluster, cmp.Or(server.Status.Version, server.Status.InitialVersion))
 }
 
 // clusterGuardReason returns why the cluster component must not apply the

@@ -1143,9 +1143,9 @@ func afterDeleteConflict(t *testing.T, rename bool) cleanupAttempt {
 	server.Status.InitialVersion = "17"
 	previous := &cnpgv1.Cluster{
 		ObjectMeta: ownedClusterMeta(server),
-		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
 		Status: cnpgv1.ClusterStatus{
-			SystemID:        "first",
+			Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1, SystemID: "first",
 			PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
 		},
 	}
@@ -2847,4 +2847,120 @@ func TestRecoveryCleanupAlias(t *testing.T) {
 	var failure *conditions.PreCheckFailure
 	require.ErrorAs(t, verify(), &failure)
 	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+}
+
+// TestRecoveryCAPublication protects the endpoint after the cutover status write.
+func TestRecoveryCAPublication(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"missing identity", "missing major", "lost contract and new UID", "failover"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, previous := attempt.state, attempt.contract, attempt.previous
+			state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+			require.NoError(t, state.WriteStatus())
+			objects := []client.Object{
+				state.DatabaseServer,
+				previous,
+				attempt.active,
+				attempt.secret,
+				attempt.ca,
+				attempt.leaf,
+			}
+			original := state.DeepCopy()
+			original.Cluster = previous.Name
+			original.SystemIdentifier = previous.Status.SystemID
+			switch change {
+			case "missing identity":
+				attempt.active.Status.SystemID = ""
+			case "missing major":
+				attempt.active.Status.PGDataImageInfo = nil
+			case "lost contract and new UID":
+				attempt.active.UID = "other"
+			case "failover":
+				attempt.active.Status.Phase = cnpgv1.PhaseFailOver
+				attempt.active.Status.ReadyInstances = 0
+			}
+			if change != "lost contract and new UID" {
+				ca, leaf, ref := recoveryCertificates(t, state.DatabaseServer, previous)
+				public, _, err := components.PublicCASecret(
+					original,
+					ca.Data[components.CAKey],
+					leaf.Data[corev1.TLSCertKey],
+				)
+				require.NoError(t, err)
+				contract.Spec.Host = components.ReadWriteHost(original)
+				contract.Spec.AdminCredentialsSecretRef.Name = components.SuperuserSecretName(original)
+				contract.Spec.CASecretRef = ref
+				contract.Spec.PITR.LastRecovery = nil
+				contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+				recordRecoveryProbe(contract, previous.Status.SystemID)
+				objects = append(objects, contract, ca, leaf, public)
+			}
+
+			c := versionClient(t, objects...)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			var live v1.DatabaseServerConfig
+			err = c.Get(t.Context(), client.ObjectKeyFromObject(contract), &live)
+			if change == "lost contract and new UID" {
+				assert.True(t, apierrors.IsNotFound(err), "unexpected contract for %s", live.Spec.Host)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, components.ReadWriteHost(original), live.Spec.Host)
+				assert.Equal(t, contract.Spec.CASecretRef, live.Spec.CASecretRef)
+			}
+			require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			reason := v1.ReasonPostgresVersionUncertain
+			if change == "failover" {
+				reason = "Blocked"
+			}
+			assertWithdrawalCondition(t, &server, v1.ConditionReady, metav1.ConditionFalse, reason)
+		})
+	}
+}
+
+// TestRecoveryCAFailover keeps the original through failover despite a successful probe.
+func TestRecoveryCAFailover(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []string{"completion", "delete retry"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, active := attempt.state, attempt.contract, attempt.active
+			contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			if step == "completion" {
+				state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+				contract.Spec.PITR.LastRecovery = nil
+			}
+			active.Status.Phase = cnpgv1.PhaseFailOver
+			active.Status.ReadyInstances = 0
+			c := versionClient(
+				t,
+				state.DatabaseServer,
+				active,
+				attempt.previous,
+				contract,
+				attempt.secret,
+				attempt.ca,
+				attempt.leaf,
+			)
+			pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)
+			if step == "completion" {
+				assert.Nil(t, state.Recovery.CompletedAt)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(contract), contract))
+				assert.Nil(t, publishedOutcome(contract))
+			}
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(attempt.previous), &cnpgv1.Cluster{}))
+			require.NoError(t, err)
+			require.True(t, pending)
+		})
+	}
 }

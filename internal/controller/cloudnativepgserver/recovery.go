@@ -115,6 +115,9 @@ func (r *Reconciler) reconcileRecovery(
 	published := publishedOutcome(contract)
 	switch {
 	case recoveryAnswered(server.Recovery, request):
+		if request.AnsweredBy(published) && published.Result == server.Recovery.Result {
+			return false, nil
+		}
 		return r.republishRecoveryOutcome(ctx, contract, server.Recovery)
 
 	case request.AnsweredBy(published):
@@ -911,6 +914,9 @@ func (r *Reconciler) awaitRecoveryEndpoint(
 	}
 	if err := checkProbedIdentity(contract, cluster); err != nil {
 		return false, err
+	}
+	if !cnpgcluster.Converged(cluster) {
+		return true, nil
 	}
 
 	public, err := r.recoveryCA(ctx, server, cluster)
