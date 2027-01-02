@@ -15,7 +15,31 @@
             "name": "variant",
             "required": false,
             "type": {
-              "name": "\"link\" | \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | null | undefined"
+              "name": "enum",
+              "raw": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null",
+              "value": [
+                {
+                  "value": "\"default\""
+                },
+                {
+                  "value": "\"destructive\""
+                },
+                {
+                  "value": "\"ghost\""
+                },
+                {
+                  "value": "\"link\""
+                },
+                {
+                  "value": "\"outline\""
+                },
+                {
+                  "value": "\"secondary\""
+                },
+                {
+                  "value": "null"
+                }
+              ]
             },
             "description": "",
             "defaultValue": {
@@ -26,7 +50,37 @@
             "name": "size",
             "required": false,
             "type": {
-              "name": "\"default\" | \"xs\" | \"sm\" | \"lg\" | \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\" | null | undefined"
+              "name": "enum",
+              "raw": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null",
+              "value": [
+                {
+                  "value": "\"default\""
+                },
+                {
+                  "value": "\"icon\""
+                },
+                {
+                  "value": "\"icon-lg\""
+                },
+                {
+                  "value": "\"icon-sm\""
+                },
+                {
+                  "value": "\"icon-xs\""
+                },
+                {
+                  "value": "\"lg\""
+                },
+                {
+                  "value": "\"sm\""
+                },
+                {
+                  "value": "\"xs\""
+                },
+                {
+                  "value": "null"
+                }
+              ]
             },
             "description": "",
             "defaultValue": {
@@ -50,7 +104,28 @@
               }
             ]
           }
-        }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "node_modules/.pnpm/@types+react@19.3.4/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "ButtonHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 290
+          },
+          {
+            "fileName": "node_modules/.pnpm/next@16.4.6_@babel+core@7.29.7_supports-color@7.2.0__@playwright+test@1.66.1_@types+nod_c06fb36bfd1e9dc5938a79e68ee7002c/node_modules/next/dist/compiled/@vercel/og/types.d.ts",
+            "types": [
+              "HTMLAttributes"
+            ],
+            "count": 1
+          }
+        ]
       },
       "argTypes": {
         "variant": {
@@ -58,12 +133,21 @@
           "description": "",
           "type": {
             "required": false,
-            "name": "other",
-            "value": "\"link\" | \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | null | undefined"
+            "raw": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null",
+            "name": "enum",
+            "value": [
+              "default",
+              "destructive",
+              "ghost",
+              "link",
+              "outline",
+              "secondary",
+              null
+            ]
           },
           "table": {
             "type": {
-              "summary": "\"link\" | \"default\" | \"secondary\" | \"destructive\" | \"outline\" | \"ghost\" | null | undefined"
+              "summary": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null"
             },
             "defaultValue": {
               "summary": "\"default\""
@@ -75,12 +159,23 @@
           "description": "",
           "type": {
             "required": false,
-            "name": "other",
-            "value": "\"default\" | \"xs\" | \"sm\" | \"lg\" | \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\" | null | undefined"
+            "raw": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null",
+            "name": "enum",
+            "value": [
+              "default",
+              "icon",
+              "icon-lg",
+              "icon-sm",
+              "icon-xs",
+              "lg",
+              "sm",
+              "xs",
+              null
+            ]
           },
           "table": {
             "type": {
-              "summary": "\"default\" | \"xs\" | \"sm\" | \"lg\" | \"icon\" | \"icon-xs\" | \"icon-sm\" | \"icon-lg\" | null | undefined"
+              "summary": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null"
             },
             "defaultValue": {
               "summary": "\"default\""
