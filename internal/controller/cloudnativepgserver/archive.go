@@ -73,37 +73,39 @@ func (r *Reconciler) firstBackupPods(
 	return &pods, nil
 }
 
+func firstBackupState(cluster *cnpgv1.Cluster, pods *corev1.PodList) components.FirstBackupState {
+	if pods == nil {
+		return components.FirstBackupDefault
+	}
+	if cluster == nil || !barmanReady(cluster, pods) {
+		return components.FirstBackupWaiting
+	}
+
+	return components.FirstBackupOnPrimary
+}
+
 func barmanReady(cluster *cnpgv1.Cluster, pods *corev1.PodList) bool {
-	if cluster.Status.CurrentPrimary == "" || cluster.Status.CurrentPrimary != cluster.Status.TargetPrimary {
+	primary := cluster.Status.CurrentPrimary
+	if primary == "" || primary != cluster.Status.TargetPrimary {
+		return false
+	}
+	// CloudNativePG fails a running backup if its target is absent from the healthy list.
+	if !slices.Contains(cluster.Status.InstancesStatus[cnpgv1.PodHealthy], primary) {
 		return false
 	}
 
-	// CloudNativePG prefers a ready standby and falls back to the primary.
-	// An old standby can rejoin before CloudNativePG chooses the backup pod.
-	primaryReady := false
 	for i := range pods.Items {
 		pod := &pods.Items[i]
-		if !metav1.IsControlledBy(pod, cluster) || pod.Status.Phase == corev1.PodFailed ||
-			pod.Status.Phase == corev1.PodSucceeded {
-			continue
-		}
-		if pod.DeletionTimestamp != nil || !slices.ContainsFunc(pod.Spec.InitContainers, barmanSidecar) {
-			return false
-		}
-		if !slices.ContainsFunc(pod.Status.Conditions, podReady) {
-			continue
-		}
-		// CloudNativePG fails a running backup if its target is absent from the healthy list.
-		if !slices.Contains(cluster.Status.InstancesStatus[cnpgv1.PodHealthy], pod.Name) ||
-			!slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
-			return false
-		}
-		if pod.Name == cluster.Status.CurrentPrimary {
-			primaryReady = true
+		if pod.Name == primary {
+			return metav1.IsControlledBy(pod, cluster) && pod.DeletionTimestamp == nil &&
+				pod.Status.Phase == corev1.PodRunning &&
+				slices.ContainsFunc(pod.Status.Conditions, podReady) &&
+				slices.ContainsFunc(pod.Spec.InitContainers, barmanSidecar) &&
+				slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning)
 		}
 	}
 
-	return primaryReady
+	return false
 }
 
 func podReady(condition corev1.PodCondition) bool {

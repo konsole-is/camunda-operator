@@ -391,7 +391,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	resolved.clusterBlocked = clusterGuardReason(server, derived)
 	resolved.contractWithdrawn = contractWithdrawalReason(server, derived)
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
-	resolved.values.WaitForBarman = derived.waitForBarman
+	resolved.values.FirstBackup = derived.firstBackup
 
 	built, err := r.buildComponents(server, resolved, archiveStart)
 	if err != nil {
@@ -605,7 +605,8 @@ func (r *Reconciler) requeueAfter(
 	//
 	// Each of these repeats: nothing carries the moment the thing it waits for
 	// arrives, so the look runs again until it does.
-	if recovering || resolved.values.WaitForBarman || resolved.clusterTaken != "" || resolved.archiveTaken != "" ||
+	if recovering || resolved.values.FirstBackup == components.FirstBackupWaiting ||
+		resolved.clusterTaken != "" || resolved.archiveTaken != "" ||
 		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		waits = append(waits, r.retryInterval())
 	}

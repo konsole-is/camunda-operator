@@ -88,9 +88,9 @@ type CloudNativePGArchive struct {
 	// BaseBackupSchedule is when the server takes a base backup. It is the
 	// six-field cron of CloudNativePG (seconds first, in UTC), or one of the
 	// descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,
-	// @hourly and @every. The first base backup runs outside the schedule
-	// once Barman is ready on the primary and eligible standbys. Recovery
-	// from the archive requires that backup to complete.
+	// @hourly and @every. The first base backup runs on the primary as soon
+	// as the primary is healthy and Barman is ready, whatever the schedule
+	// says. Recovery from the archive requires that backup to complete.
 	//
 	// The API server refuses the five-field cron of a Kubernetes CronJob.
 	// CloudNativePG reads the first field as seconds, so a five-field value

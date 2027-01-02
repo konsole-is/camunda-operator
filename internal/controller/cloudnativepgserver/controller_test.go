@@ -903,7 +903,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
 			}, time.Second, interval).Should(Succeed())
 
-			By("starting the same schedule as soon as the primary has its sidecar")
+			By("targeting the verified primary while a standby is starting")
 			if existing {
 				Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
 			}
@@ -914,6 +914,9 @@ var _ = Describe("CloudNativePG server controller", func() {
 					RestartPolicy: new(corev1.ContainerRestartPolicyAlways),
 				},
 			}
+			standby := pod.DeepCopy()
+			standby.Name = server.Name + "-2"
+			Expect(k8sClient.Create(ctx, standby)).To(Succeed())
 			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 			pod.Status = ready
 			pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
@@ -926,11 +929,19 @@ var _ = Describe("CloudNativePG server controller", func() {
 				g.Expect(schedule.UID).To(Equal(uid))
 				g.Expect(schedule.Spec.Suspend).To(HaveValue(BeFalse()))
 				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
+				g.Expect(schedule.Spec.Target).To(Equal(cnpgv1.BackupTargetPrimary))
+			}, timeout, interval).Should(Succeed())
+
+			By("returning later backups to the cluster policy on the same schedule")
+			schedule.Status.LastCheckTime = new(metav1.Now())
+			Expect(k8sClient.Status().Update(ctx, &schedule)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.UID).To(Equal(uid))
+				g.Expect(schedule.Spec.Target).To(BeEmpty())
 			}, timeout, interval).Should(Succeed())
 
 			By("keeping the running schedule through a later pod replacement")
-			schedule.Status.LastCheckTime = new(metav1.Now())
-			Expect(k8sClient.Status().Update(ctx, &schedule)).To(Succeed())
 			Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
 			reconcileAgain(server, 1)
 			Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())

@@ -145,7 +145,7 @@ spec:
   # ... the rest of your settings
 ```
 
-The first base backup runs as soon as Barman is ready on the primary and eligible standbys. It does not wait for the next scheduled time. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
+The first base backup runs on the primary as soon as the primary is healthy and Barman is ready. It does not wait for the next scheduled time. Later backups follow the target policy of the CloudNativePG cluster. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
 
 The API server refuses these values:
 

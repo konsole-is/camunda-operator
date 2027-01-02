@@ -278,7 +278,7 @@ The server takes a base backup on the schedule `archive.baseBackupSchedule` of t
 
 ### Readiness of the archive
 
-When you enable archiving on a running server, CloudNativePG rolls out the Barman plugin to the instance pods. The first base backup waits for Barman on the primary and any standby that CloudNativePG can use for a backup. It then starts without waiting for the next scheduled time. The same rule applies to a new server.
+When you enable archiving on a running server, CloudNativePG rolls out the Barman plugin to the instance pods. The first base backup runs on the primary as soon as CloudNativePG reports it healthy and its Barman sidecar is ready. It does not wait for a standby or the next scheduled time. The same rule applies to a new server. For later backups, CloudNativePG follows the target policy of the cluster.
 
 `ArchiveReady` stays `False` with reason `Blocked` until the first base backup completes. To verify the new archive, check for `Ready=True` and `ArchiveReady=True` with reason `Healthy`. The start of the recovery window appears in `status.reachableFrom`.
 
@@ -543,7 +543,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ClusterReady` | `Error` | The API server or CloudNativePG refused the cluster, for example a `shared_buffers` larger than the memory request. The cluster takes no change until the cause is gone. The message gives the answer. | Correct the field that the message names. |
 | `ClusterReady` | `ClusterTaken` | A CloudNativePG cluster of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Disabled` | The server has no `pitr`. | Nothing. |
-| `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | If no `Backup` exists, check the `ScheduledBackup`. It stays suspended until the Barman sidecar starts on the primary and eligible standbys. Check those pods for startup failures. If a `Backup` exists, read its status for the cause. |
+| `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | If no `Backup` exists, check the `ScheduledBackup`. It stays suspended until the primary is healthy and its Barman sidecar is ready. Check the primary pod for startup failures. If a `Backup` exists, read its status for the cause. |
 | `ArchiveReady` | `ArchiveFailing` | Uploads of the write-ahead log have failed for more than five minutes. | Repair the bucket or its credentials. |
 | `ArchiveReady` | `ArchiveTaken` | A Barman Cloud `ObjectStore` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |

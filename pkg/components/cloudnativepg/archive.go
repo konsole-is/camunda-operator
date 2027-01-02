@@ -371,6 +371,13 @@ func scheduledBackup(server *Server, values Resolved) *cnpgv1.ScheduledBackup {
 		schedule = values.Archive.BaseBackupSchedule
 	}
 
+	// A standby can rejoin before CloudNativePG selects a pod. CloudNativePG
+	// copies the target into the Backup before it advances the schedule.
+	var target cnpgv1.BackupTarget
+	if values.FirstBackup == FirstBackupOnPrimary {
+		target = cnpgv1.BackupTargetPrimary
+	}
+
 	return &cnpgv1.ScheduledBackup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      BaseBackupName(server),
@@ -379,8 +386,9 @@ func scheduledBackup(server *Server, values Resolved) *cnpgv1.ScheduledBackup {
 		},
 		Spec: cnpgv1.ScheduledBackupSpec{
 			Schedule: schedule,
+			Target:   target,
 			// CloudNativePG leaves the immediate run pending while the schedule is suspended.
-			Suspend:             new(values.Suspend || values.WaitForBarman),
+			Suspend:             new(values.Suspend || values.FirstBackup == FirstBackupWaiting),
 			Immediate:           new(true),
 			Method:              cnpgv1.BackupMethodPlugin,
 			PluginConfiguration: &cnpgv1.BackupPluginConfiguration{Name: BarmanPluginName},

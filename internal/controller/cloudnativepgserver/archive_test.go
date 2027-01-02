@@ -85,6 +85,7 @@ func TestBarmanReady(t *testing.T) {
 			}},
 		},
 		Status: corev1.PodStatus{
+			Phase:      corev1.PodRunning,
 			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
 			InitContainerStatuses: []corev1.ContainerStatus{{
 				Name: barmanSidecarName, Ready: true,
@@ -133,12 +134,12 @@ func TestBarmanReady(t *testing.T) {
 		{"primary terminating", cluster, []corev1.Pod{*deleting}, false},
 		{"primary unready", cluster, []corev1.Pod{*unready}, false},
 		{"primary awaiting CNPG health", noHealth, []corev1.Pod{primary}, false},
-		{"ready standby awaiting CNPG health", primaryOnly, []corev1.Pod{primary, *standby}, false},
+		{"ready standby awaiting CNPG health", primaryOnly, []corev1.Pod{primary, *standby}, true},
 		{"sidecar starting", cluster, []corev1.Pod{*starting}, false},
 		{"sidecar stopped", cluster, []corev1.Pod{*stopped}, false},
 		{"switchover", switching, []corev1.Pod{primary, *standby}, false},
-		{"eligible standby lacks Barman", cluster, []corev1.Pod{primary, *rolling}, false},
-		{"old standby could rejoin", cluster, []corev1.Pod{primary, *rejoining}, false},
+		{"standby lacks Barman", cluster, []corev1.Pod{primary, *rolling}, true},
+		{"old standby could rejoin", cluster, []corev1.Pod{primary, *rejoining}, true},
 		{"failed standby cannot rejoin", primaryOnly, []corev1.Pod{primary, *terminated}, true},
 		{"updated standby is starting", primaryOnly, []corev1.Pod{primary, *updating}, true},
 		{"primary alone", primaryOnly, []corev1.Pod{primary}, true},

@@ -38,8 +38,8 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
-	// waitForBarman keeps the first backup pending during the rollout of the plugin.
-	waitForBarman bool
+	// firstBackup applies only until CloudNativePG advances the schedule.
+	firstBackup components.FirstBackupState
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -326,7 +326,7 @@ func (r *Reconciler) readDerivedCluster(
 	var cluster cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
-			return derivedCluster{absent: true, waitForBarman: pods != nil}, nil
+			return derivedCluster{absent: true, firstBackup: firstBackupState(nil, pods)}, nil
 		}
 
 		return derivedCluster{}, fmt.Errorf("reading the CloudNativePG cluster %s: %w", key, err)
@@ -335,8 +335,8 @@ func (r *Reconciler) readDerivedCluster(
 	controller := metav1.GetControllerOf(&cluster)
 	if controller != nil && controller.UID == server.UID {
 		return derivedCluster{
-			waitForBarman: pods != nil && !barmanReady(&cluster, pods),
-			outage:        components.ArchiveOutageOf(&cluster, time.Now()),
+			firstBackup: firstBackupState(&cluster, pods),
+			outage:      components.ArchiveOutageOf(&cluster, time.Now()),
 		}, nil
 	}
 
