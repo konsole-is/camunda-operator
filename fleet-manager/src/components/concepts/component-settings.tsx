@@ -16,12 +16,14 @@ import { secrets } from "../cluster/fixtures";
 import { SettingRow } from "../cluster/settings-editor";
 import { componentSettings, settingsGroupsOf } from "../cluster/settings";
 import { clusterFields, type SchemaGroup, type Step } from "@/lib/fields";
+import type { Resource } from "@/lib/k8s/kinds";
 
 import { cn } from "@/lib/utils";
 import type { Cluster } from "./fixtures";
 import {
   claimOf,
   components,
+  configOf,
   labels,
   maxPreviewReplicas,
   mergedOf,
@@ -37,11 +39,33 @@ import styles from "./dashboard.module.css";
 
 export type Invalid = (steps: Step[], message?: string) => void;
 
+function optimizeOf(
+  cluster: Cluster,
+  draft: Config,
+): Resource<"CamundaOptimize"> | undefined {
+  const optimize =
+    configOf(cluster).attachments?.optimize ?? draft.attachments?.optimize;
+  if (!optimize) return;
+  const { managementAuthConfigRef, ...settings } = optimize;
+  return {
+    apiVersion: "core.camunda.io/v1",
+    kind: "CamundaOptimize",
+    metadata: { name: cluster.name, namespace: cluster.namespace },
+    spec: {
+      ...settings,
+      clusterRef: { name: cluster.name },
+      managementAuthRef: managementAuthConfigRef,
+      version: cluster.version,
+    },
+  };
+}
+
 function contextOf(cluster: Cluster, draft: Config) {
   const claim = claimOf(cluster, draft);
   const merged = mergedOf(draft);
   const fields = clusterFields({
     cluster: liveOf(cluster),
+    optimize: optimizeOf(cluster, draft),
     claim,
     merged,
     sections: [],
@@ -53,6 +77,11 @@ function contextOf(cluster: Cluster, draft: Config) {
 export function reviewErrors(cluster: Cluster, draft: Config) {
   const { fields, merged } = contextOf(cluster, draft);
   const errors = blockingMergedErrors(fields, merged.spec, draft.cluster ?? {});
+  const optimize = draft.attachments?.optimize;
+  if (optimize && !optimize.managementAuthConfigRef?.trim())
+    errors.push(
+      "Choose an authentication configuration for Optimize on the Claim tab.",
+    );
   const schedule = draft.attachments?.backupSchedule;
   if (schedule && schedule.schedule.trim().split(/\s+/).length !== 5)
     errors.push("Enter a five-field backup schedule on the Claim tab.");
