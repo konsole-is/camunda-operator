@@ -21,20 +21,25 @@ const defaults: Settings = {
   "prometheus.url": "https://metrics.example.com",
   "prometheus.credentialsSecretRef": "fleet-metrics",
 };
-const rules = [
-  {
-    apiGroups: [""],
-    resources: ["configmaps"],
-    resourceNames: ["fleet-manager-settings"],
-    verbs: ["get", "patch", "update"],
-  },
-  {
-    apiGroups: [""],
-    resources: ["secrets"],
-    resourceNames: [],
-    verbs: ["get", "list", "watch"],
-  },
-];
+function permissionRules(scenario: Scenario) {
+  const rules = [
+    {
+      apiGroups: [""],
+      resources: ["configmaps"],
+      resourceNames: ["fleet-manager-settings"],
+      verbs: scenario === "Read only" ? ["get"] : ["get", "patch", "update"],
+    },
+    {
+      apiGroups: [""],
+      resources: ["secrets"],
+      resourceNames: [],
+      verbs: scenario === "Partial" ? ["get"] : ["get", "list", "watch"],
+    },
+  ];
+  return scenario === "Unreadable"
+    ? rules.filter((rule) => !rule.resources.includes("configmaps"))
+    : rules;
+}
 const secrets = [
   "None",
   "fleet-git",
@@ -55,7 +60,8 @@ function invalidAddress(value: string) {
   );
 }
 
-function Access({ local, partial }: { local: boolean; partial: boolean }) {
+function Access({ local, scenario }: { local: boolean; scenario: Scenario }) {
+  const partial = scenario === "Partial";
   return (
     <>
       <ResourcePanel title="Access">
@@ -82,7 +88,12 @@ function Access({ local, partial }: { local: boolean; partial: boolean }) {
         <p className="text-muted">
           The chart sets Fleet Manager permissions in the fleet namespace.
         </p>
-        <PermissionsTable permissions={{ rules, incomplete: partial }} />
+        <PermissionsTable
+          permissions={{
+            rules: permissionRules(scenario),
+            incomplete: partial,
+          }}
+        />
       </ResourcePanel>
     </>
   );
@@ -232,7 +243,7 @@ export function WorkspaceSettings({
         <button className={cn(styles.control, "w-fit")} onClick={retry}>
           Retry
         </button>
-        <Access local={local} partial={partial} />
+        <Access local={local} scenario={scenario} />
       </>
     );
   return (
@@ -244,7 +255,7 @@ export function WorkspaceSettings({
           <code>fleet-manager-settings</code> ConfigMap, even in Git mode.
         </>
       }
-      aside={<Access local={local} partial={partial} />}
+      aside={<Access local={local} scenario={scenario} />}
       dirty={dirty}
       blocked={
         locked

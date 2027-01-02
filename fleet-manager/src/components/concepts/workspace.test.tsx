@@ -491,3 +491,41 @@ it.each([
     value,
   );
 });
+
+it("drops a previous environment scope when none are configured", () => {
+  render(
+    <Workspace
+      initialPath="/fleet?environment=Production"
+      scenario="No environments"
+    />,
+  );
+  expect(screen.getByText("12 clusters · All environments")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "team-west/orders" })).toBeTruthy();
+  expect(screen.queryByText("No clusters yet")).toBeNull();
+});
+
+it.each([
+  ["Read only", "get"],
+  ["Expired", "get, patch, update"],
+  ["Normal", "get, patch, update"],
+] as const)(
+  "shows the app’s ConfigMap permissions for the %s scenario",
+  (scenario, verbs) => {
+    render(<Workspace initialPath="/setup/settings" scenario={scenario} />);
+    const row = screen.getByRole("row", { name: /configmaps/ });
+    expect(within(row).getByText(verbs)).toBeTruthy();
+  },
+);
+
+it("omits a ConfigMap grant when Settings cannot read it", () => {
+  render(<Workspace initialPath="/setup/settings" scenario="Unreadable" />);
+  expect(screen.getByText("Cannot read the settings ConfigMap.")).toBeTruthy();
+  expect(screen.queryByRole("row", { name: /configmaps/ })).toBeNull();
+});
+
+it("does not claim list access when the Secret list is unavailable", () => {
+  render(<Workspace initialPath="/setup/settings" scenario="Partial" />);
+  expect(screen.getByText(/Cannot list Secrets/)).toBeTruthy();
+  const row = screen.getByRole("row", { name: /secrets/ });
+  expect(within(row).getByText("get")).toBeTruthy();
+});

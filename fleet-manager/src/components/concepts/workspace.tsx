@@ -257,7 +257,8 @@ export function Workspace({
   const admin = role !== "cluster-manager";
   const isSetup = path.startsWith("/setup");
   const isPlanes = path.startsWith("/fleet/planes");
-  const scope = params.get("environment") ?? "";
+  const hasEnvironments = sample !== "No environments" && sample !== "Empty";
+  const scope = hasEnvironments ? (params.get("environment") ?? "") : "";
   const isPinned = pins.some((pin) => path === "/fleet/clusters/" + pin);
   const title =
     path === "/setup"
@@ -461,7 +462,7 @@ export function Workspace({
                     </WorkspaceLink>
                   )}
                 </nav>
-                {sample !== "No environments" && sample !== "Empty" && (
+                {hasEnvironments && (
                   <nav aria-label="Environments">
                     <p className={workspace.caption}>Environments</p>
                     {[...environments, "No environment"].map((name) => (
