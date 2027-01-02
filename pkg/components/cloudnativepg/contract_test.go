@@ -37,8 +37,11 @@ func TestPublicCASecret(t *testing.T) {
 	require.NoError(t, err)
 	_, ca := pem.Decode(chain)
 
-	public, err := PublicCASecret(server, ca, chain)
+	public, expires, err := PublicCASecret(server, ca, chain)
 	require.NoError(t, err)
+	certificates, err := cert.ParseCertsPEM(chain)
+	require.NoError(t, err)
+	assert.Equal(t, certificates[0].NotAfter, expires)
 	assert.Equal(t, server.Namespace, public.Namespace)
 	assert.Equal(t, map[string][]byte{"ca.crt": ca}, public.Data)
 	require.NotNil(t, public.Immutable)
@@ -57,7 +60,7 @@ func TestPublicCASecret(t *testing.T) {
 		{"invalid leaf", ca, []byte("sensitive")},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := PublicCASecret(server, test.bundle, test.leaf)
+			got, _, err := PublicCASecret(server, test.bundle, test.leaf)
 			require.Error(t, err)
 			assert.NotContains(t, err.Error(), "sensitive")
 			assert.Nil(t, got)
@@ -65,7 +68,7 @@ func TestPublicCASecret(t *testing.T) {
 	}
 
 	server.Cluster = recoveredClusterName
-	got, err := PublicCASecret(server, ca, chain)
+	got, _, err := PublicCASecret(server, ca, chain)
 	require.Error(t, err, "the old certificate does not cover the replacement host")
 	assert.Nil(t, got)
 }

@@ -127,6 +127,7 @@ type resolvedSpec struct {
 	// see contractWithdrawalReason.
 	contractWithdrawn string
 	ca                *v1.LocalSecretKeyRef
+	caExpires         time.Time
 	caFailure         *conditions.PreCheckFailure
 	caError           error
 	// archiveOutage is the stop in the write-ahead log uploads that the server
@@ -632,6 +633,10 @@ func (r *Reconciler) requeueAfter(
 	cluster *component.Component,
 ) time.Duration {
 	var waits []time.Duration
+	// An expired chain does not produce a Secret event.
+	if !resolved.caExpires.IsZero() {
+		waits = append(waits, max(time.Second, time.Until(resolved.caExpires)))
+	}
 
 	// Nothing reports that the superuser Secret appeared: CloudNativePG owns
 	// it, and this controller watches only what it owns itself. Every other

@@ -163,6 +163,49 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(ref).To(BeNil())
 	})
 
+	It("rejects a recovery certificate that changes in place during CA publication", func() {
+		server, _ := archivingServer()
+		active := providerState(reconciledServer(server))
+		cluster := &cnpgv1.Cluster{}
+		key := client.ObjectKey{Namespace: server.Namespace, Name: active.Cluster}
+		Expect(k8sClient.Get(ctx, key, cluster)).To(Succeed())
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(active), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+
+		leaf := &corev1.Secret{}
+		key.Name = cluster.Status.Certificates.ServerTLSSecret
+		Expect(k8sClient.Get(ctx, key, leaf)).To(Succeed())
+		r := *reconciler
+		r.Client = changingClusterClient{Client: k8sClient, change: func() error {
+			leaf.Data[corev1.TLSCertKey] = chain
+			return k8sClient.Update(ctx, leaf)
+		}}
+		ref, err := r.recoveryCA(ctx, active, cluster)
+		Expect(k8sClient.Get(ctx, key, leaf)).To(Succeed())
+		Expect(leaf.Data[corev1.TLSCertKey]).To(Equal(chain))
+		Expect(err).To(HaveOccurred())
+		Expect(ref).To(BeNil())
+	})
+
+	It("schedules a check when the verified certificate chain expires", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		var leaf corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: source.Name + "-leaf"}
+		Expect(k8sClient.Get(ctx, key, &leaf)).To(Succeed())
+		chain, err := cert.ParseCertsPEM(leaf.Data[corev1.TLSCertKey])
+		Expect(err).NotTo(HaveOccurred())
+
+		Eventually(func(g Gomega) {
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(time.Now().Add(result.RequeueAfter)).To(BeTemporally("~", chain[0].NotAfter, 2*time.Second))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("drops the retry delay when the check for retained contracts fails", func() {
 		server := serverInNamespace(nil)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
@@ -601,7 +644,7 @@ var _ = Describe("PostgreSQL server CA", func() {
 			ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: source.Name + "-leaf"},
 		}
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(secret), secret)).To(Succeed())
-		desired, err := components.PublicCASecret(
+		desired, _, err := components.PublicCASecret(
 			providerState(server),
 			source.Data["ca.crt"],
 			secret.Data[corev1.TLSCertKey],

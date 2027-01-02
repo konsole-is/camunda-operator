@@ -20,6 +20,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
@@ -52,17 +53,17 @@ type ContractState struct {
 	ArchiveTaken string
 }
 
-// PublicCASecret returns an immutable copy of the CA certificates for the active cluster.
+// PublicCASecret returns an immutable public CA bundle and the expiry of a verified server chain.
 // It rejects a malformed bundle or a server certificate that fails verification for the read-write Service.
-func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error) {
+func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, time.Time, error) {
 	roots, err := v1.ParsePostgresCA(bundle)
 	if err != nil {
-		return nil, fmt.Errorf("invalid CA bundle: %w", err)
+		return nil, time.Time{}, fmt.Errorf("invalid CA bundle: %w", err)
 	}
 
 	certs, err := cert.ParseCertsPEM(chain)
 	if err != nil {
-		return nil, errors.New("invalid server certificate")
+		return nil, time.Time{}, errors.New("invalid server certificate")
 	}
 
 	options := x509.VerifyOptions{
@@ -75,13 +76,21 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 		options.Intermediates.AddCert(intermediate)
 	}
 
-	if _, err := certs[0].Verify(options); err != nil {
-		return nil, errors.New("the server certificate does not verify for this host and CA bundle")
+	chains, err := certs[0].Verify(options)
+	if err != nil {
+		return nil, time.Time{}, errors.New("the server certificate does not verify for this host and CA bundle")
+	}
+
+	expires := certs[0].NotAfter
+	for _, certificate := range chains[0] {
+		if certificate.NotAfter.Before(expires) {
+			expires = certificate.NotAfter
+		}
 	}
 
 	public, err := cert.EncodeCertificates(roots...)
 	if err != nil {
-		return nil, fmt.Errorf("encoding public CA certificates: %w", err)
+		return nil, time.Time{}, fmt.Errorf("encoding public CA certificates: %w", err)
 	}
 
 	copySecret := &corev1.Secret{
@@ -98,7 +107,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 	}
 	copySecret.Name = ClusterName(server) + "-public-ca-" + secretref.DataDigest(copySecret)
 
-	return copySecret, nil
+	return copySecret, expires, nil
 }
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.

@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
@@ -48,6 +49,13 @@ type heldCheck struct {
 	renew  bool
 }
 
+// verifiedCA binds the public copy to the Secret versions used for verification.
+type verifiedCA struct {
+	public   *corev1.Secret
+	expires  time.Time
+	ca, leaf metav1.ObjectMeta
+}
+
 // clusterForApply keeps the last ownership check next to the cluster apply.
 // A recovery can lose its cluster while the public Secret is being published.
 func (r *Reconciler) clusterForApply(
@@ -71,7 +79,7 @@ func (r *Reconciler) clusterWithCA(
 		return source, err
 	}
 
-	resolved.ca, err = r.publishServerCA(ctx, server, source.cluster, resolved.contract)
+	resolved.ca, resolved.caExpires, err = r.publishServerCA(ctx, server, source.cluster, resolved.contract)
 	if err != nil && !errors.As(err, &resolved.caFailure) {
 		// A refused Secret must not stop suspension or changes to the archive.
 		resolved.caError = err
@@ -288,10 +296,11 @@ func (r *Reconciler) verifyHeldCA(
 	if err != nil {
 		return err
 	}
-	desired, err := r.serverCA(ctx, active, source.cluster)
+	verified, err := r.serverCA(ctx, active, source.cluster)
 	if err != nil {
 		return err
 	}
+	desired := verified.public
 	ref := published.Spec.CASecretRef
 	if ref == nil || ref.Name != desired.Name || ref.Key != components.CAKey {
 		return &conditions.PreCheckFailure{
@@ -318,7 +327,7 @@ func (r *Reconciler) recoveryCA(
 	server *components.Server,
 	cluster *cnpgv1.Cluster,
 ) (*v1.LocalSecretKeyRef, error) {
-	ca, err := r.publishServerCA(ctx, server, cluster, nil)
+	ca, _, err := r.publishServerCA(ctx, server, cluster, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
 	}
@@ -353,12 +362,23 @@ func (r *Reconciler) publishServerCA(
 	server *components.Server,
 	cluster *cnpgv1.Cluster,
 	held *v1.DatabaseServerConfig,
-) (*v1.LocalSecretKeyRef, error) {
-	desired, err := r.serverCA(ctx, server, cluster)
+) (*v1.LocalSecretKeyRef, time.Time, error) {
+	verified, err := r.serverCA(ctx, server, cluster)
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 
+	ref, err := r.publishVerifiedCA(ctx, server, verified, held)
+	return ref, verified.expires, err
+}
+
+func (r *Reconciler) publishVerifiedCA(
+	ctx context.Context,
+	server *components.Server,
+	verified *verifiedCA,
+	held *v1.DatabaseServerConfig,
+) (*v1.LocalSecretKeyRef, error) {
+	desired := verified.public
 	credentials := client.ObjectKey{Namespace: server.Namespace, Name: components.SuperuserSecretName(server)}
 	admin, msg, err := secretref.Get(
 		ctx,
@@ -398,7 +418,28 @@ func (r *Reconciler) publishServerCA(
 		return nil, fmt.Errorf("publishing public CA Secret %s: %w", key, err)
 	}
 
+	if err := r.confirmCASecrets(ctx, verified.ca, verified.leaf, admin.ObjectMeta, desired.ObjectMeta); err != nil {
+		return nil, err
+	}
 	return &v1.LocalSecretKeyRef{Name: desired.Name, Key: components.CAKey}, nil
+}
+
+// CloudNativePG can replace the server certificate in place without updating the Cluster.
+func (r *Reconciler) confirmCASecrets(ctx context.Context, secrets ...metav1.ObjectMeta) error {
+	for i := range secrets {
+		source := &secrets[i]
+		var live metav1.PartialObjectMetadata
+		live.SetGroupVersionKind(corev1.SchemeGroupVersion.WithKind("Secret"))
+		key := client.ObjectKey{Namespace: source.Namespace, Name: source.Name}
+		if err := r.APIReader.Get(ctx, key, &live); err != nil {
+			return fmt.Errorf("confirming Secret %s during CA publication: %w", key, err)
+		}
+		if live.UID != source.UID || live.ResourceVersion != source.ResourceVersion ||
+			!live.DeletionTimestamp.IsZero() {
+			return fmt.Errorf("the Secret %s changed during CA publication", key)
+		}
+	}
+	return nil
 }
 
 // A missing credential blocks publication but the current contract still needs archive updates.
@@ -458,7 +499,7 @@ func (r *Reconciler) serverCA(
 	ctx context.Context,
 	server *components.Server,
 	cluster *cnpgv1.Cluster,
-) (*corev1.Secret, error) {
+) (*verifiedCA, error) {
 	host := components.ReadWriteHost(server)
 	if cluster == nil || !metav1.IsControlledBy(cluster, server) || !cluster.DeletionTimestamp.IsZero() ||
 		cluster.Name != components.ClusterName(server) || cluster.Namespace != server.Namespace {
@@ -478,7 +519,7 @@ func (r *Reconciler) serverCA(
 		return nil, err
 	}
 
-	secret, err := components.PublicCASecret(server, ca, leaf)
+	secret, expires, err := components.PublicCASecret(server, ca.Data[components.CAKey], leaf.Data[corev1.TLSCertKey])
 	if err != nil {
 		return nil, &conditions.PreCheckFailure{
 			Reason: v1.ReasonInvalidReference,
@@ -489,12 +530,12 @@ func (r *Reconciler) serverCA(
 		}
 	}
 
-	return secret, nil
+	return &verifiedCA{public: secret, expires: expires, ca: ca.ObjectMeta, leaf: leaf.ObjectMeta}, nil
 }
 
 func (r *Reconciler) certificate(
 	ctx context.Context, server *components.Server, name, key string,
-) ([]byte, error) {
+) (*corev1.Secret, error) {
 	host := components.ReadWriteHost(server)
 	if name == "" {
 		return nil, &conditions.PreCheckFailure{
@@ -515,5 +556,5 @@ func (r *Reconciler) certificate(
 		return nil, &conditions.PreCheckFailure{Reason: v1.ReasonMissingSecret, Message: host + ": " + msg}
 	}
 
-	return secret.Data[key], nil
+	return secret, nil
 }
