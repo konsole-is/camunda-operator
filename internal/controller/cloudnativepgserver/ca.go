@@ -221,6 +221,17 @@ func (r *Reconciler) renewHeldCA(
 	if err != nil {
 		return r.withdrawHeldCA(ctx, server, published, report, err)
 	}
+	if record := server.Recovery; record != nil && record.ClusterUID != "" &&
+		source.cluster != nil && source.cluster.Name == record.Cluster {
+		if err := verifyRecoveryCluster(
+			server,
+			source.cluster,
+			record.ClusterUID,
+			server.SystemIdentifier,
+		); err != nil {
+			return r.withdrawHeldCA(ctx, server, published, report, err)
+		}
+	}
 	if source.taken != "" {
 		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}
 	}

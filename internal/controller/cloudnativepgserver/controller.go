@@ -359,7 +359,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	recoveryFailure, recoveryErr := recoveryCAStatus(recoveryErr)
 	// While the recovery waits for its CA, the active archive still needs rotated credentials.
 	if recoveryErr != nil && recoveryFailure == nil {
-		return ctrl.Result{}, reportPreCheckFailure(server, recoveryErr)
+		if err := reportPreCheckFailure(server, recoveryErr); err != nil {
+			return ctrl.Result{}, err
+		}
+
+		// The original cluster can lose its owner watch while the replacement still needs CA rotation.
+		publication.held = true
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
 	if resolved.holdForSuspension {
@@ -502,10 +508,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	stageReadyFailure(server, recoveryFailure)
 	stageReadyFailure(server, resolved.caFailure)
 	stageReadyFailure(server, takenFailure(resolved))
-	if refusedVersion != nil {
-		r.recordRefusedVersionChange(server, standingReady, refusedVersion)
-		stageReadyFailure(server, refusedVersion)
-	}
+	r.recordRefusedVersionChange(server, standingReady, refusedVersion)
+	stageReadyFailure(server, refusedVersion)
 	stageReadyFailure(server, resolved.holdForRecovery)
 
 	if reconcileErr != nil {

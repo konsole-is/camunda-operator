@@ -1148,4 +1148,50 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(k8sClient.Delete(ctx, unrelated)).To(Succeed())
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 	})
+
+	DescribeTable(
+		"renews the recovery CA while the original cluster has another owner", func(rename bool) {
+			server, from := archivingServer()
+			request := askForRecovery(server, from.Add(time.Hour))
+			recoverySucceeds(server)
+			record := expectAnsweredRecovery(server, request.RequestID)
+			Expect(record.Result).To(Equal(v1.RecoveryResultCompleted))
+			original := publishedContract(Default, server)
+
+			key := client.ObjectKeyFromObject(server)
+			var previous cnpgv1.Cluster
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &previous)).To(Succeed())
+				g.Expect(previous.UID).To(Equal(record.PreviousClusterUID))
+				previous.OwnerReferences = nil
+				g.Expect(k8sClient.Update(ctx, &previous)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+			if rename {
+				renameContract(server, "new-contract")
+			}
+
+			source := writeCertificates(server, record.Cluster)
+			chain, _, err := cert.GenerateSelfSignedCertKey(original.Spec.Host, nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+			_, next := pem.Decode(chain)
+			source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+			Expect(k8sClient.Update(ctx, source)).To(Succeed())
+
+			Eventually(func(g Gomega) {
+				live := publishedContract(g, server)
+				g.Expect(live.UID).To(Equal(original.UID))
+				g.Expect(live.Spec.Host).To(Equal(original.Spec.Host))
+				g.Expect(live.Spec.CASecretRef).NotTo(Equal(original.Spec.CASecretRef))
+				g.Expect(publicCA(g, server, live).Data[components.CAKey]).To(Equal(source.Data[components.CAKey]))
+				g.Expect(publishedOutcome(live)).To(Equal(publishedOutcome(original)))
+			}, timeout, interval).Should(Succeed())
+
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.RequeueAfter).To(BeNumerically(">", 0))
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+			Expect(mustCluster(Default, key)).To(Equal(&previous))
+		}, Entry("on the current contract", false), Entry("on a held contract during a rename", true),
+	)
 })

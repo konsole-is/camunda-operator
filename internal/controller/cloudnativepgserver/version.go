@@ -822,6 +822,9 @@ func (r *Reconciler) recordRefusedVersionChange(
 	standing *metav1.Condition,
 	refused *conditions.PreCheckFailure,
 ) {
+	if refused == nil {
+		return
+	}
 	if standing != nil && standing.Reason == refused.Reason &&
 		standing.Message == conditions.BoundMessage(refused.Message) {
 		return

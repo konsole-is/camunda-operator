@@ -2700,3 +2700,38 @@ func TestContractsByPreference(t *testing.T) {
 	// that names the cluster the server runs.
 	assert.Len(t, contractsByPreference(&components.Server{DatabaseServer: &v1.DatabaseServer{}}, "gone", published), 3)
 }
+
+// TestRecoveryCleanupTrust blocks CA renewal when the recorded replacement has changed.
+func TestRecoveryCleanupTrust(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"different UID", "missing identity", "missing major"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, active, contract := attempt.state, attempt.active, attempt.contract
+			switch change {
+			case "different UID":
+				active.UID = "other"
+			case "missing identity":
+				active.Status.SystemID = ""
+			case "missing major":
+				active.Status.PGDataImageInfo = nil
+			}
+			contract.Spec.CASecretRef = nil
+			c := versionClient(t, state.DatabaseServer, active, contract, attempt.secret, attempt.ca, attempt.leaf)
+			var held v1.DatabaseServerConfig
+			key := client.ObjectKeyFromObject(contract)
+			require.NoError(t, c.Get(t.Context(), key, &held))
+			require.NoError(t, versionReconciler(c).renewHeldCA(t.Context(), state, &held, true))
+			assertWithdrawalCondition(
+				t, state.DatabaseServer, v1.ConditionContractReady, metav1.ConditionFalse,
+				v1.ReasonPostgresVersionUncertain,
+			)
+			var current v1.DatabaseServerConfig
+			require.NoError(t, c.Get(t.Context(), key, &current))
+			assert.Nil(t, current.Spec.CASecretRef)
+		})
+	}
+}
