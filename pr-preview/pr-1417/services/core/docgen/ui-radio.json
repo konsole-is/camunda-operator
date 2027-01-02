@@ -10,7 +10,28 @@
         "displayName": "Radio",
         "exportName": "Radio",
         "filePath": "src/components/ui/radio.tsx",
-        "props": {}
+        "props": {},
+        "hiddenProps": [
+          {
+            "fileName": "node_modules/.pnpm/@types+react@19.3.4/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "InputHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 310
+          },
+          {
+            "fileName": "node_modules/.pnpm/next@16.4.6_@babel+core@7.29.7_supports-color@7.2.0__@playwright+test@1.66.1_@types+nod_c06fb36bfd1e9dc5938a79e68ee7002c/node_modules/next/dist/compiled/@vercel/og/types.d.ts",
+            "types": [
+              "HTMLAttributes"
+            ],
+            "count": 1
+          }
+        ]
       },
       "argTypes": {}
     }
