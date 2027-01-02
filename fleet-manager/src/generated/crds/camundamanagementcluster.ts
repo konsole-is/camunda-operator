@@ -6305,7 +6305,9 @@ export interface CamundaManagementClusterSpec {
      * OIDC connects Management Identity to the identity provider of the
      * referenced CamundaPlatformConfig.
      */
-    oidc?: {};
+    oidc?: {
+      [k: string]: never;
+    };
   };
   /**
    * ManagementAuthConfigName is the name of the cluster-scoped

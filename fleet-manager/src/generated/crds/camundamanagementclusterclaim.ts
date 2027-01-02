@@ -6140,7 +6140,9 @@ export interface CamundaManagementClusterClaimSpec {
        * OIDC connects Management Identity to the identity provider of the
        * CamundaPlatformConfig of the plane.
        */
-      oidc?: {};
+      oidc?: {
+        [k: string]: never;
+      };
     };
     /**
      * WebModeler configures Web Modeler. While it is unset, the plane has no
