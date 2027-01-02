@@ -435,7 +435,9 @@ export function PlaneCreateFlow({
       DatabaseServerClass: modelsOf<DatabaseServerClass>(classes.items),
       DatabaseConfig: modelsOf<DatabaseConfig>(databaseConfigs.items),
       ObjectStorageConfig: modelsOf<ObjectStorageConfig>(
-        bucketsFresh && !buckets.error ? buckets.items : [],
+        bucketsFresh && !buckets.error
+          ? buckets.items.filter((bucket) => !bucket.metadata.deletionTimestamp)
+          : [],
       ),
     },
     planes: planes.planes,

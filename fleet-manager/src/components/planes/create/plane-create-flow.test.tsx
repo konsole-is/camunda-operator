@@ -589,7 +589,7 @@ describe("PlaneCreateFlow", () => {
     } as unknown as PlaneCreateData;
   }
 
-  it("blocks Create while the selected bucket is only in the watch cache", async () => {
+  it("blocks Create when the bucket watch goes stale or the selected bucket starts deleting", async () => {
     const initial = backupData();
     const { rerender } = show(initial);
     await toStorage();
@@ -604,10 +604,10 @@ describe("PlaneCreateFlow", () => {
     await userEvent.click(next());
     await waitFor(() => expect(create().disabled).toBe(false));
 
-    const refresh = () =>
+    const refresh = (snapshot = initial) =>
       rerender(
         <PlaneCreateFlow
-          initial={initial}
+          initial={snapshot}
           mode={fakeWriter.mode}
           preview={previewPlaneCreate}
           create={createPlane}
@@ -619,6 +619,12 @@ describe("PlaneCreateFlow", () => {
     watch.overdue = [];
     refresh();
     expect(create().disabled).toBe(false);
+
+    const deleting = backupData();
+    deleting.objectStorageConfigs[0].metadata.deletionTimestamp =
+      "2027-01-02T00:00:00Z";
+    refresh(deleting);
+    expect(create().disabled).toBe(true);
   });
 
   it("can omit backups while the bucket watch is overdue", async () => {
