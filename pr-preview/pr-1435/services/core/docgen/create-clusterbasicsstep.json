@@ -1,0 +1,315 @@
+{
+  "components": {
+    "create-clusterbasicsstep": {
+      "id": "create-clusterbasicsstep",
+      "path": "./src/components/create/cluster-basics-step.stories.tsx",
+      "name": "ClusterBasicsStepHarness",
+      "description": "ClusterBasicsStep is step 1 of the cluster create flow: the environment\n(only while an Environment exists), the name, the namespace, and the\npreset. presets are the presets that the picked environment offers.\nnameErrors are the errors of the name and of its hosts. A new environment\nclears the namespace, the step 2 picks, and the preset when the new\nenvironment does not offer it. Each part restores its value from draft\nwhen the step mounts again.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ClusterBasicsStep",
+        "exportName": "ClusterBasicsStep",
+        "filePath": "src/components/create/cluster-basics-step.tsx",
+        "props": {
+          "draft": {
+            "name": "draft",
+            "required": true,
+            "type": {
+              "name": "ClusterDraft"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "set": {
+            "name": "set",
+            "required": true,
+            "type": {
+              "name": "(path: DraftPath, value: unknown) => void"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "environments": {
+            "name": "environments",
+            "required": true,
+            "type": {
+              "name": "readonly Environment[]",
+              "element": {
+                "name": "Environment"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "counts": {
+            "name": "counts",
+            "required": true,
+            "type": {
+              "name": "Readonly<Record<string, EnvironmentCount>>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "namespaces": {
+            "name": "namespaces",
+            "required": true,
+            "type": {
+              "name": "readonly V1Namespace[]",
+              "element": {
+                "name": "V1Namespace"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "presets": {
+            "name": "presets",
+            "required": true,
+            "type": {
+              "name": "readonly CamundaClusterPreset[]",
+              "element": {
+                "name": "CamundaClusterPreset"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "usage": {
+            "name": "usage",
+            "required": true,
+            "type": {
+              "name": "ReadonlyMap<string, string[]>"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "nameErrors": {
+            "name": "nameErrors",
+            "required": true,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          },
+          "hosts": {
+            "name": "hosts",
+            "required": true,
+            "type": {
+              "name": "readonly RenderedHost[]",
+              "element": {
+                "name": "RenderedHost"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/create/cluster-basics-step.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "draft": {
+          "name": "draft",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ClusterDraft"
+          },
+          "table": {
+            "type": {
+              "summary": "ClusterDraft"
+            }
+          }
+        },
+        "set": {
+          "name": "set",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "function",
+            "value": "(path: DraftPath, value: unknown) => void"
+          },
+          "table": {
+            "type": {
+              "summary": "(path: DraftPath, value: unknown) => void"
+            }
+          }
+        },
+        "environments": {
+          "name": "environments",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly Environment[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "Environment"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly Environment[]"
+            }
+          }
+        },
+        "counts": {
+          "name": "counts",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "Readonly<Record<string, EnvironmentCount>>"
+          },
+          "table": {
+            "type": {
+              "summary": "Readonly<Record<string, EnvironmentCount>>"
+            }
+          }
+        },
+        "namespaces": {
+          "name": "namespaces",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly V1Namespace[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "V1Namespace"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly V1Namespace[]"
+            }
+          }
+        },
+        "presets": {
+          "name": "presets",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly CamundaClusterPreset[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "CamundaClusterPreset"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly CamundaClusterPreset[]"
+            }
+          }
+        },
+        "usage": {
+          "name": "usage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "ReadonlyMap<string, string[]>"
+          },
+          "table": {
+            "type": {
+              "summary": "ReadonlyMap<string, string[]>"
+            }
+          }
+        },
+        "nameErrors": {
+          "name": "nameErrors",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            }
+          }
+        },
+        "hosts": {
+          "name": "hosts",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "readonly RenderedHost[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "RenderedHost"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly RenderedHost[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

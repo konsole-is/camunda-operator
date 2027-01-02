@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";import{t}from"./react-CZ2p1054.js";function e(n,t){let e=JSON.stringify(n),i=(0,r.useRef)(void 0);(0,r.useEffect)(()=>()=>{i.current=void 0},[]),(0,r.useEffect)(()=>{i.current!==e&&(i.current=e,t?.([...n]))})}var r;function i(){return(i=n((()=>{r=t()})))()}export{e as n,i as t};

@@ -1,0 +1,440 @@
+{
+  "components": {
+    "setup-platform-platformdetail": {
+      "id": "setup-platform-platformdetail",
+      "name": "PlatformDetail",
+      "path": "./src/components/setup/platform/platform-detail.stories.tsx",
+      "import": "import { PlatformDetail } from './platform-detail';\nimport { SecretRefsReaderContext } from '@/components/fleet/namespaced-secret-ref-picker';\nimport { platformFixtures, twoMinorTable, withNextMinor } from './fixtures';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "setup-platform-platformdetail--oidc-with-clients": {
+          "id": "setup-platform-platformdetail--oidc-with-clients",
+          "name": "OIDC with management plane clients",
+          "snippet": "const OidcWithClients = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{ ...platformFixtures(), errors: [] }} imagesTable={twoMinorTable} name=\"oidc-prod\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const OidcWithClients = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{ ...platformFixtures(), errors: [] }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"oidc-prod\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--missing-secret": {
+          "id": "setup-platform-platformdetail--missing-secret",
+          "name": "Missing Secret",
+          "snippet": "const MissingSecret = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{ ...platformFixtures(), errors: [] }} imagesTable={twoMinorTable} name=\"broken\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const MissingSecret = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{ ...platformFixtures(), errors: [] }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"broken\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--users-on-two-minors": {
+          "id": "setup-platform-platformdetail--users-on-two-minors",
+          "name": "Users on two minors",
+          "snippet": "const UsersOnTwoMinors = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{ ...withNextMinor(platformFixtures()), errors: [] }} imagesTable={twoMinorTable} name=\"oidc-prod\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const UsersOnTwoMinors = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{ ...withNextMinor(platformFixtures()), errors: [] }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"oidc-prod\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...withNextMinor(platformFixtures())` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--unused-ready-to-delete": {
+          "id": "setup-platform-platformdetail--unused-ready-to-delete",
+          "name": "Unused, ready to delete",
+          "snippet": "const UnusedReadyToDelete = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{ ...platformFixtures(), errors: [] }} imagesTable={twoMinorTable} name=\"basic-lab\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const UnusedReadyToDelete = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{ ...platformFixtures(), errors: [] }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"basic-lab\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--users-not-known": {
+          "id": "setup-platform-platformdetail--users-not-known",
+          "name": "Users not known",
+          "snippet": "const UsersNotKnown = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{\n    ...platformFixtures(),\n    errors: [{ kind: \"DatabaseServer\", message: \"forbidden\" }],\n    stale: [\"Environment\"],\n  }} imagesTable={twoMinorTable} name=\"basic-lab\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const UsersNotKnown = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{\n    ...platformFixtures(),\n    errors: [{ kind: \"DatabaseServer\", message: \"forbidden\" }],\n    stale: [\"Environment\"],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"basic-lab\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--old-copy": {
+          "id": "setup-platform-platformdetail--old-copy",
+          "name": "Config whose list stopped being read",
+          "snippet": "const OldCopy = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{\n    ...platformFixtures(),\n    errors: [{ kind: \"CamundaPlatformConfig\", message: \"watch failed\" }],\n    stale: [\"CamundaPlatformConfig\"],\n  }} imagesTable={twoMinorTable} name=\"oidc-prod\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const OldCopy = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{\n    ...platformFixtures(),\n    errors: [{ kind: \"CamundaPlatformConfig\", message: \"watch failed\" }],\n    stale: [\"CamundaPlatformConfig\"],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"oidc-prod\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        },
+        "setup-platform-platformdetail--not-read": {
+          "id": "setup-platform-platformdetail--not-read",
+          "name": "Platform configs that could not be read",
+          "snippet": "const NotRead = (args) => <PlatformDetail\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}\n  sources={{\n    ...platformFixtures(),\n    platformConfigs: [],\n    errors: [{ kind: \"CamundaPlatformConfig\", message: \"forbidden\" }],\n    stale: [\"CamundaPlatformConfig\"],\n  }} imagesTable={twoMinorTable} name=\"oidc-prod\" mode=\"direct\" actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}\n/>;",
+          "template": [
+            "const NotRead = (args) => <PlatformDetail",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={`${args.name}:${JSON.stringify(\n    args.sources.platformConfigs.find((c) => c.metadata.name === args.name),\n  )}`}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "sources",
+              "text": "\n  sources={{\n    ...platformFixtures(),\n    platformConfigs: [],\n    errors: [{ kind: \"CamundaPlatformConfig\", message: \"forbidden\" }],\n    stale: [\"CamundaPlatformConfig\"],\n  }}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "imagesTable",
+              "text": " imagesTable={twoMinorTable}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "name",
+              "text": " name=\"oidc-prod\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "mode",
+              "text": " mode=\"direct\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "actions",
+              "text": " actions={{\n    previewChange: fn(async () => ({ objects: [], errors: [] })),\n    applyChange: fn(async () => ({\n      ok: true as const,\n      mode: \"direct\" as const,\n    })),\n  }}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "sources",
+                "imagesTable",
+                "name",
+                "mode",
+                "actions"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ],
+          "warning": "Incomplete snippet: `...platformFixtures()` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
