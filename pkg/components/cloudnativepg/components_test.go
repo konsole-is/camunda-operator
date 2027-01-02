@@ -248,15 +248,22 @@ func TestClusterRejectsPlaintext(t *testing.T) {
 
 		comp, _, err := ClusterComponent(server, values, requestedOf(values), nil, "", "", 0)
 		require.NoError(t, err)
-		assert.Equal(t, want, previewCluster(t, comp).Spec.PostgresConfiguration.PgHBA)
-	}
 
-	server, values, archive := recoveryServer(t)
-	recovered, err := RecoveryCluster(
-		server, values, requestedOf(values), archive, "", server.Archive.History[0], server.Recovery.TargetTime,
-	)
-	require.NoError(t, err)
-	assert.Equal(t, want, recovered.Spec.PostgresConfiguration.PgHBA)
+		config := previewCluster(t, comp).Spec.PostgresConfiguration
+		assert.Equal(t, parameters, config.Parameters)
+		assert.Equal(t, want, config.PgHBA)
+
+		server, values, archive := recoveryServer(t)
+		values.Parameters = parameters
+
+		recovered, err := RecoveryCluster(
+			server, values, requestedOf(values), archive, "", server.Archive.History[0], server.Recovery.TargetTime,
+		)
+		require.NoError(t, err)
+
+		assert.Equal(t, parameters, recovered.Spec.PostgresConfiguration.Parameters)
+		assert.Equal(t, want, recovered.Spec.PostgresConfiguration.PgHBA)
+	}
 }
 
 // A server with parameters of its own and of its class runs a cluster that
