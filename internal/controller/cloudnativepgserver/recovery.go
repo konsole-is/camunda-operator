@@ -333,6 +333,7 @@ func (r *Reconciler) recordPublishedOutcome(
 				return err
 			}
 			server.Cluster = current.Name
+			server.ClusterUID = current.UID
 			server.SystemIdentifier = current.Status.SystemID
 			answered.Cluster = current.Name
 		}
@@ -347,6 +348,7 @@ func (r *Reconciler) recordPublishedOutcome(
 	if published.Result == v1.RecoveryResultFailed && carry != nil && carry.Cluster != "" &&
 		carry.Cluster == server.Cluster && carry.PreviousCluster != "" {
 		server.Cluster = carry.PreviousCluster
+		server.ClusterUID = carry.PreviousClusterUID
 		server.SystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Cluster = ""
 	}
@@ -776,6 +778,7 @@ func (r *Reconciler) advanceRecovery(
 
 	replacement := server.DeepCopy()
 	replacement.Cluster = recovered.Name
+	replacement.ClusterUID = recovered.UID
 	replacement.SystemIdentifier = recovered.Status.SystemID
 	replacement.Recovery.ClusterUID = recovered.UID
 	ca, err := r.recoveryCA(ctx, replacement, &recovered)
@@ -788,7 +791,7 @@ func (r *Reconciler) advanceRecovery(
 		return true, err
 	}
 	if previous != nil && ownedByServer(server, previous) {
-		if err := checkClusterVersion(server, previous, resolved.values.Version); err != nil {
+		if err := checkDerivedCluster(server, previous); err != nil {
 			return true, err
 		}
 		server.Recovery.PreviousClusterUID = previous.UID
@@ -797,6 +800,7 @@ func (r *Reconciler) advanceRecovery(
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Recovery.PreviousSystemIdentifier = server.SystemIdentifier
 	server.Cluster = recovered.Name
+	server.ClusterUID = recovered.UID
 	server.SystemIdentifier = recovered.Status.SystemID
 
 	return true, nil
@@ -1009,6 +1013,7 @@ func (r *Reconciler) abandonRecovery(
 	}
 
 	server.Cluster = previous
+	server.ClusterUID = before.Recovery.PreviousClusterUID
 	server.SystemIdentifier = before.Recovery.PreviousSystemIdentifier
 	server.Recovery.Cluster = ""
 

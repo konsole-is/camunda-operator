@@ -168,7 +168,7 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
 		Status:     cnpgv1.ClusterStatus{SystemID: "recovered", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
 	}
-	cluster.Name = "orders-r1"
+	cluster.Name, cluster.UID = "orders-r1", "active"
 	previous := &cnpgv1.Cluster{
 		ObjectMeta: ownedClusterMeta(server),
 		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
@@ -189,6 +189,7 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
 	assert.Equal(t, cluster.Name, state.Cluster)
 	assert.Equal(t, "recovered", state.SystemIdentifier)
+	assert.Equal(t, cluster.UID, state.ClusterUID)
 
 	state.Recovery.Cluster = cluster.Name
 	state.SystemIdentifier = ""
@@ -3256,20 +3257,25 @@ func TestRecoveryCAAfterCleanup(t *testing.T) {
 	}
 }
 
-// TestRecoveryCALostUID refuses to republish a replacement when its saved UID is gone.
+// TestRecoveryCALostUID blocks publication when saved UIDs conflict or the cutover UID is missing.
 func TestRecoveryCALostUID(t *testing.T) {
 	t.Parallel()
 
-	for _, step := range []string{"cutover", "completed"} {
+	for _, step := range []string{"cutover", "completed", "conflict at cutover"} {
 		t.Run(step, func(t *testing.T) {
 			t.Parallel()
 
 			attempt := afterDeleteConflict(t, false)
 			state, active := attempt.state, attempt.active
-			if step == "cutover" {
+			if step != "completed" {
 				state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
 			}
-			state.Recovery.ClusterUID = ""
+			if step == "conflict at cutover" {
+				state.ClusterUID = "saved"
+				state.Recovery.ClusterUID = "other"
+			} else {
+				state.Recovery.ClusterUID = ""
+			}
 			require.NoError(t, state.WriteStatus())
 			active.UID = "other"
 			c := versionClient(t, state.DatabaseServer, active, attempt.secret, attempt.ca, attempt.leaf)
@@ -3286,6 +3292,76 @@ func TestRecoveryCALostUID(t *testing.T) {
 				metav1.ConditionFalse,
 				v1.ReasonPostgresVersionUncertain,
 			)
+		})
+	}
+}
+
+// TestRecoveryCAQueuedRequest protects the recovered database after cleanup retires its recovery record.
+func TestRecoveryCAQueuedRequest(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"missing", "new UID"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			active := attempt.active
+			server := attempt.state.DatabaseServer
+			key := client.ObjectKeyFromObject(server)
+			clusterKey := client.ObjectKeyFromObject(active)
+			live := versionClient(
+				t,
+				server,
+				active,
+				attempt.previous,
+				attempt.contract,
+				attempt.secret,
+				attempt.ca,
+				attempt.leaf,
+			)
+			c := interceptor.NewClient(live, interceptor.Funcs{
+				Delete: func(ctx context.Context, live client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+					if err := live.Delete(ctx, obj, opts...); err != nil {
+						return err
+					}
+					if obj.GetUID() == attempt.previous.UID {
+						require.NoError(t, live.Delete(ctx, active))
+						if change == "new UID" {
+							copy := active.DeepCopy()
+							copy.ResourceVersion, copy.UID = "", "copy"
+							require.NoError(t, live.Create(ctx, copy))
+						}
+					}
+					return nil
+				},
+			})
+
+			for range 2 {
+				_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				require.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+				var current cnpgv1.Cluster
+				err = c.Get(t.Context(), clusterKey, &current)
+				if change == "new UID" {
+					require.NoError(t, err)
+					assert.Equal(t, "copy", string(current.UID))
+					assert.Empty(t, current.Annotations)
+				} else {
+					assert.True(t, apierrors.IsNotFound(err))
+				}
+				var updated v1.DatabaseServer
+				require.NoError(t, c.Get(t.Context(), key, &updated))
+				saved, err := components.ReadServer(&updated)
+				require.NoError(t, err)
+				assert.Equal(t, active.UID, saved.ClusterUID)
+				assertWithdrawalCondition(
+					t,
+					&updated,
+					v1.ConditionReady,
+					metav1.ConditionFalse,
+					v1.ReasonPostgresVersionUncertain,
+				)
+			}
 		})
 	}
 }

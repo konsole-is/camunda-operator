@@ -1927,9 +1927,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 	// A healthy server has no retry timer, so only the removal of the account
 	// can bring it back.
 	It("takes its ServiceAccount back once another owner lets it go", func() {
-		server := serverInNamespace(nil)
-		writeSuperuserSecret(server)
-		makeClusterHealthy(server, "7000000000000000001")
+		server, _ := archivingServer()
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, v1.ReasonHealthy)
 
 		holder := serverNamed(server.Namespace, "holder", "holder", nil)
@@ -1950,6 +1948,21 @@ var _ = Describe("CloudNativePG server controller", func() {
 		expectConditionReason(
 			server, v1.ConditionClusterReady, metav1.ConditionFalse, string(component.GuardBlocked),
 		)
+
+		By("rotating the archive credentials while the account blocks the cluster apply")
+		secretKey := client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.BackupStorage.ObjectStorageRef}
+		var source corev1.Secret
+		Expect(k8sClient.Get(ctx, secretKey, &source)).To(Succeed())
+		source.Data["secretAccessKey"] = []byte("rotated-secret")
+		Expect(k8sClient.Update(ctx, &source)).To(Succeed())
+
+		secretKey.Name = components.ArchiveSecretName(providerState(server))
+		Eventually(func(g Gomega) {
+			var archive corev1.Secret
+			g.Expect(k8sClient.Get(ctx, secretKey, &archive)).To(Succeed())
+			g.Expect(archive.Data["secretAccessKey"]).To(Equal(source.Data["secretAccessKey"]))
+			g.Expect(conditionOf(server, v1.ConditionReady).Reason).To(Equal(string(component.GuardBlocked)))
+		}, timeout, interval).Should(Succeed())
 
 		var taken corev1.ServiceAccount
 		Expect(k8sClient.Get(ctx, key, &taken)).To(Succeed())

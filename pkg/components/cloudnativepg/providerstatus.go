@@ -36,6 +36,8 @@ type ProviderStatus struct {
 	// Cluster names the selected CloudNativePG cluster. During recovery
 	// the contract can still point at the previous cluster.
 	Cluster string `json:"cluster,omitempty"`
+	// ClusterUID identifies the active cluster across recovery requests.
+	ClusterUID types.UID `json:"clusterUID,omitempty"`
 	// PendingWithdrawal names a foreign cluster whose endpoint still needs cleanup.
 	PendingWithdrawal string `json:"pendingWithdrawal,omitempty"`
 	// SystemIdentifier is the PostgreSQL identity that CloudNativePG
@@ -209,9 +211,10 @@ type Recovery struct {
 type Server struct {
 	*v1.DatabaseServer
 
-	// Cluster, PendingWithdrawal, SystemIdentifier, Archive and Volumes come
-	// from ProviderStatus.
+	// Cluster, ClusterUID, PendingWithdrawal, SystemIdentifier, Archive and
+	// Volumes come from ProviderStatus.
 	Cluster           string
+	ClusterUID        types.UID
 	PendingWithdrawal string
 	SystemIdentifier  string
 	Archive           *ArchiveState
@@ -235,6 +238,7 @@ func ReadServer(server *v1.DatabaseServer) (*Server, error) {
 	return &Server{
 		DatabaseServer:     server,
 		Cluster:            state.Cluster,
+		ClusterUID:         state.ClusterUID,
 		PendingWithdrawal:  state.PendingWithdrawal,
 		SystemIdentifier:   state.SystemIdentifier,
 		Archive:            state.Archive,
@@ -280,6 +284,7 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 func (s *Server) WriteStatus() error {
 	state := ProviderStatus{
 		Cluster:            s.Cluster,
+		ClusterUID:         s.ClusterUID,
 		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive,
@@ -325,6 +330,7 @@ func (s *Server) DeepCopy() *Server {
 	out := &Server{
 		DatabaseServer:     s.DatabaseServer.DeepCopy(),
 		Cluster:            s.Cluster,
+		ClusterUID:         s.ClusterUID,
 		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive.DeepCopy(),

@@ -434,11 +434,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	recCtx.Client = checkedClient{Client: recCtx.Client, cluster: derived.cluster, contract: resolved.contract}
-	reconcileErr := errors.Join(recoveryErr, resolved.caError, built.cluster.Reconcile(ctx, recCtx))
-	if failure := recordAppliedIdentity(server, derived.cluster, built.clusterData); failure != nil {
-		stageReadyFailure(server, failure)
-		if reconcileErr != nil {
-			return ctrl.Result{}, reconcileErr
+	clusterErr := built.cluster.Reconcile(ctx, recCtx)
+	reconcileErr := errors.Join(recoveryErr, resolved.caError, clusterErr)
+	if err := r.recordAppliedIdentity(ctx, server, derived.cluster, built.clusterData, clusterErr); err != nil {
+		if err := errors.Join(reconcileErr, reportPreCheckFailure(server, err)); err != nil {
+			return ctrl.Result{}, err
 		}
 
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil

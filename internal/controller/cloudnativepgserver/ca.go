@@ -352,6 +352,7 @@ func (r *Reconciler) verifyHeldCA(
 	}
 	record := server.Recovery
 	if record != nil && active.Cluster == record.PreviousCluster {
+		active.ClusterUID = record.PreviousClusterUID
 		active.SystemIdentifier = record.PreviousSystemIdentifier
 	}
 	source, err := r.readDerivedCluster(ctx, active)

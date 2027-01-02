@@ -134,9 +134,7 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		}
 		server.Cluster = cluster.Name
 	}
-	if cluster.Name == server.Cluster && server.SystemIdentifier == "" {
-		server.SystemIdentifier = cluster.Status.SystemID
-	}
+	recordClusterIdentity(server, cluster)
 	server.Status.InitialVersion = initial
 	server.Status.InitialVersionExplicit = explicit
 
@@ -148,6 +146,16 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 
 	return nil
+}
+
+func recordClusterIdentity(server *components.Server, cluster *cnpgv1.Cluster) {
+	if cluster.Name != server.Cluster {
+		return
+	}
+	server.SystemIdentifier = cmp.Or(server.SystemIdentifier, cluster.Status.SystemID)
+	if cluster.Name != server.Name && hasRecoveryIdentity(cluster) && !cutOver(server) {
+		server.ClusterUID = cluster.UID
+	}
 }
 
 // restoreCutover verifies the saved identity before repairing the active
@@ -166,6 +174,10 @@ func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Serv
 			"DatabaseServer %q lost the PostgreSQL system identifier recorded at cutover",
 			server.Name,
 		)
+	}
+	if active.ClusterUID != "" && server.ClusterUID != "" && active.ClusterUID != server.ClusterUID &&
+		(active.CompletedAt == nil || active.Result == v1.RecoveryResultCompleted) {
+		return uncertainVersion("DatabaseServer %q records conflicting recovery cluster UIDs", server.Name)
 	}
 	if active.CompletedAt != nil {
 		return nil
@@ -195,10 +207,23 @@ func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Serv
 	return nil
 }
 
-func recordAppliedIdentity(
-	server *components.Server, checked *cnpgv1.Cluster, data components.ClusterData,
-) *conditions.PreCheckFailure {
+func (r *Reconciler) recordAppliedIdentity(
+	ctx context.Context,
+	server *components.Server,
+	checked *cnpgv1.Cluster,
+	data components.ClusterData,
+	clusterErr error,
+) error {
 	identifier, ok := data.SystemIdentifier.Get()
+	// A guard can stop at the ServiceAccount before the cluster extractor runs.
+	// Recheck the live identity so archive and monitoring changes can still proceed.
+	if !ok && checked != nil && clusterErr == nil && !cutOver(server) {
+		ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionClusterReady)
+		if ready != nil && ready.Reason == string(component.GuardBlocked) {
+			_, err := r.confirmCACluster(ctx, server, checked)
+			return err
+		}
+	}
 	if !ok || identifier == "" {
 		if cutOver(server) || (checked != nil && checked.Status.SystemID != "") {
 			return uncertainVersion(
@@ -220,19 +245,25 @@ func recordAppliedIdentity(
 // Verify the active cluster while the previous request still identifies it.
 func checkRecordedRecovery(server *components.Server, cluster *cnpgv1.Cluster) error {
 	record := server.Recovery
-	if record == nil || record.CompletedAt == nil {
-		return nil
-	}
-	if record.Result == v1.RecoveryResultCompleted {
+	if record != nil && record.Result == v1.RecoveryResultCompleted {
 		if cluster == nil {
 			return uncertainVersion("The recovered Cluster %q is missing", record.Cluster)
 		}
 		if record.ClusterUID != "" || record.PreviousCluster != "" {
 			return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
 		}
+	}
+	if server.ClusterUID != "" && !cutOver(server) {
+		if cluster == nil {
+			return uncertainVersion("Cluster %q is missing", server.Cluster)
+		}
+		if err := verifyRecoveryCluster(server, cluster, server.ClusterUID, server.SystemIdentifier); err != nil {
+			return err
+		}
+	}
+	if record == nil || record.CompletedAt == nil {
 		return nil
 	}
-
 	if record.Result != v1.RecoveryResultFailed || cluster == nil {
 		return nil
 	}
