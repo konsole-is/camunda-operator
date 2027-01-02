@@ -235,6 +235,7 @@ func TestDatabaseServerGoldenRealistic(t *testing.T) {
 	assertDatabaseServerGoldens(t, "realistic", goldenRealisticDatabaseServer(), nil)
 }
 
+// TestClusterRejectsPlaintext checks that tuning and recovery preserve both TLS rules.
 func TestClusterRejectsPlaintext(t *testing.T) {
 	t.Parallel()
 
