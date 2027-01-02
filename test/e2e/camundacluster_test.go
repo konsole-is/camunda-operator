@@ -611,9 +611,10 @@ var _ = Describe("CamundaCluster on RDBMS", Ordered, Label(utils.LabelCamundaClu
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
 			ObjectMeta: metav1.ObjectMeta{Name: ccRDBMSServer, Namespace: ccRDBMSNamespace},
 			Spec: v1.DatabaseServerConfigSpec{
-				Engine: v1.DatabaseEnginePostgres,
-				Host:   postgresService + "." + ccRDBMSNamespace + ".svc",
-				Port:   5432,
+				Engine:      v1.DatabaseEnginePostgres,
+				Host:        postgresService + "." + ccRDBMSNamespace + ".svc",
+				CASecretRef: &v1.LocalSecretKeyRef{Name: postgresCASecret, Key: "ca.crt"},
+				Port:        5432,
 				AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 					Name:        postgresAdminSecret,
 					UsernameKey: "username",
@@ -666,6 +667,7 @@ var _ = Describe("CamundaCluster on RDBMS", Ordered, Label(utils.LabelCamundaClu
 		createBackupStorage(ccRDBMSNamespace)
 
 		By("deploying PostgreSQL")
+		writePostgresCertificates(ccRDBMSNamespace)
 		_, err = utils.Kubectl("apply", "-n", ccRDBMSNamespace, "-f", "test/e2e/testdata/postgres.yaml")
 		Expect(err).NotTo(HaveOccurred())
 		_, err = utils.Kubectl(

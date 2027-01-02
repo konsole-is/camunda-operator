@@ -120,9 +120,9 @@ var classContractChecks = []classCheck{
 	{
 		Check: Check{
 			ID: ClassContract,
-			Description: "The DatabaseServerConfig of spec.databaseServerConfig has the server as controller owner, " +
-				"engine postgres, a host, a port, and a Secret with the admin credentials. Its pitr matches " +
-				"spec.pitr.",
+			Description: "The server controls the contract named by spec.databaseServerConfig. " +
+				"It names the engine, host, port, admin credentials and a separate Secret with only public CA certificates. " +
+				"Its pitr matches spec.pitr.",
 		},
 		run: checkClassContract,
 	},

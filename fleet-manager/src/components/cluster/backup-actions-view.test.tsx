@@ -905,7 +905,7 @@ describe("restore to a point in time", () => {
   const OTHERS =
     "A rollback also undoes a database on the server that no Database resource describes. Roll back only a server that holds no such database.";
   const HOST =
-    "If the provider creates a new instance for the rollback, for example Amazon RDS, set host on DatabaseServerConfig orders-pg to the new instance first.";
+    "If the provider creates a new instance, update host on DatabaseServerConfig orders-pg before you confirm. If its CA differs, save the public CA certificates in a new Secret in the same namespace. Update host and caSecretRef together.";
   const items = (dialog: HTMLElement) =>
     within(dialog)
       .getAllByRole("listitem")
@@ -913,7 +913,7 @@ describe("restore to a point in time", () => {
   const rolled = (dialog: HTMLElement) =>
     within(dialog).getByRole("checkbox", { name: ROLLED });
 
-  it("after a manual rollback the action shows, and the confirm states the rollback and the host note", async () => {
+  it("shows how to update the host and CA together for a manual rollback", async () => {
     header(context({ storage: manual() }));
     const dialog = await openPoint();
     expect(items(dialog)).toEqual(["2026-11-07 14:30:05 UTC to now"]);

@@ -30,13 +30,17 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
@@ -59,6 +63,7 @@ var (
 	// backupLists counts the base backup reads of the reconciler, so a spec
 	// can show that a server without an archive pays for none.
 	backupLists *backupListCounter
+	liveReads   *trustReader
 
 	// objectStoreApplies is the client the components apply through, with a
 	// switch that refuses the ObjectStore of one namespace.
@@ -196,8 +201,9 @@ var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.H
 type objectStoreApplyBlocker struct {
 	client.Client
 
-	mu       sync.Mutex
-	refusing map[string]bool
+	mu              sync.Mutex
+	refusing        map[string]bool
+	blockedContract client.ObjectKey
 	// beforeApply runs before each ObjectStore apply that passes, when a spec
 	// set it.
 	beforeApply func(store *barmanobjectstore.ObjectStore)
@@ -356,14 +362,31 @@ func (f *fakeSettings) askedIn(namespace string) int {
 	return f.asked[namespace]
 }
 
-// Patch refuses the ObjectStore of a namespace the spec named, and the
-// cluster that carries a parameter that the spec named.
+func (c *objectStoreApplyBlocker) refuseContract(key client.ObjectKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.blockedContract = key
+}
+
+// Patch can refuse a contract, an ObjectStore or a cluster parameter.
 func (c *objectStoreApplyBlocker) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		c.mu.Lock()
+		refused := c.blockedContract == client.ObjectKeyFromObject(contract)
+		c.mu.Unlock()
+		if refused {
+			return apierrors.NewForbidden(
+				v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+				contract.Name,
+				errors.New("contract quota exhausted"),
+			)
+		}
+	}
 	if cluster, ok := obj.(*cnpgv1.Cluster); ok {
 		if err := c.refusedParameters(cluster, opts); err != nil {
 			return err
@@ -421,6 +444,55 @@ func (c *objectStoreApplyBlocker) refuses(namespace string) bool {
 	return c.refusing[namespace]
 }
 
+type trustReader struct {
+	client.Reader
+	mu             sync.Mutex
+	denied         client.ObjectKey
+	deniedContract client.ObjectKey
+}
+
+func (r *trustReader) deny(key client.ObjectKey) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.denied = key
+}
+
+func (r *trustReader) denyContract(key client.ObjectKey) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.deniedContract = key
+}
+
+// Get can deny a certificate, Cluster or contract read while still allowing writes.
+func (r *trustReader) Get(
+	ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
+) error {
+	r.mu.Lock()
+	denied := key == r.denied
+	contractDenied := key == r.deniedContract
+	r.mu.Unlock()
+	if _, contract := obj.(*v1.DatabaseServerConfig); contract && contractDenied {
+		return apierrors.NewForbidden(
+			v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+			key.Name,
+			errors.New("contract read denied"),
+		)
+	}
+	if denied {
+		switch obj.(type) {
+		case *corev1.Secret:
+			return apierrors.NewForbidden(corev1.Resource("secrets"), key.Name, errors.New("certificate read denied"))
+		case *cnpgv1.Cluster:
+			return apierrors.NewForbidden(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").GroupResource(),
+				key.Name,
+				errors.New("cluster read denied"),
+			)
+		}
+	}
+	return r.Reader.Get(ctx, key, obj, opts...)
+}
+
 // backupListCounter is the client of the manager with a counter over the
 // CloudNativePG backup reads, keyed by the namespace each read is scoped to.
 // Every spec runs in a namespace of its own, so the counts never cross.
@@ -433,7 +505,111 @@ type backupListCounter struct {
 	// reconciler publishes, when a spec set it.
 	beforeOutcome func()
 	// failStatusPatch makes the next status patch fail, when a spec set it.
-	failStatusPatch bool
+	failStatusPatch    bool
+	fullNamespace      string
+	refuseCAIn         string
+	refuseWithdrawalIn string
+	deniedPublicCA     client.ObjectKey
+	protectedContract  client.ObjectKey
+	deletionRefused    chan struct{}
+	afterWithdrawal    func()
+}
+
+// Apply lets a spec refuse a CA update or cause a status conflict after withdrawal.
+func (c *backupListCounter) Apply(
+	ctx context.Context,
+	obj runtime.ApplyConfiguration,
+	opts ...client.ApplyOption,
+) error {
+	if new(client.ApplyOptions).ApplyOptions(opts).FieldManager != string(caManager) {
+		return c.Client.Apply(ctx, obj, opts...)
+	}
+	patch := obj.(runtime.Unstructured).UnstructuredContent()
+	ns, _, _ := unstructured.NestedString(patch, "metadata", "namespace")
+	_, setting, _ := unstructured.NestedString(patch, "spec", "caSecretRef", "name")
+	c.mu.Lock()
+	refuse := setting && ns == c.refuseCAIn
+	withdrawalDenied := !setting && ns == c.refuseWithdrawalIn
+	c.mu.Unlock()
+	if withdrawalDenied {
+		return errors.New("the spec refuses CA withdrawal")
+	}
+	if refuse {
+		return errors.New("the spec refuses the new CA reference")
+	}
+	if err := c.Client.Apply(ctx, obj, opts...); err != nil {
+		return err
+	}
+	if !setting {
+		c.mu.Lock()
+		hook := c.afterWithdrawal
+		c.afterWithdrawal = nil
+		c.mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+	}
+	return nil
+}
+
+func (c *backupListCounter) refuseCA(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refuseCAIn = namespace
+}
+
+func (c *backupListCounter) refuseWithdrawal(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refuseWithdrawalIn = namespace
+}
+
+func (c *backupListCounter) onWithdrawal(hook func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.afterWithdrawal = hook
+}
+
+func (c *backupListCounter) protectContract(key client.ObjectKey) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.protectedContract = key
+	c.deletionRefused = make(chan struct{})
+	return c.deletionRefused
+}
+
+// Delete lets a spec deny removal of a superseded contract while allowing updates.
+func (c *backupListCounter) Delete(ctx context.Context, obj client.Object, opts ...client.DeleteOption) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		c.mu.Lock()
+		refused := c.protectedContract == client.ObjectKeyFromObject(contract)
+		if refused && c.deletionRefused != nil {
+			close(c.deletionRefused)
+			c.deletionRefused = nil
+		}
+		c.mu.Unlock()
+		if refused {
+			return errors.New("the spec refuses contract deletion")
+		}
+	}
+	return c.Client.Delete(ctx, obj, opts...)
+}
+
+// Create models a namespace that has reached its Secret quota.
+func (c *backupListCounter) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
+	c.mu.Lock()
+	refuse := c.fullNamespace == obj.GetNamespace() && c.fullNamespace != ""
+	c.mu.Unlock()
+	if _, ok := obj.(*corev1.Secret); ok && refuse {
+		return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("Secret quota exhausted"))
+	}
+	return c.Client.Create(ctx, obj, opts...)
+}
+
+func (c *backupListCounter) refuseSecrets(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fullNamespace = namespace
 }
 
 // Status refuses the next status patch when a spec asked for it, and passes
@@ -474,14 +650,27 @@ func (c *backupListCounter) failNextStatusPatch() {
 	c.failStatusPatch = true
 }
 
-// Patch runs the hook of a spec before a published recovery outcome, and
-// passes every write on.
+func (c *backupListCounter) refusePublicCA(key client.ObjectKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deniedPublicCA = key
+}
+
+// Patch can deny a write to a public CA or run a hook before a recovery outcome.
 func (c *backupListCounter) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	if _, ok := obj.(*corev1.Secret); ok {
+		c.mu.Lock()
+		denied := c.deniedPublicCA == client.ObjectKeyFromObject(obj)
+		c.mu.Unlock()
+		if denied {
+			return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("patch denied"))
+		}
+	}
 	patchOptions := &client.PatchOptions{}
 	patchOptions.ApplyOptions(opts)
 	if patchOptions.FieldManager == string(components.RecoveryFieldManager) {
@@ -564,9 +753,10 @@ var _ = BeforeSuite(func() {
 			asked:    map[string]int{},
 		}
 
+		liveReads = &trustReader{Reader: mgr.GetAPIReader()}
 		reconciler = &Reconciler{
 			Client:          backupLists,
-			APIReader:       mgr.GetAPIReader(),
+			APIReader:       liveReads,
 			Scheme:          mgr.GetScheme(),
 			componentClient: objectStoreApplies,
 			// Short, so the specs exercise the requeue that waits on the

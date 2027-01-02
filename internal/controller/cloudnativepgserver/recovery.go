@@ -24,6 +24,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -723,6 +724,13 @@ func (r *Reconciler) advanceRecovery(
 		return true, nil
 	}
 
+	replacement := server.DeepCopy()
+	replacement.Cluster = recovered.Name
+	ca, err := r.recoveryCA(ctx, replacement, &recovered)
+	if err != nil || ca == nil {
+		return true, err
+	}
+
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Cluster = recovered.Name
 
@@ -785,15 +793,26 @@ func (r *Reconciler) completeRecovery(
 		)
 	}
 
-	// The components of the previous reconcile republish the contract from
-	// status.provider.cluster, and the contract controller then reaches the server it
-	// names now. Both are read back here: the endpoint says the contract was
-	// republished, and the observed generation with the identity says the
-	// probe answered for that endpoint rather than for the one before it.
+	// A failed CA check advances the observed generation and keeps the last
+	// known identity for collision checks. Only Ready confirms success.
+	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady)
 	if contract.Spec.Host != components.ReadWriteHost(server) ||
+		contract.Spec.CASecretRef == nil || !contract.DeletionTimestamp.IsZero() ||
 		contract.Status.ObservedGeneration != contract.Generation ||
+		ready == nil || ready.Status != metav1.ConditionTrue || ready.ObservedGeneration != contract.Generation ||
 		contract.Status.SystemIdentifier == "" {
 		return true, nil
+	}
+
+	public, err := r.recoveryCA(ctx, server, &recovered)
+	if err != nil || public == nil || *contract.Spec.CASecretRef != *public {
+		return true, err
+	}
+
+	if err := r.answerRecovery(
+		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
+	); err != nil {
+		return false, err
 	}
 
 	// The archive of the cluster that goes ends where the contract left it.
@@ -806,13 +825,7 @@ func (r *Reconciler) completeRecovery(
 	// base backup whenever CloudNativePG gets to it, so its own record can
 	// already be open here, and closing it leaves the server with an archive
 	// that no restore can reach.
-	closeArchiveRecord(server, server.Recovery.PreviousCluster, metav1.Now())
-
-	if err := r.answerRecovery(
-		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
-	); err != nil {
-		return false, err
-	}
+	closeArchiveRecord(server, server.Recovery.PreviousCluster, *server.Recovery.CompletedAt)
 
 	return false, r.removeSupersededCluster(ctx, server)
 }
@@ -1107,11 +1120,8 @@ func (r *Reconciler) publishRecoveryOutcome(
 		return err
 	}
 
-	// The patch names the uid of the contract that was read, so an object
-	// created under that name since is refused rather than answered. The
-	// refusal comes back as an error, and the next look reads the object that
-	// is there: recoveryContract publishes on it when this server owns it, and
-	// leaves it alone when it does not.
+	// A cached contract can still name a withdrawn CA. A conflict keeps
+	// the original cluster until the controller rechecks the contract.
 	//nolint:staticcheck // the operator applies through the deprecated client.Apply patch
 	if err := r.Patch(
 		ctx, patch, client.Apply, components.RecoveryFieldManager, client.ForceOwnership,

@@ -12,6 +12,9 @@ spec:
     name: my-cluster-db-superuser
     passwordKey: password
     usernameKey: username
+  caSecretRef:
+    key: ca.crt
+    name: public-ca
   engine: postgres
   host: my-cluster-db-rw.my-cluster-ns.svc
   pitr:

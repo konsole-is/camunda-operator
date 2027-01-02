@@ -38,8 +38,8 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
-	// firstBackup applies only until CloudNativePG advances the schedule.
-	firstBackup components.FirstBackupState
+	// cluster is nil unless this server controls it.
+	cluster *cnpgv1.Cluster
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -50,6 +50,13 @@ type derivedCluster struct {
 	// belongs to somebody else carries none: its uploads are not this
 	// server's archive.
 	outage *components.ArchiveOutage
+}
+
+func cnpgNotInstalled() *conditions.PreCheckFailure {
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonCNPGNotInstalled,
+		Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
+	}
 }
 
 // preCheck resolves the settings of the class, the release, and the archive
@@ -64,8 +71,8 @@ type derivedCluster struct {
 // Any other error is a transient API failure.
 //
 // A bucket that stops resolving under a server whose instances are already
-// down is neither: the result carries holdForSuspension, and the caller stops
-// the reconcile so the server keeps the Suspended it reached.
+// down sets holdForSuspension. The bucket alone does not end Suspended.
+// The caller still checks the CA of the published contract.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *components.Server,
@@ -74,10 +81,7 @@ func (r *Reconciler) preCheck(
 	var resolved resolvedSpec
 
 	if !r.cnpgInstalled {
-		return resolved, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonCNPGNotInstalled,
-			Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
-		}
+		return resolved, cnpgNotInstalled()
 	}
 
 	// Not AcceptClass: a server never reads the size offers of its class, so
@@ -198,14 +202,6 @@ func (r *Reconciler) preCheck(
 		resolved.archive.HeldIdentity = server.Recovery.Archive.Identity
 	}
 
-	// After every hold above, because a held recovery keeps the server on the
-	// contract that the record names and the name is read for that contract.
-	taken, err := r.contractTaken(ctx, server, resolved.values)
-	if err != nil {
-		return resolved, err
-	}
-	resolved.contractTaken = taken
-
 	// Here rather than beside the read of the cluster, which waits for the
 	// recovery to settle status.provider.cluster. The ObjectStore is named after the
 	// server, and no recovery moves that name, so the answer is the same on
@@ -313,20 +309,14 @@ func (r *Reconciler) resolveArchiveStorage(
 func (r *Reconciler) readDerivedCluster(
 	ctx context.Context,
 	server *components.Server,
-	resolved resolvedSpec,
 ) (derivedCluster, error) {
-	pods, err := r.firstBackupPods(ctx, server, resolved)
-	if err != nil {
-		return derivedCluster{}, err
-	}
-
 	name := components.ClusterName(server)
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
 
 	var cluster cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
-			return derivedCluster{absent: true, firstBackup: firstBackupState(nil, pods)}, nil
+			return derivedCluster{absent: true}, nil
 		}
 
 		return derivedCluster{}, fmt.Errorf("reading the CloudNativePG cluster %s: %w", key, err)
@@ -334,10 +324,7 @@ func (r *Reconciler) readDerivedCluster(
 
 	controller := metav1.GetControllerOf(&cluster)
 	if controller != nil && controller.UID == server.UID {
-		return derivedCluster{
-			firstBackup: firstBackupState(&cluster, pods),
-			outage:      components.ArchiveOutageOf(&cluster, time.Now()),
-		}, nil
+		return derivedCluster{cluster: &cluster, outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
 	}
 
 	return derivedCluster{taken: components.ClusterTakenMessage(name, controller)}, nil

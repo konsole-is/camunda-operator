@@ -22,6 +22,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -40,6 +41,10 @@ import (
 // databaseServerReleaseRefField indexes DatabaseServers by spec.releaseRef, so
 // a release edit enqueues every server that references it.
 const databaseServerReleaseRefField = "databaseserver.spec.releaseRef"
+
+const certificateSecretField = "cluster.status.certificates.secrets"
+
+const contractOwnerField = "databaseServerConfig.controllerUID"
 
 const managementReleaseRefField = "databaseserver.spec.managementReleaseRef"
 
@@ -69,6 +74,17 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		return err
 	}
 
+	if err := mgr.GetFieldIndexer().IndexField(
+		context.Background(), &v1.DatabaseServerConfig{}, contractOwnerField, func(o client.Object) []string {
+			if owner := metav1.GetControllerOf(o); owner != nil {
+				return []string{string(owner.UID)}
+			}
+			return nil
+		},
+	); err != nil {
+		return err
+	}
+
 	if err := refindex.EnsureObjectStorageConfigSecretIndex(mgr); err != nil {
 		return err
 	}
@@ -81,7 +97,17 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		For(&v1.DatabaseServer{})
 
 	if r.cnpgInstalled {
+		if err := mgr.GetFieldIndexer().IndexField(
+			context.Background(), &cnpgv1.Cluster{}, certificateSecretField, func(o client.Object) []string {
+				certs := o.(*cnpgv1.Cluster).Status.Certificates
+				return []string{certs.ServerCASecret, certs.ServerTLSSecret}
+			},
+		); err != nil {
+			return err
+		}
+
 		controller = controller.
+			Watches(&corev1.Secret{}, r.enqueueForCertificate(), builder.OnlyMetadata).
 			Owns(&cnpgv1.Cluster{}).
 			Owns(&cnpgv1.ScheduledBackup{}).
 			// A base backup is what makes the archive recoverable, so its
@@ -137,6 +163,31 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		Watches(&corev1.ServiceAccount{}, r.enqueueForServiceAccount(), builder.OnlyMetadata).
 		Named(controllerName).
 		Complete(r)
+}
+
+func (r *Reconciler) enqueueForCertificate() handler.EventHandler {
+	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
+		var clusters cnpgv1.ClusterList
+		if err := r.List(
+			ctx, &clusters, client.InNamespace(o.GetNamespace()),
+			client.MatchingFields{certificateSecretField: o.GetName()},
+		); err != nil {
+			logf.FromContext(ctx).Error(err, "Could not list clusters for a certificate Secret event")
+			return nil
+		}
+
+		var requests []reconcile.Request
+		for i := range clusters.Items {
+			owner := metav1.GetControllerOf(&clusters.Items[i])
+			if owner != nil && owner.APIVersion == v1.GroupVersion.String() && owner.Kind == "DatabaseServer" {
+				requests = append(requests, reconcile.Request{NamespacedName: client.ObjectKey{
+					Name: owner.Name, Namespace: o.GetNamespace(),
+				}})
+			}
+		}
+
+		return requests
+	})
 }
 
 // enqueueForBaseBackup maps a base backup event to the server whose current

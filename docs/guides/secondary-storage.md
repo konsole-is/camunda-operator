@@ -115,7 +115,7 @@ The chain has two halves. The first half is the server, and you get it in one of
 | | A `DatabaseServer` | A server you run |
 | --- | --- | --- |
 | Who runs PostgreSQL | The controller of its class. The class `cloudnative-pg` runs it with the CloudNativePG operator, in your Kubernetes cluster. | You. The server can run in the cluster or outside it, for example as a managed service. |
-| What you create | One `DatabaseServer`. | One Secret with the admin credentials and one `DatabaseServerConfig`. |
+| What you create | One `DatabaseServer`. | A Secret for admin credentials, a Secret for CA certificates and a `DatabaseServerConfig`. |
 | Admin credentials | The controller of the class writes them into a Secret. | You write them. |
 | Point-in-time restore | `spec.pitr` gives the server a continuous archive, and a [PointInTimeRestore](../crds/pointintimerestore.md) rolls the server back for you. | Only if you archive the server yourself and roll it back before you create the restore. |
 | Prerequisite | For the class `cloudnative-pg`, the CloudNativePG operator. `spec.pitr` also needs the Barman Cloud plugin and cert-manager. | Nothing on the Kubernetes cluster. |
@@ -177,7 +177,7 @@ Prerequisites: the CloudNativePG operator is installed in the Kubernetes cluster
           reason: Healthy
     ```
 
-    The server publishes the `DatabaseServerConfig` `my-db-server` in the same namespace, with the host `my-db-rw.my-cluster-ns.svc`, port 5432, and the Secret `my-db-superuser` as its admin credentials. With `pitr` it also carries `pitr.enabled: true` and `pitr.recovery: operator`.
+    The server publishes the `DatabaseServerConfig` `my-db-server` in the same namespace, with the host `my-db-rw.my-cluster-ns.svc`, port 5432, and the Secret `my-db-superuser` as its admin credentials. The contract also names a [public CA Secret](../crds/databaseserver.md#endpoints-and-credentials). With `pitr` it also carries `pitr.enabled: true` and `pitr.recovery: operator`.
 
     [DatabaseServer](../crds/databaseserver.md) covers the class, sizing, point-in-time recovery, and the rollback in full. [CloudNativePGSettings](../crds/cloudnativepgsettings.md) covers the image, scheduling, and monitoring of the class `cloudnative-pg`.
 
@@ -201,7 +201,13 @@ Prerequisites: a PostgreSQL server that the operator can reach over the network,
       password: change-me
     ```
 
-2. Create a `DatabaseServerConfig` in the namespace of the cluster. It describes the server and names the admin credentials Secret beside it.
+2. Ask your provider for the public CA certificates for this host. Save them as `ca.crt` in PEM format. Keep private keys out of the bundle.
+
+    ```bash
+    kubectl create secret generic my-db-server-ca -n my-cluster-ns --from-file=ca.crt
+    ```
+
+3. Create a `DatabaseServerConfig` in the namespace of the cluster. It names both Secrets.
 
     ```yaml
     apiVersion: core.camunda.io/v1
@@ -213,11 +219,14 @@ Prerequisites: a PostgreSQL server that the operator can reach over the network,
       engine: postgres
       host: "postgres.my-cluster-ns.svc"
       port: 5432
+      caSecretRef:
+        name: my-db-server-ca
+        key: ca.crt
       adminCredentialsSecretRef:
         name: my-db-server-admin-credentials
     ```
 
-3. Wait until the `DatabaseServerConfig` is `Ready` with reason `Healthy`. The operator connects to the server with the admin credentials. It reports the major version and the identity of the instance:
+4. Wait until the `DatabaseServerConfig` is `Ready` with reason `Healthy`. The operator connects to the server with the admin credentials. It reports the major version and the identity of the instance:
 
     ```yaml
     status:
@@ -292,6 +301,7 @@ Both paths above end with a `DatabaseServerConfig` in the namespace of the clust
 graph LR
     DBS[DatabaseServer] -->|publishes| DBSC
     DB[Database] -.->|serverRef| DBSC[DatabaseServerConfig]
+    DBSC -.->|caSecretRef| CA["Public CA Secret"]
     DBSC -.->|adminCredentialsSecretRef| ADM["Secret with the admin credentials"]
     DB -->|"SQL: CREATE DATABASE, CREATE ROLE"| PG["PostgreSQL server"]
     DB -->|creates| DBC[DatabaseConfig]
@@ -345,7 +355,7 @@ Without `nodeCount`, Camunda keeps its own default replica count, see [Node coun
 
 The operator connects to the endpoint with these credentials and reads the version of the server. It connects from its own namespace, so use a name that resolves there, such as `elasticsearch.my-es-ns.svc`, and let network policies allow the connection. The user needs the `monitor` cluster privilege. If the operator cannot connect, the `SearchConfig` reports `ConnectionFailed` and the cluster waits with `ServerVersionUnknown`. See [Server version](../crds/searchconfig.md#server-version).
 
-For PostgreSQL, write a `DatabaseServerConfig` for the server and a `DatabaseConfig` for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials, because the operator validates it by a connection to the server.
+For PostgreSQL, write a `DatabaseServerConfig` for the server and a `DatabaseConfig` for the database. Both live in the namespace of the cluster. Create the database, the application role, and the credentials Secret on your side first. The `DatabaseServerConfig` still needs admin credentials and a [public CA bundle](../crds/databaseserverconfig.md#server-ca).
 
 ```yaml
 apiVersion: core.camunda.io/v1

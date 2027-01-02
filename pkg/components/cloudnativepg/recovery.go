@@ -284,10 +284,9 @@ func recoveryMutation(
 // apply states the answer without touching a field that the contract component
 // or the consumer owns.
 //
-// It also carries the uid of contract. A name is taken again by whatever is
-// created under it next, and the API server refuses an apply whose uid is not
-// the uid of the object that holds the name. The answer therefore reaches the
-// object it was read from, or no object at all.
+// The API server rejects an answer if another object took the contract's name.
+// A Completed answer also fails if the contract changed since the read.
+// Read the contract again after a conflict.
 func RecoveryOutcomePatch(
 	contract *v1.DatabaseServerConfig,
 	outcome v1.RecoveryOutcome,
@@ -304,6 +303,9 @@ func RecoveryOutcomePatch(
 	patch.SetNamespace(key.Namespace)
 	patch.SetName(key.Name)
 	patch.SetUID(contract.UID)
+	if outcome.Result == v1.RecoveryResultCompleted {
+		patch.SetResourceVersion(contract.ResourceVersion)
+	}
 	if err := unstructured.SetNestedMap(patch.Object, fields, "spec", "pitr", "lastRecovery"); err != nil {
 		return nil, fmt.Errorf("rendering the recovery outcome of %s: %w", key, err)
 	}

@@ -135,6 +135,11 @@ export function draftErrors(
         "adminCredentialsSecretRef",
         "Pick the Secret of the admin credentials.",
       );
+      need(
+        spec.caSecretRef?.name && spec.caSecretRef.key,
+        "caSecretRef",
+        "Pick the Secret and the key of the CA certificate.",
+      );
       break;
     }
     case "DatabaseConfig": {

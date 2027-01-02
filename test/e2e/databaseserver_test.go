@@ -193,6 +193,18 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(contract.Spec.PITR.Recovery).To(Equal(v1.RecoveryModeOperator))
 		Expect(contract.Spec.PITR.RetentionPeriodDays).To(HaveValue(BeEquivalentTo(dsRetentionDays)))
 
+		By("reading only public CA certificates from the published Secret")
+		ref := contract.Spec.CASecretRef
+		Expect(ref).NotTo(BeNil())
+		Expect(ref.Key).To(Equal("ca.crt"))
+		var public corev1.Secret
+		Expect(utils.Get("secret", ref.Name, dsNamespace, &public)).To(Succeed())
+		Expect(metav1.IsControlledBy(&public, &read)).To(BeTrue())
+		Expect(public.Immutable).To(HaveValue(BeTrue()))
+		Expect(public.Data).To(HaveLen(1))
+		_, err := v1.ParsePostgresCA(public.Data[ref.Key])
+		Expect(err).NotTo(HaveOccurred())
+
 		By("waiting for the contract to report the identity of the instance behind it")
 		Eventually(func(g Gomega) {
 			var probed v1.DatabaseServerConfig

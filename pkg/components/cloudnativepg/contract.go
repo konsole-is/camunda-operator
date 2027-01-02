@@ -17,71 +17,109 @@ limitations under the License.
 package cloudnativepg
 
 import (
+	"crypto/x509"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/sourcehawk/operator-component-framework/pkg/feature"
 	"github.com/sourcehawk/operator-component-framework/pkg/primitives/secret"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/cert"
+	"k8s.io/utils/ptr"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/ownedchild"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/databaseserverconfig"
 )
 
-// ContractComponent builds the contract component: the DatabaseServerConfig
-// that the spec names, published in the namespace of the CR. It carries the
-// address of the primary instance, a reference to the superuser Secret that
-// CloudNativePG writes, and the point-in-time-recovery capability that the
-// archive of the server gives it.
-//
-// A read-only registration guards the contract on the superuser Secret and
-// blocks while that Secret is absent. A contract that named a Secret before
-// CloudNativePG had written it would send every consumer to credentials that
-// do not exist.
-//
-// The component leaves spec.recovery and spec.pitr.lastRecovery alone. A
-// consumer writes the first and the server answers in the second, each under
-// a field manager of its own, so neither is removed by this apply.
-//
-// The contract blocks on a foreign controller, so the first server to publish
-// a name keeps it: a second server applies nothing while that owner holds the
-// name. The caller reports v1.ReasonContractTaken over the block, because the
-// framework names the owner and not the remedy.
-//
-// The contractTaken message is the ContractTakenMessage while a
-// DatabaseServerConfig of that name exists that this server did not publish,
-// and empty otherwise. A guard blocks the apply while it is set. It covers the
-// contract that nothing controls, which the framework leaves to be adopted: a
-// person writes that one for a PostgreSQL server the operator does not run,
-// and the apply would rewrite its endpoint and its credentials.
-//
-// The withdrawn message is the ClusterTaken message when the contract must go
-// because a CloudNativePG cluster of the name the server derives is not this
-// server's, and empty otherwise. When it is set, the feature gate is off and
-// the framework removes the published contract, because the contract names the
-// endpoint and the superuser Secret of a database this server does not own. A
-// consumer then reads InvalidReference instead of the endpoint of another
-// database. A contract the server never published is not removed by that gate,
-// because the object under the name is not the one the server published.
-//
-// The archiveTaken message is the ArchiveTaken message while the ObjectStore
-// of the name the server derives belongs to somebody else, and empty
-// otherwise. The published contract then declares no point-in-time-recovery
-// capability, because the server archives nothing while that name is held.
-func ContractComponent(
-	server *Server,
-	values Resolved,
-	withdrawn string,
-	contractTaken string,
-	archiveTaken string,
-) (*component.Component, error) {
+// CAKey holds only public CA certificates in both the source and the published Secret.
+const CAKey = "ca.crt"
+
+// ContractState holds the live inputs to publication for one reconciliation.
+type ContractState struct {
+	// CA names the verified public copy, or nil while it is unavailable.
+	CA *v1.LocalSecretKeyRef
+	// Held limits archive updates to this live contract while a CA or credential is unavailable.
+	Held *v1.DatabaseServerConfig
+	// Withdrawn names a cluster collision that requires removal of the owned contract.
+	Withdrawn string
+	// Taken blocks writes to a contract held by another owner or by an administrator.
+	Taken string
+	// ArchiveTaken disables recovery while another owner holds the archive.
+	ArchiveTaken string
+}
+
+// PublicCASecret returns an immutable public CA bundle and the expiry of a verified server chain.
+// It rejects a malformed bundle or a server certificate that fails verification for the read-write Service.
+func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, time.Time, error) {
+	roots, err := v1.ParsePostgresCA(bundle)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("invalid CA bundle: %w", err)
+	}
+
+	certs, err := cert.ParseCertsPEM(chain)
+	if err != nil {
+		return nil, time.Time{}, errors.New("invalid server certificate")
+	}
+
+	options := x509.VerifyOptions{
+		DNSName: ReadWriteHost(server), Roots: x509.NewCertPool(), Intermediates: x509.NewCertPool(),
+	}
+	for _, root := range roots {
+		options.Roots.AddCert(root)
+	}
+	for _, intermediate := range certs[1:] {
+		options.Intermediates.AddCert(intermediate)
+	}
+
+	chains, err := certs[0].Verify(options)
+	if err != nil {
+		return nil, time.Time{}, errors.New("the server certificate does not verify for this host and CA bundle")
+	}
+
+	expires := certs[0].NotAfter
+	for _, certificate := range chains[0] {
+		if certificate.NotAfter.Before(expires) {
+			expires = certificate.NotAfter
+		}
+	}
+
+	public, err := cert.EncodeCertificates(roots...)
+	if err != nil {
+		return nil, time.Time{}, fmt.Errorf("encoding public CA certificates: %w", err)
+	}
+
+	copySecret := &corev1.Secret{
+		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"},
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: server.Namespace,
+			Labels:    managedLabels(server),
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(server, v1.GroupVersion.WithKind(server.GetKind())),
+			},
+		},
+		Immutable: new(true),
+		Data:      map[string][]byte{CAKey: public},
+	}
+	copySecret.Name = ClusterName(server) + "-public-ca-" + secretref.DataDigest(copySecret)
+
+	return copySecret, expires, nil
+}
+
+// ContractComponent publishes the endpoint, credentials and verified CA together.
+// It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
+// With that Secret present, a missing CA or credential key still permits recovery updates on the same endpoint.
+func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
 		return nil, err
 	}
 
-	contract, err := databaseserverconfig.NewBuilder(&v1.DatabaseServerConfig{
+	desired := &v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      values.DatabaseServerConfig,
 			Namespace: server.Namespace,
@@ -96,17 +134,34 @@ func ContractComponent(
 				UsernameKey: SuperuserUsernameKey,
 				PasswordKey: SuperuserPasswordKey,
 			},
-			PITR: pitrCapability(values, archiveTaken),
+			CASecretRef: state.CA,
+			PITR:        pitrCapability(values, state.ArchiveTaken),
 		},
-	}).WithGuard(ownedchild.TakenGuard[v1.DatabaseServerConfig](contractTaken)).Build()
+	}
+
+	block := state.Taken
+	if block == "" && (state.Held != nil || state.CA == nil) {
+		held := state.Held
+		if held == nil || !ptr.Equal(held.Spec.CASecretRef, state.CA) || !metav1.IsControlledBy(held, server) ||
+			held.Name != desired.Name || held.Namespace != desired.Namespace ||
+			held.Spec.Host != desired.Spec.Host || held.Spec.Port != desired.Spec.Port ||
+			held.Spec.AdminCredentialsSecretRef != desired.Spec.AdminCredentialsSecretRef {
+			block = "Waiting for the server CA certificate and superuser credentials"
+		}
+	}
+
+	contract, err := databaseserverconfig.NewBuilder(desired).
+		WithGuard(ownedchild.TakenGuard[v1.DatabaseServerConfig](block)).Build()
 	if err != nil {
 		return nil, err
 	}
 
-	return component.NewComponentBuilder().
+	builder := component.NewComponentBuilder().
 		WithName("contract").
 		WithConditionType(v1.ConditionContractReady).
-		WithFeatureGate(feature.NewBooleanGate(withdrawn == "" || contractTaken != "")).
+		WithFeatureGate(feature.NewBooleanGate(state.Withdrawn == "" || state.Taken != ""))
+
+	return builder.
 		WithResource(superuser, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
 		WithResource(contract, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		Build()

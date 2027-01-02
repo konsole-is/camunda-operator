@@ -57,6 +57,7 @@ const SECRETS = staticSecretRefs({
     { name: "gcs", keys: ["key.json"] },
     { name: "shared-es-user", keys: ["username", "password"] },
     { name: "postgres-admin", keys: ["username", "password"] },
+    { name: "pg-ca", keys: ["roots.pem"] },
     { name: "orders-db", keys: ["user", "pass"] },
   ],
   "team-b": [],
@@ -236,6 +237,8 @@ describe("ContractCreate", () => {
     await u.type(field("Host"), "pg-two.team-a");
     await u.type(field("Port"), "5432");
     pick("Admin credentials", "Secret", "postgres-admin");
+    pick("CA certificate", "Secret", "pg-ca");
+    pick("CA certificate", "Key", "roots.pem");
     await create(u);
 
     await waitFor(() => expect(fakeWriter.applied).toHaveLength(1));
@@ -244,6 +247,7 @@ describe("ContractCreate", () => {
       host: "pg-two.team-a",
       port: 5432,
       adminCredentialsSecretRef: { name: "postgres-admin" },
+      caSecretRef: { name: "pg-ca", key: "roots.pem" },
     });
   });
 

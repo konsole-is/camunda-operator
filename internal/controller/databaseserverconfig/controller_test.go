@@ -43,6 +43,9 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, ns) })
 
 		serverConfig = newDatabaseServerConfig(namespace)
+		bundle, err := caBundle()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(k8sClient.Create(ctx, caSecret(namespace, bundle))).To(Succeed())
 	})
 
 	// createServerConfig submits the fixture CR and registers its deletion.
@@ -129,6 +132,94 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 	notFoundMessage := func() string {
 		return fmt.Sprintf("Secret %s not found", namespace+"/"+serverConfig.Spec.AdminCredentialsSecretRef.Name)
 	}
+
+	It("requires a server CA reference before probing", func() {
+		serverConfig.Spec.CASecretRef = nil
+		createServerConfig()
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"Set spec.caSecretRef to the Secret and key with the CA certificates for "+serverConfig.Spec.Host+":5432",
+		)
+	})
+
+	It("rejects a CA reference with a namespace in the Secret name", func() {
+		serverConfig.Spec.CASecretRef.Name = "team-a/postgres-ca"
+		createServerConfig()
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"Set spec.caSecretRef to a valid local Secret name and key for "+serverConfig.Spec.Host+":5432",
+		)
+	})
+
+	DescribeTable(
+		"rejects a CA Secret while it is being deleted", func(existing bool) {
+			pointAtServer()
+			Expect(k8sClient.Create(ctx, adminSecret("username", "password"))).To(Succeed())
+			key := client.ObjectKey{Namespace: namespace, Name: serverConfig.Spec.CASecretRef.Name}
+			var ca corev1.Secret
+			Expect(k8sClient.Get(ctx, key, &ca)).To(Succeed())
+			ca.Finalizers = []string{"example.com/hold"}
+			Expect(k8sClient.Update(ctx, &ca)).To(Succeed())
+
+			var identity string
+			if existing {
+				createServerConfig()
+				expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
+				identity = expectSystemIdentifier()
+			}
+			before := probes.Load()
+			Expect(k8sClient.Delete(ctx, &ca)).To(Succeed())
+			Expect(k8sClient.Get(ctx, key, &ca)).To(Succeed())
+			Expect(ca.DeletionTimestamp).NotTo(BeNil())
+			if !existing {
+				createServerConfig()
+			}
+			expectReady(
+				metav1.ConditionFalse, v1.ReasonMissingSecret,
+				"CA for "+probedEndpoint(serverConfig)+": Secret "+key.String()+" is being deleted",
+			)
+			var blocked v1.DatabaseServerConfig
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(serverConfig), &blocked)).To(Succeed())
+			Expect(blocked.Status.SystemIdentifier).To(Equal(identity))
+			Expect(probes.Load()).To(Equal(before))
+
+			By("probing again when a new Secret replaces the terminating one")
+			ca.Finalizers = nil
+			Expect(k8sClient.Update(ctx, &ca)).To(Succeed())
+			Expect(k8sClient.Create(ctx, caSecret(namespace, ca.Data["roots.pem"]))).To(Succeed())
+			expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
+			Expect(probes.Load()).To(Equal(before + 1))
+			expectSystemIdentifier()
+		}, Entry("before the first probe", false), Entry("after a successful probe", true),
+	)
+
+	It("rechecks a missing, invalid and repaired CA bundle on Secret changes", func() {
+		serverConfig.Spec.CASecretRef.Name = "external"
+		createServerConfig()
+		key := namespace + "/external"
+		endpoint := serverConfig.Spec.Host + ":5432"
+		expectReady(metav1.ConditionFalse, v1.ReasonMissingSecret, "CA for "+endpoint+": Secret "+key+" not found")
+
+		secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "external"}}
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonMissingSecret,
+			"CA for "+endpoint+": Secret "+key+` is missing key "roots.pem"`,
+		)
+
+		secret.Data = map[string][]byte{"roots.pem": []byte("sensitive")}
+		Expect(k8sClient.Update(ctx, secret)).To(Succeed())
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"CA for "+endpoint+" in Secret "+key+` key "roots.pem": expected only PEM certificates`,
+		)
+
+		bundle, err := caBundle()
+		Expect(err).NotTo(HaveOccurred())
+		secret.Data["roots.pem"] = bundle
+		Expect(k8sClient.Update(ctx, secret)).To(Succeed())
+		expectReady(metav1.ConditionFalse, v1.ReasonMissingSecret, notFoundMessage())
+	})
 
 	// A contract of one namespace never reaches the admin Secret of another.
 	// The Secret reference carries no namespace, so the lookup is local.

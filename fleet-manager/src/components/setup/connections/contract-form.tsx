@@ -142,6 +142,12 @@ export function ContractForm({
             label="Admin credentials"
             slots={CREDENTIALS_SLOTS}
           />
+          <Keys
+            form={form}
+            path="caSecretRef"
+            label="CA certificate"
+            slots={KEY_SLOT}
+          />
         </Fields>
       );
     case "DatabaseConfig":

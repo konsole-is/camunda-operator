@@ -208,7 +208,17 @@ The `cloudnative-pg` class requires TLS for all TCP connections, including physi
 
 The published contract carries the connection details. Its `host` is the read-write Service of the server, `my-db-rw.my-cluster-ns.svc`, on port 5432. Its `adminCredentialsSecretRef` names the Secret `my-db-superuser`, which CloudNativePG writes with the keys `username` and `password`.
 
-The contract appears only after that Secret exists. Until then, `ContractReady` is `False` with reason `Blocked`.
+The contract waits for that Secret and the server certificate. The operator reads the CA and server certificate Secrets that the active CloudNativePG cluster names in `status.certificates`. It verifies the certificate against the CA and the read-write Service name.
+
+The operator copies only the public CA certificates to `ca.crt` in an immutable Secret. The contract points to that copy in `spec.caSecretRef`. The source Secret can hold a signing key. Never mount it in a client.
+
+When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. The operator sets the reference to `null` if it cannot read the cluster or its certificates. It does the same if verification or publication fails. It keeps the endpoint, credentials and recovery records.
+
+If the operator cannot read or update the contract, the old reference can stay visible. Check `ContractReady` on the server before you use it. A failed read sets `ContractReady=False` with reason `InvalidReference`. Check that the operator can `get` and `patch` the `DatabaseServerConfig` and publish Secrets in the namespace. The operator retries when a read or update fails.
+
+The operator checks the certificates again when either Secret changes. For a healthy server, it also schedules a check when the first certificate in the verified chain expires.
+
+If you stop archiving while the CA is missing, the contract disables point-in-time recovery. If the superuser Secret is also missing, the operator still clears the CA reference. It updates the recovery settings when the superuser Secret returns.
 
 Give the contract to a `Database` in the same namespace:
 
@@ -340,7 +350,9 @@ The answer arrives in `spec.pitr.lastRecovery` on the same contract. [DatabaseSe
 
 Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
 
-When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
+When the new cluster is healthy, the operator waits for its credentials and verifies its server certificate. If the operator cannot verify or publish the replacement CA, the server reports `Ready=False`. Read the condition message and check the replacement cluster’s certificate Secrets. The original contract stays in use.
+
+The contract switches the host, superuser Secret and CA reference together. The new host looks like `my-db-r1-rw.my-cluster-ns.svc`. The operator waits for the new server identity before it removes the old cluster and its volumes. A `CamundaCluster` restarts its pods to use them.
 
 If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 
@@ -402,7 +414,9 @@ When the settings of the class turn on monitoring, each server gets a `PodMonito
 
 ## Suspend
 
-`spec.suspend: true` stops the instances and keeps their volumes. `ClusterReady` reports `Suspending`, then `Suspended`. `Ready` stays `True` with reason `Suspended`.
+`spec.suspend: true` stops the instances and keeps their volumes. `ClusterReady` reports `Suspending`, then `Suspended`. A missing archive alone leaves `Ready` at `True` with reason `Suspended`. If the server loses trust in the published CA, `Ready` and `ContractReady` turn `False`.
+
+Once you repair the certificates, the operator restores the CA reference even if the archive is still missing. `ContractReady` returns to `Healthy` and `Ready` to `Suspended`. The instances stay stopped.
 
 The base backup schedule stops with the server. The write-ahead log of the last moments before the stop still reaches the bucket.
 
@@ -531,9 +545,9 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `ClusterTaken`, `ContractTaken`, `ArchiveTaken` | Another owner holds a name that the server derives. | See [Name collisions](#name-collisions). |
 | `Ready` | `CNPGNotInstalled` | The Kubernetes cluster did not serve the CloudNativePG kinds when the operator started. | Install CloudNativePG, then restart the operator. |
 | `Ready` | `BarmanPluginNotInstalled` | The server sets `pitr`, and the Kubernetes cluster did not serve the Barman Cloud plugin when the operator started. | Install the plugin, then restart the operator. |
-| `Ready` | `InvalidReference` | A referenced resource does not exist, the version is missing, or an edit waits for a rollback. The message names it. | Create the resource, or fix the spec. |
+| `Ready` | `InvalidReference` | A reference or version is missing, an edit waits for a rollback, or the server cannot verify or publish its CA. | Read the message. Check the spec and the certificates of the active or recovery cluster. |
 | `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
-| `Ready` | `MissingSecret` | The credentials Secret of the bucket is missing or lacks a key. The message names it. | Create the Secret, or fix its keys. |
+| `Ready` | `MissingSecret` | The bucket credentials or server certificates are missing. The message names the missing Secret or key. | Check the bucket credentials and the certificate Secrets of the active or recovery cluster. |
 | `Ready` | `VersionChangeRefused` | `version` names a major other than the one the server runs. The message names both. | Set the version back. See [The PostgreSQL version](#the-postgresql-version). |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
 | `ClusterReady` | `Healthy` | Every instance is ready. | Nothing. |
@@ -549,7 +563,10 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ArchiveReady` | `ArchiveFailing` | Uploads of the write-ahead log have failed for more than five minutes. | Repair the bucket or its credentials. |
 | `ArchiveReady` | `ArchiveTaken` | A Barman Cloud `ObjectStore` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
-| `ContractReady` | `Blocked` | The superuser Secret does not exist yet. | Wait for the instances to start. |
+| `ContractReady` | `CNPGNotInstalled` | The operator withdrew the CA because CloudNativePG was missing at startup. | Install CloudNativePG, then restart the operator. |
+| `ContractReady` | `MissingSecret` | CloudNativePG has yet to report the certificates or a Secret lacks a required key. | Check the Secrets in the active cluster's `status.certificates` for `ca.crt` and `tls.crt`. |
+| `ContractReady` | `InvalidReference` | The operator cannot read the contract or cluster, verify the certificates or publish the CA. | Check access to the `DatabaseServerConfig`, the CloudNativePG `Cluster` and the certificate Secrets. Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
+| `ContractReady` | `Blocked` | The superuser Secret or a credential is missing. | Check the username and password in the superuser Secret. |
 | `ContractReady` | `ContractTaken` | The contract name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ContractReady` | `Disabled` | The cluster name is taken, so the server removed the contract. | Read `ClusterReady`. |
 | `ContractReady` | `Healthy` | The contract is published. | Nothing. |

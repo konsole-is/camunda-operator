@@ -961,7 +961,7 @@ describe("restore confirm", () => {
   const STAYS =
     "A cluster that you suspend for the rollback stays suspended after the restore. Resume it when the restore is Completed.";
   const HOST =
-    "If the provider creates a new instance for the rollback, for example Amazon RDS, set host on DatabaseServerConfig orders-pg to the new instance first.";
+    "If the provider creates a new instance, update host on DatabaseServerConfig orders-pg before you confirm. If its CA differs, save the public CA certificates in a new Secret in the same namespace. Update host and caSecretRef together.";
   const READS =
     "The restore reads the database as it stands. It deletes the broker volumes and creates them again from the Zeebe backup that covers the point.";
   const NO_ZEEBE =
@@ -969,7 +969,7 @@ describe("restore confirm", () => {
   const BROKEN =
     'If the restore fails, the broker volumes can be empty or half written. Then the cluster has no usable data, and it stays suspended. Do not resume it. Correct the cause and restore again, as "When the cluster starts again" in the Operations guide shows.';
 
-  it("after a manual rollback the confirm says to roll the server back first and names the host of a new instance", () => {
+  it("asks for the host and CA together before confirming a manual rollback", () => {
     const confirm = pointInTimeConfirm(context(), AT, {
       serverConfig: "orders-pg",
     });

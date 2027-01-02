@@ -24,10 +24,19 @@ spec:
       labels:
         app: postgres
     spec:
+      securityContext:
+        fsGroup: 999
       containers:
         - name: postgres
           # Google's mirror of Docker Hub needs no token from auth.docker.io.
           image: mirror.gcr.io/library/postgres:17
+          args:
+            - -c
+            - ssl=on
+            - -c
+            - ssl_cert_file=/etc/postgres/tls/tls.crt
+            - -c
+            - ssl_key_file=/etc/postgres/tls/tls.key
           ports:
             - containerPort: 5432
               name: postgres
@@ -53,9 +62,16 @@ spec:
             limits:
               memory: 512Mi
           volumeMounts:
+            - name: tls
+              mountPath: /etc/postgres/tls
+              readOnly: true
             - name: data
               mountPath: /var/lib/postgresql/data
       volumes:
+        - name: tls
+          secret:
+            secretName: postgres-tls
+            defaultMode: 0440
         - name: data
           emptyDir: {}
 ---

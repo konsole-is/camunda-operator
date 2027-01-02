@@ -18,6 +18,7 @@ package echoclass
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
 	"time"
 
@@ -29,10 +30,14 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
 
+//go:embed postgres-ca.crt
+var publicCA []byte
+
 // The vocabulary of the database kind.
 const (
 	recoveryFieldManager = "echoclass-recovery"
 	contractPort         = 5432
+	caKey                = "ca.crt"
 )
 
 // databaseKind holds the duties of KindDatabase.
@@ -133,9 +138,10 @@ func (databaseKind) contract(
 			OwnerReferences: []metav1.OwnerReference{owner},
 		},
 		Spec: v1.DatabaseServerConfigSpec{
-			Engine: v1.DatabaseEnginePostgres,
-			Host:   server.Name + ".invalid",
-			Port:   contractPort,
+			Engine:      v1.DatabaseEnginePostgres,
+			Host:        server.Name + ".invalid",
+			Port:        contractPort,
+			CASecretRef: &v1.LocalSecretKeyRef{Name: caName(server), Key: caKey},
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name:        secret,
 				UsernameKey: "username",

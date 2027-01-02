@@ -1543,7 +1543,7 @@ _Appears in:_
 
 
 DatabaseServerConfig is the contract CRD that describes a database server:
-the engine, the endpoint, the admin credentials, and the point-in-time
+the engine, the endpoint, the admin credentials, the server CA, and the point-in-time
 recovery capability. The operator creates databases on the server and
 validates the declared capabilities. A consumer reads it in its own
 namespace. Thus all the RDBMS resources of a cluster are in the namespace
@@ -1567,7 +1567,7 @@ of that cluster.
 
 
 DatabaseServerConfigSpec describes a database server: the engine, the
-endpoint, the admin credentials, and the point-in-time recovery
+endpoint, the admin credentials, the server CA, and the point-in-time recovery
 capability.
 
 
@@ -1581,6 +1581,7 @@ _Appears in:_
 | `host` _string_ | Host is the host name or the address of the server. |  | MinLength: 1 <br /> |
 | `port` _integer_ | Port is the port of the server. |  | Maximum: 65535 <br />Minimum: 1 <br /> |
 | `adminCredentialsSecretRef` _[LocalCredentialsSecretRef](#localcredentialssecretref)_ | AdminCredentialsSecretRef names an admin user that can create databases<br />and roles. The operator uses it to probe the server and to create the<br />database and the roles of a Database. The Secret is in the namespace of<br />this contract. |  |  |
+| `caSecretRef` _[LocalSecretKeyRef](#localsecretkeyref)_ | CASecretRef names a Secret and key in this namespace with one or more<br />public certificate authority (CA) certificates in PEM format. Supply it<br />for an external server. Keep private keys out of the bundle.<br />A managed server sets this field to null when it loses trust in its CA.<br />Without this reference the contract reports Ready=False. |  | Optional: \{\} <br /> |
 | `pitr` _[PITRCapability](#pitrcapability)_ | PITR declares the point-in-time recovery capability of the server. |  | Optional: \{\} <br /> |
 | `recovery` _[RecoveryRequest](#recoveryrequest)_ | Recovery asks for a rollback of the server to a point in time. A<br />consumer writes it. The answer is in pitr.lastRecovery, only when<br />pitr.recovery is operator. The request stays on the contract after the<br />answer, as the record of the last request. |  | Optional: \{\} <br /> |
 
@@ -1608,7 +1609,7 @@ _Appears in:_
 | `probedSecretName` _string_ | ProbedSecretName is the admin credentials Secret that the last probe<br />read. When the spec names another Secret, the operator clears the<br />record of the probe. |  | Optional: \{\} <br /> |
 | `probedSecretKeys` _string_ | ProbedSecretKeys are the keys of that Secret that the last probe read,<br />as "&lt;usernameKey&gt;/&lt;passwordKey&gt;". One Secret can hold the credentials<br />of more than one user, so the keys identify the user. |  | Optional: \{\} <br /> |
 | `probedSecretVersion` _string_ | ProbedSecretVersion is the resourceVersion of the admin credentials<br />Secret that the last probe used. When the Secret changes, the operator<br />probes again before the interval ends, so it validates new credentials<br />quickly. |  | Optional: \{\} <br /> |
-| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, or ConnectionFailed. |  | Optional: \{\} <br /> |
+| `conditions` _[Condition](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta) array_ | Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed. |  | Optional: \{\} <br /> |
 
 
 #### DatabaseServerPITR
@@ -2244,6 +2245,7 @@ reference never reaches the Secrets of another namespace.
 _Appears in:_
 - [AzureBlobCredentials](#azureblobcredentials)
 - [ClusterAuthSpec](#clusterauthspec)
+- [DatabaseServerConfigSpec](#databaseserverconfigspec)
 - [ExternalKeycloakSpec](#externalkeycloakspec)
 - [GCSCredentials](#gcscredentials)
 - [IdentityAdminSpec](#identityadminspec)
