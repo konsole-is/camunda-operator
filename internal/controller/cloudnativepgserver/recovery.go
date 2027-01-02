@@ -995,10 +995,10 @@ func (r *Reconciler) abandonRecovery(
 	if err != nil {
 		return err
 	}
-	if source == nil && server.Recovery.PreviousClusterUID != "" {
+	if source == nil {
 		return uncertainVersion("The original Cluster %q is missing", previous)
 	}
-	if source != nil && ownedByServer(server, source) {
+	if ownedByServer(server, source) {
 		if err := checkDerivedCluster(server, source); err != nil {
 			return err
 		}

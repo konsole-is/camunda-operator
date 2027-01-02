@@ -366,8 +366,7 @@ func (r *Reconciler) readDerivedCluster(
 		// Another cluster can take the name during the storage checks.
 		err = r.APIReader.Get(ctx, key, &cluster)
 		if apierrors.IsNotFound(err) {
-			if record := server.Recovery; record != nil && record.PreviousCluster == name &&
-				record.PreviousClusterUID != "" {
+			if record := server.Recovery; record != nil && record.PreviousCluster == name {
 				return derivedCluster{}, uncertainVersion("The original Cluster %q is missing", name)
 			}
 			if !cutOver(server) && (name != server.Name || server.ClusterUID != "") {

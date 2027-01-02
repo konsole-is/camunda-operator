@@ -225,7 +225,7 @@ func (r *Reconciler) recordAppliedIdentity(
 		}
 	}
 	if !ok || identifier == "" {
-		if cutOver(server) || (checked != nil && checked.Status.SystemID != "") {
+		if clusterErr != nil || cutOver(server) || (checked != nil && checked.Status.SystemID != "") {
 			return uncertainVersion(
 				"Cannot confirm the PostgreSQL system identifier of Cluster %q",
 				server.Cluster,

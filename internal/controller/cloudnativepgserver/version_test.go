@@ -18,6 +18,7 @@ package cloudnativepgserver
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -490,6 +491,8 @@ func TestRefusalPublicationRetry(t *testing.T) {
 				Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1"},
 			}
 			if step == "abandon" {
+				server.Status.Version = "17"
+				state.Recovery.PreviousClusterUID = "source"
 				state.Recovery.PreviousCluster = server.Name
 				state.Recovery.PreviousSystemIdentifier = state.SystemIdentifier
 				state.Cluster = state.Recovery.Cluster
@@ -501,6 +504,18 @@ func TestRefusalPublicationRetry(t *testing.T) {
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 			request := recordedRequest(state.Recovery)
 			c := versionClient(t, server, foreign, contract)
+			if step == "abandon" {
+				original := &cnpgv1.Cluster{
+					ObjectMeta: ownedClusterMeta(server),
+					Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+					Status: cnpgv1.ClusterStatus{
+						SystemID:        "first",
+						PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+					},
+				}
+				original.UID = state.Recovery.PreviousClusterUID
+				require.NoError(t, c.Create(t.Context(), original))
+			}
 			failure := errors.New("contract write failed")
 			r := versionReconciler(interceptor.NewClient(c, interceptor.Funcs{
 				Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
@@ -3078,32 +3093,44 @@ func TestRecoveryCALostIdentifier(t *testing.T) {
 func TestRecoveryCAMissingSource(t *testing.T) {
 	t.Parallel()
 
-	attempt := afterDeleteConflict(t, false)
-	state, contract, active := attempt.state, attempt.contract, attempt.active
-	state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
-	require.NoError(t, state.WriteStatus())
-	contract.Spec.PITR.LastRecovery = nil
-	contract.Spec.Recovery = new(recordedRequest(state.Recovery))
-	active.Status.Phase = cnpgv1.PhaseUnrecoverable
-	c := versionClient(t, state.DatabaseServer, active, contract, attempt.secret, attempt.ca, attempt.leaf)
-	key := client.ObjectKeyFromObject(state.DatabaseServer)
-	for range 2 {
-		_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
-		require.NoError(t, err)
-		assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
-		var server v1.DatabaseServer
-		require.NoError(t, c.Get(t.Context(), key, &server))
-		saved, err := components.ReadServer(&server)
-		require.NoError(t, err)
-		assert.Equal(t, active.Name, saved.Cluster)
-		assert.Nil(t, saved.Recovery.CompletedAt)
-		assertWithdrawalCondition(
-			t,
-			&server,
-			v1.ConditionReady,
-			metav1.ConditionFalse,
-			v1.ReasonPostgresVersionUncertain,
-		)
+	for _, when := range []string{"before cutover", "after cutover"} {
+		t.Run(when, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, active := attempt.state, attempt.contract, attempt.active
+			state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+			if when == "before cutover" {
+				state.Recovery.PreviousClusterUID = ""
+			}
+			require.NoError(t, state.WriteStatus())
+			contract.Spec.PITR.LastRecovery = nil
+			contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			active.Status.Phase = cnpgv1.PhaseUnrecoverable
+			c := versionClient(t, state.DatabaseServer, active, contract, attempt.secret, attempt.ca, attempt.leaf)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			if when == "before cutover" {
+				require.NoError(t, c.Delete(t.Context(), active))
+			}
+			for range 2 {
+				_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+				var server v1.DatabaseServer
+				require.NoError(t, c.Get(t.Context(), key, &server))
+				saved, err := components.ReadServer(&server)
+				require.NoError(t, err)
+				assert.Equal(t, active.Name, saved.Cluster)
+				assert.Nil(t, saved.Recovery.CompletedAt)
+				assertWithdrawalCondition(
+					t,
+					&server,
+					v1.ConditionReady,
+					metav1.ConditionFalse,
+					v1.ReasonPostgresVersionUncertain,
+				)
+			}
+		})
 	}
 }
 
@@ -3377,6 +3404,102 @@ func TestRecoveryCAQueuedRequest(t *testing.T) {
 					v1.ReasonPostgresVersionUncertain,
 				)
 			}
+		})
+	}
+}
+
+// TestVersionOwnershipBeforeStartup protects the endpoint before PostgreSQL reports a system identifier.
+func TestVersionOwnershipBeforeStartup(t *testing.T) {
+	t.Parallel()
+
+	for _, publication := range []string{"new", "existing"} {
+		t.Run(publication, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			state := &components.Server{DatabaseServer: server, Cluster: server.Name}
+			cluster := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+			}
+			cluster.UID = "starting"
+			ca, leaf, ref := recoveryCertificates(t, server, cluster)
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.UID = "published"
+			contract.Spec.Host = components.ReadWriteHost(state)
+			secret := recoveryTestSecret(contract)
+			secret.Name = components.SuperuserSecretName(state)
+			contract.Spec.AdminCredentialsSecretRef.Name = secret.Name
+			contract.Spec.CASecretRef = ref
+			objects := []client.Object{server, cluster, secret, ca, leaf}
+			if publication == "existing" {
+				objects = append(objects, contract)
+			}
+			c := versionClient(t, objects...)
+			r := versionReconciler(c)
+			var withdrawal map[string]any
+			r.Client = interceptor.NewClient(c, interceptor.Funcs{
+				Apply: func(ctx context.Context, live client.WithWatch, obj runtime.ApplyConfiguration, opts ...client.ApplyOption) error {
+					data, err := json.Marshal(obj)
+					require.NoError(t, err)
+					require.NoError(t, json.Unmarshal(data, &withdrawal))
+					return live.Apply(ctx, obj, opts...)
+				},
+			})
+			key := client.ObjectKeyFromObject(server)
+			conflict := apierrors.NewConflict(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").
+					GroupResource(),
+				server.Name,
+				errors.New("owner changed"),
+			)
+			r.componentClient = interceptor.NewClient(c, interceptor.Funcs{
+				Patch: func(ctx context.Context, live client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+					_, publishing := obj.(*v1.DatabaseServerConfig)
+					assert.False(t, publishing)
+					if _, ok := obj.(*cnpgv1.Cluster); !ok {
+						return live.Patch(ctx, obj, patch, opts...)
+					}
+					var claimed cnpgv1.Cluster
+					require.NoError(t, live.Get(ctx, key, &claimed))
+					claimed.OwnerReferences = foreignClusterMeta(server, "another-owner").OwnerReferences
+					require.NoError(t, live.Update(ctx, &claimed))
+					return conflict
+				},
+			})
+
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.ErrorIs(t, err, conflict)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			assertWithdrawalCondition(
+				t,
+				server,
+				v1.ConditionReady,
+				metav1.ConditionFalse,
+				v1.ReasonPostgresVersionUncertain,
+			)
+			var live v1.DatabaseServerConfig
+			err = c.Get(t.Context(), key, &live)
+			if publication == "existing" {
+				require.NoError(t, err)
+				// The fake client keeps the field on a null apply. The API server test checks the withdrawal.
+				assert.Equal(t, "DatabaseServerConfig", withdrawal["kind"])
+				assert.Equal(t, map[string]any{"caSecretRef": nil}, withdrawal["spec"])
+				assertWithdrawalCondition(
+					t,
+					server,
+					v1.ConditionContractReady,
+					metav1.ConditionFalse,
+					v1.ReasonMissingSecret,
+				)
+			} else {
+				assert.True(t, apierrors.IsNotFound(err))
+			}
+			var claimed cnpgv1.Cluster
+			require.NoError(t, c.Get(t.Context(), key, &claimed))
+			assert.Equal(t, "another-owner", string(metav1.GetControllerOf(&claimed).UID))
+			assert.Equal(t, "postgres:17", claimed.Spec.ImageName)
 		})
 	}
 }
