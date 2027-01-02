@@ -34,6 +34,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function atStart(path: string | undefined, expected: string) {
+  return (
+    path === expected &&
+    !(window.top === window && window.location.hash.startsWith("#/"))
+  );
+}
+
 export const Admin: Story = { name: "Administrator" };
 export const ClusterManager: Story = {
   name: "Cluster manager",
@@ -44,6 +51,7 @@ export const Account: Story = {
   args: { role: "cluster-manager" },
   play: async ({ canvasElement, args }) => {
     if (args.role !== "cluster-manager") return;
+    if (!atStart(args.initialPath, "/fleet")) return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "JS, Account" }));
     const menu = within(await canvas.findByRole("dialog", { name: "Account" }));
@@ -68,6 +76,7 @@ export const Navigation: Story = {
   args: { collapsed: true },
   play: async ({ canvasElement, args }) => {
     if (!args.collapsed || args.role !== "admin") return;
+    if (!atStart(args.initialPath, "/fleet")) return;
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole("button", { name: "Toggle navigation" });
     toggle.focus();
@@ -159,6 +168,7 @@ export const Filtered: Story = {
   args: { initialPath: "/fleet?environment=Production" },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Normal") return;
+    if (!atStart(args.initialPath, "/fleet?environment=Production")) return;
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: "Namespace, All namespaces" }),
@@ -179,6 +189,7 @@ export const Notifications: Story = {
   args: { scenario: "Busy" },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Busy") return;
+    if (!atStart(args.initialPath, "/fleet")) return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "View all" }));
     await expect(canvas.getByText("1–6 of 10 notifications")).toBeVisible();
@@ -221,6 +232,7 @@ export const ResourceEditor: Story = {
   args: { initialPath: list + "/production" },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Normal" || args.role === "cluster-manager") return;
+    if (!atStart(args.initialPath, list + "/production")) return;
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: "Edit environment" }),
@@ -253,6 +265,7 @@ export const SettingsConflict: Story = {
   args: { initialPath: settings, scenario: "Conflict" },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Conflict" || args.role === "cluster-manager") return;
+    if (!atStart(args.initialPath, settings)) return;
     const canvas = within(canvasElement);
     const branch = canvas.getByRole("textbox", { name: "Branch" });
     await userEvent.type(branch, "-next");
@@ -266,6 +279,7 @@ export const InvalidSettings: Story = {
   args: { initialPath: settings },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Normal" || args.role === "cluster-manager") return;
+    if (!atStart(args.initialPath, settings)) return;
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("textbox", { name: "Path" }), "/..");
     await expect(
@@ -279,6 +293,7 @@ export const LongMenu: Story = {
   args: { initialPath: settings },
   play: async ({ canvasElement, args }) => {
     if (args.scenario !== "Normal" || args.role === "cluster-manager") return;
+    if (!atStart(args.initialPath, settings)) return;
     const canvas = within(canvasElement);
     const button = canvas.getByRole("button", {
       name: /^Git credentials Secret,/,

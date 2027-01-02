@@ -162,6 +162,7 @@ export function Workspace({
   renderPage,
 }: Props) {
   const standalone =
+    window.top === window &&
     new URLSearchParams(window.location.search).get("viewMode") === "story";
   const [url, setUrl] = useState(() =>
     standalone ? route(initialPath) : initialPath,
@@ -171,7 +172,7 @@ export function Workspace({
   const denied = role === "cluster-manager" && pathname.startsWith("/setup");
   const path = denied
     ? "/fleet/no-access"
-    : pathname === "/"
+    : pathname === "/" || (role === "local" && pathname.startsWith("/auth/"))
       ? "/fleet"
       : pathname;
   const [sample, setSample] = useState(scenario);
@@ -399,7 +400,6 @@ export function Workspace({
                       <WorkspaceLink
                         key={name}
                         href={"/fleet?environment=" + encodeURIComponent(name)}
-
                         className={styles.nav}
                         aria-current={
                           scope === name && !isPinned ? "page" : undefined
@@ -439,7 +439,6 @@ export function Workspace({
                         <WorkspaceLink
                           key={id}
                           href={clusterPath(row)}
-
                           className={styles.nav}
                           aria-current={
                             clusterPath(row) === path ? "page" : undefined

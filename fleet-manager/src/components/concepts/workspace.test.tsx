@@ -1,10 +1,14 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { SETUP_ITEMS } from "../fleet/nav";
 import { Workspace } from "./workspace";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
 
 it("links each Setup section to its own destination", () => {
   render(<Workspace initialPath="/setup" />);
@@ -88,3 +92,61 @@ it("keeps the settings draft on a conflict and tests only saved values", async (
   await user.click(screen.getByRole("button", { name: "Reload" }));
   expect(branch).toHaveProperty("value", "main");
 });
+
+it("starts each embedded story on its own page even if the frame has a previous route", async () => {
+  vi.stubGlobal("top", {});
+  window.history.replaceState(null, "", "/iframe.html?viewMode=story#/setup");
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" />);
+  expect(screen.getByRole("textbox", { name: "Branch" })).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "Fleet overview" }));
+  expect(screen.getByRole("heading", { name: "Fleet overview" })).toBeTruthy();
+  expect(window.location.hash).toBe("#/setup");
+});
+
+it("keeps the global outage visible for an empty environment", async () => {
+  const user = userEvent.setup();
+  render(<Workspace scenario="Partial" />);
+  await user.click(screen.getByRole("link", { name: "No environment 0" }));
+  expect(screen.getByText("No clusters yet")).toBeTruthy();
+  expect(screen.getByText("Backup storage unavailable")).toBeTruthy();
+});
+
+it.each(["Read only", "Expired"] as const)(
+  "prevents environment changes in the %s preview",
+  (scenario) => {
+    const { unmount } = render(
+      <Workspace
+        initialPath="/setup/environments/production"
+        scenario={scenario}
+      />,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Edit environment" }),
+    ).toBeNull();
+    unmount();
+    render(
+      <Workspace initialPath="/setup/new-environment" scenario={scenario} />,
+    );
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(screen.getByRole("main").textContent).toContain("Read only");
+  },
+);
+
+it.each(["No environments", "Empty"] as const)(
+  "lets the first environment use an absent name in the %s preview",
+  async (scenario) => {
+    const user = userEvent.setup();
+    render(<Workspace initialPath="/setup/environments" scenario={scenario} />);
+    expect(screen.getByText("No resources yet.")).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "New environment" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Name" }),
+      "production",
+    );
+    expect(screen.getByRole("button", { name: "Save preview" })).toHaveProperty(
+      "disabled",
+      false,
+    );
+  },
+);

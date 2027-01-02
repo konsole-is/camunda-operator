@@ -181,7 +181,7 @@ function Health({
 }
 
 function notices(rows: FleetRow[], scenario: Scenario, scope: string) {
-  if (scenario === "Quiet") return [];
+  if (scenario === "Quiet" || scenario === "Empty") return [];
   const alerts = notifications(
     scenario === "Busy" ? busyFleet : clusters,
     undefined,
@@ -298,6 +298,75 @@ function PinButton({
 
 const grid =
   "grid-cols-[minmax(0,1fr)_auto_36px] @min-[740px]/content:grid-cols-[minmax(0,1.4fr)_1fr_1fr_1fr_1fr_36px]";
+
+function ClusterLine({
+  row,
+  scopeQuery,
+  pins,
+  togglePin,
+}: Pick<Props, "pins" | "togglePin"> & { row: FleetRow; scopeQuery: string }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className={cn(styles.row, grid, "py-2")}>
+      <div>
+        <WorkspaceLink
+          href={clusterPath(row) + scopeQuery}
+          className="inline-flex min-h-6 items-center gap-2 font-semibold text-text hover:underline"
+        >
+          <Box size={15} className="shrink-0 text-muted" />
+          {row.name}
+        </WorkspaceLink>
+        <p className="text-xs text-muted">{row.namespace}</p>
+        {row.mode && <p className="text-xs text-muted">{row.mode}</p>}
+        {row.issue && (
+          <p
+            className={cn(
+              "text-xs",
+              row.issue === "memory" ? "text-warn" : "text-bad",
+            )}
+          >
+            {issues[row.issue].title}
+          </p>
+        )}
+      </div>
+      <button
+        aria-label={"Status for " + identity(row) + ", " + readiness(row)}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className={cn(
+          "flex min-h-8 items-center gap-1 font-medium",
+          groups.find(([name]) => name === health(row))?.[1],
+        )}
+      >
+        {readiness(row)}
+        <ChevronRight
+          className={expanded ? "rotate-90" : undefined}
+          size={14}
+        />
+      </button>
+      <span className="hidden @min-[740px]/content:block">
+        {row.environment}
+      </span>
+      <span className="hidden @min-[740px]/content:block">
+        {row.version} · {row.mode === "Not managed" ? "None" : "standard"}
+      </span>
+      <span className="hidden @min-[740px]/content:block">
+        {row.issue === "backup"
+          ? "Failed"
+          : row.mode
+            ? "No backups"
+            : "10 hr ago"}
+      </span>
+      <PinButton id={identity(row)} pins={pins} togglePin={togglePin} />
+      {expanded && (
+        <div className="col-span-full py-2">
+          <RowFacts row={row} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function WorkspaceFleet({
   rows,
   scenario,
@@ -473,144 +542,92 @@ export function WorkspaceFleet({
           No environments configured. This list includes every namespace.
         </p>
       )}
+      {(filtered.length > 0 || alerts.length > 0) && (
+        <div className={filtered.length ? summaryGrid : undefined}>
+          {filtered.length > 0 && (
+            <Health rows={filtered} selected={status} choose={reset} />
+          )}
+          <Attention
+            items={alerts}
+            show={show}
+            viewAll={() => navigate("/fleet/attention" + scopeQuery)}
+          />
+        </div>
+      )}
       {!filtered.length ? (
         <div className={cn(styles.panel, "p-8 text-center")}>
           <h2>No clusters yet</h2>
           <p className="mt-2 text-muted">Create a cluster to get started.</p>
         </div>
       ) : (
-        <>
-          <div className={summaryGrid}>
-            <Health rows={filtered} selected={status} choose={reset} />
-            <Attention
-              items={alerts}
-              show={show}
-              viewAll={() => navigate("/fleet/attention" + scopeQuery)}
-            />
+        <section aria-label="Clusters" className={styles.panel}>
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <h2>
+              Clusters{" "}
+              <span className="ml-1 font-sans text-sm font-medium text-muted">
+                {matches.length} of {filtered.length}
+              </span>
+            </h2>
+            <div className="flex w-full flex-wrap gap-2 @min-[800px]/content:w-auto">
+              <label className={cn(styles.control, "min-w-36 flex-1")}>
+                <Search size={16} />
+                <input
+                  aria-label="Search clusters"
+                  type="search"
+                  placeholder="Search clusters"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <Dropdown
+                label="Namespace"
+                value={namespace}
+                options={[
+                  "All namespaces",
+                  ...new Set(filtered.map((r) => r.namespace)),
+                ]}
+                onChange={setNamespace}
+              />
+              <Dropdown
+                label="Status"
+                value={status}
+                options={[
+                  "All statuses",
+                  "Ready",
+                  ...groups.map(([name]) => name),
+                  "With warnings",
+                ]}
+                onChange={setStatus}
+              />
+            </div>
           </div>
-          <section aria-label="Clusters" className={styles.panel}>
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <h2>
-                Clusters{" "}
-                <span className="ml-1 font-sans text-sm font-medium text-muted">
-                  {matches.length} of {filtered.length}
-                </span>
-              </h2>
-              <div className="flex w-full flex-wrap gap-2 @min-[800px]/content:w-auto">
-                <label className={cn(styles.control, "min-w-36 flex-1")}>
-                  <Search size={16} />
-                  <input
-                    aria-label="Search clusters"
-                    type="search"
-                    placeholder="Search clusters"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                  />
-                </label>
-                <Dropdown
-                  label="Namespace"
-                  value={namespace}
-                  options={[
-                    "All namespaces",
-                    ...new Set(filtered.map((r) => r.namespace)),
-                  ]}
-                  onChange={setNamespace}
-                />
-                <Dropdown
-                  label="Status"
-                  value={status}
-                  options={[
-                    "All statuses",
-                    "Ready",
-                    ...groups.map(([name]) => name),
-                    "With warnings",
-                  ]}
-                  onChange={setStatus}
-                />
-              </div>
-            </div>
-            <div aria-hidden className={cn(styles.row, styles.labels, grid)}>
-              <span>Cluster</span>
-              <span>Status</span>
-              {["Environment", "Version · Preset", "Last backup"].map(
-                (label) => (
-                  <span
-                    className="hidden @min-[740px]/content:block"
-                    key={label}
-                  >
-                    {label}
-                  </span>
-                ),
-              )}
-            </div>
-            {matches.map((row) => (
-              <div key={identity(row)} className={cn(styles.row, grid, "py-2")}>
-                <div>
-                  <WorkspaceLink
-                    href={clusterPath(row) + scopeQuery}
-                    className="inline-flex min-h-6 items-center gap-2 font-semibold text-text hover:underline"
-                  >
-                    <Box size={15} className="shrink-0 text-muted" />
-                    {row.name}
-                  </WorkspaceLink>
-                  <p className="text-xs text-muted">{row.namespace}</p>
-                  {row.mode && <p className="text-xs text-muted">{row.mode}</p>}
-                  {row.issue && (
-                    <p
-                      className={cn(
-                        "text-xs",
-                        row.issue === "memory" ? "text-warn" : "text-bad",
-                      )}
-                    >
-                      {issues[row.issue].title}
-                    </p>
-                  )}
-                </div>
-                <details className="group open:col-span-full open:row-start-2">
-                  <summary
-                    className={cn(
-                      "flex min-h-8 items-center gap-1 font-medium",
-                      groups.find(([name]) => name === health(row))?.[1],
-                    )}
-                  >
-                    {readiness(row)}
-                    <ChevronRight size={14} />
-                  </summary>
-                  <div className="py-2">
-                    <RowFacts row={row} />
-                  </div>
-                </details>
-                <span className="hidden @min-[740px]/content:block">
-                  {row.environment}
-                </span>
-                <span className="hidden @min-[740px]/content:block">
-                  {row.version} ·{" "}
-                  {row.mode === "Not managed" ? "None" : "standard"}
-                </span>
-                <span className="hidden @min-[740px]/content:block">
-                  {row.issue === "backup"
-                    ? "Failed"
-                    : row.mode
-                      ? "No backups"
-                      : "10 hr ago"}
-                </span>
-                <PinButton
-                  id={identity(row)}
-                  pins={pins}
-                  togglePin={togglePin}
-                />
-              </div>
+          <div aria-hidden className={cn(styles.row, styles.labels, grid)}>
+            <span>Cluster</span>
+            <span>Status</span>
+            {["Environment", "Version · Preset", "Last backup"].map((label) => (
+              <span className="hidden @min-[740px]/content:block" key={label}>
+                {label}
+              </span>
             ))}
-            {!matches.length && (
-              <div className="grid justify-items-center gap-3 p-6">
-                <p>No clusters match these filters.</p>
-                <button className={styles.control} onClick={() => reset()}>
-                  Clear filters
-                </button>
-              </div>
-            )}
-          </section>
-        </>
+          </div>
+          {matches.map((row) => (
+            <ClusterLine
+              key={identity(row)}
+              row={row}
+              scopeQuery={scopeQuery}
+              pins={pins}
+              togglePin={togglePin}
+            />
+          ))}
+          {!matches.length && (
+            <div className="grid justify-items-center gap-3 p-6">
+              <p>No clusters match these filters.</p>
+              <button className={styles.control} onClick={() => reset()}>
+                Clear filters
+              </button>
+            </div>
+          )}
+        </section>
       )}
     </>
   );

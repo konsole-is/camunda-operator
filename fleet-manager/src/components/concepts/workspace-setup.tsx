@@ -27,6 +27,7 @@ import {
 } from "./workspace-resources";
 import { WorkspaceLink } from "./workspace-navigation";
 import { WorkspaceSettings } from "./workspace-settings";
+import { sampleFleet } from "./workspace-fleet";
 import type { Scenario } from "./workspace";
 import styles from "./dashboard.module.css";
 
@@ -126,48 +127,61 @@ function SetupHome() {
   );
 }
 
-const environments: ResourceRow[] = [
-  {
-    name: "production",
-    href: "/setup/environments/production",
-    scope: "3 namespaces",
-    state: "Ready",
-    tone: "ok",
-    usage: "4 clusters",
-  },
-  {
-    name: "staging",
-    href: "/setup/environments/staging",
-    scope: "3 namespaces",
-    state: "Warning",
-    tone: "warn",
-    usage: "3 clusters",
-  },
-  {
-    name: "development",
-    href: "/setup/environments/development",
-    scope: "3 namespaces",
-    state: "Ready",
-    tone: "ok",
-    usage: "4 clusters",
-  },
-  {
-    name: "new",
-    href: "/setup/environments/new",
-    scope: "No namespaces",
-    state: "Unknown",
-    tone: "muted",
-    usage: "None",
-  },
-];
+function environmentRows(scenario: Scenario): ResourceRow[] {
+  if (scenario === "No environments" || scenario === "Empty") return [];
+  const fleet = sampleFleet(scenario);
+  function usage(name: string) {
+    if (scenario === "Stale" || scenario === "Loading") return "Unavailable";
+    const count = fleet.filter((row) => row.environment === name).length;
+    return count === 1 ? "1 cluster" : count + " clusters";
+  }
+  return [
+    {
+      name: "production",
+      href: "/setup/environments/production",
+      scope: "3 namespaces",
+      state: "Ready",
+      tone: "ok",
+      usage: usage("Production"),
+    },
+    {
+      name: "staging",
+      href: "/setup/environments/staging",
+      scope: "3 namespaces",
+      state: "Warning",
+      tone: "warn",
+      usage: usage("Staging"),
+    },
+    {
+      name: "development",
+      href: "/setup/environments/development",
+      scope: "3 namespaces",
+      state: "Ready",
+      tone: "ok",
+      usage: usage("Development"),
+    },
+    {
+      name: "new",
+      href: "/setup/environments/new",
+      scope: "No namespaces",
+      state: "Unknown",
+      tone: "muted",
+      usage: "None",
+    },
+  ];
+}
 
 const back = { href: "/setup/environments", label: "Back to environments" };
 
 function Environment({
   row,
+  rows,
   scenario,
+  readOnly,
 }: {
   row?: ResourceRow;
+  rows: ResourceRow[];
+  readOnly: string;
   scenario: Scenario;
 }) {
   const [saved, save] = useState({ name: row?.name ?? "", color: "#285cbd" });
@@ -182,7 +196,7 @@ function Environment({
     ? "Enter a six-digit hex color."
     : !/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(draft.name)
       ? "Enter a lowercase name with letters, digits or hyphens."
-      : !row && environments.some((item) => item.name === draft.name)
+      : !row && rows.some((item) => item.name === draft.name)
         ? "That name already exists."
         : "";
   function reset() {
@@ -224,8 +238,8 @@ function Environment({
         back={back}
         aside={usage}
         action={
-          scenario === "Read only" ? (
-            <p className="text-muted">Read only · No update permission</p>
+          readOnly ? (
+            <p className="text-muted">{readOnly}</p>
           ) : (
             <button className={styles.primary} onClick={() => edit(true)}>
               Edit environment
@@ -349,18 +363,27 @@ function Resources({
   retry: () => void;
 }) {
   const [, description, ref] = catalog[item.slug];
-  const rows: ResourceRow[] = ref
-    ? [
-        {
-          name: ref.split("/").at(-1)!,
-          scope: item.slug === "connections" ? "team-a" : "Cluster-wide",
-          state: "Unknown",
-          tone: "muted",
-          usage: "Unavailable",
-          href: item.href + "/" + ref,
-        },
-      ]
-    : environments;
+  const readOnly =
+    scenario === "Expired"
+      ? "Read only · Sign in again to make changes."
+      : scenario === "Read only"
+        ? "Read only · No write permission"
+        : "";
+  const rows: ResourceRow[] =
+    scenario === "Empty"
+      ? []
+      : ref
+        ? [
+            {
+              name: ref.split("/").at(-1)!,
+              scope: item.slug === "connections" ? "team-a" : "Cluster-wide",
+              state: "Unknown",
+              tone: "muted",
+              usage: "Unavailable",
+              href: item.href + "/" + ref,
+            },
+          ]
+        : environmentRows(scenario);
   const row = rows.find((entry) => entry.href === path);
   if (scenario === "Unreadable")
     return (
@@ -372,8 +395,27 @@ function Resources({
         retry={retry}
       />
     );
-  if (item.slug === "environments" && (row || item.create?.href === path))
-    return <Environment key={path} row={row} scenario={scenario} />;
+  if (item.slug === "environments" && (row || item.create?.href === path)) {
+    if (!row && readOnly)
+      return (
+        <ResourceDetail
+          title="New environment"
+          description={readOnly}
+          back={back}
+        >
+          <p>Return to the list to view environments.</p>
+        </ResourceDetail>
+      );
+    return (
+      <Environment
+        key={path}
+        row={row}
+        rows={rows}
+        scenario={scenario}
+        readOnly={readOnly}
+      />
+    );
+  }
   if (row)
     return (
       <ResourceDetail title={row.name} description={item.label} back={item}>
@@ -392,11 +434,11 @@ function Resources({
     <ResourceList
       title={item.label}
       description={description}
-      rows={scenario === "Empty" ? [] : rows}
+      rows={rows}
       action={
         item.slug === "environments" &&
         item.create &&
-        scenario !== "Read only" && (
+        !readOnly && (
           <WorkspaceLink className={styles.primary} href={item.create.href}>
             <Plus size={16} />
             {item.create.label}
