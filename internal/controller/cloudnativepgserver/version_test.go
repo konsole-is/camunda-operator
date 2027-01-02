@@ -3724,8 +3724,9 @@ func TestRecoveryCAOriginalRotation(t *testing.T) {
 					return json.Unmarshal(data, &rotation)
 				},
 			})
-			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			result, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
 			require.NoError(t, err)
+			assert.Positive(t, result.RequeueAfter)
 			assert.Equal(t, "DatabaseServerConfig", rotation["kind"])
 			assert.Equal(
 				t,
@@ -3742,4 +3743,68 @@ func TestRecoveryCAOriginalRotation(t *testing.T) {
 			require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
 		})
 	}
+}
+
+// TestRecoveryCAForeignTarget stops backups and monitoring even when the server cannot return to its original cluster.
+func TestRecoveryCAForeignTarget(t *testing.T) {
+	t.Parallel()
+
+	attempt := afterDeleteConflict(t, false)
+	state, contract, active := attempt.state, attempt.contract, attempt.active
+	state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+	state.ClusterUID = active.UID
+	require.NoError(t, state.WriteStatus())
+	contract.Spec.PITR.LastRecovery = nil
+	contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+	contract.Spec.CASecretRef = nil
+	active.OwnerReferences = foreignClusterMeta(state.DatabaseServer, "stranger").OwnerReferences
+
+	schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(state.DatabaseServer)}
+	schedule.Name, schedule.UID = state.Cluster, "schedule"
+	schedule.Spec.Cluster.Name = state.Cluster
+	monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(state.DatabaseServer)}
+	monitor.Name, monitor.UID = components.PodMonitorName(state), "monitor"
+	monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
+	c := versionClient(t, state.DatabaseServer, active, contract, schedule, monitor)
+	key := client.ObjectKeyFromObject(state.DatabaseServer)
+	failure := errors.New("schedule delete failed")
+	r := versionReconciler(interceptor.NewClient(c, interceptor.Funcs{
+		Delete: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			if _, ok := obj.(*cnpgv1.ScheduledBackup); ok {
+				return failure
+			}
+			return c.Delete(ctx, obj, opts...)
+		},
+	}))
+
+	_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	assert.ErrorIs(t, err, failure)
+	var server v1.DatabaseServer
+	require.NoError(t, c.Get(t.Context(), key, &server))
+	assert.True(t, meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady))
+	assert.True(
+		t,
+		apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(monitor), &monitoringv1.PodMonitor{})),
+	)
+
+	result, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	assert.Positive(t, result.RequeueAfter)
+	assert.True(
+		t,
+		apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(schedule), &cnpgv1.ScheduledBackup{})),
+	)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+	var foreign cnpgv1.Cluster
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(active), &foreign))
+	assert.Equal(t, active.ResourceVersion, foreign.ResourceVersion)
+	var held v1.DatabaseServerConfig
+	require.NoError(t, c.Get(t.Context(), key, &held))
+	assert.Nil(t, held.Spec.CASecretRef)
+	assert.Equal(t, contract.Spec.Recovery, held.Spec.Recovery)
+	require.NoError(t, c.Get(t.Context(), key, &server))
+	saved, err := components.ReadServer(&server)
+	require.NoError(t, err)
+	assert.Nil(t, saved.Recovery.CompletedAt)
+	assert.True(t, meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady))
 }

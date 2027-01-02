@@ -407,7 +407,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// server belongs in between.
 	derived, err := r.clusterForApply(ctx, server, &resolved)
 	if err != nil {
-		return ctrl.Result{}, reportPreCheckFailure(server, err)
+		if retry := reportPreCheckFailure(server, err); retry != nil {
+			return ctrl.Result{}, retry
+		}
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 	resolved.clusterTaken = derived.taken
 	resolved.clusterBlocked = clusterGuardReason(server, derived)
@@ -421,11 +424,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	// A cluster whose name was held gets the whole grace period once its name
-	// is free. Otherwise the transition time of the held period ends it at once.
-	if resolved.clusterTaken == "" {
-		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
-	}
+	resolved.restartClusterGrace(server)
 
 	recCtx.Client = checkedClient{Client: recCtx.Client, cluster: derived.cluster, contract: resolved.contract}
 	clusterErr := built.cluster.Reconcile(ctx, recCtx)
@@ -564,6 +563,14 @@ func (r *Reconciler) handleRecoveryError(
 	return nil
 }
 
+func (s resolvedSpec) restartClusterGrace(server *components.Server) {
+	// A cluster whose name was held gets the whole grace period once its name
+	// is free. Otherwise the transition time of the held period ends it at once.
+	if s.clusterTaken == "" {
+		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
+	}
+}
+
 func (s resolvedSpec) canRecordArchive() bool {
 	return !s.holdArchive && !s.clusterOrArchiveTaken()
 }
@@ -686,10 +693,11 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 
 // Removing an unrelated Secret that blocked a public copy does not trigger a watch.
 func (r *Reconciler) heldContractRetry(server *components.Server) time.Duration {
-	if !r.cnpgInstalled || meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady) == nil {
-		return 0
+	contract := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
+	if r.cnpgInstalled && (cutOver(server) || contract != nil) {
+		return r.retryInterval()
 	}
-	return r.retryInterval()
+	return 0
 }
 
 // requeueAfter returns the shortest wait this reconcile asks for, or zero when

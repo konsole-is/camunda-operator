@@ -824,18 +824,21 @@ func (r *Reconciler) completeRecovery(
 ) (bool, error) {
 	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 
-	var recovered cnpgv1.Cluster
-	if err := r.APIReader.Get(ctx, key, &recovered); err != nil {
-		if !apierrors.IsNotFound(err) {
-			return false, fmt.Errorf("reading the recovery cluster %s: %w", key, err)
+	recovered, err := r.clusterOrNil(ctx, key.Namespace, key.Name)
+	if err != nil {
+		return false, err
+	}
+	if recovered == nil || !ownedByServer(server, recovered) {
+		cause := fmt.Sprintf("CloudNativePG cluster %s was removed", key)
+		if recovered != nil {
+			cause = fmt.Sprintf("A CloudNativePG cluster %s exists and this DatabaseServer does not own it", key)
 		}
-
-		// Somebody removed it. The server has no cluster to run from under
-		// this name, and nothing here can build one: a recovery reads an
-		// archive, and the point it read is gone.
-		return false, r.abandonRecovery(
-			ctx, server, contract, request, fmt.Sprintf("CloudNativePG cluster %s was removed", key),
-		)
+		// The original can be missing. Stop targeting the lost cluster before trying to move back.
+		if err := r.withdrawScheduleAndMonitor(ctx, server, key.Name); err != nil {
+			stageReadyFailure(server, uncertainVersion("%s", cause))
+			return false, err
+		}
+		return false, r.abandonRecovery(ctx, server, contract, request, cause)
 	}
 
 	// A cluster that carries a finalizer keeps reporting the phase it last
@@ -848,21 +851,9 @@ func (r *Reconciler) completeRecovery(
 		)
 	}
 
-	// The ownership was tested when the cluster was built, and the name is
-	// derived, so it is tested again on what is there now. A cluster that
-	// somebody removed and created again under this name holds a database of
-	// theirs. Completing on it moves the contract onto that database and
-	// deletes the cluster that holds the data of this server.
-	if !ownedByServer(server, &recovered) {
-		return false, r.abandonRecovery(
-			ctx, server, contract, request,
-			fmt.Sprintf("A CloudNativePG cluster %s exists and this DatabaseServer does not own it", key),
-		)
-	}
-
 	// A cluster that turns unrecoverable once the contract points at it takes
 	// the server with it.
-	if phase, failing := cnpgcluster.Failing(&recovered); failing {
+	if phase, failing := cnpgcluster.Failing(recovered); failing {
 		return false, r.abandonRecovery(
 			ctx, server, contract, request,
 			fmt.Sprintf("CloudNativePG reports %q for %s", phase, key),
@@ -873,14 +864,14 @@ func (r *Reconciler) completeRecovery(
 	if recovered.UID != server.Recovery.ClusterUID {
 		return true, uncertainVersion("The UID of recovery Cluster %q changed after cutover", recovered.Name)
 	}
-	if err := checkClusterVersion(server, &recovered, current); err != nil {
+	if err := checkClusterVersion(server, recovered, current); err != nil {
 		return true, err
 	}
 
-	if !hasRecoveryIdentity(&recovered) {
+	if !hasRecoveryIdentity(recovered) {
 		return true, nil
 	}
-	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, &recovered); waiting || err != nil {
+	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, recovered); waiting || err != nil {
 		return waiting, err
 	}
 
