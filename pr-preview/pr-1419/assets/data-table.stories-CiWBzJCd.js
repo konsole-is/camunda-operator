@@ -1,0 +1,13 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";import{n as e,t}from"./runtime-JFDTvmPg.js";import{t as o}from"./jsx-runtime-CGaD2xCj.js";import{n as i,t as a}from"./data-table-DQVxETQ_.js";import{r,t as s}from"./status-chip-daYGAGzO.js";var c,l,u,d,f,p,m,h,g,_,v,y;function b(){return(b=n((()=>{t(),c=o(),i(),r(),e(),{fn:l}=__STORYBOOK_MODULE_TEST__,u=[{key:`name`,label:`Name`,sortable:!0},{key:`environment`,label:`Environment`},{key:`version`,label:`Version`,sortable:!0},{key:`status`,label:`Status`}],d=[[`orders`,`Production`,`8.9.20`,!0],[`billing`,`Production`,`8.9.23`,!0],[`payments`,`Development`,`8.9.21`,!1],[`search`,`Development`,`8.9.19`,!0]].map(([n,e,t,o])=>({id:n,href:`/fleet/clusters/${n}`,cells:{name:n,environment:e,version:t,status:(0,c.jsx)(s,{condition:o?{status:`True`}:{status:`False`,reason:`Converging`}})},search:n,sort:{name:n,version:t},filters:{environment:e},applicable:t!==`8.9.23`})),f=[{key:`environment`,label:`Environment`,options:[{value:`Production`,label:`Production`},{value:`Development`,label:`Development`}]}],p={applicableLabel:`clusters that can upgrade`,onChange:l()},m={title:`fleet/DataTable`,component:a,args:{label:`Clusters`,columns:u,rows:d}},h={name:`Nothing selected`,args:{filters:f,selection:p}},g={name:`Rows that are not applicable`,args:{rows:d.map(n=>({...n,applicable:n.id===`orders`})),selection:p}},_={name:`Pages`,args:{pageSize:2}},v={name:`Empty`,args:{rows:[],emptyText:`No clusters yet. Create one to see it here.`}},y=[`NothingSelected`,`RowsThatAreNotApplicable`,`Pages`,`Empty`],h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  name: "Nothing selected",
+  args: { filters, selection },
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`{
+  name: "Rows that are not applicable",
+  args: {
+    rows: rows.map((r) => ({ ...r, applicable: r.id === "orders" })),
+    selection,
+  },
+}`,...g.parameters?.docs?.source}}},_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{ name: "Pages", args: { pageSize: 2 } }`,..._.parameters?.docs?.source}}},v.parameters={...v.parameters,docs:{...v.parameters?.docs,source:{originalSource:`{
+  name: "Empty",
+  args: { rows: [], emptyText: "No clusters yet. Create one to see it here." },
+}`,...v.parameters?.docs?.source}}}})))()}b();export{v as Empty,h as NothingSelected,_ as Pages,g as RowsThatAreNotApplicable,y as __namedExportsOrder,m as default};
