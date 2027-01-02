@@ -1082,12 +1082,10 @@ func recoveryMatches(recorded *components.Recovery, request v1.RecoveryRequest) 
 		recorded.TargetTime == request.TargetTime
 }
 
-// answeredRecovery builds the record of an answered recovery. The request and
-// the outcome carry every part but five. Those five live only in the record of
-// the running recovery. They are the cluster it built, the cluster it came
-// from, the archive it read, when it started, and the segment it closed. carry
-// is that record when it belongs to this request, and nil when it belongs to
-// another one.
+// answeredRecovery builds the record of an answered recovery. Pass the running
+// record as carry only if it belongs to this request. Otherwise pass nil.
+// Only that record holds the new cluster, the previous cluster and its system
+// identifier, the archive, the start time and the closed segment.
 //
 // Both writers of status.recovery build the record here, so neither of them
 // can drop a part that the other keeps.

@@ -517,6 +517,24 @@ func suspend(server *v1.DatabaseServer) {
 	}, timeout, interval).Should(Succeed())
 }
 
+// resume waits for the operator to release the cluster before the test simulates startup.
+func resume(server *v1.DatabaseServer) {
+	GinkgoHelper()
+
+	Eventually(func(g Gomega) {
+		latest := reconciledServer(server)
+		latest.Spec.Suspend = false
+		g.Expect(k8sClient.Update(ctx, latest)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+
+	key := client.ObjectKey{Namespace: server.Namespace, Name: components.ClusterName(providerState(server))}
+	Eventually(func(g Gomega) {
+		var cluster cnpgv1.Cluster
+		g.Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
+		g.Expect(cluster.Annotations).To(HaveKeyWithValue("cnpg.io/hibernation", "off"))
+	}, timeout, interval).Should(Succeed())
+}
+
 // hibernate writes the hibernation condition that CloudNativePG reports once
 // every instance pod of the cluster is gone. It waits for the operator to ask
 // for the hibernation first.
@@ -2582,11 +2600,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			Expect(latest.Status.Version).To(BeEmpty())
 			Expect(latest.Spec.Version).To(BeEmpty())
 			if suspended {
-				Eventually(func(g Gomega) {
-					latest := reconciledServer(server)
-					latest.Spec.Suspend = false
-					g.Expect(k8sClient.Update(ctx, latest)).To(Succeed())
-				}, timeout, interval).Should(Succeed())
+				resume(server)
 			}
 
 			writeSuperuserSecret(server)
@@ -2911,6 +2925,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000003")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
+		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
 
 		var cluster cnpgv1.Cluster
 		key := client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}
@@ -2933,6 +2948,8 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(condition.Reason).To(Equal("Suspending"))
 		}, timeout, interval).Should(Succeed())
 
+		cluster.Status.PGDataImageInfo = nil
+		cluster.Status.ReadyInstances = 0
 		meta.SetStatusCondition(&cluster.Status.Conditions, metav1.Condition{
 			Type:    "cnpg.io/hibernation",
 			Status:  metav1.ConditionTrue,
@@ -2946,6 +2963,12 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(condition).NotTo(BeNil())
 			g.Expect(condition.Reason).To(Equal("Suspended"))
 		}, timeout, interval).Should(Succeed())
+		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+
+		By("keeping the last confirmed major until the pods report again")
+		resume(server)
+		reconcileAgain(server, 1)
+		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
 	})
 
 	// CloudNativePG reads the ServiceAccount of a cluster before it hibernates
