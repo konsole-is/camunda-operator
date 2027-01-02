@@ -414,6 +414,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
 	}
 
+	recCtx.Client = contractClient{Client: recCtx.Client, checked: resolved.contract}
 	reconcileErr := errors.Join(
 		recoveryErr,
 		resolved.caError,

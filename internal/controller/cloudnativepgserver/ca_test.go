@@ -36,6 +36,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
 type unavailableContracts struct {
@@ -304,6 +305,54 @@ var _ = Describe("PostgreSQL server CA", func() {
 			}, timeout, interval).Should(Succeed())
 			expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
 		}, Entry("after CA withdrawal", true), Entry("without the password key", false),
+	)
+
+	DescribeTable(
+		"losing the contract after checking ownership during a CA outage", func(replace bool) {
+			server, _ := archivingServer()
+			Expect(k8sClient.Delete(ctx, writeCertificates(server, server.Name))).To(Succeed())
+			var held *v1.DatabaseServerConfig
+			Eventually(func(g Gomega) {
+				held = publishedContract(g, server)
+				g.Expect(held.Spec.CASecretRef).To(BeNil())
+			}, timeout, interval).Should(Succeed())
+
+			external := &v1.DatabaseServerConfig{
+				ObjectMeta: metav1.ObjectMeta{Name: held.Name, Namespace: held.Namespace},
+				Spec:       held.Spec,
+			}
+			external.Spec.Host = "external.example.com"
+			external.Spec.AdminCredentialsSecretRef.Name = "external-admin"
+			external.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "external-ca", Key: "ca.crt"}
+
+			// The archive applies after the contract ownership check and before the contract apply.
+			removed := make(chan error, 1)
+			objectStoreApplies.onApply(func(store *barmanobjectstore.ObjectStore) {
+				if store.Namespace != server.Namespace {
+					return
+				}
+				objectStoreApplies.onApply(nil)
+				err := k8sClient.Delete(ctx, held)
+				if err == nil && replace {
+					err = k8sClient.Create(ctx, external)
+				}
+				removed <- err
+			})
+			DeferCleanup(func() { objectStoreApplies.onApply(nil) })
+			Expect(touchServer(server)).To(Succeed())
+			Eventually(removed, timeout, interval).Should(Receive(Succeed()))
+
+			if replace {
+				expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+				current := publishedContract(Default, server)
+				Expect(current.OwnerReferences).To(BeEmpty())
+				Expect(current.Spec).To(Equal(external.Spec))
+				return
+			}
+			Consistently(func() error {
+				return k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{})
+			}, "2s", interval).Should(MatchError(apierrors.IsNotFound, "not found"))
+		}, Entry("does not recreate a deleted contract", false), Entry("leaves an external replacement alone", true),
 	)
 
 	It("reports trust loss while suspension holds the archive", func() {

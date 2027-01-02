@@ -103,7 +103,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.
 // It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
-// A missing CA or credential still permits recovery capability updates on the same endpoint.
+// With that Secret present, a missing CA or credential key still permits recovery updates on the same endpoint.
 func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
@@ -133,13 +133,10 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 	block := state.Taken
 	if block == "" && (state.Held != nil || state.CA == nil) {
 		held := state.Held
-		if held != nil && ptr.Equal(held.Spec.CASecretRef, state.CA) && metav1.IsControlledBy(held, server) &&
-			held.Name == desired.Name && held.Namespace == desired.Namespace &&
-			held.Spec.Host == desired.Spec.Host && held.Spec.Port == desired.Spec.Port &&
-			held.Spec.AdminCredentialsSecretRef == desired.Spec.AdminCredentialsSecretRef {
-			// A replacement at this name must wait for verified trust before publication.
-			desired.UID, desired.ResourceVersion = held.UID, held.ResourceVersion
-		} else {
+		if held == nil || !ptr.Equal(held.Spec.CASecretRef, state.CA) || !metav1.IsControlledBy(held, server) ||
+			held.Name != desired.Name || held.Namespace != desired.Namespace ||
+			held.Spec.Host != desired.Spec.Host || held.Spec.Port != desired.Spec.Port ||
+			held.Spec.AdminCredentialsSecretRef != desired.Spec.AdminCredentialsSecretRef {
 			block = "Waiting for the server CA certificate and superuser credentials"
 		}
 	}

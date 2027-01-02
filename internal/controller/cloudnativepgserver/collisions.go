@@ -34,6 +34,26 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
+type contractClient struct {
+	client.Client
+	checked *v1.DatabaseServerConfig
+}
+
+// Patch binds an update to the contract whose ownership we checked. OCF clears the
+// UID and resource version on the desired object before it calls the client.
+func (c contractClient) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.PatchOption,
+) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok && c.checked != nil {
+		contract.UID = c.checked.UID
+		contract.ResourceVersion = c.checked.ResourceVersion
+	}
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}
+
 // publishedContract returns the contract this server controls, or a reason
 // to block publication when someone else holds the name.
 //
