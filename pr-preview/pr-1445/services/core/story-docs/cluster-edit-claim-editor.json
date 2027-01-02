@@ -1,0 +1,237 @@
+{
+  "components": {
+    "cluster-edit-claim-editor": {
+      "id": "cluster-edit-claim-editor",
+      "name": "ClaimEditorPanels",
+      "path": "./src/components/cluster/edit/claim-editor.stories.tsx",
+      "import": "import { ClaimEditorPanels } from './claim-editor';\nimport { ClusterEditProvider } from './cluster-edit';",
+      "stories": {
+        "cluster-edit-claim-editor--read-view-with-edit-buttons": {
+          "id": "cluster-edit-claim-editor--read-view-with-edit-buttons",
+          "name": "Read view with Edit buttons",
+          "snippet": "const ReadViewWithEditButtons = () => (\n  <ClaimEditorPanels context={contextOf({})} />\n);",
+          "template": [
+            "const ReadViewWithEditButtons = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf({})}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--basics-in-edit": {
+          "id": "cluster-edit-claim-editor--basics-in-edit",
+          "name": "Basics in edit",
+          "snippet": "const BasicsInEdit = () => (\n  <ClaimEditorPanels context={contextOf({})} requested=\"basics\" />\n);",
+          "template": [
+            "const BasicsInEdit = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf({})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": " requested=\"basics\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--release-with-a-downgrade": {
+          "id": "cluster-edit-claim-editor--release-with-a-downgrade",
+          "name": "Release with a downgrade",
+          "snippet": "const ReleaseWithADowngrade = () => (\n  <ClaimEditorPanels context={contextOf({})} requested=\"release\" />\n);",
+          "template": [
+            "const ReleaseWithADowngrade = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf({})}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": " requested=\"release\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--release-while-suspended": {
+          "id": "cluster-edit-claim-editor--release-while-suspended",
+          "name": "Release while suspended",
+          "snippet": "const ReleaseWhileSuspended = () => (\n  <ClaimEditorPanels\n    context={contextOf({ version: \"\", suspended: true })}\n    requested=\"release\"\n  />\n);",
+          "template": [
+            "const ReleaseWhileSuspended = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": "\n    context={contextOf({ version: \"\", suspended: true })}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": "\n    requested=\"release\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--a-section-with-an-editable-parameter": {
+          "id": "cluster-edit-claim-editor--a-section-with-an-editable-parameter",
+          "name": "A section with an editable parameter",
+          "snippet": "const ASectionWithAnEditableParameter = () => (\n  <ClaimEditorPanels context={contextOf(ACCESS)} requested=\"section:access\" />\n);",
+          "template": [
+            "const ASectionWithAnEditableParameter = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf(ACCESS)}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": " requested=\"section:access\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf`, `ACCESS` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--attachments-in-edit": {
+          "id": "cluster-edit-claim-editor--attachments-in-edit",
+          "name": "Attachments in edit",
+          "snippet": "const AttachmentsInEdit = () => (\n  <ClaimEditorPanels context={contextOf(ATTACHED)} requested=\"attachments\" />\n);",
+          "template": [
+            "const AttachmentsInEdit = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf(ATTACHED)}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": " requested=\"attachments\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf`, `ATTACHED` could not be resolved statically."
+        },
+        "cluster-edit-claim-editor--deletion-with-keep-refused": {
+          "id": "cluster-edit-claim-editor--deletion-with-keep-refused",
+          "name": "Deletion with Keep refused",
+          "snippet": "const DeletionWithKeepRefused = () => (\n  <ClaimEditorPanels context={contextOf(ACCESS)} requested=\"deletion\" />\n);",
+          "template": [
+            "const DeletionWithKeepRefused = () => (\n  <ClaimEditorPanels",
+            {
+              "kind": "attr",
+              "arg": "context",
+              "text": " context={contextOf(ACCESS)}",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "requested",
+              "text": " requested=\"deletion\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "context",
+                "requested"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ],
+          "warning": "Incomplete snippet: `contextOf`, `ACCESS` could not be resolved statically."
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

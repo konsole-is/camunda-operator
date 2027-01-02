@@ -1,0 +1,1 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";import{t}from"./react-CZ2p1054.js";function e(){return(e=n((()=>{t()})))()}export{e as t};

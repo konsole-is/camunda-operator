@@ -1,0 +1,2416 @@
+{
+  "components": {
+    "concepts-workspace": {
+      "id": "concepts-workspace",
+      "name": "Workspace",
+      "path": "./src/components/concepts/workspace.stories.tsx",
+      "import": "import { Workspace } from './workspace';\nimport { WorkspaceStory } from './workspace-navigation';",
+      "stories": {
+        "concepts-workspace--admin": {
+          "id": "concepts-workspace--admin",
+          "name": "Administrator",
+          "snippet": "const Admin = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Admin = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--cluster-manager": {
+          "id": "concepts-workspace--cluster-manager",
+          "name": "Cluster manager",
+          "snippet": "const ClusterManager = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"cluster-manager\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ClusterManager = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"cluster-manager\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--account": {
+          "id": "concepts-workspace--account",
+          "name": "Account and session",
+          "snippet": "const Account = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"cluster-manager\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Account = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"cluster-manager\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--local": {
+          "id": "concepts-workspace--local",
+          "name": "Login off",
+          "snippet": "const Local = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"local\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Local = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"local\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--collapsed": {
+          "id": "concepts-workspace--collapsed",
+          "name": "Collapsed navigation",
+          "snippet": "const Collapsed = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Collapsed = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--navigation": {
+          "id": "concepts-workspace--navigation",
+          "name": "Keyboard navigation",
+          "snippet": "const Navigation = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Navigation = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--sign-in": {
+          "id": "concepts-workspace--sign-in",
+          "name": "Sign in",
+          "snippet": "const SignIn = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/sign-in\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SignIn = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/sign-in\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--failed": {
+          "id": "concepts-workspace--failed",
+          "name": "Sign-in failed",
+          "snippet": "const Failed = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/failed\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Failed = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/failed\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--unreachable": {
+          "id": "concepts-workspace--unreachable",
+          "name": "Provider unavailable",
+          "snippet": "const Unreachable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/unreachable\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Unreachable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/unreachable\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--no-access": {
+          "id": "concepts-workspace--no-access",
+          "name": "Account without a role",
+          "snippet": "const NoAccess = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/no-access\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const NoAccess = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/no-access\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--signed-out": {
+          "id": "concepts-workspace--signed-out",
+          "name": "Signed out",
+          "snippet": "const SignedOut = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/signed-out\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SignedOut = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/signed-out\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--signed-in": {
+          "id": "concepts-workspace--signed-in",
+          "name": "Signed in on a new tab",
+          "snippet": "const SignedIn = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/signed-in\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SignedIn = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/signed-in\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--session-ended": {
+          "id": "concepts-workspace--session-ended",
+          "name": "Session ended",
+          "snippet": "const SessionEnded = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/auth/session-ended?return=/setup/settings\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SessionEnded = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/auth/session-ended?return=/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--expired": {
+          "id": "concepts-workspace--expired",
+          "name": "Session ended with unsaved edits",
+          "snippet": "const Expired = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Expired\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Expired = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Expired\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--denied": {
+          "id": "concepts-workspace--denied",
+          "name": "Setup denied",
+          "snippet": "const Denied = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"cluster-manager\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Denied = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"cluster-manager\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--git": {
+          "id": "concepts-workspace--git",
+          "name": "Waiting for GitOps",
+          "snippet": "const Git = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Git\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Git = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Git\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--unreadable": {
+          "id": "concepts-workspace--unreadable",
+          "name": "Cannot read clusters",
+          "snippet": "const Unreadable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Unreadable\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Unreadable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Unreadable\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--empty": {
+          "id": "concepts-workspace--empty",
+          "name": "Empty fleet",
+          "snippet": "const Empty = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Empty\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Empty = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Empty\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--loading": {
+          "id": "concepts-workspace--loading",
+          "name": "Loading fleet",
+          "snippet": "const Loading = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Loading\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Loading = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Loading\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--stale": {
+          "id": "concepts-workspace--stale",
+          "name": "Disconnected watch",
+          "snippet": "const Stale = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Stale\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Stale = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Stale\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--partial": {
+          "id": "concepts-workspace--partial",
+          "name": "Incomplete warnings",
+          "snippet": "const Partial = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Partial\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Partial = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Partial\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--quiet": {
+          "id": "concepts-workspace--quiet",
+          "name": "No alerts",
+          "snippet": "const Quiet = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Quiet\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Quiet = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Quiet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--no-environments": {
+          "id": "concepts-workspace--no-environments",
+          "name": "No environments configured",
+          "snippet": "const NoEnvironments = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"No environments\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const NoEnvironments = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"No environments\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--unassigned": {
+          "id": "concepts-workspace--unassigned",
+          "name": "No environment",
+          "snippet": "const Unassigned = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet?environment=No%20environment\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Unassigned = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet?environment=No%20environment\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--filtered": {
+          "id": "concepts-workspace--filtered",
+          "name": "Production with table filters",
+          "snippet": "const Filtered = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet?environment=Production\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Filtered = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet?environment=Production\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--notifications": {
+          "id": "concepts-workspace--notifications",
+          "name": "Ten notifications",
+          "snippet": "const Notifications = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/fleet\"\n    role=\"admin\"\n    scenario=\"Busy\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Notifications = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/fleet\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Busy\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--setup": {
+          "id": "concepts-workspace--setup",
+          "name": "Setup home",
+          "snippet": "const Setup = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Setup = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--resource-list": {
+          "id": "concepts-workspace--resource-list",
+          "name": "Resource list",
+          "snippet": "const ResourceList = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/environments\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ResourceList = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/environments\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--empty-list": {
+          "id": "concepts-workspace--empty-list",
+          "name": "Empty resource list",
+          "snippet": "const EmptyList = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/environments\"\n    role=\"admin\"\n    scenario=\"Empty\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const EmptyList = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/environments\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Empty\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--list-error": {
+          "id": "concepts-workspace--list-error",
+          "name": "Resource list unavailable",
+          "snippet": "const ListError = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/environments\"\n    role=\"admin\"\n    scenario=\"Unreadable\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ListError = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/environments\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Unreadable\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--resource-detail": {
+          "id": "concepts-workspace--resource-detail",
+          "name": "Resource detail",
+          "snippet": "const ResourceDetail = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath={list + \"/production\"}\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ResourceDetail = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath={list + \"/production\"}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ],
+          "warning": "Incomplete snippet: `list` could not be resolved statically."
+        },
+        "concepts-workspace--read-only": {
+          "id": "concepts-workspace--read-only",
+          "name": "Read-only resource",
+          "snippet": "const ReadOnly = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath={list + \"/staging\"}\n    role=\"admin\"\n    scenario=\"Read only\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ReadOnly = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath={list + \"/staging\"}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Read only\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ],
+          "warning": "Incomplete snippet: `list` could not be resolved statically."
+        },
+        "concepts-workspace--create": {
+          "id": "concepts-workspace--create",
+          "name": "Create resource",
+          "snippet": "const Create = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/new-environment\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Create = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/new-environment\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--resource-editor": {
+          "id": "concepts-workspace--resource-editor",
+          "name": "Resource editor and field ownership",
+          "snippet": "const ResourceEditor = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath={list + \"/production\"}\n    role=\"admin\"\n    scenario=\"Direct\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const ResourceEditor = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath={list + \"/production\"}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Direct\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ],
+          "warning": "Incomplete snippet: `list` could not be resolved statically."
+        },
+        "concepts-workspace--settings": {
+          "id": "concepts-workspace--settings",
+          "name": "Fleet Manager settings",
+          "snippet": "const Settings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const Settings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--settings-unavailable": {
+          "id": "concepts-workspace--settings-unavailable",
+          "name": "Settings unavailable",
+          "snippet": "const SettingsUnavailable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Unreadable\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SettingsUnavailable = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Unreadable\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--partial-settings": {
+          "id": "concepts-workspace--partial-settings",
+          "name": "Incomplete permissions and metrics",
+          "snippet": "const PartialSettings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Partial\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const PartialSettings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Partial\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--settings-conflict": {
+          "id": "concepts-workspace--settings-conflict",
+          "name": "Settings conflict",
+          "snippet": "const SettingsConflict = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Conflict\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const SettingsConflict = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Conflict\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--invalid-settings": {
+          "id": "concepts-workspace--invalid-settings",
+          "name": "Invalid Git path",
+          "snippet": "const InvalidSettings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const InvalidSettings = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        },
+        "concepts-workspace--long-menu": {
+          "id": "concepts-workspace--long-menu",
+          "name": "Keyboard selection in a long menu",
+          "snippet": "const LongMenu = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace\n    key={JSON.stringify(args)}\n    initialPath=\"/setup/settings\"\n    role=\"admin\"\n    scenario=\"Normal\"\n    collapsed={false}\n    palette=\"Graphite\"\n  />\n</WorkspaceStory>;",
+          "template": [
+            "const LongMenu = (args, { id }) => <WorkspaceStory id={id}>\n  <Workspace",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n    key={JSON.stringify(args)}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "initialPath",
+              "text": "\n    initialPath=\"/setup/settings\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "role",
+              "text": "\n    role=\"admin\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "scenario",
+              "text": "\n    scenario=\"Normal\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "collapsed",
+              "text": "\n    collapsed={false}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": "\n    palette=\"Graphite\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "initialPath",
+                "role",
+                "scenario",
+                "collapsed",
+                "palette"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n</WorkspaceStory>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}

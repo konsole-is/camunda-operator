@@ -1,0 +1,332 @@
+{
+  "components": {
+    "concepts-workspace": {
+      "id": "concepts-workspace",
+      "path": "./src/components/concepts/workspace.stories.tsx",
+      "name": "Workspace",
+      "description": "Workspace renders sample pages inside the Graphite preview. Pass an app\npath as initialPath. Return a page from renderPage for each path your\nstory supplies and null to use the built-in examples for other paths.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Workspace",
+        "exportName": "Workspace",
+        "filePath": "src/components/concepts/workspace.tsx",
+        "props": {
+          "initialPath": {
+            "name": "initialPath",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"/fleet\""
+            },
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          },
+          "role": {
+            "name": "role",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"admin\" | \"cluster-manager\" | \"local\"",
+              "value": [
+                {
+                  "value": "\"admin\""
+                },
+                {
+                  "value": "\"cluster-manager\""
+                },
+                {
+                  "value": "\"local\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"admin\""
+            },
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          },
+          "scenario": {
+            "name": "scenario",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"Busy\" | \"Conflict\" | \"Direct\" | \"Empty\" | \"Expired\" | \"Git\" | \"Loading\" | \"No environments\" | \"Normal\" | \"Partial\" | \"Quiet\" | \"Read only\" | \"Stale\" | \"Unreadable\"",
+              "value": [
+                {
+                  "value": "\"Busy\""
+                },
+                {
+                  "value": "\"Conflict\""
+                },
+                {
+                  "value": "\"Direct\""
+                },
+                {
+                  "value": "\"Empty\""
+                },
+                {
+                  "value": "\"Expired\""
+                },
+                {
+                  "value": "\"Git\""
+                },
+                {
+                  "value": "\"Loading\""
+                },
+                {
+                  "value": "\"No environments\""
+                },
+                {
+                  "value": "\"Normal\""
+                },
+                {
+                  "value": "\"Partial\""
+                },
+                {
+                  "value": "\"Quiet\""
+                },
+                {
+                  "value": "\"Read only\""
+                },
+                {
+                  "value": "\"Stale\""
+                },
+                {
+                  "value": "\"Unreadable\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"Normal\""
+            },
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          },
+          "collapsed": {
+            "name": "collapsed",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          },
+          "palette": {
+            "name": "palette",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"Graphite\" | \"Navy\"",
+              "value": [
+                {
+                  "value": "\"Graphite\""
+                },
+                {
+                  "value": "\"Navy\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"Graphite\""
+            },
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          },
+          "renderPage": {
+            "name": "renderPage",
+            "required": false,
+            "type": {
+              "name": "(path: string) => ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "parent": {
+              "name": "Props",
+              "fileName": "src/components/concepts/workspace.tsx"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/workspace.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "initialPath": {
+          "name": "initialPath",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"/fleet\""
+            }
+          }
+        },
+        "role": {
+          "name": "role",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"admin\" | \"cluster-manager\" | \"local\"",
+            "name": "enum",
+            "value": [
+              "admin",
+              "cluster-manager",
+              "local"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"admin\" | \"cluster-manager\" | \"local\""
+            },
+            "defaultValue": {
+              "summary": "\"admin\""
+            }
+          }
+        },
+        "scenario": {
+          "name": "scenario",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"Busy\" | \"Conflict\" | \"Direct\" | \"Empty\" | \"Expired\" | \"Git\" | \"Loading\" | \"No environments\" | \"Normal\" | \"Partial\" | \"Quiet\" | \"Read only\" | \"Stale\" | \"Unreadable\"",
+            "name": "enum",
+            "value": [
+              "Busy",
+              "Conflict",
+              "Direct",
+              "Empty",
+              "Expired",
+              "Git",
+              "Loading",
+              "No environments",
+              "Normal",
+              "Partial",
+              "Quiet",
+              "Read only",
+              "Stale",
+              "Unreadable"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"Busy\" | \"Conflict\" | \"Direct\" | \"Empty\" | \"Expired\" | \"Git\" | \"Loading\" | \"No environments\" | \"Normal\" | \"Partial\" | \"Quiet\" | \"Read only\" | \"Stale\" | \"Unreadable\""
+            },
+            "defaultValue": {
+              "summary": "\"Normal\""
+            }
+          }
+        },
+        "collapsed": {
+          "name": "collapsed",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        },
+        "palette": {
+          "name": "palette",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"Graphite\" | \"Navy\"",
+            "name": "enum",
+            "value": [
+              "Graphite",
+              "Navy"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"Graphite\" | \"Navy\""
+            },
+            "defaultValue": {
+              "summary": "\"Graphite\""
+            }
+          }
+        },
+        "renderPage": {
+          "name": "renderPage",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(path: string) => ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "(path: string) => ReactNode"
+            }
+          }
+        }
+      }
+    }
+  }
+}
