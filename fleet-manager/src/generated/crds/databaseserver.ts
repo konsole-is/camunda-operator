@@ -85,8 +85,8 @@ export interface DatabaseServerSpec {
    */
   instances?: number;
   /**
-   * ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.
-   * An explicit version on this server wins.
+   * ManagementReleaseRef names the CamundaManagementRelease that supplies the initial
+   * PostgreSQL major when version is absent. The server ignores the release after selection.
    */
   managementReleaseRef?: string;
   /**
@@ -130,9 +130,8 @@ export interface DatabaseServerSpec {
     retentionDays: number;
   };
   /**
-   * ReleaseRef names a cluster-scoped CamundaRelease that provides the
-   * PostgreSQL major version. A version on the server wins over the
-   * release.
+   * ReleaseRef names the cluster-scoped CamundaRelease that supplies the initial
+   * PostgreSQL major when version is absent. The server ignores the release after selection.
    */
   releaseRef?: string;
   /**
@@ -221,18 +220,16 @@ export interface DatabaseServerSpec {
    */
   suspend?: boolean;
   /**
-   * Version is the PostgreSQL major version to run, as a number such as
-   * "17". The server refuses a version below 14, also when it comes from
-   * the release. 14 is the lowest PostgreSQL major of the Camunda minors
-   * that the operator supports. A CamundaCluster on a minor with a higher
-   * floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL
-   * 15 or later. Required unless the release provides it.
+   * Version sets the initial PostgreSQL major, such as "17". It overrides either
+   * release. A new server needs this field unless a release supplies the major.
+   * The server refuses a major below 14, even from a release. This is the lowest
+   * major that the supported Camunda minors allow. A CamundaCluster refuses a
+   * server below the minimum for its minor. Camunda 8.10 needs PostgreSQL 15 or later.
    *
-   * The major version of a running server cannot change. The server
-   * refuses another major version, higher or lower, with Ready reason
-   * VersionChangeRefused. The server then keeps the major version it has.
-   * The same applies to a new major version from a release. To run another
-   * major version, create a new server and move the data to it.
+   * The server saves the choice before it creates storage. You can then omit
+   * this field. Later edits cannot change the major. A conflicting version gives the Ready reason
+   * VersionChangeRefused. Remove it or set it to the current major.
+   * Reapplying the original manifest leaves the current major in use.
    */
   version?: string;
 }
@@ -290,6 +287,16 @@ export interface DatabaseServerStatus {
    * example size.instanceClass.
    */
   ignoredFields?: string[];
+  /**
+   * InitialVersion is the PostgreSQL major that the class controller saved before
+   * provisioning. It stays the same even if the running major changes.
+   */
+  initialVersion?: string;
+  /**
+   * InitialVersionExplicit is true if spec.version supplied initialVersion.
+   * Otherwise the server took the initial major from a release.
+   */
+  initialVersionExplicit?: boolean;
   /**
    * ObjectStorageRefs lists the ObjectStorageConfigs, in the namespace of
    * the server, whose buckets hold backups of the server. A bucket stays
@@ -384,11 +391,8 @@ export interface DatabaseServerStatus {
     targetTime: string;
   };
   /**
-   * Version is the PostgreSQL major version that the server runs, as a
-   * number such as "17". It comes from the server or from its release.
-   * While the server refuses a version change, it shows the major version
-   * of the data directory. It is empty until the controller of the class
-   * resolves the references of the server for the first time.
+   * Version is the last PostgreSQL major that the provider confirmed for the data
+   * directory. It stays empty until the first observation and survives suspension.
    */
   version?: string;
 }

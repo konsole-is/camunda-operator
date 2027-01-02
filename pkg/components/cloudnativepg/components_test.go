@@ -237,6 +237,25 @@ func TestDatabaseServerGoldenRealistic(t *testing.T) {
 	assertDatabaseServerGoldens(t, "realistic", goldenRealisticDatabaseServer(), nil)
 }
 
+// TestDatabaseServerGoldenReappliedVersion pins the saved majors and the image after a manifest replay.
+func TestDatabaseServerGoldenReappliedVersion(t *testing.T) {
+	t.Parallel()
+
+	f := goldenMinimalDatabaseServer()
+	f.server.Status.InitialVersion = "17"
+	f.server.Status.InitialVersionExplicit = true
+	f.server.Status.Version = "18"
+	f.server.Spec.Version = "17"
+	server, values := f.resolve(t)
+
+	cluster, _, err := ClusterComponent(server, values, requestedOf(values), nil, "", "", 0)
+	require.NoError(t, err)
+	golden.AssertComponentYAML(
+		t, filepath.Join("testdata", "golden", "reapplied-version", "cluster.yaml"), cluster,
+		golden.WithScheme(goldenScheme(t)), golden.Update(*updateGolden),
+	)
+}
+
 // TestClusterRejectsPlaintext checks that tuning and recovery preserve both TLS rules.
 func TestClusterRejectsPlaintext(t *testing.T) {
 	t.Parallel()

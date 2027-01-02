@@ -675,7 +675,7 @@ _Appears in:_
 | `console` _[ManagementAppRelease](#managementapprelease)_ | Console supplies Console on 8.9. |  | Optional: \{\} <br /> |
 | `webModeler` _[ManagementWebRelease](#managementwebrelease)_ | WebModeler supplies Web Modeler on 8.9. |  | Optional: \{\} <br /> |
 | `hub` _[ManagementWebRelease](#managementwebrelease)_ | Hub supplies Camunda Hub on 8.10. |  | Optional: \{\} <br /> |
-| `databaseServer` _[ManagementDatabaseRelease](#managementdatabaserelease)_ | DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it. |  | Optional: \{\} <br /> |
+| `databaseServer` _[ManagementDatabaseRelease](#managementdatabaserelease)_ | DatabaseServer supplies the default PostgreSQL major for new built-in servers. External databases ignore it. |  | Optional: \{\} <br /> |
 | `images` _[ManagementReleaseImages](#managementreleaseimages)_ | Images pins a full image by tag or digest. An inline version that differs from this release skips its pin. |  | Optional: \{\} <br /> |
 
 
@@ -820,8 +820,8 @@ versions, the pinned images, and the environment that a version needs. It
 has no controller, creates nothing, and reports no status. A
 CamundaCluster, a SearchServer, and a DatabaseServer each read it through
 their releaseRef. A CamundaCluster merges it over its preset and under its
-own spec. A SearchServer and a DatabaseServer take their version from it,
-and their own version wins.
+own spec. A SearchServer takes its default version from the release.
+A DatabaseServer uses the default only to select its initial major.
 
 
 
@@ -854,7 +854,7 @@ _Appears in:_
 | `version` _string_ | Version is the Camunda version of the orchestration cluster processes,<br />as a full semantic version. A cluster that references the release<br />refuses an effective version whose minor the operator does not support.<br />Its own spec.version wins over this value. |  | Pattern: `^\d+\.\d+\.\d+$` <br />Required: \{\} <br /> |
 | `connectors` _[ReleaseConnectorsSpec](#releaseconnectorsspec)_ | Connectors holds the version and the environment of the connectors<br />runtime. |  | Optional: \{\} <br /> |
 | `searchServer` _[ReleaseSearchServerSpec](#releasesearchserverspec)_ | SearchServer holds the versions of the search servers of this release,<br />one for each search engine. A SearchServer takes the version of its<br />engine through its releaseRef. |  | Optional: \{\} <br /> |
-| `databaseServer` _[ReleaseDatabaseServerSpec](#releasedatabaseserverspec)_ | DatabaseServer holds the version of the PostgreSQL servers of this<br />release. A DatabaseServer takes it through its releaseRef. |  | Optional: \{\} <br /> |
+| `databaseServer` _[ReleaseDatabaseServerSpec](#releasedatabaseserverspec)_ | DatabaseServer supplies the default PostgreSQL major for new servers that name this release. |  | Optional: \{\} <br /> |
 | `images` _[ReleaseImagesSpec](#releaseimagesspec)_ | Images replaces the image reference of a process. The operator uses an<br />entry as it is, with its tag or digest. It changes only the image that<br />the operator pulls. The operator still uses the version above for the<br />version rules, the downgrade rule, and the environment that it<br />computes. |  | Optional: \{\} <br /> |
 | `extraEnv` _[EnvVar](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envvar-v1-core) array_ | ExtraEnv are extra environment variables of every workload. The entries<br />merge by name over the preset entries and under the cluster entries. |  | Optional: \{\} <br /> |
 | `extraEnvFrom` _[EnvFromSource](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#envfromsource-v1-core) array_ | ExtraEnvFrom are extra environment sources (ConfigMaps, Secrets) of<br />every workload. They follow the preset sources and precede the cluster<br />sources. |  | Optional: \{\} <br /> |
@@ -1670,10 +1670,10 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `managementReleaseRef` _string_ | ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.<br />An explicit version on this server wins. |  | MinLength: 1 <br />Optional: \{\} <br /> |
+| `managementReleaseRef` _string_ | ManagementReleaseRef names the CamundaManagementRelease that supplies the initial<br />PostgreSQL major when version is absent. The server ignores the release after selection. |  | MinLength: 1 <br />Optional: \{\} <br /> |
 | `class` _string_ | Class names the cluster-scoped DatabaseServerClass of the server. The<br />controller that the class names provides the server. Class cannot<br />change after the server is created. |  | MaxLength: 253 <br />MinLength: 1 <br />Pattern: `^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$` <br />Required: \{\} <br /> |
-| `releaseRef` _string_ | ReleaseRef names a cluster-scoped CamundaRelease that provides the<br />PostgreSQL major version. A version on the server wins over the<br />release. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the PostgreSQL major version to run, as a number such as<br />"17". The server refuses a version below 14, also when it comes from<br />the release. 14 is the lowest PostgreSQL major of the Camunda minors<br />that the operator supports. A CamundaCluster on a minor with a higher<br />floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL<br />15 or later. Required unless the release provides it.<br />The major version of a running server cannot change. The server<br />refuses another major version, higher or lower, with Ready reason<br />VersionChangeRefused. The server then keeps the major version it has.<br />The same applies to a new major version from a release. To run another<br />major version, create a new server and move the data to it. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
+| `releaseRef` _string_ | ReleaseRef names the cluster-scoped CamundaRelease that supplies the initial<br />PostgreSQL major when version is absent. The server ignores the release after selection. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version sets the initial PostgreSQL major, such as "17". It overrides either<br />release. A new server needs this field unless a release supplies the major.<br />The server refuses a major below 14, even from a release. This is the lowest<br />major that the supported Camunda minors allow. A CamundaCluster refuses a<br />server below the minimum for its minor. Camunda 8.10 needs PostgreSQL 15 or later.<br />The server saves the choice before it creates storage. You can then omit<br />this field. Later edits cannot change the major. A conflicting version gives the Ready reason<br />VersionChangeRefused. Remove it or set it to the current major.<br />Reapplying the original manifest leaves the current major in use. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
 | `size` _[ServerSize](#serversize)_ | Size is the size of each database instance. A class reads one form of<br />it. A class that runs the database in pods reads size.resources. A class<br />that orders a managed database reads size.instanceClass. A server that<br />lacks the form of its class is not Ready, with the reason<br />SizeFormMissing. An amount must not be negative, and a limit must not be<br />less than its request. |  | Optional: \{\} <br /> |
 | `instances` _integer_ | Instances is the number of database instances. Defaults to 1. One<br />instance has no failover. If its node goes away, the server is down<br />until the volume is attached again. |  | Minimum: 1 <br />Optional: \{\} <br /> |
 | `storage` _[ServerStorage](#serverstorage)_ | Storage is the storage of each database instance. A managed database<br />can run without it. Storage cannot be removed once set. |  | Optional: \{\} <br /> |
@@ -1699,7 +1699,9 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `observedGeneration` _integer_ | ObservedGeneration is the last generation that the controller of the<br />class processed. |  | Optional: \{\} <br /> |
-| `version` _string_ | Version is the PostgreSQL major version that the server runs, as a<br />number such as "17". It comes from the server or from its release.<br />While the server refuses a version change, it shows the major version<br />of the data directory. It is empty until the controller of the class<br />resolves the references of the server for the first time. |  | Optional: \{\} <br /> |
+| `initialVersion` _string_ | InitialVersion is the PostgreSQL major that the class controller saved before<br />provisioning. It stays the same even if the running major changes. |  | Optional: \{\} <br /> |
+| `initialVersionExplicit` _boolean_ | InitialVersionExplicit is true if spec.version supplied initialVersion.<br />Otherwise the server took the initial major from a release. |  | Optional: \{\} <br /> |
+| `version` _string_ | Version is the last PostgreSQL major that the provider confirmed for the data<br />directory. It stays empty until the first observation and survives suspension. |  | Optional: \{\} <br /> |
 | `ignoredFields` _string array_ | IgnoredFields lists each field of the spec that is set and that the<br />class of the server does not use. Each entry is a path from spec, for<br />example size.instanceClass. |  | Optional: \{\} <br /> |
 | `parameters` _object (keys:string, values:string)_ | Parameters are the PostgreSQL parameters that the controller of the<br />class gives to its provider. They are the class defaults with<br />spec.parameters over them, without the names that ParametersReady reports<br />as refused or not applied. It can hold more names than spec.parameters. |  | Optional: \{\} <br /> |
 | `reachableFrom` _[Time](https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#time-v1-meta)_ | ReachableFrom is the start of the latest span in which a point-in-time<br />restore of the server can reach points without a break. reachableUntil<br />is the end of this span. A restore can reach some older points too, but<br />a gap lies between those and this span. A restore also cannot reach a<br />point older than spec.pitr.retentionDays. It is unset while no backup<br />can serve a restore. |  | Optional: \{\} <br /> |
@@ -2967,7 +2969,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is a PostgreSQL major such as "17". A running server refuses a major change. |  | Pattern: `^\d+$` <br /> |
+| `version` _string_ | Version is the initial PostgreSQL major, such as "17". An explicit spec.version on the server wins.<br />Once the server saves its choice, changes to this release have no effect on that choice. |  | Pattern: `^\d+$` <br /> |
 
 
 #### ManagementDowngrade
@@ -3831,7 +3833,7 @@ _Appears in:_
 
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
-| `version` _string_ | Version is the PostgreSQL major version of the servers of this release,<br />as a number such as "17". A server that references the release refuses<br />an effective version below 14. Its own spec.version wins over this<br />value. A server that already runs another major version refuses the<br />change and keeps its major version. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
+| `version` _string_ | Version is the initial PostgreSQL major, such as "17". A server refuses a major below 14.<br />An explicit spec.version on the server wins. Once the server saves its choice,<br />changes to this release have no effect on that choice. |  | Pattern: `^\d+$` <br />Optional: \{\} <br /> |
 
 
 #### ReleaseEnvSpec

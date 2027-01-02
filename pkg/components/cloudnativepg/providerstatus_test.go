@@ -33,8 +33,10 @@ import (
 // fullProviderStatus sets every field of ProviderStatus.
 func fullProviderStatus() ProviderStatus {
 	return ProviderStatus{
-		Cluster:          "orders-db-r1",
-		SystemIdentifier: "7412345678901234567",
+		Cluster:           "orders-db-r1",
+		ClusterUID:        "active",
+		PendingWithdrawal: "orders-db-r2",
+		SystemIdentifier:  "7412345678901234567",
 		Archive: &ArchiveState{
 			History: []ArchiveRecord{{
 				ServerName:       "orders-db",
@@ -53,9 +55,12 @@ func fullProviderStatus() ProviderStatus {
 		},
 		Volumes: []v1.VolumeStatus{{Name: "orders-db-r1-1", Capacity: resource.MustParse("20Gi")}},
 		Recovery: &RecoveryProgress{
-			RequestID:       "request-1",
-			Cluster:         "orders-db-r1",
-			PreviousCluster: "orders-db",
+			RequestID:                "request-1",
+			Cluster:                  "orders-db-r1",
+			ClusterUID:               "recovered",
+			PreviousCluster:          "orders-db",
+			PreviousClusterUID:       "original",
+			PreviousSystemIdentifier: "7412345678901234566",
 			Archive: &RecoveryArchiveRef{
 				ServerName:          "orders-db",
 				ObjectStorageRef:    "orders-backups",
@@ -91,7 +96,16 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 	var keys map[string]any
 	require.NoError(t, json.Unmarshal(server.Status.Provider.Raw, &keys))
 	assert.ElementsMatch(
-		t, []string{"cluster", "systemIdentifier", "archive", "volumes", "recovery", "rejectedParameters"},
+		t, []string{
+			"cluster",
+			"clusterUID",
+			"pendingWithdrawal",
+			"systemIdentifier",
+			"archive",
+			"volumes",
+			"recovery",
+			"rejectedParameters",
+		},
 		mapKeys(keys),
 	)
 	assert.ElementsMatch(
@@ -102,7 +116,10 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 		t, []string{"history", "boundary", "reachableFrom"}, mapKeys(keys["archive"].(map[string]any)),
 	)
 	assert.ElementsMatch(
-		t, []string{"requestID", "cluster", "previousCluster", "archive", "closedSegment"},
+		t, []string{
+			"requestID", "cluster", "clusterUID", "previousCluster", "previousClusterUID",
+			"previousSystemIdentifier", "archive", "closedSegment",
+		},
 		mapKeys(keys["recovery"].(map[string]any)),
 	)
 }
@@ -148,20 +165,25 @@ func TestServerRoundTripsThroughTheStatus(t *testing.T) {
 	server := &Server{
 		DatabaseServer:     resolveServer(),
 		Cluster:            state.Cluster,
+		ClusterUID:         state.ClusterUID,
+		PendingWithdrawal:  state.PendingWithdrawal,
 		SystemIdentifier:   state.SystemIdentifier,
 		Archive:            state.Archive,
 		Volumes:            state.Volumes,
 		RejectedParameters: state.RejectedParameters,
 		Recovery: &Recovery{
-			RequestID:       "request-1",
-			Contract:        "orders-db",
-			RequestedBy:     "orders/pitr-1",
-			TargetTime:      "2026-08-05T00:00:00Z",
-			Cluster:         state.Recovery.Cluster,
-			PreviousCluster: state.Recovery.PreviousCluster,
-			Archive:         state.Recovery.Archive,
-			StartedAt:       new(atTime("2026-08-12T00:00:00Z")),
-			ClosedSegment:   state.Recovery.ClosedSegment,
+			RequestID:                "request-1",
+			Contract:                 "orders-db",
+			RequestedBy:              "orders/pitr-1",
+			TargetTime:               "2026-08-05T00:00:00Z",
+			Cluster:                  state.Recovery.Cluster,
+			ClusterUID:               state.Recovery.ClusterUID,
+			PreviousCluster:          state.Recovery.PreviousCluster,
+			PreviousClusterUID:       state.Recovery.PreviousClusterUID,
+			PreviousSystemIdentifier: state.Recovery.PreviousSystemIdentifier,
+			Archive:                  state.Recovery.Archive,
+			StartedAt:                new(atTime("2026-08-12T00:00:00Z")),
+			ClosedSegment:            state.Recovery.ClosedSegment,
 		},
 	}
 	require.NoError(t, server.WriteStatus())
@@ -218,12 +240,16 @@ func TestServerDeepCopySharesNoMemory(t *testing.T) {
 	state := fullProviderStatus()
 	server := &Server{
 		DatabaseServer:     resolveServer(),
+		ClusterUID:         state.ClusterUID,
+		PendingWithdrawal:  state.PendingWithdrawal,
 		Archive:            state.Archive,
 		Recovery:           &Recovery{RequestID: "request-1", Archive: state.Recovery.Archive},
 		RejectedParameters: state.RejectedParameters,
 	}
 
 	copied := server.DeepCopy()
+	assert.Equal(t, server.ClusterUID, copied.ClusterUID)
+	assert.Equal(t, server.PendingWithdrawal, copied.PendingWithdrawal)
 	copied.RejectedParameters["max_connections"] = RejectedParameter{Value: "x"}
 	assert.NotContains(t, server.RejectedParameters, "max_connections")
 	copied.Name = "changed"

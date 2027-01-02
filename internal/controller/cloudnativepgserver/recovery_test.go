@@ -296,7 +296,7 @@ func clusterRole(g Gomega, server *v1.DatabaseServer, name string) string {
 //
 // It waits for the contract to name the recovered server first. A probe
 // recorded against the endpoint of before the rollback says nothing about the
-// one after it, and the server reads the generation to tell the two apart.
+// one after it. The probe records the endpoint and the admin Secret it used.
 func probeContract(server *v1.DatabaseServer) {
 	GinkgoHelper()
 
@@ -325,10 +325,11 @@ func probeAnyEndpoint(server *v1.DatabaseServer) {
 func writeSuccessfulProbe(g Gomega, contract *v1.DatabaseServerConfig) {
 	GinkgoHelper()
 
-	contract.Status.SystemIdentifier = recoveredSystemIdentifier
-	conditions.Stage(contract, conditions.Ready(
-		metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server", contract.Generation,
-	))
+	key := client.ObjectKey{Namespace: contract.Namespace, Name: contract.Spec.AdminCredentialsSecretRef.Name}
+	var secret corev1.Secret
+	g.Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
+	recordRecoveryProbe(contract, recoveredSystemIdentifier)
+	contract.Status.ProbedSecretVersion = secret.ResourceVersion
 	g.Expect(k8sClient.Status().Update(ctx, contract)).To(Succeed())
 }
 
@@ -467,8 +468,8 @@ func readBackOffContract(status *components.Server) bool {
 	return status.Recovery != nil && status.Recovery.PreviousCluster == ""
 }
 
-// expectLastRecovery waits until the contract publishes an outcome with the
-// given result and the server records it, and returns the outcome.
+// expectLastRecovery waits for the published and recorded outcome. After
+// completion it simulates the probe of the new contract generation.
 func expectLastRecovery(server *v1.DatabaseServer, result v1.RecoveryResult) *v1.RecoveryOutcome {
 	GinkgoHelper()
 
@@ -487,8 +488,12 @@ func expectLastRecovery(server *v1.DatabaseServer, result v1.RecoveryResult) *v1
 		recorded := providerState(reconciledServer(server)).Recovery
 		g.Expect(recorded).NotTo(BeNil())
 		g.Expect(recorded.RequestID).To(Equal(outcome.RequestID))
+		g.Expect(recorded.CompletedAt).To(Equal(&outcome.CompletedAt))
 	}, timeout, interval).Should(Succeed())
 
+	if result == v1.RecoveryResultCompleted {
+		probeAnyEndpoint(server)
+	}
 	return outcome
 }
 
@@ -774,6 +779,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("removing the cluster and the base backup schedule it replaced")
+		probeAnyEndpoint(server)
 		expectGone(client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}, &cnpgv1.Cluster{})
 		Expect(k8sClient.Get(
 			ctx, client.ObjectKey{Namespace: server.Namespace, Name: "camunda-postgres"}, &corev1.ServiceAccount{},
@@ -1271,6 +1277,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(outcome.RequestID).To(Equal(first.RequestID))
 			g.Expect(outcome.Result).To(Equal(v1.RecoveryResultCompleted))
 		}, timeout, interval).Should(Succeed())
+		probeAnyEndpoint(server)
 
 		completeBaseBackup(reconciledServer(server), "base-2", metav1.Now())
 		Eventually(func(g Gomega) {
@@ -1712,18 +1719,147 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("restores from the archive without recreating a missing source as an empty database", func() {
+		server, from := archivingServer()
+		key := client.ObjectKeyFromObject(server)
+		original := mustCluster(Default, key)
+		Expect(k8sClient.Delete(ctx, original)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+
+		request := askForRecovery(server, from.Add(time.Hour))
+		expectRecoveryCluster(server)
+		expectAbsent(server, server.Name)
+		Expect(providerState(reconciledServer(server)).SystemIdentifier).To(Equal(original.Status.SystemID))
+
+		recoverySucceeds(server)
+		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))
+		expectAbsent(server, server.Name)
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(recoveryHost(server)))
+	})
+
+	It("recreates a lost contract on the verified original when the replacement fails", func() {
+		server, from := archivingServer()
+		original := publishedContract(Default, server).Spec
+		request := askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		bringRecoveryClusterUp(server, name)
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(recoveryHost(server)))
+		}, timeout, interval).Should(Succeed())
+
+		By("losing the contract and the replacement before the next recovery check")
+		liveReads.denyContract(contractKey(server))
+		DeferCleanup(liveReads.denyContract, client.ObjectKey{})
+		setRecoveryClusterPhase(server, name, cnpgv1.PhaseUnrecoverable, recoveredSystemIdentifier)
+		ca := writeCertificates(server, server.Name)
+		Expect(k8sClient.Delete(ctx, ca)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, publishedContract(Default, server))).To(Succeed())
+		liveReads.denyContract(client.ObjectKey{})
+
+		By("keeping the cutover record until the original endpoint can prove its identity")
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal(name))
+		Expect(k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{})).
+			To(MatchError(apierrors.IsNotFound, "not found"))
+		ca.ObjectMeta = metav1.ObjectMeta{Name: ca.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, ca)).To(Succeed())
+		Expect(expectLastRecovery(server, v1.RecoveryResultFailed).RequestID).To(Equal(request.RequestID))
+		restored := publishedContract(Default, server).Spec
+		Expect(restored.Host).To(Equal(original.Host))
+		Expect(restored.CASecretRef).To(Equal(original.CASecretRef))
+		Expect(restored.AdminCredentialsSecretRef).To(Equal(original.AdminCredentialsSecretRef))
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal(server.Name))
+		Expect(mustCluster(Default, client.ObjectKeyFromObject(server)).DeletionTimestamp).To(BeNil())
+	})
+
+	It("keeps the original endpoint until the cutover identities reach status", func() {
+		server, from := archivingServer()
+		request := askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		original := publishedContract(Default, server)
+		attempted := objectStoreApplies.blockCutover(client.ObjectKeyFromObject(server))
+		DeferCleanup(func() { objectStoreApplies.blockCutover(client.ObjectKey{}) })
+		bringRecoveryClusterUp(server, name)
+		Eventually(attempted, timeout, interval).Should(Receive())
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(original.Spec.Host))
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		state := providerState(reconciledServer(server))
+		Expect(state.Cluster).To(Equal(server.Name))
+		Expect(state.Recovery.ClusterUID).To(BeEmpty())
+
+		By("suspending the server before the next status write can succeed")
+		suspend(server)
+		objectStoreApplies.blockCutover(client.ObjectKey{})
+		outcome := expectLastRecovery(server, v1.RecoveryResultFailed)
+		Expect(outcome.RequestID).To(Equal(request.RequestID))
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(original.Spec.Host))
+		Expect(mustCluster(Default, client.ObjectKeyFromObject(server)).DeletionTimestamp).To(BeNil())
+	})
+
+	It("waits to suspend until a fresh probe permits source cleanup", func() {
+		server, from := archivingServer()
+		request := askForRecovery(server, from.Add(time.Hour))
+		recoverySucceeds(server)
+		record := expectAnsweredRecovery(server, request.RequestID)
+		Expect(record.Result).To(Equal(v1.RecoveryResultCompleted))
+		previous := client.ObjectKeyFromObject(server)
+		active := client.ObjectKey{Namespace: server.Namespace, Name: record.Cluster}
+
+		By("rotating the credentials while the completion still needs a current probe")
+		var secret corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: active.Name + "-superuser"}
+		Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
+		secret.Data["password"] = []byte("rotated")
+		Expect(k8sClient.Update(ctx, &secret)).To(Succeed())
+		suspend(server)
+		Eventually(func(g Gomega) {
+			latest := reconciledServer(server)
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
+			g.Expect(mustCluster(g, active).Annotations).To(HaveKeyWithValue("cnpg.io/hibernation", "off"))
+			g.Expect(mustCluster(g, previous).UID).To(Equal(record.PreviousClusterUID))
+			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, previous, &cnpgv1.ScheduledBackup{}))).To(BeTrue())
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, string(component.PendingSuspension))
+
+		By("guarding the first backup and reporting a WAL outage while the replacement still runs")
+		latest := reconciledServer(server)
+		stoppedAt := metav1.NewTime(metav1.Now().Rfc3339Copy().Add(-2 * components.ArchiveOutageGracePeriod))
+		completeBaseBackup(latest, "base-2", stoppedAt)
+		Eventually(func(g Gomega) {
+			g.Expect(archiveHistory(server)).To(HaveLen(2))
+		}, timeout, interval).Should(Succeed())
+		reportArchiving(latest, metav1.ConditionFalse, stoppedAt)
+		expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionFalse, v1.ReasonArchiveFailing)
+		Eventually(func(g Gomega) {
+			history := archiveHistory(server)
+			g.Expect(history).To(HaveLen(2))
+			g.Expect(history[1].ServerName).To(Equal(active.Name))
+			g.Expect(history[1].UnverifiedFrom).NotTo(BeNil())
+			g.Expect(history[1].UnverifiedFrom.Time).To(BeTemporally("==", stoppedAt.Time))
+		}, timeout, interval).Should(Succeed())
+		var schedule cnpgv1.ScheduledBackup
+		Expect(k8sClient.Get(ctx, active, &schedule)).To(Succeed())
+		Expect(schedule.Spec.Suspend).To(HaveValue(BeTrue()))
+
+		probeContract(server)
+		expectGone(previous, &cnpgv1.Cluster{})
+		hibernate(reconciledServer(server))
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+	})
+
 	It("finishes a recovery that the spec suspends after the contract moved", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))
 
 		bringRecoveryClusterUp(server, "camunda-r1")
-		Eventually(func() string {
-			return providerState(reconciledServer(server)).Cluster
-		}, timeout, interval).Should(Equal("camunda-r1"))
+		host := recoveryHost(server)
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
 
-		// Past the cutover the contract already names the recovered server and
-		// the old cluster is on its way out. Refusing here leaves the server
-		// on a cluster nothing points at.
+		// The original stays until the probe confirms the new endpoint.
 		suspend(server)
 
 		probeContract(server)
@@ -1731,14 +1867,56 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectGone(client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}, &cnpgv1.Cluster{})
 	})
 
+	It("rejects a recreated original when the replacement fails", func() {
+		server, from := archivingServer()
+		askForRecovery(server, from.Add(time.Hour))
+		bringRecoveryClusterUp(server, "camunda-r1")
+		host := "camunda-r1-rw." + server.Namespace + ".svc"
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
+
+		By("recreating the original under a different UID with the same owner, major and system identifier")
+		key := client.ObjectKeyFromObject(server)
+		original := mustCluster(Default, key)
+		Expect(k8sClient.Delete(ctx, original)).To(Succeed())
+		expectGone(key, &cnpgv1.Cluster{})
+		recreated := &cnpgv1.Cluster{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: key.Name, Namespace: key.Namespace,
+				Labels: original.Labels, OwnerReferences: original.OwnerReferences,
+			},
+			Spec: original.Spec,
+		}
+		Expect(k8sClient.Create(ctx, recreated)).To(Succeed())
+		Expect(recreated.UID).NotTo(Equal(original.UID))
+		recreated.Status = original.Status
+		Expect(k8sClient.Status().Update(ctx, recreated)).To(Succeed())
+
+		By("losing the replacement and its CA before the probe")
+		Expect(k8sClient.Delete(ctx, writeCertificates(server, "camunda-r1"))).To(Succeed())
+		setRecoveryClusterPhase(server, "camunda-r1", cnpgv1.PhaseUnrecoverable, recoveredSystemIdentifier)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(mustCluster(g, key).ResourceVersion).To(Equal(recreated.ResourceVersion))
+			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(host))
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+			g.Expect(providerState(reconciledServer(server)).Recovery.PreviousClusterUID).To(Equal(original.UID))
+		}, "2s", interval).Should(Succeed())
+	})
+
 	It("gives the server back to the cluster it came from when the new one fails", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))
 
 		bringRecoveryClusterUp(server, "camunda-r1")
-		Eventually(func() string {
-			return providerState(reconciledServer(server)).Cluster
-		}, timeout, interval).Should(Equal("camunda-r1"))
+		host := recoveryHost(server)
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
 
 		// It broke after the contract moved to it. The cluster it replaced is
 		// still there and still holds the data, so that is where the server
@@ -1751,6 +1929,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Eventually(func(g Gomega) {
 			latest := reconciledServer(server)
 			g.Expect(providerState(latest).Cluster).To(Equal("camunda"))
+			g.Expect(providerState(latest).SystemIdentifier).To(Equal("7000000000000000001"))
 			g.Expect(providerState(latest).Recovery.Cluster).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 
@@ -1796,9 +1975,13 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	It("keeps the original cluster when the probed contract loses its CA before completion", func() {
 		server, from := archivingServer()
+		original := mustCluster(Default, client.ObjectKeyFromObject(server))
+		originalArchive := archiveHistory(server)[0]
+		Expect(originalArchive.ServerName).To(Equal(original.Name))
+		Expect(originalArchive.To).To(BeNil())
+
 		request := askForRecovery(server, from.Add(time.Hour))
 		bringRecoveryClusterUp(server, "camunda-r1")
-		original := mustCluster(Default, client.ObjectKeyFromObject(server))
 
 		By("withdrawing trust on the same contract after the successful probe")
 		withdrawn := make(chan error, 1)
@@ -1824,7 +2007,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectPending := func(g Gomega) {
 			g.Expect(publishedContract(g, server).Spec.PITR.LastRecovery).To(BeNil())
 			g.Expect(providerState(reconciledServer(server)).Recovery.CompletedAt).To(BeNil())
-			g.Expect(archiveHistory(server)[0].To).To(BeNil())
+			g.Expect(archiveHistory(server)).To(ContainElement(originalArchive))
 			g.Expect(mustCluster(g, client.ObjectKeyFromObject(server)).UID).To(Equal(original.UID))
 		}
 		Consistently(expectPending, "1s", interval).Should(Succeed())
@@ -1840,9 +2023,16 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 		Consistently(expectPending, "1s", interval).Should(Succeed())
 
+		By("closing the original archive at the completion time published on retry")
 		Expect(publishedContract(Default, server).Spec.Host).To(Equal(recoveryHost(server)))
 		probeAnyEndpoint(server)
-		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))
+		outcome := expectLastRecovery(server, v1.RecoveryResultCompleted)
+		Expect(outcome.RequestID).To(Equal(request.RequestID))
+		recorded := expectAnsweredRecovery(server, request.RequestID)
+		Expect(recorded.PreviousCluster).To(Equal(original.Name))
+		Expect(recorded.CompletedAt).To(Equal(&outcome.CompletedAt))
+		originalArchive.To = &outcome.CompletedAt
+		Expect(archiveHistory(server)).To(ContainElement(originalArchive))
 		expectGone(client.ObjectKeyFromObject(server), &cnpgv1.Cluster{})
 	})
 
@@ -2355,6 +2545,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecovery(server, from.Add(time.Hour))
 		recoverySucceeds(server)
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
+		expectGone(client.ObjectKeyFromObject(server), &cnpgv1.Cluster{})
 
 		// Two servers can name one contract. The one that loses the race reads
 		// the endpoint of the other, and adopting that name makes it delete
@@ -2474,8 +2665,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Expect(outcome.Message).To(ContainSubstring("suspended"))
 	})
 
-	// The contract is read from the cache, so the object under that name can
-	// have been deleted and created again by the time the answer is written.
+	// A contract can be deleted and recreated under the same name between
+	// the read and the outcome write.
 	// An answer on the replacement answers a request that nobody made on it,
 	// and the replacement can belong to another server.
 	It("answers a recovery only on the contract it read", func() {

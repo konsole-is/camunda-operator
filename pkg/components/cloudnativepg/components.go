@@ -26,6 +26,7 @@ package cloudnativepg
 import (
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,12 @@ const (
 	// superuser Secret that CloudNativePG writes.
 	SuperuserUsernameKey = "username"
 	SuperuserPasswordKey = "password"
+	// InitialVersionAnnotation and InitialVersionExplicitAnnotation preserve the
+	// original choice on the cluster if the server loses status during bootstrap.
+	InitialVersionAnnotation         = "camunda.io/initial-postgres-version"
+	InitialVersionExplicitAnnotation = "camunda.io/initial-postgres-version-explicit"
+	// ConfirmedVersionAnnotation records the last observed major for comparison with the live data after status loss.
+	ConfirmedVersionAnnotation = "camunda.io/confirmed-postgres-version"
 	// RequestedStorageSizeAnnotation and RequestedWALStorageSizeAnnotation
 	// are the annotations of the CloudNativePG cluster that carry the volume
 	// sizes that the server asks for. The cluster keeps a larger volume
@@ -126,14 +133,13 @@ func (r RequestedStorage) annotations() map[string]string {
 //
 // The returned data cells are set only when the component applied the
 // cluster. SystemIdentifier holds the PostgreSQL system identifier that
-// CloudNativePG reports, empty until it has detected one, and the controller
-// mirrors it to status. Applied holds the parameters that the applied cluster
+// CloudNativePG reports, empty until it has detected one. Check it against
+// the saved identity. Applied holds the parameters that the applied cluster
 // carries.
 //
-// blocked is why a cluster of that name is not this component's to apply, from
-// ClusterTakenMessage or RecoveryHoldsClusterMessage, and it is empty when the
-// name is the component's. A guard blocks the apply while it is set, and a
-// taken name is reported by the caller as v1.ReasonClusterTaken.
+// Set blocked when another owner holds the name or an ordinary apply
+// would create an empty database in place of a missing one. The caller
+// reports a taken name as v1.ReasonClusterTaken.
 //
 // A blocked component is never suspended, whatever spec.suspend says. ocf
 // decides suspension before it reaches any guard, and a suspended component
@@ -342,12 +348,21 @@ func cluster(
 	values Resolved,
 	requested RequestedStorage,
 ) *cnpgv1.Cluster {
+	annotations := requested.annotations()
+	if server.Status.InitialVersion != "" {
+		annotations[InitialVersionAnnotation] = server.Status.InitialVersion
+		annotations[InitialVersionExplicitAnnotation] = strconv.FormatBool(server.Status.InitialVersionExplicit)
+	}
+	if server.Status.Version != "" {
+		annotations[ConfirmedVersionAnnotation] = server.Status.Version
+	}
+
 	return &cnpgv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        ClusterName(server),
 			Namespace:   server.Namespace,
 			Labels:      managedLabels(server),
-			Annotations: requested.annotations(),
+			Annotations: annotations,
 		},
 		Spec: cnpgv1.ClusterSpec{
 			Instances:          int(values.Instances),

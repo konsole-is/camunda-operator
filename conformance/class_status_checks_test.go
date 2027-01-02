@@ -171,6 +171,7 @@ func TestServerStatusProblemsReportsEachMissingField(t *testing.T) {
 		"the Ready condition has observedGeneration 1, and the server has generation 2",
 		"status.observedGeneration is 1, and the server has generation 2",
 		`status.version is "16", and spec.version is "17"`,
+		`status.initialVersion is "", and the server started with spec.version "17"`,
 		`status.ignoredFields holds "identity", which the spec does not set`,
 	}
 	assert.Equal(t, want, got)
@@ -181,9 +182,11 @@ func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Generation: 2},
 		Spec:       v1.DatabaseServerSpec{Version: "17", Size: &v1.ServerSize{InstanceClass: "db.t4g.medium"}},
 		Status: v1.DatabaseServerStatus{
-			ObservedGeneration: 2,
-			Version:            "17",
-			IgnoredFields:      []string{"size.instanceClass"},
+			ObservedGeneration:     2,
+			InitialVersion:         "17",
+			InitialVersionExplicit: true,
+			Version:                "17",
+			IgnoredFields:          []string{"size.instanceClass"},
 			Conditions: []metav1.Condition{{
 				Type:               v1.ConditionReady,
 				Status:             metav1.ConditionTrue,
@@ -194,6 +197,16 @@ func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {
 	}
 
 	assert.Empty(t, serverStatusProblems(server, "17"))
+	server.Spec.Version = "017"
+	assert.Empty(t, serverStatusProblems(server, server.Spec.Version))
+
+	server.Spec.Version = "17"
+	server.Status.InitialVersionExplicit = false
+	assert.Equal(
+		t, []string{
+			"status.initialVersionExplicit is false for an explicit spec.version",
+		}, serverStatusProblems(server, "17"),
+	)
 }
 
 func TestMissingNameStaysAValidSettingsNameForAReferenceOfTheLongestName(t *testing.T) {

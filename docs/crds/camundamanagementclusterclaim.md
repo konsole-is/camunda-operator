@@ -212,7 +212,7 @@ kubectl get camundamanagementrelease plane-8-9 -o yaml
 
 Omit `releaseRef` to follow the current default. A change to that default moves the claim. Without either value the claim reports `MissingInput`. The environments the plane serves have no say in this choice.
 
-The claim passes the release name to the plane. It also supplies `releaseRef` to registrations that declare this string parameter. The built-in `management-database-server` takes the PostgreSQL major from `spec.databaseServer.version` of the release. A running server refuses a major change. The existing database option leaves that decision to the database owner.
+The claim passes the release name to the plane. It also supplies `releaseRef` to registrations that declare this string parameter. The built-in `management-database-server` takes the initial PostgreSQL major from `spec.databaseServer.version` of the release. Later release edits leave the saved major unchanged. The existing database option leaves that decision to the database owner.
 
 The alpha claim no longer accepts inline `spec.versions`. Recreate old claims with the new field. Check the [deletion policy](#deletion) first to protect the databases. Only a direct plane can override app versions. See [Confirm a downgrade](camundamanagementrelease.md#confirm-a-downgrade) before selecting lower versions.
 
@@ -325,7 +325,7 @@ When the check passes, the claim reports two conditions.
 
 If either condition blocks the claim, `Ready` takes its reason. The message starts with `requests:` or `managementcluster:`.
 
-Even when both conditions are `True`, the database request can report `Ready=False`. The claim then reports the reason and message from the request. For example, a server that refuses a PostgreSQL major change can keep serving its current databases. Restore the release's previous major or move the data to a new server.
+Even when both conditions are `True`, the database request can report `Ready=False`. The claim then reports the reason and message from the request. For `VersionChangeRefused`, check `spec.version` on the [DatabaseServer](databaseserver.md#the-postgresql-version). A release edit cannot change the saved major.
 
 An access plugin can publish its outputs before the plane has endpoints. The claim uses those outputs to update the plane while the plugin waits for the endpoints.
 

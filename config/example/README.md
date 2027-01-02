@@ -99,12 +99,17 @@ step you take on purpose. `make lint` fails when any version here and the
 matrix entry differ, marker or no marker.
 
 The Camunda, Elasticsearch, and PostgreSQL versions are in the shared release
-[`releases/camunda-release.yaml`](releases/camunda-release.yaml). Every
-`CamundaCluster`, `SearchServer`, and `DatabaseServer` that names it
-takes them, and one edit to that file rolls all of them. An instance that must
-move before the fleet does sets `spec.version`, which wins over the release.
+[`releases/camunda-release.yaml`](releases/camunda-release.yaml).
+A `CamundaCluster` or `SearchServer` that names this release follows its
+version changes unless you set `spec.version` on that resource.
 The `SearchServer` and the `CamundaCluster` of
 `camunda-cluster/elasticsearch` name no release and pin their versions inline.
+
+A new `DatabaseServer` uses `spec.version` if you set it. Otherwise it takes
+the PostgreSQL major from the release it names. The server saves this choice
+before the first pod starts. Later release edits have no effect on the server.
+If you then request a different major in `spec.version`, the server keeps its
+current major and reports `VersionChangeRefused`.
 
 The other versions stay on the instance. `CamundaOptimize` pins its own.
 Management Identity and Hub each carry a patch line of their own on the

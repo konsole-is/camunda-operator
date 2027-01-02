@@ -24,6 +24,7 @@ import (
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -32,11 +33,15 @@ import (
 // status.provider of a server. No reader outside this controller depends on
 // it.
 type ProviderStatus struct {
-	// Cluster is the CloudNativePG cluster that the published contract points
-	// at. It is the name of the server until a recovery replaces it.
+	// Cluster names the selected CloudNativePG cluster. During recovery
+	// the contract can still point at the previous cluster.
 	Cluster string `json:"cluster,omitempty"`
-	// SystemIdentifier is the identity of the PostgreSQL instance behind the
-	// contract, as CloudNativePG reports it. A recovery keeps it.
+	// ClusterUID identifies the active cluster across recovery requests.
+	ClusterUID types.UID `json:"clusterUID,omitempty"`
+	// PendingWithdrawal names a foreign cluster whose endpoint still needs cleanup.
+	PendingWithdrawal string `json:"pendingWithdrawal,omitempty"`
+	// SystemIdentifier is the PostgreSQL identity that CloudNativePG
+	// reports for Cluster. A replacement can have a different identity.
 	SystemIdentifier string `json:"systemIdentifier,omitempty"`
 	// Archive is the state of the continuous archive. It is nil until the
 	// server writes an archive, and the removal of spec.pitr keeps it.
@@ -125,9 +130,15 @@ type RecoveryProgress struct {
 	RequestID string `json:"requestID"`
 	// Cluster is the CloudNativePG cluster that the recovery builds.
 	Cluster string `json:"cluster,omitempty"`
+	// ClusterUID identifies the recovered cluster at cutover.
+	ClusterUID types.UID `json:"clusterUID,omitempty"`
 	// PreviousCluster is the cluster that the contract pointed at before the
 	// recovery moved it.
 	PreviousCluster string `json:"previousCluster,omitempty"`
+	// PreviousClusterUID limits cleanup to the original cluster.
+	PreviousClusterUID types.UID `json:"previousClusterUID,omitempty"`
+	// PreviousSystemIdentifier belongs to PreviousCluster if the cutover fails.
+	PreviousSystemIdentifier string `json:"previousSystemIdentifier,omitempty"`
 	// Archive is the archive that the recovery reads.
 	Archive *RecoveryArchiveRef `json:"archive,omitempty"`
 	// ClosedSegment is the write-ahead log file that the server closed after
@@ -175,18 +186,21 @@ type RecoveryArchiveIdentity struct {
 // RecoveryProgress in one value. A new request replaces it whole, so no
 // progress of an older request stays.
 type Recovery struct {
-	RequestID       string
-	Contract        string
-	RequestedBy     string
-	TargetTime      string
-	Cluster         string
-	PreviousCluster string
-	Archive         *RecoveryArchiveRef
-	StartedAt       *metav1.Time
-	ClosedSegment   string
-	Result          v1.RecoveryResult
-	Message         string
-	CompletedAt     *metav1.Time
+	RequestID                string
+	Contract                 string
+	RequestedBy              string
+	TargetTime               string
+	Cluster                  string
+	ClusterUID               types.UID
+	PreviousCluster          string
+	PreviousClusterUID       types.UID
+	PreviousSystemIdentifier string
+	Archive                  *RecoveryArchiveRef
+	StartedAt                *metav1.Time
+	ClosedSegment            string
+	Result                   v1.RecoveryResult
+	Message                  string
+	CompletedAt              *metav1.Time
 }
 
 // Server is a DatabaseServer of the CloudNativePG controller with the state
@@ -197,12 +211,14 @@ type Recovery struct {
 type Server struct {
 	*v1.DatabaseServer
 
-	// Cluster, SystemIdentifier, Archive, and Volumes are the fields of
-	// ProviderStatus.
-	Cluster          string
-	SystemIdentifier string
-	Archive          *ArchiveState
-	Volumes          []v1.VolumeStatus
+	// Cluster, ClusterUID, PendingWithdrawal, SystemIdentifier, Archive and
+	// Volumes come from ProviderStatus.
+	Cluster           string
+	ClusterUID        types.UID
+	PendingWithdrawal string
+	SystemIdentifier  string
+	Archive           *ArchiveState
+	Volumes           []v1.VolumeStatus
 	// Recovery is the recovery of status.recovery with its progress, or nil
 	// when the server has none.
 	Recovery *Recovery
@@ -222,6 +238,8 @@ func ReadServer(server *v1.DatabaseServer) (*Server, error) {
 	return &Server{
 		DatabaseServer:     server,
 		Cluster:            state.Cluster,
+		ClusterUID:         state.ClusterUID,
+		PendingWithdrawal:  state.PendingWithdrawal,
 		SystemIdentifier:   state.SystemIdentifier,
 		Archive:            state.Archive,
 		Volumes:            state.Volumes,
@@ -249,7 +267,10 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 	}
 	if progress != nil && progress.RequestID == neutral.RequestID {
 		recovery.Cluster = progress.Cluster
+		recovery.ClusterUID = progress.ClusterUID
 		recovery.PreviousCluster = progress.PreviousCluster
+		recovery.PreviousClusterUID = progress.PreviousClusterUID
+		recovery.PreviousSystemIdentifier = progress.PreviousSystemIdentifier
 		recovery.Archive = progress.Archive
 		recovery.ClosedSegment = progress.ClosedSegment
 	}
@@ -263,6 +284,8 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 func (s *Server) WriteStatus() error {
 	state := ProviderStatus{
 		Cluster:            s.Cluster,
+		ClusterUID:         s.ClusterUID,
+		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive,
 		Volumes:            s.Volumes,
@@ -283,11 +306,14 @@ func (s *Server) WriteStatus() error {
 		}
 		if r.Cluster != "" || r.PreviousCluster != "" || r.Archive != nil || r.ClosedSegment != "" {
 			state.Recovery = &RecoveryProgress{
-				RequestID:       r.RequestID,
-				Cluster:         r.Cluster,
-				PreviousCluster: r.PreviousCluster,
-				Archive:         r.Archive,
-				ClosedSegment:   r.ClosedSegment,
+				RequestID:                r.RequestID,
+				Cluster:                  r.Cluster,
+				ClusterUID:               r.ClusterUID,
+				PreviousCluster:          r.PreviousCluster,
+				PreviousClusterUID:       r.PreviousClusterUID,
+				PreviousSystemIdentifier: r.PreviousSystemIdentifier,
+				Archive:                  r.Archive,
+				ClosedSegment:            r.ClosedSegment,
 			}
 		}
 	}
@@ -304,6 +330,8 @@ func (s *Server) DeepCopy() *Server {
 	out := &Server{
 		DatabaseServer:     s.DatabaseServer.DeepCopy(),
 		Cluster:            s.Cluster,
+		ClusterUID:         s.ClusterUID,
+		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive.DeepCopy(),
 		Volumes:            slices.Clone(s.Volumes),

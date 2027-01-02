@@ -37,11 +37,17 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/secretref"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
 const caManager client.FieldOwner = "camunda-operator/cloudnativepgserver-ca"
 
 var errRecoveryCA = errors.New("publishing the recovery CA")
+
+var errMissingRecoveryContract = &conditions.PreCheckFailure{
+	Reason:  string(component.GuardBlocked),
+	Message: "Waiting to restore the original endpoint after the recovery cluster failed",
+}
 
 // heldCheck controls trust renewal and whether this contract determines server readiness.
 type heldCheck struct {
@@ -70,7 +76,22 @@ func (r *Reconciler) clusterForApply(
 		return derivedCluster{}, err
 	}
 	resolved.contract, resolved.contractTaken = contract, taken
-	return r.clusterWithCA(ctx, server, resolved)
+	derived, err := r.clusterWithCA(ctx, server, resolved)
+	if err != nil {
+		return derivedCluster{}, err
+	}
+	if cutOver(server) && derived.cluster != nil && !cnpgcluster.Converged(derived.cluster) &&
+		(contract == nil || contract.Spec.Host != components.ReadWriteHost(server)) {
+		if resolved.caError != nil {
+			return derivedCluster{}, resolved.caError
+		}
+		return derivedCluster{}, &conditions.PreCheckFailure{
+			Reason:  string(component.GuardBlocked),
+			Message: "Waiting for CloudNativePG to report a healthy recovery cluster before switching the endpoint",
+		}
+	}
+
+	return derived, nil
 }
 
 // clusterWithCA can publish the public Secret and sets the CA fields in resolved.
@@ -162,8 +183,17 @@ func (r *Reconciler) checkHeldCA(
 	if check.publicationFailure != nil && published.Spec.Host == components.ReadWriteHost(server) {
 		return r.withdrawHeldCA(ctx, server, published, check.report, check.publicationFailure)
 	}
-	if check.renew && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
-		return r.renewHeldCA(ctx, server, published, check.report)
+	if published.DeletionTimestamp.IsZero() {
+		if check.renew && matchesEndpoint(server, published.Spec) {
+			return r.renewHeldCA(ctx, server, published, check.report)
+		}
+		// Selection can precede publication. The original still serves clients during that hold.
+		if r.cnpgInstalled && cutOver(server) && server.Recovery.PreviousCluster != "" {
+			original := originalEndpoint(server)
+			if matchesEndpoint(original, published.Spec) {
+				return r.renewHeldCA(ctx, original, published, check.report)
+			}
+		}
 	}
 	// The withdrawal can succeed while the status write loses a conflict.
 	if published.Spec.CASecretRef == nil &&
@@ -260,6 +290,7 @@ func stageHeldCA(server *components.Server, failure *conditions.PreCheckFailure)
 	if contract != nil {
 		switch contract.Reason {
 		case v1.ReasonMissingSecret,
+			v1.ReasonPostgresVersionUncertain,
 			v1.ReasonInvalidReference,
 			v1.ReasonCNPGNotInstalled,
 			string(component.GuardBlocked):
@@ -333,6 +364,11 @@ func (r *Reconciler) verifyHeldCA(
 			Message: "The contract does not name a read-write Service of this server",
 		}
 	}
+	record := server.Recovery
+	if record != nil && active.Cluster == record.PreviousCluster {
+		active.ClusterUID = record.PreviousClusterUID
+		active.SystemIdentifier = record.PreviousSystemIdentifier
+	}
 	source, err := r.readDerivedCluster(ctx, active)
 	if err != nil {
 		return err
@@ -362,6 +398,54 @@ func (r *Reconciler) verifyHeldCA(
 	return nil
 }
 
+// originalEndpoint shares the condition updates of the server but keeps its saved identity intact.
+func originalEndpoint(server *components.Server) *components.Server {
+	original := *server
+	original.Cluster = server.Recovery.PreviousCluster
+	original.ClusterUID = server.Recovery.PreviousClusterUID
+	original.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
+	return &original
+}
+
+// restoreOriginalContract recreates the endpoint where the next reconcile
+// can publish the failure. Keep the saved cutover until that answer succeeds.
+func (r *Reconciler) restoreOriginalContract(
+	ctx context.Context,
+	recCtx component.ReconcileContext,
+	server *components.Server,
+	resolved resolvedSpec,
+) error {
+	original := originalEndpoint(server)
+	derived, err := r.clusterForApply(ctx, original, &resolved)
+	if err != nil {
+		return err
+	}
+	if resolved.contractTaken != "" {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+	}
+	if derived.taken != "" {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: derived.taken}
+	}
+	if resolved.caError != nil {
+		return resolved.caError
+	}
+	if resolved.caFailure != nil {
+		return resolved.caFailure
+	}
+	if derived.cluster == nil || !cnpgcluster.Converged(derived.cluster) || resolved.ca == nil {
+		return errMissingRecoveryContract
+	}
+
+	contract, err := components.ContractComponent(original, resolved.values, components.ContractState{
+		CA: resolved.ca, ArchiveTaken: resolved.archiveTaken,
+	})
+	if err != nil {
+		return err
+	}
+	recCtx.Client = checkedClient{Client: recCtx.Client, contract: resolved.contract}
+	return contract.Reconcile(ctx, recCtx)
+}
+
 // recoveryCA keeps the current cluster active until the replacement has credentials and a verified public CA.
 func (r *Reconciler) recoveryCA(
 	ctx context.Context,
@@ -373,8 +457,15 @@ func (r *Reconciler) recoveryCA(
 		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
 	}
 	if ca != nil {
-		if _, err := r.confirmCACluster(ctx, server, cluster); err != nil {
+		current, err := r.confirmCACluster(ctx, server, cluster)
+		if err != nil {
 			return nil, err
+		}
+		if !hasRecoveryIdentity(current.cluster) {
+			return nil, uncertainVersion(
+				"Cannot verify the identity or data directory of recovery Cluster %q",
+				cluster.Name,
+			)
 		}
 	}
 	return ca, nil

@@ -68,9 +68,12 @@ type serverClassKind[S, C, K statusObject] interface {
 
 // serverFacts are the fields of a server that the shared checks read.
 type serverFacts struct {
-	ObservedGeneration int64
-	Version            string
-	IgnoredFields      []string
+	// InitialVersion points to the creation choice for a database server. Search servers have no such choice.
+	InitialVersion         *string
+	InitialVersionExplicit bool
+	ObservedGeneration     int64
+	Version                string
+	IgnoredFields          []string
 	// Spec is the spec of the server, for the paths of the fields that it
 	// sets.
 	Spec        any

@@ -104,11 +104,13 @@ func (databaseKind) serverSpec(server *v1.DatabaseServer) serverSpec {
 
 func (databaseKind) serverStatus(server *v1.DatabaseServer) statusFields {
 	return statusFields{
-		ObservedGeneration: &server.Status.ObservedGeneration,
-		Version:            &server.Status.Version,
-		IgnoredFields:      &server.Status.IgnoredFields,
-		Provider:           &server.Status.Provider,
-		Conditions:         &server.Status.Conditions,
+		InitialVersion:         &server.Status.InitialVersion,
+		InitialVersionExplicit: &server.Status.InitialVersionExplicit,
+		ObservedGeneration:     &server.Status.ObservedGeneration,
+		Version:                &server.Status.Version,
+		IgnoredFields:          &server.Status.IgnoredFields,
+		Provider:               &server.Status.Provider,
+		Conditions:             &server.Status.Conditions,
 	}
 }
 

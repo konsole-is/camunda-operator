@@ -17,8 +17,10 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
@@ -33,6 +35,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/secretref"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
@@ -85,9 +88,23 @@ func (r *Reconciler) reconcileRecovery(
 	server *components.Server,
 	resolved resolvedSpec,
 ) (bool, error) {
-	contract, err := r.recoveryContract(ctx, server, resolved.values)
-	if err != nil || contract == nil {
+	// A delete can conflict after publication. A queued request or a
+	// contract rename must not retire the only record of the cluster UIDs.
+	if answered := server.Recovery; answered != nil && answered.CompletedAt != nil {
+		if waiting, err := r.cleanUpAnsweredRecovery(ctx, server); waiting || err != nil {
+			return waiting, err
+		}
+	}
+
+	contract, err := r.recoveryContract(ctx, server, resolved.values.DatabaseServerConfig)
+	if err != nil {
 		return false, err
+	}
+	if contract == nil {
+		if cutOver(server) {
+			return r.completeRecovery(ctx, server, nil, recordedRequest(server.Recovery))
+		}
+		return false, nil
 	}
 
 	request, ok := pendingRequest(server, contract)
@@ -104,24 +121,21 @@ func (r *Reconciler) reconcileRecovery(
 	published := publishedOutcome(contract)
 	switch {
 	case recoveryAnswered(server.Recovery, request):
-		if err := r.republishRecoveryOutcome(ctx, contract, server.Recovery); err != nil {
-			return false, err
+		if request.AnsweredBy(published) && published.Result == server.Recovery.Result {
+			return false, nil
 		}
-
-		return false, r.cleanUpAnsweredRecovery(ctx, server)
+		return r.republishRecoveryOutcome(ctx, contract, server.Recovery)
 
 	case request.AnsweredBy(published):
 		if err := r.recordPublishedOutcome(ctx, server, contract, published); err != nil {
 			return false, err
 		}
 
-		return false, r.cleanUpAnsweredRecovery(ctx, server)
+		return r.cleanUpAnsweredRecovery(ctx, server)
 	}
 
-	// Past the cutover the contract already points at the cluster the recovery
-	// built, and the cluster it replaces is on its way out. Nothing puts the
-	// server back on it, so the recovery runs to Completed whatever the spec
-	// says by then.
+	// Once status selects the replacement, clients can see its endpoint
+	// before the next reconcile. A spec edit must not undo the switch.
 	if cutOver(server) {
 		return r.completeRecovery(ctx, server, contract, request)
 	}
@@ -186,8 +200,8 @@ func recordedArchive(
 	}
 }
 
-// cutOver reports whether the contract of the server already points at the
-// cluster that the recorded recovery built.
+// cutOver reports whether the server selected the replacement.
+// The contract can still name the original cluster.
 func cutOver(server *components.Server) bool {
 	recovery := server.Recovery
 	if recovery == nil || recovery.CompletedAt != nil || recovery.Cluster == "" {
@@ -208,14 +222,12 @@ func cutOver(server *components.Server) bool {
 // this contract in that case, and Ready reports why. The record always names
 // a contract this server published, so the ownership test never hides one.
 //
-// The read is cached: the contract is owned and watched, so every write to it
-// comes back here.
+// A cached answer can point back to a terminating cluster after status loss.
 func (r *Reconciler) recoveryContract(
 	ctx context.Context,
 	server *components.Server,
-	values components.Resolved,
+	name string,
 ) (*v1.DatabaseServerConfig, error) {
-	name := values.DatabaseServerConfig
 	if running := server.Recovery; running != nil && running.CompletedAt == nil {
 		name = running.Contract
 	}
@@ -226,7 +238,7 @@ func (r *Reconciler) recoveryContract(
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
 
 	var contract v1.DatabaseServerConfig
-	if err := r.Get(ctx, key, &contract); err != nil {
+	if err := r.APIReader.Get(ctx, key, &contract); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
 		}
@@ -310,13 +322,26 @@ func (r *Reconciler) recordPublishedOutcome(
 	)
 
 	if published.Result == v1.RecoveryResultCompleted {
+		if carry != nil && carry.ClusterUID != "" &&
+			(carry.Cluster != server.Cluster || contract.Spec.Host != components.ReadWriteHost(server)) {
+			return uncertainVersion("DatabaseServerConfig %q conflicts with the recorded cutover", contract.Name)
+		}
 		current, err := r.recoveredClusterOf(ctx, server, contract)
 		if err != nil {
 			return err
 		}
-		if current != "" {
-			server.Cluster = current
-			answered.Cluster = current
+		if current != nil {
+			if err := checkClusterVersion(
+				server,
+				current,
+				cmp.Or(server.Status.Version, server.Status.InitialVersion),
+			); err != nil {
+				return err
+			}
+			server.Cluster = current.Name
+			server.ClusterUID = current.UID
+			server.SystemIdentifier = current.Status.SystemID
+			answered.Cluster = current.Name
 		}
 
 		closeArchiveRecord(server, answered.PreviousCluster, published.CompletedAt)
@@ -329,6 +354,8 @@ func (r *Reconciler) recordPublishedOutcome(
 	if published.Result == v1.RecoveryResultFailed && carry != nil && carry.Cluster != "" &&
 		carry.Cluster == server.Cluster && carry.PreviousCluster != "" {
 		server.Cluster = carry.PreviousCluster
+		server.ClusterUID = carry.PreviousClusterUID
+		server.SystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Cluster = ""
 	}
 
@@ -338,7 +365,7 @@ func (r *Reconciler) recordPublishedOutcome(
 }
 
 // recoveredClusterOf returns the cluster of this server that the endpoint of
-// the contract names, or the empty string when the endpoint names none of
+// the contract names, or nil when the endpoint names none of
 // them.
 //
 // The contract is the record of which cluster the server runs from, and a
@@ -354,10 +381,10 @@ func (r *Reconciler) recoveredClusterOf(
 	ctx context.Context,
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
-) (string, error) {
+) (*cnpgv1.Cluster, error) {
 	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
 	if name == "" || name == components.ClusterName(server) {
-		return "", nil
+		return nil, nil
 	}
 
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
@@ -365,46 +392,63 @@ func (r *Reconciler) recoveredClusterOf(
 	var candidate cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &candidate); err != nil {
 		if apierrors.IsNotFound(err) {
-			return "", nil
+			return nil, nil
 		}
 
-		return "", fmt.Errorf(
+		return nil, fmt.Errorf(
 			"reading the cluster %s that DatabaseServerConfig %s names: %w",
 			key, client.ObjectKeyFromObject(contract), err,
 		)
 	}
 	if !ownedByServer(server, &candidate) {
-		r.EventRecorder.Eventf(
-			server.DatabaseServer,
-			nil,
-			corev1.EventTypeWarning,
-			eventReasonRecoveryClusterNotOwned,
-			eventActionRecover,
-			"DatabaseServerConfig %s names the cluster %q, which this server does not own. The "+
-				"server keeps running from %q",
-			client.ObjectKeyFromObject(contract), name, components.ClusterName(server),
-		)
+		r.recordForeignRecoveryCluster(server, contract, name)
 
-		return "", nil
+		return nil, nil
 	}
 
-	return name, nil
+	if !candidate.DeletionTimestamp.IsZero() {
+		return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
+	}
+	if err := checkProbedIdentity(contract, &candidate); err != nil {
+		return nil, err
+	}
+
+	return &candidate, nil
 }
 
-// republishRecoveryOutcome publishes the recorded answer on the contract when
-// the contract does not already carry it. A contract that somebody deleted and
-// created again under its name carries no answer at all, and whoever asked
-// reads the contract, not the status of this server.
+func (r *Reconciler) recordForeignRecoveryCluster(
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+	name string,
+) {
+	r.EventRecorder.Eventf(
+		server.DatabaseServer,
+		nil,
+		corev1.EventTypeWarning,
+		eventReasonRecoveryClusterNotOwned,
+		eventActionRecover,
+		"DatabaseServerConfig %s names Cluster %q, which this server does not own. The server will not switch from %q",
+		client.ObjectKeyFromObject(contract), name, components.ClusterName(server),
+	)
+}
+
+// republishRecoveryOutcome restores the recorded answer on a recreated
+// contract. A true result requires another check of the contract before cleanup.
 func (r *Reconciler) republishRecoveryOutcome(
 	ctx context.Context,
 	contract *v1.DatabaseServerConfig,
 	answered *components.Recovery,
-) error {
-	if recordedRequest(answered).AnsweredBy(publishedOutcome(contract)) {
-		return nil
+) (bool, error) {
+	outcome := publishedOutcome(contract)
+	if recordedRequest(answered).AnsweredBy(outcome) {
+		if outcome.Result == answered.Result && outcome.CompletedAt.Equal(answered.CompletedAt) {
+			return false, nil
+		}
+	} else if request := contract.Spec.Recovery; request == nil || !recoveryMatches(answered, *request) {
+		return false, nil
 	}
 
-	return r.publishRecoveryOutcome(ctx, contract, v1.RecoveryOutcome{
+	return true, r.publishRecoveryOutcome(ctx, contract, v1.RecoveryOutcome{
 		RequestID:   answered.RequestID,
 		RequestedBy: answered.RequestedBy,
 		TargetTime:  answered.TargetTime,
@@ -437,16 +481,18 @@ func publishedOutcome(contract *v1.DatabaseServerConfig) *v1.RecoveryOutcome {
 // cluster it built and did not become, and the cluster and the base backup
 // schedule it replaced.
 //
-// It runs on every look that reads the answer back, not once beside the
-// answer. The answer is written before anything is removed, so a delete that
-// fails has to be tried again, and the look that reads the answer is the one
-// that tries it.
+// Retry a failed delete while the record still holds the cluster UIDs.
+// A true result waits for the contract to be republished or probed.
 func (r *Reconciler) cleanUpAnsweredRecovery(
 	ctx context.Context,
 	server *components.Server,
-) error {
-	if err := r.removeAbandonedRecoveryCluster(ctx, server); err != nil {
-		return err
+) (bool, error) {
+	if server.Recovery.Result == v1.RecoveryResultCompleted {
+		if name := server.Recovery.Cluster; name != "" && name != components.ClusterName(server) {
+			return false, uncertainVersion("The completed recovery names a different Cluster %q", name)
+		}
+	} else if err := r.removeAbandonedRecoveryCluster(ctx, server); err != nil {
+		return false, err
 	}
 
 	return r.removeSupersededCluster(ctx, server)
@@ -694,17 +740,21 @@ func (r *Reconciler) advanceRecovery(
 	// server does not own holds data of somebody else, and recovering into it
 	// would destroy that data.
 	if !ownedByServer(server, &recovered) {
-		// The refusal owns no cluster, so the record must not name one. The
-		// cleanup reads that name, and this cluster is somebody else's.
-		server.Recovery.Cluster = ""
-
-		return false, r.answerRecovery(
+		if err := r.answerRecovery(
 			ctx, server, contract, request, v1.RecoveryResultFailed,
 			fmt.Sprintf(
 				"A CloudNativePG cluster %s already exists and this DatabaseServer does not own "+
 					"it. Remove that cluster, or rename the server, then ask again", key,
 			),
-		)
+		); err != nil {
+			return false, err
+		}
+
+		// A retry needs the name until the refusal reaches the contract.
+		// Cleanup must never take this foreign cluster for our own.
+		server.Recovery.Cluster = ""
+
+		return false, nil
 	}
 
 	if phase, failing := cnpgcluster.Failing(&recovered); failing {
@@ -724,22 +774,48 @@ func (r *Reconciler) advanceRecovery(
 		return true, nil
 	}
 
+	if err := checkClusterVersion(server, &recovered, resolved.values.Version); err != nil {
+		return true, err
+	}
+
+	if !hasRecoveryIdentity(&recovered) {
+		return true, nil
+	}
+
 	replacement := server.DeepCopy()
 	replacement.Cluster = recovered.Name
+	replacement.ClusterUID = recovered.UID
+	replacement.SystemIdentifier = recovered.Status.SystemID
+	replacement.Recovery.ClusterUID = recovered.UID
 	ca, err := r.recoveryCA(ctx, replacement, &recovered)
 	if err != nil || ca == nil {
 		return true, err
 	}
 
+	previous, err := r.clusterOrNil(ctx, server.Namespace, server.Cluster)
+	if err != nil {
+		return true, err
+	}
+	previousUID := server.ClusterUID
+	if previous != nil && ownedByServer(server, previous) {
+		if err := checkDerivedCluster(server, previous); err != nil {
+			return true, err
+		}
+		previousUID = previous.UID
+	}
+	server.Recovery.PreviousClusterUID = previousUID
+	server.Recovery.ClusterUID = recovered.UID
 	server.Recovery.PreviousCluster = server.Cluster
+	server.Recovery.PreviousSystemIdentifier = server.SystemIdentifier
 	server.Cluster = recovered.Name
+	server.ClusterUID = recovered.UID
+	server.SystemIdentifier = recovered.Status.SystemID
 
 	return true, nil
 }
 
-// completeRecovery finishes a recovery whose cluster the contract already
-// points at: it waits for the contract to reach that server, publishes the
-// outcome, and removes what the recovery replaced.
+// completeRecovery waits for the contract to reach the selected replacement
+// before publishing the outcome and removing the original.
 func (r *Reconciler) completeRecovery(
 	ctx context.Context,
 	server *components.Server,
@@ -748,18 +824,21 @@ func (r *Reconciler) completeRecovery(
 ) (bool, error) {
 	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Recovery.Cluster}
 
-	var recovered cnpgv1.Cluster
-	if err := r.APIReader.Get(ctx, key, &recovered); err != nil {
-		if !apierrors.IsNotFound(err) {
-			return false, fmt.Errorf("reading the recovery cluster %s: %w", key, err)
+	recovered, err := r.clusterOrNil(ctx, key.Namespace, key.Name)
+	if err != nil {
+		return false, err
+	}
+	if recovered == nil || !ownedByServer(server, recovered) {
+		cause := fmt.Sprintf("CloudNativePG cluster %s was removed", key)
+		if recovered != nil {
+			cause = fmt.Sprintf("A CloudNativePG cluster %s exists and this DatabaseServer does not own it", key)
 		}
-
-		// Somebody removed it. The server has no cluster to run from under
-		// this name, and nothing here can build one: a recovery reads an
-		// archive, and the point it read is gone.
-		return false, r.abandonRecovery(
-			ctx, server, contract, request, fmt.Sprintf("CloudNativePG cluster %s was removed", key),
-		)
+		// The original can be missing. Stop targeting the lost cluster before trying to move back.
+		if err := r.withdrawScheduleAndMonitor(ctx, server, key.Name); err != nil {
+			stageReadyFailure(server, uncertainVersion("%s", cause))
+			return false, err
+		}
+		return false, r.abandonRecovery(ctx, server, contract, request, cause)
 	}
 
 	// A cluster that carries a finalizer keeps reporting the phase it last
@@ -772,41 +851,28 @@ func (r *Reconciler) completeRecovery(
 		)
 	}
 
-	// The ownership was tested when the cluster was built, and the name is
-	// derived, so it is tested again on what is there now. A cluster that
-	// somebody removed and created again under this name holds a database of
-	// theirs. Completing on it moves the contract onto that database and
-	// deletes the cluster that holds the data of this server.
-	if !ownedByServer(server, &recovered) {
-		return false, r.abandonRecovery(
-			ctx, server, contract, request,
-			fmt.Sprintf("A CloudNativePG cluster %s exists and this DatabaseServer does not own it", key),
-		)
-	}
-
 	// A cluster that turns unrecoverable once the contract points at it takes
 	// the server with it.
-	if phase, failing := cnpgcluster.Failing(&recovered); failing {
+	if phase, failing := cnpgcluster.Failing(recovered); failing {
 		return false, r.abandonRecovery(
 			ctx, server, contract, request,
 			fmt.Sprintf("CloudNativePG reports %q for %s", phase, key),
 		)
 	}
 
-	// A failed CA check advances the observed generation and keeps the last
-	// known identity for collision checks. Only Ready confirms success.
-	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady)
-	if contract.Spec.Host != components.ReadWriteHost(server) ||
-		contract.Spec.CASecretRef == nil || !contract.DeletionTimestamp.IsZero() ||
-		contract.Status.ObservedGeneration != contract.Generation ||
-		ready == nil || ready.Status != metav1.ConditionTrue || ready.ObservedGeneration != contract.Generation ||
-		contract.Status.SystemIdentifier == "" {
-		return true, nil
+	current := cmp.Or(server.Status.Version, server.Status.InitialVersion)
+	if recovered.UID != server.Recovery.ClusterUID {
+		return true, uncertainVersion("The UID of recovery Cluster %q changed after cutover", recovered.Name)
+	}
+	if err := checkClusterVersion(server, recovered, current); err != nil {
+		return true, err
 	}
 
-	public, err := r.recoveryCA(ctx, server, &recovered)
-	if err != nil || public == nil || *contract.Spec.CASecretRef != *public {
-		return true, err
+	if !hasRecoveryIdentity(recovered) {
+		return true, nil
+	}
+	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, recovered); waiting || err != nil {
+		return waiting, err
 	}
 
 	if err := r.answerRecovery(
@@ -827,11 +893,75 @@ func (r *Reconciler) completeRecovery(
 	// that no restore can reach.
 	closeArchiveRecord(server, server.Recovery.PreviousCluster, *server.Recovery.CompletedAt)
 
-	return false, r.removeSupersededCluster(ctx, server)
+	return r.removeSupersededCluster(ctx, server)
 }
 
-// abandonRecovery refuses a request whose cluster the contract already moved
-// to and which cannot serve the server any more.
+// awaitRecoveryEndpoint can publish the verified CA. Complete recovery
+// or delete its source only when it returns false, nil.
+func (r *Reconciler) awaitRecoveryEndpoint(
+	ctx context.Context,
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+	cluster *cnpgv1.Cluster,
+) (bool, error) {
+	// A failed CA check can leave the last identity in status, so both Ready
+	// and the probe must describe the current endpoint.
+	if contract == nil || !contract.DeletionTimestamp.IsZero() || contract.Spec.CASecretRef == nil ||
+		!matchesEndpoint(server, contract.Spec) || !contract.ProbedForCurrentSpec() ||
+		contract.Status.ObservedGeneration != contract.Generation ||
+		contract.Status.SystemIdentifier == "" || contract.Status.ServerVersion == "" {
+		return true, nil
+	}
+	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady)
+	if ready == nil || ready.Status != metav1.ConditionTrue || ready.ObservedGeneration != contract.Generation {
+		return true, nil
+	}
+	if err := checkProbedIdentity(contract, cluster); err != nil {
+		return false, err
+	}
+	if !cnpgcluster.Converged(cluster) {
+		return true, nil
+	}
+
+	public, err := r.recoveryCA(ctx, server, cluster)
+	if err != nil || public == nil || *contract.Spec.CASecretRef != *public {
+		return true, err
+	}
+	live, err := r.recoveryContract(ctx, server, contract.Name)
+	if err != nil || live == nil || live.UID != contract.UID || live.ResourceVersion != contract.ResourceVersion ||
+		!live.DeletionTimestamp.IsZero() || !matchesEndpoint(server, live.Spec) ||
+		live.Spec.CASecretRef == nil || *live.Spec.CASecretRef != *public {
+		return true, err
+	}
+
+	ref := live.Spec.AdminCredentialsSecretRef
+	key := types.NamespacedName{Namespace: server.Namespace, Name: ref.Name}
+	secret, missing, err := secretref.Get(ctx, r.APIReader, key, ref.UsernameKey, ref.PasswordKey)
+	if err != nil {
+		return false, fmt.Errorf("checking the recovery probe Secret %s: %w", key, err)
+	}
+
+	return missing != "" || !secret.DeletionTimestamp.IsZero() ||
+		secret.ResourceVersion != live.Status.ProbedSecretVersion, nil
+}
+
+func checkProbedIdentity(contract *v1.DatabaseServerConfig, cluster *cnpgv1.Cluster) error {
+	if !contract.ProbedForCurrentSpec() {
+		return nil
+	}
+
+	major := strings.TrimLeft(imageTag(cluster.Spec.ImageName), "0")
+	if contract.Status.SystemIdentifier != cluster.Status.SystemID ||
+		strings.TrimLeft(contract.Status.ServerVersion, "0") != major {
+		return uncertainVersion(
+			"DatabaseServerConfig %q reports a different PostgreSQL major or system identifier", contract.Name,
+		)
+	}
+
+	return nil
+}
+
+// abandonRecovery refuses a request when its selected cluster can no longer serve the server.
 //
 // The contract goes back to the cluster it came from. That cluster still holds
 // the data, and nothing has removed it: the removal runs after the answer, and
@@ -858,10 +988,24 @@ func (r *Reconciler) abandonRecovery(
 		)
 	}
 
-	before := server.DeepCopy()
-	server.Cluster = previous
-	server.Recovery.Cluster = ""
+	if contract == nil {
+		return errMissingRecoveryContract
+	}
 
+	source, err := r.clusterOrNil(ctx, server.Namespace, previous)
+	if err != nil {
+		return err
+	}
+	if source == nil {
+		return uncertainVersion("The original Cluster %q is missing", previous)
+	}
+	if ownedByServer(server, source) {
+		if err := checkDerivedCluster(server, source); err != nil {
+			return err
+		}
+	}
+
+	before := server.DeepCopy()
 	if err := r.answerRecovery(
 		ctx, server, contract, request, v1.RecoveryResultFailed,
 		fmt.Sprintf(
@@ -870,6 +1014,11 @@ func (r *Reconciler) abandonRecovery(
 	); err != nil {
 		return err
 	}
+
+	server.Cluster = previous
+	server.ClusterUID = before.Recovery.PreviousClusterUID
+	server.SystemIdentifier = before.Recovery.PreviousSystemIdentifier
+	server.Recovery.Cluster = ""
 
 	// The move back is recorded at once, not left to the status write at the
 	// end of the pass, which a conflict loses. A look that finds it lost still
@@ -938,9 +1087,8 @@ func (r *Reconciler) createRecoveryCluster(
 	return nil
 }
 
-// removeSupersededCluster deletes every CloudNativePG cluster of the server,
-// and every base backup schedule of one, that is not the cluster the contract
-// now points at.
+// removeSupersededCluster removes the cluster this recovery replaced or
+// abandoned and the schedules that no longer serve the current cluster.
 //
 // The schedule has to go with the cluster it names. It follows the cluster
 // name, so the archive component writes a schedule for the recovered cluster
@@ -950,13 +1098,12 @@ func (r *Reconciler) createRecoveryCluster(
 // Both loops delete what this server owns, not what carries its label. A label
 // is a value anybody can write, and the objects here hold whole databases.
 //
-// The lists are cached. Both kinds are watched, and every delete names the
-// object it read by uid, so a cached entry of an object that has gone deletes
-// nothing.
+// Only the schedules use the cache. A miss in the cluster list would let
+// the next request replace the record before cleanup.
 func (r *Reconciler) removeSupersededCluster(
 	ctx context.Context,
 	server *components.Server,
-) error {
+) (bool, error) {
 	current := components.ClusterName(server)
 	scope := []client.ListOption{
 		client.InNamespace(server.Namespace),
@@ -964,22 +1111,52 @@ func (r *Reconciler) removeSupersededCluster(
 	}
 
 	var clusters cnpgv1.ClusterList
-	if err := r.List(ctx, &clusters, scope...); err != nil {
-		return fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
+	if err := r.APIReader.List(ctx, &clusters, scope...); err != nil {
+		return false, fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
 	}
+	record := server.Recovery
+	sourceDeleted := false
 	for i := range clusters.Items {
 		superseded := &clusters.Items[i]
-		if superseded.Name == current || !ownedByServer(server, superseded) {
+		if superseded.Name == current || !ownedByServer(server, superseded) || !superseded.DeletionTimestamp.IsZero() {
 			continue
 		}
-		if err := r.deleteOwned(ctx, superseded); err != nil {
-			return fmt.Errorf("deleting the superseded cluster %q: %w", superseded.Name, err)
+		if record.Result == v1.RecoveryResultCompleted {
+			if waiting, err := r.deleteRecoverySource(ctx, server, superseded); waiting || err != nil {
+				return waiting, err
+			}
+			sourceDeleted = true
+			continue
+		}
+		// After a failed cutover only the abandoned UID belongs to this
+		// request. An earlier rollback can still have an unverified source.
+		if uid := record.ClusterUID; uid != "" && uid == superseded.UID {
+			if err := r.deleteVerifiedCluster(ctx, superseded); err != nil {
+				return false, err
+			}
+		}
+	}
+	// A source that lost its label can outlive a failed delete.
+	if !sourceDeleted && record.Result == v1.RecoveryResultCompleted && record.PreviousClusterUID != "" {
+		source, err := r.clusterOrNil(ctx, server.Namespace, record.PreviousCluster)
+		if err != nil {
+			return false, err
+		}
+		if source != nil && source.UID == record.PreviousClusterUID && source.DeletionTimestamp.IsZero() {
+			failure := uncertainVersion("Cannot verify ownership of the recovery source Cluster %q", source.Name)
+			if source.Name != current {
+				if err := r.withdrawScheduleAndMonitor(ctx, server, source.Name); err != nil {
+					stageReadyFailure(server, failure)
+					return false, err
+				}
+			}
+			return false, failure
 		}
 	}
 
 	var schedules cnpgv1.ScheduledBackupList
 	if err := r.List(ctx, &schedules, scope...); err != nil {
-		return fmt.Errorf("listing the base backup schedules of %q: %w", server.Name, err)
+		return false, fmt.Errorf("listing the base backup schedules of %q: %w", server.Name, err)
 	}
 	for i := range schedules.Items {
 		superseded := &schedules.Items[i]
@@ -987,13 +1164,104 @@ func (r *Reconciler) removeSupersededCluster(
 			continue
 		}
 		if err := r.deleteOwned(ctx, superseded); err != nil {
-			return fmt.Errorf(
+			return false, fmt.Errorf(
 				"deleting the superseded base backup schedule %q: %w", superseded.Name, err,
 			)
 		}
 	}
 
+	return false, nil
+}
+
+func (r *Reconciler) deleteRecoverySource(
+	ctx context.Context,
+	server *components.Server,
+	listed *cnpgv1.Cluster,
+) (bool, error) {
+	record := server.Recovery
+	if listed.Name != record.PreviousCluster || listed.UID != record.PreviousClusterUID {
+		return false, uncertainVersion("Cluster %q does not match the recorded recovery source", listed.Name)
+	}
+
+	// The old archive closed at completion. Its schedule must stop even if
+	// a new probe has to wait for credentials or certificates.
+	if err := r.withdrawSchedule(ctx, server, listed.Name); err != nil {
+		return false, err
+	}
+
+	contract, err := r.recoveryContract(ctx, server, record.Contract)
+	if err != nil {
+		return false, err
+	}
+	if (contract == nil || !contract.DeletionTimestamp.IsZero()) &&
+		server.Spec.DatabaseServerConfig != record.Contract {
+		contract, err = r.recoveryContract(ctx, server, server.Spec.DatabaseServerConfig)
+		if err != nil {
+			return false, err
+		}
+	}
+	if contract != nil && contract.Spec.Host != components.ReadWriteHost(server) {
+		return false, uncertainVersion("DatabaseServerConfig %q names a different endpoint", contract.Name)
+	}
+	current, err := r.clusterOrNil(ctx, server.Namespace, components.ClusterName(server))
+	if err != nil {
+		return false, err
+	}
+	if current == nil {
+		return false, uncertainVersion("The recovered Cluster %q is missing", server.Cluster)
+	}
+	if err := verifyRecoveryCluster(server, current, record.ClusterUID, server.SystemIdentifier); err != nil {
+		return false, err
+	}
+	if phase, failing := cnpgcluster.Failing(current); failing {
+		return false, uncertainVersion("CloudNativePG reports %q for the recovered Cluster %q", phase, current.Name)
+	}
+	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, current); waiting || err != nil {
+		return waiting, err
+	}
+
+	// Publishing the answer changes the generation the probe must cover.
+	if changed, err := r.republishRecoveryOutcome(ctx, contract, record); changed || err != nil {
+		return changed, err
+	}
+
+	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)
+	if err != nil || previous == nil {
+		return false, err
+	}
+	if err := verifyRecoveryCluster(
+		server,
+		previous,
+		record.PreviousClusterUID,
+		record.PreviousSystemIdentifier,
+	); err != nil {
+		return false, err
+	}
+
+	return false, r.deleteVerifiedCluster(ctx, previous)
+}
+
+func (r *Reconciler) deleteVerifiedCluster(ctx context.Context, cluster *cnpgv1.Cluster) error {
+	if err := r.deleteOwned(ctx, cluster); err != nil {
+		return fmt.Errorf("deleting the superseded cluster %q: %w", cluster.Name, err)
+	}
+
 	return nil
+}
+
+func hasRecoveryIdentity(cluster *cnpgv1.Cluster) bool {
+	data := cluster.Status.PGDataImageInfo
+	return cluster.Status.SystemID != "" && data != nil && data.MajorVersion > 0
+}
+
+func verifyRecoveryCluster(server *components.Server, cluster *cnpgv1.Cluster, uid types.UID, systemID string) error {
+	if !ownedByServer(server, cluster) || !cluster.DeletionTimestamp.IsZero() || uid == "" || cluster.UID != uid ||
+		(cluster.Name == components.ClusterName(server) && server.ClusterUID != "" && cluster.UID != server.ClusterUID) ||
+		!hasRecoveryIdentity(cluster) || cluster.Status.SystemID != systemID {
+		return uncertainVersion("Cannot verify the identity or data directory of Cluster %q", cluster.Name)
+	}
+
+	return checkClusterVersion(server, cluster, recordedMajor(server, cluster))
 }
 
 // ownedByServer reports whether server is the controller of obj and labelled
@@ -1004,17 +1272,13 @@ func ownedByServer(server *components.Server, obj client.Object) bool {
 		obj.GetLabels()[labels.DatabaseServerKey] == labels.OwnerName(server.Name)
 }
 
-// deleteOwned deletes the object that the caller read, and no other object of
-// its name. A name that this server derives is a name it takes again, so the
-// delete carries the identity of what was read.
+// deleteOwned deletes only the version the caller checked. On conflict,
+// check ownership again because the name can be reused or change hands.
 func (r *Reconciler) deleteOwned(ctx context.Context, obj client.Object) error {
-	uid := obj.GetUID()
-	if err := r.Delete(ctx, obj, client.Preconditions{UID: &uid}); err != nil &&
-		!apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return err
-	}
+	uid, version := obj.GetUID(), obj.GetResourceVersion()
+	pre := client.Preconditions{UID: &uid, ResourceVersion: &version}
 
-	return nil
+	return client.IgnoreNotFound(r.Delete(ctx, obj, pre))
 }
 
 // answerRecovery publishes the outcome of request on the contract and records
@@ -1062,12 +1326,10 @@ func recoveryMatches(recorded *components.Recovery, request v1.RecoveryRequest) 
 		recorded.TargetTime == request.TargetTime
 }
 
-// answeredRecovery builds the record of an answered recovery. The request and
-// the outcome carry every part but five. Those five live only in the record of
-// the running recovery. They are the cluster it built, the cluster it came
-// from, the archive it read, when it started, and the segment it closed. carry
-// is that record when it belongs to this request, and nil when it belongs to
-// another one.
+// answeredRecovery builds the record of an answered recovery. Pass the running
+// record as carry only if it belongs to this request. Otherwise pass nil.
+// Only that record holds the new cluster, the previous cluster and its system
+// identifier, the archive, the start time and the closed segment.
 //
 // Both writers of status.recovery build the record here, so neither of them
 // can drop a part that the other keeps.
@@ -1091,7 +1353,10 @@ func answeredRecovery(
 
 	if carry != nil {
 		answered.Cluster = carry.Cluster
+		answered.ClusterUID = carry.ClusterUID
 		answered.PreviousCluster = carry.PreviousCluster
+		answered.PreviousClusterUID = carry.PreviousClusterUID
+		answered.PreviousSystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Archive = carry.Archive
 		answered.StartedAt = carry.StartedAt
 		answered.ClosedSegment = carry.ClosedSegment

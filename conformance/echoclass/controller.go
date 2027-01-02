@@ -371,7 +371,17 @@ func (r *reconciler[S, C, K]) reconcileServer(ctx context.Context, key ctrl.Requ
 	if r.opts.Defect == DefectStaleGeneration {
 		*status.ObservedGeneration--
 	}
-	*status.Version = r.kind.serverSpec(server).Version
+	version := r.kind.serverSpec(server).Version
+	if status.InitialVersion != nil {
+		if *status.InitialVersion == "" {
+			*status.InitialVersion = version
+			*status.InitialVersionExplicit = true
+
+			return requeueOnConflict(r.client.Status().Update(ctx, updated))
+		}
+		version = *status.InitialVersion
+	}
+	*status.Version = version
 
 	ready, err := r.serve(ctx, updated, class)
 	if err != nil {

@@ -42,8 +42,7 @@ type CamundaReleaseSpec struct {
 	// engine through its releaseRef.
 	// +optional
 	SearchServer *ReleaseSearchServerSpec `json:"searchServer,omitempty"`
-	// DatabaseServer holds the version of the PostgreSQL servers of this
-	// release. A DatabaseServer takes it through its releaseRef.
+	// DatabaseServer supplies the default PostgreSQL major for new servers that name this release.
 	// +optional
 	DatabaseServer *ReleaseDatabaseServerSpec `json:"databaseServer,omitempty"`
 	// Images replaces the image reference of a process. The operator uses an
@@ -140,11 +139,9 @@ type ReleaseSearchServerVersion struct {
 
 // ReleaseDatabaseServerSpec is the PostgreSQL server of a release.
 type ReleaseDatabaseServerSpec struct {
-	// Version is the PostgreSQL major version of the servers of this release,
-	// as a number such as "17". A server that references the release refuses
-	// an effective version below 14. Its own spec.version wins over this
-	// value. A server that already runs another major version refuses the
-	// change and keeps its major version.
+	// Version is the initial PostgreSQL major, such as "17". A server refuses a major below 14.
+	// An explicit spec.version on the server wins. Once the server saves its choice,
+	// changes to this release have no effect on that choice.
 	// +kubebuilder:validation:Pattern=`^\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`
@@ -179,8 +176,8 @@ type ReleaseImagesSpec struct {
 // has no controller, creates nothing, and reports no status. A
 // CamundaCluster, a SearchServer, and a DatabaseServer each read it through
 // their releaseRef. A CamundaCluster merges it over its preset and under its
-// own spec. A SearchServer and a DatabaseServer take their version from it,
-// and their own version wins.
+// own spec. A SearchServer takes its default version from the release.
+// A DatabaseServer uses the default only to select its initial major.
 type CamundaRelease struct {
 	metav1.TypeMeta `json:",inline"`
 

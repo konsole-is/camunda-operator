@@ -56,8 +56,9 @@ var classStatusChecks = []classCheck{
 		Check: Check{
 			ID: ClassServerReady,
 			Description: "A server of the template gets Ready=True and status.observedGeneration for its " +
-				"generation, and the status.version of spec.version. Each entry of status.ignoredFields is a field " +
-				"that the server sets.",
+				"generation. It records the explicit spec.version in status.initialVersion with " +
+				"status.initialVersionExplicit true and reports the same running major in status.version. " +
+				"Each entry of status.ignoredFields is a field that the server sets.",
 		},
 		run: checkClassServerReady[ClassConfig],
 	},

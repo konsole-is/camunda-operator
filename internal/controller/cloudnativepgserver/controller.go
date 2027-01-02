@@ -24,6 +24,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -60,10 +61,8 @@ const controllerName = "cloudnativepgserver"
 // applies when the cluster serves it.
 var podMonitorKind = monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.PodMonitorsKind)
 
-// defaultRetryInterval is how long the controller waits before it looks again
-// at the superuser Secret. CloudNativePG owns that Secret, so no watch of this
-// controller reports its creation, and the published contract must not name it
-// before it exists.
+// defaultRetryInterval is the wait for changes no watch reports, such as
+// CloudNativePG creating the superuser Secret or another owner freeing a name.
 const defaultRetryInterval = 30 * time.Second
 
 // resolvedSpec is everything the pre-checks resolved for one reconcile: the
@@ -117,10 +116,7 @@ type resolvedSpec struct {
 	// so this is filled in after the recovery and not by preCheck: see
 	// clusterTaken.
 	clusterTaken string
-	// clusterBlocked is why the cluster component must not apply the cluster of
-	// the name the server derives. It is clusterTaken while the name is held,
-	// and it also covers the cluster that a running rollback cut over to and
-	// that is gone: see clusterGuardReason.
+	// clusterBlocked protects a taken name or a missing database from an empty bootstrap.
 	clusterBlocked string
 	// contractWithdrawn is why the contract component withdraws the contract.
 	// It is clusterTaken, except while a rollback that cut over is unanswered:
@@ -184,8 +180,8 @@ type Reconciler struct {
 	// framework. SetupWithManager sets it when it is nil.
 	Metrics component.MetricsRecorder
 
-	// RetryInterval overrides how long the controller waits on the superuser
-	// Secret. Zero means defaultRetryInterval; tests shorten it.
+	// RetryInterval overrides the delay for changes no watch reports.
+	// Zero uses defaultRetryInterval.
 	RetryInterval time.Duration
 	// ArchiveWait overrides how long a recovery waits for the archive to hold
 	// the write-ahead log of the requested point. Zero means
@@ -241,9 +237,9 @@ type Reconciler struct {
 // Reconcile converges a DatabaseServer of a class that this controller
 // serves. A server of any other class gets no write, no event, and no
 // metrics series. For a served server, it resolves the class, the settings,
-// and the release, runs the pre-checks, reconciles the cluster, archive,
-// contract, and monitoring components, and derives the CR-level Ready
-// condition.
+// and the initial PostgreSQL major. It saves that choice before provisioning.
+// Later reconciles maintain the cluster, archive, contract, and monitoring
+// on the confirmed major and report Ready even when an explicit change fails.
 //
 // Status is written once per reconcile. The components and conditions.Stage
 // stage conditions on the in-memory server, and the deferred FlushStatus
@@ -311,29 +307,29 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	standingReady := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady).DeepCopy()
 
 	resolved, err := r.preCheck(ctx, server, class)
-	var failure *conditions.PreCheckFailure
-	if errors.As(err, &failure) {
-		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
+	if err != nil {
+		withdrawn, err := r.handlePreCheckError(ctx, server, err)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if withdrawn {
+			return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+		}
+
 		// An unrelated configuration error does not prevent rotation on an existing endpoint.
 		publication.held = r.cnpgInstalled
 		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
-	if err != nil {
-		return ctrl.Result{}, err
+
+	// Only a choice read back from the API can authorize provisioning. A failed
+	// flush leaves both the provider and the next choice untouched.
+	if read.Status.InitialVersion == "" {
+		stageInitialVersion(server, resolved.values.Version, &parameters)
+
+		return ctrl.Result{}, nil
 	}
 
-	// Before anything renders, and before the recovery below builds from the
-	// values. A refused major change is not a stop: the resolved values keep
-	// the major the data directory runs, everything below reconciles on it,
-	// and Ready reports the refusal further down.
-	refusedVersion, err := r.keepRunningVersion(ctx, server, &resolved.values)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-
-	// After the guard, so the published version is the major the instances
-	// run rather than the one a refused change asks for.
-	server.Status.Version = resolved.values.Version
+	refusedVersion := refusedMajorChange(server.DatabaseServer, resolved.values.Version)
 
 	// Read once and used twice: the clamp below, and status.Volumes further
 	// down. Nothing this reconcile applies creates a claim, so the second
@@ -360,13 +356,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	recoveryFailure, recoveryErr := recoveryCAStatus(recoveryErr)
 	// While the recovery waits for its CA, the active archive still needs rotated credentials.
 	if recoveryErr != nil && recoveryFailure == nil {
-		return ctrl.Result{}, recoveryErr
+		if err := r.handleRecoveryError(ctx, recCtx, server, resolved, &publication, recoveryErr); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
-	if resolved.holdForSuspension {
+	if resolved.holdContract(read, server) {
 		publication.held = true
 		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
+	suspension := resolved.deferSuspension(server, recovering)
 
 	// The move is decided before the components build, and a reconcile that
 	// finds one reads no backups at all: the ObjectStore it is about to apply
@@ -407,7 +407,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// server belongs in between.
 	derived, err := r.clusterForApply(ctx, server, &resolved)
 	if err != nil {
-		return ctrl.Result{}, err
+		if retry := reportPreCheckFailure(server, err); retry != nil {
+			return ctrl.Result{}, retry
+		}
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 	resolved.clusterTaken = derived.taken
 	resolved.clusterBlocked = clusterGuardReason(server, derived)
@@ -415,31 +418,31 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
 	resolved.values.FirstBackup = firstBackupState(derived.cluster, pods)
 
-	built, err := r.buildComponents(server, resolved, archiveStart)
+	render := resolved
+	render.values.Version = cmp.Or(derived.imageTag, resolved.values.Version)
+	built, err := r.buildComponents(server, render, archiveStart)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
-	// A cluster whose name was held gets the whole grace period once its name
-	// is free. Otherwise the transition time of the held period ends it at once.
-	if resolved.clusterTaken == "" {
-		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
-	}
+	resolved.restartClusterGrace(server)
 
-	recCtx.Client = contractClient{Client: recCtx.Client, checked: resolved.contract}
-	reconcileErr := errors.Join(
-		recoveryErr,
-		resolved.caError,
-		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
-	)
+	recCtx.Client = checkedClient{Client: recCtx.Client, cluster: derived.cluster, contract: resolved.contract}
+	clusterErr := built.cluster.Reconcile(ctx, recCtx)
+	reconcileErr := errors.Join(recoveryErr, resolved.caError, clusterErr)
+	if err := r.recordAppliedIdentity(ctx, server, derived.cluster, built.clusterData, clusterErr); err != nil {
+		if err := errors.Join(reconcileErr, reportPreCheckFailure(server, err)); err != nil {
+			return ctrl.Result{}, err
+		}
+
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+	}
+	reconcileErr = errors.Join(reconcileErr, reconcileComponents(ctx, recCtx, built.afterCluster(resolved.holdArchive)))
 
 	// Recording an archive move also persists the component conditions.
 	stageCAFailure(server, resolved.caFailure)
 	preserveTransitionTime(server, read, v1.ConditionContractReady)
 	publication = resolved.publication(server)
 
-	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
-		server.SystemIdentifier = identifier
-	}
 	// The clock is read here, after the ObjectStore of the new location is
 	// applied. A backup that began while the old one still stood therefore
 	// began before the boundary, whatever its start says.
@@ -456,7 +459,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// A taken ObjectStore writes none for the same reason. The server takes
 	// the archive off the cluster while that name is held, so nothing of this
 	// server reaches the bucket that a record here names.
-	if !resolved.holdArchive && !resolved.clusterOrArchiveTaken() {
+	if resolved.canRecordArchive() {
 		now := metav1.Now()
 		advanceArchiveFloor(server, resolved.values, now)
 		reconcileArchiveHistory(
@@ -493,13 +496,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// on, so each wins over whatever the components report. The hold goes
 	// last: a rollback that nobody answers holds whoever asked for good, while
 	// a refused version leaves a server that runs.
+	stageReadyFailure(server, suspension)
 	stageReadyFailure(server, recoveryFailure)
 	stageReadyFailure(server, resolved.caFailure)
 	stageReadyFailure(server, takenFailure(resolved))
-	if refusedVersion != nil {
-		r.recordRefusedVersionChange(server, standingReady, refusedVersion)
-		stageReadyFailure(server, refusedVersion)
-	}
+	r.recordRefusedVersionChange(server, standingReady, refusedVersion)
+	stageReadyFailure(server, refusedVersion)
 	stageReadyFailure(server, resolved.holdForRecovery)
 
 	if reconcileErr != nil {
@@ -509,6 +511,68 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	return ctrl.Result{
 		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersPending, built.cluster),
 	}, nil
+}
+
+// handlePreCheckError stages the failure and reports whether it withdrew a foreign endpoint.
+func (r *Reconciler) handlePreCheckError(
+	ctx context.Context,
+	server *components.Server,
+	err error,
+) (bool, error) {
+	if retry := reportPreCheckFailure(server, err); retry != nil {
+		return false, retry
+	}
+	var endpoint *foreignEndpoint
+	if !errors.As(err, &endpoint) {
+		return false, nil
+	}
+	if err := r.withdrawForeignEndpoint(ctx, server, endpoint); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+// handleRecoveryError keeps trust current when recovery stops the normal component apply.
+func (r *Reconciler) handleRecoveryError(
+	ctx context.Context,
+	recCtx component.ReconcileContext,
+	server *components.Server,
+	resolved resolvedSpec,
+	publication *contractPublication,
+	err error,
+) error {
+	if retry := reportPreCheckFailure(server, err); retry != nil {
+		return retry
+	}
+	if errors.Is(err, errMissingRecoveryContract) {
+		stageCAFailure(server, errMissingRecoveryContract)
+		err = r.restoreOriginalContract(ctx, recCtx, server, resolved)
+		if retry := reportPreCheckFailure(server, err); retry != nil {
+			return retry
+		}
+		var failure *conditions.PreCheckFailure
+		if errors.As(err, &failure) {
+			stageCAFailure(server, failure)
+		}
+	} else {
+		// The original cluster can lose its owner watch while the replacement still needs CA rotation.
+		publication.held = true
+	}
+
+	return nil
+}
+
+func (s resolvedSpec) restartClusterGrace(server *components.Server) {
+	// A cluster whose name was held gets the whole grace period once its name
+	// is free. Otherwise the transition time of the held period ends it at once.
+	if s.clusterTaken == "" {
+		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
+	}
+}
+
+func (s resolvedSpec) canRecordArchive() bool {
+	return !s.holdArchive && !s.clusterOrArchiveTaken()
 }
 
 func (s resolvedSpec) clusterOrArchiveTaken() bool {
@@ -531,12 +595,7 @@ func (s resolvedSpec) publication(server *components.Server) contractPublication
 	return result
 }
 
-// all returns the components in reconcile order.
-func (c serverComponents) all() []*component.Component {
-	return []*component.Component{c.cluster, c.archive, c.contract, c.monitoring}
-}
-
-// applying returns the components to reconcile, in the same order. It leaves
+// afterCluster returns the components that depend on the cluster identity. It leaves
 // the archive out while the server holds it: the ObjectStore is one object,
 // and rewriting it while a recovery reads the archive it describes points the
 // cluster that is recovering somewhere that archive is not.
@@ -546,12 +605,12 @@ func (c serverComponents) all() []*component.Component {
 // cluster of that name, and the ones the server applied before it lost the
 // cluster are still there. They withdraw them while the name is held, the
 // contract outside a cut-over rollback, and withdrawing takes a reconcile.
-func (c serverComponents) applying(holdArchive bool) []*component.Component {
+func (c serverComponents) afterCluster(holdArchive bool) []*component.Component {
 	if !holdArchive {
-		return c.all()
+		return []*component.Component{c.archive, c.contract, c.monitoring}
 	}
 
-	return []*component.Component{c.cluster, c.contract, c.monitoring}
+	return []*component.Component{c.contract, c.monitoring}
 }
 
 // buildComponents builds the four components in dependency order: cluster,
@@ -634,10 +693,11 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 
 // Removing an unrelated Secret that blocked a public copy does not trigger a watch.
 func (r *Reconciler) heldContractRetry(server *components.Server) time.Duration {
-	if !r.cnpgInstalled || meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady) == nil {
-		return 0
+	contract := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
+	if r.cnpgInstalled && (cutOver(server) || contract != nil) {
+		return r.retryInterval()
 	}
-	return r.retryInterval()
+	return 0
 }
 
 // requeueAfter returns the shortest wait this reconcile asks for, or zero when
@@ -706,8 +766,7 @@ func (r *Reconciler) requeueAfter(
 	return slices.Min(waits)
 }
 
-// retryInterval returns the wait before the superuser Secret is looked at
-// again.
+// retryInterval returns the configured wait for changes no watch reports.
 func (r *Reconciler) retryInterval() time.Duration {
 	if r.RetryInterval > 0 {
 		return r.RetryInterval

@@ -34,6 +34,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/refindex"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
@@ -205,18 +206,23 @@ func (r *Reconciler) enqueueForBaseBackup() handler.EventHandler {
 	})
 }
 
-// enqueueForDataClaim maps a data volume claim event to the server whose
-// current cluster CloudNativePG labelled it with, so a resize outside the spec
-// updates status.provider.volumes.
+// enqueueForDataClaim tracks volume resizes and the removal of retained
+// claims that block selection after the server lost its recovery record.
 func (r *Reconciler) enqueueForDataClaim() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		cluster, ok := o.GetLabels()[components.CNPGClusterNameLabel]
-		if !ok {
-			return nil
-		}
-
+		cluster := o.GetLabels()[components.CNPGClusterNameLabel]
+		owner := o.GetLabels()[labels.DatabaseServerKey]
 		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
-			return components.ClusterName(server) == cluster
+			if components.ClusterName(server) == cluster || owner == labels.OwnerName(server.Name) {
+				return true
+			}
+			for _, volume := range server.Volumes {
+				if volume.Name == o.GetName() {
+					return true
+				}
+			}
+
+			return false
 		})
 	})
 }

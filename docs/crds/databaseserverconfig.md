@@ -174,7 +174,9 @@ spec:
 
 The request and the answer stay on the contract after the answer. A request with a new `requestID` starts a new rollback, even for the same point. A `PointInTimeRestore` runs once, so to try again, create a new restore resource.
 
-A completed rollback changes `spec.host`, so the record of the last probe clears. Wait for `Ready` before you read it again. `status.systemIdentifier` then has the same value as before, because the recovered instance keeps the identity of its base backup. A request that has no answer in `spec.pitr.lastRecovery` yet changes neither `Ready` nor the identity.
+During a rollback, the operator changes `spec.host` before it publishes the answer in `spec.pitr.lastRecovery`. The probe clears the old identity when it sees the new endpoint. Both `Ready` and `status.systemIdentifier` can change while you wait.
+
+Wait for `Completed` on your request and `Ready=True` for the current generation. Check that `status.probedEndpoint` matches the current host and port. Then read `status.systemIdentifier` again. The recovered server can have a different identifier.
 
 ## Status
 

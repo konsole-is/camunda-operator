@@ -116,7 +116,9 @@ spec:
 - **Images**: a release can pin only the Camunda image and the Connectors image. Leave the field empty to use the default image for the version.
 - **Environment variables**: one group for every workload, and one for each process. A variable takes a value, or a key of a Secret.
 
-A change rolls the pods of each cluster that uses the release, and of each search server or database server whose engine version changes. A resource that sets its own version keeps it. The review names the users and each version that changes.
+A change rolls the pods of each cluster that uses the release. A search server rolls its pods when its engine version changes. A resource that sets its own version keeps it.
+
+A new [DatabaseServer](../crds/databaseserver.md#the-postgresql-version) needs a PostgreSQL major on the server or its release. The server takes the release default once, unless it sets its own major. Editing the release leaves existing servers on their chosen major.
 
 ![The Settings tab of a release with the versions, the images, and the Environments that use it.](images/release-settings.png)
 
@@ -137,7 +139,7 @@ The **Rollout** tab of a release page lists every cluster with its current relea
 
 ![The Rollout tab of a release, with the cluster orders marked Can move.](images/release-rollout.png)
 
-To move many clusters, select their checkboxes, or **Select all that can move**, and then **Move selected**. The review shows each cluster and what the move does to it. A move restarts the cluster, and the built-in secondary storage of the cluster moves too. The move sets `spec.releaseRef` of each claim:
+To move many clusters, select their checkboxes, or **Select all that can move**, and then **Move selected**. The review shows each cluster and what the move does to it. A move restarts the cluster and moves its built-in secondary storage to the release. The review can warn that PostgreSQL refuses the target version. This warning alone does not stop the move. An existing PostgreSQL server keeps its major. The move sets `spec.releaseRef` of each claim:
 
 ```yaml
 apiVersion: fleet.camunda.io/v1alpha1
@@ -164,7 +166,9 @@ You can delete a release only when it is unused and no environment allows it. Se
 
 ## Management releases
 
-Open **Setup → Management releases** to create or edit a [CamundaManagementRelease](../crds/camundamanagementrelease.md). Give each enabled app a version. Set a PostgreSQL major for the built-in server. Check which planes use the release before saving a change. The change reaches all followers. An inline version on a direct plane takes precedence.
+Open **Setup → Management releases** to create or edit a [CamundaManagementRelease](../crds/camundamanagementrelease.md). Give each enabled app a version. Set a default PostgreSQL major for new built-in servers. Check which planes use the release before saving a change. App version changes reach all followers. An inline version on a direct plane takes precedence.
+
+Existing database servers keep their PostgreSQL major when you edit the management release. Fleet Manager blocks a move if the target PostgreSQL major differs from the one the server runs. An explicit major on the server takes precedence over the release default.
 
 For a staged rollout, create a second release. Allow it in the environments of the claim namespaces. Open **Rollout** on the target release, filter by the current release and select one eligible claim. Check the applied versions and readiness on the plane before moving the rest. Planes without claims stay read-only.
 

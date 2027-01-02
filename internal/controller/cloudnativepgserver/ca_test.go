@@ -58,14 +58,17 @@ type changingClusterClient struct {
 	change func() error
 }
 
-// Patch changes the cluster after the public Secret reaches the API.
+// Patch runs the change after the public Secret reaches the API.
 func (c changingClusterClient) Patch(
 	ctx context.Context, obj client.Object, patch client.Patch, opts ...client.PatchOption,
 ) error {
 	if err := c.Client.Patch(ctx, obj, patch, opts...); err != nil {
 		return err
 	}
-	return c.change()
+	if _, ok := obj.(*corev1.Secret); ok {
+		return c.change()
+	}
+	return nil
 }
 
 func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
@@ -153,6 +156,130 @@ func publicCA(g Gomega, server *v1.DatabaseServer, contract *v1.DatabaseServerCo
 }
 
 var _ = Describe("PostgreSQL server CA", func() {
+	DescribeTable(
+		"withdraws stale trust while refusing a version change", func(rename bool) {
+			server := serverInNamespace(nil)
+			source := writeCertificates(server, server.Name)
+			writeCredentials(server)
+			makeClusterHealthy(server, "7000000000000000001")
+			expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+			original := publishedContract(Default, server)
+			shareCA(original)
+			originalCluster := mustCluster(Default, client.ObjectKeyFromObject(server))
+
+			if rename {
+				occupied := &v1.DatabaseServerConfig{
+					ObjectMeta: metav1.ObjectMeta{Name: "occupied", Namespace: server.Namespace},
+					Spec:       original.Spec,
+				}
+				Expect(k8sClient.Create(ctx, occupied)).To(Succeed())
+				renameContract(server, occupied.Name)
+				expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+				DeferCleanup(func() {
+					var live v1.DatabaseServerConfig
+					Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(occupied), &live)).To(Succeed())
+					Expect(live.Spec).To(Equal(occupied.Spec))
+					Expect(live.UID).To(Equal(occupied.UID))
+				})
+			}
+			setVersion(server, "18")
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonVersionChangeRefused)
+			Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+			expectCAWithdrawn(server, original)
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonVersionChangeRefused)
+			if !rename {
+				expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+			}
+
+			source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+			Expect(k8sClient.Create(ctx, source)).To(Succeed())
+			Eventually(func(g Gomega) {
+				current := publishedContract(g, server)
+				g.Expect(current.Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+				g.Expect(current.UID).To(Equal(original.UID))
+				g.Expect(publicCA(g, server, current).Data[components.CAKey]).To(Equal(source.Data[components.CAKey]))
+			}, timeout, interval).Should(Succeed())
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonVersionChangeRefused)
+			current := mustCluster(Default, client.ObjectKeyFromObject(server))
+			Expect(current.UID).To(Equal(originalCluster.UID))
+			Expect(current.Spec.ImageName).To(Equal(originalCluster.Spec.ImageName))
+			Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+		}, Entry("on the current name", false), Entry("during a blocked rename", true),
+	)
+
+	It("withdraws stale trust while the data directory reports a conflicting major", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, recoveredSystemIdentifier)
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		shareCA(original)
+		probeAnyEndpoint(server)
+
+		key := client.ObjectKeyFromObject(server)
+		cluster := mustCluster(Default, key)
+		backupLists.refuseWithdrawal(server.Namespace)
+		DeferCleanup(backupLists.refuseWithdrawal, "")
+		cluster.Status.PGDataImageInfo.MajorVersion = 18
+		Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		backupLists.refuseWithdrawal("")
+		expectCAWithdrawn(server, original)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+		current := mustCluster(Default, key)
+		Expect(current.Spec).To(Equal(cluster.Spec))
+		Expect(current.UID).To(Equal(cluster.UID))
+
+		By("restoring trust on the same contract and probing the repaired endpoint")
+		makeClusterHealthy(server, recoveredSystemIdentifier)
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		repaired := publishedContract(Default, server)
+		Expect(repaired.UID).To(Equal(original.UID))
+		Expect(repaired.Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		Expect(repaired.Status.ObservedGeneration).To(BeNumerically("<", repaired.Generation))
+		probeAnyEndpoint(server)
+		probed := publishedContract(Default, server)
+		Expect(probed.Status.ObservedGeneration).To(Equal(probed.Generation))
+		Expect(probed.ProbedForCurrentSpec()).To(BeTrue())
+	})
+
+	It("withdraws trust even if deletion of the contract for a foreign cluster fails", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		shareCA(original)
+		denied := backupLists.protectContract(client.ObjectKeyFromObject(original))
+		DeferCleanup(func() { backupLists.protectContract(client.ObjectKey{}) })
+		setVersion(server, "18")
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonVersionChangeRefused)
+		key := client.ObjectKeyFromObject(server)
+		var foreign cnpgv1.Cluster
+		Eventually(func(g Gomega) {
+			g.Expect(k8sClient.Get(ctx, key, &foreign)).To(Succeed())
+			foreign.OwnerReferences = nil
+			g.Expect(k8sClient.Update(ctx, &foreign)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		Eventually(denied, timeout, interval).Should(BeClosed())
+		expectCAWithdrawn(server, original)
+		for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
+			expectConditionReason(server, kind, metav1.ConditionFalse, v1.ReasonClusterTaken)
+		}
+		backupLists.protectContract(client.ObjectKey{})
+		expectGone(client.ObjectKeyFromObject(original), &v1.DatabaseServerConfig{})
+		Expect(mustCluster(Default, key)).To(Equal(&foreign))
+	})
+
 	DescribeTable(
 		"rejects a cluster that starts terminating during CA publication", func(recovery bool) {
 			server, _ := archivingServer()
@@ -616,6 +743,55 @@ var _ = Describe("PostgreSQL server CA", func() {
 		}, Entry("does not recreate a deleted contract", false), Entry("leaves an external replacement alone", true),
 	)
 
+	It("restores suspended readiness after the CA and data directory agree again", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		suspend(server)
+		hibernate(server)
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+		original := publishedContract(Default, server)
+
+		key := client.ObjectKeyFromObject(server)
+		setDataMajor := func(major int) {
+			GinkgoHelper()
+			Eventually(func(g Gomega) {
+				cluster := mustCluster(g, key)
+				cluster.Status.PGDataImageInfo.MajorVersion = major
+				g.Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+		}
+		setDataMajor(18)
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(
+			server,
+			v1.ConditionContractReady,
+			metav1.ConditionFalse,
+			v1.ReasonPostgresVersionUncertain,
+		)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+
+		By("repairing the CA first while the data directory still blocks publication")
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		setDataMajor(17)
+		Eventually(func(g Gomega) {
+			current := publishedContract(g, server)
+			g.Expect(current.UID).To(Equal(original.UID))
+			g.Expect(current.Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		}, timeout, interval).Should(Succeed())
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(mustCluster(Default, key).Annotations).To(HaveKeyWithValue("cnpg.io/hibernation", "on"))
+	})
+
 	DescribeTable(
 		"repairs trust while suspension holds the archive", func(rename bool) {
 			bucket := archiveBucket()
@@ -972,4 +1148,50 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(k8sClient.Delete(ctx, unrelated)).To(Succeed())
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 	})
+
+	DescribeTable(
+		"renews the recovery CA while the original cluster has another owner", func(rename bool) {
+			server, from := archivingServer()
+			request := askForRecovery(server, from.Add(time.Hour))
+			recoverySucceeds(server)
+			record := expectAnsweredRecovery(server, request.RequestID)
+			Expect(record.Result).To(Equal(v1.RecoveryResultCompleted))
+			original := publishedContract(Default, server)
+
+			key := client.ObjectKeyFromObject(server)
+			var previous cnpgv1.Cluster
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &previous)).To(Succeed())
+				g.Expect(previous.UID).To(Equal(record.PreviousClusterUID))
+				previous.OwnerReferences = nil
+				g.Expect(k8sClient.Update(ctx, &previous)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+			if rename {
+				renameContract(server, "new-contract")
+			}
+
+			source := writeCertificates(server, record.Cluster)
+			chain, _, err := cert.GenerateSelfSignedCertKey(original.Spec.Host, nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+			_, next := pem.Decode(chain)
+			source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+			Expect(k8sClient.Update(ctx, source)).To(Succeed())
+
+			Eventually(func(g Gomega) {
+				live := publishedContract(g, server)
+				g.Expect(live.UID).To(Equal(original.UID))
+				g.Expect(live.Spec.Host).To(Equal(original.Spec.Host))
+				g.Expect(live.Spec.CASecretRef).NotTo(Equal(original.Spec.CASecretRef))
+				g.Expect(publicCA(g, server, live).Data[components.CAKey]).To(Equal(source.Data[components.CAKey]))
+				g.Expect(publishedOutcome(live)).To(Equal(publishedOutcome(original)))
+			}, timeout, interval).Should(Succeed())
+
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.RequeueAfter).To(BeNumerically(">", 0))
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+			Expect(mustCluster(Default, key)).To(Equal(&previous))
+		}, Entry("on the current contract", false), Entry("on a held contract during a rename", true),
+	)
 })
