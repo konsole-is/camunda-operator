@@ -145,7 +145,7 @@ spec:
   # ... the rest of your settings
 ```
 
-The first base backup of a server runs as soon as the server is up, whatever the schedule says.
+The first base backup runs as soon as Barman is ready on the primary and eligible standbys. It does not wait for the next scheduled time. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
 
 The API server refuses these values:
 

@@ -20,8 +20,10 @@ import (
 	"testing"
 	"time"
 
+	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -56,6 +58,69 @@ func archivingServerWith(
 		DatabaseServer: &v1.DatabaseServer{ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "ns"}},
 		Cluster:        "camunda",
 		Archive:        &components.ArchiveState{History: history, Boundary: boundary},
+	}
+}
+
+func TestBarmanReady(t *testing.T) {
+	t.Parallel()
+
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: metav1.ObjectMeta{UID: "current"},
+		Status:     cnpgv1.ClusterStatus{CurrentPrimary: "db-1", TargetPrimary: "db-1"},
+	}
+	primary := corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "db-1",
+			OwnerReferences: []metav1.OwnerReference{
+				*metav1.NewControllerRef(cluster, cnpgv1.SchemeGroupVersion.WithKind("Cluster")),
+			},
+		},
+		Status: corev1.PodStatus{
+			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
+			InitContainerStatuses: []corev1.ContainerStatus{{
+				Name: "plugin-barman-cloud", Ready: true,
+				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+			}},
+		},
+	}
+	standby := primary.DeepCopy()
+	standby.Name = "db-2"
+	rolling := standby.DeepCopy()
+	rolling.Status.InitContainerStatuses = nil
+	deleting := primary.DeepCopy()
+	deleting.DeletionTimestamp = new(metav1.Now())
+	foreign := primary.DeepCopy()
+	foreign.OwnerReferences[0].UID = "previous"
+	unready := primary.DeepCopy()
+	unready.Status.Conditions[0].Status = corev1.ConditionFalse
+	starting := primary.DeepCopy()
+	starting.Status.InitContainerStatuses[0].Ready = false
+	stopped := primary.DeepCopy()
+	stopped.Status.InitContainerStatuses[0].State.Running = nil
+	switching := cluster.DeepCopy()
+	switching.Status.TargetPrimary = standby.Name
+
+	for _, tt := range []struct {
+		name    string
+		cluster *cnpgv1.Cluster
+		pods    []corev1.Pod
+		want    bool
+	}{
+		{"no primary yet", &cnpgv1.Cluster{}, nil, false},
+		{"primary missing", cluster, []corev1.Pod{*standby}, false},
+		{"previous cluster", cluster, []corev1.Pod{*foreign}, false},
+		{"primary terminating", cluster, []corev1.Pod{*deleting}, false},
+		{"primary unready", cluster, []corev1.Pod{*unready}, false},
+		{"sidecar starting", cluster, []corev1.Pod{*starting}, false},
+		{"sidecar stopped", cluster, []corev1.Pod{*stopped}, false},
+		{"switchover", switching, []corev1.Pod{primary, *standby}, false},
+		{"eligible standby lacks Barman", cluster, []corev1.Pod{primary, *rolling}, false},
+		{"primary alone", cluster, []corev1.Pod{primary}, true},
+		{"both targets ready", cluster, []corev1.Pod{primary, *standby}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, barmanReady(tt.cluster, &corev1.PodList{Items: tt.pods}))
+		})
 	}
 }
 

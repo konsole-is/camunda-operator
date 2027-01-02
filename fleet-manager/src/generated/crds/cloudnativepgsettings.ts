@@ -29,9 +29,9 @@ export interface CloudNativePGSettingsSpec {
      * BaseBackupSchedule is when the server takes a base backup. It is the
      * six-field cron of CloudNativePG (seconds first, in UTC), or one of the
      * descriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,
-     * @hourly and @every. The first base backup runs as soon as the server is
-     * up, whatever the schedule says. A recovery from the archive is possible
-     * only after that backup completes.
+     * @hourly and @every. The first base backup runs outside the schedule
+     * once Barman is ready on the primary and eligible standbys. Recovery
+     * from the archive requires that backup to complete.
      *
      * The API server refuses the five-field cron of a Kubernetes CronJob.
      * CloudNativePG reads the first field as seconds, so a five-field value

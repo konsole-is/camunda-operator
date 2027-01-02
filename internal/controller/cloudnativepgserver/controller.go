@@ -229,6 +229,7 @@ type Reconciler struct {
 // +kubebuilder:rbac:groups=monitoring.coreos.com,resources=podmonitors,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=persistentvolumeclaims,verbs=get;list;watch
+// +kubebuilder:rbac:groups="",resources=pods,verbs=list
 // +kubebuilder:rbac:groups="",resources=serviceaccounts,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
@@ -382,7 +383,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// name that goes is built again by the apply, which is what the guard on a
 	// rollback that cut over exists to stop, so nothing that reads the API
 	// server belongs in between.
-	derived, err := r.readDerivedCluster(ctx, server)
+	derived, err := r.readDerivedCluster(ctx, server, resolved)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -390,6 +391,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	resolved.clusterBlocked = clusterGuardReason(server, derived)
 	resolved.contractWithdrawn = contractWithdrawalReason(server, derived)
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
+	resolved.values.WaitForBarman = derived.waitForBarman
 
 	built, err := r.buildComponents(server, resolved, archiveStart)
 	if err != nil {
@@ -587,10 +589,10 @@ func (r *Reconciler) requeueAfter(
 ) time.Duration {
 	var waits []time.Duration
 
-	// Nothing reports that the superuser Secret appeared: CloudNativePG owns
-	// it, and this controller watches only what it owns itself. Every other
-	// condition of this CR is backed by a watch. A running recovery waits on
-	// that same Secret, one cluster further on.
+	// No watch reports the superuser Secret that CloudNativePG creates.
+	// A running recovery waits on that same Secret, one cluster further on.
+	// The manager's pod cache also excludes the instance pods, so it cannot
+	// report when Barman starts on the primary.
 	//
 	// Nothing reports that a taken cluster name became free either, for the
 	// same reason: the object of that name belongs to somebody else, so no
@@ -603,7 +605,7 @@ func (r *Reconciler) requeueAfter(
 	//
 	// Each of these repeats: nothing carries the moment the thing it waits for
 	// arrives, so the look runs again until it does.
-	if recovering || resolved.clusterTaken != "" || resolved.archiveTaken != "" ||
+	if recovering || resolved.values.WaitForBarman || resolved.clusterTaken != "" || resolved.archiveTaken != "" ||
 		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		waits = append(waits, r.retryInterval())
 	}

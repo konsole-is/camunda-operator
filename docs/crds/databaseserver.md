@@ -278,7 +278,9 @@ The server takes a base backup on the schedule `archive.baseBackupSchedule` of t
 
 ### Readiness of the archive
 
-The first base backup runs as soon as the server is up, whatever the schedule says. `ArchiveReady` is `False` with reason `Blocked` until that backup completes, because no restore can start without a base backup.
+When you enable archiving on a running server, CloudNativePG rolls out the Barman plugin to the instance pods. The first base backup waits for Barman on the primary and any standby that CloudNativePG can use for a backup. It then starts without waiting for the next scheduled time. The same rule applies to a new server.
+
+`ArchiveReady` stays `False` with reason `Blocked` until the first base backup completes. To verify the new archive, check for `Ready=True` and `ArchiveReady=True` with reason `Healthy`. The start of the recovery window appears in `status.reachableFrom`.
 
 If uploads of the write-ahead log fail for more than five minutes, `ArchiveReady` and `Ready` turn `False` with reason `ArchiveFailing`. The message says what CloudNativePG reports. The archive holds every point up to the last segment that arrived. A restore cannot reach a point after it, and `status.reachableUntil` shows that point:
 

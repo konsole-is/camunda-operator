@@ -73,6 +73,8 @@ type Resolved struct {
 	// Archive is the continuous archive. It is set only for a server with
 	// pitr and backupStorage.
 	Archive *Archive
+	// WaitForBarman holds the first base backup until the instance pods can take it.
+	WaitForBarman bool
 	// Suspend stops the instances and keeps their volumes.
 	Suspend bool
 	// Parameters are the PostgreSQL parameters that the cluster carries: the

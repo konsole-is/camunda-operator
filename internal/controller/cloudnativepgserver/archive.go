@@ -19,17 +19,85 @@ package cloudnativepgserver
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
+
+// firstBackupPods returns nil once the schedule has had its first run or
+// when this reconcile will not start it. An empty list still needs a primary.
+func (r *Reconciler) firstBackupPods(
+	ctx context.Context,
+	server *components.Server,
+	resolved resolvedSpec,
+) (*corev1.PodList, error) {
+	if !components.Archiving(resolved.values) || resolved.values.Suspend ||
+		resolved.holdArchive || resolved.archiveTaken != "" {
+		return nil, nil
+	}
+
+	key := client.ObjectKey{Namespace: server.Namespace, Name: components.BaseBackupName(server)}
+	var schedule cnpgv1.ScheduledBackup
+	if err := r.APIReader.Get(ctx, key, &schedule); err != nil && !apierrors.IsNotFound(err) {
+		return nil, fmt.Errorf("reading base backup schedule %s: %w", key, err)
+	}
+	if schedule.Status.LastCheckTime != nil {
+		return nil, nil
+	}
+
+	var pods corev1.PodList
+	instances := client.MatchingLabels{
+		components.CNPGClusterNameLabel: components.ClusterName(server),
+		"cnpg.io/podRole":               "instance",
+	}
+	if err := r.APIReader.List(ctx, &pods, client.InNamespace(server.Namespace), instances); err != nil {
+		return nil, fmt.Errorf("listing instance pods for the first base backup of %s: %w", key, err)
+	}
+
+	return &pods, nil
+}
+
+func barmanReady(cluster *cnpgv1.Cluster, pods *corev1.PodList) bool {
+	if cluster.Status.CurrentPrimary == "" || cluster.Status.CurrentPrimary != cluster.Status.TargetPrimary {
+		return false
+	}
+
+	// CloudNativePG prefers a ready standby and falls back to the primary.
+	// Either can still run the old pod after the plugin appears on the cluster.
+	primaryReady := false
+	for i := range pods.Items {
+		pod := &pods.Items[i]
+		if !metav1.IsControlledBy(pod, cluster) || !slices.ContainsFunc(pod.Status.Conditions, podReady) {
+			continue
+		}
+		if pod.DeletionTimestamp != nil || !slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
+			return false
+		}
+		if pod.Name == cluster.Status.CurrentPrimary {
+			primaryReady = true
+		}
+	}
+
+	return primaryReady
+}
+
+func podReady(condition corev1.PodCondition) bool {
+	return condition.Type == corev1.PodReady && condition.Status == corev1.ConditionTrue
+}
+
+func barmanRunning(container corev1.ContainerStatus) bool {
+	return container.Name == "plugin-barman-cloud" && container.Ready && container.State.Running != nil
+}
 
 // archiveMoved reports whether the archive the server writes now, at
 // location, is not the one it wrote before. The location decides it. A server

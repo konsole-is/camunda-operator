@@ -839,6 +839,107 @@ var _ = Describe("CloudNativePG server controller", func() {
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 	})
 
+	DescribeTable(
+		"starts the immediate base backup when Barman runs on the primary", func(existing bool) {
+			bucket := archiveBucket()
+			archive := &components.Archive{ObjectStorageRef: bucket.Name, RetentionPeriodDays: 7}
+			var server *v1.DatabaseServer
+			if existing {
+				server = serverInBucketNamespace(bucket, nil)
+			} else {
+				server = serverInBucketNamespace(bucket, archive)
+			}
+			writeSuperuserSecret(server)
+			makeClusterHealthy(server, "7000000000000000001")
+
+			key := client.ObjectKeyFromObject(server)
+			cluster := mustCluster(Default, key)
+			primary := server.Name + "-1"
+			cluster.Status.CurrentPrimary = primary
+			cluster.Status.TargetPrimary = primary
+			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      primary,
+					Namespace: server.Namespace,
+					Labels: map[string]string{
+						components.CNPGClusterNameLabel: cluster.Name,
+						"cnpg.io/podRole":               "instance",
+					},
+					OwnerReferences: []metav1.OwnerReference{
+						*metav1.NewControllerRef(cluster, cnpgv1.SchemeGroupVersion.WithKind("Cluster")),
+					},
+				},
+				Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "postgres", Image: "postgres:17"}}},
+			}
+			ready := corev1.PodStatus{
+				Phase:      corev1.PodRunning,
+				Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
+			}
+			if existing {
+				old := pod.DeepCopy()
+				Expect(k8sClient.Create(ctx, old)).To(Succeed())
+				old.Status = ready
+				Expect(k8sClient.Status().Update(ctx, old)).To(Succeed())
+				setArchive(server, archive)
+			}
+
+			var schedule cnpgv1.ScheduledBackup
+			Eventually(func(g Gomega) {
+				g.Expect(mustCluster(g, key).Spec.Plugins).To(HaveLen(1))
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			uid := schedule.UID
+
+			By("keeping the first run pending even after CloudNativePG loads the plugin")
+			cluster = mustCluster(Default, key)
+			cluster.Status.PluginStatus = []cnpgv1.PluginStatus{{Name: components.BarmanPluginName, Version: "0.16.0"}}
+			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			Consistently(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.Spec.Suspend).To(HaveValue(BeTrue()))
+				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
+			}, time.Second, interval).Should(Succeed())
+
+			By("starting the same schedule as soon as the primary has its sidecar")
+			if existing {
+				Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+			}
+			pod.Spec.InitContainers = []corev1.Container{
+				{
+					Name:          "plugin-barman-cloud",
+					Image:         "barman:latest",
+					RestartPolicy: new(corev1.ContainerRestartPolicyAlways),
+				},
+			}
+			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+			pod.Status = ready
+			pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
+				Name: "plugin-barman-cloud", Ready: true, Started: new(true),
+				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+			}}
+			Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.UID).To(Equal(uid))
+				g.Expect(schedule.Spec.Suspend).To(HaveValue(BeFalse()))
+				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
+			}, timeout, interval).Should(Succeed())
+
+			By("keeping the running schedule through a later pod replacement")
+			schedule.Status.LastCheckTime = new(metav1.Now())
+			Expect(k8sClient.Status().Update(ctx, &schedule)).To(Succeed())
+			Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+			reconcileAgain(server, 1)
+			Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+			Expect(schedule.UID).To(Equal(uid))
+			Expect(schedule.Spec.Suspend).To(HaveValue(BeFalse()))
+		},
+		Entry("when a running server enables archiving", true),
+		Entry("when a new server starts with archiving", false),
+	)
+
 	It("archives to a bucket and reports the archive ready after the first base backup", func() {
 		bucket := archiveBucket()
 		server := serverInBucketNamespace(bucket, &components.Archive{
