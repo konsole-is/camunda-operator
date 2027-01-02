@@ -20,12 +20,12 @@
             "defaultValue": null,
             "parent": {
               "name": "DialogProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
             },
             "declarations": [
               {
                 "name": "DialogProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
               }
             ]
           },
@@ -39,12 +39,12 @@
             "defaultValue": null,
             "parent": {
               "name": "DialogProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
             },
             "declarations": [
               {
                 "name": "DialogProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
               }
             ]
           },
@@ -58,12 +58,12 @@
             "defaultValue": null,
             "parent": {
               "name": "DialogProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
             },
             "declarations": [
               {
                 "name": "DialogProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
               }
             ]
           },
@@ -77,12 +77,12 @@
             "defaultValue": null,
             "parent": {
               "name": "DialogProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
             },
             "declarations": [
               {
                 "name": "DialogProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
               }
             ]
           },
@@ -96,12 +96,12 @@
             "defaultValue": null,
             "parent": {
               "name": "DialogProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
             },
             "declarations": [
               {
                 "name": "DialogProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_4b80ecf1f560650d755b0eb93628111a/node_modules/@radix-ui/react-dialog/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-dialog@1.3.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@_b90e1a8c7a4a1ea0305c844f7455925e/node_modules/@radix-ui/react-dialog/dist/dialog.d.mts"
               }
             ]
           }

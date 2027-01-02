@@ -20,12 +20,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           },
@@ -39,12 +39,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           },
@@ -58,12 +58,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           },
@@ -77,12 +77,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           },
@@ -98,12 +98,12 @@
             },
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           },
@@ -119,12 +119,12 @@
             },
             "parent": {
               "name": "TooltipProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
             },
             "declarations": [
               {
                 "name": "TooltipProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.4.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_f2cab4626bb9d794416d48b6ee03e072/node_modules/@radix-ui/react-tooltip/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tooltip@1.5.2_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react_e9ce286a8b2fa4a0a897e70d9bdd2fb8/node_modules/@radix-ui/react-tooltip/dist/tooltip.d.mts"
               }
             ]
           }

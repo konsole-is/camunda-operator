@@ -20,12 +20,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -39,12 +39,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -58,12 +58,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -88,12 +88,12 @@
             },
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -116,12 +116,12 @@
             "defaultValue": null,
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -146,12 +146,12 @@
             },
             "parent": {
               "name": "TabsProps",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
             },
             "declarations": [
               {
                 "name": "TabsProps",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.1_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_dc5481d0e06e92bcb08e2479045c54ab/node_modules/@radix-ui/react-tabs/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-tabs@1.2.7_@types+react-dom@19.3.0_@types+react@19.3.4__@types+react@19_193cd9e67811f29ea55f560313a0f266/node_modules/@radix-ui/react-tabs/dist/tabs.d.mts"
               }
             ]
           },
@@ -165,12 +165,12 @@
             "defaultValue": null,
             "parent": {
               "name": "PrimitivePropsWithRef",
-              "fileName": "node_modules/.pnpm/@radix-ui+react-primitive@2.2.0_@types+react-dom@19.3.0_@types+react@19.3.4__@types+rea_ba0eab9c5bafda3adb95085cb9b5d9b5/node_modules/@radix-ui/react-primitive/dist/index.d.mts"
+              "fileName": "node_modules/.pnpm/@radix-ui+react-primitive@2.2.5_@types+react-dom@19.3.0_@types+react@19.3.4__@types+rea_c7fe54181f8251cf6c5cede58782de5a/node_modules/@radix-ui/react-primitive/dist/primitive.d.mts"
             },
             "declarations": [
               {
                 "name": "TypeLiteral",
-                "fileName": "node_modules/.pnpm/@radix-ui+react-primitive@2.2.0_@types+react-dom@19.3.0_@types+react@19.3.4__@types+rea_ba0eab9c5bafda3adb95085cb9b5d9b5/node_modules/@radix-ui/react-primitive/dist/index.d.mts"
+                "fileName": "node_modules/.pnpm/@radix-ui+react-primitive@2.2.5_@types+react-dom@19.3.0_@types+react@19.3.4__@types+rea_c7fe54181f8251cf6c5cede58782de5a/node_modules/@radix-ui/react-primitive/dist/primitive.d.mts"
               }
             ]
           }
