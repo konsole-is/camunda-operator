@@ -1689,21 +1689,19 @@ func TestVersionForeignReplacement(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		result      v1.RecoveryResult
-		active      string
-		retiring    string
-		hasContract bool
+		result   v1.RecoveryResult
+		active   string
+		retiring string
+		objects  string
 	}{
-		{v1.RecoveryResultCompleted, "orders-r1", "orders", true},
-		{v1.RecoveryResultFailed, "orders", "orders-r1", true},
-		{v1.RecoveryResultCompleted, "orders-r1", "orders", false},
-		{v1.RecoveryResultFailed, "orders", "orders-r1", false},
+		{v1.RecoveryResultCompleted, "orders-r1", "orders", "with contract"},
+		{v1.RecoveryResultFailed, "orders", "orders-r1", "with contract"},
+		{v1.RecoveryResultCompleted, "orders-r1", "orders", "without contract"},
+		{v1.RecoveryResultFailed, "orders", "orders-r1", "without contract"},
+		{v1.RecoveryResultCompleted, "orders-r1", "orders", "without labels"},
+		{v1.RecoveryResultFailed, "orders", "orders-r1", "without labels"},
 	} {
-		name := string(tc.result)
-		if !tc.hasContract {
-			name += " without contract"
-		}
-		t.Run(name, func(t *testing.T) {
+		t.Run(string(tc.result)+" "+tc.objects, func(t *testing.T) {
 			t.Parallel()
 
 			server := versionServer()
@@ -1735,8 +1733,11 @@ func TestVersionForeignReplacement(t *testing.T) {
 			monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
 
 			objects := []client.Object{server, retiring, foreign, schedule, monitor}
-			if tc.hasContract {
+			if tc.objects != "without contract" {
 				objects = append(objects, contract)
+			}
+			if tc.objects == "without labels" {
+				contract.Labels, schedule.Labels, monitor.Labels = nil, nil, nil
 			}
 			c := versionClient(t, objects...)
 			key := client.ObjectKeyFromObject(server)

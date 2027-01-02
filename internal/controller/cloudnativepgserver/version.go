@@ -540,7 +540,7 @@ func (r *Reconciler) withdrawForeignEndpoint(
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("reading the base backup schedule %s: %w", key, err)
 	}
-	if err == nil && ownedByServer(server, &schedule) && schedule.Spec.Cluster.Name == endpoint.cluster {
+	if err == nil && metav1.IsControlledBy(&schedule, server) && schedule.Spec.Cluster.Name == endpoint.cluster {
 		if err := r.deleteOwned(ctx, &schedule); err != nil {
 			return fmt.Errorf("withdrawing the base backup schedule %s: %w", key, err)
 		}
@@ -589,8 +589,8 @@ func (r *Reconciler) withdrawContracts(
 			r.recordForeignRecoveryCluster(server, contract, endpoint.cluster)
 		}
 	}
-	if !current && endpoint.cluster == components.ClusterName(server) {
-		if err := r.checkRemainingContract(ctx, server); err != nil {
+	if !current {
+		if err := r.withdrawCurrentContract(ctx, server, endpoint.cluster); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -598,8 +598,8 @@ func (r *Reconciler) withdrawContracts(
 	return errors.Join(errs...)
 }
 
-func (r *Reconciler) checkRemainingContract(ctx context.Context, server *components.Server) error {
-	// A contract outside the label selector can belong to another server.
+func (r *Reconciler) withdrawCurrentContract(ctx context.Context, server *components.Server, cluster string) error {
+	// A lost label hides a contract from the list without changing its owner.
 	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Spec.DatabaseServerConfig}
 	var contract v1.DatabaseServerConfig
 	err := r.APIReader.Get(ctx, key, &contract)
@@ -613,6 +613,13 @@ func (r *Reconciler) checkRemainingContract(ctx context.Context, server *compone
 	case !metav1.IsControlledBy(&contract, server):
 		message := components.ContractTakenMessage(key.Name, metav1.GetControllerOf(&contract))
 		stageFailure(server, v1.ConditionContractReady, v1.ReasonContractTaken, message)
+	case components.ClusterFromReadWriteHost(server, contract.Spec.Host) == cluster:
+		if contract.DeletionTimestamp.IsZero() {
+			err = r.deleteOwned(ctx, &contract)
+		}
+		stageWithdrawal(server, v1.ConditionContractReady, err)
+
+		return err
 	}
 
 	return nil
@@ -646,7 +653,7 @@ func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.
 
 		return false, fmt.Errorf("reading the PodMonitor %s: %w", key, err)
 	}
-	if !ownedByServer(server, &monitor) {
+	if !metav1.IsControlledBy(&monitor, server) {
 		return true, nil
 	}
 	if monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] != cluster {
