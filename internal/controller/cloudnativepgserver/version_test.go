@@ -1366,8 +1366,9 @@ func TestVersionWithdrawalFailure(t *testing.T) {
 	monitorKey := client.ObjectKeyFromObject(monitor)
 	req := ctrl.Request{NamespacedName: key}
 	require.NoError(t, c.Get(ctx, key, foreign))
-	_, err := versionReconciler(blocked).Reconcile(ctx, req)
+	result, err := versionReconciler(blocked).Reconcile(ctx, req)
 	require.ErrorIs(t, err, failure)
+	assert.Zero(t, result)
 	require.NoError(t, c.Get(ctx, key, server))
 	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 	require.NotNil(t, ready)
@@ -1378,8 +1379,9 @@ func TestVersionWithdrawalFailure(t *testing.T) {
 	require.NoError(t, c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{}))
 	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
 
-	_, err = versionReconciler(c).Reconcile(ctx, req)
+	result, err = versionReconciler(c).Reconcile(ctx, req)
 	require.NoError(t, err)
+	assert.Equal(t, defaultRetryInterval, result.RequeueAfter)
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})))
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
 	var remaining cnpgv1.Cluster
@@ -1528,8 +1530,13 @@ func TestVersionRestoredOwnership(t *testing.T) {
 			schedule.Spec.Cluster.Name = occupied.Name
 			c := versionClient(t, lost, release, occupied, schedule)
 			key := client.ObjectKeyFromObject(lost)
-			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
-			require.NoError(t, err)
+			r := versionReconciler(c)
+			r.RetryInterval = defaultRetryInterval / 2
+			for range 2 {
+				result, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				assert.Equal(t, r.RetryInterval, result.RequeueAfter)
+			}
 			require.NoError(t, c.Get(t.Context(), key, lost))
 			assert.Empty(t, lost.Status.InitialVersion)
 			assert.Empty(t, lost.Status.Version)

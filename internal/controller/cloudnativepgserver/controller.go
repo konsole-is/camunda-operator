@@ -61,10 +61,8 @@ const controllerName = "cloudnativepgserver"
 // applies when the cluster serves it.
 var podMonitorKind = monitoringv1.SchemeGroupVersion.WithKind(monitoringv1.PodMonitorsKind)
 
-// defaultRetryInterval is how long the controller waits before it looks again
-// at the superuser Secret. CloudNativePG owns that Secret, so no watch of this
-// controller reports its creation, and the published contract must not name it
-// before it exists.
+// defaultRetryInterval is the wait for changes no watch reports, such as
+// CloudNativePG creating the superuser Secret or another owner freeing a name.
 const defaultRetryInterval = 30 * time.Second
 
 // resolvedSpec is everything the pre-checks resolved for one reconcile: the
@@ -180,8 +178,8 @@ type Reconciler struct {
 	// framework. SetupWithManager sets it when it is nil.
 	Metrics component.MetricsRecorder
 
-	// RetryInterval overrides how long the controller waits on the superuser
-	// Secret. Zero means defaultRetryInterval; tests shorten it.
+	// RetryInterval overrides the delay for changes no watch reports.
+	// Zero uses defaultRetryInterval.
 	RetryInterval time.Duration
 	// ArchiveWait overrides how long a recovery waits for the archive to hold
 	// the write-ahead log of the requested point. Zero means
@@ -302,11 +300,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if err != nil {
 		preCheckErr := reportPreCheckFailure(server, err)
 		var endpoint *foreignEndpoint
-		if errors.As(err, &endpoint) {
-			return ctrl.Result{}, r.withdrawForeignEndpoint(ctx, server, endpoint)
+		if !errors.As(err, &endpoint) {
+			return ctrl.Result{}, preCheckErr
+		}
+		if err := r.withdrawForeignEndpoint(ctx, server, endpoint); err != nil {
+			return ctrl.Result{}, err
 		}
 
-		return ctrl.Result{}, preCheckErr
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
 	// Only a choice read back from the API can authorize provisioning. A failed
@@ -640,8 +641,7 @@ func (r *Reconciler) requeueAfter(
 	return slices.Min(waits)
 }
 
-// retryInterval returns the wait before the superuser Secret is looked at
-// again.
+// retryInterval returns the configured wait for changes no watch reports.
 func (r *Reconciler) retryInterval() time.Duration {
 	if r.RetryInterval > 0 {
 		return r.RetryInterval
