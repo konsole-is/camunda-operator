@@ -113,8 +113,13 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	// Only an unfinished recovery decides its own next cluster. Cleanup
 	// after a completed recovery must preserve the published cluster.
 	if cluster.Name != server.Cluster && (server.Recovery == nil || server.Recovery.CompletedAt != nil) {
+		if server.SystemIdentifier != "" && cluster.Status.SystemID != server.SystemIdentifier {
+			return uncertainVersion(
+				"Cannot verify the recorded PostgreSQL system identifier of Cluster %q",
+				cluster.Name,
+			)
+		}
 		server.Cluster = cluster.Name
-		server.SystemIdentifier = cluster.Status.SystemID
 	}
 	if cluster.Name == server.Cluster && server.SystemIdentifier == "" {
 		server.SystemIdentifier = cluster.Status.SystemID

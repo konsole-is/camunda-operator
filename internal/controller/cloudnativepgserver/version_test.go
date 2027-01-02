@@ -777,6 +777,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 	for _, next := range []string{
 		"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe",
 		"failed probe", "unrecoverable replacement", "rotated secret",
+		"lost name with changed identifier", "lost name with missing identifier",
 	} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
@@ -838,6 +839,28 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			state, err = components.ReadServer(server)
 			require.NoError(t, err)
 			switch next {
+			case "lost name with changed identifier", "lost name with missing identifier":
+				state.Cluster = ""
+				require.NoError(t, state.WriteStatus())
+				active.Status.SystemID = "changed"
+				if next == "lost name with missing identifier" {
+					active.Status.SystemID = ""
+				}
+				recordRecoveryProbe(contract, active.Status.SystemID)
+				c = versionClient(t, server, active, previous, contract, secret)
+				key := client.ObjectKeyFromObject(server)
+				_, err = versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				require.NoError(t, c.Get(t.Context(), key, server))
+				saved, err := components.ReadServer(server)
+				require.NoError(t, err)
+				assert.Equal(t, state.SystemIdentifier, saved.SystemIdentifier)
+				ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+				require.NotNil(t, ready)
+				assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+				require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(active), &cnpgv1.Cluster{}))
+				return
 			case "lost contract":
 				c = versionClient(t, server, active, previous, secret)
 				key := client.ObjectKeyFromObject(server)
