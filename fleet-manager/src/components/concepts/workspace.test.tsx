@@ -442,3 +442,52 @@ it("keeps the live color and blocks further edits while GitOps is pending", asyn
   expect(screen.getByText(/Waiting for GitOps/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Edit environment" })).toBeNull();
 });
+
+it("keeps the pending file visible when leaving a new environment", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/new-environment" />);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  await user.click(screen.getByRole("link", { name: "Back to environments" }));
+  expect(
+    screen.getByText("clusters/prod/_cluster/environments/qa.yaml"),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "New environment" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
+  expect(screen.getByRole("button", { name: "Save preview" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+});
+
+it("shows the pending claim under the Git folder from Settings", () => {
+  render(<Workspace scenario="Git" />);
+  expect(
+    screen.getByText("clusters/prod/team-a/camundaclusterclaims/orders.yaml"),
+  ).toBeTruthy();
+});
+
+it("marks only Management planes current after opening a scoped plane alert", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/fleet?environment=Staging" />);
+  await user.click(screen.getByText("Console not ready"));
+  expect(
+    screen.getByRole("link", { name: "Management planes", current: "page" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("link", { name: /^Staging/ }).getAttribute("aria-current"),
+  ).toBeNull();
+});
+
+it.each([
+  ["staging", "#7145c9"],
+  ["development", "#885304"],
+])("starts %s edits with the environment’s own color", async (name, value) => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath={"/setup/environments/" + name} />);
+  await user.click(screen.getByRole("button", { name: "Edit environment" }));
+  expect(screen.getByRole("textbox", { name: "Color" })).toHaveProperty(
+    "value",
+    value,
+  );
+});

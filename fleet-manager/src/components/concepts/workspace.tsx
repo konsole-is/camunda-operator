@@ -10,6 +10,8 @@ import {
   X,
 } from "lucide-react";
 import { returnPath } from "@/lib/auth/return-path";
+import { gitBase, gitPath } from "@/lib/git-layout";
+import { KindMap } from "@/lib/k8s/kinds";
 import { Logo } from "../fleet/logo";
 import { cn } from "@/lib/utils";
 import {
@@ -29,7 +31,7 @@ import {
   identity,
   sampleFleet,
 } from "./workspace-fleet";
-import { Setup } from "./workspace-setup";
+import { Setup, type EnvironmentProposal } from "./workspace-setup";
 import { useWorkspaceSettings, WorkspaceSettings } from "./workspace-settings";
 import styles from "./dashboard.module.css";
 import workspace from "./workspace.module.css";
@@ -119,7 +121,7 @@ function PlanesPreview({
   );
 }
 
-function Banners({ scenario }: { scenario: Scenario }) {
+function Banners({ scenario, files }: { scenario: Scenario; files: string[] }) {
   if (scenario === "Expired")
     return (
       <div
@@ -144,16 +146,20 @@ function Banners({ scenario }: { scenario: Scenario }) {
         </a>
       </div>
     );
-  if (scenario !== "Git") return null;
+  if (!files.length) return null;
   return (
     <section className={cn(styles.panel, "flex items-start gap-3 p-4")}>
       <GitBranch size={18} className="mt-0.5 shrink-0 text-info" />
-      <div>
-        <h2>Waiting for GitOps to apply</h2>
-        <p className="mt-1 text-[13px] text-muted">
-          <code>fleet/team-a/camundaclusterclaims/orders.yaml</code> · Pushed 2
-          min ago
-        </p>
+      <div className="min-w-0">
+        <h2>GitOps has pending changes</h2>
+        {files.map((file, index) => (
+          <p key={file} className="mt-1 text-[13px] text-muted">
+            <code>{file}</code> ·{" "}
+            {scenario === "Git" && index === 0
+              ? "Pushed 2 min ago"
+              : "Just pushed"}
+          </p>
+        ))}
       </div>
     </section>
   );
@@ -188,7 +194,22 @@ export function Workspace({
       : pathname;
   const [sample, setSample] = useState(scenario);
   const settings = useWorkspaceSettings(sample);
-  const [pending, setPending] = useState(new Map<string, string>());
+  const folder = gitBase(settings.saved["git.path"]) ?? "";
+  const [claimFile] = useState(() =>
+    scenario === "Git"
+      ? gitPath(folder, KindMap.CamundaClusterClaim, {
+          apiVersion: "",
+          kind: "CamundaClusterClaim",
+          namespace: "team-a",
+          name: "orders",
+        })
+      : undefined,
+  );
+  const [pending, setPending] = useState(
+    new Map<string, EnvironmentProposal>(),
+  );
+  const files = Array.from(pending.values(), (change) => change.file);
+  if (claimFile) files.unshift(claimFile);
   const rows = sampleFleet(sample);
   const available = !(
     ["Unreadable", "Loading", "Stale"] as Scenario[]
@@ -299,8 +320,14 @@ export function Workspace({
                 "the repository’s default branch"
               : undefined,
             pending,
-            push: (name, color) =>
-              setPending((prev) => new Map(prev).set(name, color)),
+            push: (name, color) => {
+              const file = gitPath(folder, KindMap.Environment, {
+                apiVersion: "",
+                kind: "Environment",
+                name,
+              });
+              setPending((prev) => new Map(prev).set(name, { color, file }));
+            },
           }}
           settings={
             <WorkspaceSettings
@@ -443,7 +470,9 @@ export function Workspace({
                         href={"/fleet?environment=" + encodeURIComponent(name)}
                         className={styles.nav}
                         aria-current={
-                          scope === name && !isPinned ? "page" : undefined
+                          scope === name && !isPinned && !isPlanes
+                            ? "page"
+                            : undefined
                         }
                       >
                         <span
@@ -573,7 +602,7 @@ export function Workspace({
                 className="mx-auto max-w-[1480px] px-4 py-6 @min-[640px]:px-8 @min-[1250px]:px-10 @min-[1250px]:py-8"
               >
                 <div className="@container/content flex flex-col gap-5">
-                  <Banners scenario={sample} />
+                  <Banners scenario={sample} files={files} />
                   {content()}
                 </div>
               </main>

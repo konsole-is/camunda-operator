@@ -175,9 +175,10 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
 
 const back = { href: "/setup/environments", label: "Back to environments" };
 
+export type EnvironmentProposal = { color: string; file: string };
 type EnvironmentGit = {
   branch?: string;
-  pending: ReadonlyMap<string, string>;
+  pending: ReadonlyMap<string, EnvironmentProposal>;
   push: (name: string, color: string) => void;
 };
 
@@ -192,7 +193,15 @@ function Environment({
   readOnly: string;
   git: EnvironmentGit;
 }) {
-  const [saved, save] = useState({ name: row?.name ?? "", color: "#285cbd" });
+  const [saved, save] = useState({
+    name: row?.name ?? "",
+    color:
+      row?.name === "staging"
+        ? "#7145c9"
+        : row?.name === "development"
+          ? "#885304"
+          : "#285cbd",
+  });
   const [draft, setDraft] = useState(saved);
   const [editing, edit] = useState(!row);
   const [ownsColor, setOwnsColor] = useState(false);
@@ -258,7 +267,7 @@ function Environment({
                 "Live color",
                 row ? saved.color || "Default" : "No live environment",
               ],
-              ["Proposed color", proposal || "Default"],
+              ["Proposed color", proposal.color || "Default"],
             ]}
           />
         </ResourcePanel>
