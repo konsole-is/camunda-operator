@@ -1,0 +1,4 @@
+import{n}from"./rolldown-runtime-BFuRBzZv.js";import{n as e,t}from"./fixtures-B62pXVRN.js";import{a,d}from"./model-DfYx0c1p.js";import{n as r,t as o}from"./users-section-DuidVZrS.js";var s,c,l,u;function i(){return(i=n((()=>{t(),a(),r(),s={title:`setup/platform/UsersSection`,component:o,args:{users:d(`oidc-prod`,e())}},c={name:`Every kind of user`},l={name:`No user`,args:{users:d(`basic-lab`,e())}},u=[`EveryKind`,`NoUser`],c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`{ name: "Every kind of user" }`,...c.parameters?.docs?.source}}},l.parameters={...l.parameters,docs:{...l.parameters?.docs,source:{originalSource:`{
+  name: "No user",
+  args: { users: usersOf("basic-lab", platformFixtures()) },
+}`,...l.parameters?.docs?.source}}}})))()}i();export{c as EveryKind,l as NoUser,u as __namedExportsOrder,s as default};
