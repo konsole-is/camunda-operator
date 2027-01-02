@@ -185,11 +185,15 @@ func TestLostRecoveryState(t *testing.T) {
 		previous    bool
 		contract    bool
 		hasVersions bool
+		inProgress  bool
+		failed      bool
 	}{
-		{"unanswered recovery", true, true, false},
-		{"unanswered recovery with saved versions", true, true, true},
-		{"missing contract", false, false, true},
-		{"both clusters without a contract", true, false, true},
+		{name: "unanswered recovery", previous: true, contract: true},
+		{name: "unanswered recovery with saved versions", previous: true, contract: true, hasVersions: true},
+		{name: "unfinished recovery lost provider progress", previous: true, contract: true, hasVersions: true, inProgress: true},
+		{name: "failed recovery still names replacement", previous: true, contract: true, hasVersions: true, failed: true},
+		{name: "missing contract", hasVersions: true},
+		{name: "both clusters without a contract", previous: true, hasVersions: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -198,6 +202,9 @@ func TestLostRecoveryState(t *testing.T) {
 			if tc.hasVersions {
 				server.Status.InitialVersion = "17"
 				server.Status.Version = "17"
+			}
+			if tc.inProgress {
+				server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{RequestID: "rollback", Contract: server.Name}
 			}
 			recovered := &cnpgv1.Cluster{
 				ObjectMeta: ownedClusterMeta(server),
@@ -224,6 +231,11 @@ func TestLostRecoveryState(t *testing.T) {
 				contract.Spec.Host = "orders-r1-rw.shop.svc"
 				contract.Spec.PITR = &v1.PITRCapability{Enabled: true, Recovery: v1.RecoveryModeOperator}
 				contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "rollback"}
+				if tc.failed {
+					contract.Spec.PITR.LastRecovery = &v1.RecoveryOutcome{
+						RequestID: "rollback", Result: v1.RecoveryResultFailed, CompletedAt: metav1.Now(),
+					}
+				}
 				objects = append(objects, contract)
 			}
 
@@ -250,7 +262,13 @@ func TestLostRecoveryState(t *testing.T) {
 			err = c.Get(t.Context(), key, &contract)
 			if tc.contract {
 				require.NoError(t, err)
-				assert.Nil(t, publishedOutcome(&contract))
+				assert.Equal(t, "orders-r1-rw.shop.svc", contract.Spec.Host)
+				if tc.failed {
+					require.NotNil(t, publishedOutcome(&contract))
+					assert.Equal(t, v1.RecoveryResultFailed, publishedOutcome(&contract).Result)
+				} else {
+					assert.Nil(t, publishedOutcome(&contract))
+				}
 			} else {
 				assert.True(t, apierrors.IsNotFound(err))
 			}

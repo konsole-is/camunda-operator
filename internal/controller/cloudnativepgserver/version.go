@@ -42,6 +42,10 @@ const eventActionUpgrade = "Upgrade"
 // observeVersion stages only a major confirmed by the data directory. An
 // image tag alone can describe a pending upgrade or an empty cluster.
 func (r *Reconciler) observeVersion(ctx context.Context, server *components.Server) error {
+	if active := server.Recovery; active != nil && active.CompletedAt == nil && active.Cluster == "" {
+		return uncertainVersion("DatabaseServer %q lost the cluster name of its unfinished recovery", server.Name)
+	}
+
 	cluster, err := r.runningCluster(ctx, server, server.Spec.DatabaseServerConfig)
 	if err != nil {
 		return err
@@ -266,14 +270,21 @@ func (r *Reconciler) clusterForContract(
 	if ownedByServer(server, cluster) {
 		// The contract moves before the probe confirms the replacement.
 		// Without the recovery record, cleanup cannot tell which cluster to keep.
-		request := contract.Spec.Recovery
-		missingRecord := server.Recovery == nil || server.Recovery.Cluster == ""
-		if name != components.ClusterName(server) && missingRecord &&
-			request != nil && !request.AnsweredBy(publishedOutcome(contract)) {
-			return nil, uncertainVersion("DatabaseServerConfig %q has an unresolved recovery", contract.Name)
+		record := server.Recovery
+		if record != nil && record.Cluster != "" {
+			return cluster, nil
 		}
 
-		return cluster, nil
+		request, outcome := contract.Spec.Recovery, publishedOutcome(contract)
+		if name != components.ClusterName(server) && request != nil && !request.AnsweredBy(outcome) {
+			return nil, uncertainVersion("DatabaseServerConfig %q has an unresolved recovery", contract.Name)
+		}
+		if (outcome != nil && outcome.Result == v1.RecoveryResultCompleted) ||
+			(record != nil && record.Contract == contract.Name && record.Result == v1.RecoveryResultCompleted) {
+			return cluster, nil
+		}
+
+		return cluster, r.checkOtherClusters(ctx, server, name)
 	}
 	if metav1.IsControlledBy(cluster, server) {
 		return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", name, server.Name)
