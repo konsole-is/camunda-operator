@@ -1818,6 +1818,55 @@ func TestVersionWithdrawalAliases(t *testing.T) {
 	assert.Nil(t, reused.DeletionTimestamp)
 }
 
+// TestVersionWithdrawalRenameRetry covers a contract rename without a recovery record.
+func TestVersionWithdrawalRenameRetry(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+	require.NoError(t, state.WriteStatus())
+	before := server.DeepCopy()
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	current := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	current.Spec.Host = components.ReadWriteHost(state)
+	previous := current.DeepCopy()
+	previous.Name = "previous"
+	previous.Labels = nil
+	c := versionClient(t, server, foreign, current, previous)
+	failure := apierrors.NewServiceUnavailable("delete unavailable")
+	blocked := interceptor.NewClient(c, interceptor.Funcs{
+		Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			if obj.GetName() == previous.Name {
+				return failure
+			}
+			return writer.Delete(ctx, obj, opts...)
+		},
+	})
+	key := client.ObjectKeyFromObject(server)
+	req := ctrl.Request{NamespacedName: key}
+	_, err := versionReconciler(blocked).Reconcile(t.Context(), req)
+	require.ErrorIs(t, err, failure)
+	require.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+	previousKey := client.ObjectKeyFromObject(previous)
+	require.NoError(t, c.Get(t.Context(), previousKey, previous))
+	require.NoError(t, c.Get(t.Context(), key, server))
+	pending, err := components.ReadServer(server)
+	require.NoError(t, err)
+	assert.Equal(t, foreign.Name, pending.PendingWithdrawal)
+
+	for name, saved := range map[string]*v1.DatabaseServer{"saved": server, "lost status write": before} {
+		t.Run(name, func(t *testing.T) {
+			restarted := versionClient(t, saved, foreign.DeepCopy(), previous.DeepCopy())
+			_, err := versionReconciler(restarted).Reconcile(t.Context(), req)
+			require.NoError(t, err)
+			assert.True(t, apierrors.IsNotFound(restarted.Get(t.Context(), previousKey, &v1.DatabaseServerConfig{})))
+			require.NoError(t, restarted.Get(t.Context(), key, &cnpgv1.Cluster{}))
+		})
+	}
+}
+
 // TestVersionForeignReplacement protects clients when a cluster name changes hands after a rollback.
 func TestVersionForeignReplacement(t *testing.T) {
 	t.Parallel()

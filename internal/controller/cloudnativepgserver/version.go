@@ -360,13 +360,12 @@ func (r *Reconciler) runningCluster(
 	// a deleted cluster. After a rename the old contract can be the only
 	// one that still names the recovered cluster.
 	var contracts v1.DatabaseServerConfigList
-	if err := r.APIReader.List(
-		ctx, &contracts,
-		client.InNamespace(server.Namespace),
-		client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)},
-	); err != nil {
+	if err := r.APIReader.List(ctx, &contracts, client.InNamespace(server.Namespace)); err != nil {
 		return nil, fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
 	}
+	contracts.Items = slices.DeleteFunc(contracts.Items, func(contract v1.DatabaseServerConfig) bool {
+		return !metav1.IsControlledBy(&contract, server)
+	})
 
 	var endpoint string
 	for _, published := range contractsByPreference(server, contractName, contracts.Items) {
@@ -397,7 +396,7 @@ func (r *Reconciler) runningCluster(
 	}
 
 	if endpoint == "" {
-		if err := r.checkWithdrawalTargets(ctx, server); err != nil {
+		if err := r.checkWithdrawalTargets(ctx, server, contracts.Items); err != nil {
 			return nil, err
 		}
 		if controlled {
@@ -415,8 +414,12 @@ func (r *Reconciler) runningCluster(
 	return nil, r.checkUnpublishedCluster(ctx, server, cluster)
 }
 
-// A failed status write can lose the cleanup target after the contract is gone.
-func (r *Reconciler) checkWithdrawalTargets(ctx context.Context, server *components.Server) error {
+// A failed status write can lose the cleanup target after a partial withdrawal.
+func (r *Reconciler) checkWithdrawalTargets(
+	ctx context.Context,
+	server *components.Server,
+	contracts []v1.DatabaseServerConfig,
+) error {
 	if server.Recovery != nil && server.Recovery.CompletedAt == nil {
 		return nil
 	}
@@ -431,6 +434,13 @@ func (r *Reconciler) checkWithdrawalTargets(ctx context.Context, server *compone
 		}
 
 		return foreignClusterFailure(server, cluster)
+	}
+
+	// A contract without its label can identify a foreign endpoint but cannot authorize adoption.
+	for i := range contracts {
+		if err := check(components.ClusterFromReadWriteHost(server, contracts[i].Spec.Host)); err != nil {
+			return err
+		}
 	}
 
 	var schedules cnpgv1.ScheduledBackupList
@@ -602,11 +612,12 @@ func (r *Reconciler) withdrawForeignEndpoint(
 	if withdrawn || monitorErr != nil {
 		stageWithdrawal(server, v1.ConditionMonitoringReady, monitorErr)
 	}
-	if scheduleErr != nil || monitorErr != nil {
+	err := errors.Join(contractErr, scheduleErr, monitorErr)
+	if err != nil {
 		server.PendingWithdrawal = endpoint.cluster
 	}
 
-	return errors.Join(contractErr, scheduleErr, monitorErr)
+	return err
 }
 
 func (r *Reconciler) withdrawSchedule(ctx context.Context, server *components.Server, cluster string) error {

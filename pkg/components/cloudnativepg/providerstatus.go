@@ -36,7 +36,7 @@ type ProviderStatus struct {
 	// Cluster is the CloudNativePG cluster that the published contract points
 	// at. It is the name of the server until a recovery replaces it.
 	Cluster string `json:"cluster,omitempty"`
-	// PendingWithdrawal names a foreign cluster whose schedule or monitor still needs cleanup.
+	// PendingWithdrawal names a foreign cluster whose endpoint still needs cleanup.
 	PendingWithdrawal string `json:"pendingWithdrawal,omitempty"`
 	// SystemIdentifier is the identity of the PostgreSQL instance behind the
 	// contract, as CloudNativePG reports it. A recovery keeps it.
