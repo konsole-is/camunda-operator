@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import { Workspace, scenarios } from "./workspace";
+import { WorkspaceStory } from "./workspace-navigation";
 
 const settings = "/setup/settings";
 const list = "/setup/environments";
@@ -29,7 +30,11 @@ const meta = {
     palette: { options: ["Graphite", "Navy"], control: "radio" },
     renderPage: { control: false },
   },
-  render: (args) => <Workspace key={JSON.stringify(args)} {...args} />,
+  render: (args, { id }) => (
+    <WorkspaceStory id={id}>
+      <Workspace key={JSON.stringify(args)} {...args} />
+    </WorkspaceStory>
+  ),
 } satisfies Meta<typeof Workspace>;
 export default meta;
 type Story = StoryObj<typeof meta>;

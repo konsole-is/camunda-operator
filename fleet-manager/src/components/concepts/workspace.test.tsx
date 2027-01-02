@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { SETUP_ITEMS } from "../fleet/nav";
 import { Workspace } from "./workspace";
-import { Navigation, WorkspaceLink } from "./workspace-navigation";
+import {
+  Navigation,
+  WorkspaceLink,
+  WorkspaceStory,
+} from "./workspace-navigation";
 import { sampleFleet } from "./workspace-fleet";
 
 afterEach(() => {
@@ -661,17 +665,38 @@ it("respects a caller’s link handler and a separate browsing context", async (
   expect(navigate).not.toHaveBeenCalled();
 });
 
-it("unlocks the retained draft when the banner opens the signed-in example", async () => {
+it("opens destinations from Docs in the source story and keeps the draft editable", async () => {
+  const docs =
+    "/preview/iframe.html?id=concepts-workspace--docs&viewMode=docs&globals=theme:light";
+  window.history.replaceState(null, "", docs);
   const user = userEvent.setup();
-  render(<Workspace initialPath="/setup/settings" scenario="Expired" />);
+  render(
+    <WorkspaceStory id="concepts-workspace--expired">
+      <Workspace initialPath="/setup/settings" scenario="Expired" />
+    </WorkspaceStory>,
+  );
+  const fleet = screen.getByRole("link", { name: "Fleet overview" });
   const link = screen.getByRole("link", { name: "Open sign-in" });
   expect(link.getAttribute("target")).toBe("_blank");
-  expect(link.getAttribute("href")).toBe("#/auth/signed-in");
+  for (const [anchor, path] of [
+    [fleet, "#/fleet"],
+    [link, "#/auth/signed-in"],
+  ] as const) {
+    const url = new URL(anchor.getAttribute("href")!, window.location.href);
+    expect(url.pathname).toBe("/preview/iframe.html");
+    expect(url.searchParams.get("viewMode")).toBe("story");
+    expect(url.searchParams.get("id")).toBe("concepts-workspace--expired");
+    expect(url.searchParams.get("globals")).toBe("theme:light");
+    expect(url.hash).toBe(path);
+  }
   await user.click(link);
   expect(screen.queryByText("Your session ended")).toBeNull();
   const branch = screen.getByRole("textbox", { name: "Branch" });
   expect(branch).toHaveProperty("value", "release");
   expect(branch.matches(":disabled")).toBe(false);
+  await user.click(fleet);
+  expect(screen.getByRole("heading", { name: "Fleet overview" })).toBeTruthy();
+  expect(window.location.href).toBe(new URL(docs, window.location.origin).href);
 });
 
 it("shows a color change only when the color differs", async () => {

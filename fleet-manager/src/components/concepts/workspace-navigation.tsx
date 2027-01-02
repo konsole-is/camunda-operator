@@ -16,6 +16,22 @@ import { Dropdown } from "./dropdown";
 
 export const Navigation = createContext<(path: string) => void>(() => {});
 
+const PreviewUrl = createContext("");
+
+export function WorkspaceStory({
+  id,
+  children,
+}: {
+  id: string;
+  children: ReactNode;
+}) {
+  const query = new URLSearchParams(window.location.search);
+  if (query.get("viewMode") !== "docs") return children;
+  query.set("viewMode", "story");
+  query.set("id", id);
+  return <PreviewUrl value={"?" + query}>{children}</PreviewUrl>;
+}
+
 /** WorkspaceLink keeps app paths inside the preview, even in a new tab. */
 export function WorkspaceLink({
   href,
@@ -23,10 +39,11 @@ export function WorkspaceLink({
   ...props
 }: ComponentProps<"a"> & { href: string }) {
   const navigate = useContext(Navigation);
+  const preview = useContext(PreviewUrl);
   return (
     <a
       {...props}
-      href={"#" + href}
+      href={preview + "#" + href}
       onClick={(event) => {
         onClick?.(event);
         if (

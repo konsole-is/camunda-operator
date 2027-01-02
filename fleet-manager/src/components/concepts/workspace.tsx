@@ -147,15 +147,15 @@ function Banners({
             page.
           </p>
         </div>
-        <a
-          href="#/auth/signed-in"
+        <WorkspaceLink
+          href="/auth/signed-in"
           target="_blank"
           rel="noreferrer"
           onClick={onSignedIn}
           className={styles.control}
         >
           Open sign-in
-        </a>
+        </WorkspaceLink>
       </div>
     );
   if (!files.length) return null;
