@@ -314,7 +314,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
 		// An unrelated configuration error does not prevent rotation on an existing endpoint.
 		publication.held = r.cnpgInstalled
-		return r.heldContractRetry(server), nil
+		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -363,7 +363,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	if resolved.holdForSuspension {
 		publication.held = true
-		return r.heldContractRetry(server), nil
+		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
 
 	// The move is decided before the components build, and a reconcile that
@@ -614,11 +614,11 @@ func reconcileComponents(ctx context.Context, recCtx component.ReconcileContext,
 }
 
 // Removing an unrelated Secret that blocked a public copy does not trigger a watch.
-func (r *Reconciler) heldContractRetry(server *components.Server) ctrl.Result {
+func (r *Reconciler) heldContractRetry(server *components.Server) time.Duration {
 	if !r.cnpgInstalled || meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady) == nil {
-		return ctrl.Result{}
+		return 0
 	}
-	return ctrl.Result{RequeueAfter: r.retryInterval()}
+	return r.retryInterval()
 }
 
 // requeueAfter returns the shortest wait this reconcile asks for, or zero when

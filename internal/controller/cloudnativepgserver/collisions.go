@@ -35,6 +35,14 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
+// contractPublication records the name published this pass or why an older contract still needs trust.
+type contractPublication struct {
+	name  string
+	held  bool
+	taken bool
+}
+
+// contractClient prevents an apply from replacing a contract that changed after the ownership check.
 type contractClient struct {
 	client.Client
 	checked *v1.DatabaseServerConfig
@@ -171,12 +179,6 @@ func (r *Reconciler) serviceAccountTaken(
 	}
 
 	return fmt.Sprintf("ServiceAccount %q is controlled by %s %q", key.Name, holder.Kind, holder.Name), nil
-}
-
-type contractPublication struct {
-	name  string
-	held  bool
-	taken bool
 }
 
 // reconcileRetainedContracts checks trust on contracts still in use and removes superseded ones.

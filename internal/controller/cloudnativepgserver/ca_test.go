@@ -51,6 +51,21 @@ func (c unavailableContracts) List(ctx context.Context, list client.ObjectList, 
 	return c.Client.List(ctx, list, opts...)
 }
 
+type deletingClusterClient struct {
+	client.Client
+	cluster *cnpgv1.Cluster
+}
+
+// Patch starts cluster deletion after the public Secret reaches the API.
+func (c deletingClusterClient) Patch(
+	ctx context.Context, obj client.Object, patch client.Patch, opts ...client.PatchOption,
+) error {
+	if err := c.Client.Patch(ctx, obj, patch, opts...); err != nil {
+		return err
+	}
+	return c.Delete(ctx, c.cluster)
+}
+
 func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
 	GinkgoHelper()
 
@@ -103,6 +118,29 @@ func publicCA(g Gomega, server *v1.DatabaseServer, contract *v1.DatabaseServerCo
 }
 
 var _ = Describe("PostgreSQL server CA", func() {
+	DescribeTable(
+		"rejects a cluster that starts terminating during CA publication", func(recovery bool) {
+			server, _ := archivingServer()
+			active := providerState(reconciledServer(server))
+			holdRecoveryCluster(server, active.Cluster)
+			DeferCleanup(releaseRecoveryCluster, server, active.Cluster)
+			cluster := &cnpgv1.Cluster{}
+			key := client.ObjectKey{Namespace: server.Namespace, Name: active.Cluster}
+			Expect(k8sClient.Get(ctx, key, cluster)).To(Succeed())
+
+			r := *reconciler
+			r.Client = deletingClusterClient{Client: k8sClient, cluster: cluster}
+			var err error
+			if recovery {
+				_, err = r.recoveryCA(ctx, active, cluster)
+			} else {
+				_, err = r.clusterWithCA(ctx, active, &resolvedSpec{})
+			}
+			expectTerminating(server, active.Cluster)
+			Expect(err).To(HaveOccurred())
+		}, Entry("before publishing a contract", false), Entry("before accepting a recovery", true),
+	)
+
 	It("drops the retry delay when the check for retained contracts fails", func() {
 		server := serverInNamespace(nil)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)

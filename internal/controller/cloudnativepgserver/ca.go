@@ -42,6 +42,12 @@ const caManager client.FieldOwner = "camunda-operator/cloudnativepgserver-ca"
 
 var errRecoveryCA = errors.New("publishing the recovery CA")
 
+// heldCheck controls trust renewal and whether this contract determines server readiness.
+type heldCheck struct {
+	report bool
+	renew  bool
+}
+
 // clusterForApply keeps the last ownership check next to the cluster apply.
 // A recovery can lose its cluster while the public Secret is being published.
 func (r *Reconciler) clusterForApply(
@@ -79,16 +85,24 @@ func (r *Reconciler) clusterWithCA(
 		return source, nil
 	}
 
+	return r.confirmCACluster(ctx, server, source.cluster)
+}
+
+// A finalizer can keep a terminating cluster and its certificate references visible.
+func (r *Reconciler) confirmCACluster(
+	ctx context.Context, server *components.Server, source *cnpgv1.Cluster,
+) (derivedCluster, error) {
 	current, err := r.readDerivedCluster(ctx, server)
 	if err != nil {
 		return derivedCluster{}, err
 	}
-	if current.cluster == nil || current.cluster.UID != source.cluster.UID ||
-		current.cluster.Status.Certificates.ServerCASecret != source.cluster.Status.Certificates.ServerCASecret ||
-		current.cluster.Status.Certificates.ServerTLSSecret != source.cluster.Status.Certificates.ServerTLSSecret {
+	if current.cluster == nil || current.cluster.UID != source.UID ||
+		!current.cluster.DeletionTimestamp.Equal(source.DeletionTimestamp) ||
+		current.cluster.Status.Certificates.ServerCASecret != source.Status.Certificates.ServerCASecret ||
+		current.cluster.Status.Certificates.ServerTLSSecret != source.Status.Certificates.ServerTLSSecret {
 		return derivedCluster{}, fmt.Errorf(
 			"cluster %s or its certificate references changed during CA publication",
-			client.ObjectKeyFromObject(source.cluster),
+			client.ObjectKeyFromObject(source),
 		)
 	}
 
@@ -109,11 +123,6 @@ func preserveTransitionTime(server, read *components.Server, conditionType strin
 	if previous != nil && current != nil && previous.Status == current.Status {
 		current.LastTransitionTime = previous.LastTransitionTime
 	}
-}
-
-type heldCheck struct {
-	report bool
-	renew  bool
 }
 
 // checkHeldCA withdraws trust even when a failed precheck stops normal publication.
@@ -313,6 +322,11 @@ func (r *Reconciler) recoveryCA(
 	ca, err := r.publishServerCA(ctx, server, cluster, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
+	}
+	if ca != nil {
+		if _, err := r.confirmCACluster(ctx, server, cluster); err != nil {
+			return nil, err
+		}
 	}
 	return ca, nil
 }
