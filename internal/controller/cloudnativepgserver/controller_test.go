@@ -1196,6 +1196,24 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("removes the previous contract after a rename even if the archive apply fails", func() {
+		server, _ := archivingServer()
+		old := contractKey(server)
+		objectStoreApplies.refuse(server.Namespace)
+		DeferCleanup(objectStoreApplies.allow, server.Namespace)
+		renameContract(server, "camunda-renamed")
+		expectCondition(server, v1.ConditionArchiveReady, metav1.ConditionFalse)
+
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServerConfig
+			key := client.ObjectKey{Namespace: server.Namespace, Name: "camunda-renamed"}
+			g.Expect(k8sClient.Get(ctx, key, &current)).To(Succeed())
+			g.Expect(current.Spec.CASecretRef).NotTo(BeNil())
+			g.Expect(k8sClient.Get(ctx, old, &v1.DatabaseServerConfig{})).
+				To(MatchError(apierrors.IsNotFound, "not found"))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("removes the contract it published under the previous name", func() {
 		server := serverInNamespace(nil)
 		writeSuperuserSecret(server)

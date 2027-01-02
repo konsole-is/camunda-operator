@@ -420,7 +420,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
 	)
 
-	published = resolved.publishedContractName(reconcileErr)
+	published = resolved.publishedContractName(server)
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
 		server.SystemIdentifier = identifier
@@ -497,9 +497,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}, nil
 }
 
-// A blocked contract keeps the old name in use until the replacement has a CA.
-func (s resolvedSpec) publishedContractName(reconcileErr error) string {
-	if reconcileErr != nil || s.ca == nil {
+// An archive or monitoring error does not undo a successful contract rename.
+func (s resolvedSpec) publishedContractName(server *components.Server) string {
+	if s.ca == nil || !meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		return ""
 	}
 	return s.values.DatabaseServerConfig
