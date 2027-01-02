@@ -355,7 +355,7 @@ function Environment({
             }}
           />
         </label>
-        {dirty && (
+        {draft.color !== saved.color && (
           <p className="text-muted">
             Color · {saved.color || "Default"} → {draft.color || "Default"}
           </p>

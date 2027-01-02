@@ -124,7 +124,15 @@ function PlanesPreview({
   );
 }
 
-function Banners({ scenario, files }: { scenario: Scenario; files: string[] }) {
+function Banners({
+  scenario,
+  files,
+  onSignedIn,
+}: {
+  scenario: Scenario;
+  files: string[];
+  onSignedIn: () => void;
+}) {
   if (scenario === "Expired")
     return (
       <div
@@ -143,6 +151,7 @@ function Banners({ scenario, files }: { scenario: Scenario; files: string[] }) {
           href="#/auth/signed-in"
           target="_blank"
           rel="noreferrer"
+          onClick={onSignedIn}
           className={styles.control}
         >
           Open sign-in
@@ -629,7 +638,11 @@ export function Workspace({
                 className="mx-auto max-w-[1480px] px-4 py-6 @min-[640px]:px-8 @min-[1250px]:px-10 @min-[1250px]:py-8"
               >
                 <div className="@container/content flex flex-col gap-5">
-                  <Banners scenario={sample} files={files} />
+                  <Banners
+                    scenario={sample}
+                    files={files}
+                    onSignedIn={() => setSample("Normal")}
+                  />
                   {content()}
                 </div>
               </main>

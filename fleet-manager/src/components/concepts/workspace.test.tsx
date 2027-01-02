@@ -660,3 +660,25 @@ it("respects a caller’s link handler and a separate browsing context", async (
   expect(clicked).toHaveBeenCalledOnce();
   expect(navigate).not.toHaveBeenCalled();
 });
+
+it("unlocks the retained draft when the banner opens the signed-in example", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" scenario="Expired" />);
+  const link = screen.getByRole("link", { name: "Open sign-in" });
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(link.getAttribute("href")).toBe("#/auth/signed-in");
+  await user.click(link);
+  expect(screen.queryByText("Your session ended")).toBeNull();
+  const branch = screen.getByRole("textbox", { name: "Branch" });
+  expect(branch).toHaveProperty("value", "release");
+  expect(branch.matches(":disabled")).toBe(false);
+});
+
+it("shows a color change only when the color differs", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/new-environment" />);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
+  expect(screen.queryByText(/^Color ·/)).toBeNull();
+  await user.clear(screen.getByRole("textbox", { name: "Color" }));
+  expect(screen.getByText("Color · #285cbd → Default")).toBeTruthy();
+});
