@@ -39,12 +39,14 @@ The operator writes seven built-in registrations:
 | `existing-search` | `secondary-storage` | `Optional` | `name` (required): a `SearchConfig` in the namespace of the claim | none | none | `storage`, with `search` |
 | `existing-database` | `secondary-storage` | `Optional` | `name` (required): a `DatabaseConfig` in the namespace of the claim | none | none | `storage`, with `database` |
 | `existing-object-storage` | `backup-storage` | `Optional` | `name` (required): an `ObjectStorageConfig` in the namespace of the claim | none | none | `objectStorageConfig` |
-| `management-database-server` | `management-database` | `Default` | `class` (required), `releaseRef` (required, set by the claim controller), `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
+| `management-database-server` | `management-database` | `Default` | `class` (required), `releaseRef` (required, set by the claim controller), `databases`, `size`, `instances`, `storageSize`, `objectStorageRef`, `retentionDays`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `class`, `overrides` | `volume-encryption/storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 | `existing-database-configs` | `management-database` | `Optional` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names | none | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig` |
 
 The claim sets a top-level string parameter named `releaseRef` to its resolved release name, even if a plugin selection supplies another value. On a plane claim the name refers to a [CamundaManagementRelease](camundamanagementrelease.md). The built-in `management-database-server` requires this parameter.
 
 In `database-server` and `management-database-server`, `parameters` holds PostgreSQL parameters of the server. `overrides.parameters` merges with it one name at a time, while each other field of `overrides` replaces its field as a whole. See [PostgreSQL parameters of a built-in server](pluginrequest.md#postgresql-parameters-of-a-built-in-server).
+
+For `management-database-server`, the `Environment` must authorize the backup destination. Set `objectStorageRef` and `retentionDays` together at the top level of the parameters. Neither belongs in `overrides`. See [Continuous backups](camundamanagementclusterclaim.md#continuous-backups) for a policy and a claim.
 
 Without an `Environment`, a new cluster claim selects `search-server` for its secondary storage, and a new management plane claim selects `management-database-server` for its databases. A claim selects the other options only when you pick them.
 

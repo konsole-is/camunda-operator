@@ -317,6 +317,12 @@ const (
 	managementDatabaseServerSchema = `
 {
   "type": "object",
+  "x-kubernetes-validations": [
+    {
+      "rule": "has(self.objectStorageRef) == has(self.retentionDays)",
+      "message": "Set objectStorageRef and retentionDays together."
+    }
+  ],
   "required": [
     "class","releaseRef"
   ],
@@ -340,6 +346,21 @@ const (
           "webModeler"
         ]
       }
+    },
+    "objectStorageRef": {
+      "type": "string",
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+      "maxLength": 253,
+      "title": "Backup storage",
+      "description": "The name of an ObjectStorageConfig in the namespace of the claim. Set it with retentionDays to archive the whole server."
+    },
+    "retentionDays": {
+      "type": "integer",
+      "format": "int32",
+      "minimum": 1,
+      "maximum": 36500,
+      "title": "Retention",
+      "description": "How many days into the past a point-in-time restore can reach. Set it with objectStorageRef."
     },
     "size": {
       "type": "object",
