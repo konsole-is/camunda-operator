@@ -667,6 +667,81 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 	}
 }
 
+// TestRecoveryCleanupRetry keeps the recorded identities until the previous cluster is gone.
+func TestRecoveryCleanupRetry(t *testing.T) {
+	t.Parallel()
+
+	for _, next := range []string{"queued request", "renamed contract"} {
+		t.Run(next, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.Version = "17"
+			server.Status.InitialVersion = "17"
+			previous := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+				Status: cnpgv1.ClusterStatus{
+					SystemID:        "first",
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+				},
+			}
+			previous.UID = "source"
+			active := previous.DeepCopy()
+			active.Name, active.UID, active.Status.SystemID = "orders-r1", "active", "second"
+			state := &components.Server{
+				DatabaseServer: server, Cluster: active.Name, SystemIdentifier: active.Status.SystemID,
+				Recovery: &components.Recovery{
+					RequestID: "first", Contract: server.Name,
+					Result: v1.RecoveryResultCompleted, CompletedAt: new(metav1.Now()),
+					Cluster: active.Name, ClusterUID: active.UID,
+					PreviousCluster: previous.Name, PreviousClusterUID: previous.UID,
+					PreviousSystemIdentifier: previous.Status.SystemID,
+				},
+			}
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Spec.Host = components.ReadWriteHost(state)
+			contract.Status.SystemIdentifier = active.Status.SystemID
+			contract.Spec.PITR = &v1.PITRCapability{
+				Enabled: true, Recovery: v1.RecoveryModeOperator,
+				LastRecovery: &v1.RecoveryOutcome{RequestID: "first", Result: v1.RecoveryResultCompleted},
+			}
+			contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "second"}
+			resolved := resolvedSpec{values: components.Resolved{DatabaseServerConfig: contract.Name, Suspend: true}}
+			if next == "renamed contract" {
+				resolved.values.DatabaseServerConfig = "renamed"
+			}
+
+			c := versionClient(t, server, active, previous, contract)
+			conflict := apierrors.NewConflict(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").GroupResource(),
+				previous.Name, errors.New("CloudNativePG updated the source"),
+			)
+			r := versionReconciler(interceptor.NewClient(c, interceptor.Funcs{
+				Delete: func(context.Context, client.WithWatch, client.Object, ...client.DeleteOption) error {
+					return conflict
+				},
+			}))
+			_, err := r.reconcileRecovery(t.Context(), state, resolved)
+			require.ErrorIs(t, err, conflict)
+			require.Equal(t, "first", state.Recovery.RequestID)
+			require.Equal(t, previous.UID, state.Recovery.PreviousClusterUID)
+
+			require.NoError(t, state.WriteStatus())
+			state, err = components.ReadServer(server)
+			require.NoError(t, err)
+			_, err = versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
+			require.NoError(t, err)
+			err = c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{})
+			assert.True(t, apierrors.IsNotFound(err))
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(active), &cnpgv1.Cluster{}))
+			if next == "queued request" {
+				assert.Equal(t, "second", state.Recovery.RequestID)
+			}
+		})
+	}
+}
+
 // TestVersionPreservesLiveImageTag keeps the original tag when the numeric major matches.
 func TestVersionPreservesLiveImageTag(t *testing.T) {
 	t.Parallel()

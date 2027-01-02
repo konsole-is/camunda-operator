@@ -85,6 +85,14 @@ func (r *Reconciler) reconcileRecovery(
 	server *components.Server,
 	resolved resolvedSpec,
 ) (bool, error) {
+	// A delete can conflict after publication. A queued request or a
+	// contract rename must not retire the only record of the cluster UIDs.
+	if answered := server.Recovery; answered != nil && answered.CompletedAt != nil {
+		if err := r.cleanUpAnsweredRecovery(ctx, server); err != nil {
+			return false, err
+		}
+	}
+
 	contract, err := r.recoveryContract(ctx, server, resolved.values.DatabaseServerConfig)
 	if err != nil || contract == nil {
 		return false, err
@@ -104,11 +112,7 @@ func (r *Reconciler) reconcileRecovery(
 	published := publishedOutcome(contract)
 	switch {
 	case recoveryAnswered(server.Recovery, request):
-		if err := r.republishRecoveryOutcome(ctx, contract, server.Recovery); err != nil {
-			return false, err
-		}
-
-		return false, r.cleanUpAnsweredRecovery(ctx, server)
+		return false, r.republishRecoveryOutcome(ctx, contract, server.Recovery)
 
 	case request.AnsweredBy(published):
 		if err := r.recordPublishedOutcome(ctx, server, contract, published); err != nil {
@@ -989,8 +993,8 @@ func (r *Reconciler) createRecoveryCluster(
 // Both loops delete what this server owns, not what carries its label. A label
 // is a value anybody can write, and the objects here hold whole databases.
 //
-// The lists are cached. A completed rollback needs fresh evidence for both
-// clusters before it can delete the previous database.
+// Only the schedules use the cache. A miss in the cluster list would let
+// the next request replace the record before cleanup.
 func (r *Reconciler) removeSupersededCluster(
 	ctx context.Context,
 	server *components.Server,
@@ -1002,7 +1006,7 @@ func (r *Reconciler) removeSupersededCluster(
 	}
 
 	var clusters cnpgv1.ClusterList
-	if err := r.List(ctx, &clusters, scope...); err != nil {
+	if err := r.APIReader.List(ctx, &clusters, scope...); err != nil {
 		return fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
 	}
 	for i := range clusters.Items {
