@@ -1,1 +1,0 @@
-import{t as e}from"./iframe-MDQQ_i0g.js";e();
