@@ -21,6 +21,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	fleetv1alpha1 "github.com/konsole-is/camunda-operator/api/fleet/v1alpha1"
@@ -147,6 +148,16 @@ var _ = Describe("CamundaManagementClusterClaim precheck", func() {
 				fixDatabaseClass(environment, "large", "small")
 				return newClaim(newEnvironmentNamespace(environment), environment.Name)
 			}, fleetv1alpha1.ReasonNotAllowed, `"large" of spec.parameters.management-database-server.class`,
+		),
+		Entry(
+			"an archive destination that the Environment does not authorize",
+			func() *fleetv1alpha1.CamundaManagementClusterClaim {
+				claim := newPlaneClaim()
+				claim.Spec.Plugins[1].Parameters = &apiextensionsv1.JSON{
+					Raw: []byte(`{"objectStorageRef":"unapproved","retentionDays":7}`),
+				}
+				return claim
+			}, fleetv1alpha1.ReasonNotAllowed, `parameter "objectStorageRef"`,
 		),
 		Entry(
 			"Orphan with a registration that does not list Orphan",

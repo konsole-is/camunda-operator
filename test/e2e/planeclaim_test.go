@@ -23,8 +23,10 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
+	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
@@ -47,7 +49,7 @@ const (
 	planeClaimName      = "plane"
 	// The cluster-scoped objects of the flow. The Environment gives the
 	// platform config and the values of the database server, on the shipped
-	// class, so the claim selects the option and sets no parameter.
+	// class, so the claim starts without parameters.
 	planeClaimEnvironment = "plane-claim-e2e"
 	planeClaimPlatform    = "plane-claim-e2e"
 
@@ -205,7 +207,111 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(plane.Spec.WebModeler).To(BeNil())
 		Expect(plane.Spec.Console).To(BeNil())
 	})
+
+	It("adds continuous backups to the running server without losing the data of Identity", func() {
+		server := planeClaimName + pluginstartup.BackingSuffixManagementDatabaseServer
+		var before v1.DatabaseServer
+		Expect(utils.Get(dsResource, server, planeClaimNamespace, &before)).To(Succeed())
+		Expect(before.Spec.PITR).To(BeNil())
+		Expect(before.Spec.BackupStorage).To(BeNil())
+		original := serverState(Default, &before)
+		Expect(original.SystemIdentifier).NotTo(BeEmpty())
+		Expect(original.Volumes).NotTo(BeEmpty())
+
+		By("writing a row on the original primary")
+		_, err := planeIdentitySQL(original, "CREATE TABLE archive_probe AS SELECT 42 AS id")
+		Expect(err).NotTo(HaveOccurred())
+
+		By("selecting a destination that the Environment allows but the namespace still lacks")
+		claim := planeClaimObject()
+		claim.Spec.Plugins[0].Parameters = &apiextensionsv1.JSON{
+			Raw: []byte(`{"objectStorageRef":"daily","retentionDays":7}`),
+		}
+		Expect(apply(claim)).To(Succeed())
+		Eventually(func(g Gomega) {
+			expectConditionFalse(
+				g,
+				dsResource,
+				server,
+				planeClaimNamespace,
+				v1.ConditionReady,
+				v1.ReasonInvalidReference,
+			)
+			var pending v1.DatabaseServer
+			g.Expect(utils.Get(dsResource, server, planeClaimNamespace, &pending)).To(Succeed())
+			g.Expect(pending.Spec.BackupStorage).To(Equal(&v1.ServerBackupStorage{ObjectStorageRef: backupStorage}))
+			g.Expect(pending.Spec.PITR).To(Equal(&v1.DatabaseServerPITR{RetentionDays: 7}))
+			g.Expect(pending.Status.ReachableFrom).To(BeNil())
+		}, 2*time.Minute, 5*time.Second).Should(Succeed())
+
+		createBackupStorage(planeClaimNamespace)
+		By("waiting for the first full backup and a recoverable archive")
+		var after v1.DatabaseServer
+		Eventually(func(g Gomega) {
+			g.Expect(utils.Get(dsResource, server, planeClaimNamespace, &after)).To(Succeed())
+			g.Expect(after.Status.ReachableFrom).NotTo(BeNil())
+			expectCondition(g, dsResource, server, planeClaimNamespace, v1.ConditionArchiveReady, v1.ReasonHealthy)
+			expectReady(g, dsResource, server, planeClaimNamespace, v1.ReasonHealthy)
+			expectReady(g, planeClaimResource, planeClaimName, planeClaimNamespace, v1.ReasonHealthy)
+		}, dsReadyTimeout, 5*time.Second).Should(Succeed())
+
+		var backups cnpgv1.BackupList
+		Expect(utils.List("backups.postgresql.cnpg.io", planeClaimNamespace, "", &backups)).To(Succeed())
+		Expect(backups.Items).To(ContainElement(SatisfyAll(
+			HaveField("Spec.Cluster.Name", cloudnativepg.ClusterName(original)),
+			HaveField("Spec.Method", cnpgv1.BackupMethodPlugin),
+			HaveField("Status.Phase", cnpgv1.BackupPhase(cnpgv1.BackupPhaseCompleted)),
+		)))
+
+		By("reading the original row on the same server")
+		current := serverState(Default, &after)
+		Expect(after.UID).To(Equal(before.UID))
+		Expect(current.SystemIdentifier).To(Equal(original.SystemIdentifier))
+		Expect(current.Volumes).To(Equal(original.Volumes))
+		out, err := planeIdentitySQL(current, "SELECT id FROM archive_probe")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("42"))
+
+		By("losing the storage config after the first full backup")
+		_, err = utils.Kubectl("delete", oscResource, backupStorage, "-n", planeClaimNamespace)
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(func(g Gomega) {
+			expectConditionFalse(
+				g,
+				dsResource,
+				server,
+				planeClaimNamespace,
+				v1.ConditionReady,
+				v1.ReasonInvalidReference,
+			)
+			ready, err := utils.Condition(planeClaimResource, planeClaimName, planeClaimNamespace, v1.ConditionReady)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+		}, 2*time.Minute, 5*time.Second).Should(Succeed())
+
+		var unavailable v1.DatabaseServer
+		Expect(utils.Get(dsResource, server, planeClaimNamespace, &unavailable)).To(Succeed())
+		Expect(unavailable.UID).To(Equal(before.UID))
+		out, err = planeIdentitySQL(serverState(Default, &unavailable), "SELECT id FROM archive_probe")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("42"))
+	})
 })
+
+// planeIdentitySQL uses the local PostgreSQL socket on the current primary.
+func planeIdentitySQL(server *cloudnativepg.Server, sql string) (string, error) {
+	name := cloudnativepg.ClusterName(server)
+	var cluster cnpgv1.Cluster
+	if err := utils.Get("clusters.postgresql.cnpg.io", name, planeClaimNamespace, &cluster); err != nil {
+		return "", fmt.Errorf("finding the primary of %s: %w", name, err)
+	}
+
+	return utils.Kubectl(
+		"exec", "-n", planeClaimNamespace, cluster.Status.CurrentPrimary, "-c", "postgres", "--",
+		"psql", "-X", "-U", "postgres", "-d", "identity", "-tA", "-v", "ON_ERROR_STOP=1", "-c", sql,
+	)
+}
 
 func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 	return &fleetv1alpha1.Environment{
@@ -233,6 +339,14 @@ func planeClaimEnvironmentObject() *fleetv1alpha1.Environment {
 					}},
 					"instances":   {Value: &apiextensionsv1.JSON{Raw: []byte(`1`)}},
 					"storageSize": {Value: &apiextensionsv1.JSON{Raw: []byte(`"2Gi"`)}},
+					"objectStorageRef": {
+						ClaimEditable: true,
+						Allowed: []fleetv1alpha1.NamedValue{{
+							Name: "daily", Label: "Daily backups",
+							Value: &apiextensionsv1.JSON{Raw: []byte(strconv.Quote(backupStorage))},
+						}},
+					},
+					"retentionDays": {ClaimEditable: true},
 				},
 			},
 		},

@@ -38,6 +38,8 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
+	// firstBackup applies only until CloudNativePG advances the schedule.
+	firstBackup components.FirstBackupState
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -311,14 +313,20 @@ func (r *Reconciler) resolveArchiveStorage(
 func (r *Reconciler) readDerivedCluster(
 	ctx context.Context,
 	server *components.Server,
+	resolved resolvedSpec,
 ) (derivedCluster, error) {
+	pods, err := r.firstBackupPods(ctx, server, resolved)
+	if err != nil {
+		return derivedCluster{}, err
+	}
+
 	name := components.ClusterName(server)
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
 
 	var cluster cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
-			return derivedCluster{absent: true}, nil
+			return derivedCluster{absent: true, firstBackup: firstBackupState(nil, pods)}, nil
 		}
 
 		return derivedCluster{}, fmt.Errorf("reading the CloudNativePG cluster %s: %w", key, err)
@@ -326,7 +334,10 @@ func (r *Reconciler) readDerivedCluster(
 
 	controller := metav1.GetControllerOf(&cluster)
 	if controller != nil && controller.UID == server.UID {
-		return derivedCluster{outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
+		return derivedCluster{
+			firstBackup: firstBackupState(&cluster, pods),
+			outage:      components.ArchiveOutageOf(&cluster, time.Now()),
+		}, nil
 	}
 
 	return derivedCluster{taken: components.ClusterTakenMessage(name, controller)}, nil

@@ -198,7 +198,8 @@ var _ = Describe("Writer", Ordered, func() {
 			sections: []string{"management-database"}, mode: pluginsv1alpha1.ModeDefault,
 			required: []string{"class", "releaseRef"},
 			properties: []string{
-				"class", "releaseRef", "databases", "size", "instances", "storageSize", "parameters", "overrides",
+				"class", "releaseRef", "databases", "size", "instances", "storageSize", "objectStorageRef",
+				"retentionDays", "parameters", "overrides",
 			},
 			claimEditable: []string{"class", "overrides"},
 			inputs:        map[string]string{"storageClassName": "volume-encryption/storageClassName"},

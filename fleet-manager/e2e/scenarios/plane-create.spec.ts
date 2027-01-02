@@ -191,3 +191,115 @@ test("creates a Hub plane on 8.10 using the shared Web Modeler database", async 
     },
   ]);
 });
+
+test("can clear the only backup bucket after it disappears while creating a plane", async ({
+  page,
+  scenario,
+}) => {
+  const core = "/apis/core.camunda.io/v1";
+  const buckets = `${core}/namespaces/platform/objectstorageconfigs`;
+  await kubeRequest(
+    scenario.admin,
+    "PATCH",
+    `${core}/camundamanagementreleases/plane-8-9`,
+    { spec: { databaseServer: { version: "17" } } },
+    "application/merge-patch+json",
+  );
+  await kubeRequest(
+    scenario.admin,
+    "PATCH",
+    "/apis/fleet.camunda.io/v1alpha1/environments/platform",
+    {
+      spec: {
+        databaseServerClasses: ["cloudnative-pg"],
+        sections: {
+          "management-database": {
+            allowed: [
+              "existing-database-configs",
+              "management-database-server",
+            ],
+          },
+        },
+        parameters: {
+          "management-database-server": {
+            class: { value: "cloudnative-pg" },
+            objectStorageRef: { claimEditable: true },
+            retentionDays: { claimEditable: true },
+          },
+        },
+      },
+    },
+    "application/merge-patch+json",
+  );
+  await kubeRequest(scenario.admin, "POST", buckets, {
+    apiVersion: "core.camunda.io/v1",
+    kind: "ObjectStorageConfig",
+    metadata: { name: "archive", namespace: "platform" },
+    spec: {
+      type: "S3",
+      s3: {
+        bucketName: "plane-archive",
+        region: "eu-west-1",
+        auth: {
+          type: "workloadIdentity",
+          workloadIdentity: {
+            roleArn: "arn:aws:iam::123456789012:role/backups",
+          },
+        },
+      },
+    },
+  });
+
+  const next = page.getByRole("button", { name: "Next" });
+  await page.goto("/fleet/planes/new");
+  await page.getByRole("radio", { name: /Platform/ }).check();
+  await page.getByLabel("Name", { exact: true }).fill("plane-db");
+  await page
+    .getByRole("combobox", { name: "Namespace" })
+    .selectOption("platform");
+  await page
+    .getByRole("radio", { name: /Keycloak, run by this plane/ })
+    .check();
+  await next.click();
+  await next.click();
+  await page.getByLabel("Username").fill("admin");
+  await next.click();
+  await page.getByRole("radio", { name: /New PostgreSQL server/ }).check();
+  await page.getByLabel("Keycloak URL").fill(`${URL_BASE}/auth`);
+  await page.getByLabel("Management Identity URL").fill(`${URL_BASE}/identity`);
+  const bucket = page.getByRole("combobox", { name: "Backup storage" });
+  const days = page.getByLabel("Retention", { exact: true });
+  await bucket.selectOption("archive");
+  await expect(next).toBeDisabled();
+  await days.fill("7");
+  await expect(next).toBeEnabled();
+
+  await kubeRequest(scenario.admin, "DELETE", `${buckets}/archive`);
+  await expect(next).toBeDisabled();
+  await expect(bucket.locator("option:checked")).toHaveText(
+    "archive (unavailable)",
+  );
+  await bucket.selectOption({ label: "Clear selection" });
+  await expect(bucket).toHaveValue("");
+  await expect(days).toHaveValue("7");
+  await expect(next).toBeDisabled();
+  await days.clear();
+  await next.click();
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Creating the management plane plane-db",
+    }),
+  ).toBeVisible();
+  const { spec } = await kubeRequest<CamundaManagementClusterClaim>(
+    scenario.admin,
+    "GET",
+    "/apis/fleet.camunda.io/v1alpha1/namespaces/platform/camundamanagementclusterclaims/plane-db",
+  );
+  expect(spec.plugins).toEqual([
+    {
+      section: "management-database",
+      registration: "management-database-server",
+    },
+  ]);
+});

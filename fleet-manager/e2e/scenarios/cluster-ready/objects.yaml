@@ -4276,6 +4276,13 @@ metadata:
               f:minimum: {}
               f:title: {}
               f:type: {}
+            f:objectStorageRef:
+              .: {}
+              f:description: {}
+              f:maxLength: {}
+              f:pattern: {}
+              f:title: {}
+              f:type: {}
             f:overrides:
               .: {}
               f:description: {}
@@ -4366,6 +4373,14 @@ metadata:
               f:minLength: {}
               f:title: {}
               f:type: {}
+            f:retentionDays:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:maximum: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
             f:size:
               .: {}
               f:description: {}
@@ -4418,6 +4433,7 @@ metadata:
               f:type: {}
           f:required: {}
           f:type: {}
+          f:x-kubernetes-validations: {}
         f:sections: {}
         f:serviceAccount:
           f:name: {}
@@ -4504,6 +4520,13 @@ spec:
         minimum: 1
         title: Instances
         type: integer
+      objectStorageRef:
+        description: The name of an ObjectStorageConfig in the namespace of the claim.
+          Set it with retentionDays to archive the whole server.
+        maxLength: 253
+        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+        title: Backup storage
+        type: string
       overrides:
         description: The values of the claim that replace the values of the registration.
           The parameters merge by name.
@@ -4629,6 +4652,14 @@ spec:
         minLength: 1
         title: Release
         type: string
+      retentionDays:
+        description: How many days into the past a point-in-time restore can reach.
+          Set it with objectStorageRef.
+        format: int32
+        maximum: 36500
+        minimum: 1
+        title: Retention
+        type: integer
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed
@@ -4673,6 +4704,9 @@ spec:
     - class
     - releaseRef
     type: object
+    x-kubernetes-validations:
+    - message: Set objectStorageRef and retentionDays together.
+      rule: has(self.objectStorageRef) == has(self.retentionDays)
   sections:
   - management-database
   serviceAccount:

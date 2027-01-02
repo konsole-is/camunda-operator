@@ -43,7 +43,9 @@ import (
 // parameters list.
 type Handler struct{}
 
-// Build implements adapter.Handler.
+// Build configures continuous backups only when the request names a local
+// ObjectStorageConfig and sets retentionDays. An incomplete pair fails with
+// InvalidParameters before the server or its databases change.
 func (Handler) Build(request *pluginsv1alpha1.PluginRequest, live adapter.LiveObjects) (adapter.Served, error) {
 	v, err := managementValuesWithParameters(request)
 	if err != nil {
@@ -150,6 +152,7 @@ func managementValuesWithParameters(request *pluginsv1alpha1.PluginRequest) (mdb
 	values := p.merged(p.Overrides)
 	v := managementValues(request)
 	v.Class, v.ReleaseRef, v.Databases = p.Class, p.ReleaseRef, p.Databases
+	v.Archive = p.Archive
 	v.Size, v.Instances, v.StorageSize = values.Size, values.Instances, values.StorageSize
 	v.Parameters = values.Parameters
 	return v, nil
@@ -210,6 +213,7 @@ type managementParameters struct {
 	Class      string
 	ReleaseRef string
 	Databases  []planedatabases.Component
+	Archive    *mdb.Archive
 	sizeValues
 	Overrides sizeValues
 }
@@ -240,12 +244,9 @@ func (v sizeValues) merged(overrides sizeValues) sizeValues {
 	return v
 }
 
-// decodeManagementParameters decodes parameters with no unknown field. A
-// value that does not decode, a size that adapter.CheckServerSize refuses,
-// and PostgreSQL parameters that adapter.CheckPostgresParameters refuses
-// return a *conditions.PreCheckFailure with reason InvalidParameters, whose
-// message names the field. The databases have no
-// duplicates and follow the order of planedatabases.All.
+// decodeManagementParameters rejects unknown fields, invalid sizes or
+// PostgreSQL parameters, and incomplete archives with InvalidParameters.
+// The databases have no duplicates and follow the order of planedatabases.All.
 func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementParameters, error) {
 	var top map[string]json.RawMessage
 	if err := adapter.DecodeStrict(parameters, &top); err != nil {
@@ -253,17 +254,20 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 	}
 
 	var p managementParameters
+	var archive mdb.Archive
 	var listed []planedatabases.Component
 	var overrides map[string]json.RawMessage
 	if err := adapter.DecodeFields(top, "spec.parameters.", map[string]any{
-		"class":       &p.Class,
-		"releaseRef":  &p.ReleaseRef,
-		"databases":   &listed,
-		"size":        &p.Size,
-		"instances":   &p.Instances,
-		"storageSize": &p.StorageSize,
-		"parameters":  &p.Parameters,
-		"overrides":   &overrides,
+		"class":            &p.Class,
+		"releaseRef":       &p.ReleaseRef,
+		"databases":        &listed,
+		"objectStorageRef": &archive.ObjectStorageRef,
+		"retentionDays":    &archive.RetentionDays,
+		"size":             &p.Size,
+		"instances":        &p.Instances,
+		"storageSize":      &p.StorageSize,
+		"parameters":       &p.Parameters,
+		"overrides":        &overrides,
 	}); err != nil {
 		return managementParameters{}, err
 	}
@@ -283,6 +287,16 @@ func decodeManagementParameters(parameters *apiextensionsv1.JSON) (managementPar
 
 	if err := adapter.CheckPostgresParameters(p.Parameters, p.Overrides.Parameters); err != nil {
 		return managementParameters{}, err
+	}
+
+	if top["objectStorageRef"] != nil || top["retentionDays"] != nil {
+		if archive.ObjectStorageRef == "" || archive.RetentionDays < 1 {
+			return managementParameters{}, adapter.InvalidParameter(
+				"spec.parameters",
+				errors.New("set objectStorageRef and a positive retentionDays together"),
+			)
+		}
+		p.Archive = &archive
 	}
 
 	if p.ReleaseRef == "" {

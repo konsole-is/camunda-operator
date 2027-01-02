@@ -437,25 +437,52 @@ describe("builtinOption", () => {
       });
     });
 
-    it("gives no retention to an overrides schema without retentionDays", () => {
+    it("keeps management backup retention editable outside the size overrides", () => {
+      const databases = section("management-database", "Databases");
+      databases.spec.appliesTo = ["CamundaManagementClusterClaim"];
       const plane = builtin("management-database-server", {
+        sections: ["management-database"],
+        inputs: [],
         parameters: {
           type: "object",
           properties: {
             class: { type: "string" },
+            storageSize: { type: "string" },
+            objectStorageRef: { type: "string" },
+            retentionDays: { type: "integer" },
             overrides: {
               type: "object",
               properties: { storageSize: { type: "string" } },
             },
           },
         },
-        claimEditable: ["class", "overrides"],
       });
-      const option = builtinOption(optionOf(plane, undefined), [plane], {
-        environment: undefined,
+      const env = environment({
+        sections: {
+          "management-database": { allowed: ["management-database-server"] },
+        },
+        databaseServerClasses: ["cloudnative-pg"],
+        parameters: {
+          "management-database-server": {
+            class: { value: "cloudnative-pg" },
+            overrides: { claimEditable: true },
+            objectStorageRef: { claimEditable: true },
+            retentionDays: { claimEditable: true },
+          },
+        },
+      });
+      const [selection] = sectionOptions(
+        databases,
+        [plane],
+        env,
+        "CamundaManagementClusterClaim",
+      ).options;
+      const option = builtinOption(selection, [plane], {
+        environment: env,
         objects: { DatabaseServerClass: CLASSES },
       });
       expect(option.serverSize?.retention).toBe(false);
+      expect(option.serverSize?.covers).toEqual(["storageSize"]);
     });
 
     it("gives no size values while the overrides are locked", () => {

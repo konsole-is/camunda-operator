@@ -27,6 +27,7 @@ export default async function NewPlanePage() {
     authConfigs,
     databaseServerClasses,
     databaseConfigs,
+    objectStorageConfigs,
     mode,
   ] = await Promise.all([
     list("Environment").catch(() => []),
@@ -44,6 +45,7 @@ export default async function NewPlanePage() {
     list("ManagementAuthConfig").catch(() => []),
     list("DatabaseServerClass").catch(() => []),
     list("DatabaseConfig").catch(() => []),
+    list("ObjectStorageConfig").catch(() => []),
     writeMode(),
   ]);
   return (
@@ -64,6 +66,7 @@ export default async function NewPlanePage() {
           authConfigs,
           databaseServerClasses,
           databaseConfigs,
+          objectStorageConfigs,
           planes: {
             clusters: managementClusters,
             claims,

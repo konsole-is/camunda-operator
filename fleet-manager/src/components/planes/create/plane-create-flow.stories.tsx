@@ -362,6 +362,7 @@ const data = {
     },
   ],
   databaseServerClasses: [databaseServerClass],
+  objectStorageConfigs: [],
   databaseConfigs: [
     databaseConfig("keycloak-db"),
     databaseConfig("identity-db"),

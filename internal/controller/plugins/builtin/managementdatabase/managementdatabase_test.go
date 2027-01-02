@@ -259,6 +259,51 @@ func TestManagementDatabasesTakeTheStorageClassInput(t *testing.T) {
 	assert.Equal(t, "encrypted", *server.Spec.Storage.ClassName)
 }
 
+// TestManagementArchive preserves the existing server and volumes when a
+// claim adds an archive to a running plane.
+func TestManagementArchive(t *testing.T) {
+	request := planeRequest(`["identity"]`)
+	live := liveServer("cloudnative-pg", "encrypted", "50Gi")
+	before, err := Handler{}.Build(request, live)
+	require.NoError(t, err)
+	want := previewServer(t, before)
+	require.Nil(t, want.Spec.BackupStorage)
+	require.Nil(t, want.Spec.PITR)
+
+	request.Spec.Parameters.Raw = []byte(
+		`{"class":"cloudnative-pg","releaseRef":"plane","storageSize":"20Gi","databases":["identity"],` +
+			`"objectStorageRef":"plane-backups","retentionDays":7}`,
+	)
+	after, err := Handler{}.Build(request, live)
+	require.NoError(t, err)
+	want.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: "plane-backups"}
+	want.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: 7}
+	assert.Equal(t, want, previewServer(t, after))
+	assert.Equal(t, before.Report().Resources, after.Report().Resources)
+}
+
+// TestManagementArchiveRejectsPartialSettings also covers attempts to
+// select a bucket through the claim-editable overrides.
+func TestManagementArchiveRejectsPartialSettings(t *testing.T) {
+	for name, fields := range map[string]string{
+		"no bucket":       `"retentionDays":7`,
+		"no retention":    `"objectStorageRef":"archive"`,
+		"empty bucket":    `"objectStorageRef":"","retentionDays":7`,
+		"zero retention":  `"objectStorageRef":"archive","retentionDays":0`,
+		"bucket override": `"overrides":{"objectStorageRef":"other","retentionDays":7}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := planeRequest(`["identity"]`)
+			request.Spec.Parameters.Raw = []byte(`{"class":"pg","releaseRef":"plane",` + fields + `}`)
+			_, err := Handler{}.Build(request, nil)
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+			assert.Nil(t, Handler{}.Contracts(request))
+		})
+	}
+}
+
 func TestManagementDatabasesRequireRelease(t *testing.T) {
 	for _, raw := range []string{`{"class":"pg"}`, `{"class":"pg","version":"17","releaseRef":"plane"}`} {
 		_, err := decodeManagementParameters(&apiextensionsv1.JSON{Raw: []byte(raw)})
