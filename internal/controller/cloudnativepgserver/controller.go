@@ -284,9 +284,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var published string
 	defer func() {
 		// A failure before publication can still leave clients using an obsolete CA.
-		if retainedErr := r.reconcileRetainedContracts(ctx, server, read, published); retainedErr != nil {
+		if retainedErr := r.reconcileRetainedContracts(ctx, server, published); retainedErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, retainedErr)
 		}
+		preserveTransitionTime(server, read, v1.ConditionReady)
+		preserveTransitionTime(server, read, v1.ConditionContractReady)
 		parameters.finish(server)
 		if writeErr := server.WriteStatus(); writeErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, writeErr)
@@ -462,7 +464,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// belongs to somebody else takes the archive off the cluster, so there are
 	// no uploads of this server to report on.
 	stageArchiveOutage(server, resolved.archiveOutage)
-	stageCAFailure(server, read, resolved.caFailure)
+	stageCAFailure(server, resolved.caFailure)
 	stageTakenNames(server, resolved)
 
 	// After the cluster component reconciled: PostgreSQL is read only on a

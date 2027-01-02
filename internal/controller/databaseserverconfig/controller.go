@@ -20,6 +20,8 @@ package databaseserverconfig
 
 import (
 	"context"
+	"crypto/x509"
+	"errors"
 	"fmt"
 	"time"
 
@@ -160,10 +162,10 @@ func (r *DatabaseServerConfigReconciler) validate(
 		cfg.Status.ProbedSecretVersion = ""
 	}
 
-	if failure, err := r.validateCA(ctx, cfg); err != nil {
+	if failure, next, err := r.validateCA(ctx, cfg); err != nil {
 		return metav1.Condition{}, 0, err
 	} else if failure != nil {
-		return conditions.Failed(cfg, failure), 0, nil
+		return conditions.Failed(cfg, failure), next, nil
 	}
 
 	ref := cfg.Spec.AdminCredentialsSecretRef
@@ -226,43 +228,49 @@ func (r *DatabaseServerConfigReconciler) validate(
 func (r *DatabaseServerConfigReconciler) validateCA(
 	ctx context.Context,
 	cfg *v1.DatabaseServerConfig,
-) (*conditions.PreCheckFailure, error) {
+) (*conditions.PreCheckFailure, time.Duration, error) {
 	ref := cfg.Spec.CASecretRef
 	endpoint := probedEndpoint(cfg)
 	if ref == nil {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: "Set spec.caSecretRef to the Secret and key with the CA certificates for " + endpoint,
-		}, nil
+		}, 0, nil
 	}
 
 	if len(validation.IsDNS1123Subdomain(ref.Name)) > 0 || len(validation.IsConfigMapKey(ref.Key)) > 0 {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: "Set spec.caSecretRef to a valid local Secret name and key for " + endpoint,
-		}, nil
+		}, 0, nil
 	}
 
 	key := client.ObjectKey{Namespace: cfg.Namespace, Name: ref.Name}
 	secret, msg, err := secretref.Get(ctx, r.APIReader, key, ref.Key)
 	if err != nil {
-		return nil, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+		return nil, 0, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
 	}
 	if msg != "" {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonMissingSecret,
 			Message: "CA for " + endpoint + ": " + msg,
-		}, nil
+		}, 0, nil
 	}
 
 	if _, err := v1.ParsePostgresCA(secret.Data[ref.Key]); err != nil {
+		// The Secret does not change when a CA becomes valid.
+		var next time.Duration
+		var invalid x509.CertificateInvalidError
+		if errors.As(err, &invalid) && invalid.Reason == x509.Expired {
+			next = max(time.Second, time.Until(invalid.Cert.NotBefore))
+		}
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: fmt.Sprintf("CA for %s in Secret %s key %q: %v", endpoint, key, ref.Key, err),
-		}, nil
+		}, next, nil
 	}
 
-	return nil, nil
+	return nil, 0, nil
 }
 
 // probeIsFresh reports whether the recorded probe still stands for cfg as it

@@ -80,16 +80,18 @@ func (r *Reconciler) clusterForApply(
 	return current, nil
 }
 
-// The component can stage a guard failure before certificate validation supplies the reason.
-// Only a change from the last published status counts as a transition.
-func stageCAFailure(server, read *components.Server, failure *conditions.PreCheckFailure) {
-	if failure == nil {
-		return
+func stageCAFailure(server *components.Server, failure *conditions.PreCheckFailure) {
+	if failure != nil {
+		stageFailure(server, v1.ConditionContractReady, failure.Reason, failure.Message)
 	}
-	stageFailure(server, v1.ConditionContractReady, failure.Reason, failure.Message)
-	previous := meta.FindStatusCondition(read.Status.Conditions, v1.ConditionContractReady)
-	if previous != nil && previous.Status == metav1.ConditionFalse {
-		current := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
+}
+
+// A component can stage a different status before a CA failure overrides it.
+// Only a change from the last published status counts as a transition.
+func preserveTransitionTime(server, read *components.Server, conditionType string) {
+	previous := meta.FindStatusCondition(read.Status.Conditions, conditionType)
+	current := meta.FindStatusCondition(server.Status.Conditions, conditionType)
+	if previous != nil && current != nil && previous.Status == current.Status {
 		current.LastTransitionTime = previous.LastTransitionTime
 	}
 }
@@ -97,7 +99,7 @@ func stageCAFailure(server, read *components.Server, failure *conditions.PreChec
 // checkHeldCA withdraws trust even when a failed precheck stops normal publication.
 func (r *Reconciler) checkHeldCA(
 	ctx context.Context,
-	server, read *components.Server,
+	server *components.Server,
 	name string,
 	report bool,
 ) error {
@@ -118,7 +120,7 @@ func (r *Reconciler) checkHeldCA(
 	}
 
 	if report {
-		stageCAFailure(server, read, failure)
+		stageCAFailure(server, failure)
 		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
 			stageReadyFailure(server, failure)
 		}

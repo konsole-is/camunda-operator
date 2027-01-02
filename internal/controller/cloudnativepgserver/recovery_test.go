@@ -1990,6 +1990,9 @@ var _ = Describe("DatabaseServer recovery", func() {
 		failed := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
 		Expect(failed.Message).To(ContainSubstring(source.Name))
 		Expect(failed.Message).To(ContainSubstring(recoveryHost(server)))
+		Consistently(func() metav1.Time {
+			return conditionOf(server, v1.ConditionReady).LastTransitionTime
+		}, "2s", interval).Should(Equal(failed.LastTransitionTime))
 		current := publishedContract(Default, server).Spec
 		Expect(current.Host).To(Equal(active.Host))
 		Expect(current.CASecretRef).To(Equal(active.CASecretRef))

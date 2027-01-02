@@ -171,12 +171,12 @@ func (r *Reconciler) serviceAccountTaken(
 //
 // The list is cached: the contract is owned and watched.
 func (r *Reconciler) reconcileRetainedContracts(
-	ctx context.Context, server, read *components.Server, current string,
+	ctx context.Context, server *components.Server, current string,
 ) error {
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
-		if err := r.checkHeldCA(ctx, server, read, current, true); err != nil {
+		if err := r.checkHeldCA(ctx, server, current, true); err != nil {
 			return err
 		}
 	}
@@ -211,7 +211,7 @@ func (r *Reconciler) reconcileRetainedContracts(
 			// A held rename leaves the last published contract serving the active endpoint.
 			report := !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
 				meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady)
-			if err := r.checkHeldCA(ctx, server, read, superseded.Name, report); err != nil {
+			if err := r.checkHeldCA(ctx, server, superseded.Name, report); err != nil {
 				return err
 			}
 			continue

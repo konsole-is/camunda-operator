@@ -18,7 +18,13 @@ package databaseserverconfig
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -134,4 +140,32 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 	assert.Equal(t, v1.ReasonHealthy, ready.Reason)
 	assert.Equal(t, "17", got.Status.ServerVersion)
 	assert.Equal(t, "7412345678901234567", got.Status.SystemIdentifier)
+}
+
+// TestFutureCA schedules another check when the first root becomes valid without a Secret update.
+func TestFutureCA(t *testing.T) {
+	t.Parallel()
+
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	root := func(serial int64, start time.Time) []byte {
+		template := &x509.Certificate{
+			SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: true,
+			NotBefore: start, NotAfter: start.Add(time.Hour),
+		}
+		der, err := x509.CreateCertificate(rand.Reader, template, template, public, private)
+		require.NoError(t, err)
+		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
+	}
+	start := time.Now().Add(time.Minute).Truncate(time.Second)
+	bundle := append(root(1, start.Add(time.Hour)), root(2, start)...)
+	cfg := newDatabaseServerConfig("databases")
+	reader := fake.NewClientBuilder().WithObjects(caSecret(cfg.Namespace, bundle)).Build()
+	r := &DatabaseServerConfigReconciler{APIReader: reader}
+
+	ready, next, err := r.validate(t.Context(), cfg)
+	require.NoError(t, err)
+	assert.Equal(t, metav1.ConditionFalse, ready.Status)
+	assert.Equal(t, v1.ReasonInvalidReference, ready.Reason)
+	assert.InDelta(t, time.Until(start).Seconds(), next.Seconds(), 1)
 }

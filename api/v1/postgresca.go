@@ -21,12 +21,12 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
-	"slices"
 	"time"
 )
 
 // ParsePostgresCA returns the public CA certificates in a PEM bundle with at least one
 // currently valid CA. It rejects PEM headers and other data except whitespace.
+// An x509.CertificateInvalidError identifies the next CA to become valid.
 // The caller must verify the server certificate against these CAs.
 func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 	var roots []*x509.Certificate
@@ -56,11 +56,24 @@ func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 	}
 
 	now := time.Now()
-	if !slices.ContainsFunc(roots, func(root *x509.Certificate) bool {
-		return !now.Before(root.NotBefore) && !now.After(root.NotAfter)
-	}) {
-		return nil, errors.New("no CA certificate is currently valid")
+	var next *x509.Certificate
+	for _, root := range roots {
+		if now.After(root.NotAfter) || root.NotAfter.Before(root.NotBefore) {
+			continue
+		}
+		if !now.Before(root.NotBefore) {
+			return roots, nil
+		}
+		if next == nil || root.NotBefore.Before(next.NotBefore) {
+			next = root
+		}
 	}
-
-	return roots, nil
+	if next != nil {
+		return nil, x509.CertificateInvalidError{
+			Cert:   next,
+			Reason: x509.Expired,
+			Detail: "the next CA becomes valid at " + next.NotBefore.Format(time.RFC3339),
+		}
+	}
+	return nil, errors.New("no CA certificate is currently valid")
 }
