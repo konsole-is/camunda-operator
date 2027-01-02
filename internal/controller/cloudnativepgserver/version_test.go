@@ -590,7 +590,9 @@ func TestBootstrapAfterClaimRemoval(t *testing.T) {
 	}
 	require.NoError(t, state.WriteStatus())
 	claim := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: "orders-1", Namespace: server.Namespace}}
-	c := versionClient(t, server, claim)
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = components.ReadWriteHost(state)
+	c := versionClient(t, server, claim, contract)
 	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)}
 	_, err := versionReconciler(c).Reconcile(t.Context(), req)
 	require.NoError(t, err)
@@ -734,6 +736,45 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(foreign), &cnpgv1.Cluster{}))
 		})
 	}
+}
+
+// TestVersionForeignReplacement protects clients while the old cluster still exists.
+func TestVersionForeignReplacement(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	now := metav1.Now()
+	state := &components.Server{
+		DatabaseServer: server, Cluster: "orders-r1", SystemIdentifier: "first",
+		Recovery: &components.Recovery{
+			Cluster: "orders-r1", PreviousCluster: server.Name, Contract: server.Name,
+			Result: v1.RecoveryResultCompleted, CompletedAt: &now,
+		},
+	}
+	require.NoError(t, state.WriteStatus())
+	previous := &cnpgv1.Cluster{ObjectMeta: ownedClusterMeta(server)}
+	previous.DeletionTimestamp = &now
+	previous.Finalizers = []string{"test.example.org/hold"}
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	foreign.Name = state.Cluster
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = components.ReadWriteHost(state)
+	schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+	schedule.Name = state.Cluster
+	schedule.Spec.Cluster.Name = state.Cluster
+
+	c := versionClient(t, server, previous, foreign, contract, schedule)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+	assert.True(
+		t,
+		apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(schedule), &cnpgv1.ScheduledBackup{})),
+	)
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(foreign), &cnpgv1.Cluster{}))
 }
 
 // TestUnresolvedEndpointStopsSelection covers a lost status after a rollback and a contract rename.

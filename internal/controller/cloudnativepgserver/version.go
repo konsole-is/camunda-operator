@@ -233,14 +233,7 @@ func (r *Reconciler) runningCluster(
 			return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
 		}
 
-		if server.Recovery != nil && server.Recovery.CompletedAt == nil {
-			return cluster, nil
-		}
-
-		// The source can still exist and share the recovered system identifier.
-		completed := server.Recovery != nil && server.Recovery.Result == v1.RecoveryResultCompleted
-		if server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero() &&
-			(!completed || server.Recovery.Cluster == cluster.Name) {
+		if recordedClusterIsCurrent(server, cluster) {
 			return cluster, nil
 		}
 	}
@@ -260,6 +253,9 @@ func (r *Reconciler) runningCluster(
 	var endpoint string
 	for _, published := range contractsByPreference(server, contractName, contracts.Items) {
 		if !ownedByServer(server, &published) {
+			continue
+		}
+		if cluster == nil && bootstrapContract(server, &published) {
 			continue
 		}
 
@@ -292,6 +288,27 @@ func (r *Reconciler) runningCluster(
 	}
 
 	return nil, r.checkOtherClusters(ctx, server, "")
+}
+
+func recordedClusterIsCurrent(server *components.Server, cluster *cnpgv1.Cluster) bool {
+	if server.Recovery != nil && server.Recovery.CompletedAt == nil {
+		return true
+	}
+
+	// The source can still exist and share the recovered system identifier.
+	completed := server.Recovery != nil && server.Recovery.Result == v1.RecoveryResultCompleted
+
+	return server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero() &&
+		(!completed || server.Recovery.Cluster == cluster.Name)
+}
+
+// The server can publish the original endpoint before any instance
+// starts. The storage checks still have to clear a bootstrap retry.
+func bootstrapContract(server *components.Server, contract *v1.DatabaseServerConfig) bool {
+	return server.Status.InitialVersion != "" && server.Status.Version == "" &&
+		server.Recovery == nil && components.ClusterName(server) == server.Name &&
+		contract.Spec.Host == components.ReadWriteHost(server) && contract.Status.SystemIdentifier == "" &&
+		contract.Spec.Recovery == nil && publishedOutcome(contract) == nil
 }
 
 func (r *Reconciler) clusterForContract(
@@ -351,8 +368,10 @@ func (r *Reconciler) clusterForContract(
 		return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", name, server.Name)
 	}
 
-	// The name guard runs only for the selected cluster after selection.
-	if server.Status.InitialVersion == "" || name != components.ClusterName(server) {
+	// A previous cluster can block the name guard after recovery. During
+	// cutover the operator still needs the contract to answer the request.
+	replacement := name != server.Name && !cutOver(server)
+	if server.Status.InitialVersion == "" || name != components.ClusterName(server) || replacement {
 		return nil, &foreignEndpoint{
 			PreCheckFailure: uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name),
 			contract:        contract,
