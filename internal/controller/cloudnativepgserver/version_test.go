@@ -1173,6 +1173,44 @@ func TestVersionWithdrawalFailure(t *testing.T) {
 	assert.Equal(t, foreign, &remaining)
 }
 
+// TestVersionWithdrawalOwnershipChange protects a schedule that changes hands while the server withdraws its endpoint.
+func TestVersionWithdrawalOwnershipChange(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-rw.shop.svc"
+	schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+	schedule.UID = "schedule"
+	schedule.Spec.Cluster.Name = server.Name
+	c := versionClient(t, server, foreign, contract, schedule)
+	changed := interceptor.NewClient(c, interceptor.Funcs{
+		Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			if current, ok := obj.(*cnpgv1.ScheduledBackup); ok {
+				taken := current.DeepCopy()
+				taken.OwnerReferences = foreign.OwnerReferences
+				require.NoError(t, writer.Update(ctx, taken))
+			}
+			return writer.Delete(ctx, obj, opts...)
+		},
+	})
+
+	ctx := t.Context()
+	key := client.ObjectKeyFromObject(server)
+	req := ctrl.Request{NamespacedName: key}
+	_, err := versionReconciler(changed).Reconcile(ctx, req)
+	assert.True(t, apierrors.IsConflict(err), "expected a delete conflict, got %v", err)
+	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
+
+	_, err = versionReconciler(c).Reconcile(ctx, req)
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
+	require.NoError(t, c.Get(ctx, key, schedule))
+	assert.Equal(t, foreign.OwnerReferences, schedule.OwnerReferences)
+}
+
 // TestVersionLostStatusWithdrawsForeignEndpoint protects clients after the server loses its entire status.
 func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 	t.Parallel()

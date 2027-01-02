@@ -1156,10 +1156,7 @@ func (r *Reconciler) deleteRecoverySource(
 }
 
 func (r *Reconciler) deleteVerifiedCluster(ctx context.Context, cluster *cnpgv1.Cluster) error {
-	// A UID prevents deleting a replacement. A resource version also protects
-	// a cluster whose owner or data changed after the read.
-	pre := client.Preconditions{UID: &cluster.UID, ResourceVersion: &cluster.ResourceVersion}
-	if err := r.Delete(ctx, cluster, pre); err != nil && !apierrors.IsNotFound(err) {
+	if err := r.deleteOwned(ctx, cluster); err != nil {
 		return fmt.Errorf("deleting the superseded cluster %q: %w", cluster.Name, err)
 	}
 
@@ -1184,17 +1181,13 @@ func ownedByServer(server *components.Server, obj client.Object) bool {
 		obj.GetLabels()[labels.DatabaseServerKey] == labels.OwnerName(server.Name)
 }
 
-// deleteOwned deletes the object that the caller read, and no other object of
-// its name. A name that this server derives is a name it takes again, so the
-// delete carries the identity of what was read.
+// deleteOwned deletes only the version the caller checked. On conflict,
+// check ownership again because the name can be reused or change hands.
 func (r *Reconciler) deleteOwned(ctx context.Context, obj client.Object) error {
-	uid := obj.GetUID()
-	if err := r.Delete(ctx, obj, client.Preconditions{UID: &uid}); err != nil &&
-		!apierrors.IsNotFound(err) && !apierrors.IsConflict(err) {
-		return err
-	}
+	uid, version := obj.GetUID(), obj.GetResourceVersion()
+	pre := client.Preconditions{UID: &uid, ResourceVersion: &version}
 
-	return nil
+	return client.IgnoreNotFound(r.Delete(ctx, obj, pre))
 }
 
 // answerRecovery publishes the outcome of request on the contract and records
