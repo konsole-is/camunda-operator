@@ -350,6 +350,14 @@ func (r *Reconciler) readDerivedCluster(
 	var cluster cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &cluster); err != nil {
 		if apierrors.IsNotFound(err) {
+			// A foreign cluster can give up the name but leave its data
+			// between the first read and this one.
+			if server.Status.Version == "" {
+				if err := r.checkNewServer(ctx, server, false); err != nil {
+					return derivedCluster{}, err
+				}
+			}
+
 			return derivedCluster{absent: true}, nil
 		}
 
@@ -359,7 +367,7 @@ func (r *Reconciler) readDerivedCluster(
 	controller := metav1.GetControllerOf(&cluster)
 	if ownedByServer(server, &cluster) {
 		if err := checkClusterVersion(
-			&cluster,
+			server, &cluster,
 			cmp.Or(server.Status.Version, server.Status.InitialVersion),
 		); err != nil {
 			return derivedCluster{}, err

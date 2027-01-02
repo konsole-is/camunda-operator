@@ -184,7 +184,7 @@ Move a release one minor at a time. A cluster whose brokers run a version two or
 
 A release change leaves the PostgreSQL major of a [DatabaseServer](../crds/databaseserver.md#the-postgresql-version) alone once the server saves `status.initialVersion`. A later edit to `spec.version` on the server can give `VersionChangeRefused`.
 
-A resource that references a preset or a release that does not exist reports `Ready: False` with reason `InvalidReference` and keeps running as it is.
+A resource that needs a missing preset or release reports `Ready: False` with reason `InvalidReference` and keeps running. A database server with an explicit or saved major no longer needs the release.
 
 ## Related
 

@@ -128,6 +128,8 @@ type RecoveryProgress struct {
 	// PreviousCluster is the cluster that the contract pointed at before the
 	// recovery moved it.
 	PreviousCluster string `json:"previousCluster,omitempty"`
+	// PreviousSystemIdentifier belongs to PreviousCluster if the cutover fails.
+	PreviousSystemIdentifier string `json:"previousSystemIdentifier,omitempty"`
 	// Archive is the archive that the recovery reads.
 	Archive *RecoveryArchiveRef `json:"archive,omitempty"`
 	// ClosedSegment is the write-ahead log file that the server closed after
@@ -175,18 +177,19 @@ type RecoveryArchiveIdentity struct {
 // RecoveryProgress in one value. A new request replaces it whole, so no
 // progress of an older request stays.
 type Recovery struct {
-	RequestID       string
-	Contract        string
-	RequestedBy     string
-	TargetTime      string
-	Cluster         string
-	PreviousCluster string
-	Archive         *RecoveryArchiveRef
-	StartedAt       *metav1.Time
-	ClosedSegment   string
-	Result          v1.RecoveryResult
-	Message         string
-	CompletedAt     *metav1.Time
+	RequestID                string
+	Contract                 string
+	RequestedBy              string
+	TargetTime               string
+	Cluster                  string
+	PreviousCluster          string
+	PreviousSystemIdentifier string
+	Archive                  *RecoveryArchiveRef
+	StartedAt                *metav1.Time
+	ClosedSegment            string
+	Result                   v1.RecoveryResult
+	Message                  string
+	CompletedAt              *metav1.Time
 }
 
 // Server is a DatabaseServer of the CloudNativePG controller with the state
@@ -250,6 +253,7 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 	if progress != nil && progress.RequestID == neutral.RequestID {
 		recovery.Cluster = progress.Cluster
 		recovery.PreviousCluster = progress.PreviousCluster
+		recovery.PreviousSystemIdentifier = progress.PreviousSystemIdentifier
 		recovery.Archive = progress.Archive
 		recovery.ClosedSegment = progress.ClosedSegment
 	}
@@ -283,11 +287,12 @@ func (s *Server) WriteStatus() error {
 		}
 		if r.Cluster != "" || r.PreviousCluster != "" || r.Archive != nil || r.ClosedSegment != "" {
 			state.Recovery = &RecoveryProgress{
-				RequestID:       r.RequestID,
-				Cluster:         r.Cluster,
-				PreviousCluster: r.PreviousCluster,
-				Archive:         r.Archive,
-				ClosedSegment:   r.ClosedSegment,
+				RequestID:                r.RequestID,
+				Cluster:                  r.Cluster,
+				PreviousCluster:          r.PreviousCluster,
+				PreviousSystemIdentifier: r.PreviousSystemIdentifier,
+				Archive:                  r.Archive,
+				ClosedSegment:            r.ClosedSegment,
 			}
 		}
 	}

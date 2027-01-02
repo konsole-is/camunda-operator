@@ -167,6 +167,76 @@ func TestReapplyOriginalVersion(t *testing.T) {
 	assert.Equal(t, "true", cluster.Annotations[components.InitialVersionExplicitAnnotation])
 }
 
+// TestVersionBootstrapRetry allows a retry when the first apply recorded only the retention floor.
+func TestVersionBootstrapRetry(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name}
+	advanceArchiveFloor(state, components.Resolved{Archive: &components.Archive{RetentionPeriodDays: 30}}, metav1.Now())
+	require.NoError(t, state.WriteStatus())
+	c := versionClient(t, server)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	var cluster cnpgv1.Cluster
+	require.NoError(t, c.Get(t.Context(), key, &cluster))
+	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:17", cluster.Spec.ImageName)
+}
+
+// TestVersionNameReleasedDuringBootstrap keeps the provider off a foreign cluster's retained data.
+func TestVersionNameReleasedDuringBootstrap(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "old-server")}
+	volume := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+		Name: "orders-1", Namespace: server.Namespace, Labels: map[string]string{"cnpg.io/cluster": server.Name},
+	}}
+	c := versionClient(t, server, foreign, volume)
+	r := versionReconciler(c)
+	r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+		Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, object client.Object, opts ...client.GetOption) error {
+			err := reader.Get(ctx, key, object, opts...)
+			if _, ok := object.(*cnpgv1.Cluster); ok && err == nil {
+				return reader.Delete(ctx, foreign)
+			}
+
+			return err
+		},
+	})
+	key := client.ObjectKeyFromObject(server)
+	_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+	require.NoError(t, c.Get(t.Context(), key, server))
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+}
+
+// TestVersionForeignClusterWithdrawsContract protects clients even before the first data observation.
+func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "old-server")}
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-rw.shop.svc"
+	c := versionClient(t, server, foreign, contract)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+}
+
 // TestUnresolvedEndpointStopsSelection covers a lost status after a rollback and a contract rename.
 func TestUnresolvedEndpointStopsSelection(t *testing.T) {
 	t.Parallel()
@@ -191,27 +261,50 @@ func TestUnresolvedEndpointStopsSelection(t *testing.T) {
 func TestConflictingSystemID(t *testing.T) {
 	t.Parallel()
 
-	server := versionServer()
-	server.Status.InitialVersion = "17"
-	server.Status.Version = "17"
-	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
-	require.NoError(t, state.WriteStatus())
-	cluster := &cnpgv1.Cluster{
-		ObjectMeta: ownedClusterMeta(server),
-		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
-		Status:     cnpgv1.ClusterStatus{SystemID: "second", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	for name, late := range map[string]bool{"on entry": false, "before apply": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			server.Status.Version = "17"
+			state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+			require.NoError(t, state.WriteStatus())
+			cluster := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+				Status: cnpgv1.ClusterStatus{
+					SystemID:        "second",
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+				},
+			}
+			c := versionClient(t, server, cluster)
+			key := client.ObjectKeyFromObject(server)
+			r := versionReconciler(c)
+			if late {
+				first := true
+				r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+					Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, object client.Object, opts ...client.GetOption) error {
+						err := reader.Get(ctx, key, object, opts...)
+						if live, ok := object.(*cnpgv1.Cluster); ok && first {
+							live.Status.SystemID = "first"
+							first = false
+						}
+						return err
+					},
+				})
+			}
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+			require.NotNil(t, ready)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+			var accounts corev1.ServiceAccountList
+			require.NoError(t, c.List(t.Context(), &accounts))
+			assert.Empty(t, accounts.Items)
+		})
 	}
-	c := versionClient(t, server, cluster)
-	key := client.ObjectKeyFromObject(server)
-	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
-	require.NoError(t, err)
-	require.NoError(t, c.Get(t.Context(), key, server))
-	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
-	require.NotNil(t, ready)
-	assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
-	var accounts corev1.ServiceAccountList
-	require.NoError(t, c.List(t.Context(), &accounts))
-	assert.Empty(t, accounts.Items)
 }
 
 // TestVersionEvidenceStopsWrites protects existing storage from a new release default.

@@ -1585,6 +1585,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Eventually(func(g Gomega) {
 			latest := reconciledServer(server)
 			g.Expect(providerState(latest).Cluster).To(Equal("camunda"))
+			g.Expect(providerState(latest).SystemIdentifier).To(Equal("7000000000000000001"))
 			g.Expect(providerState(latest).Recovery.Cluster).To(BeEmpty())
 		}, timeout, interval).Should(Succeed())
 

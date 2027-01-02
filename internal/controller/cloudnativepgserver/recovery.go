@@ -17,6 +17,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"time"
@@ -313,9 +314,17 @@ func (r *Reconciler) recordPublishedOutcome(
 		if err != nil {
 			return err
 		}
-		if current != "" {
-			server.Cluster = current
-			answered.Cluster = current
+		if current != nil {
+			if err := checkClusterVersion(
+				server,
+				current,
+				cmp.Or(server.Status.Version, server.Status.InitialVersion),
+			); err != nil {
+				return err
+			}
+			server.Cluster = current.Name
+			server.SystemIdentifier = current.Status.SystemID
+			answered.Cluster = current.Name
 		}
 
 		closeArchiveRecord(server, answered.PreviousCluster, published.CompletedAt)
@@ -328,6 +337,7 @@ func (r *Reconciler) recordPublishedOutcome(
 	if published.Result == v1.RecoveryResultFailed && carry != nil && carry.Cluster != "" &&
 		carry.Cluster == server.Cluster && carry.PreviousCluster != "" {
 		server.Cluster = carry.PreviousCluster
+		server.SystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Cluster = ""
 	}
 
@@ -337,7 +347,7 @@ func (r *Reconciler) recordPublishedOutcome(
 }
 
 // recoveredClusterOf returns the cluster of this server that the endpoint of
-// the contract names, or the empty string when the endpoint names none of
+// the contract names, or nil when the endpoint names none of
 // them.
 //
 // The contract is the record of which cluster the server runs from, and a
@@ -353,10 +363,10 @@ func (r *Reconciler) recoveredClusterOf(
 	ctx context.Context,
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
-) (string, error) {
+) (*cnpgv1.Cluster, error) {
 	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
 	if name == "" || name == components.ClusterName(server) {
-		return "", nil
+		return nil, nil
 	}
 
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
@@ -364,10 +374,10 @@ func (r *Reconciler) recoveredClusterOf(
 	var candidate cnpgv1.Cluster
 	if err := r.APIReader.Get(ctx, key, &candidate); err != nil {
 		if apierrors.IsNotFound(err) {
-			return "", nil
+			return nil, nil
 		}
 
-		return "", fmt.Errorf(
+		return nil, fmt.Errorf(
 			"reading the cluster %s that DatabaseServerConfig %s names: %w",
 			key, client.ObjectKeyFromObject(contract), err,
 		)
@@ -384,10 +394,10 @@ func (r *Reconciler) recoveredClusterOf(
 			client.ObjectKeyFromObject(contract), name, components.ClusterName(server),
 		)
 
-		return "", nil
+		return nil, nil
 	}
 
-	return name, nil
+	return &candidate, nil
 }
 
 // republishRecoveryOutcome publishes the recorded answer on the contract when
@@ -723,12 +733,14 @@ func (r *Reconciler) advanceRecovery(
 		return true, nil
 	}
 
-	if err := checkClusterVersion(&recovered, resolved.values.Version); err != nil {
+	if err := checkClusterVersion(server, &recovered, resolved.values.Version); err != nil {
 		return true, err
 	}
 
 	server.Recovery.PreviousCluster = server.Cluster
+	server.Recovery.PreviousSystemIdentifier = server.SystemIdentifier
 	server.Cluster = recovered.Name
+	server.SystemIdentifier = recovered.Status.SystemID
 
 	return true, nil
 }
@@ -851,6 +863,7 @@ func (r *Reconciler) abandonRecovery(
 
 	before := server.DeepCopy()
 	server.Cluster = previous
+	server.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
 	server.Recovery.Cluster = ""
 
 	if err := r.answerRecovery(
@@ -1083,6 +1096,7 @@ func answeredRecovery(
 	if carry != nil {
 		answered.Cluster = carry.Cluster
 		answered.PreviousCluster = carry.PreviousCluster
+		answered.PreviousSystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Archive = carry.Archive
 		answered.StartedAt = carry.StartedAt
 		answered.ClosedSegment = carry.ClosedSegment

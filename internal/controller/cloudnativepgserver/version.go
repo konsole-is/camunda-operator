@@ -50,11 +50,6 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		return nil
 	}
 
-	if id := cluster.Status.SystemID; id != "" && server.SystemIdentifier != "" && id != server.SystemIdentifier &&
-		cluster.Name == server.Cluster && !cutOver(server) {
-		return uncertainVersion("Cluster %q has a different PostgreSQL system identifier", cluster.Name)
-	}
-
 	initial, explicit := server.Status.InitialVersion, server.Status.InitialVersionExplicit
 	if initial == "" {
 		initial = cluster.Annotations[components.InitialVersionAnnotation]
@@ -65,14 +60,15 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 
 	current := cmp.Or(server.Status.Version, initial)
-	if err := checkClusterVersion(cluster, current); err != nil {
+	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
 	}
 
 	// A contract can be the last record of a cutover. An active recovery
 	// decides its own next cluster, including when it abandons a cutover.
-	if server.Recovery == nil {
+	if server.Recovery == nil && cluster.Name != server.Cluster {
 		server.Cluster = cluster.Name
+		server.SystemIdentifier = cluster.Status.SystemID
 	}
 	server.Status.InitialVersion = initial
 	server.Status.InitialVersionExplicit = explicit
@@ -83,7 +79,12 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	return nil
 }
 
-func checkClusterVersion(cluster *cnpgv1.Cluster, current string) error {
+func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, current string) error {
+	if id := cluster.Status.SystemID; id != "" && server.SystemIdentifier != "" && id != server.SystemIdentifier &&
+		cluster.Name == components.ClusterName(server) {
+		return uncertainVersion("Cluster %q has a different PostgreSQL system identifier", cluster.Name)
+	}
+
 	if !strings.HasSuffix(cluster.Spec.ImageName, ":"+current) {
 		return uncertainVersion(
 			"Cluster %q has image %q but the server expects PostgreSQL %s",
@@ -105,8 +106,10 @@ func checkClusterVersion(cluster *cnpgv1.Cluster, current string) error {
 // A retained claim can outlive its cluster. A recovered cluster can also
 // outlive the contract that named it. Neither permits a new default.
 func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Server, nameTaken bool) error {
+	// A failed first apply can record the retention floor before a single backup exists.
+	hasArchive := server.Archive != nil && (len(server.Archive.History) > 0 || server.Archive.Boundary != nil)
 	if server.Status.Version != "" || server.SystemIdentifier != "" || server.Recovery != nil ||
-		server.Archive != nil || len(server.Volumes) > 0 {
+		hasArchive || len(server.Volumes) > 0 {
 		return uncertainVersion("DatabaseServer %q lacks a verified PostgreSQL major for existing data", server.Name)
 	}
 
@@ -215,13 +218,12 @@ func (r *Reconciler) runningCluster(
 		}
 	}
 
-	// A claim can appear between selection and provisioning, for example
-	// when a foreign cluster gives up the name and leaves its storage.
-	if server.Status.InitialVersion == "" || server.Status.Version == "" {
-		if endpoint != "" {
-			return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
-		}
-
+	// The name guard must still withdraw a published contract if a foreign
+	// cluster takes the name before the first data observation.
+	if endpoint != "" && (server.Status.InitialVersion == "" || (cluster == nil && server.Status.Version == "")) {
+		return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
+	}
+	if server.Status.InitialVersion == "" {
 		return nil, r.checkNewServer(ctx, server, cluster != nil)
 	}
 

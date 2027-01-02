@@ -2608,6 +2608,32 @@ var _ = Describe("CloudNativePG server controller", func() {
 		Entry("from a CamundaManagementRelease while suspended", true, true),
 	)
 
+	It("retries version selection after the last retained recovery volume disappears", func() {
+		namespace := "dbs-" + utilrand.String(8)
+		Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})).To(Succeed())
+		boundClaim(namespace, "camunda-r1-1", "1Gi")
+		claim := &corev1.PersistentVolumeClaim{}
+		key := client.ObjectKey{Namespace: namespace, Name: "camunda-r1-1"}
+		Expect(k8sClient.Get(ctx, key, claim)).To(Succeed())
+		claim.Labels[components.CNPGClusterNameLabel] = "camunda-r1"
+		claim.Labels[labels.DatabaseServerKey] = "camunda"
+		// envtest has no volume protection controller to release the claim.
+		claim.Finalizers = nil
+		Expect(k8sClient.Update(ctx, claim)).To(Succeed())
+
+		server := serverNamed(namespace, "camunda", "camunda", nil)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Consistently(func() string {
+			return reconciledServer(server).Status.InitialVersion
+		}, time.Second, interval).Should(BeEmpty())
+
+		Expect(k8sClient.Delete(ctx, claim)).To(Succeed())
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, claim))).To(BeTrue())
+		Eventually(func() string {
+			return reconciledServer(server).Status.InitialVersion
+		}, timeout, interval).Should(Equal("17"))
+	})
+
 	It("uses an explicit major even when the release is missing", func() {
 		server := serverWithVersion("18", "missing", "", false)
 		var cluster cnpgv1.Cluster

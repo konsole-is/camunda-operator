@@ -15,12 +15,10 @@
 # bundle uses the same minor as spec.version, with a patch of its own. No
 # inventory here enables connectors.
 #
-# searchServer.versions and databaseServer.version are what the storage of
-# these inventories runs. searchServer.versions holds one version for each
-# search engine. Every SearchServer and every DatabaseServer that names this
-# release in spec.releaseRef takes them. Neither follows spec.version:
-# Elasticsearch moves on a line of its own, and databaseServer.version is a
-# bare PostgreSQL major such as 17.
+# searchServer.versions holds one version per search engine. Elasticsearch
+# follows its own version line. A new DatabaseServer that names this release
+# uses databaseServer.version once unless it sets spec.version. The value is
+# a PostgreSQL major such as 17. Later release edits leave that choice alone.
 #
 # A release also carries pinned images and the environment that a version
 # needs. Neither is set here, because no inventory needs one. The
