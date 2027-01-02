@@ -18,6 +18,7 @@ package cloudnativepgserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -199,13 +200,15 @@ type contractPublication struct {
 func (r *Reconciler) reconcileRetainedContracts(
 	ctx context.Context, server *components.Server, publication contractPublication,
 ) error {
+	// A failed rotation still needs to withdraw trust on every contract that names the endpoint.
+	var failures []error
 	current := publication.name
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
 		check := heldCheck{report: true, renew: publication.held}
 		if err := r.checkHeldCA(ctx, server, current, check); err != nil {
-			return err
+			failures = append(failures, err)
 		}
 	}
 	answering := ""
@@ -220,7 +223,8 @@ func (r *Reconciler) reconcileRetainedContracts(
 		client.InNamespace(server.Namespace),
 		client.MatchingFields{contractOwnerField: string(server.UID)},
 	); err != nil {
-		return fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
+		failures = append(failures, fmt.Errorf("listing the contracts of %q: %w", server.Name, err))
+		return errors.Join(failures...)
 	}
 
 	// The replacement goes in first. The contract component blocks while the
@@ -243,16 +247,16 @@ func (r *Reconciler) reconcileRetainedContracts(
 			// A restore still reads the original contract after the new name is published.
 			check := heldCheck{report: report, renew: publication.held || renamed}
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
-				return err
+				failures = append(failures, err)
 			}
 			continue
 		}
 		if err := r.deleteOwned(ctx, superseded); err != nil {
-			return fmt.Errorf("deleting the superseded contract %q: %w", superseded.Name, err)
+			failures = append(failures, fmt.Errorf("deleting the superseded contract %q: %w", superseded.Name, err))
 		}
 	}
 
-	return nil
+	return errors.Join(failures...)
 }
 
 // stageTakenNames reports every derived name of the server that somebody else

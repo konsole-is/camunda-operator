@@ -17,6 +17,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"encoding/pem"
 	"slices"
 	"strings"
 	"testing"
@@ -38,6 +39,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
+	"k8s.io/client-go/util/cert"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
@@ -1579,6 +1581,30 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(held.Spec.CASecretRef).To(Equal(current.Spec.CASecretRef))
 			held.Spec.CASecretRef = answered.CASecretRef
 			g.Expect(held.Spec).To(Equal(answered))
+		}, timeout, interval).Should(Succeed())
+
+		By("withdrawing trust from both names if a quota blocks the next rotation during an archive failure")
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      server.Spec.BackupStorage.ObjectStorageRef,
+				Namespace: server.Namespace,
+			},
+		})).To(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		backupLists.refuseSecrets(server.Namespace)
+		DeferCleanup(backupLists.refuseSecrets, "")
+		chain, _, err := cert.GenerateSelfSignedCertKey(answered.Host, nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServerConfig
+			g.Expect(k8sClient.Get(ctx, renamedKey, &current)).To(Succeed())
+			g.Expect(current.Spec.CASecretRef).To(BeNil())
+			held := publishedContract(g, server)
+			g.Expect(held.Spec.CASecretRef).To(BeNil())
+			g.Expect(held.Spec.PITR.LastRecovery).To(Equal(answered.PITR.LastRecovery))
 		}, timeout, interval).Should(Succeed())
 	})
 
