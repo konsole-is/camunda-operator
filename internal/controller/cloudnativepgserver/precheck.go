@@ -202,15 +202,6 @@ func (r *Reconciler) preCheck(
 		resolved.archive.HeldIdentity = server.Recovery.Archive.Identity
 	}
 
-	// After every hold above, because a held recovery keeps the server on the
-	// contract that the record names and the name is read for that contract.
-	contract, taken, err := r.publishedContract(ctx, server, resolved.values)
-	if err != nil {
-		return resolved, err
-	}
-	resolved.contractTaken = taken
-	resolved.contract = contract
-
 	// Here rather than beside the read of the cluster, which waits for the
 	// recovery to settle status.provider.cluster. The ObjectStore is named after the
 	// server, and no recovery moves that name, so the answer is the same on

@@ -46,6 +46,14 @@ var errRecoveryCA = errors.New("publishing the recovery CA")
 func (r *Reconciler) clusterForApply(
 	ctx context.Context, server *components.Server, resolved *resolvedSpec,
 ) (derivedCluster, error) {
+	// Publishing the recovery outcome changes the contract's resource version.
+	// Read it after recovery so the next apply uses that version.
+	contract, taken, err := r.publishedContract(ctx, server, resolved.values)
+	if err != nil {
+		return derivedCluster{}, err
+	}
+	resolved.contract, resolved.contractTaken = contract, taken
+
 	source, err := r.readDerivedCluster(ctx, server)
 	if err != nil || source.taken != "" || resolved.contractTaken != "" {
 		return source, err

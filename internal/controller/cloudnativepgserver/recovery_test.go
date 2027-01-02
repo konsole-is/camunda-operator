@@ -838,6 +838,23 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	})
 
+	It("keeps the verified contract ready when it publishes a recovery refusal", func() {
+		server, from := archivingServer()
+		// Wait for earlier reconciles to finish before changing the contract.
+		var quiet quietServer
+		Eventually(func() time.Duration {
+			return quiet.since(reconciledServer(server))
+		}, timeout, interval).Should(BeNumerically(">", time.Second))
+		ready := expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+
+		request := askForRecovery(server, from.Add(-time.Hour))
+		outcome := expectLastRecovery(server, v1.RecoveryResultUnavailable)
+		Expect(outcome.RequestID).To(Equal(request.RequestID))
+		current := conditionOf(server, v1.ConditionContractReady)
+		Expect(current.Status).To(Equal(metav1.ConditionTrue))
+		Expect(current.LastTransitionTime).To(Equal(ready.LastTransitionTime))
+	})
+
 	It("refuses a point that no archive of the server holds", func() {
 		server, from := archivingServer()
 
