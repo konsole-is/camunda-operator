@@ -1,0 +1,664 @@
+{
+  "components": {
+    "concepts-dashboard": {
+      "id": "concepts-dashboard",
+      "name": "Dashboard",
+      "path": "./src/components/concepts/dashboard.stories.tsx",
+      "import": "import { Box, ChevronRight, Clock3, PanelLeft, Plus, SunMoon, X } from 'lucide-react';\nimport { ClusterList, NewCluster } from './fleet-preview';\nimport { ClusterPage } from './cluster-preview';\nimport { EnvironmentName } from './dashboard-parts';\nimport { Logo } from '@/components/fleet/logo';\nimport { Notifications } from './attention-preview';\nimport { PlanePage, Planes as PlanesList } from './planes-preview';",
+      "stories": {
+        "concepts-dashboard--fleet": {
+          "id": "concepts-dashboard--fleet",
+          "name": "Fleet overview",
+          "snippet": "const Fleet = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Fleet overview\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Fleet = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Fleet overview\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--compact": {
+          "id": "concepts-dashboard--compact",
+          "name": "Fleet overview · 10 notifications",
+          "snippet": "const Compact = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Fleet overview\" palette=\"Graphite\" clusterName=\"orders\" busy\n/>;",
+          "template": [
+            "const Compact = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Fleet overview\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "busy",
+              "text": " busy",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName",
+                "busy"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--planes": {
+          "id": "concepts-dashboard--planes",
+          "name": "Management planes",
+          "snippet": "const Planes = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Management planes\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Planes = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Management planes\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--plane": {
+          "id": "concepts-dashboard--plane",
+          "name": "Management plane health",
+          "snippet": "const Plane = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Management plane\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Plane = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Management plane\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--cluster": {
+          "id": "concepts-dashboard--cluster",
+          "name": "Cluster health",
+          "snippet": "const Cluster = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Overview\" palette=\"Graphite\" clusterName=\"returns\"\n/>;",
+          "template": [
+            "const Cluster = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Overview\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"returns\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--healthy": {
+          "id": "concepts-dashboard--healthy",
+          "name": "Healthy cluster",
+          "snippet": "const Healthy = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Overview\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Healthy = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Overview\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--backups": {
+          "id": "concepts-dashboard--backups",
+          "name": "Backup history",
+          "snippet": "const Backups = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Backups\" palette=\"Graphite\" clusterName=\"billing\"\n/>;",
+          "template": [
+            "const Backups = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Backups\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"billing\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--settings": {
+          "id": "concepts-dashboard--settings",
+          "name": "Cluster settings",
+          "snippet": "const Settings = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Settings\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Settings = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Settings\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--topology": {
+          "id": "concepts-dashboard--topology",
+          "name": "Change topology · standalone Operate",
+          "snippet": "const Topology = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Topology\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Topology = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Topology\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--operate": {
+          "id": "concepts-dashboard--operate",
+          "name": "Configure standalone Operate",
+          "snippet": "const Operate = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Component settings\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Operate = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Component settings\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--claim": {
+          "id": "concepts-dashboard--claim",
+          "name": "Edit cluster claim",
+          "snippet": "const Claim = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Claim\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Claim = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Claim\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--claim-diff": {
+          "id": "concepts-dashboard--claim-diff",
+          "name": "Compare claim YAML",
+          "snippet": "const ClaimDiff = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Claim diff\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const ClaimDiff = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Claim diff\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--endpoints": {
+          "id": "concepts-dashboard--endpoints",
+          "name": "Cluster endpoints",
+          "snippet": "const Endpoints = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Endpoints\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Endpoints = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Endpoints\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-dashboard--review": {
+          "id": "concepts-dashboard--review",
+          "name": "Review changes",
+          "snippet": "const Review = (args) => <Dashboard\n  key={args.start + args.clusterName + String(args.busy)}\n  start=\"Review changes\" palette=\"Graphite\" clusterName=\"orders\"\n/>;",
+          "template": [
+            "const Review = (args) => <Dashboard",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key={args.start + args.clusterName + String(args.busy)}",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Review changes\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "palette",
+              "text": " palette=\"Graphite\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "clusterName",
+              "text": " clusterName=\"orders\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start",
+                "palette",
+                "clusterName"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            "\n/>;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
