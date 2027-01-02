@@ -1332,7 +1332,7 @@ func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
 func TestVersionWithdrawalFailure(t *testing.T) {
 	t.Parallel()
 
-	for _, target := range []types.UID{"PodMonitor", "DatabaseServerConfig"} {
+	for _, target := range []types.UID{"ScheduledBackup", "PodMonitor", "DatabaseServerConfig"} {
 		t.Run(string(target), func(t *testing.T) {
 			t.Parallel()
 			testWithdrawalFailure(t, target)
@@ -1357,6 +1357,7 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(server)}
 	monitor.Name = components.PodMonitorName(state)
 	monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
+	schedule.UID = "ScheduledBackup"
 	monitor.UID = "PodMonitor"
 	contract.UID = "DatabaseServerConfig"
 	c := versionClient(t, server, foreign, contract, schedule, monitor)
@@ -1384,7 +1385,12 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
 		assertWithdrawalCondition(t, server, kind, metav1.ConditionFalse, v1.ReasonClusterTaken)
 	}
-	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
+	scheduleErr := c.Get(ctx, key, &cnpgv1.ScheduledBackup{})
+	if target == schedule.UID {
+		require.NoError(t, scheduleErr)
+	} else {
+		assert.True(t, apierrors.IsNotFound(scheduleErr))
+	}
 	monitorErr := c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})
 	if target == monitor.UID {
 		require.NoError(t, monitorErr)
@@ -1392,13 +1398,20 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	} else {
 		assert.True(t, apierrors.IsNotFound(monitorErr))
 		assertWithdrawalCondition(t, server, v1.ConditionMonitoringReady, metav1.ConditionTrue, "Disabled")
-		assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionFalse, "Error")
 	}
-	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
+	contractErr := c.Get(ctx, key, &v1.DatabaseServerConfig{})
+	if target == contract.UID {
+		require.NoError(t, contractErr)
+		assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionFalse, "Error")
+	} else {
+		assert.True(t, apierrors.IsNotFound(contractErr))
+		assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionTrue, "Disabled")
+	}
 
 	result, err = versionReconciler(c).Reconcile(ctx, req)
 	require.NoError(t, err)
 	assert.Equal(t, defaultRetryInterval, result.RequeueAfter)
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})))
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
 	require.NoError(t, c.Get(ctx, key, server))
@@ -1466,7 +1479,7 @@ func TestVersionWithdrawalOwnershipChange(t *testing.T) {
 	req := ctrl.Request{NamespacedName: key}
 	_, err := versionReconciler(changed).Reconcile(ctx, req)
 	assert.True(t, apierrors.IsConflict(err), "expected a delete conflict, got %v", err)
-	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
 
 	_, err = versionReconciler(c).Reconcile(ctx, req)
 	require.NoError(t, err)
@@ -1531,6 +1544,67 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(foreign), &cnpgv1.Cluster{}))
 		})
 	}
+}
+
+// TestVersionWithdrawalAfterRestart retries a schedule whose cluster only the withdrawn contract named.
+func TestVersionWithdrawalAfterRestart(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "another-server")}
+	foreign.Name = "orders-r1"
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-r1-rw.shop.svc"
+	schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+	schedule.Name = foreign.Name
+	schedule.Spec.Cluster.Name = foreign.Name
+	c := versionClient(t, server, foreign, contract, schedule)
+	failure := apierrors.NewServiceUnavailable("schedule unavailable")
+	blocked := interceptor.NewClient(c, interceptor.Funcs{
+		Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+			if _, ok := obj.(*cnpgv1.ScheduledBackup); ok {
+				return failure
+			}
+			return reader.Get(ctx, key, obj, opts...)
+		},
+	})
+	key := client.ObjectKeyFromObject(server)
+	req := ctrl.Request{NamespacedName: key}
+	_, err := versionReconciler(blocked).Reconcile(t.Context(), req)
+	require.ErrorIs(t, err, failure)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+	scheduleKey := client.ObjectKeyFromObject(schedule)
+	require.NoError(t, c.Get(t.Context(), scheduleKey, schedule))
+	require.NoError(t, c.Get(t.Context(), key, server))
+	pending, err := components.ReadServer(server)
+	require.NoError(t, err)
+	assert.Equal(t, foreign.Name, pending.PendingWithdrawal)
+	assert.NotEqual(t, foreign.Name, pending.Cluster)
+
+	t.Run("ownership restored before retry", func(t *testing.T) {
+		restored := foreign.DeepCopy()
+		restored.OwnerReferences = ownedClusterMeta(server).OwnerReferences
+		repaired := versionClient(t, server.DeepCopy(), restored, schedule.DeepCopy())
+		_, err := versionReconciler(repaired).Reconcile(t.Context(), req)
+		require.NoError(t, err)
+		require.NoError(t, repaired.Get(t.Context(), scheduleKey, &cnpgv1.ScheduledBackup{}))
+		var saved v1.DatabaseServer
+		require.NoError(t, repaired.Get(t.Context(), key, &saved))
+		state, err := components.ReadServer(&saved)
+		require.NoError(t, err)
+		assert.Empty(t, state.PendingWithdrawal)
+	})
+
+	_, err = versionReconciler(c).Reconcile(t.Context(), req)
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), scheduleKey, schedule)))
+	require.NoError(t, c.Get(t.Context(), key, server))
+	state, err := components.ReadServer(server)
+	require.NoError(t, err)
+	assert.Empty(t, state.PendingWithdrawal)
+	assert.NotEqual(t, foreign.Name, state.Cluster)
+	assert.Empty(t, server.Status.InitialVersion)
+	require.NoError(t, c.Get(t.Context(), scheduleKey, &cnpgv1.Cluster{}))
 }
 
 // TestVersionRestoredOwnership keeps a lost owner reference from resetting the original choice.

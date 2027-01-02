@@ -33,8 +33,9 @@ import (
 // fullProviderStatus sets every field of ProviderStatus.
 func fullProviderStatus() ProviderStatus {
 	return ProviderStatus{
-		Cluster:          "orders-db-r1",
-		SystemIdentifier: "7412345678901234567",
+		Cluster:           "orders-db-r1",
+		PendingWithdrawal: "orders-db-r2",
+		SystemIdentifier:  "7412345678901234567",
 		Archive: &ArchiveState{
 			History: []ArchiveRecord{{
 				ServerName:       "orders-db",
@@ -94,7 +95,9 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 	var keys map[string]any
 	require.NoError(t, json.Unmarshal(server.Status.Provider.Raw, &keys))
 	assert.ElementsMatch(
-		t, []string{"cluster", "systemIdentifier", "archive", "volumes", "recovery", "rejectedParameters"},
+		t, []string{
+			"cluster", "pendingWithdrawal", "systemIdentifier", "archive", "volumes", "recovery", "rejectedParameters",
+		},
 		mapKeys(keys),
 	)
 	assert.ElementsMatch(
@@ -154,6 +157,7 @@ func TestServerRoundTripsThroughTheStatus(t *testing.T) {
 	server := &Server{
 		DatabaseServer:     resolveServer(),
 		Cluster:            state.Cluster,
+		PendingWithdrawal:  state.PendingWithdrawal,
 		SystemIdentifier:   state.SystemIdentifier,
 		Archive:            state.Archive,
 		Volumes:            state.Volumes,
@@ -227,12 +231,14 @@ func TestServerDeepCopySharesNoMemory(t *testing.T) {
 	state := fullProviderStatus()
 	server := &Server{
 		DatabaseServer:     resolveServer(),
+		PendingWithdrawal:  state.PendingWithdrawal,
 		Archive:            state.Archive,
 		Recovery:           &Recovery{RequestID: "request-1", Archive: state.Recovery.Archive},
 		RejectedParameters: state.RejectedParameters,
 	}
 
 	copied := server.DeepCopy()
+	assert.Equal(t, server.PendingWithdrawal, copied.PendingWithdrawal)
 	copied.RejectedParameters["max_connections"] = RejectedParameter{Value: "x"}
 	assert.NotContains(t, server.RejectedParameters, "max_connections")
 	copied.Name = "changed"

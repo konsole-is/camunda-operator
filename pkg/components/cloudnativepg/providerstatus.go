@@ -36,6 +36,8 @@ type ProviderStatus struct {
 	// Cluster is the CloudNativePG cluster that the published contract points
 	// at. It is the name of the server until a recovery replaces it.
 	Cluster string `json:"cluster,omitempty"`
+	// PendingWithdrawal names a foreign cluster whose schedule or monitor still needs cleanup.
+	PendingWithdrawal string `json:"pendingWithdrawal,omitempty"`
 	// SystemIdentifier is the identity of the PostgreSQL instance behind the
 	// contract, as CloudNativePG reports it. A recovery keeps it.
 	SystemIdentifier string `json:"systemIdentifier,omitempty"`
@@ -207,12 +209,13 @@ type Recovery struct {
 type Server struct {
 	*v1.DatabaseServer
 
-	// Cluster, SystemIdentifier, Archive, and Volumes are the fields of
-	// ProviderStatus.
-	Cluster          string
-	SystemIdentifier string
-	Archive          *ArchiveState
-	Volumes          []v1.VolumeStatus
+	// Cluster, PendingWithdrawal, SystemIdentifier, Archive and Volumes come
+	// from ProviderStatus.
+	Cluster           string
+	PendingWithdrawal string
+	SystemIdentifier  string
+	Archive           *ArchiveState
+	Volumes           []v1.VolumeStatus
 	// Recovery is the recovery of status.recovery with its progress, or nil
 	// when the server has none.
 	Recovery *Recovery
@@ -232,6 +235,7 @@ func ReadServer(server *v1.DatabaseServer) (*Server, error) {
 	return &Server{
 		DatabaseServer:     server,
 		Cluster:            state.Cluster,
+		PendingWithdrawal:  state.PendingWithdrawal,
 		SystemIdentifier:   state.SystemIdentifier,
 		Archive:            state.Archive,
 		Volumes:            state.Volumes,
@@ -276,6 +280,7 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 func (s *Server) WriteStatus() error {
 	state := ProviderStatus{
 		Cluster:            s.Cluster,
+		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive,
 		Volumes:            s.Volumes,
@@ -320,6 +325,7 @@ func (s *Server) DeepCopy() *Server {
 	out := &Server{
 		DatabaseServer:     s.DatabaseServer.DeepCopy(),
 		Cluster:            s.Cluster,
+		PendingWithdrawal:  s.PendingWithdrawal,
 		SystemIdentifier:   s.SystemIdentifier,
 		Archive:            s.Archive.DeepCopy(),
 		Volumes:            slices.Clone(s.Volumes),

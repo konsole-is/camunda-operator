@@ -71,6 +71,17 @@ func stageInitialVersion(server *components.Server, version string, parameters *
 // observeVersion stages only a major confirmed by the data directory. An
 // image tag alone can describe a pending upgrade or an empty cluster.
 func (r *Reconciler) observeVersion(ctx context.Context, server *components.Server) error {
+	if name := server.PendingWithdrawal; name != "" {
+		cluster, err := r.clusterOrNil(ctx, server.Namespace, name)
+		if err != nil {
+			return err
+		}
+		server.PendingWithdrawal = ""
+		if cluster != nil && !metav1.IsControlledBy(cluster, server) {
+			return foreignClusterFailure(server, cluster, nil)
+		}
+	}
+
 	if err := r.restoreCutover(ctx, server); err != nil {
 		return err
 	}
@@ -508,13 +519,21 @@ func (r *Reconciler) clusterForContract(
 		return nil, nil
 	}
 
-	if server.Status.InitialVersion != "" && name == components.ClusterName(server) {
-		return nil, takenEndpoint(cluster, contracts)
+	return nil, foreignClusterFailure(server, cluster, contracts)
+}
+
+func foreignClusterFailure(
+	server *components.Server,
+	cluster *cnpgv1.Cluster,
+	contracts []v1.DatabaseServerConfig,
+) *foreignEndpoint {
+	if server.Status.InitialVersion != "" && cluster.Name == components.ClusterName(server) {
+		return takenEndpoint(cluster, contracts)
 	}
 
-	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
+	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, cluster.Name)
 
-	return nil, &foreignEndpoint{PreCheckFailure: failure, contracts: contracts, cluster: name}
+	return &foreignEndpoint{PreCheckFailure: failure, contracts: contracts, cluster: cluster.Name}
 }
 
 func takenEndpoint(cluster *cnpgv1.Cluster, contracts []v1.DatabaseServerConfig) *foreignEndpoint {
@@ -533,28 +552,34 @@ func (r *Reconciler) withdrawForeignEndpoint(
 	server *components.Server,
 	endpoint *foreignEndpoint,
 ) error {
-	// Withdraw contracts last so a retry can still identify the cluster.
+	// Clients read the contract without checking DatabaseServer readiness.
+	contractErr := r.withdrawContracts(ctx, server, endpoint)
+	scheduleErr := r.withdrawSchedule(ctx, server, endpoint.cluster)
+	withdrawn, monitorErr := r.withdrawPodMonitor(ctx, server, endpoint.cluster)
+	if withdrawn || monitorErr != nil {
+		stageWithdrawal(server, v1.ConditionMonitoringReady, monitorErr)
+	}
+	if scheduleErr != nil || monitorErr != nil {
+		server.PendingWithdrawal = endpoint.cluster
+	}
+
+	return errors.Join(contractErr, scheduleErr, monitorErr)
+}
+
+func (r *Reconciler) withdrawSchedule(ctx context.Context, server *components.Server, cluster string) error {
 	var schedule cnpgv1.ScheduledBackup
-	key := types.NamespacedName{Namespace: server.Namespace, Name: endpoint.cluster}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: cluster}
 	err := r.APIReader.Get(ctx, key, &schedule)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("reading the base backup schedule %s: %w", key, err)
 	}
-	if err == nil && metav1.IsControlledBy(&schedule, server) && schedule.Spec.Cluster.Name == endpoint.cluster {
+	if err == nil && metav1.IsControlledBy(&schedule, server) && schedule.Spec.Cluster.Name == cluster {
 		if err := r.deleteOwned(ctx, &schedule); err != nil {
 			return fmt.Errorf("withdrawing the base backup schedule %s: %w", key, err)
 		}
 	}
 
-	withdrawn, err := r.withdrawPodMonitor(ctx, server, endpoint.cluster)
-	if withdrawn || err != nil {
-		stageWithdrawal(server, v1.ConditionMonitoringReady, err)
-	}
-	if err != nil {
-		return err
-	}
-
-	return r.withdrawContracts(ctx, server, endpoint)
+	return nil
 }
 
 func (r *Reconciler) withdrawContracts(
