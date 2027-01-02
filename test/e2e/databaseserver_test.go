@@ -343,4 +343,28 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 
 	itRunsTheOrchestrationCluster(cluster)
 	itRunsAPointInTimeRestoreThroughTheDatabaseServer(cluster, dsServer)
+
+	It("streams WAL over TLS to a standby of the recovered server", func() {
+		server.Spec.Instances = new(int32(2))
+		Expect(apply(server)).To(Succeed())
+
+		var contract v1.DatabaseServerConfig
+		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
+
+		const query = `SELECT ssl FROM pg_stat_replication JOIN pg_stat_ssl USING (pid)
+			WHERE state = 'streaming' AND replay_lsn IS NOT NULL`
+		Eventually(func(g Gomega) {
+			expectReady(g, dsResource, dsServer, dsNamespace, v1.ReasonHealthy)
+
+			out, err := psqlOn(
+				dsNamespace,
+				contract.Spec.Host,
+				"standby",
+				contract.Spec.AdminCredentialsSecretRef,
+				query,
+			)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(strings.TrimSpace(out)).To(Equal("t"))
+		}, dsReadyTimeout, 10*time.Second).Should(Succeed())
+	})
 })
