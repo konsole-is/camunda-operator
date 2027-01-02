@@ -146,8 +146,17 @@ func (r *Reconciler) checkHeldCA(
 ) error {
 	values := components.Resolved{DatabaseServerConfig: name}
 	published, _, err := r.publishedContract(ctx, server, values)
-	if err != nil || published == nil {
+	if err != nil {
+		if check.report {
+			stageHeldCA(server, &conditions.PreCheckFailure{
+				Reason:  v1.ReasonInvalidReference,
+				Message: "Cannot check the published CA. Check read access to DatabaseServerConfig " + name,
+			})
+		}
 		return err
+	}
+	if published == nil {
+		return nil
 	}
 	// A readable copy does not prove that the server could publish it.
 	if check.publicationFailure != nil && published.Spec.Host == components.ReadWriteHost(server) {

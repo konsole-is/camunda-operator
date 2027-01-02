@@ -446,8 +446,9 @@ func (c *objectStoreApplyBlocker) refuses(namespace string) bool {
 
 type trustReader struct {
 	client.Reader
-	mu     sync.Mutex
-	denied client.ObjectKey
+	mu             sync.Mutex
+	denied         client.ObjectKey
+	deniedContract client.ObjectKey
 }
 
 func (r *trustReader) deny(key client.ObjectKey) {
@@ -456,13 +457,27 @@ func (r *trustReader) deny(key client.ObjectKey) {
 	r.denied = key
 }
 
-// Get can deny a certificate or Cluster read while still allowing contract writes.
+func (r *trustReader) denyContract(key client.ObjectKey) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.deniedContract = key
+}
+
+// Get can deny a certificate, Cluster or contract read while still allowing writes.
 func (r *trustReader) Get(
 	ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
 ) error {
 	r.mu.Lock()
 	denied := key == r.denied
+	contractDenied := key == r.deniedContract
 	r.mu.Unlock()
+	if _, contract := obj.(*v1.DatabaseServerConfig); contract && contractDenied {
+		return apierrors.NewForbidden(
+			v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+			key.Name,
+			errors.New("contract read denied"),
+		)
+	}
 	if denied {
 		switch obj.(type) {
 		case *corev1.Secret:

@@ -214,7 +214,7 @@ The operator copies only the public CA certificates to `ca.crt` in an immutable 
 
 When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. The operator sets the reference to `null` if it cannot read the cluster or its certificates. It does the same if verification or publication fails. It keeps the endpoint, credentials and recovery records.
 
-If the operator cannot update the contract, the old reference can stay visible. Check `ContractReady` on the server before you use it. If the condition is false, check that the operator can update the contract and publish Secrets in the namespace. The operator retries the failed update.
+If the operator cannot read or update the contract, the old reference can stay visible. Check `ContractReady` on the server before you use it. A failed read sets `ContractReady=False` with reason `InvalidReference`. Check that the operator can `get` and `patch` the `DatabaseServerConfig` and publish Secrets in the namespace. The operator retries when a read or update fails.
 
 The operator checks the certificates again when either Secret changes. For a healthy server, it also schedules a check when the first certificate in the verified chain expires.
 
@@ -563,7 +563,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
 | `ContractReady` | `CNPGNotInstalled` | The operator withdrew the CA because CloudNativePG was missing at startup. | Install CloudNativePG, then restart the operator. |
 | `ContractReady` | `MissingSecret` | CloudNativePG has yet to report the certificates or a Secret lacks a required key. | Check the Secrets in the active cluster's `status.certificates` for `ca.crt` and `tls.crt`. |
-| `ContractReady` | `InvalidReference` | The operator cannot read the cluster or verify its certificates, or another Secret blocks publication. | Check the operator’s access to the CloudNativePG `Cluster` and the certificate Secrets. Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
+| `ContractReady` | `InvalidReference` | The operator cannot read the contract or cluster, verify the certificates or publish the CA. | Check access to the `DatabaseServerConfig`, the CloudNativePG `Cluster` and the certificate Secrets. Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
 | `ContractReady` | `Blocked` | The superuser Secret or a credential is missing. | Check the username and password in the superuser Secret. |
 | `ContractReady` | `ContractTaken` | The contract name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ContractReady` | `Disabled` | The cluster name is taken, so the server removed the contract. | Read `ClusterReady`. |

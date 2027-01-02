@@ -165,7 +165,7 @@ The class `cloudnative-pg` asks CloudNativePG with a dry run of the apply of its
 
 Publish a [DatabaseServerConfig](../crds/databaseserverconfig.md) with the name of `spec.databaseServerConfig`, in the namespace of the server. It carries `engine: postgres`, the host, the port, and `adminCredentialsSecretRef`. That Secret is in the same namespace, with the keys `username` and `password`. Make the server the controller owner of the contract, so the contract goes with the server.
 
-Verify the server certificate against the endpoint and CA. Publish a separate Secret in the same namespace with one key, `ca.crt`. Put only public CA certificates in PEM format in that key. Never publish a private key. Set `spec.caSecretRef` on the contract to that Secret and key. The `CLASS-CONTRACT` check reads this bundle.
+Verify the server certificate against the endpoint and CA. Publish a separate Secret in the same namespace with one key. Choose any valid Secret key, such as `ca.crt`. Put only public CA certificates in PEM format in that key. Never publish a private key. Set `spec.caSecretRef` on the contract to that Secret and key. The `CLASS-CONTRACT` check reads this bundle.
 
 Publish a new copy before you switch CAs. Keep earlier copies for clients that still use them. During recovery, publish the new endpoint, admin credentials and CA reference in one apply. If verification fails, withdraw the CA reference and keep the recovery records.
 

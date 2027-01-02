@@ -365,6 +365,46 @@ var _ = Describe("PostgreSQL server CA", func() {
 		expectCAWithdrawn(server, original)
 	})
 
+	It("reports lost trust while a denied contract read blocks CA rotation", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		previous := publicCA(Default, server, original)
+
+		liveReads.denyContract(contractKey(server))
+		DeferCleanup(liveReads.denyContract, client.ObjectKey{})
+		chain, _, err := cert.GenerateSelfSignedCertKey(original.Spec.Host, nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+
+		failure := expectConditionReason(
+			server,
+			v1.ConditionContractReady,
+			metav1.ConditionFalse,
+			v1.ReasonInvalidReference,
+		)
+		Expect(failure.Message).To(ContainSubstring(original.Name))
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+		Expect(apierrors.IsForbidden(err)).To(BeTrue())
+		Expect(result).To(BeZero())
+		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+		Expect(conditionOf(server, v1.ConditionContractReady)).To(Equal(failure))
+
+		By("publishing the new bundle when access returns without another Secret change")
+		liveReads.denyContract(client.ObjectKey{})
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		current := publicCA(Default, server, publishedContract(Default, server))
+		Expect(current.Name).NotTo(Equal(previous.Name))
+		Expect(current.Data).To(Equal(map[string][]byte{"ca.crt": source.Data["ca.crt"]}))
+	})
+
 	It("withdraws the old CA when the server certificate becomes unreadable during rotation", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)
