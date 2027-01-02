@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -704,11 +705,19 @@ func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
 func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"orders", "orders-r1"} {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		ownMonitor bool
+		monitored  string
+	}{
+		{"orders", false, "orders"},
+		{"orders-r1", true, "orders"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			server := versionServer()
+			name := tc.name
 			foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
 			foreign.Name = name
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
@@ -716,7 +725,13 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 			schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
 			schedule.Name = name
 			schedule.Spec.Cluster.Name = name
-			c := versionClient(t, server, foreign, contract, schedule)
+			monitor := &monitoringv1.PodMonitor{ObjectMeta: foreignClusterMeta(server, "other-server")}
+			if tc.ownMonitor {
+				monitor.ObjectMeta = ownedClusterMeta(server)
+			}
+			monitor.Name = components.PodMonitorName(&components.Server{DatabaseServer: server})
+			monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: tc.monitored}
+			c := versionClient(t, server, foreign, contract, schedule, monitor)
 			key := client.ObjectKeyFromObject(server)
 			r := versionReconciler(c)
 			state, err := components.ReadServer(server)
@@ -731,6 +746,7 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, c.Get(t.Context(), key, server))
 			assert.Empty(t, server.Status.InitialVersion)
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(monitor), &monitoringv1.PodMonitor{}))
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
 			assert.True(
 				t,
@@ -781,11 +797,16 @@ func TestVersionForeignReplacement(t *testing.T) {
 			schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
 			schedule.Name = state.Cluster
 			schedule.Spec.Cluster.Name = state.Cluster
+			monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(server)}
+			monitor.Name = components.PodMonitorName(state)
+			monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
 
-			c := versionClient(t, server, retiring, foreign, contract, schedule)
+			c := versionClient(t, server, retiring, foreign, contract, schedule, monitor)
 			key := client.ObjectKeyFromObject(server)
 			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
 			require.NoError(t, err)
+			monitorKey := client.ObjectKeyFromObject(monitor)
+			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), monitorKey, &monitoringv1.PodMonitor{})))
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
 			assert.True(
 				t,
@@ -971,6 +992,7 @@ func versionClient(t *testing.T, objects ...client.Object) client.WithWatch {
 	mapper.Add(v1.GroupVersion.WithKind("DatabaseServerConfig"), meta.RESTScopeNamespace)
 	mapper.Add(cnpgv1.SchemeGroupVersion.WithKind("Cluster"), meta.RESTScopeNamespace)
 	mapper.Add(v1.GroupVersion.WithKind("DatabaseServer"), meta.RESTScopeNamespace)
+	mapper.Add(podMonitorKind, meta.RESTScopeNamespace)
 
 	return fake.NewClientBuilder().WithScheme(s).WithRESTMapper(mapper).
 		WithStatusSubresource(&v1.DatabaseServer{}).WithObjects(class).WithObjects(objects...).Build()

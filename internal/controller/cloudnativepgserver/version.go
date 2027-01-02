@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -32,6 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/pkg/apikind"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
@@ -400,7 +402,7 @@ func (r *Reconciler) withdrawForeignEndpoint(
 	server *components.Server,
 	endpoint *foreignEndpoint,
 ) error {
-	// Withdraw the schedule first so a retry still has the contract to follow.
+	// Withdraw the contract last so a retry can still identify the cluster.
 	var schedule cnpgv1.ScheduledBackup
 	key := types.NamespacedName{Namespace: server.Namespace, Name: endpoint.cluster}
 	err := r.APIReader.Get(ctx, key, &schedule)
@@ -413,7 +415,34 @@ func (r *Reconciler) withdrawForeignEndpoint(
 		}
 	}
 
+	if err := r.withdrawPodMonitor(ctx, server, endpoint.cluster); err != nil {
+		return err
+	}
+
 	return r.deleteOwned(ctx, endpoint.contract)
+}
+
+func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) error {
+	served, err := apikind.Served(r.restMapper, podMonitorKind)
+	if err != nil || !served {
+		return err
+	}
+
+	var monitor monitoringv1.PodMonitor
+	key := types.NamespacedName{Namespace: server.Namespace, Name: components.PodMonitorName(server)}
+	if err := r.APIReader.Get(ctx, key, &monitor); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil
+		}
+
+		return fmt.Errorf("reading the PodMonitor %s: %w", key, err)
+	}
+	if ownedByServer(server, &monitor) &&
+		monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] == cluster {
+		return r.deleteOwned(ctx, &monitor)
+	}
+
+	return nil
 }
 
 // contractsByPreference orders published so that the contract a rollback
