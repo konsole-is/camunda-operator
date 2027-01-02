@@ -500,10 +500,7 @@ export function ClusterPage({
                     "Replication factor",
                     current.cluster?.zeebe?.replicationFactor ?? 3,
                   ],
-                  [
-                    "Optimize",
-                    current.attachments?.optimize ? "Enabled" : "Not enabled",
-                  ],
+                  ["Optimize", parts.optimize],
                   [
                     "Last backup",
                     <button

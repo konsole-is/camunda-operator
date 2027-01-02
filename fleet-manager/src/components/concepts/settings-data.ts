@@ -18,6 +18,7 @@ import type { Cluster } from "./fixtures";
 export const processes = MODE_PROCESSES;
 export const versions = ["8.9.24", "8.9.23"];
 export const presets = ["small", "medium", "large"] as const;
+export const maxPreviewReplicas = 6;
 export const components = [
   "zeebe",
   "gateway",

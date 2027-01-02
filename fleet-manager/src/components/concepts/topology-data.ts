@@ -169,7 +169,17 @@ export function partsOf(c: Cluster) {
     storage,
     backup,
   ];
-  return { brokers, services, connectors, access, storage, backup, all };
+  const optimize = config.attachments?.optimize ? "Enabled" : "Not enabled";
+  return {
+    brokers,
+    services,
+    connectors,
+    access,
+    storage,
+    backup,
+    optimize,
+    all,
+  };
 }
 
 export type Parts = ReturnType<typeof partsOf>;

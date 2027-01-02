@@ -34,8 +34,11 @@ export function ComponentInspector({
   edit,
   claim,
 }: Selection) {
-  const resource =
-    part.component && requests(configOf(cluster), part.component);
+  const config = configOf(cluster);
+  const resource = part.component && requests(config, part.component);
+  const partitions = config.cluster?.zeebe?.partitions ?? 3;
+  const shown = Math.min(partitions, 12);
+  const leaders = part.pods.filter((p) => p.ready);
   const [tab, setTab] = useState<(typeof tabs)[number]>("Overview");
   const [current, select] = useState(
     pod ?? part.pods.find((p) => !p.ready || p.memory >= 75) ?? part.pods[0],
@@ -161,11 +164,16 @@ export function ComponentInspector({
                       <section>
                         <h2 className="mb-3">Partition leaders</h2>
                         <Facts
-                          facts={[0, 1, 2].map((n) => [
+                          facts={Array.from({ length: shown }, (_, n) => [
                             "Partition " + (n + 1),
-                            part.pods[n === 2 && !ready(part) ? 0 : n].name,
+                            leaders[n % leaders.length]?.name ?? "Unavailable",
                           ])}
                         />
+                        {partitions > shown && (
+                          <p className="mt-3 text-xs text-muted">
+                            Showing {shown} of {partitions} partitions
+                          </p>
+                        )}
                       </section>
                     )}
                     {!!part.apps?.length && (

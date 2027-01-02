@@ -195,7 +195,9 @@ function ComponentList({ parts, inspect }: { parts: Parts; inspect: Inspect }) {
           <ChevronRight size={14} className="text-muted" />
         </button>
       ))}
-      <p className="px-5 py-3 text-[13px] text-muted">Optimize · Not enabled</p>
+      <p className="px-5 py-3 text-[13px] text-muted">
+        Optimize · {parts.optimize}
+      </p>
     </div>
   );
 }

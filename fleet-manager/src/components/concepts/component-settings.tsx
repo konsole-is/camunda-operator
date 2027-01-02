@@ -21,7 +21,9 @@ import { cn } from "@/lib/utils";
 import type { Cluster } from "./fixtures";
 import {
   claimOf,
+  components,
   labels,
+  maxPreviewReplicas,
   mergedOf,
   presetOf,
   liveOf,
@@ -54,6 +56,12 @@ export function reviewErrors(cluster: Cluster, draft: Config) {
   const schedule = draft.attachments?.backupSchedule;
   if (schedule && schedule.schedule.trim().split(/\s+/).length !== 5)
     errors.push("Enter a five-field backup schedule on the Claim tab.");
+  for (const component of components) {
+    if ((merged.spec[component]?.replicas ?? 0) > maxPreviewReplicas)
+      errors.push(
+        `The preview supports up to ${maxPreviewReplicas} replicas for ${labels[component]}.`,
+      );
+  }
   if (
     (merged.spec.zeebe?.replicas ?? 0) <
     (merged.spec.zeebe?.replicationFactor ?? 0)

@@ -21,6 +21,7 @@ import { Dropdown } from "./dropdown";
 import {
   components,
   inherited,
+  maxPreviewReplicas,
   presets,
   requests,
   versionOf,
@@ -251,7 +252,7 @@ function Resources({ name, draft, update }: Edit & { name: Process }) {
               ? (draft.cluster?.zeebe?.replicationFactor ?? 3)
               : 1
           }
-          max={6}
+          max={maxPreviewReplicas}
           value={replicasOf(draft, name)}
           set={(v) => update("cluster." + name + ".replicas", v)}
         />
