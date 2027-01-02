@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3809,6 +3809,8 @@ The two kinds can share a name. Keep the running major when a release changes it
 <p><code>status.provider</code> is a free-form object for your controller alone. Keep there what you must remember between two passes, for example the identifier of the instance at the cloud. No other reader depends on its keys, and you can change them in any release. The controller <code>camunda.io/cloudnative-pg</code> keeps the name of its CloudNativePG cluster and the history of its archives there.</p>
 <h2 id="publish-the-databaseserverconfig">Publish the DatabaseServerConfig<a class="headerlink" href="#publish-the-databaseserverconfig" title="Permanent link">&para;</a></h2>
 <p>Publish a <a href="../../crds/databaseserverconfig/">DatabaseServerConfig</a> with the name of <code>spec.databaseServerConfig</code>, in the namespace of the server. It carries <code>engine: postgres</code>, the host, the port, and <code>adminCredentialsSecretRef</code>. That Secret is in the same namespace, with the keys <code>username</code> and <code>password</code>. Make the server the controller owner of the contract, so the contract goes with the server.</p>
+<p>Verify the server certificate against the endpoint and CA. Publish a separate Secret in the same namespace with one key. Choose any valid Secret key, such as <code>ca.crt</code>. Put only public CA certificates in PEM format in that key. Never publish a private key. Set <code>spec.caSecretRef</code> on the contract to that Secret and key. The <code>CLASS-CONTRACT</code> check reads this bundle.</p>
+<p>Publish a new copy before you switch CAs. Keep earlier copies for clients that still use them. During recovery, publish the new endpoint, admin credentials and CA reference in one apply. If verification fails, withdraw the CA reference and keep the recovery records.</p>
 <p>Apply only the fields that you own, with server-side apply and a field manager of your own. Never replace the whole object. A <code>PointInTimeRestore</code> writes <code>spec.recovery</code> on the same contract with its own field manager, <code>camunda-operator/pointintimerestore-recovery</code>. A replace erases that request.</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DatabaseServerConfig</span>
@@ -3821,6 +3823,9 @@ The two kinds can share a name. Keep the running major when a release changes it
 </span><span id="__span-4-9"><a id="__codelineno-4-9" name="__codelineno-4-9" href="#__codelineno-4-9"></a><span class="w">  </span><span class="nt">port</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5432</span>
 </span><span id="__span-4-10"><a id="__codelineno-4-10" name="__codelineno-4-10" href="#__codelineno-4-10"></a><span class="w">  </span><span class="nt">adminCredentialsSecretRef</span><span class="p">:</span>
 </span><span id="__span-4-11"><a id="__codelineno-4-11" name="__codelineno-4-11" href="#__codelineno-4-11"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-pg-admin</span>
+</span><span id="__span-4-12"><a id="__codelineno-4-12" name="__codelineno-4-12" href="#__codelineno-4-12"></a><span class="w">  </span><span class="nt">caSecretRef</span><span class="p">:</span>
+</span><span id="__span-4-13"><a id="__codelineno-4-13" name="__codelineno-4-13" href="#__codelineno-4-13"></a><span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">orders-pg-ca</span>
+</span><span id="__span-4-14"><a id="__codelineno-4-14" name="__codelineno-4-14" href="#__codelineno-4-14"></a><span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ca.crt</span>
 </span></code></pre></div>
 <p>Do not write a contract of that name that another owner holds. The class <code>cloudnative-pg</code> then reports the reason <code>ContractTaken</code>. When <code>spec.databaseServerConfig</code> changes, publish the contract under the new name and remove the old one. Do not remove a contract while a recovery runs. After the recovery, keep the contract that <code>status.recovery.contract</code> names, because a <code>PointInTimeRestore</code> reads the answer from it.</p>
 <p>The operator checks each contract: it connects to the host and port with the admin credentials and reports <code>Ready</code> on the contract. So the operator must be able to reach that host over the network. A person sees the result with <code>kubectl get databaseserverconfig</code>. A <code>Database</code> on the contract waits with reason <code>ServerIdentityUnknown</code> until the check passes.</p>
@@ -3880,7 +3885,7 @@ The two kinds can share a name. Keep the running major when a release changes it
 <li>When your class reads either size form and has no <code>parametersRef</code>, room for a second database. The server of the copy of your class then starts one too.</li>
 </ul>
 <p>The run creates one server from your template, and that server starts a database. It also creates a copy of your class, and a class of the controller <code>conformance.camunda.io/unserved</code>. When your class has <code>parametersRef</code>, the copy names settings that do not exist. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label <code>conformance.camunda.io/run</code>. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.</p>
-<p>The checks write a recovery request on the contract of the server, under the field manager <code>plugin-conformance/recovery</code>. They read the Secret of the contract, and they delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:</p>
+<p>The checks write a recovery request on the contract of the server, under the field manager <code>plugin-conformance/recovery</code>. They read the admin credentials and CA Secrets. They also delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">rbac.authorization.k8s.io/v1</span>
 </span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ClusterRole</span>
 </span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="nt">metadata</span><span class="p">:</span>
@@ -4056,7 +4061,7 @@ The two kinds can share a name. Keep the running major when a release changes it
 </tr>
 <tr>
 <td><code>CLASS-CONTRACT</code></td>
-<td>The DatabaseServerConfig of <code>spec.databaseServerConfig</code> has the server as controller owner, engine postgres, a host, a port, and a Secret with the admin credentials. Its <code>pitr</code> matches <code>spec.pitr</code>.</td>
+<td>The server controls the contract named by <code>spec.databaseServerConfig</code>. It names the engine, host, port, admin credentials and a separate Secret with only public CA certificates. Its <code>pitr</code> matches <code>spec.pitr</code>.</td>
 <td>No</td>
 </tr>
 <tr>

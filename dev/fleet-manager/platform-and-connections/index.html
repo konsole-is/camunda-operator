@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3453,7 +3453,7 @@
 <tr>
 <td><strong>Database servers</strong></td>
 <td><a href="../../crds/databaseserverconfig/">DatabaseServerConfig</a></td>
-<td>A PostgreSQL server and its admin credentials.</td>
+<td>A PostgreSQL server, its CA and its admin credentials.</td>
 </tr>
 <tr>
 <td><strong>Databases</strong></td>
@@ -3467,6 +3467,7 @@
 </tr>
 </tbody>
 </table>
+<p>For an external PostgreSQL server, create a <a href="../../crds/databaseserverconfig/#server-ca">public CA Secret</a> in the same namespace. In <strong>Database servers</strong>, select that Secret and key under <strong>CA certificate</strong>. If the reference is missing, edit the connection to add it. For a managed server, check <code>ContractReady</code> on the <code>DatabaseServer</code>.</p>
 <p>Select the name of a contract to open its page, with the panels <strong>Status</strong>, <strong>Writer</strong>, <strong>Settings</strong>, and <strong>Used by</strong>.</p>
 <p><img alt="The Connections page on the Object storage tab, with the writer, the users, and the status of each contract." src="../images/connections-list.png" /></p>
 <h3 id="who-wrote-a-contract">Who wrote a contract<a class="headerlink" href="#who-wrote-a-contract" title="Permanent link">&para;</a></h3>

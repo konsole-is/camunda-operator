@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3352,7 +3352,7 @@
 <li>With <code>external</code>, select <strong>Suspend the cluster</strong> in <strong>Basics</strong> on the <strong>Claim</strong> tab. See <a href="../change-a-cluster/#change-the-claim-in-the-claim-tab">Change the claim in the Claim tab</a>. A cluster that runs writes to the database after the rollback.</li>
 <li>Select <strong>Restore to a point in time</strong>.</li>
 <li>Enter the time in <strong>Time (UTC)</strong>. The field refuses a time outside the restore window.</li>
-<li>With <code>external</code>, roll the database server back to that time. Roll back only a server that holds no other database. A rollback also undoes a database that no <code>Database</code> resource describes. If the provider creates a new instance for the rollback, set <code>host</code> on the <code>DatabaseServerConfig</code> to that instance. Amazon RDS is one such provider.</li>
+<li>With <code>external</code>, roll the database server back to that time. Roll back only a server that holds no other database. A rollback also undoes a database that no <code>Database</code> resource describes. If the provider creates a new instance, <a href="../../crds/pointintimerestore/#who-rolls-the-database-back">update the DatabaseServerConfig</a> before you confirm. If its CA differs, save the public CA certificates in a new Secret in the same namespace. Change <code>host</code> and <code>caSecretRef</code> together.</li>
 <li>Read the confirm. The restore loses everything that the cluster wrote after that time.</li>
 <li>With <code>external</code>, select <strong>I rolled the database server back to this time</strong>.</li>
 <li>Type the name of the cluster, and select <strong>Restore</strong>.</li>

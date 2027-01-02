@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3939,7 +3939,12 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="endpoints-and-credentials">Endpoints and credentials<a class="headerlink" href="#endpoints-and-credentials" title="Permanent link">&para;</a></h2>
 <p>The <code>cloudnative-pg</code> class requires TLS for all TCP connections, including physical replication. The server rejects plaintext even with a valid password. Configure your client to use TLS. You do not need to set anything on the server. A new cluster that replaces the server during <a href="#recovery">recovery</a> enforces the same rule.</p>
 <p>The published contract carries the connection details. Its <code>host</code> is the read-write Service of the server, <code>my-db-rw.my-cluster-ns.svc</code>, on port 5432. Its <code>adminCredentialsSecretRef</code> names the Secret <code>my-db-superuser</code>, which CloudNativePG writes with the keys <code>username</code> and <code>password</code>.</p>
-<p>The contract appears only after that Secret exists. Until then, <code>ContractReady</code> is <code>False</code> with reason <code>Blocked</code>.</p>
+<p>The contract waits for that Secret and the server certificate. The operator reads the CA and server certificate Secrets that the active CloudNativePG cluster names in <code>status.certificates</code>. It verifies the certificate against the CA and the read-write Service name.</p>
+<p>The operator copies only the public CA certificates to <code>ca.crt</code> in an immutable Secret. The contract points to that copy in <code>spec.caSecretRef</code>. The source Secret can hold a signing key. Never mount it in a client.</p>
+<p>When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. The operator sets the reference to <code>null</code> if it cannot read the cluster or its certificates. It does the same if verification or publication fails. It keeps the endpoint, credentials and recovery records.</p>
+<p>If the operator cannot read or update the contract, the old reference can stay visible. Check <code>ContractReady</code> on the server before you use it. A failed read sets <code>ContractReady=False</code> with reason <code>InvalidReference</code>. Check that the operator can <code>get</code> and <code>patch</code> the <code>DatabaseServerConfig</code> and publish Secrets in the namespace. The operator retries when a read or update fails.</p>
+<p>The operator checks the certificates again when either Secret changes. For a healthy server, it also schedules a check when the first certificate in the verified chain expires.</p>
+<p>If you stop archiving while the CA is missing, the contract disables point-in-time recovery. If the superuser Secret is also missing, the operator still clears the CA reference. It updates the recovery settings when the superuser Secret returns.</p>
 <p>Give the contract to a <code>Database</code> in the same namespace:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="nt">apiVersion</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core.camunda.io/v1</span>
 </span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Database</span>
@@ -4029,7 +4034,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p><strong>CAUTION: A rollback erases everything that the server wrote after <code>targetTime</code>.</strong> It rolls back every logical database on the server. For this reason, a <a href="../pointintimerestore/">PointInTimeRestore</a> refuses a server that more than one <code>Database</code> uses, with reason <code>SharedServer</code>.</p>
 <h3 id="what-a-rollback-does">What a rollback does<a class="headerlink" href="#what-a-rollback-does" title="Permanent link">&para;</a></h3>
 <p>Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example <code>my-db-r1</code> for the first rollback of <code>my-db</code>.</p>
-<p>When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new <code>host</code>, such as <code>my-db-r1-rw.my-cluster-ns.svc</code>, and a new superuser Secret. A <code>CamundaCluster</code> restarts its pods to use them.</p>
+<p>When the new cluster is healthy, the operator waits for its credentials and verifies its server certificate. If the operator cannot verify or publish the replacement CA, the server reports <code>Ready=False</code>. Read the condition message and check the replacement cluster’s certificate Secrets. The original contract stays in use.</p>
+<p>The contract switches the host, superuser Secret and CA reference together. The new host looks like <code>my-db-r1-rw.my-cluster-ns.svc</code>. The operator waits for the new server identity before it removes the old cluster and its volumes. A <code>CamundaCluster</code> restarts its pods to use them.</p>
 <p>If the bucket does not hold the point, the rollback ends with <code>result: Failed</code>. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after <code>status.reachableUntil</code> gets this result.</p>
 <p>The new cluster writes an archive of its own in the same bucket. The old archive stays, so a later restore can reach a point before the rollback. The new cluster runs under the same ServiceAccount, <code>my-db-postgres</code>, so the bucket keeps its trust in the pods. See <a href="#authentication-to-the-bucket">Authentication to the bucket</a>.</p>
 <p>While a rollback runs, an edit of <code>spec.databaseServerConfig</code>, <code>spec.pitr</code>, <code>spec.backupStorage</code>, or the bucket waits until the rollback is answered. Until then, <code>Ready</code> reports <code>InvalidReference</code>, and the message says what to put back.</p>
@@ -4098,7 +4104,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h2 id="monitoring">Monitoring<a class="headerlink" href="#monitoring" title="Permanent link">&para;</a></h2>
 <p>When the settings of the class turn on monitoring, each server gets a <code>PodMonitor</code> over its instance pods. The <code>PodMonitor</code> of <code>my-db</code> is <code>my-db-metrics</code>. <code>MonitoringReady</code> reports it, and it never affects <code>Ready</code>. See <a href="../cloudnativepgsettings/#monitoring">Monitoring</a>.</p>
 <h2 id="suspend">Suspend<a class="headerlink" href="#suspend" title="Permanent link">&para;</a></h2>
-<p><code>spec.suspend: true</code> stops the instances and keeps their volumes. <code>ClusterReady</code> reports <code>Suspending</code>, then <code>Suspended</code>. <code>Ready</code> stays <code>True</code> with reason <code>Suspended</code>.</p>
+<p><code>spec.suspend: true</code> stops the instances and keeps their volumes. <code>ClusterReady</code> reports <code>Suspending</code>, then <code>Suspended</code>. A missing archive alone leaves <code>Ready</code> at <code>True</code> with reason <code>Suspended</code>. If the server loses trust in the published CA, <code>Ready</code> and <code>ContractReady</code> turn <code>False</code>.</p>
+<p>Once you repair the certificates, the operator restores the CA reference even if the archive is still missing. <code>ContractReady</code> returns to <code>Healthy</code> and <code>Ready</code> to <code>Suspended</code>. The instances stay stopped.</p>
 <p>The base backup schedule stops with the server. The write-ahead log of the last moments before the stop still reaches the bucket.</p>
 <p>The published contract stays, but the server does not answer. Suspend a server only after every cluster that uses it is suspended.</p>
 <p>Set the field back to <code>false</code>, and the instances start again on the same volumes.</p>
@@ -4268,8 +4275,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>InvalidReference</code></td>
-<td>A referenced resource does not exist, the version is missing, or an edit waits for a rollback. The message names it.</td>
-<td>Create the resource, or fix the spec.</td>
+<td>A reference or version is missing, an edit waits for a rollback, or the server cannot verify or publish its CA.</td>
+<td>Read the message. Check the spec and the certificates of the active or recovery cluster.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -4280,8 +4287,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <tr>
 <td><code>Ready</code></td>
 <td><code>MissingSecret</code></td>
-<td>The credentials Secret of the bucket is missing or lacks a key. The message names it.</td>
-<td>Create the Secret, or fix its keys.</td>
+<td>The bucket credentials or server certificates are missing. The message names the missing Secret or key.</td>
+<td>Check the bucket credentials and the certificate Secrets of the active or recovery cluster.</td>
 </tr>
 <tr>
 <td><code>Ready</code></td>
@@ -4375,9 +4382,27 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>ContractReady</code></td>
+<td><code>CNPGNotInstalled</code></td>
+<td>The operator withdrew the CA because CloudNativePG was missing at startup.</td>
+<td>Install CloudNativePG, then restart the operator.</td>
+</tr>
+<tr>
+<td><code>ContractReady</code></td>
+<td><code>MissingSecret</code></td>
+<td>CloudNativePG has yet to report the certificates or a Secret lacks a required key.</td>
+<td>Check the Secrets in the active cluster's <code>status.certificates</code> for <code>ca.crt</code> and <code>tls.crt</code>.</td>
+</tr>
+<tr>
+<td><code>ContractReady</code></td>
+<td><code>InvalidReference</code></td>
+<td>The operator cannot read the contract or cluster, verify the certificates or publish the CA.</td>
+<td>Check access to the <code>DatabaseServerConfig</code>, the CloudNativePG <code>Cluster</code> and the certificate Secrets. Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy.</td>
+</tr>
+<tr>
+<td><code>ContractReady</code></td>
 <td><code>Blocked</code></td>
-<td>The superuser Secret does not exist yet.</td>
-<td>Wait for the instances to start.</td>
+<td>The superuser Secret or a credential is missing.</td>
+<td>Check the username and password in the superuser Secret.</td>
 </tr>
 <tr>
 <td><code>ContractReady</code></td>

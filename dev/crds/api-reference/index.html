@@ -60,7 +60,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -12895,7 +12895,7 @@ Only the controller that the class names writes it.</p>
 </table>
 <h4 id="databaseserverconfig">DatabaseServerConfig<a class="headerlink" href="#databaseserverconfig" title="Permanent link">&para;</a></h4>
 <p>DatabaseServerConfig is the contract CRD that describes a database server:
-the engine, the endpoint, the admin credentials, and the point-in-time
+the engine, the endpoint, the admin credentials, the server CA, and the point-in-time
 recovery capability. The operator creates databases on the server and
 validates the declared capabilities. A consumer reads it in its own
 namespace. Thus all the RDBMS resources of a cluster are in the namespace
@@ -12944,7 +12944,7 @@ of that cluster.</p>
 </table>
 <h4 id="databaseserverconfigspec">DatabaseServerConfigSpec<a class="headerlink" href="#databaseserverconfigspec" title="Permanent link">&para;</a></h4>
 <p>DatabaseServerConfigSpec describes a database server: the engine, the
-endpoint, the admin credentials, and the point-in-time recovery
+endpoint, the admin credentials, the server CA, and the point-in-time recovery
 capability.</p>
 <p><em>Appears in:</em>
 - <a href="#databaseserverconfig">DatabaseServerConfig</a></p>
@@ -12981,6 +12981,12 @@ capability.</p>
 <td>AdminCredentialsSecretRef names an admin user that can create databases<br />and roles. The operator uses it to probe the server and to create the<br />database and the roles of a Database. The Secret is in the namespace of<br />this contract.</td>
 <td></td>
 <td></td>
+</tr>
+<tr>
+<td><code>caSecretRef</code> <em><a href="#localsecretkeyref">LocalSecretKeyRef</a></em></td>
+<td>CASecretRef names a Secret and key in this namespace with one or more<br />public certificate authority (CA) certificates in PEM format. Supply it<br />for an external server. Keep private keys out of the bundle.<br />A managed server sets this field to null when it loses trust in its CA.<br />Without this reference the contract reports Ready=False.</td>
+<td></td>
+<td>Optional: {} <br /></td>
 </tr>
 <tr>
 <td><code>pitr</code> <em><a href="#pitrcapability">PITRCapability</a></em></td>
@@ -13062,7 +13068,7 @@ reached the server.</p>
 </tr>
 <tr>
 <td><code>conditions</code> <em><a href="https://kubernetes.io/docs/reference/generated/kubernetes-api/v1.37/#condition-v1-meta">Condition</a> array</em></td>
-<td>Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, MissingSecret, or ConnectionFailed.</td>
+<td>Conditions represent the current validation state. The Ready condition<br />has the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.</td>
 <td></td>
 <td>Optional: {} <br /></td>
 </tr>
@@ -14405,6 +14411,7 @@ reference never reaches the Secrets of another namespace.</p>
 <p><em>Appears in:</em>
 - <a href="#azureblobcredentials">AzureBlobCredentials</a>
 - <a href="#clusterauthspec">ClusterAuthSpec</a>
+- <a href="#databaseserverconfigspec">DatabaseServerConfigSpec</a>
 - <a href="#externalkeycloakspec">ExternalKeycloakSpec</a>
 - <a href="#gcscredentials">GCSCredentials</a>
 - <a href="#identityadminspec">IdentityAdminSpec</a>
