@@ -428,8 +428,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Recording an archive move also persists the component conditions.
 	stageCAFailure(server, resolved.caFailure)
 	preserveTransitionTime(server, read, v1.ConditionContractReady)
-	publication.name = resolved.publishedContractName(server)
-	publication.taken = resolved.contractTaken != ""
+	publication = resolved.publication(server)
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
 		server.SystemIdentifier = identifier
@@ -505,12 +504,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}, nil
 }
 
-// An archive or monitoring error does not undo a successful contract rename.
-func (s resolvedSpec) publishedContractName(server *components.Server) string {
-	if s.ca == nil || !meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
-		return ""
+func (s resolvedSpec) publication(server *components.Server) contractPublication {
+	// Even if a quota blocks the new name, the previous contract can use the verified CA.
+	result := contractPublication{renewRetained: s.contractTaken != "" || s.ca != nil}
+	// An archive or monitoring error does not undo a successful contract rename.
+	if s.ca != nil && meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
+		result.name = s.values.DatabaseServerConfig
 	}
-	return s.values.DatabaseServerConfig
+	return result
 }
 
 // all returns the components in reconcile order.

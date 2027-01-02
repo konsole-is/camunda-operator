@@ -37,9 +37,9 @@ import (
 
 // contractPublication records the name published this pass or why an older contract still needs trust.
 type contractPublication struct {
-	name  string
-	held  bool
-	taken bool
+	name          string
+	held          bool
+	renewRetained bool
 }
 
 // contractClient prevents an apply from replacing a contract that changed after the ownership check.
@@ -243,11 +243,11 @@ func (r *Reconciler) reconcileRetainedContracts(
 		}
 		if !canRemove || superseded.Name == answering || !ownedByServer(server, superseded) {
 			// A held rename leaves the last published contract serving the active endpoint.
-			renamed := publication.taken || publication.name != ""
-			report := !renamed && !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
+			report := !publication.renewRetained && !hasCurrent &&
+				superseded.Spec.Host == components.ReadWriteHost(server) &&
 				(publication.held || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
 			// A restore still reads the original contract after the new name is published.
-			check := heldCheck{report: report, renew: publication.held || renamed}
+			check := heldCheck{report: report, renew: publication.held || publication.renewRetained}
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 				failures = append(failures, err)
 			}

@@ -40,6 +40,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/controller/cloudnativepgclass"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/grace"
@@ -200,8 +201,9 @@ var suiteGracePeriods = grace.Periods{Workload: time.Hour, Datastore: 2 * time.H
 type objectStoreApplyBlocker struct {
 	client.Client
 
-	mu       sync.Mutex
-	refusing map[string]bool
+	mu              sync.Mutex
+	refusing        map[string]bool
+	blockedContract client.ObjectKey
 	// beforeApply runs before each ObjectStore apply that passes, when a spec
 	// set it.
 	beforeApply func(store *barmanobjectstore.ObjectStore)
@@ -360,14 +362,31 @@ func (f *fakeSettings) askedIn(namespace string) int {
 	return f.asked[namespace]
 }
 
-// Patch refuses the ObjectStore of a namespace the spec named, and the
-// cluster that carries a parameter that the spec named.
+func (c *objectStoreApplyBlocker) refuseContract(key client.ObjectKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.blockedContract = key
+}
+
+// Patch can refuse a contract, an ObjectStore or a cluster parameter.
 func (c *objectStoreApplyBlocker) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		c.mu.Lock()
+		refused := c.blockedContract == client.ObjectKeyFromObject(contract)
+		c.mu.Unlock()
+		if refused {
+			return apierrors.NewForbidden(
+				v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+				contract.Name,
+				errors.New("contract quota exhausted"),
+			)
+		}
+	}
 	if cluster, ok := obj.(*cnpgv1.Cluster); ok {
 		if err := c.refusedParameters(cluster, opts); err != nil {
 			return err

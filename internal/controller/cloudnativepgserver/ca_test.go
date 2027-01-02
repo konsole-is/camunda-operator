@@ -652,6 +652,33 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(retained.ResourceVersion).To(Equal(other.ResourceVersion))
 	})
 
+	It("rotates the previous CA while quota blocks a new contract name", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server).Spec
+		target := client.ObjectKey{Namespace: server.Namespace, Name: "blocked"}
+		objectStoreApplies.refuseContract(target)
+		DeferCleanup(objectStoreApplies.refuseContract, client.ObjectKey{})
+		renameContract(server, target.Name)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
+
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			current := publishedContract(g, server)
+			g.Expect(publicCA(g, server, current).Data["ca.crt"]).To(Equal(source.Data["ca.crt"]))
+			current.Spec.CASecretRef = original.CASecretRef
+			g.Expect(current.Spec).To(Equal(original))
+		}, "5s", interval).Should(Succeed())
+		Expect(k8sClient.Get(ctx, target, &v1.DatabaseServerConfig{})).To(MatchError(apierrors.IsNotFound, "not found"))
+		Expect(conditionOf(server, v1.ConditionContractReady).Status).To(Equal(metav1.ConditionFalse))
+	})
+
 	It("withdraws trust from the previous contract during a blocked rename", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)
