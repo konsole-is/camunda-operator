@@ -304,11 +304,7 @@ func probeContract(server *v1.DatabaseServer) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
 		g.Expect(contract.Spec.Host).To(Equal(recoveryHost(server)))
-		contract.Status.SystemIdentifier = recoveredSystemIdentifier
-		conditions.Stage(&contract, conditions.Ready(
-			metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server", contract.Generation,
-		))
-		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
+		writeSuccessfulProbe(g, &contract)
 	}, timeout, interval).Should(Succeed())
 }
 
@@ -322,10 +318,18 @@ func probeAnyEndpoint(server *v1.DatabaseServer) {
 	Eventually(func(g Gomega) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
-		contract.Status.SystemIdentifier = recoveredSystemIdentifier
-		contract.Status.ObservedGeneration = contract.Generation
-		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
+		writeSuccessfulProbe(g, &contract)
 	}, timeout, interval).Should(Succeed())
+}
+
+func writeSuccessfulProbe(g Gomega, contract *v1.DatabaseServerConfig) {
+	GinkgoHelper()
+
+	contract.Status.SystemIdentifier = recoveredSystemIdentifier
+	conditions.Stage(contract, conditions.Ready(
+		metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server", contract.Generation,
+	))
+	g.Expect(k8sClient.Status().Update(ctx, contract)).To(Succeed())
 }
 
 // contractKey is the contract that the server publishes.
@@ -1836,7 +1840,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 		Consistently(expectPending, "1s", interval).Should(Succeed())
 
-		probeContract(server)
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(recoveryHost(server)))
+		probeAnyEndpoint(server)
 		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))
 		expectGone(client.ObjectKeyFromObject(server), &cnpgv1.Cluster{})
 	})
