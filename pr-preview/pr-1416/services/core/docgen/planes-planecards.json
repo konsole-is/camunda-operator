@@ -59,7 +59,8 @@
               }
             ]
           }
-        }
+        },
+        "typeParams": "Id extends string = CardId"
       },
       "argTypes": {
         "cards": {
