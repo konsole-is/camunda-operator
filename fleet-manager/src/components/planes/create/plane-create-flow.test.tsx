@@ -571,7 +571,14 @@ describe("PlaneCreateFlow", () => {
         ...data.registrations.slice(1),
       ],
       objectStorageConfigs: [
-        { metadata: { name: "archive", namespace: "platform" } },
+        {
+          metadata: {
+            name: "archive",
+            namespace: "platform",
+            uid: "original",
+            generation: 1,
+          },
+        },
         { metadata: { name: "archive.prod", namespace: "platform" } },
         { metadata: { name: "other", namespace: "ops" } },
       ],
@@ -630,6 +637,33 @@ describe("PlaneCreateFlow", () => {
       "2027-01-02T00:00:00Z";
     refresh(deleting);
     expect(create().disabled).toBe(true);
+
+    refresh({ ...initial, objectStorageConfigs: [] });
+    expect(create().disabled).toBe(true);
+    const replacement = backupData();
+    replacement.objectStorageConfigs[0].metadata.uid = "replacement";
+    refresh(replacement);
+    expect(create().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(next().disabled).toBe(true);
+    const bucket = screen.getByLabelText("Backup storage");
+    await userEvent.selectOptions(bucket, "Clear selection");
+    await userEvent.selectOptions(bucket, "archive");
+    expect(next().disabled).toBe(false);
+    const edited = backupData();
+    edited.objectStorageConfigs[0].metadata = {
+      ...replacement.objectStorageConfigs[0].metadata,
+      resourceVersion: "42",
+    };
+    refresh(edited);
+    expect(next().disabled).toBe(false);
+    const redirected = backupData();
+    redirected.objectStorageConfigs[0].metadata = {
+      ...edited.objectStorageConfigs[0].metadata,
+      generation: 2,
+    };
+    refresh(redirected);
+    expect(next().disabled).toBe(true);
   });
 
   it("requires a fresh choice if a backup alias becomes a different bucket on Review", async () => {
@@ -678,8 +712,8 @@ describe("PlaneCreateFlow", () => {
     await waitFor(() => expect(create().disabled).toBe(false));
   });
 
-  it.each(["an alias", "a locked bucket"])(
-    "requires a new review when the policy replaces %s with a locked bucket",
+  it.each(["an alias", "a locked bucket", "a config with the same name"])(
+    "requires a new review when a locked bucket replaces %s",
     async (previous) => {
       const initial = backupData();
       const policy = initial.environments[0].spec.parameters!;
@@ -709,8 +743,11 @@ describe("PlaneCreateFlow", () => {
       const changed = backupData();
       changed.objectStorageConfigs[1].metadata.name = "daily";
       const params = changed.environments[0].spec.parameters!;
+      const replaced = previous === "a config with the same name";
+      if (replaced)
+        changed.objectStorageConfigs[0].metadata.uid = "replacement";
       params["management-database-server"].objectStorageRef = {
-        value: "daily",
+        value: replaced ? "archive" : "daily",
       };
       rerender(
         <PlaneCreateFlow

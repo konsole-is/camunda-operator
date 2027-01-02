@@ -177,6 +177,7 @@ export function planeContextOf(
     registrations: models.registrations,
     accessRequests: models.accessRequests,
     authConfigs: models.authConfigs,
+    objectStorageConfigs: models.objects.ObjectStorageConfig,
     planeClaims: modelsOf(models.sources.claims),
   };
 }

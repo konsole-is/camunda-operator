@@ -7,6 +7,7 @@ import type {
 } from "@/generated/crds/camundamanagementclusterclaim";
 import type { CamundaPlatformConfig } from "@/generated/crds/camundaplatformconfig";
 import type { Environment } from "@/generated/crds/environment";
+import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
@@ -117,6 +118,7 @@ export type PlaneContext = {
   registrations: readonly PluginRegistration[];
   accessRequests: readonly PluginRequest[];
   authConfigs: readonly string[];
+  objectStorageConfigs?: readonly ObjectStorageConfig[];
   planeClaims: readonly CamundaManagementClusterClaim[];
 };
 

@@ -159,17 +159,42 @@ export function planeSectionViews(
   };
 }
 
-/** planeBackupSettings returns the effective backup settings, including those the policy locks. */
+// A name survives replacement, and an edit can redirect a bucket without
+// replacing it. A status update alone must keep the selection valid.
+function backupDestination(
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+  name: string,
+): string {
+  const namespace = draft.namespace?.name;
+  const config = ctx.objectStorageConfigs?.find(
+    (o) => o.metadata.namespace === namespace && o.metadata.name === name,
+  );
+  return JSON.stringify([
+    namespace,
+    name,
+    config?.metadata.uid,
+    config?.metadata.generation,
+  ]);
+}
+
+/** planeBackupSettings returns the destination identity and retention, including locked settings. */
 export function planeBackupSettings(
   draft: PlaneDraft,
   ctx: PlaneContext,
-): { objectStorageRef?: unknown; retentionDays?: unknown } {
+): { destination?: string; retentionDays?: unknown } {
   const section = databaseSection(ctx.sections)?.metadata.name;
   const database = planeSelections(draft).find((p) => p.section === section);
   if (database?.registration !== "management-database-server") return {};
   const { objectStorageRef, retentionDays } =
     effectiveSelection(database, draft, ctx).parameters ?? {};
-  return { objectStorageRef, retentionDays };
+  return {
+    destination:
+      typeof objectStorageRef === "string"
+        ? backupDestination(draft, ctx, objectStorageRef)
+        : undefined,
+    retentionDays,
+  };
 }
 
 /** backupChoices returns the local destination and days behind the names the user picked. */
@@ -187,7 +212,7 @@ export function backupChoices(
   )
     choices.objectStorageRef = {
       name: objectStorageRef,
-      value: `${draft.namespace?.name}/${resolved.objectStorageRef}`,
+      value: backupDestination(draft, ctx, resolved.objectStorageRef),
     };
   if (
     typeof retentionDays === "string" &&

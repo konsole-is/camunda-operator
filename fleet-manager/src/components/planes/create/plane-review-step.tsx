@@ -63,7 +63,7 @@ export function PlaneReviewStep({
   const backup = planeBackupSettings(draft, ctx);
   const [reviewed] = useState(backup);
   const changed =
-    backup.objectStorageRef !== reviewed.objectStorageRef ||
+    backup.destination !== reviewed.destination ||
     backup.retentionDays !== reviewed.retentionDays;
   const { refusals, pending, confirm } = useCreateReview({
     change,
