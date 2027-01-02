@@ -252,25 +252,64 @@ export const standardSchedule = {
   retained: { completed: 7, failed: 3 },
 };
 
-function validTimeField(field: string, max: number) {
-  return field.split(",").every((item) => {
-    const match = /^(\*|\d+)(?:-(\d+))?(?:\/(\d+))?$/.exec(item);
-    if (!match) return false;
-    const [, start, end, step] = match;
-    if (Number(step) === 0) return false;
-    if (start === "*") return end === undefined;
-    if (end === undefined) return Number(start) <= max;
-    return Number(start) <= Number(end) && Number(end) <= max;
-  });
+const months = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const weekdays = "sun mon tue wed thu fri sat".split(" ");
+const daysInMonth = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function cronField(
+  field: string,
+  min: number,
+  max: number,
+  names: string[] = [],
+) {
+  const value = (token: string) =>
+    /^\d+$/.test(token)
+      ? Number(token)
+      : min + names.indexOf(token.toLowerCase());
+  const values = new Set<number>();
+  let wildcard = false;
+  for (const item of field.split(",")) {
+    const match = /^([*?]|\d+|[a-z]{3})(?:-(\d+|[a-z]{3}))?(?:\/(\d+))?$/i.exec(
+      item,
+    );
+    if (!match) return;
+    const [, from, to, interval] = match;
+    const step = Number(interval ?? 1);
+    if (!Number.isSafeInteger(step) || step < 1) return;
+    const all = from === "*" || from === "?";
+    if (all && to) return;
+    if (all && step === 1) wildcard = true;
+    const first = all ? min : value(from);
+    const last = to ? value(to) : all || interval ? max : first;
+    if (first < min || last > max || first > last) return;
+    for (let n = first; n <= last; n += step) values.add(n);
+  }
+  return { values, wildcard };
 }
 
 export function scheduleError(cron: string) {
   const fields = cron.trim().split(/\s+/);
   if (fields.length !== 5)
     return "Enter a five-field backup schedule on the Claim tab.";
-  const [minute, hour] = fields;
-  if (!validTimeField(minute, 59) || !validTimeField(hour, 23))
+  const [minute, hour, day, month, weekday] = fields;
+  if (!cronField(minute, 0, 59) || !cronField(hour, 0, 23))
     return "Use minutes from 0 to 59 and hours from 0 to 23 in the backup schedule.";
+  const days = cronField(day, 1, 31);
+  if (!days) return "Use days from 1 to 31 in the backup schedule.";
+  const selectedMonths = cronField(month, 1, 12, months);
+  if (!selectedMonths)
+    return "Use months from 1 to 12 or Jan to Dec in the backup schedule.";
+  const selectedWeekdays = cronField(weekday, 0, 6, weekdays);
+  if (!selectedWeekdays)
+    return "Use weekdays from 0 to 6 or Sun to Sat in the backup schedule.";
+
+  // Cron matches either day field when both restrict the date.
+  const firstDay = Math.min(...days.values);
+  if (
+    selectedWeekdays.wildcard &&
+    ![...selectedMonths.values].some((m) => firstDay <= daysInMonth[m - 1])
+  )
+    return "Choose a day that occurs in a month of the backup schedule.";
 }
 
 export function scheduleLabel(config: Config) {

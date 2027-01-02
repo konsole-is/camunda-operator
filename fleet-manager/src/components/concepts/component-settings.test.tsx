@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { claimAfter } from "@/lib/session";
+import { ClusterPage } from "./cluster-preview";
 import { ComponentSettings, reviewErrors } from "./component-settings";
 import { clusters } from "./fixtures";
 import {
@@ -88,14 +89,55 @@ it("marks edits to a newly attached Optimize as unsaved", () => {
   expect(screen.getByLabelText("Unsaved")).toBeTruthy();
 });
 
+it.each(["0 2 99 99 99", "0 2 invalid * *"])(
+  "blocks Save preview for an invalid backup schedule of %s",
+  (schedule) => {
+    const orders = clusters[0];
+    const draft = writeClaim(
+      sessionFor(orders),
+      stepsOf("spec.attachments.backupSchedule.schedule"),
+      schedule,
+    );
+    render(
+      <ClusterPage
+        cluster={{ ...orders, draft }}
+        view="Review changes"
+        updateCluster={vi.fn()}
+        open={vi.fn()}
+        pinned={false}
+        onPin={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(/schedule/);
+    expect(screen.getByRole("button", { name: "Save preview" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+  },
+);
+
 it.each([
+  "",
+  "0 2 * *",
+  "0 2 * * * *",
   "60 12 * * *",
   "0 24 * * *",
   "0 24:00 * * *",
   "0 2,24 * * *",
   "0 3-24 * * *",
   "*/0 3 * * *",
-])("rejects an impossible daily backup time of %s", (schedule) => {
+  "0 2 0 * *",
+  "0 2 1-32 * *",
+  "0 2 * 0 *",
+  "0 2 * 1,13 *",
+  "0 2 * mon *",
+  "0 2 * * 7",
+  "0 2 * * fri-mon",
+  "0 2 * * mon,,fri",
+  "0 2 * */0 *",
+  "0 2 31 FEB *",
+  "0 2 31 apr,jun ?",
+])("rejects an invalid backup schedule of %s", (schedule) => {
   const draft = { ...config, attachments: { backupSchedule: { schedule } } };
   expect(reviewErrors(cluster, draft)).toContainEqual(
     expect.stringMatching(/schedule/),
@@ -112,8 +154,14 @@ it("keeps the last valid daily backup time", () => {
   expect(scheduleLabel(draft)).toBe("Daily at 23:59 UTC");
 });
 
-it("keeps lists, ranges and intervals in the schedule", () => {
-  const schedule = "*/15 3-6,20 * * *";
+it.each([
+  "*/15 3-6,20 * * *",
+  "0 2 1,31 1,12 0-6",
+  "0 2 ? Jan-Mar/2 MON-FRI",
+  "0 2 29 feb *",
+  "0 2 31 Apr-May *",
+  "0 2 31 Feb Mon",
+])("keeps a valid schedule of %s", (schedule) => {
   const draft = { ...config, attachments: { backupSchedule: { schedule } } };
   expect(reviewErrors(cluster, draft)).toEqual([]);
   expect(scheduleLabel(draft)).toBe(schedule + " UTC");
