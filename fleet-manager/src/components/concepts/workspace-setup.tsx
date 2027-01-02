@@ -130,34 +130,36 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
   if (scenario === "No environments" || scenario === "Empty") return [];
   const fleet = sampleFleet(scenario);
   function usage(name: string) {
-    if (scenario === "Stale" || scenario === "Loading") return "Unavailable";
-    const count = fleet.filter((row) => row.environment === name).length;
-    return count === 1 ? "1 cluster" : count + " clusters";
+    if (scenario === "Stale" || scenario === "Loading")
+      return { scope: "Unavailable", usage: "Unavailable" };
+    const rows = fleet.filter((row) => row.environment === name);
+    const count = new Set(rows.map((row) => row.namespace)).size;
+    return {
+      scope: count === 1 ? "1 namespace" : count + " namespaces",
+      usage: rows.length === 1 ? "1 cluster" : rows.length + " clusters",
+    };
   }
   return [
     {
       name: "production",
       href: "/setup/environments/production",
-      scope: "3 namespaces",
       state: "Ready",
       tone: "ok",
-      usage: usage("Production"),
+      ...usage("Production"),
     },
     {
       name: "staging",
       href: "/setup/environments/staging",
-      scope: "3 namespaces",
       state: "Warning",
       tone: "warn",
-      usage: usage("Staging"),
+      ...usage("Staging"),
     },
     {
       name: "development",
       href: "/setup/environments/development",
-      scope: "3 namespaces",
       state: "Ready",
       tone: "ok",
-      usage: usage("Development"),
+      ...usage("Development"),
     },
     {
       name: "new",

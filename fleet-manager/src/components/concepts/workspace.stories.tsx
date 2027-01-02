@@ -55,7 +55,9 @@ export const Account: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "JS, Account" }));
     const menu = within(await canvas.findByRole("dialog", { name: "Account" }));
-    await expect(menu.getByText("Cluster manager")).toBeVisible();
+    await waitFor(() =>
+      expect(menu.getByText("Cluster manager")).toBeVisible(),
+    );
     await expect(menu.getByRole("link", { name: "Sign out" })).toBeVisible();
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>

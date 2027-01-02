@@ -244,13 +244,15 @@ export function Workspace({
         ? "Management planes"
         : path === "/fleet/no-access"
           ? "Access denied"
-          : path === "/fleet/attention"
-            ? "Needs attention"
-            : path === "/fleet/clusters/new"
-              ? "New cluster"
-              : path.startsWith("/fleet/clusters/")
-                ? path.split("/").at(-1)!
-                : scope || "Fleet overview";
+          : path === "/fleet/option"
+            ? "archive-store"
+            : path === "/fleet/attention"
+              ? "Needs attention"
+              : path === "/fleet/clusters/new"
+                ? "New cluster"
+                : path.startsWith("/fleet/clusters/")
+                  ? path.split("/").at(-1)!
+                  : scope || "Fleet overview";
   const signIn = path.startsWith("/auth/") && role !== "local";
   const status =
     sample === "Stale"

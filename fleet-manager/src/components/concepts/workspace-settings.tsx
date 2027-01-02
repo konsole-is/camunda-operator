@@ -172,7 +172,7 @@ export function WorkspaceSettings({
               <Dropdown
                 label={label}
                 options={
-                  partial ? ["None", draft[key]].filter(Boolean) : secrets
+                  partial ? ["None", saved[key]].filter(Boolean) : secrets
                 }
                 value={draft[key] || "None"}
                 onChange={(value) => change(key, value === "None" ? "" : value)}
@@ -287,7 +287,7 @@ export function WorkspaceSettings({
     >
       {partial && (
         <p role="alert" className="text-warn">
-          Cannot list Secrets in fleet. The saved names are still selected.
+          Cannot list Secrets in fleet. Only saved names are available.
         </p>
       )}
       <fieldset disabled={locked} className="grid min-w-0 gap-5">

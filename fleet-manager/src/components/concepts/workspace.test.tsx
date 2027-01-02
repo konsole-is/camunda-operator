@@ -248,6 +248,12 @@ it("uses the saved Git mode for environment edits", async () => {
     "checked",
     true,
   );
+  const branch = screen.getByRole("textbox", { name: "Branch" });
+  await user.clear(branch);
+  await user.type(branch, "release");
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  await user.type(branch, "-draft");
+  await user.click(screen.getByRole("checkbox", { name: "Git mode" }));
   await user.click(
     within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
       "link",
@@ -261,7 +267,7 @@ it("uses the saved Git mode for environment edits", async () => {
   );
   await user.click(screen.getByRole("link", { name: /^production/ }));
   await user.click(screen.getByRole("button", { name: "Edit environment" }));
-  expect(screen.getByText(/Preview a commit to main/)).toBeTruthy();
+  expect(screen.getByText(/Preview a commit to release\./)).toBeTruthy();
 });
 
 it("keeps the empty environment list consistent with the navigation", () => {
@@ -291,3 +297,49 @@ it.each(["Expired", "Read only"] as const)(
     ).toBeNull();
   },
 );
+
+it("counts each namespace once in the environment summary", () => {
+  render(<Workspace initialPath="/setup/environments" />);
+  const main = within(screen.getByRole("main"));
+  expect(main.getByRole("link", { name: /^production/ }).textContent).toContain(
+    "3 namespaces",
+  );
+  expect(
+    main.getByRole("link", { name: /^development/ }).textContent,
+  ).toContain("4 namespaces");
+});
+
+it("allows a cleared Secret to be restored while listing is unavailable", async ({
+  onTestFinished,
+}) => {
+  const scroll = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = vi.fn();
+  onTestFinished(() => {
+    Element.prototype.scrollIntoView = scroll;
+  });
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" scenario="Partial" />);
+  const branch = screen.getByRole("textbox", { name: "Branch" });
+  await user.type(branch, "-draft");
+  await user.click(
+    screen.getByRole("button", { name: "Git credentials Secret, fleet-git" }),
+  );
+  await user.click(await screen.findByRole("menuitemradio", { name: "None" }));
+  await user.click(
+    screen.getByRole("button", { name: "Git credentials Secret, None" }),
+  );
+  await user.click(
+    await screen.findByRole("menuitemradio", { name: "fleet-git" }),
+  );
+  expect(branch).toHaveProperty("value", "main-draft");
+});
+
+it("names the affected backup storage in the breadcrumb", async () => {
+  const user = userEvent.setup();
+  render(<Workspace />);
+  await user.click(screen.getByText("Backup storage unavailable"));
+  const trail = within(screen.getByRole("navigation", { name: "Breadcrumb" }));
+  expect(trail.getByText("archive-store").getAttribute("aria-current")).toBe(
+    "page",
+  );
+});
