@@ -88,6 +88,9 @@ func TestClassContractRequiresPublicCA(t *testing.T) {
 		Data:       map[string][]byte{ref.Key: ca},
 	}
 	assert.NoError(t, checkPublicCA(ref, secret))
+	terminating := secret.DeepCopy()
+	terminating.DeletionTimestamp = new(metav1.Now())
+	assert.ErrorContains(t, checkPublicCA(ref, terminating), ref.Name)
 	contract.Spec.AdminCredentialsSecretRef = v1.LocalCredentialsSecretRef{
 		Name: ref.Name, UsernameKey: ref.Key, PasswordKey: ref.Key,
 	}

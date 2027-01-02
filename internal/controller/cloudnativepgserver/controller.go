@@ -510,6 +510,9 @@ func (s resolvedSpec) publication(server *components.Server) contractPublication
 		renewRetained:   s.contractTaken != "" || s.ca != nil,
 		archiveDisabled: !components.Archiving(s.values) || s.archiveTaken != "",
 	}
+	if s.caError != nil {
+		result.caFailure = s.caFailure
+	}
 	// An archive or monitoring error does not undo a successful contract rename.
 	if s.ca != nil && meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		result.name = s.values.DatabaseServerConfig

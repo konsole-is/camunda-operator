@@ -41,6 +41,7 @@ type contractPublication struct {
 	held            bool
 	renewRetained   bool
 	archiveDisabled bool
+	caFailure       *conditions.PreCheckFailure
 }
 
 // contractClient prevents an apply from replacing a contract that changed after the ownership check.
@@ -215,7 +216,7 @@ func (r *Reconciler) reconcileRetainedContracts(
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
-		check := heldCheck{report: true, renew: publication.held}
+		check := heldCheck{report: true, renew: publication.held, publicationFailure: publication.caFailure}
 		if err := r.checkHeldCA(ctx, server, current, check); err != nil {
 			failures = append(failures, err)
 		}
@@ -259,7 +260,10 @@ func (r *Reconciler) reconcileRetainedContracts(
 			superseded.Spec.Host == components.ReadWriteHost(server) &&
 			(publication.held || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
 		// A refused delete or a finalizer can leave the old contract readable.
-		check := heldCheck{report: report, renew: publication.held || publication.renewRetained}
+		check := heldCheck{
+			report: report, renew: publication.held || publication.renewRetained,
+			publicationFailure: publication.caFailure,
+		}
 		if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 			failures = append(failures, err)
 		}

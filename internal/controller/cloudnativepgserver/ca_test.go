@@ -392,6 +392,35 @@ var _ = Describe("PostgreSQL server CA", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("withdraws trust when an existing public CA can be read but not published", func() {
+		server := serverInNamespace(nil)
+		writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		snapshot := publicCA(Default, server, original)
+		key := client.ObjectKeyFromObject(snapshot)
+		backupLists.refusePublicCA(key)
+		DeferCleanup(backupLists.refusePublicCA, client.ObjectKey{})
+		Expect(touchServer(server)).To(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		expected := original.Spec
+		expected.CASecretRef = nil
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec).To(Equal(expected))
+		}, timeout, interval).Should(Succeed())
+		var retained corev1.Secret
+		Expect(k8sClient.Get(ctx, key, &retained)).To(Succeed())
+		Expect(retained.UID).To(Equal(snapshot.UID))
+		Expect(retained.Data).To(Equal(snapshot.Data))
+
+		backupLists.refusePublicCA(client.ObjectKey{})
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+	})
+
 	It("withdraws the old CA when the namespace refuses a rotated Secret", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)

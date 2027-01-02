@@ -494,6 +494,7 @@ type backupListCounter struct {
 	fullNamespace      string
 	refuseCAIn         string
 	refuseWithdrawalIn string
+	deniedPublicCA     client.ObjectKey
 	protectedContract  client.ObjectKey
 	deletionRefused    chan struct{}
 	afterWithdrawal    func()
@@ -634,14 +635,27 @@ func (c *backupListCounter) failNextStatusPatch() {
 	c.failStatusPatch = true
 }
 
-// Patch runs the hook of a spec before a published recovery outcome, and
-// passes every write on.
+func (c *backupListCounter) refusePublicCA(key client.ObjectKey) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deniedPublicCA = key
+}
+
+// Patch can deny a write to a public CA or run a hook before a recovery outcome.
 func (c *backupListCounter) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
+	if _, ok := obj.(*corev1.Secret); ok {
+		c.mu.Lock()
+		denied := c.deniedPublicCA == client.ObjectKeyFromObject(obj)
+		c.mu.Unlock()
+		if denied {
+			return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("patch denied"))
+		}
+	}
 	patchOptions := &client.PatchOptions{}
 	patchOptions.ApplyOptions(opts)
 	if patchOptions.FieldManager == string(components.RecoveryFieldManager) {

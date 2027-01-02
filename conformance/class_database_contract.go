@@ -61,6 +61,9 @@ func checkPublicCA(ref *v1.LocalSecretKeyRef, secret *corev1.Secret) error {
 	if secret == nil {
 		return fmt.Errorf("the Secret %s of caSecretRef does not exist", ref.Name)
 	}
+	if !secret.DeletionTimestamp.IsZero() {
+		return fmt.Errorf("the Secret %s of caSecretRef is being deleted", ref.Name)
+	}
 	if len(secret.Data) != 1 {
 		return fmt.Errorf("the Secret %s must contain only the public CA bundle under %s", ref.Name, ref.Key)
 	}

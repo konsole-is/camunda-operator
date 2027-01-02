@@ -45,8 +45,9 @@ var errRecoveryCA = errors.New("publishing the recovery CA")
 
 // heldCheck controls trust renewal and whether this contract determines server readiness.
 type heldCheck struct {
-	report bool
-	renew  bool
+	report             bool
+	renew              bool
+	publicationFailure *conditions.PreCheckFailure
 }
 
 // verifiedCA binds the public copy to the Secret versions used for verification.
@@ -147,6 +148,10 @@ func (r *Reconciler) checkHeldCA(
 	published, _, err := r.publishedContract(ctx, server, values)
 	if err != nil || published == nil {
 		return err
+	}
+	// A readable copy does not prove that the server could publish it.
+	if check.publicationFailure != nil && published.Spec.Host == components.ReadWriteHost(server) {
+		return r.withdrawHeldCA(ctx, server, published, check.report, check.publicationFailure)
 	}
 	if check.renew && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
 		return r.renewHeldCA(ctx, server, published, check.report)
