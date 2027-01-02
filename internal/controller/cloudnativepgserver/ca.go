@@ -88,7 +88,8 @@ func (r *Reconciler) clusterWithCA(
 	return r.confirmCACluster(ctx, server, source.cluster)
 }
 
-// A finalizer can keep a terminating cluster and its certificate references visible.
+// A cluster can fail or start terminating without changing its certificate references.
+// Recovery must still have the cluster version it checked before it retires the original.
 func (r *Reconciler) confirmCACluster(
 	ctx context.Context, server *components.Server, source *cnpgv1.Cluster,
 ) (derivedCluster, error) {
@@ -97,11 +98,9 @@ func (r *Reconciler) confirmCACluster(
 		return derivedCluster{}, err
 	}
 	if current.cluster == nil || current.cluster.UID != source.UID ||
-		!current.cluster.DeletionTimestamp.Equal(source.DeletionTimestamp) ||
-		current.cluster.Status.Certificates.ServerCASecret != source.Status.Certificates.ServerCASecret ||
-		current.cluster.Status.Certificates.ServerTLSSecret != source.Status.Certificates.ServerTLSSecret {
+		current.cluster.ResourceVersion != source.ResourceVersion {
 		return derivedCluster{}, fmt.Errorf(
-			"cluster %s or its certificate references changed during CA publication",
+			"cluster %s changed during CA publication",
 			client.ObjectKeyFromObject(source),
 		)
 	}
