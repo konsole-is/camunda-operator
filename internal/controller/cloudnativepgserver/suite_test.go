@@ -490,10 +490,12 @@ type backupListCounter struct {
 	// reconciler publishes, when a spec set it.
 	beforeOutcome func()
 	// failStatusPatch makes the next status patch fail, when a spec set it.
-	failStatusPatch bool
-	fullNamespace   string
-	refuseCAIn      string
-	afterWithdrawal func()
+	failStatusPatch   bool
+	fullNamespace     string
+	refuseCAIn        string
+	protectedContract client.ObjectKey
+	deletionRefused   chan struct{}
+	afterWithdrawal   func()
 }
 
 // Apply lets a spec refuse a new CA reference or cause a status conflict after withdrawal.
@@ -539,6 +541,31 @@ func (c *backupListCounter) onWithdrawal(hook func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.afterWithdrawal = hook
+}
+
+func (c *backupListCounter) protectContract(key client.ObjectKey) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.protectedContract = key
+	c.deletionRefused = make(chan struct{})
+	return c.deletionRefused
+}
+
+// Delete lets a spec deny removal of a superseded contract while allowing updates.
+func (c *backupListCounter) Delete(ctx context.Context, obj client.Object, opts ...client.DeleteOption) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		c.mu.Lock()
+		refused := c.protectedContract == client.ObjectKeyFromObject(contract)
+		if refused && c.deletionRefused != nil {
+			close(c.deletionRefused)
+			c.deletionRefused = nil
+		}
+		c.mu.Unlock()
+		if refused {
+			return errors.New("the spec refuses contract deletion")
+		}
+	}
+	return c.Client.Delete(ctx, obj, opts...)
 }
 
 // Create models a namespace that has reached its Secret quota.

@@ -685,6 +685,57 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(conditionOf(server, v1.ConditionContractReady).Status).To(Equal(metav1.ConditionFalse))
 	})
 
+	DescribeTable(
+		"rechecks the CA when a superseded contract remains", func(terminating bool) {
+			server := serverInNamespace(nil)
+			source := writeCertificates(server, server.Name)
+			writeCredentials(server)
+			expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+			original := publishedContract(Default, server)
+			var denied <-chan struct{}
+			if terminating {
+				original.Finalizers = append(original.Finalizers, testHoldFinalizer)
+				Expect(k8sClient.Update(ctx, original)).To(Succeed())
+				DeferCleanup(func() {
+					Eventually(func(g Gomega) {
+						held := publishedContract(g, server)
+						held.Finalizers = nil
+						g.Expect(k8sClient.Update(ctx, held)).To(Succeed())
+					}, timeout, interval).Should(Succeed())
+				})
+			} else {
+				denied = backupLists.protectContract(contractKey(server))
+				DeferCleanup(func() { backupLists.protectContract(client.ObjectKey{}) })
+			}
+			renameContract(server, "replacement")
+			if terminating {
+				Eventually(func(g Gomega) {
+					g.Expect(publishedContract(g, server).DeletionTimestamp).NotTo(BeNil())
+				}, timeout, interval).Should(Succeed())
+			} else {
+				Eventually(denied, timeout).Should(BeClosed())
+			}
+
+			chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+			_, next := pem.Decode(chain)
+			source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+			Expect(k8sClient.Update(ctx, source)).To(Succeed())
+			Eventually(func(g Gomega) {
+				var replacement v1.DatabaseServerConfig
+				key := client.ObjectKey{Namespace: server.Namespace, Name: "replacement"}
+				g.Expect(k8sClient.Get(ctx, key, &replacement)).To(Succeed())
+				g.Expect(publicCA(g, server, &replacement).Data["ca.crt"]).To(Equal(source.Data["ca.crt"]))
+				held := publishedContract(g, server)
+				if terminating {
+					g.Expect(held.Spec.CASecretRef).To(BeNil())
+				} else {
+					g.Expect(held.Spec.CASecretRef).To(Equal(replacement.Spec.CASecretRef))
+				}
+			}, "5s", interval).Should(Succeed())
+		}, Entry("after a denied delete", false), Entry("under a finalizer", true),
+	)
+
 	It("withdraws trust from the previous contract during a blocked rename", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)
