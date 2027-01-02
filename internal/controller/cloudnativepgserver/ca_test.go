@@ -30,6 +30,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/util/cert"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -101,6 +102,39 @@ func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
 	}, timeout, interval).Should(Succeed())
 
 	return source
+}
+
+func shareCA(contract *v1.DatabaseServerConfig) {
+	GinkgoHelper()
+
+	ref := contract.Spec.CASecretRef
+	Expect(ref).NotTo(BeNil())
+	shared := &unstructured.Unstructured{Object: map[string]any{
+		"spec": map[string]any{"caSecretRef": map[string]any{"name": ref.Name, "key": ref.Key}},
+	}}
+	shared.SetGroupVersionKind(v1.GroupVersion.WithKind("DatabaseServerConfig"))
+	shared.SetName(contract.Name)
+	shared.SetNamespace(contract.Namespace)
+	shared.SetAnnotations(map[string]string{"example.com/retained": "keep"})
+	Expect(k8sClient.Apply(ctx, client.ApplyConfigurationFromUnstructured(shared), client.FieldOwner("second-owner"))).
+		To(Succeed())
+}
+
+func expectCAWithdrawn(server *v1.DatabaseServer, original *v1.DatabaseServerConfig) {
+	GinkgoHelper()
+
+	expected := original.Spec
+	expected.CASecretRef = nil
+	Eventually(func(g Gomega) {
+		raw := &unstructured.Unstructured{}
+		raw.SetGroupVersionKind(v1.GroupVersion.WithKind("DatabaseServerConfig"))
+		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(original), raw)).To(Succeed())
+		g.Expect(raw.GetUID()).To(Equal(original.UID))
+		g.Expect(metav1.IsControlledBy(raw, server)).To(BeTrue())
+		g.Expect(raw.GetAnnotations()).To(HaveKeyWithValue("example.com/retained", "keep"))
+		g.Expect(raw.Object["spec"]).NotTo(HaveKey("caSecretRef"))
+		g.Expect(publishedContract(g, server).Spec).To(Equal(expected))
+	}, timeout, interval).Should(Succeed())
 }
 
 func publicCA(g Gomega, server *v1.DatabaseServer, contract *v1.DatabaseServerConfig) *corev1.Secret {
@@ -269,21 +303,15 @@ var _ = Describe("PostgreSQL server CA", func() {
 		original := publishedContract(Default, server)
 		snapshot := publicCA(Default, server, original)
 
-		By("applying the same contract with a second field manager")
-		shared := &v1.DatabaseServerConfig{
-			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
-			ObjectMeta: metav1.ObjectMeta{Name: original.Name, Namespace: server.Namespace},
-			Spec:       original.Spec,
-		}
-		//nolint:staticcheck // the test applies a typed contract through the client.Apply patch
-		Expect(k8sClient.Patch(ctx, shared, client.Apply, client.FieldOwner("second-owner"))).To(Succeed())
+		By("sharing the CA reference with another field manager")
+		shareCA(original)
 
 		missing := original.Spec
 		missing.CASecretRef = nil
 
 		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
-		Expect(publishedContract(Default, server).Spec).To(Equal(missing))
+		expectCAWithdrawn(server, original)
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(snapshot), snapshot)).To(Succeed())
 
 		failed := expectConditionReason(
@@ -308,6 +336,44 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(k8sClient.Update(ctx, source)).To(Succeed())
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+	})
+
+	It("retries a denied CA withdrawal without waiting for another certificate change", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		shareCA(original)
+
+		backupLists.refuseWithdrawal(server.Namespace)
+		DeferCleanup(backupLists.refuseWithdrawal, "")
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+		expectRetry := func() {
+			GinkgoHelper()
+			result, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+			Expect(err).To(MatchError(ContainSubstring("the spec refuses CA withdrawal")))
+			Expect(result).To(Equal(ctrl.Result{}))
+		}
+		expectRetry()
+
+		By("interrupting withdrawal after the reference loses its name and key")
+		backupLists.onWithdrawal(func() { backupLists.refuseWithdrawal(server.Namespace) })
+		DeferCleanup(func() { backupLists.onWithdrawal(nil) })
+		backupLists.refuseWithdrawal("")
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		expectRetry()
+		Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+		Expect(conditionOf(server, v1.ConditionContractReady).Status).To(Equal(metav1.ConditionFalse))
+
+		backupLists.refuseWithdrawal("")
+		expectCAWithdrawn(server, original)
 	})
 
 	It("withdraws the old CA when the server certificate becomes unreadable during rotation", func() {

@@ -1615,6 +1615,10 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 
 		By("withdrawing trust from both names if a quota blocks the next rotation during an archive failure")
+		retained := publishedContract(Default, server)
+		Expect(retained.Spec.Recovery).NotTo(BeNil())
+		Expect(retained.Spec.PITR.LastRecovery).To(Equal(answered.PITR.LastRecovery))
+		shareCA(retained)
 		Expect(k8sClient.Delete(ctx, &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      server.Spec.BackupStorage.ObjectStorageRef,
@@ -1633,10 +1637,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 			var current v1.DatabaseServerConfig
 			g.Expect(k8sClient.Get(ctx, renamedKey, &current)).To(Succeed())
 			g.Expect(current.Spec.CASecretRef).To(BeNil())
-			held := publishedContract(g, server)
-			g.Expect(held.Spec.CASecretRef).To(BeNil())
-			g.Expect(held.Spec.PITR.LastRecovery).To(Equal(answered.PITR.LastRecovery))
 		}, timeout, interval).Should(Succeed())
+		expectCAWithdrawn(server, retained)
 	})
 
 	It("leaves a cluster it does not own where it is when it cleans up", func() {

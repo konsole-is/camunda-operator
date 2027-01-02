@@ -490,15 +490,16 @@ type backupListCounter struct {
 	// reconciler publishes, when a spec set it.
 	beforeOutcome func()
 	// failStatusPatch makes the next status patch fail, when a spec set it.
-	failStatusPatch   bool
-	fullNamespace     string
-	refuseCAIn        string
-	protectedContract client.ObjectKey
-	deletionRefused   chan struct{}
-	afterWithdrawal   func()
+	failStatusPatch    bool
+	fullNamespace      string
+	refuseCAIn         string
+	refuseWithdrawalIn string
+	protectedContract  client.ObjectKey
+	deletionRefused    chan struct{}
+	afterWithdrawal    func()
 }
 
-// Apply lets a spec refuse a new CA reference or cause a status conflict after withdrawal.
+// Apply lets a spec refuse a CA update or cause a status conflict after withdrawal.
 func (c *backupListCounter) Apply(
 	ctx context.Context,
 	obj runtime.ApplyConfiguration,
@@ -512,7 +513,11 @@ func (c *backupListCounter) Apply(
 	_, setting, _ := unstructured.NestedString(patch, "spec", "caSecretRef", "name")
 	c.mu.Lock()
 	refuse := setting && ns == c.refuseCAIn
+	withdrawalDenied := !setting && ns == c.refuseWithdrawalIn
 	c.mu.Unlock()
+	if withdrawalDenied {
+		return errors.New("the spec refuses CA withdrawal")
+	}
 	if refuse {
 		return errors.New("the spec refuses the new CA reference")
 	}
@@ -535,6 +540,12 @@ func (c *backupListCounter) refuseCA(namespace string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.refuseCAIn = namespace
+}
+
+func (c *backupListCounter) refuseWithdrawal(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refuseWithdrawalIn = namespace
 }
 
 func (c *backupListCounter) onWithdrawal(hook func()) {
