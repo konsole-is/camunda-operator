@@ -304,7 +304,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var failure *conditions.PreCheckFailure
 	if errors.As(err, &failure) {
 		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.checkHeldCA(ctx, recCtx, server, read)
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -350,7 +350,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if resolved.holdForSuspension {
-		return ctrl.Result{}, nil
+		return ctrl.Result{}, r.checkHeldCA(ctx, recCtx, server, read)
 	}
 
 	// The move is decided before the components build, and a reconcile that
@@ -453,7 +453,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// belongs to somebody else takes the archive off the cluster, so there are
 	// no uploads of this server to report on.
 	stageArchiveOutage(server, resolved.archiveOutage)
-	stageCAFailure(server, resolved.caFailure)
+	stageCAFailure(server, read, resolved.caFailure)
 	stageTakenNames(server, resolved)
 
 	// After the cluster component reconciled: PostgreSQL is read only on a

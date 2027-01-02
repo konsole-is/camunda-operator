@@ -143,17 +143,46 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(publishedContract(Default, server).Spec).To(Equal(missing))
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(snapshot), snapshot)).To(Succeed())
 
+		failed := expectConditionReason(
+			server,
+			v1.ConditionContractReady,
+			metav1.ConditionFalse,
+			v1.ReasonMissingSecret,
+		)
+		Consistently(func() metav1.Time {
+			return conditionOf(server, v1.ConditionContractReady).LastTransitionTime
+		}, "1500ms", interval).Should(Equal(failed.LastTransitionTime))
+
 		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
 		source.Data["ca.crt"] = []byte("sensitive")
 		Expect(k8sClient.Create(ctx, source)).To(Succeed())
 		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
 		Expect(ready.Message).NotTo(ContainSubstring("sensitive"))
+		Expect(conditionOf(server, v1.ConditionContractReady).LastTransitionTime).To(Equal(failed.LastTransitionTime))
 		Expect(publishedContract(Default, server).Spec).To(Equal(missing))
 
 		source.Data["ca.crt"] = snapshot.Data["ca.crt"]
 		Expect(k8sClient.Update(ctx, source)).To(Succeed())
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+	})
+
+	It("withdraws the CA while missing archive credentials block publication", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: bucket.Name, Namespace: bucket.Namespace},
+		})).To(Succeed())
+		reason := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(reason.Message).To(ContainSubstring(bucket.Name))
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
 	})
 
 	It("refuses a public Secret name held by an unrelated Secret", func() {

@@ -30,6 +30,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -235,6 +236,13 @@ func (r *DatabaseServerConfigReconciler) validateCA(
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: "Set spec.caSecretRef to the Secret and key with the CA certificates for " + endpoint,
+		}, nil
+	}
+
+	if len(validation.IsDNS1123Subdomain(ref.Name)) > 0 || len(validation.IsConfigMapKey(ref.Key)) > 0 {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "Set spec.caSecretRef to a valid local Secret name and key for " + endpoint,
 		}, nil
 	}
 

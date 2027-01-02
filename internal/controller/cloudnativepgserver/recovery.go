@@ -18,7 +18,6 @@ package cloudnativepgserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -32,7 +31,6 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
-	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
@@ -725,6 +723,13 @@ func (r *Reconciler) advanceRecovery(
 		return true, nil
 	}
 
+	replacement := server.DeepCopy()
+	replacement.Cluster = recovered.Name
+	ca, err := r.recoveryCA(ctx, replacement, &recovered)
+	if err != nil || ca == nil {
+		return true, err
+	}
+
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Cluster = recovered.Name
 
@@ -799,12 +804,8 @@ func (r *Reconciler) completeRecovery(
 		return true, nil
 	}
 
-	public, err := r.publishServerCA(ctx, server, &recovered)
+	public, err := r.recoveryCA(ctx, server, &recovered)
 	if err != nil {
-		var failure *conditions.PreCheckFailure
-		if errors.As(err, &failure) {
-			return true, nil
-		}
 		return false, err
 	}
 	if public == nil || *contract.Spec.CASecretRef != *public {

@@ -142,6 +142,15 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		)
 	})
 
+	It("rejects a CA reference with a namespace in the Secret name", func() {
+		serverConfig.Spec.CASecretRef.Name = "team-a/postgres-ca"
+		createServerConfig()
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"Set spec.caSecretRef to a valid local Secret name and key for "+serverConfig.Spec.Host+":5432",
+		)
+	})
+
 	It("rechecks a missing, invalid and repaired CA bundle on Secret changes", func() {
 		serverConfig.Spec.CASecretRef.Name = "external"
 		createServerConfig()

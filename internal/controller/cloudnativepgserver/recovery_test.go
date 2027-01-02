@@ -711,6 +711,15 @@ var _ = Describe("DatabaseServer recovery", func() {
 			return current.Spec.Host
 		}, "1s", interval).Should(Equal("camunda-rw." + server.Namespace + ".svc"))
 
+		By("withdrawing trust in the published endpoint if it loses its CA before cutover")
+		oldCA := writeCertificates(server, "camunda")
+		Expect(k8sClient.Delete(ctx, oldCA)).To(Succeed())
+		Eventually(func(g Gomega) {
+			current := publishedContract(g, server)
+			g.Expect(current.Spec.Host).To(Equal(original.Spec.Host))
+			g.Expect(current.Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+
 		source := writeCertificates(server, "camunda-r1")
 
 		By("pointing the contract at the recovered server")

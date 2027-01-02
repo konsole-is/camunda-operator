@@ -23,8 +23,10 @@ import (
 	"fmt"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -70,10 +72,86 @@ func (r *Reconciler) clusterForApply(
 	return current, nil
 }
 
-func stageCAFailure(server *components.Server, failure *conditions.PreCheckFailure) {
-	if failure != nil {
-		stageFailure(server, v1.ConditionContractReady, failure.Reason, failure.Message)
+// A successful withdrawal can stage ContractReady=True during the same pass.
+// Only a change from the last published status counts as a transition.
+func stageCAFailure(server, read *components.Server, failure *conditions.PreCheckFailure) {
+	if failure == nil {
+		return
 	}
+	stageFailure(server, v1.ConditionContractReady, failure.Reason, failure.Message)
+	previous := meta.FindStatusCondition(read.Status.Conditions, v1.ConditionContractReady)
+	if previous != nil && previous.Status == metav1.ConditionFalse {
+		current := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
+		current.LastTransitionTime = previous.LastTransitionTime
+	}
+}
+
+// checkHeldCA withdraws trust even when a failed precheck stops normal publication.
+func (r *Reconciler) checkHeldCA(
+	ctx context.Context,
+	recCtx component.ReconcileContext,
+	server, read *components.Server,
+) error {
+	if !r.cnpgInstalled {
+		return nil
+	}
+	values := components.Resolved{DatabaseServerConfig: server.Spec.DatabaseServerConfig}
+	if running := server.Recovery; running != nil && running.CompletedAt == nil {
+		values.DatabaseServerConfig = running.Contract
+	}
+	published, _, err := r.publishedContract(ctx, server, values)
+	if err != nil || published == nil || published.Spec.CASecretRef == nil {
+		return err
+	}
+	active := server.DeepCopy()
+	active.Cluster = components.ClusterFromReadWriteHost(server, published.Spec.Host)
+	if active.Cluster == "" {
+		return nil
+	}
+	source, err := r.readDerivedCluster(ctx, active)
+	if err != nil {
+		return err
+	}
+	public, err := r.serverCA(ctx, active, source.cluster)
+	var failure *conditions.PreCheckFailure
+	switch {
+	case err != nil && !errors.As(err, &failure):
+		return err
+	case err == nil && public.Name == published.Spec.CASecretRef.Name && published.Spec.CASecretRef.Key == components.CAKey:
+		return nil
+	case err == nil:
+		failure = &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "The published CA no longer matches " + published.Spec.Host,
+		}
+	}
+
+	contract, err := components.ContractComponent(
+		active,
+		values,
+		components.ContractState{Published: published, TrustLost: true},
+	)
+	if err != nil {
+		return err
+	}
+	err = contract.Reconcile(ctx, recCtx)
+	stageCAFailure(server, read, failure)
+
+	return err
+}
+
+// recoveryCA keeps the current cluster active until the replacement has credentials and a verified public CA.
+func (r *Reconciler) recoveryCA(
+	ctx context.Context,
+	server *components.Server,
+	cluster *cnpgv1.Cluster,
+) (*v1.LocalSecretKeyRef, error) {
+	ca, err := r.publishServerCA(ctx, server, cluster)
+	var failure *conditions.PreCheckFailure
+	if errors.As(err, &failure) {
+		return nil, nil
+	}
+	return ca, err
 }
 
 func (r *Reconciler) publishServerCA(
