@@ -146,19 +146,8 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 func TestFutureCA(t *testing.T) {
 	t.Parallel()
 
-	public, private, err := ed25519.GenerateKey(rand.Reader)
-	require.NoError(t, err)
-	root := func(serial int64, start time.Time) []byte {
-		template := &x509.Certificate{
-			SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: true,
-			NotBefore: start, NotAfter: start.Add(time.Hour),
-		}
-		der, err := x509.CreateCertificate(rand.Reader, template, template, public, private)
-		require.NoError(t, err)
-		return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
-	}
 	start := time.Now().Add(time.Minute).Truncate(time.Second)
-	bundle := append(root(1, start.Add(time.Hour)), root(2, start)...)
+	bundle := append(testRoot(t, 1, start.Add(time.Hour)), testRoot(t, 2, start)...)
 	cfg := newDatabaseServerConfig("databases")
 	reader := fake.NewClientBuilder().WithObjects(caSecret(cfg.Namespace, bundle)).Build()
 	r := &DatabaseServerConfigReconciler{APIReader: reader}
@@ -168,4 +157,46 @@ func TestFutureCA(t *testing.T) {
 	assert.Equal(t, metav1.ConditionFalse, ready.Status)
 	assert.Equal(t, v1.ReasonInvalidReference, ready.Reason)
 	assert.InDelta(t, time.Until(start).Seconds(), next.Seconds(), 1)
+}
+
+// TestCAExpiry checks an expiring CA after a new probe and while the probe is still fresh.
+func TestCAExpiry(t *testing.T) {
+	t.Parallel()
+
+	end := time.Now().Add(time.Minute).Truncate(time.Second)
+	bundle := append(testRoot(t, 1, end.Add(-time.Hour)), testRoot(t, 2, end.Add(time.Minute))...)
+	cfg := newDatabaseServerConfig("databases")
+	admin := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "admin-creds", Namespace: cfg.Namespace},
+		Data:       map[string][]byte{"username": []byte("postgres"), "password": []byte("secret")},
+	}
+	reader := fake.NewClientBuilder().WithObjects(caSecret(cfg.Namespace, bundle), admin).Build()
+	r := &DatabaseServerConfigReconciler{
+		APIReader: reader,
+		probe: func(context.Context, *v1.DatabaseServerConfig, string, string) (string, string, error) {
+			return "17", "7412345678901234567", nil
+		},
+	}
+
+	for range 2 {
+		ready, next, err := r.validate(t.Context(), cfg)
+		require.NoError(t, err)
+		require.Equal(t, metav1.ConditionTrue, ready.Status)
+		assert.InDelta(t, time.Until(end).Seconds(), next.Seconds(), 1)
+		conditions.Stage(cfg, ready)
+	}
+}
+
+func testRoot(t *testing.T, serial int64, start time.Time) []byte {
+	t.Helper()
+
+	public, private, err := ed25519.GenerateKey(rand.Reader)
+	require.NoError(t, err)
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: true,
+		NotBefore: start, NotAfter: start.Add(time.Hour),
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, public, private)
+	require.NoError(t, err)
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }

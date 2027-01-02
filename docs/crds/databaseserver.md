@@ -210,7 +210,7 @@ The contract waits for that Secret and the server certificate. The operator read
 
 The operator copies only the public CA certificates to `ca.crt` in an immutable Secret. The contract points to that copy in `spec.caSecretRef`. The source Secret can hold a signing key. Never mount it in a client.
 
-When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. If verification fails or the operator cannot publish a changed CA, it sets the reference to `null`. It keeps the endpoint, credentials and recovery records. If you stop archiving while the CA is missing, the contract still disables point-in-time recovery. Check `ContractReady` on the server. The operator checks the certificates again when either Secret changes.
+When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. If the operator cannot read the certificates, verify the server or publish a changed CA, it sets the reference to `null`. It keeps the endpoint, credentials and recovery records. If you stop archiving while the CA is missing, the contract still disables point-in-time recovery. Check `ContractReady` on the server. The operator checks the certificates again when either Secret changes. For a healthy server, it also schedules a check when the first certificate in the verified chain expires.
 
 Give the contract to a `Database` in the same namespace:
 
@@ -555,7 +555,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
 | `ContractReady` | `CNPGNotInstalled` | The operator withdrew the CA because CloudNativePG was missing at startup. | Install CloudNativePG, then restart the operator. |
 | `ContractReady` | `MissingSecret` | CloudNativePG has yet to report the certificates or a Secret lacks a required key. | Check the Secrets in the active cluster's `status.certificates` for `ca.crt` and `tls.crt`. |
-| `ContractReady` | `InvalidReference` | The server certificate or CA failed verification, or another Secret blocks publication. | Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
+| `ContractReady` | `InvalidReference` | The operator cannot read or verify a certificate, or another Secret blocks publication. | Check access to the Secrets, the CA, the certificate and the Service name. Resolve any name conflict before the operator publishes the copy. |
 | `ContractReady` | `Blocked` | The superuser Secret or a credential is missing. | Check the username and password in the superuser Secret. |
 | `ContractReady` | `ContractTaken` | The contract name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ContractReady` | `Disabled` | The cluster name is taken, so the server removed the contract. | Read `ClusterReady`. |

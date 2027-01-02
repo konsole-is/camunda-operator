@@ -309,6 +309,33 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
 	})
 
+	It("withdraws the old CA when the server certificate becomes unreadable during rotation", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server).Spec
+		Expect(original.CASecretRef).NotTo(BeNil())
+
+		liveReads.deny(client.ObjectKey{Namespace: server.Namespace, Name: source.Name + "-leaf"})
+		DeferCleanup(liveReads.deny, client.ObjectKey{})
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		original.CASecretRef = nil
+		Expect(publishedContract(Default, server).Spec).To(Equal(original))
+
+		liveReads.deny(client.ObjectKey{})
+		Eventually(func(g Gomega) {
+			current := publicCA(g, server, publishedContract(g, server))
+			g.Expect(current.Data["ca.crt"]).To(Equal(source.Data["ca.crt"]))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("withdraws the old CA when the namespace refuses a rotated Secret", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)

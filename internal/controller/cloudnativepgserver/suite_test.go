@@ -62,6 +62,7 @@ var (
 	// backupLists counts the base backup reads of the reconciler, so a spec
 	// can show that a server without an archive pays for none.
 	backupLists *backupListCounter
+	liveReads   *secretReader
 
 	// objectStoreApplies is the client the components apply through, with a
 	// switch that refuses the ObjectStore of one namespace.
@@ -424,6 +425,31 @@ func (c *objectStoreApplyBlocker) refuses(namespace string) bool {
 	return c.refusing[namespace]
 }
 
+type secretReader struct {
+	client.Reader
+	mu     sync.Mutex
+	denied client.ObjectKey
+}
+
+func (r *secretReader) deny(key client.ObjectKey) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.denied = key
+}
+
+// Get lets a spec deny access to one certificate without blocking contract writes.
+func (r *secretReader) Get(
+	ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
+) error {
+	r.mu.Lock()
+	denied := key == r.denied
+	r.mu.Unlock()
+	if _, ok := obj.(*corev1.Secret); ok && denied {
+		return apierrors.NewForbidden(corev1.Resource("secrets"), key.Name, errors.New("certificate read denied"))
+	}
+	return r.Reader.Get(ctx, key, obj, opts...)
+}
+
 // backupListCounter is the client of the manager with a counter over the
 // CloudNativePG backup reads, keyed by the namespace each read is scoped to.
 // Every spec runs in a namespace of its own, so the counts never cross.
@@ -632,9 +658,10 @@ var _ = BeforeSuite(func() {
 			asked:    map[string]int{},
 		}
 
+		liveReads = &secretReader{Reader: mgr.GetAPIReader()}
 		reconciler = &Reconciler{
 			Client:          backupLists,
-			APIReader:       mgr.GetAPIReader(),
+			APIReader:       liveReads,
 			Scheme:          mgr.GetScheme(),
 			componentClient: objectStoreApplies,
 			// Short, so the specs exercise the requeue that waits on the

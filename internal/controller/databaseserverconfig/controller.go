@@ -162,12 +162,26 @@ func (r *DatabaseServerConfigReconciler) validate(
 		cfg.Status.ProbedSecretVersion = ""
 	}
 
-	if failure, next, err := r.validateCA(ctx, cfg); err != nil {
+	failure, checkAt, err := r.validateCA(ctx, cfg)
+	if err != nil {
 		return metav1.Condition{}, 0, err
-	} else if failure != nil {
+	}
+	if failure != nil {
+		var next time.Duration
+		if !checkAt.IsZero() {
+			next = max(time.Second, time.Until(checkAt))
+		}
 		return conditions.Failed(cfg, failure), next, nil
 	}
 
+	ready, next, err := r.validateCredentials(ctx, cfg)
+	return ready, min(next, max(time.Second, time.Until(checkAt))), err
+}
+
+func (r *DatabaseServerConfigReconciler) validateCredentials(
+	ctx context.Context,
+	cfg *v1.DatabaseServerConfig,
+) (metav1.Condition, time.Duration, error) {
 	ref := cfg.Spec.AdminCredentialsSecretRef
 
 	secret, msg, err := secretref.Get(
@@ -228,41 +242,42 @@ func (r *DatabaseServerConfigReconciler) validate(
 func (r *DatabaseServerConfigReconciler) validateCA(
 	ctx context.Context,
 	cfg *v1.DatabaseServerConfig,
-) (*conditions.PreCheckFailure, time.Duration, error) {
+) (*conditions.PreCheckFailure, time.Time, error) {
 	ref := cfg.Spec.CASecretRef
 	endpoint := probedEndpoint(cfg)
 	if ref == nil {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: "Set spec.caSecretRef to the Secret and key with the CA certificates for " + endpoint,
-		}, 0, nil
+		}, time.Time{}, nil
 	}
 
 	if len(validation.IsDNS1123Subdomain(ref.Name)) > 0 || len(validation.IsConfigMapKey(ref.Key)) > 0 {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
 			Message: "Set spec.caSecretRef to a valid local Secret name and key for " + endpoint,
-		}, 0, nil
+		}, time.Time{}, nil
 	}
 
 	key := client.ObjectKey{Namespace: cfg.Namespace, Name: ref.Name}
 	secret, msg, err := secretref.Get(ctx, r.APIReader, key, ref.Key)
 	if err != nil {
-		return nil, 0, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+		return nil, time.Time{}, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
 	}
 	if msg != "" {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonMissingSecret,
 			Message: "CA for " + endpoint + ": " + msg,
-		}, 0, nil
+		}, time.Time{}, nil
 	}
 
-	if _, err := v1.ParsePostgresCA(secret.Data[ref.Key]); err != nil {
+	roots, err := v1.ParsePostgresCA(secret.Data[ref.Key])
+	if err != nil {
 		// The Secret does not change when a CA becomes valid.
-		var next time.Duration
+		var next time.Time
 		var invalid x509.CertificateInvalidError
 		if errors.As(err, &invalid) && invalid.Reason == x509.Expired {
-			next = max(time.Second, time.Until(invalid.Cert.NotBefore))
+			next = invalid.Cert.NotBefore
 		}
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
@@ -270,7 +285,15 @@ func (r *DatabaseServerConfigReconciler) validateCA(
 		}, next, nil
 	}
 
-	return nil, 0, nil
+	// Even a fresh probe cannot keep the contract ready after the last current CA expires.
+	now := time.Now()
+	var expires time.Time
+	for _, root := range roots {
+		if !now.Before(root.NotBefore) && root.NotAfter.After(expires) {
+			expires = root.NotAfter
+		}
+	}
+	return nil, expires, nil
 }
 
 // probeIsFresh reports whether the recorded probe still stands for cfg as it

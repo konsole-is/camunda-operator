@@ -153,9 +153,18 @@ func (r *Reconciler) checkHeldCA(
 		return nil
 	}
 	err = r.verifyHeldCA(ctx, server, published)
+	if err == nil {
+		return nil
+	}
 	var failure *conditions.PreCheckFailure
-	if !errors.As(err, &failure) {
-		return err
+	if errors.As(err, &failure) {
+		err = nil
+	} else {
+		// A read failure can outlast a rotation. Withdraw trust and return the error for retry.
+		failure = &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "Could not verify the CA for " + published.Spec.Host + ". Check access to the cluster and certificate Secrets",
+		}
 	}
 
 	if check.report {
@@ -165,10 +174,10 @@ func (r *Reconciler) checkHeldCA(
 		}
 	}
 
-	if published.Spec.CASecretRef == nil {
-		return nil
+	if published.Spec.CASecretRef != nil {
+		err = errors.Join(err, r.applyCAReference(ctx, published, nil))
 	}
-	return r.applyCAReference(ctx, published, nil)
+	return err
 }
 
 func matchesEndpoint(server *components.Server, spec v1.DatabaseServerConfigSpec) bool {
