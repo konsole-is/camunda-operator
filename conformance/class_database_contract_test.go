@@ -74,11 +74,11 @@ func servedContract() (*v1.DatabaseServer, *v1.DatabaseServerConfig, *corev1.Sec
 	return server, contract, secret
 }
 
-// TestClassContractRequiresPublicCA rejects a missing bundle and any Secret that also holds a signing key.
+// TestClassContractRequiresPublicCA requires a separate Secret with only the public CA bundle.
 func TestClassContractRequiresPublicCA(t *testing.T) {
 	t.Parallel()
 
-	_, contract, _ := servedContract()
+	server, contract, _ := servedContract()
 	chain, key, err := cert.GenerateSelfSignedCertKey(contract.Spec.Host, nil, nil)
 	require.NoError(t, err)
 	_, ca := pem.Decode(chain)
@@ -88,6 +88,13 @@ func TestClassContractRequiresPublicCA(t *testing.T) {
 		Data:       map[string][]byte{ref.Key: ca},
 	}
 	assert.NoError(t, checkPublicCA(ref, secret))
+	contract.Spec.AdminCredentialsSecretRef = v1.LocalCredentialsSecretRef{
+		Name: ref.Name, UsernameKey: ref.Key, PasswordKey: ref.Key,
+	}
+	assert.Contains(
+		t, contractProblems(server, contract, secret),
+		"caSecretRef and adminCredentialsSecretRef must name separate Secrets",
+	)
 	assert.ErrorContains(t, checkPublicCA(nil, secret), "caSecretRef")
 	assert.ErrorContains(t, checkPublicCA(ref, nil), ref.Name)
 

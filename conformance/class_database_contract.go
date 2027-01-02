@@ -94,6 +94,10 @@ func contractProblems(server *v1.DatabaseServer, contract *v1.DatabaseServerConf
 		problems = append(problems, fmt.Sprintf("port %d is not from 1 to 65535", spec.Port))
 	}
 
+	if spec.CASecretRef != nil && spec.CASecretRef.Name == spec.AdminCredentialsSecretRef.Name {
+		problems = append(problems, "caSecretRef and adminCredentialsSecretRef must name separate Secrets")
+	}
+
 	problems = append(
 		problems,
 		credentialsProblems(spec.AdminCredentialsSecretRef, "adminCredentialsSecretRef", secret)...,
