@@ -1600,6 +1600,55 @@ func TestVersionRestoredOwnership(t *testing.T) {
 	assert.Equal(t, components.DefaultImageRepository+":17", cluster.Spec.ImageName)
 }
 
+// TestVersionWithdrawalAliases covers a rename while a finalizer keeps the rollback contract visible.
+func TestVersionWithdrawalAliases(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Spec.DatabaseServerConfig = "renamed"
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	now := metav1.Now()
+	state := &components.Server{
+		DatabaseServer: server, Cluster: "orders-r1", SystemIdentifier: "first",
+		Recovery: &components.Recovery{
+			RequestID: "restore", Cluster: "orders-r1", PreviousCluster: server.Name, Contract: server.Name,
+			Result: v1.RecoveryResultCompleted, CompletedAt: &now,
+		},
+	}
+	require.NoError(t, state.WriteStatus())
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	foreign.Name = state.Cluster
+	prior := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	prior.Spec.Host = components.ReadWriteHost(state)
+	current := prior.DeepCopy()
+	current.Name = server.Spec.DatabaseServerConfig
+	prior.Spec.PITR = &v1.PITRCapability{LastRecovery: &v1.RecoveryOutcome{
+		RequestID: "restore", Result: v1.RecoveryResultCompleted, CompletedAt: now,
+	}}
+	prior.Finalizers = []string{"test.example.org/hold"}
+	other := current.DeepCopy()
+	other.Name = "different-host"
+	other.Spec.Host = "orders-r2-rw.shop.svc"
+	external := current.DeepCopy()
+	external.ObjectMeta = foreignClusterMeta(server, "other-server")
+	external.Name = "external"
+
+	c := versionClient(t, server, foreign, prior, current, other, external)
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)}
+	for range 2 {
+		_, err := versionReconciler(c).Reconcile(t.Context(), req)
+		require.NoError(t, err)
+	}
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(prior), prior))
+	assert.NotNil(t, prior.DeletionTimestamp)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(current), current)))
+	for _, kept := range []client.Object{other, external, foreign} {
+		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(kept), kept))
+		assert.Nil(t, kept.GetDeletionTimestamp())
+	}
+}
+
 // TestVersionForeignReplacement protects clients when a cluster name changes hands after a rollback.
 func TestVersionForeignReplacement(t *testing.T) {
 	t.Parallel()

@@ -19,6 +19,7 @@ package cloudnativepgserver
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -42,11 +43,11 @@ import (
 
 const eventActionUpgrade = "Upgrade"
 
-// foreignEndpoint identifies a foreign cluster and any owned contract that points to it.
+// foreignEndpoint identifies a foreign cluster and the contracts to check for that endpoint.
 type foreignEndpoint struct {
 	*conditions.PreCheckFailure
-	contract *v1.DatabaseServerConfig
-	cluster  string
+	contracts []v1.DatabaseServerConfig
+	cluster   string
 }
 
 // Unwrap exposes the failure that sets the Ready condition.
@@ -364,7 +365,7 @@ func (r *Reconciler) runningCluster(
 		}
 
 		endpoint = published.Name
-		active, err := r.clusterForContract(ctx, server, &published, cluster)
+		active, err := r.clusterForContract(ctx, server, &published, cluster, contracts.Items)
 		if err != nil {
 			return nil, err
 		}
@@ -432,6 +433,7 @@ func (r *Reconciler) clusterForContract(
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	cluster *cnpgv1.Cluster,
+	contracts []v1.DatabaseServerConfig,
 ) (*cnpgv1.Cluster, error) {
 	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
 	if name == "" {
@@ -504,7 +506,7 @@ func (r *Reconciler) clusterForContract(
 		}
 	}
 
-	return nil, &foreignEndpoint{PreCheckFailure: failure, contract: contract, cluster: name}
+	return nil, &foreignEndpoint{PreCheckFailure: failure, contracts: contracts, cluster: name}
 }
 
 func (r *Reconciler) withdrawForeignEndpoint(
@@ -512,7 +514,7 @@ func (r *Reconciler) withdrawForeignEndpoint(
 	server *components.Server,
 	endpoint *foreignEndpoint,
 ) error {
-	// Withdraw the contract last so a retry can still identify the cluster.
+	// Withdraw contracts last so a retry can still identify the cluster.
 	var schedule cnpgv1.ScheduledBackup
 	key := types.NamespacedName{Namespace: server.Namespace, Name: endpoint.cluster}
 	err := r.APIReader.Get(ctx, key, &schedule)
@@ -529,19 +531,26 @@ func (r *Reconciler) withdrawForeignEndpoint(
 		return err
 	}
 
-	if endpoint.contract == nil || !endpoint.contract.DeletionTimestamp.IsZero() {
-		return nil
-	}
-	if err := r.deleteOwned(ctx, endpoint.contract); err != nil {
-		return err
-	}
-	outcome := publishedOutcome(endpoint.contract)
-	if outcome != nil && outcome.Result == v1.RecoveryResultCompleted &&
-		endpoint.cluster != components.ClusterName(server) {
-		r.recordForeignRecoveryCluster(server, endpoint.contract, endpoint.cluster)
+	var errs []error
+	for i := range endpoint.contracts {
+		contract := &endpoint.contracts[i]
+		if !contract.DeletionTimestamp.IsZero() || !ownedByServer(server, contract) ||
+			components.ClusterFromReadWriteHost(server, contract.Spec.Host) != endpoint.cluster {
+			continue
+		}
+		if err := r.deleteOwned(ctx, contract); err != nil {
+			errs = append(errs, err)
+
+			continue
+		}
+		outcome := publishedOutcome(contract)
+		if outcome != nil && outcome.Result == v1.RecoveryResultCompleted &&
+			endpoint.cluster != components.ClusterName(server) {
+			r.recordForeignRecoveryCluster(server, contract, endpoint.cluster)
+		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) error {
