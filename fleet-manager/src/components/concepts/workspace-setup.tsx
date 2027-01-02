@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SETUP_ITEMS, setupItemOf, type SetupItem } from "../fleet/nav";
+import { draftErrors } from "../setup/environments/draft";
 import { Facts } from "./dashboard-parts";
 import {
   ResourceDetail,
@@ -195,13 +196,10 @@ function Environment({
   const protectedField =
     !!row && !git && !ownsColor && draft.color !== saved.color;
   const dirty = draft.color !== saved.color || draft.name !== saved.name;
-  const invalid = !/^#[a-f0-9]{6}$/i.test(draft.color)
-    ? "Enter a six-digit hex color."
-    : !/^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(draft.name)
-      ? "Enter a lowercase name with letters, digits or hyphens."
-      : !row && rows.some((item) => item.name === draft.name)
-        ? "That name already exists."
-        : "";
+  const invalid = draftErrors(
+    { name: draft.name, spec: { color: draft.color } },
+    { isNew: !row, taken: rows.map((item) => item.name) },
+  )[0]?.message;
   function reset() {
     setDraft(saved);
     allow(false);
@@ -261,7 +259,7 @@ function Environment({
                     className="size-3 rounded-sm"
                     style={{ background: saved.color }}
                   />
-                  {saved.color}
+                  {saved.color || "Default"}
                 </span>,
               ],
             ]}
@@ -331,7 +329,7 @@ function Environment({
         </label>
         {dirty && (
           <p className="text-muted">
-            Color · {saved.color} → {draft.color}
+            Color · {saved.color || "Default"} → {draft.color || "Default"}
           </p>
         )}
         {protectedField && (

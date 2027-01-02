@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { SETUP_ITEMS } from "../fleet/nav";
 import { Workspace } from "./workspace";
+import { sampleFleet } from "./workspace-fleet";
 
 afterEach(() => {
   cleanup();
@@ -331,6 +332,9 @@ it("allows a cleared Secret to be restored while listing is unavailable", async 
   await user.click(
     await screen.findByRole("menuitemradio", { name: "fleet-git" }),
   );
+  expect(
+    screen.getByRole("button", { name: "Git credentials Secret, fleet-git" }),
+  ).toBeTruthy();
   expect(branch).toHaveProperty("value", "main-draft");
 });
 
@@ -343,3 +347,41 @@ it("names the affected backup storage in the breadcrumb", async () => {
     "page",
   );
 });
+
+it("accepts a DNS name and an optional color but rejects an overlong environment name", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/new-environment" />);
+  const name = screen.getByRole("textbox", { name: "Name" });
+  const save = screen.getByRole("button", { name: "Save preview" });
+  await user.type(name, "a".repeat(64));
+  expect(save).toHaveProperty("disabled", true);
+  await user.clear(name);
+  await user.type(name, "eu.prod");
+  await user.clear(screen.getByRole("textbox", { name: "Color" }));
+  expect(save).toHaveProperty("disabled", false);
+});
+
+it("keeps a claim without a cluster visible without offering cluster actions", async () => {
+  const user = userEvent.setup();
+  render(<Workspace />);
+  expect(screen.queryByRole("link", { name: "team-intake/claims" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Pin team-intake/claims" }),
+  ).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: /^Status for team-intake\/claims/ }),
+  );
+  expect(screen.getByText(/Claim accepted/)).toBeTruthy();
+});
+
+it.each(["Normal", "Busy", "Partial"] as const)(
+  "assigns a namespace to one environment in the %s fleet",
+  (scenario) => {
+    const byNamespace = new Map<string, string>();
+    for (const { namespace, environment } of sampleFleet(scenario)) {
+      if (byNamespace.has(namespace))
+        expect(byNamespace.get(namespace)).toBe(environment);
+      byNamespace.set(namespace, environment);
+    }
+  },
+);

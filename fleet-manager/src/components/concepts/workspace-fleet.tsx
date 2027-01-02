@@ -47,32 +47,37 @@ export function sampleFleet(scenario: Scenario): FleetRow[] {
     scenario === "Loading"
   )
     return [];
+  const fleet = (scenario === "Busy" ? busyFleet : clusters).map((row) =>
+    row.name === "fulfillment"
+      ? { ...row, namespace: "team-fulfillment" }
+      : row,
+  );
   if (scenario === "Quiet")
-    return clusters.filter((row) => !row.issue).slice(0, 2);
-  if (scenario === "Busy") return busyFleet;
+    return fleet.filter((row) => !row.issue).slice(0, 2);
+  if (scenario === "Busy") return fleet;
   if (scenario === "Partial")
-    return clusters.map((row) =>
+    return fleet.map((row) =>
       row.issue === "memory" ? { ...row, issue: undefined } : row,
     );
   const rows: FleetRow[] = [
-    ...clusters,
-    { ...clusters[0], namespace: "team-west", environment: "Staging" },
+    ...fleet,
+    { ...fleet[0], namespace: "team-west", environment: "Staging" },
     {
-      ...clusters[0],
+      ...fleet[0],
       name: "warehouse",
       namespace: "team-east",
       environment: "No environment",
       mode: "Not managed",
     },
     {
-      ...clusters[0],
+      ...fleet[0],
       name: "claims",
       namespace: "team-intake",
       environment: "Development",
       mode: "Waiting for resources",
     },
     {
-      ...clusters[0],
+      ...fleet[0],
       name: "international-order-fulfillment-and-shipping",
       namespace: "team-logistics",
       environment: "Development",
@@ -313,17 +318,22 @@ function ClusterLine({
   togglePin,
 }: Pick<Props, "pins" | "togglePin"> & { row: FleetRow; scopeQuery: string }) {
   const [expanded, setExpanded] = useState(false);
+  const waiting = row.mode === "Waiting for resources";
   return (
     <div className={cn(styles.row, grid, "py-2")}>
       <div>
-        <WorkspaceLink
-          href={clusterPath(row) + scopeQuery}
-          aria-label={identity(row)}
-          className="inline-flex min-h-6 items-center gap-2 font-semibold text-text hover:underline"
-        >
-          <Box size={15} className="shrink-0 text-muted" />
-          {row.name}
-        </WorkspaceLink>
+        {waiting ? (
+          <span className="font-semibold text-text">{row.name}</span>
+        ) : (
+          <WorkspaceLink
+            href={clusterPath(row) + scopeQuery}
+            aria-label={identity(row)}
+            className="inline-flex min-h-6 items-center gap-2 font-semibold text-text hover:underline"
+          >
+            <Box size={15} className="shrink-0 text-muted" />
+            {row.name}
+          </WorkspaceLink>
+        )}
         <p className="text-xs text-muted">{row.namespace}</p>
         {row.mode && <p className="text-xs text-muted">{row.mode}</p>}
         {row.issue && (
@@ -356,16 +366,26 @@ function ClusterLine({
         {row.environment}
       </span>
       <span className="hidden @min-[740px]/content:block">
-        {row.version} · {row.mode === "Not managed" ? "None" : "standard"}
+        {waiting ? (
+          "Pending"
+        ) : (
+          <>
+            {row.version} · {row.mode === "Not managed" ? "None" : "standard"}
+          </>
+        )}
       </span>
       <span className="hidden @min-[740px]/content:block">
-        {row.issue === "backup"
-          ? "Failed"
-          : row.mode
-            ? "No backups"
-            : "10 hr ago"}
+        {waiting
+          ? "Pending"
+          : row.issue === "backup"
+            ? "Failed"
+            : row.mode
+              ? "No backups"
+              : "10 hr ago"}
       </span>
-      <PinButton id={identity(row)} pins={pins} togglePin={togglePin} />
+      {!waiting && (
+        <PinButton id={identity(row)} pins={pins} togglePin={togglePin} />
+      )}
       {expanded && (
         <div className="col-span-full py-2">
           <RowFacts row={row} />
@@ -486,7 +506,9 @@ export function WorkspaceFleet({
       </>
     );
   if (path.startsWith("/fleet/clusters/")) {
-    const row = rows.find((r) => clusterPath(r) === path);
+    const row = rows.find(
+      (r) => r.mode !== "Waiting for resources" && clusterPath(r) === path,
+    );
     if (!row)
       return (
         <>
