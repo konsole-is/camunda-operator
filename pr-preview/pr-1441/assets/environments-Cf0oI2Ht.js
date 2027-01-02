@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n){let t=n.status?.conditions?.find(n=>n.type===e);return t?.status===`False`?{ready:!1,message:t.message}:{ready:!0}}var e;function r(){return(r=n((()=>{e=`Ready`})))()}export{r as n,t};

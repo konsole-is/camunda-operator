@@ -1,4 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";import{n as e,t}from"./runtime-C8xLgfVL.js";import{t as r}from"./react-CZ2p1054.js";import{t as c}from"./jsx-runtime-CGaD2xCj.js";import{n as s,t as o}from"./preset-cards-sVIg43k2.js";import{a,i,n as l}from"./fixtures-AfmRRkeV.js";function u(n){let[e,t]=(0,f.useState)(n.value);return(0,d.jsx)(o,{...n,value:e,onChange:e=>{n.onChange?.(e),t(e)}})}var d,f,p,m,h,g;function _(){return(_=n((()=>{t(),d=c(),f=r(),l(),s(),e(),{fn:p}=__STORYBOOK_MODULE_TEST__,m={title:`create/PresetCards`,component:o,args:{presets:a,usage:new Map(Object.entries(i)),onChange:p()},render:n=>(0,d.jsx)(u,{...n},n.value)},h={name:`Three presets`,args:{value:`medium`}},g=[`ThreePresets`],h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
-  name: "Three presets",
-  args: { value: "medium" },
-}`,...h.parameters?.docs?.source}}}})))()}_();export{h as ThreePresets,g as __namedExportsOrder,m as default};
