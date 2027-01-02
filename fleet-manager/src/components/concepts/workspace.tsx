@@ -210,6 +210,7 @@ export function Workspace({
   const [pending, setPending] = useState(
     new Map<string, EnvironmentProposal>(),
   );
+  const [colors, setColors] = useState(new Map<string, string>());
   const files = Array.from(pending.values(), (change) => change.file);
   if (claimFile) files.unshift(claimFile);
   const rows = sampleFleet(sample);
@@ -317,7 +318,10 @@ export function Workspace({
         <Setup
           path={path}
           scenario={sample}
-          git={{
+          edits={{
+            colors,
+            apply: (name, color) =>
+              setColors((prev) => new Map(prev).set(name, color)),
             branch: settings.saved["git.repository"]
               ? settings.saved["git.branch"] ||
                 "the repository’s default branch"
@@ -479,15 +483,20 @@ export function Workspace({
                         }
                       >
                         <span
+                          style={{
+                            backgroundColor: colors.get(name.toLowerCase()),
+                          }}
                           className={cn(
                             "size-2 rounded-[2px]",
-                            name === "Production"
-                              ? "bg-info"
-                              : name === "Staging"
-                                ? "bg-[var(--violet)]"
-                                : name === "Development"
-                                  ? "bg-warn"
-                                  : "bg-muted",
+                            colors.get(name.toLowerCase()) === ""
+                              ? "bg-muted"
+                              : name === "Production"
+                                ? "bg-info"
+                                : name === "Staging"
+                                  ? "bg-[var(--violet)]"
+                                  : name === "Development"
+                                    ? "bg-warn"
+                                    : "bg-muted",
                           )}
                         />
                         {name}{" "}

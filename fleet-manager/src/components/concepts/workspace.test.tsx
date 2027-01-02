@@ -201,6 +201,10 @@ it("keeps ownership of the color after a direct save", async () => {
   );
   await user.click(screen.getByRole("button", { name: "Save preview" }));
   expect(screen.getByText("#af2255")).toBeTruthy();
+  const marker = screen
+    .getByRole("link", { name: "Production 4" })
+    .querySelector("span");
+  expect(marker?.style.backgroundColor).toBe("rgb(175, 34, 85)");
   await changeColor("#222222");
   expect(
     screen.queryByRole("checkbox", { name: "Take over these fields" }),

@@ -157,7 +157,9 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
 const back = { href: "/setup/environments", label: "Back to environments" };
 
 export type EnvironmentProposal = { color: string; file: string };
-type EnvironmentGit = {
+type EnvironmentEdits = {
+  colors: ReadonlyMap<string, string>;
+  apply: (name: string, color: string) => void;
   branch?: string;
   pending: ReadonlyMap<string, EnvironmentProposal>;
   push: (name: string, color: string) => void;
@@ -166,36 +168,39 @@ type EnvironmentGit = {
 function Environment({
   row,
   rows,
-  git,
+  edits,
   readOnly,
 }: {
   row?: ResourceRow;
   rows: ResourceRow[];
   readOnly: string;
-  git: EnvironmentGit;
+  edits: EnvironmentEdits;
 }) {
   const [saved, save] = useState({
     name: row?.name ?? "",
     color:
-      row?.name === "staging"
+      edits.colors.get(row?.name ?? "") ??
+      (row?.name === "staging"
         ? "#7145c9"
         : row?.name === "development"
           ? "#885304"
-          : "#285cbd",
+          : "#285cbd"),
   });
   const [draft, setDraft] = useState(saved);
   const [editing, edit] = useState(!row);
-  const [ownsColor, setOwnsColor] = useState(false);
   const [takeover, allow] = useState(false);
   const [result, report] = useState("");
   const protectedField =
-    !!row && !git.branch && !ownsColor && draft.color !== saved.color;
+    !!row &&
+    !edits.branch &&
+    !edits.colors.has(row.name) &&
+    draft.color !== saved.color;
   const dirty = draft.color !== saved.color || draft.name !== saved.name;
   const invalid = draftErrors(
     { name: draft.name, spec: { color: draft.color } },
     {
       isNew: !row,
-      taken: [...rows.map((item) => item.name), ...git.pending.keys()],
+      taken: [...rows.map((item) => item.name), ...edits.pending.keys()],
     },
   )[0]?.message;
   function reset() {
@@ -229,7 +234,7 @@ function Environment({
       </p>
     </ResourcePanel>
   );
-  const proposal = git.pending.get(draft.name);
+  const proposal = edits.pending.get(draft.name);
   if (!editing && proposal !== undefined)
     return (
       <ResourceDetail
@@ -295,8 +300,8 @@ function Environment({
     <ResourceEditor
       title={row ? "Edit environment" : "New environment"}
       description={
-        git.branch
-          ? "Preview a commit to " + git.branch + ". GitOps applies it later."
+        edits.branch
+          ? "Preview a commit to " + edits.branch + ". GitOps applies it later."
           : "Preview a direct change to Kubernetes."
       }
       back={back}
@@ -311,12 +316,12 @@ function Environment({
       onReset={reset}
       feedback={result && !dirty ? <p role="status">{result}</p> : undefined}
       onSave={() => {
-        if (git.branch) {
-          git.push(draft.name, draft.color);
+        if (edits.branch) {
+          edits.push(draft.name, draft.color);
           edit(false);
           return;
         }
-        if (takeover) setOwnsColor(true);
+        if (row) edits.apply(row.name, draft.color);
         save(draft);
         report("Saved in this preview.");
         allow(false);
@@ -380,13 +385,13 @@ function Environment({
 function Resources({
   item,
   path,
-  git,
+  edits,
   scenario,
   retry,
 }: {
   item: SetupItem;
   path: string;
-  git: EnvironmentGit;
+  edits: EnvironmentEdits;
   scenario: Scenario;
   retry: () => void;
 }) {
@@ -439,7 +444,7 @@ function Resources({
         key={path}
         row={row}
         rows={rows}
-        git={git}
+        edits={edits}
         readOnly={readOnly}
       />
     );
@@ -479,13 +484,13 @@ function Resources({
 
 export function Setup({
   path,
-  git,
+  edits,
   scenario,
   settings,
   retry,
 }: {
   path: string;
-  git: EnvironmentGit;
+  edits: EnvironmentEdits;
   scenario: Scenario;
   settings: ReactNode;
   retry: () => void;
@@ -497,7 +502,7 @@ export function Setup({
     <Resources
       key={path}
       item={item}
-      git={git}
+      edits={edits}
       path={path}
       scenario={scenario}
       retry={retry}

@@ -71,7 +71,21 @@ export const Local: Story = {
 };
 export const Collapsed: Story = {
   name: "Collapsed navigation",
-  args: { collapsed: true },
+  play: async ({ canvasElement, args }) => {
+    if (args.collapsed || !atStart(args.initialPath, "/fleet")) return;
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole("button", { name: "Toggle navigation" });
+    const mobile = canvasElement.clientWidth < 1024;
+    if (mobile) await userEvent.click(toggle);
+    const rail = canvas.getByRole("navigation", { name: "Workspace" });
+    await expect(rail).toBeVisible();
+    await userEvent.click(
+      mobile
+        ? canvas.getByRole("button", { name: "Close navigation" })
+        : toggle,
+    );
+    await expect(rail).not.toBeVisible();
+  },
 };
 export const Navigation: Story = {
   name: "Keyboard navigation",
