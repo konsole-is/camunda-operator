@@ -66,7 +66,8 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		explicit = true
 	}
 
-	current := cmp.Or(server.Status.Version, cluster.Annotations[components.ConfirmedVersionAnnotation], initial)
+	confirmed := cluster.Annotations[components.ConfirmedVersionAnnotation]
+	current := cmp.Or(server.Status.Version, confirmed, initial)
 	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
 	}
@@ -86,7 +87,10 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 	server.Status.InitialVersion = initial
 	server.Status.InitialVersionExplicit = explicit
-	if data != nil && data.MajorVersion > 0 {
+
+	// CloudNativePG fills PGDataImageInfo from the image before any pod
+	// starts. Only an instance can report the first system identifier.
+	if data != nil && data.MajorVersion > 0 && (cluster.Status.SystemID != "" || confirmed == current) {
 		server.Status.Version = strconv.Itoa(data.MajorVersion)
 	}
 

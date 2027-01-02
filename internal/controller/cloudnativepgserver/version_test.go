@@ -104,10 +104,12 @@ func TestRestoreVersionFromProvider(t *testing.T) {
 		name    string
 		cluster string
 		data    *cnpgv1.ImageInfo
+		id      string
 		want    string
 	}{
-		{"before startup", "orders", nil, ""},
-		{"after recovery", "orders-r1", &cnpgv1.ImageInfo{MajorVersion: 17}, "17"},
+		{"before startup", "orders", nil, "", ""},
+		{"image selected before startup", "orders", &cnpgv1.ImageInfo{MajorVersion: 17}, "", ""},
+		{"after recovery", "orders-r1", &cnpgv1.ImageInfo{MajorVersion: 17}, "recovered", "17"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -115,7 +117,7 @@ func TestRestoreVersionFromProvider(t *testing.T) {
 			cluster := &cnpgv1.Cluster{
 				ObjectMeta: ownedClusterMeta(server),
 				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
-				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: tc.data},
+				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: tc.data, SystemID: tc.id},
 			}
 			cluster.Name = tc.cluster
 			cluster.Annotations = map[string]string{
@@ -919,7 +921,7 @@ func TestVersionObservationRequiresOwnership(t *testing.T) {
 			c := versionClient(t, &cnpgv1.Cluster{
 				ObjectMeta: tt.meta,
 				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:16"},
-				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 16}},
+				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 16}, SystemID: "123"},
 			})
 
 			require.NoError(t, versionReconciler(c).observeVersion(t.Context(), server))

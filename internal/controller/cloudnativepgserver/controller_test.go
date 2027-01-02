@@ -2590,6 +2590,11 @@ var _ = Describe("CloudNativePG server controller", func() {
 			Expect(cluster.Spec.ImageName).To(HaveSuffix(":17"))
 
 			By("changing the default before the first pod starts")
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
+				cluster.Status.PGDataImageInfo = &cnpgv1.ImageInfo{Image: cluster.Spec.ImageName, MajorVersion: 17}
+				g.Expect(k8sClient.Status().Update(ctx, &cluster)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
 			setDefault("18")
 			reconcileAgain(server, 2)
 			Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
