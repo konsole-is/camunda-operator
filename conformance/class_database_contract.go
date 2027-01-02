@@ -22,6 +22,8 @@ import (
 	"fmt"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -32,7 +34,41 @@ func checkClassContract(ctx context.Context, s *classSuite) error {
 		s,
 		func(contract *v1.DatabaseServerConfig) string { return contract.Spec.AdminCredentialsSecretRef.Name },
 		contractProblems,
+		func(ctx context.Context, contract *v1.DatabaseServerConfig) error {
+			ref := contract.Spec.CASecretRef
+			if ref == nil || ref.Name == "" {
+				return checkPublicCA(ref, nil)
+			}
+
+			var secret corev1.Secret
+			key := client.ObjectKey{Namespace: contract.Namespace, Name: ref.Name}
+			if err := s.client.Get(ctx, key, &secret); err != nil {
+				if apierrors.IsNotFound(err) {
+					return checkPublicCA(ref, nil)
+				}
+				return fmt.Errorf("getting the CA Secret %s: %w", key, err)
+			}
+
+			return checkPublicCA(ref, &secret)
+		},
 	)
+}
+
+func checkPublicCA(ref *v1.LocalSecretKeyRef, secret *corev1.Secret) error {
+	if ref == nil || ref.Name == "" || ref.Key == "" {
+		return errors.New("caSecretRef must name a Secret and a key")
+	}
+	if secret == nil {
+		return fmt.Errorf("the Secret %s of caSecretRef does not exist", ref.Name)
+	}
+	if len(secret.Data) != 1 {
+		return fmt.Errorf("the Secret %s must contain only the public CA bundle under %s", ref.Name, ref.Key)
+	}
+	if _, err := v1.ParsePostgresCA(secret.Data[ref.Key]); err != nil {
+		return fmt.Errorf("the CA bundle in Secret %s under %s is invalid: %w", ref.Name, ref.Key, err)
+	}
+
+	return nil
 }
 
 // contractProblems lists where contract differs from what the guide asks of

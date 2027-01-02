@@ -94,6 +94,21 @@ describe("contractFacts", () => {
     });
   });
 
+  it("shows the PostgreSQL CA Secret and key, or explains what is missing", () => {
+    const caSecretRef = { name: "pg-roots", key: "roots.pem" };
+    const facts = contractFacts({
+      ...server,
+      spec: { ...server.spec, caSecretRef },
+    });
+    expect(fact(facts, "CA certificate")?.secret).toEqual({
+      name: "pg-roots",
+      keys: [["Key", "roots.pem"]],
+    });
+    expect(fact(contractFacts(server), "CA certificate")?.value).toBe(
+      "Missing Secret reference",
+    );
+  });
+
   it("shows admin credentials as a name, a username key, and a password key, with the defaults", () => {
     expect(fact(contractFacts(server), "Admin credentials")).toEqual({
       label: "Admin credentials",

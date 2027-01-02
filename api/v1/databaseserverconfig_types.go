@@ -158,7 +158,7 @@ type PITRCapability struct {
 }
 
 // DatabaseServerConfigSpec describes a database server: the engine, the
-// endpoint, the admin credentials, and the point-in-time recovery
+// endpoint, the admin credentials, the server CA, and the point-in-time recovery
 // capability.
 type DatabaseServerConfigSpec struct {
 	// Engine is the database engine of the server. See DatabaseEngine for
@@ -176,6 +176,13 @@ type DatabaseServerConfigSpec struct {
 	// database and the roles of a Database. The Secret is in the namespace of
 	// this contract.
 	AdminCredentialsSecretRef LocalCredentialsSecretRef `json:"adminCredentialsSecretRef"`
+	// CASecretRef names a Secret and key in this namespace with one or more
+	// public certificate authority (CA) certificates in PEM format. Supply it
+	// for an external server. Keep private keys out of the bundle.
+	// A managed server removes the reference when it loses trust in its CA.
+	// Without this reference the contract reports Ready=False.
+	// +optional
+	CASecretRef *LocalSecretKeyRef `json:"caSecretRef,omitempty"`
 	// PITR declares the point-in-time recovery capability of the server.
 	// +optional
 	PITR *PITRCapability `json:"pitr,omitempty"`
@@ -243,7 +250,7 @@ type DatabaseServerConfigStatus struct {
 	// +optional
 	ProbedSecretVersion string `json:"probedSecretVersion,omitempty"`
 	// Conditions represent the current validation state. The Ready condition
-	// has the reasons Healthy, MissingSecret, or ConnectionFailed.
+	// has the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.
 	// +listType=map
 	// +listMapKey=type
 	// +optional
@@ -259,7 +266,7 @@ type DatabaseServerConfigStatus struct {
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
 // DatabaseServerConfig is the contract CRD that describes a database server:
-// the engine, the endpoint, the admin credentials, and the point-in-time
+// the engine, the endpoint, the admin credentials, the server CA, and the point-in-time
 // recovery capability. The operator creates databases on the server and
 // validates the declared capabilities. A consumer reads it in its own
 // namespace. Thus all the RDBMS resources of a cluster are in the namespace

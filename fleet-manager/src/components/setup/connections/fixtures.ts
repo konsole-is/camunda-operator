@@ -159,6 +159,7 @@ export function connectionFixtures(): ConnectionSources {
         host: "pg.team-a",
         port: 5432,
         adminCredentialsSecretRef: { name: "postgres-admin" },
+        caSecretRef: { name: "postgres-ca", key: "ca.crt" },
       },
       status: {
         conditions: ready(

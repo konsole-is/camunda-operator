@@ -18,6 +18,7 @@ package cloudnativepgserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
@@ -791,8 +793,21 @@ func (r *Reconciler) completeRecovery(
 	// republished, and the observed generation with the identity says the
 	// probe answered for that endpoint rather than for the one before it.
 	if contract.Spec.Host != components.ReadWriteHost(server) ||
+		contract.Spec.CASecretRef == nil ||
 		contract.Status.ObservedGeneration != contract.Generation ||
 		contract.Status.SystemIdentifier == "" {
+		return true, nil
+	}
+
+	public, err := r.publishServerCA(ctx, server, &recovered)
+	if err != nil {
+		var failure *conditions.PreCheckFailure
+		if errors.As(err, &failure) {
+			return true, nil
+		}
+		return false, err
+	}
+	if public == nil || *contract.Spec.CASecretRef != *public {
 		return true, nil
 	}
 

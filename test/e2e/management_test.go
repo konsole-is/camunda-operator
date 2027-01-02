@@ -346,6 +346,15 @@ var _ = Describe("CamundaManagementCluster with Keycloak", Ordered, Label(utils.
 			"delete", "secret", mcClusterSecretName, mcMoveAPISecretName,
 			"-n", mcKeycloakNamespace, "--ignore-not-found",
 		)
+		_, _ = utils.Kubectl(
+			"delete",
+			"secret",
+			postgresCASecret,
+			postgresTLSSecret,
+			"-n",
+			mcKeycloakNamespace,
+			"--ignore-not-found",
+		)
 		for _, manifest := range []string{"postgres.yaml", "smtp.yaml"} {
 			_, _ = utils.Kubectl(
 				"delete", "-n", mcKeycloakNamespace, "-f", "test/e2e/testdata/"+manifest,
@@ -1428,9 +1437,10 @@ func databaseServer(name, namespace string) *v1.DatabaseServerConfig {
 		TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
 		Spec: v1.DatabaseServerConfigSpec{
-			Engine: v1.DatabaseEnginePostgres,
-			Host:   postgresService + "." + namespace + ".svc",
-			Port:   5432,
+			Engine:      v1.DatabaseEnginePostgres,
+			Host:        postgresService + "." + namespace + ".svc",
+			CASecretRef: &v1.LocalSecretKeyRef{Name: postgresCASecret, Key: "ca.crt"},
+			Port:        5432,
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name:        postgresAdminSecret,
 				UsernameKey: "username",
@@ -1456,6 +1466,7 @@ func managementDatabase(name, serverRef, namespace, databaseName string) *v1.Dat
 // deployBackingServices runs the PostgreSQL server and the SMTP sink of a
 // management flow in namespace and waits for both.
 func deployBackingServices(namespace string) {
+	writePostgresCertificates(namespace)
 	for _, manifest := range []string{"postgres.yaml", "smtp.yaml"} {
 		_, err := utils.Kubectl("apply", "-n", namespace, "-f", "test/e2e/testdata/"+manifest)
 		Expect(err).NotTo(HaveOccurred())

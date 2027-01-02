@@ -35,9 +35,8 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
-// contractTaken says why the DatabaseServerConfig that the resolved values
-// name is not this server's to publish, and returns the empty string when it is: the
-// object does not exist, or this server controls it.
+// publishedContract returns the contract this server controls, or a reason
+// to block publication when someone else holds the name.
 //
 // A contract that exists and carries no controller is taken, the way a
 // CloudNativePG cluster of the same shape is: it is the bring-your-own-server
@@ -50,13 +49,13 @@ import (
 // contract sits behind the superuser Secret, and a blocked resource stops
 // every resource after it, so a server still waiting for that Secret would
 // report the wait and never the holder.
-func (r *Reconciler) contractTaken(
+func (r *Reconciler) publishedContract(
 	ctx context.Context,
 	server *components.Server,
 	values components.Resolved,
-) (string, error) {
+) (*v1.DatabaseServerConfig, string, error) {
 	if values.DatabaseServerConfig == "" {
-		return "", nil
+		return nil, "", nil
 	}
 
 	key := types.NamespacedName{Namespace: server.Namespace, Name: values.DatabaseServerConfig}
@@ -64,10 +63,10 @@ func (r *Reconciler) contractTaken(
 	var contract v1.DatabaseServerConfig
 	if err := r.APIReader.Get(ctx, key, &contract); err != nil {
 		if apierrors.IsNotFound(err) {
-			return "", nil
+			return nil, "", nil
 		}
 
-		return "", fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
+		return nil, "", fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
 	}
 
 	// The controller reference alone, not ownedByServer. A contract that
@@ -75,10 +74,10 @@ func (r *Reconciler) contractTaken(
 	// it against ourselves would name this server as its own holder.
 	holder := metav1.GetControllerOf(&contract)
 	if holder != nil && holder.UID == server.UID {
-		return "", nil
+		return &contract, "", nil
 	}
 
-	return components.ContractTakenMessage(values.DatabaseServerConfig, holder), nil
+	return nil, components.ContractTakenMessage(values.DatabaseServerConfig, holder), nil
 }
 
 // archiveTaken says why the Barman Cloud ObjectStore of the name the server

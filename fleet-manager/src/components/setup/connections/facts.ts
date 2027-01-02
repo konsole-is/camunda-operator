@@ -93,6 +93,9 @@ export function contractFacts(contract: ContractObject): Fact[] {
           label: "Admin credentials",
           secret: userPassword(contract.spec.adminCredentialsSecretRef),
         },
+        contract.spec.caSecretRef
+          ? caFact(contract.spec.caSecretRef)
+          : value("CA certificate", "Missing Secret reference"),
         ...pitrFacts(contract.spec.pitr),
       ]);
     case "DatabaseConfig":
@@ -239,14 +242,15 @@ function searchFacts(spec: SearchConfig["spec"]): Fact[] {
     },
     value("Snapshot repository", spec.snapshotRepository),
     { label: "Credentials", secret: userPassword(spec.credentialsSecretRef) },
-    spec.caSecretRef && {
-      label: "CA certificate",
-      secret: {
-        name: spec.caSecretRef.name,
-        keys: [["Key", spec.caSecretRef.key]],
-      },
-    },
+    spec.caSecretRef && caFact(spec.caSecretRef),
   ]);
+}
+
+function caFact(ref: { name: string; key: string }): Fact {
+  return {
+    label: "CA certificate",
+    secret: { name: ref.name, keys: [["Key", ref.key]] },
+  };
 }
 
 // The defaults of LocalCredentialsSecretRef in api/v1/common_types.go.

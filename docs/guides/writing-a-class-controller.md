@@ -165,6 +165,10 @@ The class `cloudnative-pg` asks CloudNativePG with a dry run of the apply of its
 
 Publish a [DatabaseServerConfig](../crds/databaseserverconfig.md) with the name of `spec.databaseServerConfig`, in the namespace of the server. It carries `engine: postgres`, the host, the port, and `adminCredentialsSecretRef`. That Secret is in the same namespace, with the keys `username` and `password`. Make the server the controller owner of the contract, so the contract goes with the server.
 
+Verify the server certificate against the endpoint and CA. Publish a separate Secret in the same namespace with one key, `ca.crt`. Put only public CA certificates in PEM format in that key. Never publish a private key. Set `spec.caSecretRef` on the contract to that Secret and key. The `CLASS-CONTRACT` check reads this bundle.
+
+Publish a new copy before you switch CAs. Keep earlier copies for clients that still use them. During recovery, publish the new endpoint, admin credentials and CA reference in one apply. If verification fails, withdraw the CA reference and keep the recovery records.
+
 Apply only the fields that you own, with server-side apply and a field manager of your own. Never replace the whole object. A `PointInTimeRestore` writes `spec.recovery` on the same contract with its own field manager, `camunda-operator/pointintimerestore-recovery`. A replace erases that request.
 
 ```yaml
@@ -179,6 +183,9 @@ spec:
   port: 5432
   adminCredentialsSecretRef:
     name: orders-pg-admin
+  caSecretRef:
+    name: orders-pg-ca
+    key: ca.crt
 ```
 
 Do not write a contract of that name that another owner holds. The class `cloudnative-pg` then reports the reason `ContractTaken`. When `spec.databaseServerConfig` changes, publish the contract under the new name and remove the old one. Do not remove a contract while a recovery runs. After the recovery, keep the contract that `status.recovery.contract` names, because a `PointInTimeRestore` reads the answer from it.
@@ -263,7 +270,7 @@ The checks run against a cluster that has these parts:
 
 The run creates one server from your template, and that server starts a database. It also creates a copy of your class, and a class of the controller `conformance.camunda.io/unserved`. When your class has `parametersRef`, the copy names settings that do not exist. The other servers of the run are servers that your class must refuse or leave alone. Each object carries the label `conformance.camunda.io/run`. At the end, the run deletes every object that it created. When the namespace is missing, the run creates it and deletes it at the end. A namespace that exists stays.
 
-The checks write a recovery request on the contract of the server, under the field manager `plugin-conformance/recovery`. They read the Secret of the contract, and they delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:
+The checks write a recovery request on the contract of the server, under the field manager `plugin-conformance/recovery`. They read the admin credentials and CA Secrets. They also delete what a deleted server of the run left behind. They use these rights, which a cluster admin has:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -400,7 +407,7 @@ The run runs the checks in this order:
 | `CLASS-SIZE-FORM` | A server that sets only the other size form gets Ready=False with the reason SizeFormMissing, and the message names the size form of the class. | Yes |
 | `CLASS-SETTINGS-MISSING` | A server of the copy of the class, whose settings are missing, gets Ready=False with the reason ClassNotAccepted. | Yes |
 | `CLASS-OWN-ONLY` | A class of another controller, its server, and a server of a missing class get no status, finalizer, contract, or event in the quiet window. | No |
-| `CLASS-CONTRACT` | The DatabaseServerConfig of `spec.databaseServerConfig` has the server as controller owner, engine postgres, a host, a port, and a Secret with the admin credentials. Its `pitr` matches `spec.pitr`. | No |
+| `CLASS-CONTRACT` | The server controls the contract named by `spec.databaseServerConfig`. It names the engine, host, port, admin credentials and a separate Secret with only public CA certificates. Its `pitr` matches `spec.pitr`. | No |
 | `CLASS-CONTRACT-REACHABLE` | The operator reaches the server through the contract: the contract gets Ready=True for its generation, and a `status.systemIdentifier`. | Yes |
 | `CLASS-CONTRACT-RENAME` | After a change of `spec.databaseServerConfig`, the contract of the new name has the server as controller owner. The contract of the old name is gone. | No |
 | `CLASS-RESTORE-SPAN` | `status.reachableFrom` is set and not later than now. `status.reachableUntil` is unset, or between `reachableFrom` and now. `status.objectStorageRefs` holds the bucket of `spec.backupStorage`, or `status.ignoredFields` holds `backupStorage`. | Yes |

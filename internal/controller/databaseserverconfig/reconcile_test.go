@@ -70,12 +70,15 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 	require.NoError(t, corev1.AddToScheme(scheme))
 	require.NoError(t, v1.AddToScheme(scheme))
 
+	bundle, err := caBundle()
+	require.NoError(t, err)
 	cfg := &v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "dbsc", Namespace: "databases"},
 		Spec: v1.DatabaseServerConfigSpec{
-			Engine: v1.DatabaseEnginePostgres,
-			Host:   "postgres.databases.svc",
-			Port:   5432,
+			Engine:      v1.DatabaseEnginePostgres,
+			CASecretRef: &v1.LocalSecretKeyRef{Name: "pg-ca", Key: "roots.pem"},
+			Host:        "postgres.databases.svc",
+			Port:        5432,
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name: "admin-creds", UsernameKey: "username", PasswordKey: "password",
 			},
@@ -87,7 +90,7 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 	}
 	live := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithObjects(cfg, secret).
+		WithObjects(cfg, secret, caSecret(cfg.Namespace, bundle)).
 		WithStatusSubresource(&v1.DatabaseServerConfig{}).
 		Build()
 
@@ -120,7 +123,7 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 		},
 	}
 
-	_, err := reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+	_, err = reconciler.Reconcile(ctx, ctrl.Request{NamespacedName: key})
 	require.NoError(t, err)
 
 	var got v1.DatabaseServerConfig

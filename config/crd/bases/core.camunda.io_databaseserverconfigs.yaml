@@ -32,7 +32,7 @@ spec:
       openAPIV3Schema:
         description: |-
           DatabaseServerConfig is the contract CRD that describes a database server:
-          the engine, the endpoint, the admin credentials, and the point-in-time
+          the engine, the endpoint, the admin credentials, the server CA, and the point-in-time
           recovery capability. The operator creates databases on the server and
           validates the declared capabilities. A consumer reads it in its own
           namespace. Thus all the RDBMS resources of a cluster are in the namespace
@@ -82,6 +82,26 @@ spec:
                     minLength: 1
                     type: string
                 required:
+                - name
+                type: object
+              caSecretRef:
+                description: |-
+                  CASecretRef names a Secret and key in this namespace with one or more
+                  public certificate authority (CA) certificates in PEM format. Supply it
+                  for an external server. Keep private keys out of the bundle.
+                  A managed server removes the reference when it loses trust in its CA.
+                  Without this reference the contract reports Ready=False.
+                properties:
+                  key:
+                    description: Key is the key in the Secret that holds the value.
+                    minLength: 1
+                    type: string
+                  name:
+                    description: Name is the name of the Secret that holds the value.
+                    minLength: 1
+                    type: string
+                required:
+                - key
                 - name
                 type: object
               engine:
@@ -241,7 +261,7 @@ spec:
               conditions:
                 description: |-
                   Conditions represent the current validation state. The Ready condition
-                  has the reasons Healthy, MissingSecret, or ConnectionFailed.
+                  has the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.

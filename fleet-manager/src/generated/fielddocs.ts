@@ -4386,6 +4386,18 @@ export const fieldDocs: FieldDocs = {
         "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
         "anchor": "#localcredentialssecretref"
       },
+      "spec.caSecretRef": {
+        "description": "CASecretRef names a Secret and key in this namespace with one or more\npublic certificate authority (CA) certificates in PEM format. Supply it\nfor an external server. Keep private keys out of the bundle.\nA managed server removes the reference when it loses trust in its CA.\nWithout this reference the contract reports Ready=False.",
+        "anchor": "#databaseserverconfigspec"
+      },
+      "spec.caSecretRef.key": {
+        "description": "Key is the key in the Secret that holds the value.",
+        "anchor": "#localsecretkeyref"
+      },
+      "spec.caSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the value.",
+        "anchor": "#localsecretkeyref"
+      },
       "spec.engine": {
         "description": "Engine is the database engine of the server. See DatabaseEngine for\nthe accepted values.",
         "anchor": "#databaseserverconfigspec"
@@ -4463,7 +4475,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, or ConnectionFailed.",
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.",
         "anchor": "#databaseserverconfigstatus"
       },
       "status.observedGeneration": {

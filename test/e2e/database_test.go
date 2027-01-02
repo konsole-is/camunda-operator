@@ -20,12 +20,15 @@ limitations under the License.
 package e2e
 
 import (
+	"encoding/pem"
 	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/cert"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/test/utils"
@@ -38,6 +41,8 @@ const (
 	// DatabaseServerConfig that describes that server.
 	postgresService     = "postgres"
 	postgresAdminSecret = "postgres-admin"
+	postgresTLSSecret   = "postgres-tls"
+	postgresCASecret    = "postgres-ca"
 	dbServer            = "camunda-postgres"
 	// dbName is the Database CR; dbDatabaseName is the logical database and
 	// the application role it bootstraps.
@@ -59,15 +64,39 @@ const (
 	searchResource    = "searchconfigs.core.camunda.io"
 )
 
+// The server mounts its own key. The contract points to a separate Secret
+// with only the public CA that signed the certificate for this Service.
+func writePostgresCertificates(namespace string) {
+	chain, key, err := cert.GenerateSelfSignedCertKey(postgresService+"."+namespace+".svc", nil, nil)
+	Expect(err).NotTo(HaveOccurred())
+	leaf, ca := pem.Decode(chain)
+	Expect(leaf).NotTo(BeNil())
+	_, err = v1.ParsePostgresCA(ca)
+	Expect(err).NotTo(HaveOccurred())
+
+	Expect(apply(&corev1.Secret{
+		TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"},
+		ObjectMeta: metav1.ObjectMeta{Name: postgresTLSSecret, Namespace: namespace},
+		Type:       corev1.SecretTypeTLS,
+		Data:       map[string][]byte{corev1.TLSCertKey: chain, corev1.TLSPrivateKeyKey: key},
+	})).To(Succeed())
+	Expect(apply(&corev1.Secret{
+		TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"},
+		ObjectMeta: metav1.ObjectMeta{Name: postgresCASecret, Namespace: namespace},
+		Data:       map[string][]byte{"ca.crt": ca},
+	})).To(Succeed())
+}
+
 var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 	var (
 		server = &v1.DatabaseServerConfig{
 			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
 			ObjectMeta: metav1.ObjectMeta{Name: dbServer, Namespace: dbNamespace},
 			Spec: v1.DatabaseServerConfigSpec{
-				Engine: v1.DatabaseEnginePostgres,
-				Host:   postgresService + "." + dbNamespace + ".svc",
-				Port:   5432,
+				Engine:      v1.DatabaseEnginePostgres,
+				Host:        postgresService + "." + dbNamespace + ".svc",
+				CASecretRef: &v1.LocalSecretKeyRef{Name: postgresCASecret, Key: "ca.crt"},
+				Port:        5432,
 				AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 					Name:        postgresAdminSecret,
 					UsernameKey: "username",
@@ -94,6 +123,7 @@ var _ = Describe("Database", Ordered, Label(utils.LabelDatabase), func() {
 		Expect(err).NotTo(HaveOccurred())
 
 		By("deploying PostgreSQL")
+		writePostgresCertificates(dbNamespace)
 		_, err = utils.Kubectl("apply", "-n", dbNamespace, "-f", "test/e2e/testdata/postgres.yaml")
 		Expect(err).NotTo(HaveOccurred())
 		_, err = utils.Kubectl(

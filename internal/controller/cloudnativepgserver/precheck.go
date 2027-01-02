@@ -38,6 +38,8 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
+	// Only the cluster this server controls can supply the certificates.
+	cluster *cnpgv1.Cluster
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -198,10 +200,11 @@ func (r *Reconciler) preCheck(
 
 	// After every hold above, because a held recovery keeps the server on the
 	// contract that the record names and the name is read for that contract.
-	taken, err := r.contractTaken(ctx, server, resolved.values)
+	published, taken, err := r.publishedContract(ctx, server, resolved.values)
 	if err != nil {
 		return resolved, err
 	}
+	resolved.published = published
 	resolved.contractTaken = taken
 
 	// Here rather than beside the read of the cluster, which waits for the
@@ -326,7 +329,7 @@ func (r *Reconciler) readDerivedCluster(
 
 	controller := metav1.GetControllerOf(&cluster)
 	if controller != nil && controller.UID == server.UID {
-		return derivedCluster{outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
+		return derivedCluster{cluster: &cluster, outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
 	}
 
 	return derivedCluster{taken: components.ClusterTakenMessage(name, controller)}, nil

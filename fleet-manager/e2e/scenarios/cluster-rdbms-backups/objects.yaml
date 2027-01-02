@@ -2787,6 +2787,9 @@ metadata:
           f:name: {}
           f:passwordKey: {}
           f:usernameKey: {}
+        f:caSecretRef:
+          f:key: {}
+          f:name: {}
         f:engine: {}
         f:host: {}
         f:pitr:
@@ -2824,6 +2827,9 @@ spec:
     name: postgres-admin
     passwordKey: password
     usernameKey: username
+  caSecretRef:
+    key: ca.crt
+    name: postgres-ca
   engine: postgres
   host: 127.0.0.1
   pitr:
@@ -10418,6 +10424,26 @@ metadata:
   name: postgres-admin
   namespace: team-a
   uid: 7ee83a2d-7fbd-5c48-9f44-bc85d10284bb
+type: Opaque
+---
+apiVersion: v1
+data:
+  ca.crt: c2NlbmFyaW8=
+kind: Secret
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:stringData:
+        f:ca.crt: {}
+    manager: kubectl
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: postgres-ca
+  namespace: team-a
+  uid: 5ac183e3-ab05-5b7a-8b12-cfcec7cf4256
 type: Opaque
 ---
 apiVersion: v1

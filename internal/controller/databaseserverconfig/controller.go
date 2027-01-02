@@ -68,7 +68,7 @@ const (
 )
 
 // DatabaseServerConfigReconciler validates DatabaseServerConfig contracts. It
-// checks the admin credentials Secret reference, reaches the server with those
+// checks the CA bundle and admin credentials, reaches the server with those
 // credentials, and publishes the major version and the system identifier that
 // the server reports. It never provisions anything.
 type DatabaseServerConfigReconciler struct {
@@ -127,7 +127,8 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 }
 
 // validate runs the documented checks of the contract and returns the Ready
-// condition and the time until the next check. If the admin credentials do
+// condition and the time until the next check. A missing CA reference or an
+// invalid bundle reports InvalidReference. If the CA or admin credentials do
 // not resolve, the reason is MissingSecret. If the server does not answer
 // them, the reason is ConnectionFailed and the next check is after
 // connectionRetryInterval. When the server answers, the reason is Healthy and
@@ -159,6 +160,12 @@ func (r *DatabaseServerConfigReconciler) validate(
 		cfg.Status.ProbedSecretName = ""
 		cfg.Status.ProbedSecretKeys = ""
 		cfg.Status.ProbedSecretVersion = ""
+	}
+
+	if failure, err := r.validateCA(ctx, cfg); err != nil {
+		return metav1.Condition{}, 0, err
+	} else if failure != nil {
+		return conditions.Failed(cfg, failure), 0, nil
 	}
 
 	ref := cfg.Spec.AdminCredentialsSecretRef
@@ -216,6 +223,41 @@ func (r *DatabaseServerConfigReconciler) validate(
 		"Reached the server. It runs PostgreSQL "+major,
 		cfg.Generation,
 	), probeInterval, nil
+}
+
+func (r *DatabaseServerConfigReconciler) validateCA(
+	ctx context.Context,
+	cfg *v1.DatabaseServerConfig,
+) (*conditions.PreCheckFailure, error) {
+	ref := cfg.Spec.CASecretRef
+	endpoint := probedEndpoint(cfg)
+	if ref == nil {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "Set spec.caSecretRef to the Secret and key with the CA certificates for " + endpoint,
+		}, nil
+	}
+
+	key := client.ObjectKey{Namespace: cfg.Namespace, Name: ref.Name}
+	secret, msg, err := secretref.Get(ctx, r.APIReader, key, ref.Key)
+	if err != nil {
+		return nil, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+	}
+	if msg != "" {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonMissingSecret,
+			Message: "CA for " + endpoint + ": " + msg,
+		}, nil
+	}
+
+	if _, err := v1.ParsePostgresCA(secret.Data[ref.Key]); err != nil {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("CA for %s in Secret %s key %q: %v", endpoint, key, ref.Key, err),
+		}, nil
+	}
+
+	return nil, nil
 }
 
 // probeIsFresh reports whether the recorded probe still stands for cfg as it
@@ -332,9 +374,12 @@ func (r *DatabaseServerConfigReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		context.Background(), &v1.DatabaseServerConfig{},
 		databaseServerConfigSecretRefsField, func(o client.Object) []string {
 			cfg := o.(*v1.DatabaseServerConfig)
-			return []string{
-				refindex.NamespacedKey(cfg.Namespace, cfg.Spec.AdminCredentialsSecretRef.Name),
+			keys := []string{refindex.NamespacedKey(cfg.Namespace, cfg.Spec.AdminCredentialsSecretRef.Name)}
+			if ref := cfg.Spec.CASecretRef; ref != nil {
+				keys = append(keys, refindex.NamespacedKey(cfg.Namespace, ref.Name))
 			}
+
+			return keys
 		},
 	); err != nil {
 		return err

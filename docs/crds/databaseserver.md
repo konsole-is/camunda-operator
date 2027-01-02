@@ -206,7 +206,11 @@ Remove the parameter, or correct its value. `ParametersReady` then returns to `H
 
 The published contract carries the connection details. Its `host` is the read-write Service of the server, `my-db-rw.my-cluster-ns.svc`, on port 5432. Its `adminCredentialsSecretRef` names the Secret `my-db-superuser`, which CloudNativePG writes with the keys `username` and `password`.
 
-The contract appears only after that Secret exists. Until then, `ContractReady` is `False` with reason `Blocked`.
+The contract waits for that Secret and the server certificate. The operator reads the CA and server certificate Secrets that the active CloudNativePG cluster names in `status.certificates`. It verifies the certificate against the CA and the read-write Service name.
+
+The operator copies only the public CA certificates to `ca.crt` in an immutable Secret. The contract points to that copy in `spec.caSecretRef`. The source Secret can hold a signing key. Never mount it in a client.
+
+When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. If verification fails, the operator removes the CA reference for that endpoint. It keeps the endpoint, credentials and recovery records. Check `ContractReady` on the server. The operator checks the certificates again when either Secret changes.
 
 Give the contract to a `Database` in the same namespace:
 
@@ -336,7 +340,7 @@ The answer arrives in `spec.pitr.lastRecovery` on the same contract. [DatabaseSe
 
 Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
 
-When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
+When the new cluster is healthy, the operator waits for its credentials and verifies its server certificate. The contract switches the host, superuser Secret and CA reference together. The new host looks like `my-db-r1-rw.my-cluster-ns.svc`. The operator waits for the new server identity before it removes the old cluster and its volumes. A `CamundaCluster` restarts its pods to use them.
 
 If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 
@@ -545,6 +549,8 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ArchiveReady` | `ArchiveFailing` | Uploads of the write-ahead log have failed for more than five minutes. | Repair the bucket or its credentials. |
 | `ArchiveReady` | `ArchiveTaken` | A Barman Cloud `ObjectStore` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
+| `ContractReady` | `MissingSecret` | CloudNativePG has yet to report the certificates or a Secret lacks a required key. | Check the Secrets in the active cluster's `status.certificates` for `ca.crt` and `tls.crt`. |
+| `ContractReady` | `InvalidReference` | The server certificate or CA failed verification, or another Secret blocks publication. | Check the CA, certificate and Service name. Resolve any name conflict before the operator publishes the copy. |
 | `ContractReady` | `Blocked` | The superuser Secret does not exist yet. | Wait for the instances to start. |
 | `ContractReady` | `ContractTaken` | The contract name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ContractReady` | `Disabled` | The cluster name is taken, so the server removed the contract. | Read `ClusterReady`. |

@@ -96,8 +96,9 @@ type resolvedSpec struct {
 	// name is not this server's to publish, and it is empty when the name is
 	// free or the contract is the server's own. The contract component blocks
 	// the apply on it and ContractReady reports ContractTaken: see
-	// contractTaken.
+	// publishedContract.
 	contractTaken string
+	published     *v1.DatabaseServerConfig
 	// archiveTaken says why the Barman Cloud ObjectStore of the name the
 	// server derives is not this server's to write, and it is empty when the
 	// name is free or the ObjectStore is the server's own. The cluster then
@@ -125,6 +126,8 @@ type resolvedSpec struct {
 	// It is clusterTaken, except while a rollback that cut over is unanswered:
 	// see contractWithdrawalReason.
 	contractWithdrawn string
+	ca                *v1.LocalSecretKeyRef
+	caFailure         *conditions.PreCheckFailure
 	// archiveOutage is the stop in the write-ahead log uploads that the server
 	// reports on, or nil when it reports on none. It blocks the archive
 	// component, it reports ArchiveFailing, and it marks the open archive
@@ -382,7 +385,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// name that goes is built again by the apply, which is what the guard on a
 	// rollback that cut over exists to stop, so nothing that reads the API
 	// server belongs in between.
-	derived, err := r.readDerivedCluster(ctx, server)
+	derived, err := r.clusterForApply(ctx, server, &resolved)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -446,10 +449,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	server.Volumes = volumes.all()
 
 	// Before the aggregate below, which reads the component conditions off
-	// the server. A taken name goes last of the two: an ObjectStore that
+	// the server. A taken name goes last: an ObjectStore that
 	// belongs to somebody else takes the archive off the cluster, so there are
 	// no uploads of this server to report on.
 	stageArchiveOutage(server, resolved.archiveOutage)
+	stageCAFailure(server, resolved.caFailure)
 	stageTakenNames(server, resolved)
 
 	// After the cluster component reconciled: PostgreSQL is read only on a
@@ -463,6 +467,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// on, so each wins over whatever the components report. The hold goes
 	// last: a rollback that nobody answers holds whoever asked for good, while
 	// a refused version leaves a server that runs.
+	stageReadyFailure(server, resolved.caFailure)
 	stageReadyFailure(server, takenFailure(resolved))
 	if refusedVersion != nil {
 		r.recordRefusedVersionChange(server, standingReady, refusedVersion)
@@ -535,7 +540,10 @@ func (r *Reconciler) buildComponents(
 	built.archiveDestination = destination
 
 	built.contract, err = components.ContractComponent(
-		server, values, resolved.contractWithdrawn, resolved.contractTaken, resolved.archiveTaken,
+		server, values, components.ContractState{
+			CA: resolved.ca, Published: resolved.published, TrustLost: resolved.caFailure != nil,
+			Withdrawn: resolved.contractWithdrawn, Taken: resolved.contractTaken, ArchiveTaken: resolved.archiveTaken,
+		},
 	)
 	if err != nil {
 		return built, fmt.Errorf("building contract component: %w", err)

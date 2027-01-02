@@ -1,17 +1,17 @@
 # DatabaseServerConfig
 
-`DatabaseServerConfig` is a namespaced [contract](index.md#contracts) kind that describes one PostgreSQL server. It holds the engine, the host, the port, and an admin user that can create databases and roles. A [DatabaseServer](databaseserver.md) publishes it for the server it runs. For a server that the operator does not run, such as a managed cloud database, you create it, or another tool creates it for you.
+`DatabaseServerConfig` is a namespaced [contract](index.md#contracts) kind that describes one PostgreSQL server. It names the endpoint, the public certificate authority (CA) and an admin user that can create databases and roles. A [DatabaseServer](databaseserver.md) publishes it for the server it runs. For a server that the operator does not run, such as a managed cloud database, you create it, or another tool creates it for you.
 
 The operator never provisions a server from this kind. It checks the admin credentials against the server and reports the result on `Ready`.
 
-A consumer resolves `serverRef` in its own namespace. The admin credentials Secret is in the namespace of the contract. Two namespaces can describe one shared server, each with a contract of its own.
+A consumer resolves `serverRef` in its own namespace. The admin credentials and CA Secrets belong in the namespace of the contract. Two namespaces can describe one shared server, each with a contract of its own.
 
 | Role | Who |
 | --- | --- |
 | Producers | [DatabaseServer](databaseserver.md), or you by hand, or another tool that provisions the server |
 | Consumers | [Database](database.md) (through `serverRef`, to create logical databases and users), [DatabaseConfig](databaseconfig.md) (through `serverRef`, to name the server of a logical database), [LogicalBackupRDBMS](logicalbackuprdbms.md), [DatabaseBackup](databasebackup.md), and [DatabaseRestore](databaserestore.md) (read `status.serverVersion` to pick the dump and restore tools), [CamundaCluster](camundacluster.md) (reads `status.serverVersion` to check the PostgreSQL version of its minor), [PointInTimeRestore](pointintimerestore.md) (reads `spec.pitr`) |
 
-The smallest contract names the engine, the host, the port, and the admin credentials:
+For an external server, name both Secrets in the contract.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -23,6 +23,9 @@ spec:
   engine: postgres
   host: "postgres.my-cluster-ns.svc.cluster.local"
   port: 5432
+  caSecretRef:
+    name: my-db-server-ca
+    key: ca.crt
   adminCredentialsSecretRef:
     name: my-db-server-admin-credentials
 ```
@@ -31,12 +34,27 @@ spec:
 graph LR
     EXT["Server provisioner (external)"] --> DBSC[DatabaseServerConfig]
     DBSC -.->|adminCredentialsSecretRef| SEC[Secret]
+    DBSC -.->|caSecretRef| CA["Public CA Secret"]
     DBSC -.->|probes| PG["PostgreSQL server (external)"]
     DB[Database] -.->|serverRef| DBSC
     DBC[DatabaseConfig] -.->|serverRef| DBSC
     LBR[LogicalBackupRDBMS] -.->|status.serverVersion| DBSC
     CC[CamundaCluster] -.->|status.serverVersion| DBSC
 ```
+
+## Server CA
+
+Ask your PostgreSQL provider for the CA certificates that sign the server certificate for `spec.host`. Save them in PEM format in `ca.crt`. Keep private keys out of this Secret.
+
+```bash
+kubectl create secret generic my-db-server-ca -n my-cluster-ns --from-file=ca.crt
+```
+
+Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. The operator checks that the bundle holds only public CA certificates. It checks the bundle again when the Secret changes. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
+
+To rotate the CA, first publish a bundle with both the old and new CA certificates. Keep both until the server and its clients have switched. Then remove the old certificate.
+
+For a [DatabaseServer](databaseserver.md#endpoints-and-credentials), the provider publishes the CA. After recovery, read the new host, admin credentials and CA reference together.
 
 ## Server probe
 
@@ -163,7 +181,8 @@ A completed rollback changes `spec.host`, so the record of the last probe clears
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `Ready` | `Healthy` | The server accepted the admin credentials and reported its version. | Nothing. |
-| `Ready` | `MissingSecret` | The Secret named by `adminCredentialsSecretRef` is missing, or it lacks a configured key. The message names the Secret and the key. | Create the Secret, or add the key. |
+| `Ready` | `MissingSecret` | The CA or admin credentials Secret is missing or lacks a configured key. | Create the Secret or add the key in this namespace. |
+| `Ready` | `InvalidReference` | The CA reference is absent or the bundle is invalid. | Set [the CA reference](#server-ca) or replace the bundle. For a managed server, check `ContractReady` on the `DatabaseServer`. |
 | `Ready` | `ConnectionFailed` | The server did not accept the admin credentials, or did not answer. The message names the host, the port, and the error. | Make sure that the host and the port are correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. |
 
 | Field | Meaning |
@@ -186,6 +205,7 @@ The [API reference](api-reference.md#databaseserverconfig) lists every field of 
 - `spec.engine` must be `postgres`.
 - `spec.host` and `spec.adminCredentialsSecretRef.name` must not be empty.
 - `spec.port` must be from 1 to 65535.
+- The contract needs `spec.caSecretRef` to become ready. A provider can remove the reference when it loses trust in the server.
 - If `spec.pitr.enabled` is `true`, `spec.pitr.retentionPeriodDays` must be set and from 1 to 36500.
 - If `spec.pitr.recovery` is `operator`, `spec.pitr.enabled` must be `true`.
 - `spec.recovery.targetTime` and `spec.pitr.lastRecovery.targetTime` must be RFC 3339 with a zone, for example `2026-08-20T14:30:00Z`.
@@ -207,6 +227,9 @@ spec:
   engine: postgres
   host: "my-db-server.abc123.us-east-1.rds.amazonaws.com"
   port: 5432
+  caSecretRef:
+    name: my-db-server-ca
+    key: ca.crt
   adminCredentialsSecretRef:
     name: my-db-server-admin-credentials
   pitr:

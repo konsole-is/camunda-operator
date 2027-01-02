@@ -17,8 +17,13 @@ limitations under the License.
 package databaseserverconfig
 
 import (
+	"encoding/pem"
+	"sync"
+
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	utilrand "k8s.io/apimachinery/pkg/util/rand"
+	"k8s.io/client-go/util/cert"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -37,12 +42,27 @@ func newDatabaseServerConfig(namespace string) *v1.DatabaseServerConfig {
 	return &v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{Name: "dbsc-" + utilrand.String(8), Namespace: namespace},
 		Spec: v1.DatabaseServerConfigSpec{
-			Engine: v1.DatabaseEnginePostgres,
-			Host:   "postgres.camunda-system.svc.cluster.local",
-			Port:   5432,
+			Engine:      v1.DatabaseEnginePostgres,
+			CASecretRef: &v1.LocalSecretKeyRef{Name: "pg-ca", Key: "roots.pem"},
+			Host:        "postgres.camunda-system.svc.cluster.local",
+			Port:        5432,
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{
 				Name: "admin-creds", UsernameKey: "username", PasswordKey: "password",
 			},
 		},
+	}
+}
+
+var caBundle = sync.OnceValues(func() ([]byte, error) {
+	chain, _, err := cert.GenerateSelfSignedCertKey("postgres", nil, nil)
+	_, ca := pem.Decode(chain)
+
+	return ca, err
+})
+
+func caSecret(namespace string, bundle []byte) *corev1.Secret {
+	return &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: "pg-ca", Namespace: namespace},
+		Data:       map[string][]byte{"roots.pem": bundle},
 	}
 }

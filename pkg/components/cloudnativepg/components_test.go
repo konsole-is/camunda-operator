@@ -206,7 +206,9 @@ func assertDatabaseServerGoldens(
 		)
 	}
 
-	contract, err := ContractComponent(server, values, "", "", "")
+	contract, err := ContractComponent(
+		server, values, ContractState{CA: &v1.LocalSecretKeyRef{Name: "public-ca", Key: "ca.crt"}},
+	)
 	require.NoError(t, err)
 	golden.AssertComponentYAML(
 		t, filepath.Join(base, "contract.yaml"), contract,
@@ -462,7 +464,9 @@ func TestSuspensionKeepsTheDeclaredState(t *testing.T) {
 
 		clusterComp, _, err := ClusterComponent(server, values, requestedOf(values), archive, "", "", 0)
 		require.NoError(t, err)
-		contractComp, err := ContractComponent(server, values, "", "", "")
+		contractComp, err := ContractComponent(
+			server, values, ContractState{CA: &v1.LocalSecretKeyRef{Name: "public-ca", Key: "ca.crt"}},
+		)
 		require.NoError(t, err)
 		archiveComp, _, err := ArchiveComponent(server, values, archive, nil, nil, "", "")
 		require.NoError(t, err)

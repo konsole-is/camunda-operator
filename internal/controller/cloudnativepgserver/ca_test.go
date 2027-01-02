@@ -1,0 +1,188 @@
+/*
+Copyright 2027.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package cloudnativepgserver
+
+import (
+	"encoding/pem"
+
+	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/cert"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+
+	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+)
+
+func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
+	GinkgoHelper()
+
+	key := client.ObjectKey{Namespace: server.Namespace, Name: name}
+	var cluster cnpgv1.Cluster
+	Eventually(func() error { return k8sClient.Get(ctx, key, &cluster) }, timeout, interval).Should(Succeed())
+
+	source := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: name + "-source-" + string(cluster.UID), Namespace: server.Namespace},
+	}
+	if cluster.Status.Certificates.ServerCASecret != "" {
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(source), source)).To(Succeed())
+		return source
+	}
+
+	chain, _, err := cert.GenerateSelfSignedCertKey(name+"-rw."+server.Namespace+".svc", nil, nil)
+	Expect(err).NotTo(HaveOccurred())
+	_, ca := pem.Decode(chain)
+	source.Data = map[string][]byte{"ca.crt": ca, "ca.key": []byte("signing key")}
+	Expect(k8sClient.Create(ctx, source)).To(Succeed())
+	tls := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: source.Name + "-leaf", Namespace: server.Namespace},
+		Data:       map[string][]byte{corev1.TLSCertKey: chain},
+	}
+	Expect(k8sClient.Create(ctx, tls)).To(Succeed())
+
+	Eventually(func(g Gomega) {
+		g.Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
+		cluster.Status.Certificates.ServerCASecret = source.Name
+		cluster.Status.Certificates.ServerTLSSecret = tls.Name
+		g.Expect(k8sClient.Status().Update(ctx, &cluster)).To(Succeed())
+	}, timeout, interval).Should(Succeed())
+
+	return source
+}
+
+func publicCA(g Gomega, server *v1.DatabaseServer, contract *v1.DatabaseServerConfig) *corev1.Secret {
+	g.Expect(contract.Spec.CASecretRef).NotTo(BeNil())
+	ref := contract.Spec.CASecretRef
+	g.Expect(ref.Key).To(Equal("ca.crt"))
+
+	var secret corev1.Secret
+	key := client.ObjectKey{Namespace: server.Namespace, Name: ref.Name}
+	g.Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
+	g.Expect(metav1.IsControlledBy(&secret, server)).To(BeTrue())
+	g.Expect(secret.Immutable).To(HaveValue(BeTrue()))
+	g.Expect(secret.Data).To(HaveLen(1))
+
+	return &secret
+}
+
+var _ = Describe("PostgreSQL server CA", func() {
+	It("rotates the public certificates and preserves the previous immutable copy", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		var original *corev1.Secret
+		Eventually(func(g Gomega) {
+			original = publicCA(g, server, publishedContract(g, server))
+			g.Expect(original.Data).To(Equal(map[string][]byte{"ca.crt": source.Data["ca.crt"]}))
+		}, timeout, interval).Should(Succeed())
+
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+
+		Eventually(func(g Gomega) {
+			current := publicCA(g, server, publishedContract(g, server))
+			g.Expect(current.Name).NotTo(Equal(original.Name))
+			g.Expect(current.Data).To(Equal(map[string][]byte{"ca.crt": source.Data["ca.crt"]}))
+		}, timeout, interval).Should(Succeed())
+
+		By("waiting for the matching server certificate when the old root drops out")
+		source.Data["ca.crt"] = next
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+
+		var leaf corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: source.Name + "-leaf"}
+		Expect(k8sClient.Get(ctx, key, &leaf)).To(Succeed())
+		leaf.Data[corev1.TLSCertKey] = chain
+		Expect(k8sClient.Update(ctx, &leaf)).To(Succeed())
+		Eventually(func(g Gomega) {
+			current := publicCA(g, server, publishedContract(g, server))
+			g.Expect(current.Data).To(Equal(map[string][]byte{"ca.crt": next}))
+		}, timeout, interval).Should(Succeed())
+
+		var previous corev1.Secret
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(original), &previous)).To(Succeed())
+		Expect(previous.Data).To(Equal(original.Data))
+	})
+
+	It("withdraws only the CA reference on trust loss and restores it after repair", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		snapshot := publicCA(Default, server, original)
+		missing := original.Spec
+		missing.CASecretRef = nil
+
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(publishedContract(Default, server).Spec).To(Equal(missing))
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(snapshot), snapshot)).To(Succeed())
+
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		source.Data["ca.crt"] = []byte("sensitive")
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(ready.Message).NotTo(ContainSubstring("sensitive"))
+		Expect(publishedContract(Default, server).Spec).To(Equal(missing))
+
+		source.Data["ca.crt"] = snapshot.Data["ca.crt"]
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+	})
+
+	It("refuses a public Secret name held by an unrelated Secret", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		secret := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: source.Name + "-leaf"},
+		}
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(secret), secret)).To(Succeed())
+		desired, err := components.PublicCASecret(
+			providerState(server),
+			source.Data["ca.crt"],
+			secret.Data[corev1.TLSCertKey],
+		)
+		Expect(err).NotTo(HaveOccurred())
+
+		unrelated := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: desired.Name},
+			Data:       map[string][]byte{"keep": []byte("untouched")},
+		}
+		Expect(k8sClient.Create(ctx, unrelated)).To(Succeed())
+		writeCredentials(server)
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{}))).To(BeTrue())
+
+		var still corev1.Secret
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(unrelated), &still)).To(Succeed())
+		Expect(still.ResourceVersion).To(Equal(unrelated.ResourceVersion))
+		Expect(k8sClient.Delete(ctx, unrelated)).To(Succeed())
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+	})
+})

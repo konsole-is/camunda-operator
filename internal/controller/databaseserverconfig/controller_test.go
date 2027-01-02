@@ -43,6 +43,9 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		DeferCleanup(func() { _ = k8sClient.Delete(ctx, ns) })
 
 		serverConfig = newDatabaseServerConfig(namespace)
+		bundle, err := caBundle()
+		Expect(err).NotTo(HaveOccurred())
+		Expect(k8sClient.Create(ctx, caSecret(namespace, bundle))).To(Succeed())
 	})
 
 	// createServerConfig submits the fixture CR and registers its deletion.
@@ -129,6 +132,43 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 	notFoundMessage := func() string {
 		return fmt.Sprintf("Secret %s not found", namespace+"/"+serverConfig.Spec.AdminCredentialsSecretRef.Name)
 	}
+
+	It("requires a server CA reference before probing", func() {
+		serverConfig.Spec.CASecretRef = nil
+		createServerConfig()
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"Set spec.caSecretRef to the Secret and key with the CA certificates for "+serverConfig.Spec.Host+":5432",
+		)
+	})
+
+	It("rechecks a missing, invalid and repaired CA bundle on Secret changes", func() {
+		serverConfig.Spec.CASecretRef.Name = "external"
+		createServerConfig()
+		key := namespace + "/external"
+		endpoint := serverConfig.Spec.Host + ":5432"
+		expectReady(metav1.ConditionFalse, v1.ReasonMissingSecret, "CA for "+endpoint+": Secret "+key+" not found")
+
+		secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: namespace, Name: "external"}}
+		Expect(k8sClient.Create(ctx, secret)).To(Succeed())
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonMissingSecret,
+			"CA for "+endpoint+": Secret "+key+` is missing key "roots.pem"`,
+		)
+
+		secret.Data = map[string][]byte{"roots.pem": []byte("sensitive")}
+		Expect(k8sClient.Update(ctx, secret)).To(Succeed())
+		expectReady(
+			metav1.ConditionFalse, v1.ReasonInvalidReference,
+			"CA for "+endpoint+" in Secret "+key+` key "roots.pem": expected only PEM certificates`,
+		)
+
+		bundle, err := caBundle()
+		Expect(err).NotTo(HaveOccurred())
+		secret.Data["roots.pem"] = bundle
+		Expect(k8sClient.Update(ctx, secret)).To(Succeed())
+		expectReady(metav1.ConditionFalse, v1.ReasonMissingSecret, notFoundMessage())
+	})
 
 	// A contract of one namespace never reaches the admin Secret of another.
 	// The Secret reference carries no namespace, so the lookup is local.

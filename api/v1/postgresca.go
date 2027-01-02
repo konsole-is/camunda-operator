@@ -1,0 +1,57 @@
+/*
+Copyright 2027.
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+*/
+
+package v1
+
+import (
+	"bytes"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+)
+
+// ParsePostgresCA returns the public CA certificates in a DatabaseServerConfig
+// bundle. It rejects empty input, PEM headers and any other data apart from
+// whitespace. The caller must verify the server certificate against these CAs.
+func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
+	var roots []*x509.Certificate
+	for data = bytes.TrimSpace(data); len(data) != 0; {
+		block, rest := pem.Decode(data)
+		// Decode skips malformed blocks and leading text. Neither belongs in a public Secret.
+		consumed := data[:len(data)-len(rest)]
+		if block == nil || !bytes.HasPrefix(data, []byte("-----BEGIN CERTIFICATE-----")) ||
+			bytes.Count(
+				consumed,
+				[]byte("-----BEGIN "),
+			) != 1 || block.Type != "CERTIFICATE" || len(block.Headers) != 0 {
+			return nil, errors.New("expected only PEM certificates")
+		}
+
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil || !cert.IsCA || (cert.KeyUsage != 0 && cert.KeyUsage&x509.KeyUsageCertSign == 0) {
+			return nil, errors.New("expected a CA certificate")
+		}
+
+		roots = append(roots, cert)
+		data = bytes.TrimSpace(rest)
+	}
+
+	if len(roots) == 0 {
+		return nil, errors.New("the CA bundle is empty")
+	}
+
+	return roots, nil
+}

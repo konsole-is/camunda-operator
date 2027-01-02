@@ -83,9 +83,11 @@ A connection contract tells a cluster where its storage or its identity provider
 | --- | --- | --- |
 | **Object storage** | [ObjectStorageConfig](../crds/objectstorageconfig.md) | A bucket for backups, documents, Elasticsearch snapshots, or the archive of a PostgreSQL server. |
 | **Search engines** | [SearchConfig](../crds/searchconfig.md) | The Elasticsearch that a cluster writes its secondary storage to. A cluster on PostgreSQL names a contract of the **Databases** tab instead. |
-| **Database servers** | [DatabaseServerConfig](../crds/databaseserverconfig.md) | A PostgreSQL server and its admin credentials. |
+| **Database servers** | [DatabaseServerConfig](../crds/databaseserverconfig.md) | A PostgreSQL server, its CA and its admin credentials. |
 | **Databases** | [DatabaseConfig](../crds/databaseconfig.md) | One database on a database server, with its credentials. |
 | **Management Identity** | [ManagementAuthConfig](../crds/managementauthconfig.md) | How Optimize signs in to the Management Identity of a management plane. |
+
+For an external PostgreSQL server, create a [public CA Secret](../crds/databaseserverconfig.md#server-ca) in the same namespace. In **Database servers**, select that Secret and key under **CA certificate**. If the reference is missing, edit the connection to add it. For a managed server, check `ContractReady` on the `DatabaseServer`.
 
 Select the name of a contract to open its page, with the panels **Status**, **Writer**, **Settings**, and **Used by**.
 

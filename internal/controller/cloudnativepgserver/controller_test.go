@@ -409,9 +409,15 @@ func imageMajorVersion(image string) int {
 	return major
 }
 
-// writeSuperuserSecret creates the Secret that CloudNativePG writes for the
-// superuser of the cluster.
+// writeSuperuserSecret supplies the credentials and certificates of the active cluster.
 func writeSuperuserSecret(server *v1.DatabaseServer) {
+	GinkgoHelper()
+
+	writeCertificates(server, components.ClusterName(providerState(server)))
+	writeCredentials(server)
+}
+
+func writeCredentials(server *v1.DatabaseServer) {
 	GinkgoHelper()
 
 	Expect(k8sClient.Create(ctx, &corev1.Secret{
@@ -825,8 +831,17 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("holds the first contract until CloudNativePG reports the server CA", func() {
+		server := serverInNamespace(nil)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{}))).To(BeTrue())
+	})
+
 	It("holds the contract until CloudNativePG has written the superuser Secret", func() {
 		server := serverInNamespace(nil)
+		writeCertificates(server, server.Name)
 
 		contract := expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, "Blocked")
 		Expect(contract.Message).To(ContainSubstring("camunda-superuser"))
@@ -1422,7 +1437,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
 
 		server := serverNamed(namespace, "camunda", "camunda", nil)
-		writeSuperuserSecret(server)
+		writeCredentials(server)
 
 		taken := expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
@@ -1478,7 +1493,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		})
 		// CloudNativePG wrote this Secret for the occupant. Nothing but the
 		// guard keeps the contract off the endpoint it belongs to.
-		writeSuperuserSecret(server)
+		writeCredentials(server)
 
 		taken := expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		Expect(taken.Message).To(ContainSubstring(`DatabaseServer "holder"`))
@@ -1516,6 +1531,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(metav1.IsControlledBy(&live, reconciledServer(server))).To(BeTrue())
 		}, timeout, interval).Should(Succeed())
 
+		writeCertificates(server, server.Name)
 		makeClusterHealthy(server, "7000000000000000001")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
@@ -1624,6 +1640,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(metav1.IsControlledBy(mustCluster(g, key), reconciledServer(server))).To(BeTrue())
 		}, timeout, interval).Should(Succeed())
 
+		writeCertificates(server, server.Name)
 		makeClusterHealthy(server, "7000000000000000001")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
@@ -1839,6 +1856,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonArchiveTaken)
 		Expect(ready.Message).To(Equal(taken.Message))
 
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 		key := client.ObjectKey{Namespace: namespace, Name: "camunda"}
 		Consistently(func(g Gomega) {
 			// No plugin entry, so no write-ahead log of this server reaches

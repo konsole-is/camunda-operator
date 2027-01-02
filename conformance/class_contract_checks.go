@@ -38,6 +38,7 @@ func checkContract[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
 	s *serverClassSuite[Cfg, S, C, K],
 	secretOf func(contract K) string,
 	problems func(server S, contract K, secret *corev1.Secret) []string,
+	checks ...func(context.Context, K) error,
 ) error {
 	server, err := s.waitReady(ctx)
 	if err != nil {
@@ -70,7 +71,16 @@ func checkContract[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusObject](
 			return fmt.Errorf("getting the Secret %s: %w", key, err)
 		}
 
-		return problemsError(problems(server, contract, &secret))
+		if err := problemsError(problems(server, contract, &secret)); err != nil {
+			return err
+		}
+		for _, check := range checks {
+			if err := check(ctx, contract); err != nil {
+				return err
+			}
+		}
+
+		return nil
 	})
 }
 

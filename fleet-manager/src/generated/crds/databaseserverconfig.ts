@@ -5,7 +5,7 @@ import type { V1ObjectMeta } from "@kubernetes/client-node";
 
 /**
  * DatabaseServerConfig is the contract CRD that describes a database server:
- * the engine, the endpoint, the admin credentials, and the point-in-time
+ * the engine, the endpoint, the admin credentials, the server CA, and the point-in-time
  * recovery capability. The operator creates databases on the server and
  * validates the declared capabilities. A consumer reads it in its own
  * namespace. Thus all the RDBMS resources of a cluster are in the namespace
@@ -41,6 +41,23 @@ export interface DatabaseServerConfigSpec {
      * UsernameKey is the key in the Secret that holds the plaintext username.
      */
     usernameKey?: string;
+  };
+  /**
+   * CASecretRef names a Secret and key in this namespace with one or more
+   * public certificate authority (CA) certificates in PEM format. Supply it
+   * for an external server. Keep private keys out of the bundle.
+   * A managed server removes the reference when it loses trust in its CA.
+   * Without this reference the contract reports Ready=False.
+   */
+  caSecretRef?: {
+    /**
+     * Key is the key in the Secret that holds the value.
+     */
+    key: string;
+    /**
+     * Name is the name of the Secret that holds the value.
+     */
+    name: string;
   };
   /**
    * Engine is the database engine of the server. See DatabaseEngine for
@@ -152,7 +169,7 @@ export interface DatabaseServerConfigSpec {
 export interface DatabaseServerConfigStatus {
   /**
    * Conditions represent the current validation state. The Ready condition
-   * has the reasons Healthy, MissingSecret, or ConnectionFailed.
+   * has the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.
    *
    * Items: Condition contains details for one aspect of the current state of this API Resource.
    */
