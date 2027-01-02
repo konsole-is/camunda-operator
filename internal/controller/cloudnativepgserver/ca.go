@@ -268,9 +268,17 @@ func (r *Reconciler) applyCAReference(
 	if ref != nil {
 		value = map[string]any{"name": ref.Name, "key": ref.Key}
 	}
-	patch := &unstructured.Unstructured{Object: map[string]any{
-		"spec": map[string]any{"caSecretRef": value},
-	}}
+	return r.applyContractFields(ctx, published, caManager, map[string]any{"caSecretRef": value})
+}
+
+// Separate field managers let the provider update the CA and recovery capability independently.
+func (r *Reconciler) applyContractFields(
+	ctx context.Context,
+	published *v1.DatabaseServerConfig,
+	manager client.FieldOwner,
+	spec map[string]any,
+) error {
+	patch := &unstructured.Unstructured{Object: map[string]any{"spec": spec}}
 	patch.SetGroupVersionKind(v1.GroupVersion.WithKind(published.GetKind()))
 	patch.SetNamespace(published.Namespace)
 	patch.SetName(published.Name)
@@ -279,11 +287,11 @@ func (r *Reconciler) applyCAReference(
 	if err := r.Apply(
 		ctx,
 		client.ApplyConfigurationFromUnstructured(patch),
-		caManager,
+		manager,
 		client.ForceOwnership,
 	); err != nil {
 		return fmt.Errorf(
-			"updating the CA on DatabaseServerConfig %s: %w",
+			"updating DatabaseServerConfig %s: %w",
 			client.ObjectKeyFromObject(published),
 			err,
 		)

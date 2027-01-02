@@ -400,7 +400,7 @@ var _ = Describe("PostgreSQL server CA", func() {
 	})
 
 	DescribeTable(
-		"updates the recovery capability when archiving stops", func(withdraw bool) {
+		"updates the recovery capability when archiving stops", func(withdraw, rename bool) {
 			server, _ := archivingServer()
 			active := publishedContract(Default, server).Spec
 			Expect(active.PITR.Enabled).To(BeTrue())
@@ -422,6 +422,9 @@ var _ = Describe("PostgreSQL server CA", func() {
 				var latest v1.DatabaseServer
 				g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
 				applyArchive(&latest.Spec, nil)
+				if rename {
+					latest.Spec.DatabaseServerConfig = "replacement"
+				}
 				g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
 			}, timeout, interval).Should(Succeed())
 			expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionTrue, "Disabled")
@@ -435,7 +438,10 @@ var _ = Describe("PostgreSQL server CA", func() {
 				g.Expect(current.CASecretRef).To(Equal(active.CASecretRef))
 			}, timeout, interval).Should(Succeed())
 			expectCondition(server, v1.ConditionContractReady, metav1.ConditionFalse)
-		}, Entry("after CA withdrawal", true), Entry("without the password key", false),
+		},
+		Entry("after CA withdrawal", true, false),
+		Entry("while CA withdrawal blocks a rename", true, true),
+		Entry("without the password key", false, false),
 	)
 
 	DescribeTable(

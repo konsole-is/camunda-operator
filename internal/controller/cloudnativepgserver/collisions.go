@@ -37,9 +37,10 @@ import (
 
 // contractPublication records the name published this pass or why an older contract still needs trust.
 type contractPublication struct {
-	name          string
-	held          bool
-	renewRetained bool
+	name            string
+	held            bool
+	renewRetained   bool
+	archiveDisabled bool
 }
 
 // contractClient prevents an apply from replacing a contract that changed after the ownership check.
@@ -251,6 +252,11 @@ func (r *Reconciler) reconcileRetainedContracts(
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 				failures = append(failures, err)
 			}
+			if publication.archiveDisabled && superseded.Spec.PITR != nil && superseded.Spec.PITR.Enabled {
+				if err := r.disableRetainedRecovery(ctx, server, superseded.Name); err != nil {
+					failures = append(failures, err)
+				}
+			}
 			continue
 		}
 		if err := r.deleteOwned(ctx, superseded); err != nil {
@@ -259,6 +265,21 @@ func (r *Reconciler) reconcileRetainedContracts(
 	}
 
 	return errors.Join(failures...)
+}
+
+// A blocked rename can leave the old endpoint in use after archiving stops.
+// Read its version after the CA update and leave the last recovery outcome untouched.
+func (r *Reconciler) disableRetainedRecovery(ctx context.Context, server *components.Server, name string) error {
+	held, _, err := r.publishedContract(ctx, server, components.Resolved{DatabaseServerConfig: name})
+	if err != nil || held == nil || !held.DeletionTimestamp.IsZero() || !matchesEndpoint(server, held.Spec) {
+		return err
+	}
+	if held.Spec.PITR == nil || !held.Spec.PITR.Enabled {
+		return nil
+	}
+	return r.applyContractFields(ctx, held, "camunda-operator/cloudnativepgserver-retained", map[string]any{
+		"pitr": map[string]any{"enabled": false, "recovery": string(v1.RecoveryModeExternal)},
+	})
 }
 
 // stageTakenNames reports every derived name of the server that somebody else

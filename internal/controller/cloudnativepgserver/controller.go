@@ -506,7 +506,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 func (s resolvedSpec) publication(server *components.Server) contractPublication {
 	// Even if a quota blocks the new name, the previous contract can use the verified CA.
-	result := contractPublication{renewRetained: s.contractTaken != "" || s.ca != nil}
+	result := contractPublication{
+		renewRetained:   s.contractTaken != "" || s.ca != nil,
+		archiveDisabled: !components.Archiving(s.values) || s.archiveTaken != "",
+	}
 	// An archive or monitoring error does not undo a successful contract rename.
 	if s.ca != nil && meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		result.name = s.values.DatabaseServerConfig
