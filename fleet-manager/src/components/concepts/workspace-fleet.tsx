@@ -192,7 +192,16 @@ function notices(rows: FleetRow[], scenario: Scenario, scope: string) {
     undefined,
   ).flatMap<NoticeFields & { path: string }>((item) => {
     if ("plane" in item) {
-      if (scope === "Production" || scope === "No environment") return [];
+      if (
+        scope &&
+        !rows.some(
+          (row) =>
+            !row.mode &&
+            row.environment !== "No environment" &&
+            (row.environment === "Production") === item.plane.production,
+        )
+      )
+        return [];
       return [
         {
           ...item,

@@ -242,7 +242,7 @@ export function NewCluster({
             <Dropdown
               label="Environment"
               value={selected}
-              dotColor={colors?.get(selected.toLowerCase())}
+              dotColor={(name) => colors?.get(name.toLowerCase())}
               options={choices}
               onChange={setSelected}
               dots={{

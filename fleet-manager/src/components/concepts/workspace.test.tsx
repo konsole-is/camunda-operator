@@ -574,6 +574,7 @@ it("never asks for a new session when login is off", () => {
 });
 
 it("keeps a directly created environment in Setup and the cluster picker", async () => {
+  mockMenuScroll();
   const user = userEvent.setup();
   render(<Workspace initialPath="/setup/new-environment" scenario="Direct" />);
   await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
@@ -597,6 +598,17 @@ it("keeps a directly created environment in Setup and the cluster picker", async
   expect(picker.querySelector("span span")?.getAttribute("style")).toContain(
     "rgb(175, 34, 85)",
   );
+  await user.click(picker);
+  const choice = await screen.findByRole("menuitemradio", { name: "Qa" });
+  expect(choice.querySelector("span span")?.getAttribute("style")).toContain(
+    "rgb(175, 34, 85)",
+  );
+});
+
+it("keeps plane alerts out of an environment the plane does not serve", () => {
+  render(<Workspace initialPath="/fleet?environment=Qa" />);
+  expect(screen.getByText("Backup storage unavailable")).toBeTruthy();
+  expect(screen.queryByText("Console not ready")).toBeNull();
 });
 
 it("shows the expired session in the account menu", async () => {
