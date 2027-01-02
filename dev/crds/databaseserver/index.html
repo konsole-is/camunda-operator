@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3937,6 +3937,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <p>The server asks PostgreSQL only while <code>ClusterReady</code> is <code>True</code>. Until then, <code>ParametersReady</code> is <code>Unknown</code> with reason <code>ParametersNotChecked</code>, and the message says why. A new server whose first start has a value that PostgreSQL refuses never starts, so the server cannot ask. <code>Ready</code> then stays <code>False</code>, and the log of the instance names the parameter. Correct the value.</p>
 <p>Remove the parameter, or correct its value. <code>ParametersReady</code> then returns to <code>Healthy</code>.</p>
 <h2 id="endpoints-and-credentials">Endpoints and credentials<a class="headerlink" href="#endpoints-and-credentials" title="Permanent link">&para;</a></h2>
+<p>The <code>cloudnative-pg</code> class requires TLS for all TCP connections, including physical replication. The server rejects plaintext even with a valid password. Configure your client to use TLS. You do not need to set anything on the server. A new cluster that replaces the server during <a href="#recovery">recovery</a> enforces the same rule.</p>
 <p>The published contract carries the connection details. Its <code>host</code> is the read-write Service of the server, <code>my-db-rw.my-cluster-ns.svc</code>, on port 5432. Its <code>adminCredentialsSecretRef</code> names the Secret <code>my-db-superuser</code>, which CloudNativePG writes with the keys <code>username</code> and <code>password</code>.</p>
 <p>The contract appears only after that Secret exists. Until then, <code>ContractReady</code> is <code>False</code> with reason <code>Blocked</code>.</p>
 <p>Give the contract to a <code>Database</code> in the same namespace:</p>
