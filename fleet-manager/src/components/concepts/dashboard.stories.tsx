@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, userEvent, within } from "storybook/test";
 import {
   Box,
   ChevronRight,
@@ -402,10 +403,54 @@ export const Fleet: Story = { name: "Fleet overview" };
 export const Compact: Story = {
   name: "Fleet overview · 10 notifications",
   args: { start: "Fleet overview", busy: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const summary = within(
+      canvas.getByRole("region", { name: "Needs attention" }),
+    );
+    await expect(summary.getByText("10")).toBeVisible();
+    await expect(summary.getAllByRole("button", { name: /ago$/ })).toHaveLength(
+      3,
+    );
+    await userEvent.click(summary.getByRole("button", { name: "View all" }));
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "1–6 of 10 notifications",
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Next notifications" }),
+    );
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "7–10 of 10 notifications",
+    );
+    await userEvent.type(
+      canvas.getByRole("searchbox", { name: "Search notifications" }),
+      "portal",
+    );
+    await expect(
+      canvas.getByRole("button", { name: /Backup failed.*portal/ }),
+    ).toBeVisible();
+    await expect(
+      canvas.queryByRole("button", { name: "Next notifications" }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Back to fleet overview" }),
+    );
+  },
 };
 export const Planes: Story = {
   name: "Management planes",
   args: { start: "Management planes" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: /^Console .*healthy$/ }),
+    );
+    await expect(
+      canvas.getByRole("heading", { name: "plane-production" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("plane-production-console-0")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: /Planes$/ }));
+  },
 };
 export const Plane: Story = {
   name: "Management plane health",
@@ -414,6 +459,21 @@ export const Plane: Story = {
 export const Cluster: Story = {
   name: "Cluster health",
   args: { start: "Overview", clusterName: "returns" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const topology = within(canvas.getByRole("region", { name: "Topology" }));
+    await userEvent.click(topology.getByRole("button", { name: "List" }));
+    await userEvent.click(
+      topology.getByRole("button", { name: /^Brokers .*Not ready/ }),
+    );
+    await expect(
+      canvas.getByRole("button", { name: /returns-zeebe-2/, pressed: true }),
+    ).toBeVisible();
+    await expect(canvas.getByText(/Readiness probe failed/)).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Back to overview" }),
+    );
+  },
 };
 export const Healthy: Story = {
   name: "Healthy cluster",
@@ -431,6 +491,22 @@ export const Settings: Story = {
 export const Topology: Story = {
   name: "Change topology · standalone Operate",
   args: { start: "Topology", clusterName: "orders" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Configure Operate" }),
+    );
+    await expect(
+      canvas.getByRole("heading", { name: "Operate settings" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("New workload")).toBeVisible();
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Back to topology" }),
+    );
+    await expect(
+      canvas.getByRole("button", { name: "Operate mode, Standalone" }),
+    ).toBeVisible();
+  },
 };
 
 export const Operate: Story = {
@@ -445,6 +521,25 @@ export const Claim: Story = {
 export const ClaimDiff: Story = {
   name: "Compare claim YAML",
   args: { start: "Claim diff", clusterName: "orders" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Saved" }));
+    await expect(canvas.getByLabelText("Claim YAML")).toHaveTextContent(
+      "completed: 7",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Proposed" }));
+    await expect(canvas.getByLabelText("Claim YAML")).toHaveTextContent(
+      "completed: 14",
+    );
+    await userEvent.click(canvas.getByRole("button", { name: "Diff" }));
+    const diff = within(canvas.getByRole("figure", { name: "Claim diff" }));
+    await expect(
+      diff.getByText("completed: 7", { selector: "del" }),
+    ).toBeVisible();
+    await expect(
+      diff.getByText("completed: 14", { selector: "ins" }),
+    ).toBeVisible();
+  },
 };
 export const Endpoints: Story = {
   name: "Cluster endpoints",
@@ -453,4 +548,19 @@ export const Endpoints: Story = {
 export const Review: Story = {
   name: "Review changes",
   args: { start: "Review changes", clusterName: "orders" },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Back to editing" }),
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: "Review changes" }),
+    );
+    await expect(
+      canvas.getByRole("heading", { name: "Expected impact" }),
+    ).toBeVisible();
+    await expect(canvas.getByText("DB_USERNAME")).toBeVisible();
+    await expect(canvas.getByText("orders-db")).toBeVisible();
+    await expect(canvas.getByText("username")).toBeVisible();
+  },
 };

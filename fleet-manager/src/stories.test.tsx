@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import path from "node:path";
+import type { Meta } from "@storybook/nextjs-vite";
+import {
+  isExportStory,
+  storyNameFromExport,
+  toId,
+} from "storybook/internal/csf";
 import { describe, expect, it } from "vitest";
 
-type StoriesModule = { default?: { title?: string } };
+type StoriesModule = { default?: Meta };
 
 const csf = Object.entries(
   import.meta.glob<StoriesModule>("./components/**/*.stories.tsx", {
@@ -11,6 +17,34 @@ const csf = Object.entries(
 );
 
 describe("the Storybook stories", () => {
+  it("keeps the links to the dashboard examples valid", () => {
+    const ids = csf.flatMap(([, { default: meta, ...stories }]) => {
+      if (!meta?.title) return [];
+      const componentId = meta.id ?? meta.title;
+      return Object.keys(stories)
+        .filter((name) => isExportStory(name, meta))
+        .map((name) => toId(componentId, storyNameFromExport(name)));
+    });
+    for (const example of [
+      "fleet",
+      "compact",
+      "cluster",
+      "healthy",
+      "backups",
+      "settings",
+      "topology",
+      "operate",
+      "claim",
+      "claim-diff",
+      "review",
+      "endpoints",
+      "planes",
+      "plane",
+    ]) {
+      expect(ids).toContain(`concepts-dashboard--${example}`);
+    }
+  });
+
   it("gives each stories file the title of its directory and a component name", () => {
     expect(csf.length).toBeGreaterThan(0);
     for (const [file, module] of csf) {
