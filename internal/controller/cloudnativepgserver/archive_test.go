@@ -75,10 +75,15 @@ func TestBarmanReady(t *testing.T) {
 				*metav1.NewControllerRef(cluster, cnpgv1.SchemeGroupVersion.WithKind("Cluster")),
 			},
 		},
+		Spec: corev1.PodSpec{
+			InitContainers: []corev1.Container{{
+				Name: barmanSidecarName, RestartPolicy: new(corev1.ContainerRestartPolicyAlways),
+			}},
+		},
 		Status: corev1.PodStatus{
 			Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
 			InitContainerStatuses: []corev1.ContainerStatus{{
-				Name: "plugin-barman-cloud", Ready: true,
+				Name: barmanSidecarName, Ready: true,
 				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
 			}},
 		},
@@ -86,7 +91,15 @@ func TestBarmanReady(t *testing.T) {
 	standby := primary.DeepCopy()
 	standby.Name = "db-2"
 	rolling := standby.DeepCopy()
+	rolling.Spec.InitContainers = nil
 	rolling.Status.InitContainerStatuses = nil
+	rejoining := rolling.DeepCopy()
+	rejoining.Status.Conditions[0].Status = corev1.ConditionFalse
+	terminated := rejoining.DeepCopy()
+	terminated.Status.Phase = corev1.PodFailed
+	updating := standby.DeepCopy()
+	updating.Status.Conditions[0].Status = corev1.ConditionFalse
+	updating.Status.InitContainerStatuses = nil
 	deleting := primary.DeepCopy()
 	deleting.DeletionTimestamp = new(metav1.Now())
 	foreign := primary.DeepCopy()
@@ -115,6 +128,9 @@ func TestBarmanReady(t *testing.T) {
 		{"sidecar stopped", cluster, []corev1.Pod{*stopped}, false},
 		{"switchover", switching, []corev1.Pod{primary, *standby}, false},
 		{"eligible standby lacks Barman", cluster, []corev1.Pod{primary, *rolling}, false},
+		{"old standby could rejoin", cluster, []corev1.Pod{primary, *rejoining}, false},
+		{"failed standby cannot rejoin", cluster, []corev1.Pod{primary, *terminated}, true},
+		{"updated standby is starting", cluster, []corev1.Pod{primary, *updating}, true},
 		{"primary alone", cluster, []corev1.Pod{primary}, true},
 		{"both targets ready", cluster, []corev1.Pod{primary, *standby}, true},
 	} {

@@ -865,7 +865,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 					Namespace: server.Namespace,
 					Labels: map[string]string{
 						components.CNPGClusterNameLabel: cluster.Name,
-						"cnpg.io/podRole":               "instance",
+						cnpgPodRoleLabel:                cnpgInstanceRole,
 					},
 					OwnerReferences: []metav1.OwnerReference{
 						*metav1.NewControllerRef(cluster, cnpgv1.SchemeGroupVersion.WithKind("Cluster")),
@@ -908,7 +908,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			}
 			pod.Spec.InitContainers = []corev1.Container{
 				{
-					Name:          "plugin-barman-cloud",
+					Name:          barmanSidecarName,
 					Image:         "barman:latest",
 					RestartPolicy: new(corev1.ContainerRestartPolicyAlways),
 				},
@@ -916,7 +916,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
 			pod.Status = ready
 			pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
-				Name: "plugin-barman-cloud", Ready: true, Started: new(true),
+				Name: barmanSidecarName, Ready: true, Started: new(true),
 				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
 			}}
 			Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())

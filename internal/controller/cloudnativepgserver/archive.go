@@ -34,6 +34,12 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 )
 
+const (
+	cnpgPodRoleLabel  = "cnpg.io/podRole"
+	cnpgInstanceRole  = "instance"
+	barmanSidecarName = "plugin-barman-cloud"
+)
+
 // firstBackupPods returns nil once the schedule has had its first run or
 // when this reconcile will not start it. An empty list still needs a primary.
 func (r *Reconciler) firstBackupPods(
@@ -58,7 +64,7 @@ func (r *Reconciler) firstBackupPods(
 	var pods corev1.PodList
 	instances := client.MatchingLabels{
 		components.CNPGClusterNameLabel: components.ClusterName(server),
-		"cnpg.io/podRole":               "instance",
+		cnpgPodRoleLabel:                cnpgInstanceRole,
 	}
 	if err := r.APIReader.List(ctx, &pods, client.InNamespace(server.Namespace), instances); err != nil {
 		return nil, fmt.Errorf("listing instance pods for the first base backup of %s: %w", key, err)
@@ -73,14 +79,21 @@ func barmanReady(cluster *cnpgv1.Cluster, pods *corev1.PodList) bool {
 	}
 
 	// CloudNativePG prefers a ready standby and falls back to the primary.
-	// Either can still run the old pod after the plugin appears on the cluster.
+	// An old standby can rejoin before CloudNativePG chooses the backup pod.
 	primaryReady := false
 	for i := range pods.Items {
 		pod := &pods.Items[i]
-		if !metav1.IsControlledBy(pod, cluster) || !slices.ContainsFunc(pod.Status.Conditions, podReady) {
+		if !metav1.IsControlledBy(pod, cluster) || pod.Status.Phase == corev1.PodFailed ||
+			pod.Status.Phase == corev1.PodSucceeded {
 			continue
 		}
-		if pod.DeletionTimestamp != nil || !slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
+		if pod.DeletionTimestamp != nil || !slices.ContainsFunc(pod.Spec.InitContainers, barmanSidecar) {
+			return false
+		}
+		if !slices.ContainsFunc(pod.Status.Conditions, podReady) {
+			continue
+		}
+		if !slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
 			return false
 		}
 		if pod.Name == cluster.Status.CurrentPrimary {
@@ -95,8 +108,13 @@ func podReady(condition corev1.PodCondition) bool {
 	return condition.Type == corev1.PodReady && condition.Status == corev1.ConditionTrue
 }
 
+func barmanSidecar(container corev1.Container) bool {
+	return container.Name == barmanSidecarName && container.RestartPolicy != nil &&
+		*container.RestartPolicy == corev1.ContainerRestartPolicyAlways
+}
+
 func barmanRunning(container corev1.ContainerStatus) bool {
-	return container.Name == "plugin-barman-cloud" && container.Ready && container.State.Running != nil
+	return container.Name == barmanSidecarName && container.Ready && container.State.Running != nil
 }
 
 // archiveMoved reports whether the archive the server writes now, at

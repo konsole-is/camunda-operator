@@ -543,7 +543,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `ClusterReady` | `Error` | The API server or CloudNativePG refused the cluster, for example a `shared_buffers` larger than the memory request. The cluster takes no change until the cause is gone. The message gives the answer. | Correct the field that the message names. |
 | `ClusterReady` | `ClusterTaken` | A CloudNativePG cluster of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Disabled` | The server has no `pitr`. | Nothing. |
-| `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | Wait. If it never completes, read the CloudNativePG `Backup` for the cause. |
+| `ArchiveReady` | `Blocked` | The archive holds no base backup yet. | If no `Backup` exists, check the `ScheduledBackup`. It stays suspended until the Barman sidecar starts on the primary and eligible standbys. Check those pods for startup failures. If a `Backup` exists, read its status for the cause. |
 | `ArchiveReady` | `ArchiveFailing` | Uploads of the write-ahead log have failed for more than five minutes. | Repair the bucket or its credentials. |
 | `ArchiveReady` | `ArchiveTaken` | A Barman Cloud `ObjectStore` of the server name belongs to another owner. | See [Name collisions](#name-collisions). |
 | `ArchiveReady` | `Healthy` | The archive holds a base backup and receives the write-ahead log. | Nothing. |
