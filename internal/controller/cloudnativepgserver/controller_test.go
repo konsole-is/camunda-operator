@@ -1225,8 +1225,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		makeClusterHealthy(server, "7000000000000000014")
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 
-		// The label of this server, and no owner reference. The sweep runs
-		// over a label selector, and a label is a value anybody can write.
+		// A label alone cannot authorize deletion. Anyone can copy it.
 		stranger := &v1.DatabaseServerConfig{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "camunda-stranger",

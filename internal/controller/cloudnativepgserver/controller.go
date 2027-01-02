@@ -127,6 +127,7 @@ type resolvedSpec struct {
 	contractWithdrawn string
 	ca                *v1.LocalSecretKeyRef
 	caFailure         *conditions.PreCheckFailure
+	caError           error
 	// archiveOutage is the stop in the write-ahead log uploads that the server
 	// reports on, or nil when it reports on none. It blocks the archive
 	// component, it reports ArchiveFailing, and it marks the open archive
@@ -406,7 +407,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
 	}
 
-	reconcileErr := reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive))
+	reconcileErr := errors.Join(
+		resolved.caError,
+		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
+	)
 
 	if reconcileErr == nil && resolved.ca != nil {
 		published = resolved.values.DatabaseServerConfig

@@ -31,7 +31,6 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
@@ -177,7 +176,7 @@ func (r *Reconciler) reconcileRetainedContracts(
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
-		if err := r.checkHeldCA(ctx, server, read, current); err != nil {
+		if err := r.checkHeldCA(ctx, server, read, current, true); err != nil {
 			return err
 		}
 	}
@@ -191,7 +190,7 @@ func (r *Reconciler) reconcileRetainedContracts(
 	if err := r.List(
 		ctx, &contracts,
 		client.InNamespace(server.Namespace),
-		client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)},
+		client.MatchingFields{contractOwnerField: string(server.UID)},
 	); err != nil {
 		return fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
 	}
@@ -199,16 +198,20 @@ func (r *Reconciler) reconcileRetainedContracts(
 	// The replacement goes in first. The contract component blocks while the
 	// superuser Secret is missing and it publishes nothing then, so a sweep
 	// on that look leaves the server with no contract at all.
-	canRemove = canRemove && slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
-		return published.Name == current && ownedByServer(server, &published)
+	hasCurrent := slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
+		return published.Name == current && metav1.IsControlledBy(&published, server)
 	})
+	canRemove = canRemove && hasCurrent
 	for i := range contracts.Items {
 		superseded := &contracts.Items[i]
-		if !ownedByServer(server, superseded) || superseded.Name == current {
+		if !metav1.IsControlledBy(superseded, server) || superseded.Name == current {
 			continue
 		}
-		if !canRemove || superseded.Name == answering {
-			if err := r.checkHeldCA(ctx, server, read, superseded.Name); err != nil {
+		if !canRemove || superseded.Name == answering || !ownedByServer(server, superseded) {
+			// A held rename leaves the last published contract serving the active endpoint.
+			report := !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
+				meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady)
+			if err := r.checkHeldCA(ctx, server, read, superseded.Name, report); err != nil {
 				return err
 			}
 			continue

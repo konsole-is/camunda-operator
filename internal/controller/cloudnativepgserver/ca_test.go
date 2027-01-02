@@ -31,6 +31,7 @@ import (
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
 func writeCertificates(server *v1.DatabaseServer, name string) *corev1.Secret {
@@ -201,6 +202,12 @@ var _ = Describe("PostgreSQL server CA", func() {
 		}, timeout, interval).Should(Succeed())
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(snapshot), snapshot)).To(Succeed())
 
+		By("suspending the server before the Secret quota is restored")
+		suspend(server)
+		hibernate(server)
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+
 		backupLists.refuseSecrets("")
 		Eventually(func(g Gomega) {
 			current := publicCA(g, server, publishedContract(g, server))
@@ -222,6 +229,9 @@ var _ = Describe("PostgreSQL server CA", func() {
 		hibernate(server)
 		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
 		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+		By("renaming the contract while the missing bucket blocks publication")
+		renameContract(server, "new-contract")
+
 		By("losing the status write after the controller clears the reference")
 		touched := make(chan error, 1)
 		backupLists.onWithdrawal(func() { touched <- touchServer(server) })
@@ -290,6 +300,11 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(k8sClient.Create(ctx, stranger)).To(Succeed())
 		renameContract(server, stranger.Name)
 		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+
+		By("removing the label while the controller reference still identifies the server")
+		held = publishedContract(Default, server)
+		delete(held.Labels, labels.DatabaseServerKey)
+		Expect(k8sClient.Update(ctx, held)).To(Succeed())
 		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
 		Eventually(func(g Gomega) {
 			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())

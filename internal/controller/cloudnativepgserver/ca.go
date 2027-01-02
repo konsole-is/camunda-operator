@@ -50,7 +50,13 @@ func (r *Reconciler) clusterForApply(
 
 	resolved.ca, err = r.publishServerCA(ctx, server, source.cluster)
 	if err != nil && !errors.As(err, &resolved.caFailure) {
-		return derivedCluster{}, err
+		// A refused Secret must not stop suspension or changes to the archive.
+		resolved.caError = err
+		resolved.caFailure = &conditions.PreCheckFailure{
+			Reason: v1.ReasonInvalidReference,
+			Message: "Could not publish the CA for " + components.ReadWriteHost(server) +
+				". Check the certificate Secrets, permissions and namespace quota",
+		}
 	}
 	if source.cluster == nil {
 		return source, nil
@@ -91,6 +97,7 @@ func (r *Reconciler) checkHeldCA(
 	ctx context.Context,
 	server, read *components.Server,
 	name string,
+	report bool,
 ) error {
 	values := components.Resolved{DatabaseServerConfig: name}
 	published, _, err := r.publishedContract(ctx, server, values)
@@ -108,7 +115,7 @@ func (r *Reconciler) checkHeldCA(
 		return err
 	}
 
-	if name == server.Spec.DatabaseServerConfig {
+	if report {
 		stageCAFailure(server, read, failure)
 		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
 			stageReadyFailure(server, failure)

@@ -44,6 +44,8 @@ const databaseServerReleaseRefField = "databaseserver.spec.releaseRef"
 
 const certificateSecretField = "cluster.status.certificates.secrets"
 
+const contractOwnerField = "databaseServerConfig.controllerUID"
+
 const managementReleaseRefField = "databaseserver.spec.managementReleaseRef"
 
 // watches registers the controller with every watch it needs.
@@ -65,6 +67,17 @@ func (r *Reconciler) watches(mgr ctrl.Manager) error {
 		managementReleaseRefField, func(o client.Object) []string {
 			if ref := o.(*v1.DatabaseServer).Spec.ManagementReleaseRef; ref != "" {
 				return []string{ref}
+			}
+			return nil
+		},
+	); err != nil {
+		return err
+	}
+
+	if err := mgr.GetFieldIndexer().IndexField(
+		context.Background(), &v1.DatabaseServerConfig{}, contractOwnerField, func(o client.Object) []string {
+			if owner := metav1.GetControllerOf(o); owner != nil {
+				return []string{string(owner.UID)}
 			}
 			return nil
 		},
