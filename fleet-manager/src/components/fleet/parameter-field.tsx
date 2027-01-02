@@ -97,10 +97,15 @@ export function ParameterField({
   }
   // A claim stores one name for a list whose choices are each a whole list.
   // A schema always gives an editor.
-  const editor = parameterEditorOf(
+  const configured = parameterEditorOf(
     rule.allowedLists ? { type: "string" } : schema,
     { choices: rule.allowed?.map((a) => a.name), value: mounted },
   )!;
+  // A number input cannot show a choice name left by an earlier policy.
+  const editor =
+    configured.kind === "number" && typeof value === "string" && value !== ""
+      ? { kind: "select" as const, options: [] }
+      : configured;
   const labelOf = (name: string, index: number) =>
     rule.allowed?.[index]?.label ?? (name === "" ? "Empty" : name);
 
@@ -146,7 +151,9 @@ export function ParameterField({
       // does not collide with the placeholder.
       const picked = editor.options.indexOf(value as string);
       const unavailable =
-        picked === -1 && typeof value === "string" && value !== "";
+        picked === -1 &&
+        (typeof value === "number" ||
+          (typeof value === "string" && value !== ""));
       return (
         <div className="flex max-w-sm flex-col gap-1">
           {label}

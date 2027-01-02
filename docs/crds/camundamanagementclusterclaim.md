@@ -103,7 +103,7 @@ The option writes one `DatabaseConfig` for each item, and the plane names them i
 
 ### Continuous backups
 
-The `management-database-server` option can archive all databases on `<claim>-db` together. Omit both backup parameters to leave continuous backups off.
+The `management-database-server` option can archive all databases on `<claim>-db` together. For each backup setting the claim omits, the controller uses the value from the recorded policy. If the policy sets both, backups run even when the claim omits both. To leave backups off, omit both settings from the policy and the claim.
 
 Before creating a claim, let its [Environment](environment.md#policy) offer a bucket. This example lets the claim select `daily`. The plugin receives the name of the [ObjectStorageConfig](objectstorageconfig.md) in the namespace of the claim.
 
@@ -128,7 +128,7 @@ spec:
 
 To require backups instead, remove `allowed` and both `claimEditable` entries. Set `value` on each parameter. Use the actual config name and the number of days as the two values.
 
-For an existing claim, check `status.resolvedPolicy.parameters.management-database-server` first. The claim keeps the policy it recorded at creation. Changing the `Environment` later cannot grant that claim access. A choice outside the recorded policy gives `NotAllowed`.
+For an existing claim, check `status.resolvedPolicy.parameters.management-database-server` first. The claim keeps the policy it recorded at creation. Changing the `Environment` later cannot grant that claim access or turn off required backups. A choice outside the recorded policy gives `NotAllowed`.
 
 If the policy offers `daily`, add these parameters to the existing selection. Keep the other parameters and plugins. The operator updates the same server and keeps its volumes and data.
 
@@ -150,7 +150,7 @@ spec:
   # ... the rest of your claim
 ```
 
-Set both parameters together. Use a whole number from 1 to 36500 for `retentionDays`. With only one parameter, the [PluginRequest](pluginrequest.md#management-plane-databases) reports `InvalidParameters` and leaves the server unchanged.
+The [PluginRequest](pluginrequest.md#management-plane-databases) needs both settings or neither after the controller combines the policy and claim. If the policy sets the bucket and lets you choose retention, set only `retentionDays` in the claim. Use a whole number from 1 to 36500. If the request has only one setting, it reports `InvalidParameters` and leaves the server unchanged.
 
 Check the server for the first full backup and the start of the recovery window.
 

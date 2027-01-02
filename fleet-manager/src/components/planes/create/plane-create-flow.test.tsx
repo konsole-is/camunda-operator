@@ -644,6 +644,46 @@ describe("PlaneCreateFlow", () => {
     await waitFor(() => expect(create().disabled).toBe(false));
   });
 
+  it.each(["7", "month"])(
+    "lets a user clear retention %s when the policy switches between numbers and names",
+    async (previous) => {
+      const numeric = backupData();
+      const named = backupData();
+      const policy = named.environments[0].spec.parameters!;
+      policy["management-database-server"].retentionDays.allowed = [
+        { name: "month", label: "One month", value: 30 },
+      ];
+      const { rerender } = show(previous === "7" ? numeric : named);
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      const retention = screen.getByLabelText("Retention");
+      if (previous === "7") await userEvent.type(retention, "7");
+      else await userEvent.selectOptions(retention, "One month");
+      rerender(
+        <PlaneCreateFlow
+          initial={previous === "7" ? named : numeric}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+      expect(next().disabled).toBe(true);
+      expect(
+        screen.getByRole("option", {
+          name: `${previous} (unavailable)`,
+          selected: true,
+        }),
+      ).toBeTruthy();
+      await userEvent.selectOptions(
+        screen.getByLabelText("Retention"),
+        "Clear selection",
+      );
+      expect(next().disabled).toBe(false);
+    },
+  );
+
   it("Create writes the class, size and local backup settings from the storage step", async () => {
     show(backupData());
     await toStorage();
