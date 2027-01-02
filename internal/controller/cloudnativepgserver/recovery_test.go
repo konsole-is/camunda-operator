@@ -1787,6 +1787,45 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, "2s", interval).Should(Succeed())
 	})
 
+	It("keeps the original cluster when the probed contract loses its CA before completion", func() {
+		server, from := archivingServer()
+		request := askForRecovery(server, from.Add(time.Hour))
+		bringRecoveryClusterUp(server, "camunda-r1")
+		original := mustCluster(Default, client.ObjectKeyFromObject(server))
+
+		By("withdrawing trust on the same contract after the successful probe")
+		withdrawn := make(chan error, 1)
+		backupLists.onNextOutcome(func() {
+			var live v1.DatabaseServerConfig
+			if err := k8sClient.Get(ctx, contractKey(server), &live); err != nil {
+				withdrawn <- err
+				return
+			}
+			live.Spec.CASecretRef = nil
+			withdrawn <- k8sClient.Update(ctx, &live)
+		})
+		DeferCleanup(func() { backupLists.onNextOutcome(nil) })
+		probeContract(server)
+		Eventually(withdrawn, timeout, interval).Should(Receive(Succeed()))
+
+		By("waiting for a probe of the republished CA before retiring the original")
+		Eventually(func(g Gomega) {
+			contract := publishedContract(g, server)
+			g.Expect(contract.Spec.CASecretRef).NotTo(BeNil())
+			g.Expect(contract.Status.ObservedGeneration).To(BeNumerically("<", contract.Generation))
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.PITR.LastRecovery).To(BeNil())
+			g.Expect(providerState(reconciledServer(server)).Recovery.CompletedAt).To(BeNil())
+			g.Expect(archiveHistory(server)[0].To).To(BeNil())
+			g.Expect(mustCluster(g, client.ObjectKeyFromObject(server)).UID).To(Equal(original.UID))
+		}, "1s", interval).Should(Succeed())
+
+		probeContract(server)
+		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))
+		expectGone(client.ObjectKeyFromObject(server), &cnpgv1.Cluster{})
+	})
+
 	It("keeps the archive of the cluster it replaces open until the contract moved", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))

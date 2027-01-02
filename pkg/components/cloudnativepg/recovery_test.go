@@ -479,11 +479,8 @@ func TestRecoveryClusterNeedsTheRecordFirst(t *testing.T) {
 	assert.Contains(t, err.Error(), "records no recovery cluster")
 }
 
-// The outcome patch states one field, and the identity of the object it was
-// read from. Everything else on the contract belongs to the component that
-// publishes it, or to the consumer that asks. The uid is what keeps the answer
-// off a contract that was deleted and created again under one name: the API
-// server refuses an apply that names another object.
+// The outcome belongs to the version of the contract that the server checked.
+// A new CA on the same object needs its own successful probe.
 func TestRecoveryOutcomePatchStatesOneField(t *testing.T) {
 	t.Parallel()
 
@@ -500,7 +497,7 @@ func TestRecoveryOutcomePatchStatesOneField(t *testing.T) {
 
 	patch, err := RecoveryOutcomePatch(&v1.DatabaseServerConfig{
 		ObjectMeta: metav1.ObjectMeta{
-			Namespace: "camunda", Name: "my-database-server", UID: "contract-uid",
+			Namespace: "camunda", Name: "my-database-server", UID: "contract-uid", ResourceVersion: "42",
 		},
 	}, outcome)
 	require.NoError(t, err)
@@ -510,6 +507,7 @@ func TestRecoveryOutcomePatchStatesOneField(t *testing.T) {
 	assert.Equal(t, "camunda", patch.GetNamespace())
 	assert.Equal(t, "my-database-server", patch.GetName())
 	assert.EqualValues(t, "contract-uid", patch.GetUID())
+	assert.Equal(t, "42", patch.GetResourceVersion())
 
 	pitr, found, err := unstructured.NestedMap(patch.Object, "spec", "pitr")
 	require.NoError(t, err)

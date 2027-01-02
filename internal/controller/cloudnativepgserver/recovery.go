@@ -809,6 +809,12 @@ func (r *Reconciler) completeRecovery(
 		return true, err
 	}
 
+	if err := r.answerRecovery(
+		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
+	); err != nil {
+		return false, err
+	}
+
 	// The archive of the cluster that goes ends where the contract left it.
 	// Closing it at the moment the pointer moved strands every point after
 	// that if the move never becomes visible, and the archive of the
@@ -819,13 +825,7 @@ func (r *Reconciler) completeRecovery(
 	// base backup whenever CloudNativePG gets to it, so its own record can
 	// already be open here, and closing it leaves the server with an archive
 	// that no restore can reach.
-	closeArchiveRecord(server, server.Recovery.PreviousCluster, metav1.Now())
-
-	if err := r.answerRecovery(
-		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
-	); err != nil {
-		return false, err
-	}
+	closeArchiveRecord(server, server.Recovery.PreviousCluster, *server.Recovery.CompletedAt)
 
 	return false, r.removeSupersededCluster(ctx, server)
 }
@@ -1120,11 +1120,8 @@ func (r *Reconciler) publishRecoveryOutcome(
 		return err
 	}
 
-	// The patch names the uid of the contract that was read, so an object
-	// created under that name since is refused rather than answered. The
-	// refusal comes back as an error, and the next look reads the object that
-	// is there: recoveryContract publishes on it when this server owns it, and
-	// leaves it alone when it does not.
+	// The cache can still show the probed CA after withdrawal. A conflict
+	// keeps the original cluster until a probe covers the new contract.
 	//nolint:staticcheck // the operator applies through the deprecated client.Apply patch
 	if err := r.Patch(
 		ctx, patch, client.Apply, components.RecoveryFieldManager, client.ForceOwnership,
