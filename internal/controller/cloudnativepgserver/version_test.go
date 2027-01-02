@@ -1114,6 +1114,65 @@ func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
 }
 
+// TestVersionWithdrawalFailure checks that loss of ownership makes a healthy server unready even during a retry.
+func TestVersionWithdrawalFailure(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Generation = 3
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+		Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
+		ObservedGeneration: server.Generation,
+	})
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+	require.NoError(t, state.WriteStatus())
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = components.ReadWriteHost(state)
+	schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+	schedule.Spec.Cluster.Name = state.Cluster
+	monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(server)}
+	monitor.Name = components.PodMonitorName(state)
+	monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
+	c := versionClient(t, server, foreign, contract, schedule, monitor)
+	failure := apierrors.NewServiceUnavailable("monitoring unavailable")
+	blocked := interceptor.NewClient(c, interceptor.Funcs{
+		Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+			if _, ok := obj.(*monitoringv1.PodMonitor); ok {
+				return failure
+			}
+			return writer.Delete(ctx, obj, opts...)
+		},
+	})
+
+	ctx := t.Context()
+	key := client.ObjectKeyFromObject(server)
+	monitorKey := client.ObjectKeyFromObject(monitor)
+	req := ctrl.Request{NamespacedName: key}
+	require.NoError(t, c.Get(ctx, key, foreign))
+	_, err := versionReconciler(blocked).Reconcile(ctx, req)
+	require.ErrorIs(t, err, failure)
+	require.NoError(t, c.Get(ctx, key, server))
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, server.Generation, ready.ObservedGeneration)
+	assert.Equal(t, metav1.ConditionFalse, ready.Status)
+	assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
+	require.NoError(t, c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{}))
+	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
+
+	_, err = versionReconciler(c).Reconcile(ctx, req)
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})))
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
+	var remaining cnpgv1.Cluster
+	require.NoError(t, c.Get(ctx, key, &remaining))
+	assert.Equal(t, foreign, &remaining)
+}
+
 // TestVersionLostStatusWithdrawsForeignEndpoint protects clients after the server loses its entire status.
 func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 	t.Parallel()

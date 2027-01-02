@@ -300,14 +300,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	resolved, err := r.preCheck(ctx, server, class)
 	if err != nil {
+		preCheckErr := reportPreCheckFailure(server, err)
 		var endpoint *foreignEndpoint
 		if errors.As(err, &endpoint) {
-			if withdrawErr := r.withdrawForeignEndpoint(ctx, server, endpoint); withdrawErr != nil {
-				return ctrl.Result{}, withdrawErr
-			}
+			return ctrl.Result{}, r.withdrawForeignEndpoint(ctx, server, endpoint)
 		}
 
-		return ctrl.Result{}, reportPreCheckFailure(server, err)
+		return ctrl.Result{}, preCheckErr
 	}
 
 	// Only a choice read back from the API can authorize provisioning. A failed
