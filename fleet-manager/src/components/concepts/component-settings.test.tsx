@@ -88,16 +88,20 @@ it("marks edits to a newly attached Optimize as unsaved", () => {
   expect(screen.getByLabelText("Unsaved")).toBeTruthy();
 });
 
-it.each(["60 12 * * *", "0 24 * * *"])(
-  "rejects an impossible daily backup time of %s",
-  (schedule) => {
-    const draft = { ...config, attachments: { backupSchedule: { schedule } } };
-    expect(reviewErrors(cluster, draft)).toContainEqual(
-      expect.stringMatching(/schedule/),
-    );
-    expect(scheduleLabel(draft)).not.toMatch(/^Daily at/);
-  },
-);
+it.each([
+  "60 12 * * *",
+  "0 24 * * *",
+  "0 24:00 * * *",
+  "0 2,24 * * *",
+  "0 3-24 * * *",
+  "*/0 3 * * *",
+])("rejects an impossible daily backup time of %s", (schedule) => {
+  const draft = { ...config, attachments: { backupSchedule: { schedule } } };
+  expect(reviewErrors(cluster, draft)).toContainEqual(
+    expect.stringMatching(/schedule/),
+  );
+  expect(scheduleLabel(draft)).not.toMatch(/^Daily at/);
+});
 
 it("keeps the last valid daily backup time", () => {
   const draft = {
@@ -106,4 +110,34 @@ it("keeps the last valid daily backup time", () => {
   };
   expect(reviewErrors(cluster, draft)).toEqual([]);
   expect(scheduleLabel(draft)).toBe("Daily at 23:59 UTC");
+});
+
+it("keeps lists, ranges and intervals in the schedule", () => {
+  const schedule = "*/15 3-6,20 * * *";
+  const draft = { ...config, attachments: { backupSchedule: { schedule } } };
+  expect(reviewErrors(cluster, draft)).toEqual([]);
+  expect(scheduleLabel(draft)).toBe(schedule + " UTC");
+});
+
+it("only detaches Optimize when the user removes the attachment", () => {
+  const saved = {
+    ...cluster,
+    config: {
+      ...config,
+      attachments: { optimize: { managementAuthConfigRef: "keycloak" } },
+    },
+  };
+  const session = sessionFor(saved);
+  const cleared = writeClaim(
+    session,
+    stepsOf("spec.attachments.optimize.managementAuthConfigRef"),
+  );
+  const draft = claimAfter(cleared).spec;
+  expect(reviewErrors(saved, draft)).toContainEqual(
+    expect.stringMatching(/Optimize/),
+  );
+  const detached = writeClaim(cleared, stepsOf("spec.attachments.optimize"));
+  const removed = claimAfter(detached).spec;
+  expect(removed.attachments?.optimize).toBeUndefined();
+  expect(reviewErrors(saved, removed)).toEqual([]);
 });

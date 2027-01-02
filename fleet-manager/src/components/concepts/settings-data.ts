@@ -6,7 +6,7 @@ import {
 } from "@/components/cluster/topology";
 import type { CamundaClusterSpec } from "@/generated/crds/camundacluster";
 import type { CamundaClusterClaimSpec } from "@/generated/crds/camundaclusterclaim";
-import type { SchemaGroup, Step } from "@/lib/fields";
+import { pathFrom, type SchemaGroup, type Step } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
 import { mergeCluster } from "@/lib/merge";
 import { valueAt, setValue, type Session } from "@/lib/session";
@@ -97,7 +97,10 @@ export function sessionFor(c: Cluster): Draft {
   );
 }
 export function writeClaim(session: Draft, steps: Step[], value?: unknown) {
-  const result = setValue(session, steps, value);
+  const clearAuth =
+    value === undefined &&
+    pathFrom("", steps) === "spec.attachments.optimize.managementAuthConfigRef";
+  const result = setValue(session, steps, clearAuth ? "" : value);
   return "session" in result ? result.session : session;
 }
 export function sampleDraft(
@@ -248,17 +251,25 @@ export const standardSchedule = {
   schedule: "0 2 * * *",
   retained: { completed: 7, failed: 3 },
 };
+
+function validTimeField(field: string, max: number) {
+  return field.split(",").every((item) => {
+    const match = /^(\*|\d+)(?:-(\d+))?(?:\/(\d+))?$/.exec(item);
+    if (!match) return false;
+    const [, start, end, step] = match;
+    if (Number(step) === 0) return false;
+    if (start === "*") return end === undefined;
+    if (end === undefined) return Number(start) <= max;
+    return Number(start) <= Number(end) && Number(end) <= max;
+  });
+}
+
 export function scheduleError(cron: string) {
   const fields = cron.trim().split(/\s+/);
   if (fields.length !== 5)
     return "Enter a five-field backup schedule on the Claim tab.";
   const [minute, hour] = fields;
-  if (
-    Number(minute) < 0 ||
-    Number(minute) > 59 ||
-    Number(hour) < 0 ||
-    Number(hour) > 23
-  )
+  if (!validTimeField(minute, 59) || !validTimeField(hour, 23))
     return "Use minutes from 0 to 59 and hours from 0 to 23 in the backup schedule.";
 }
 
