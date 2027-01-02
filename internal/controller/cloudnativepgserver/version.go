@@ -112,15 +112,9 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		explicit = true
 	}
 
-	confirmed := cluster.Annotations[components.ConfirmedVersionAnnotation]
 	current := recordedMajor(server, cluster)
 	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
-	}
-	data := cluster.Status.PGDataImageInfo
-	if server.Status.Version == "" && current != strings.TrimLeft(initial, "0") &&
-		(data == nil || data.MajorVersion == 0) {
-		return uncertainVersion("Cluster %q has not confirmed the PostgreSQL major of its data directory", cluster.Name)
 	}
 
 	// Only an unfinished recovery decides its own next cluster. Cleanup
@@ -138,6 +132,8 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	server.Status.InitialVersion = initial
 	server.Status.InitialVersionExplicit = explicit
 
+	data := cluster.Status.PGDataImageInfo
+	confirmed := cluster.Annotations[components.ConfirmedVersionAnnotation]
 	// CloudNativePG fills PGDataImageInfo from the image before any pod
 	// starts. Only an instance can report the first system identifier.
 	if data != nil && data.MajorVersion > 0 &&
@@ -309,8 +305,12 @@ func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, cur
 		)
 	}
 
-	if data := cluster.Status.PGDataImageInfo; data != nil && data.MajorVersion != 0 &&
-		strconv.Itoa(data.MajorVersion) != current {
+	data := cluster.Status.PGDataImageInfo
+	if server.Status.Version == "" && current != strings.TrimLeft(cmp.Or(initial, saved), "0") &&
+		(data == nil || data.MajorVersion == 0) {
+		return uncertainVersion("Cluster %q has not confirmed the PostgreSQL major of its data directory", cluster.Name)
+	}
+	if data != nil && data.MajorVersion != 0 && strconv.Itoa(data.MajorVersion) != current {
 		return uncertainVersion(
 			"Cluster %q reports PostgreSQL %d for its data directory but the server expects %s",
 			cluster.Name, data.MajorVersion, current,
@@ -441,16 +441,13 @@ func (r *Reconciler) runningCluster(
 	// A lost status write after recovery can leave the recorded name on
 	// a deleted cluster. After a rename the old contract can be the only
 	// one that still names the recovered cluster.
-	var contracts v1.DatabaseServerConfigList
-	if err := r.APIReader.List(ctx, &contracts, client.InNamespace(server.Namespace)); err != nil {
-		return nil, fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
+	contracts, err := r.controlledContracts(ctx, server)
+	if err != nil {
+		return nil, err
 	}
-	contracts.Items = slices.DeleteFunc(contracts.Items, func(contract v1.DatabaseServerConfig) bool {
-		return !metav1.IsControlledBy(&contract, server)
-	})
 
 	var endpoint string
-	for _, published := range contractsByPreference(server, contractName, contracts.Items) {
+	for _, published := range contractsByPreference(server, contractName, contracts) {
 		if !ownedByServer(server, &published) {
 			continue
 		}
@@ -478,7 +475,7 @@ func (r *Reconciler) runningCluster(
 	}
 
 	if endpoint == "" {
-		if err := r.checkWithdrawalTargets(ctx, server, contracts.Items); err != nil {
+		if err := r.checkWithdrawalTargets(ctx, server, contracts); err != nil {
 			return nil, err
 		}
 		if controlled {
@@ -494,6 +491,21 @@ func (r *Reconciler) runningCluster(
 	}
 
 	return nil, r.checkUnpublishedCluster(ctx, server, cluster)
+}
+
+// A blocked rename can leave the only published endpoint under the old name.
+func (r *Reconciler) controlledContracts(
+	ctx context.Context,
+	server *components.Server,
+) ([]v1.DatabaseServerConfig, error) {
+	var contracts v1.DatabaseServerConfigList
+	if err := r.APIReader.List(ctx, &contracts, client.InNamespace(server.Namespace)); err != nil {
+		return nil, fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
+	}
+	contracts.Items = slices.DeleteFunc(contracts.Items, func(contract v1.DatabaseServerConfig) bool {
+		return !metav1.IsControlledBy(&contract, server)
+	})
+	return contracts.Items, nil
 }
 
 // A failed status write can lose the cleanup target after a partial withdrawal.

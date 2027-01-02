@@ -3618,3 +3618,128 @@ func TestRecoveryCARestoreContract(t *testing.T) {
 		})
 	}
 }
+
+// TestVersionMissingPublishedSource protects a database while a rename holds the old contract.
+func TestVersionMissingPublishedSource(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion, server.Status.Version = "17", "17"
+	server.Spec.DatabaseServerConfig = "renamed"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+	require.NoError(t, state.WriteStatus())
+	retained := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	retained.Spec.Host = components.ReadWriteHost(state)
+	c := versionClient(t, server, retained)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+	require.NoError(t, c.Get(t.Context(), key, retained))
+	assert.Equal(t, components.ReadWriteHost(state), retained.Spec.Host)
+}
+
+// TestVersionConflictWithHeldCA blocks trust when the confirmed major survived only in the annotation.
+func TestVersionConflictWithHeldCA(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+	require.NoError(t, state.WriteStatus())
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Status: cnpgv1.ClusterStatus{
+			SystemID:        state.SystemIdentifier,
+			PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+		},
+	}
+	cluster.Annotations = map[string]string{components.ConfirmedVersionAnnotation: "18"}
+	ca, leaf, _ := recoveryCertificates(t, server, cluster)
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	secret := recoveryTestSecret(contract)
+	secret.Name = components.SuperuserSecretName(state)
+	contract.Spec.Host = components.ReadWriteHost(state)
+	contract.Spec.AdminCredentialsSecretRef.Name = secret.Name
+	c := versionClient(t, server, cluster, contract, ca, leaf, secret)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	assert.Empty(t, server.Status.Version)
+	assertWithdrawalCondition(t, server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+	assertWithdrawalCondition(
+		t,
+		server,
+		v1.ConditionContractReady,
+		metav1.ConditionFalse,
+		v1.ReasonPostgresVersionUncertain,
+	)
+	require.NoError(t, c.Get(t.Context(), key, contract))
+	assert.Nil(t, contract.Spec.CASecretRef)
+}
+
+// TestRecoveryCAOriginalRotation keeps the original trusted until the replacement can take over.
+func TestRecoveryCAOriginalRotation(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"failover", "major conflict"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, previous, contract := attempt.state, attempt.previous, attempt.contract
+			state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+			state.ClusterUID = attempt.active.UID
+			require.NoError(t, state.WriteStatus())
+			if change == "failover" {
+				attempt.active.Status.Phase = cnpgv1.PhaseFailOver
+			} else {
+				attempt.active.Status.PGDataImageInfo.MajorVersion = 18
+			}
+
+			original := &components.Server{DatabaseServer: state.DatabaseServer, Cluster: previous.Name}
+			ca, leaf, ref := recoveryCertificates(t, state.DatabaseServer, previous)
+			secret := attempt.secret.DeepCopy()
+			secret.Name = components.SuperuserSecretName(original)
+			contract.Spec.Host = components.ReadWriteHost(original)
+			contract.Spec.AdminCredentialsSecretRef.Name = secret.Name
+			contract.Spec.CASecretRef = &v1.LocalSecretKeyRef{Name: "retired", Key: components.CAKey}
+			contract.Spec.PITR.LastRecovery = nil
+			contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			recordRecoveryProbe(contract, previous.Status.SystemID)
+			c := versionClient(
+				t, state.DatabaseServer, previous, attempt.active, contract, secret, ca, leaf,
+				attempt.secret, attempt.ca, attempt.leaf,
+			)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			r := versionReconciler(c)
+			// The fake client drops fields owned by other managers. Check the exact fields sent to the API.
+			var rotation map[string]any
+			r.Client = interceptor.NewClient(c, interceptor.Funcs{
+				Apply: func(_ context.Context, _ client.WithWatch, obj runtime.ApplyConfiguration, _ ...client.ApplyOption) error {
+					data, err := json.Marshal(obj)
+					require.NoError(t, err)
+					return json.Unmarshal(data, &rotation)
+				},
+			})
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.Equal(t, "DatabaseServerConfig", rotation["kind"])
+			assert.Equal(
+				t,
+				map[string]any{"caSecretRef": map[string]any{"name": ref.Name, "key": ref.Key}},
+				rotation["spec"],
+			)
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			saved, err := components.ReadServer(&server)
+			require.NoError(t, err)
+			assert.Equal(t, state.ClusterUID, saved.ClusterUID)
+			assert.Equal(t, state.SystemIdentifier, saved.SystemIdentifier)
+			assert.True(t, meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady))
+			require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
+		})
+	}
+}

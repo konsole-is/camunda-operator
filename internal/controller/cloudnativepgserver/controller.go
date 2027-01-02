@@ -356,7 +356,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	recoveryFailure, recoveryErr := recoveryCAStatus(recoveryErr)
 	// While the recovery waits for its CA, the active archive still needs rotated credentials.
 	if recoveryErr != nil && recoveryFailure == nil {
-		return r.handleRecoveryError(ctx, recCtx, server, resolved, &publication, recoveryErr)
+		if err := r.handleRecoveryError(ctx, recCtx, server, resolved, &publication, recoveryErr); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
 	if resolved.holdContract(read, server) {
@@ -407,7 +410,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, reportPreCheckFailure(server, err)
 	}
 	resolved.clusterTaken = derived.taken
-	resolved.clusterBlocked = clusterGuardReason(server, derived, resolved.contract)
+	resolved.clusterBlocked = clusterGuardReason(server, derived)
 	resolved.contractWithdrawn = contractWithdrawalReason(server, derived)
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
 	resolved.values.FirstBackup = firstBackupState(derived.cluster, pods)
@@ -539,15 +542,15 @@ func (r *Reconciler) handleRecoveryError(
 	resolved resolvedSpec,
 	publication *contractPublication,
 	err error,
-) (ctrl.Result, error) {
+) error {
 	if retry := reportPreCheckFailure(server, err); retry != nil {
-		return ctrl.Result{}, retry
+		return retry
 	}
 	if errors.Is(err, errMissingRecoveryContract) {
 		stageCAFailure(server, errMissingRecoveryContract)
 		err = r.restoreOriginalContract(ctx, recCtx, server, resolved)
 		if retry := reportPreCheckFailure(server, err); retry != nil {
-			return ctrl.Result{}, retry
+			return retry
 		}
 		var failure *conditions.PreCheckFailure
 		if errors.As(err, &failure) {
@@ -558,7 +561,7 @@ func (r *Reconciler) handleRecoveryError(
 		publication.held = true
 	}
 
-	return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+	return nil
 }
 
 func (s resolvedSpec) canRecordArchive() bool {

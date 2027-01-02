@@ -183,8 +183,17 @@ func (r *Reconciler) checkHeldCA(
 	if check.publicationFailure != nil && published.Spec.Host == components.ReadWriteHost(server) {
 		return r.withdrawHeldCA(ctx, server, published, check.report, check.publicationFailure)
 	}
-	if check.renew && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
-		return r.renewHeldCA(ctx, server, published, check.report)
+	if published.DeletionTimestamp.IsZero() {
+		if check.renew && matchesEndpoint(server, published.Spec) {
+			return r.renewHeldCA(ctx, server, published, check.report)
+		}
+		// Selection can precede publication. The original still serves clients during that hold.
+		if r.cnpgInstalled && cutOver(server) && server.Recovery.PreviousCluster != "" {
+			original := originalEndpoint(server)
+			if matchesEndpoint(original, published.Spec) {
+				return r.renewHeldCA(ctx, original, published, check.report)
+			}
+		}
 	}
 	// The withdrawal can succeed while the status write loses a conflict.
 	if published.Spec.CASecretRef == nil &&
@@ -389,6 +398,15 @@ func (r *Reconciler) verifyHeldCA(
 	return nil
 }
 
+// originalEndpoint shares the condition updates of the server but keeps its saved identity intact.
+func originalEndpoint(server *components.Server) *components.Server {
+	original := *server
+	original.Cluster = server.Recovery.PreviousCluster
+	original.ClusterUID = server.Recovery.PreviousClusterUID
+	original.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
+	return &original
+}
+
 // restoreOriginalContract recreates the endpoint where the next reconcile
 // can publish the failure. Keep the saved cutover until that answer succeeds.
 func (r *Reconciler) restoreOriginalContract(
@@ -397,10 +415,7 @@ func (r *Reconciler) restoreOriginalContract(
 	server *components.Server,
 	resolved resolvedSpec,
 ) error {
-	original := server.DeepCopy()
-	original.Cluster = server.Recovery.PreviousCluster
-	original.ClusterUID = server.Recovery.PreviousClusterUID
-	original.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
+	original := originalEndpoint(server)
 	derived, err := r.clusterForApply(ctx, original, &resolved)
 	if err != nil {
 		return err

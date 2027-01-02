@@ -17,7 +17,6 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -47,7 +46,8 @@ type derivedCluster struct {
 	// empty when the name is free or the cluster is the server's own.
 	taken string
 	// absent says that no object of that name exists.
-	absent bool
+	absent    bool
+	published bool
 	// outage is what CloudNativePG reports about the write-ahead log uploads
 	// of that cluster, or nil when it reports nothing wrong. A cluster that
 	// belongs to somebody else carries none: its uploads are not this
@@ -357,14 +357,20 @@ func (r *Reconciler) readDerivedCluster(
 		}
 		// A foreign cluster can give up the name but leave its data
 		// between the first read and this one.
+		var published bool
 		if server.Status.Version == "" {
 			if err := r.checkNewServer(ctx, server, nil); err != nil {
 				return derivedCluster{}, err
 			}
-		} else if !cutOver(server) {
+		} else {
 			if err := r.checkOtherClusters(ctx, server, ""); err != nil {
 				return derivedCluster{}, err
 			}
+			contracts, err := r.controlledContracts(ctx, server)
+			if err != nil {
+				return derivedCluster{}, err
+			}
+			published = len(contracts) > 0
 		}
 
 		// Another cluster can take the name during the storage checks.
@@ -376,7 +382,7 @@ func (r *Reconciler) readDerivedCluster(
 			if !cutOver(server) && (name != server.Name || server.ClusterUID != "") {
 				return derivedCluster{}, uncertainVersion("The recovered Cluster %q is missing", name)
 			}
-			return derivedCluster{absent: true}, nil
+			return derivedCluster{absent: true, published: published}, nil
 		}
 	}
 	if err != nil {
@@ -414,17 +420,13 @@ func checkDerivedCluster(server *components.Server, cluster *cnpgv1.Cluster) err
 	if server.ClusterUID != "" && cluster.Name == components.ClusterName(server) {
 		return verifyRecoveryCluster(server, cluster, server.ClusterUID, server.SystemIdentifier)
 	}
-	return checkClusterVersion(server, cluster, cmp.Or(server.Status.Version, server.Status.InitialVersion))
+	return checkClusterVersion(server, cluster, recordedMajor(server, cluster))
 }
 
 // clusterGuardReason blocks an ordinary apply when the name is taken or
 // the database behind a published endpoint disappears. An empty database
 // would have a different system identifier and prevent recovery.
-func clusterGuardReason(
-	server *components.Server,
-	derived derivedCluster,
-	contract *v1.DatabaseServerConfig,
-) string {
+func clusterGuardReason(server *components.Server, derived derivedCluster) string {
 	if derived.taken != "" || !derived.absent {
 		return derived.taken
 	}
@@ -432,7 +434,7 @@ func clusterGuardReason(
 		return components.RecoveryHoldsClusterMessage(components.ClusterName(server))
 	}
 	record := server.Recovery
-	if (record != nil && record.CompletedAt == nil) || (server.Status.Version != "" && contract != nil) {
+	if (record != nil && record.CompletedAt == nil) || derived.published {
 		return fmt.Sprintf(
 			"Cluster %q is missing. Check the original database and its storage before restoring service",
 			components.ClusterName(server),

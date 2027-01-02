@@ -1854,13 +1854,12 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecovery(server, from.Add(time.Hour))
 
 		bringRecoveryClusterUp(server, "camunda-r1")
-		Eventually(func() string {
-			return providerState(reconciledServer(server)).Cluster
-		}, timeout, interval).Should(Equal("camunda-r1"))
+		host := recoveryHost(server)
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
 
-		// Past the cutover the contract already names the recovered server and
-		// the old cluster is on its way out. Refusing here leaves the server
-		// on a cluster nothing points at.
+		// The original stays until the probe confirms the new endpoint.
 		suspend(server)
 
 		probeContract(server)
@@ -1914,9 +1913,10 @@ var _ = Describe("DatabaseServer recovery", func() {
 		askForRecovery(server, from.Add(time.Hour))
 
 		bringRecoveryClusterUp(server, "camunda-r1")
-		Eventually(func() string {
-			return providerState(reconciledServer(server)).Cluster
-		}, timeout, interval).Should(Equal("camunda-r1"))
+		host := recoveryHost(server)
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
 
 		// It broke after the contract moved to it. The cluster it replaced is
 		// still there and still holds the data, so that is where the server
