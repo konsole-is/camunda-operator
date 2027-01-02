@@ -264,12 +264,15 @@ export function ClusterPage({
   const overview = () => open(c, "Overview");
   const save = () => {
     const { brokers } = partsOf({ ...c, config: draft });
-    const cleared =
-      (c.issue === "broker" && ready(brokers)) ||
-      (c.issue === "memory" && !warning(brokers));
+    const nextIssue =
+      c.issue === "backup" || !ready(brokers)
+        ? c.issue
+        : warning(brokers)
+          ? "memory"
+          : undefined;
     updateCluster(() => ({
       config: draft,
-      issue: cleared ? undefined : c.issue,
+      issue: nextIssue,
       version: versionOf(draft),
       draft: undefined,
     }));

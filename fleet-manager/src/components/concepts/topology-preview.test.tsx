@@ -202,3 +202,21 @@ it("shows the broker service for access when the gateway is embedded", () => {
   );
   expect(screen.getByText("orders-zeebe")).toBeTruthy();
 });
+
+it("restores the memory alert when the affected broker starts again", async () => {
+  const user = userEvent.setup();
+  const checkout = clusters.find((c) => c.name === "checkout")!;
+  const draft = writeClaim(sessionFor(checkout), stepsOf("spec.suspend"), true);
+  render(<Preview initial={{ ...checkout, draft }} />);
+  const click = (name: string) =>
+    user.click(screen.getByRole("button", { name }));
+  await click("Save preview");
+  await click("Edit claim");
+  await user.click(
+    screen.getByRole("checkbox", { name: "Suspend the cluster" }),
+  );
+  await click("Review changes");
+  await click("Save preview");
+  expect(screen.getByRole("button", { name: "Inspect pod" })).toBeTruthy();
+  expect(screen.getByText(/A broker uses 86%/)).toBeTruthy();
+});
