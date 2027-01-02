@@ -163,7 +163,7 @@ func matchesEndpoint(server *components.Server, spec v1.DatabaseServerConfigSpec
 		ref.PasswordKey == components.SuperuserPasswordKey
 }
 
-// A suspended or renamed contract keeps its endpoint, credentials and recovery outcome.
+// A retained contract keeps its endpoint, credentials and recovery outcome.
 func (r *Reconciler) renewHeldCA(
 	ctx context.Context, server *components.Server, published *v1.DatabaseServerConfig, report bool,
 ) error {
@@ -190,16 +190,16 @@ func (r *Reconciler) renewHeldCA(
 		}
 	}
 	if report {
-		stageSuspendedCA(server, resolved.caFailure)
+		stageHeldCA(server, resolved.caFailure)
 	}
 	return resolved.caError
 }
 
-func stageSuspendedCA(server *components.Server, failure *conditions.PreCheckFailure) {
+func stageHeldCA(server *components.Server, failure *conditions.PreCheckFailure) {
 	contract := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
 	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 	// Preserve a failure that the contract did not cause.
-	restore := contract != nil && ready != nil && ready.Status == metav1.ConditionFalse &&
+	restore := instancesAreDown(server) && contract != nil && ready != nil && ready.Status == metav1.ConditionFalse &&
 		ready.Reason == contract.Reason && ready.Message == contract.Message
 	if failure != nil {
 		if restore || ready == nil || ready.Status != metav1.ConditionFalse {
@@ -208,13 +208,15 @@ func stageSuspendedCA(server *components.Server, failure *conditions.PreCheckFai
 		stageCAFailure(server, failure)
 		return
 	}
-	if contract == nil || contract.Status != metav1.ConditionFalse {
-		return
-	}
-	switch contract.Reason {
-	case v1.ReasonMissingSecret, v1.ReasonInvalidReference, v1.ReasonCNPGNotInstalled, string(component.GuardBlocked):
-	default:
-		return
+	if contract != nil {
+		switch contract.Reason {
+		case v1.ReasonMissingSecret,
+			v1.ReasonInvalidReference,
+			v1.ReasonCNPGNotInstalled,
+			string(component.GuardBlocked):
+		default:
+			return
+		}
 	}
 	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
 		Type: v1.ConditionContractReady, Status: metav1.ConditionTrue, Reason: string(component.Healthy),

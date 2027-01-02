@@ -173,9 +173,9 @@ func (r *Reconciler) serviceAccountTaken(
 }
 
 type contractPublication struct {
-	name      string
-	suspended bool
-	taken     bool
+	name  string
+	held  bool
+	taken bool
 }
 
 // reconcileRetainedContracts checks trust on contracts still in use and removes superseded ones.
@@ -203,7 +203,7 @@ func (r *Reconciler) reconcileRetainedContracts(
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
-		check := heldCheck{report: true, renew: publication.suspended}
+		check := heldCheck{report: true, renew: publication.held}
 		if err := r.checkHeldCA(ctx, server, current, check); err != nil {
 			return err
 		}
@@ -239,9 +239,9 @@ func (r *Reconciler) reconcileRetainedContracts(
 			// A held rename leaves the last published contract serving the active endpoint.
 			renamed := publication.taken || publication.name != ""
 			report := !renamed && !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
-				(publication.suspended || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
+				(publication.held || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
 			// A restore still reads the original contract after the new name is published.
-			check := heldCheck{report: report, renew: publication.suspended || renamed}
+			check := heldCheck{report: report, renew: publication.held || renamed}
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 				return err
 			}

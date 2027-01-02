@@ -444,9 +444,29 @@ var _ = Describe("PostgreSQL server CA", func() {
 		})).To(Succeed())
 		reason := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
 		Expect(reason.Message).To(ContainSubstring(bucket.Name))
+
+		By("rotating trust independently of the missing archive credentials")
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			current := publicCA(g, server, publishedContract(g, server))
+			g.Expect(current.Data[components.CAKey]).To(Equal(source.Data["ca.crt"]))
+		}, timeout, interval).Should(Succeed())
+
 		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
 		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
 		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+
+		By("repairing the CA while the archive is still missing")
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		Expect(publicCA(Default, server, publishedContract(Default, server)).Data[components.CAKey]).
+			To(Equal(source.Data["ca.crt"]))
+		Expect(conditionOf(server, v1.ConditionReady).Message).To(Equal(reason.Message))
 	})
 
 	It("stops trusting a replaced public Secret during an archive failure", func() {
@@ -461,12 +481,16 @@ var _ = Describe("PostgreSQL server CA", func() {
 			ObjectMeta: metav1.ObjectMeta{Name: bucket.Name, Namespace: server.Namespace},
 		})).To(Succeed())
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		// Hold off recreation until the unrelated Secret occupies the name.
+		backupLists.refuseSecrets(server.Namespace)
+		DeferCleanup(backupLists.refuseSecrets, "")
 		Expect(k8sClient.Delete(ctx, public)).To(Succeed())
 		other := &corev1.Secret{
 			ObjectMeta: metav1.ObjectMeta{Name: public.Name, Namespace: server.Namespace},
 			Data:       public.Data, Immutable: new(true),
 		}
 		Expect(k8sClient.Create(ctx, other)).To(Succeed())
+		backupLists.refuseSecrets("")
 		Eventually(func(g Gomega) {
 			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
 		}, timeout, interval).Should(Succeed())
