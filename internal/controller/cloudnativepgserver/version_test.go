@@ -19,6 +19,7 @@ package cloudnativepgserver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
@@ -180,7 +181,8 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	require.NoError(t, err)
 	state.Cluster = server.Name
 	require.NoError(t, r.observeVersion(t.Context(), state))
-	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	_, err = r.cleanUpAnsweredRecovery(t.Context(), state)
+	require.NoError(t, err)
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
 	assert.Equal(t, cluster.Name, state.Cluster)
 	assert.Equal(t, "recovered", state.SystemIdentifier)
@@ -208,7 +210,8 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	c = versionClient(t, server, previous, cluster, contract)
 	r = versionReconciler(c)
 	require.NoError(t, r.observeVersion(t.Context(), state))
-	require.ErrorAs(t, r.cleanUpAnsweredRecovery(t.Context(), state), &failure)
+	_, err = r.cleanUpAnsweredRecovery(t.Context(), state)
+	require.ErrorAs(t, err, &failure)
 	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
@@ -218,7 +221,8 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	state.Recovery = &components.Recovery{
 		RequestID: "later", Contract: server.Name, Result: v1.RecoveryResultFailed, CompletedAt: &now,
 	}
-	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	_, err = r.cleanUpAnsweredRecovery(t.Context(), state)
+	require.NoError(t, err)
 	var retained cnpgv1.Cluster
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &retained))
 	assert.True(t, retained.DeletionTimestamp.IsZero())
@@ -276,6 +280,7 @@ func TestLostRecoveryState(t *testing.T) {
 		inProgress   bool
 		failed       bool
 		failedName   bool
+		abandoned    bool
 		missingHost  bool
 		providerOnly bool
 	}{
@@ -283,6 +288,7 @@ func TestLostRecoveryState(t *testing.T) {
 		{name: "unanswered recovery with saved versions", previous: true, contract: true, hasVersions: true},
 		{name: "unfinished recovery lost provider progress", previous: true, contract: true, hasVersions: true, inProgress: true},
 		{name: "failed recovery still names replacement", previous: true, contract: true, hasVersions: true, failed: true},
+		{name: "failed cutover lost its source", contract: true, hasVersions: true, failed: true, abandoned: true},
 		{
 			name: "failed record retains the replacement name", previous: true, contract: true,
 			hasVersions: true, failed: true, failedName: true,
@@ -338,6 +344,24 @@ func TestLostRecoveryState(t *testing.T) {
 				},
 			}
 			recovered.Name = "orders-r1"
+			if tc.abandoned {
+				recovered.UID = "abandoned"
+				recovered.Status.Phase = cnpgv1.PhaseUnrecoverable
+				state := &components.Server{
+					DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "previous",
+					Recovery: &components.Recovery{
+						RequestID:                "rollback",
+						Contract:                 server.Name,
+						ClusterUID:               recovered.UID,
+						PreviousCluster:          server.Name,
+						PreviousClusterUID:       "original",
+						PreviousSystemIdentifier: "previous",
+						Result:                   v1.RecoveryResultFailed,
+						CompletedAt:              new(metav1.Now()),
+					},
+				}
+				require.NoError(t, state.WriteStatus())
+			}
 			recovered.Annotations = map[string]string{
 				components.InitialVersionAnnotation:         "17",
 				components.InitialVersionExplicitAnnotation: "false",
@@ -384,6 +408,12 @@ func TestLostRecoveryState(t *testing.T) {
 			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 			require.NotNil(t, ready)
 			assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+			if tc.abandoned {
+				state, err := components.ReadServer(server)
+				require.NoError(t, err)
+				assert.Equal(t, server.Name, state.Cluster)
+				assert.Equal(t, "previous", state.SystemIdentifier)
+			}
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(recovered), &cnpgv1.Cluster{}))
 			var previous cnpgv1.Cluster
 			err := c.Get(t.Context(), key, &previous)
@@ -468,6 +498,17 @@ func TestRefusalPublicationRetry(t *testing.T) {
 	}
 }
 
+func recordRecoveryProbe(contract *v1.DatabaseServerConfig, id string) {
+	ref := contract.Spec.AdminCredentialsSecretRef
+	contract.Status.SystemIdentifier = id
+	contract.Status.ServerVersion = "17"
+	contract.Status.ObservedGeneration = contract.Generation
+	contract.Status.ProbedAt = new(metav1.Now())
+	contract.Status.ProbedEndpoint = fmt.Sprintf("%s:%d", contract.Spec.Host, contract.Spec.Port)
+	contract.Status.ProbedSecretName = ref.Name
+	contract.Status.ProbedSecretKeys = ref.UsernameKey + "/" + ref.PasswordKey
+}
+
 // TestCompleteRecoveryChecksEvidence keeps the previous cluster until the live data and identity agree.
 func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 	t.Parallel()
@@ -482,6 +523,8 @@ func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 		{"data directory changed", 16, "first", "first", false},
 		{"cluster replaced", 17, "second", "second", false},
 		{"probe reached another server", 17, "first", "second", false},
+		{"probe reported another major", 17, "first", "first", false},
+		{"stale probe", 17, "first", "first", true},
 		{"missing system identifier", 17, "", "first", true},
 		{"unconfirmed data directory", 0, "first", "first", true},
 	} {
@@ -509,7 +552,13 @@ func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 			recovered.Name = state.Cluster
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 			contract.Spec.Host = components.ReadWriteHost(state)
-			contract.Status.SystemIdentifier = tc.probedID
+			recordRecoveryProbe(contract, tc.probedID)
+			switch tc.name {
+			case "probe reported another major":
+				contract.Status.ServerVersion = "16"
+			case "stale probe":
+				contract.Spec.Port++
+			}
 			c := versionClient(t, server, previous, recovered, contract)
 
 			pending, err := versionReconciler(c).completeRecovery(t.Context(), state, contract, v1.RecoveryRequest{})
@@ -611,7 +660,8 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 				recovered.Name, recovered.UID, recovered.Status.SystemID = state.Recovery.Cluster, "active", "second"
 				contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 				contract.Spec.Host = "orders-r1-rw.shop.svc"
-				contract.Status.SystemIdentifier = recovered.Status.SystemID
+				recordRecoveryProbe(contract, recovered.Status.SystemID)
+				contract.Status.ServerVersion = "017"
 				c := versionClient(t, server, source, recovered, contract)
 				r := versionReconciler(c)
 				request := recordedRequest(state.Recovery)
@@ -650,7 +700,7 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 						return writer.Delete(ctx, obj, opts...)
 					},
 				})
-				err = r.cleanUpAnsweredRecovery(t.Context(), state)
+				_, err = r.cleanUpAnsweredRecovery(t.Context(), state)
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(recovered), &cnpgv1.Cluster{}))
 				getSource := c.Get(t.Context(), client.ObjectKeyFromObject(source), &cnpgv1.Cluster{})
 				if tc.change == nil {
@@ -671,7 +721,7 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 func TestRecoveryCleanupRetry(t *testing.T) {
 	t.Parallel()
 
-	for _, next := range []string{"queued request", "renamed contract"} {
+	for _, next := range []string{"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe"} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
 
@@ -701,7 +751,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			}
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 			contract.Spec.Host = components.ReadWriteHost(state)
-			contract.Status.SystemIdentifier = active.Status.SystemID
+			recordRecoveryProbe(contract, active.Status.SystemID)
 			contract.Spec.PITR = &v1.PITRCapability{
 				Enabled: true, Recovery: v1.RecoveryModeOperator,
 				LastRecovery: &v1.RecoveryOutcome{RequestID: "first", Result: v1.RecoveryResultCompleted},
@@ -730,6 +780,40 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			require.NoError(t, state.WriteStatus())
 			state, err = components.ReadServer(server)
 			require.NoError(t, err)
+			switch next {
+			case "lost contract":
+				secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{
+					Name: components.SuperuserSecretName(state), Namespace: server.Namespace,
+				}}
+				c = versionClient(t, server, active, previous, secret)
+				key := client.ObjectKeyFromObject(server)
+				_, err = versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(contract), contract))
+				assert.Equal(t, components.ReadWriteHost(state), contract.Spec.Host)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
+				recordRecoveryProbe(contract, state.SystemIdentifier)
+				require.NoError(t, c.Update(t.Context(), contract))
+			case "stale probe", "conflicting probe":
+				if next == "stale probe" {
+					contract.Spec.AdminCredentialsSecretRef.Name = "changed"
+				} else {
+					contract.Status.ServerVersion = "16"
+				}
+				c = versionClient(t, server, active, previous, contract)
+				pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
+				require.Equal(t, "first", state.Recovery.RequestID)
+				if next == "stale probe" {
+					require.NoError(t, err)
+					assert.True(t, pending)
+				} else {
+					var failure *conditions.PreCheckFailure
+					require.ErrorAs(t, err, &failure)
+					assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+				}
+				return
+			}
 			_, err = versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
 			require.NoError(t, err)
 			err = c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{})

@@ -339,7 +339,7 @@ Before the rollback, the server waits up to 5 minutes until the bucket holds the
 
 When the new cluster is healthy, the contract points at it. The contract carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
 
-The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The contract probe must also report the same PostgreSQL system identifier as the new cluster.
+The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The contract probe must confirm the new cluster's PostgreSQL major and system identifier. A probe for a different endpoint or admin Secret does not count. If the contract disappears, the operator republishes the verified endpoint and waits for another probe.
 
 Before deleting the old cluster, the operator checks both clusters again. It keeps the old data if either cluster has a new UID under the same name or if verification fails. The server reports `Ready: False` with reason `PostgresVersionUncertain`. Check the published host and each cluster's owner and UID. Compare each PostgreSQL system identifier, image tag and data directory major with the server status.
 

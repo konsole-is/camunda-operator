@@ -293,7 +293,7 @@ func clusterRole(g Gomega, server *v1.DatabaseServer, name string) string {
 //
 // It waits for the contract to name the recovered server first. A probe
 // recorded against the endpoint of before the rollback says nothing about the
-// one after it, and the server reads the generation to tell the two apart.
+// one after it. The probe records the endpoint and the admin Secret it used.
 func probeContract(server *v1.DatabaseServer) {
 	GinkgoHelper()
 
@@ -301,8 +301,7 @@ func probeContract(server *v1.DatabaseServer) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
 		g.Expect(contract.Spec.Host).To(Equal(recoveryHost(server)))
-		contract.Status.SystemIdentifier = recoveredSystemIdentifier
-		contract.Status.ObservedGeneration = contract.Generation
+		recordRecoveryProbe(&contract, recoveredSystemIdentifier)
 		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -317,8 +316,7 @@ func probeAnyEndpoint(server *v1.DatabaseServer) {
 	Eventually(func(g Gomega) {
 		var contract v1.DatabaseServerConfig
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
-		contract.Status.SystemIdentifier = recoveredSystemIdentifier
-		contract.Status.ObservedGeneration = contract.Generation
+		recordRecoveryProbe(&contract, recoveredSystemIdentifier)
 		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }

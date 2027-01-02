@@ -79,6 +79,12 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		return nil
 	}
 
+	// A failed cutover can leave the contract pointing at the rejected
+	// cluster until the operator can publish the original endpoint again.
+	if rejectedByRecovery(server.Recovery, cluster) {
+		return uncertainVersion("Cluster %q conflicts with the failed recovery", cluster.Name)
+	}
+
 	initial, explicit := server.Status.InitialVersion, server.Status.InitialVersionExplicit
 	saved := cluster.Annotations[components.InitialVersionAnnotation]
 	if initial == "" {
@@ -123,6 +129,15 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 
 	return nil
+}
+
+func rejectedByRecovery(record *components.Recovery, cluster *cnpgv1.Cluster) bool {
+	if record == nil || record.Result != v1.RecoveryResultFailed {
+		return false
+	}
+
+	return (record.ClusterUID != "" && cluster.UID == record.ClusterUID) ||
+		(record.PreviousCluster != "" && cluster.Name != record.PreviousCluster)
 }
 
 func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, current string) error {
