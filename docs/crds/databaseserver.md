@@ -204,6 +204,8 @@ Remove the parameter, or correct its value. `ParametersReady` then returns to `H
 
 ## Endpoints and credentials
 
+The `cloudnative-pg` class requires TLS for all TCP connections, including physical replication. The server rejects plaintext even with a valid password. Configure your client to use TLS. You do not need to set anything on the server. A new cluster that replaces the server during [recovery](#recovery) enforces the same rule.
+
 The published contract carries the connection details. Its `host` is the read-write Service of the server, `my-db-rw.my-cluster-ns.svc`, on port 5432. Its `adminCredentialsSecretRef` names the Secret `my-db-superuser`, which CloudNativePG writes with the keys `username` and `password`.
 
 The contract appears only after that Secret exists. Until then, `ContractReady` is `False` with reason `Blocked`.

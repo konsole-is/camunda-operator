@@ -305,12 +305,15 @@ func psql(namespace, name string, ref v1.LocalCredentialsSecretRef, sql string) 
 }
 
 // psqlOn is psql against the PostgreSQL server at host.
-//
+func psqlOn(namespace, host, name string, ref v1.LocalCredentialsSecretRef, sql string) (string, error) {
+	return utils.RunPod(psqlPod(namespace, host, name, ref, sql), podTimeout)
+}
+
 // The pod name carries a random suffix. RunPod deletes its pod at the end and
 // swallows the error of that delete, so a fixed name makes the next create
 // fail with AlreadyExists.
-func psqlOn(namespace, host, name string, ref v1.LocalCredentialsSecretRef, sql string) (string, error) {
-	return utils.RunPod(&corev1.Pod{
+func psqlPod(namespace, host, name string, ref v1.LocalCredentialsSecretRef, sql string) *corev1.Pod {
+	return &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "psql-" + name + "-" + utilrand.String(5),
 			Namespace: namespace,
@@ -329,7 +332,7 @@ func psqlOn(namespace, host, name string, ref v1.LocalCredentialsSecretRef, sql 
 				},
 			}},
 		},
-	}, podTimeout)
+	}
 }
 
 // dumpDiagnostics writes the controller-manager logs and pod, and the events,

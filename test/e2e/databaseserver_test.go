@@ -26,6 +26,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -261,6 +262,34 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(utils.Get(dbConfigResource, dsDatabase, dsNamespace, &config)).To(Succeed())
 		Expect(config.Spec.ServerRef).To(Equal(dsServer))
 		Expect(config.Spec.DatabaseName).To(Equal(dbDatabaseName))
+	})
+
+	It("accepts a TLS session and rejects plaintext with the same database credentials", func() {
+		var contract v1.DatabaseServerConfig
+		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
+
+		var config v1.DatabaseConfig
+		Expect(utils.Get(dbConfigResource, dsDatabase, dsNamespace, &config)).To(Succeed())
+
+		connect := func(mode string) (string, error) {
+			pod := psqlPod(
+				dsNamespace, contract.Spec.Host, mode, config.Spec.CredentialsSecretRef,
+				"SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()",
+			)
+			client := &pod.Spec.Containers[0]
+			client.Env = append(client.Env, corev1.EnvVar{Name: "PGSSLMODE", Value: mode})
+
+			return utils.RunPod(pod, podTimeout)
+		}
+
+		out, err := connect("require")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("t"))
+
+		out, err = connect("disable")
+		Expect(err).To(HaveOccurred())
+		Expect(out).To(ContainSubstring("pg_hba.conf rejects connection"))
+		Expect(out).To(ContainSubstring("no encryption"))
 	})
 
 	// work_mem applies on a reload, so neither step restarts the instance
