@@ -1,6 +1,7 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
+import { useState } from "react";
 import { useCreateReview } from "@/components/create/use-create-review";
 import { ReviewPanel } from "@/components/fleet/review-panel";
 import { useStepperErrors } from "@/components/fleet/wizard-stepper";
@@ -14,6 +15,7 @@ import {
   accessSelection,
   contractNameOf,
   databaseSection,
+  planeBackupSettings,
   planeSelections,
 } from "@/lib/planes/storage";
 import type {
@@ -28,12 +30,12 @@ export const ATTACH_CAUTION =
   "Each cluster that attaches restarts its pods once, because it gets the Console settings.";
 
 /**
- * PlaneReviewStep is step 5 of the plane create flow: the YAML of claim,
- * what change creates, and the confirm. It previews change once for each
- * change, and Create stays disabled until that preview is clean and while
- * a write runs or while blocked. Create sends change to create once and
- * gives the result to onWritten, also when the write is refused. With
- * onBack, Back sits beside Create.
+ * PlaneReviewStep shows the claim YAML and effects in step 5. It previews
+ * each change once and again after sign-in. Create needs a clean preview.
+ * It stays disabled during a write, while blocked, or if backup settings
+ * changed since review began. It sends the change to create once and gives
+ * the result to onWritten even on refusal. With onBack, Back sits beside
+ * Create.
  */
 export function PlaneReviewStep({
   change,
@@ -58,12 +60,17 @@ export function PlaneReviewStep({
   blocked?: boolean;
   onBack?: () => void;
 }) {
+  const backup = planeBackupSettings(draft, ctx);
+  const [reviewed] = useState(backup);
+  const changed =
+    backup.objectStorageRef !== reviewed.objectStorageRef ||
+    backup.retentionDays !== reviewed.retentionDays;
   const { refusals, pending, confirm } = useCreateReview({
     change,
     preview,
     create,
     onWritten,
-    blocked,
+    blocked: blocked || changed,
   });
   const describedBy = useStepperErrors();
 
@@ -74,7 +81,7 @@ export function PlaneReviewStep({
       effects={effectsOf(draft, ctx, claim)}
       caution={draft.console ? ATTACH_CAUTION : undefined}
       notices={
-        refusals.length > 0 && (
+        (changed || refusals.length > 0) && (
           <div
             role="alert"
             className="flex gap-3 rounded-md border border-bad/40 bg-bad/10 p-3 text-sm text-text"
@@ -84,6 +91,12 @@ export function PlaneReviewStep({
               className="mt-0.5 size-4 shrink-0 text-bad"
             />
             <ul className="flex flex-col gap-1">
+              {changed && (
+                <li>
+                  Backup settings changed. Go back to Storage and access to
+                  review them.
+                </li>
+              )}
               {refusals.map((text, i) => (
                 <li key={i}>{text}</li>
               ))}

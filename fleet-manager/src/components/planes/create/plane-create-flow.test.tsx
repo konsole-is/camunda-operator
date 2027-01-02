@@ -678,6 +678,59 @@ describe("PlaneCreateFlow", () => {
     await waitFor(() => expect(create().disabled).toBe(false));
   });
 
+  it.each(["an alias", "a locked bucket"])(
+    "requires a new review when the policy replaces %s with a locked bucket",
+    async (previous) => {
+      const initial = backupData();
+      const policy = initial.environments[0].spec.parameters!;
+      policy["management-database-server"].objectStorageRef =
+        previous === "an alias"
+          ? {
+              claimEditable: true,
+              allowed: [
+                { name: "daily", label: "Daily backups", value: "archive" },
+              ],
+            }
+          : { value: "archive" };
+      const { rerender } = show(initial);
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      if (previous === "an alias")
+        await userEvent.selectOptions(
+          screen.getByLabelText("Backup storage"),
+          "Daily backups",
+        );
+      await userEvent.type(screen.getByLabelText("Retention"), "7");
+      await userEvent.click(next());
+      await waitFor(() => expect(create().disabled).toBe(false));
+
+      const changed = backupData();
+      changed.objectStorageConfigs[1].metadata.name = "daily";
+      const params = changed.environments[0].spec.parameters!;
+      params["management-database-server"].objectStorageRef = {
+        value: "daily",
+      };
+      rerender(
+        <PlaneCreateFlow
+          initial={changed}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+      expect(create().disabled).toBe(true);
+      expect(screen.getByText(/backup settings changed/i)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(
+        screen.queryByRole("combobox", { name: "Backup storage" }),
+      ).toBeNull();
+      await userEvent.click(next());
+      await waitFor(() => expect(create().disabled).toBe(false));
+    },
+  );
+
   it.each(["changed", "removed and restored", "locked and restored"])(
     "blocks a named retention choice %s with fewer days",
     async (update) => {

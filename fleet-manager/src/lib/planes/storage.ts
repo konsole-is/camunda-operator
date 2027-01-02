@@ -159,6 +159,19 @@ export function planeSectionViews(
   };
 }
 
+/** planeBackupSettings returns the effective backup settings, including those the policy locks. */
+export function planeBackupSettings(
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): { objectStorageRef?: unknown; retentionDays?: unknown } {
+  const section = databaseSection(ctx.sections)?.metadata.name;
+  const database = planeSelections(draft).find((p) => p.section === section);
+  if (database?.registration !== "management-database-server") return {};
+  const { objectStorageRef, retentionDays } =
+    effectiveSelection(database, draft, ctx).parameters ?? {};
+  return { objectStorageRef, retentionDays };
+}
+
 /** backupChoices returns the local destination and days behind the names the user picked. */
 export function backupChoices(
   selection: PluginSelection,
