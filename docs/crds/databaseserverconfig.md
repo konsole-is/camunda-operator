@@ -50,7 +50,9 @@ Ask your PostgreSQL provider for the CA certificates that sign the server certif
 kubectl create secret generic my-db-server-ca -n my-cluster-ns --from-file=ca.crt
 ```
 
-Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. Apply both fields together. The operator checks that the bundle holds only public CA certificates. At least one must be valid now and allow server authentication. A CA restricted to client authentication cannot meet that requirement. If no CA qualifies yet, the operator checks again when the first server CA becomes valid. It checks the bundle again when the Secret changes or a current CA expires, even if the admin Secret is missing. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
+Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. Apply both fields together. The operator checks that the bundle holds only public CA certificates. At least one must be valid now and allow server authentication. A CA restricted to client authentication cannot meet that requirement. If no CA qualifies yet, the operator checks again when the first server CA becomes valid. It checks the bundle again when the Secret changes or a current CA expires, even if the admin Secret is missing. Replacing a valid bundle in place does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
+
+As soon as deletion starts on the CA Secret, the operator stops probing, even if it can still read the certificates. The contract reports `Ready=False` with reason `MissingSecret`. It keeps the last known system identifier for collision checks. Wait for deletion to finish and recreate the Secret, or point the contract to a new one. The operator probes again when it can read a valid CA bundle and the admin credentials.
 
 To rotate the CA, first publish a bundle with both the old and new CA certificates. Keep both until the server and its clients have switched. Then remove the old certificate.
 
@@ -181,7 +183,7 @@ A completed rollback changes `spec.host`, so the record of the last probe clears
 | Type | Reason | Meaning | What to do |
 | --- | --- | --- | --- |
 | `Ready` | `Healthy` | The server accepted the admin credentials and reported its version. | Nothing. |
-| `Ready` | `MissingSecret` | The CA or admin credentials Secret is missing or lacks a configured key. | Create the Secret or add the key in this namespace. |
+| `Ready` | `MissingSecret` | A Secret or key is missing, or the CA Secret is being deleted. | Create the Secret or add the key in this namespace. |
 | `Ready` | `InvalidReference` | The CA reference is absent or the operator cannot read or validate the bundle. | Check the operator’s access to the Secret. Set [the CA reference](#server-ca) or replace the bundle if needed. For a managed server, check `ContractReady` on the `DatabaseServer`. |
 | `Ready` | `ConnectionFailed` | The server did not accept the admin credentials, or did not answer. The message names the host, the port, and the error. | Make sure that the host and the port are correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. |
 

@@ -151,6 +151,48 @@ var _ = Describe("DatabaseServerConfig controller", func() {
 		)
 	})
 
+	DescribeTable(
+		"rejects a CA Secret while it is being deleted", func(existing bool) {
+			pointAtServer()
+			Expect(k8sClient.Create(ctx, adminSecret("username", "password"))).To(Succeed())
+			key := client.ObjectKey{Namespace: namespace, Name: serverConfig.Spec.CASecretRef.Name}
+			var ca corev1.Secret
+			Expect(k8sClient.Get(ctx, key, &ca)).To(Succeed())
+			ca.Finalizers = []string{"example.com/hold"}
+			Expect(k8sClient.Update(ctx, &ca)).To(Succeed())
+
+			var identity string
+			if existing {
+				createServerConfig()
+				expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
+				identity = expectSystemIdentifier()
+			}
+			before := probes.Load()
+			Expect(k8sClient.Delete(ctx, &ca)).To(Succeed())
+			Expect(k8sClient.Get(ctx, key, &ca)).To(Succeed())
+			Expect(ca.DeletionTimestamp).NotTo(BeNil())
+			if !existing {
+				createServerConfig()
+			}
+			expectReady(
+				metav1.ConditionFalse, v1.ReasonMissingSecret,
+				"CA for "+probedEndpoint(serverConfig)+": Secret "+key.String()+" is being deleted",
+			)
+			var blocked v1.DatabaseServerConfig
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(serverConfig), &blocked)).To(Succeed())
+			Expect(blocked.Status.SystemIdentifier).To(Equal(identity))
+			Expect(probes.Load()).To(Equal(before))
+
+			By("probing again when a new Secret replaces the terminating one")
+			ca.Finalizers = nil
+			Expect(k8sClient.Update(ctx, &ca)).To(Succeed())
+			Expect(k8sClient.Create(ctx, caSecret(namespace, ca.Data["roots.pem"]))).To(Succeed())
+			expectReady(metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server. It runs PostgreSQL 17")
+			Expect(probes.Load()).To(Equal(before + 1))
+			expectSystemIdentifier()
+		}, Entry("before the first probe", false), Entry("after a successful probe", true),
+	)
+
 	It("rechecks a missing, invalid and repaired CA bundle on Secret changes", func() {
 		serverConfig.Spec.CASecretRef.Name = "external"
 		createServerConfig()

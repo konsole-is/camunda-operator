@@ -46,6 +46,7 @@ import (
 	providersv1 "github.com/konsole-is/camunda-operator/api/providers/v1"
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
@@ -304,7 +305,9 @@ func probeContract(server *v1.DatabaseServer) {
 		g.Expect(k8sClient.Get(ctx, contractKey(server), &contract)).To(Succeed())
 		g.Expect(contract.Spec.Host).To(Equal(recoveryHost(server)))
 		contract.Status.SystemIdentifier = recoveredSystemIdentifier
-		contract.Status.ObservedGeneration = contract.Generation
+		conditions.Stage(&contract, conditions.Ready(
+			metav1.ConditionTrue, v1.ReasonHealthy, "Reached the server", contract.Generation,
+		))
 		g.Expect(k8sClient.Status().Update(ctx, &contract)).To(Succeed())
 	}, timeout, interval).Should(Succeed())
 }
@@ -1814,12 +1817,24 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(contract.Spec.CASecretRef).NotTo(BeNil())
 			g.Expect(contract.Status.ObservedGeneration).To(BeNumerically("<", contract.Generation))
 		}, timeout, interval).Should(Succeed())
-		Consistently(func(g Gomega) {
+		expectPending := func(g Gomega) {
 			g.Expect(publishedContract(g, server).Spec.PITR.LastRecovery).To(BeNil())
 			g.Expect(providerState(reconciledServer(server)).Recovery.CompletedAt).To(BeNil())
 			g.Expect(archiveHistory(server)[0].To).To(BeNil())
 			g.Expect(mustCluster(g, client.ObjectKeyFromObject(server)).UID).To(Equal(original.UID))
-		}, "1s", interval).Should(Succeed())
+		}
+		Consistently(expectPending, "1s", interval).Should(Succeed())
+
+		By("keeping the original when the contract cannot read the restored CA")
+		Eventually(func(g Gomega) {
+			contract := publishedContract(g, server)
+			g.Expect(contract.Status.SystemIdentifier).To(Equal(recoveredSystemIdentifier))
+			conditions.Stage(contract, conditions.Ready(
+				metav1.ConditionFalse, v1.ReasonInvalidReference, "Cannot read the CA", contract.Generation,
+			))
+			g.Expect(k8sClient.Status().Update(ctx, contract)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		Consistently(expectPending, "1s", interval).Should(Succeed())
 
 		probeContract(server)
 		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))

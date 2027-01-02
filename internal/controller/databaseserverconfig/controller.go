@@ -130,7 +130,7 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 
 // validate returns the Ready condition and the time until the next check.
 // A missing CA reference or an unreadable or invalid bundle reports InvalidReference.
-// MissingSecret means a referenced Secret or key is missing.
+// MissingSecret means a Secret or key is missing or the CA Secret is being deleted.
 // A failed connection reports ConnectionFailed and retries after connectionRetryInterval.
 // A successful probe reports Healthy and records the version and system identifier on cfg.
 // A fresh probe keeps its Ready condition while the CA remains valid.
@@ -269,6 +269,9 @@ func (r *DatabaseServerConfigReconciler) validateCA(
 			Reason:  v1.ReasonInvalidReference,
 			Message: fmt.Sprintf("Cannot read the CA for %s. Check access to Secret %s key %q", endpoint, key, ref.Key),
 		}, time.Time{}, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+	}
+	if msg == "" && !secret.DeletionTimestamp.IsZero() {
+		msg = fmt.Sprintf("Secret %s is being deleted", key)
 	}
 	if msg != "" {
 		return &conditions.PreCheckFailure{

@@ -24,6 +24,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -792,14 +793,13 @@ func (r *Reconciler) completeRecovery(
 		)
 	}
 
-	// The components of the previous reconcile republish the contract from
-	// status.provider.cluster, and the contract controller then reaches the server it
-	// names now. Both are read back here: the endpoint says the contract was
-	// republished, and the observed generation with the identity says the
-	// probe answered for that endpoint rather than for the one before it.
+	// A failed CA check advances the observed generation and keeps the last
+	// known identity for collision checks. Only Ready confirms success.
+	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady)
 	if contract.Spec.Host != components.ReadWriteHost(server) ||
-		contract.Spec.CASecretRef == nil ||
+		contract.Spec.CASecretRef == nil || !contract.DeletionTimestamp.IsZero() ||
 		contract.Status.ObservedGeneration != contract.Generation ||
+		ready == nil || ready.Status != metav1.ConditionTrue || ready.ObservedGeneration != contract.Generation ||
 		contract.Status.SystemIdentifier == "" {
 		return true, nil
 	}
