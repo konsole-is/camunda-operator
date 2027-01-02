@@ -82,15 +82,13 @@ func reportPreCheckFailure(server *components.Server, err error) error {
 // check returns or wraps a *conditions.PreCheckFailure with the Ready reason.
 // An operator that started without the CloudNativePG CRDs reports
 // CNPGNotInstalled, and a server that asks for an archive on a cluster
-// without the plugin CRD reports BarmanPluginNotInstalled. A class whose
-// settings do not resolve reports ClassNotAccepted. A server that the
-// class cannot serve reports the reason of components.Resolve. A missing
-// release needed for selection or an unusable bucket gives InvalidReference.
-// Conflicting evidence gives PostgresVersionUncertain. The caller must
-// withdraw a *foreignEndpoint. Other errors need a retry.
+// without the plugin CRD reports BarmanPluginNotInstalled. Rejected class
+// settings give ClassNotAccepted. A server that the class cannot serve
+// reports the reason of components.Resolve. The caller must withdraw a
+// *foreignEndpoint. Other errors need a retry.
 //
-// A bucket that stops resolving under a server whose instances are already
-// down sets holdForSuspension. The bucket alone does not end Suspended.
+// If a suspended server still requests suspension, a bucket precheck
+// failure sets holdForSuspension. The bucket alone does not end Suspended.
 // The caller still checks the CA of the published contract.
 func (r *Reconciler) preCheck(
 	ctx context.Context,

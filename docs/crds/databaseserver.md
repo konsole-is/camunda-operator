@@ -355,11 +355,13 @@ Before the contract switches, the operator waits for a healthy cluster and its c
 
 The contract switches the host, superuser Secret and CA reference together. The new host looks like `my-db-r1-rw.my-cluster-ns.svc`. A `CamundaCluster` restarts its pods to use them.
 
-The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The latest contract probe must succeed and confirm the new cluster's PostgreSQL major and system identifier. A change to the endpoint, CA reference or admin credentials requires another successful probe. If the contract disappears, the operator republishes the verified endpoint and waits for another probe.
+The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The latest contract probe must succeed and confirm the new cluster's PostgreSQL major and system identifier. A change to the endpoint or admin credentials requires another successful probe. If the contract disappears, the operator republishes the verified endpoint and waits for another probe.
 
 Even after the contract reports `Completed`, the operator checks both clusters, the probe and the published CA before deleting the old cluster. It keeps the old data if any check fails.
 
-If the replacement loses a certificate Secret, `ContractReady` reports `MissingSecret`. The contract keeps the new host and the recovery result. The operator clears the CA reference. Check that CloudNativePG restores the Secret in the message. The operator verifies the certificates and publishes the reference again. Deletion waits for a successful probe of the current contract, even if the same CA returns. If only the public copy disappears, the operator recreates it from the verified certificates.
+If the replacement loses a certificate Secret, `ContractReady` reports `MissingSecret`. The contract keeps the new host and the recovery result. The operator clears the CA reference. Check that CloudNativePG restores the Secret in the message. The operator verifies the certificates and publishes the reference again. If only the public copy disappears, the operator recreates it from the verified certificates.
+
+Deletion waits until the contract reports `Ready=True` for its current generation. If only the CA changes, the contract controller can reuse a recent successful SQL probe. Check [`status.probedAt`](databaseserverconfig.md#server-probe) on the contract to see when the controller last connected.
 
 If a cluster has a different UID, system identifier or PostgreSQL major than expected, `Ready` reports `PostgresVersionUncertain`. Check the published host and each cluster's owner and UID. Compare each PostgreSQL system identifier, image tag and data directory major with the server status.
 

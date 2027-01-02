@@ -1278,6 +1278,61 @@ func TestRecoveryCleanupPublication(t *testing.T) {
 	}
 }
 
+// TestRecoveryCleanupMonitor withdraws only an owned monitor that still scrapes the lost source.
+func TestRecoveryCleanupMonitor(t *testing.T) {
+	t.Parallel()
+
+	for _, target := range []string{"source", "active", "foreign monitor"} {
+		t.Run(target, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			c, state := attempt.client, attempt.state
+			previous := attempt.previous
+			sourceKey := client.ObjectKeyFromObject(previous)
+			require.NoError(t, c.Get(t.Context(), sourceKey, previous))
+			previous.OwnerReferences = nil
+			require.NoError(t, c.Update(t.Context(), previous))
+
+			monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(state.DatabaseServer)}
+			name := previous.Name
+			if target == "active" {
+				name = attempt.active.Name
+			}
+			if target == "foreign monitor" {
+				monitor.OwnerReferences = nil
+			}
+			monitor.Name, monitor.UID = components.PodMonitorName(state), "monitor"
+			monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: name}
+			require.NoError(t, c.Create(t.Context(), monitor))
+			key := client.ObjectKeyFromObject(monitor)
+
+			_, err := versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+			var source cnpgv1.Cluster
+			require.NoError(t, c.Get(t.Context(), sourceKey, &source))
+			assert.Equal(t, previous.ResourceVersion, source.ResourceVersion)
+			var live monitoringv1.PodMonitor
+			err = c.Get(t.Context(), key, &live)
+			if target == "source" {
+				assert.True(t, apierrors.IsNotFound(err))
+				assertWithdrawalCondition(
+					t,
+					state.DatabaseServer,
+					v1.ConditionMonitoringReady,
+					metav1.ConditionTrue,
+					"Disabled",
+				)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, monitor.ResourceVersion, live.ResourceVersion)
+		})
+	}
+}
+
 // TestRecoveryCleanupRetry keeps the recorded identities until the previous cluster is gone.
 func TestRecoveryCleanupRetry(t *testing.T) {
 	t.Parallel()

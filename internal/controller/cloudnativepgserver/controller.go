@@ -311,7 +311,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	resolved, err := r.preCheck(ctx, server, class)
 	if err != nil {
-		return r.handlePreCheckError(ctx, server, &publication, err)
+		withdrawn, err := r.handlePreCheckError(ctx, server, err)
+		if err != nil {
+			return ctrl.Result{}, err
+		}
+		if withdrawn {
+			return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+		}
+
+		// An unrelated configuration error does not prevent rotation on an existing endpoint.
+		publication.held = r.cnpgInstalled
+		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
 
 	// Only a choice read back from the API can authorize provisioning. A failed
@@ -505,25 +515,24 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}, nil
 }
 
+// handlePreCheckError stages the failure and reports whether it withdrew a foreign endpoint.
 func (r *Reconciler) handlePreCheckError(
 	ctx context.Context,
 	server *components.Server,
-	publication *contractPublication,
 	err error,
-) (ctrl.Result, error) {
+) (bool, error) {
 	if retry := reportPreCheckFailure(server, err); retry != nil {
-		return ctrl.Result{}, retry
+		return false, retry
 	}
 	var endpoint *foreignEndpoint
-	if errors.As(err, &endpoint) {
-		if err := r.withdrawForeignEndpoint(ctx, server, endpoint); err != nil {
-			return ctrl.Result{}, err
-		}
-		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+	if !errors.As(err, &endpoint) {
+		return false, nil
+	}
+	if err := r.withdrawForeignEndpoint(ctx, server, endpoint); err != nil {
+		return false, err
 	}
 
-	publication.held = r.cnpgInstalled
-	return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
+	return true, nil
 }
 
 func (s resolvedSpec) clusterOrArchiveTaken() bool {

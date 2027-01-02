@@ -889,15 +889,16 @@ func (r *Reconciler) completeRecovery(
 	return r.removeSupersededCluster(ctx, server)
 }
 
-// awaitRecoveryEndpoint publishes the verified CA and checks the live probe
-// before completion or deletion. A failed CA check can leave the last identity
-// in status, so both Ready and the probe must describe the current endpoint.
+// awaitRecoveryEndpoint can publish the verified CA. Complete recovery
+// or delete its source only when it returns false, nil.
 func (r *Reconciler) awaitRecoveryEndpoint(
 	ctx context.Context,
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	cluster *cnpgv1.Cluster,
 ) (bool, error) {
+	// A failed CA check can leave the last identity in status, so both Ready
+	// and the probe must describe the current endpoint.
 	if contract == nil || !contract.DeletionTimestamp.IsZero() || contract.Spec.CASecretRef == nil ||
 		!matchesEndpoint(server, contract.Spec) || !contract.ProbedForCurrentSpec() ||
 		contract.Status.ObservedGeneration != contract.Generation ||
@@ -1117,7 +1118,7 @@ func (r *Reconciler) removeSupersededCluster(
 		if source != nil && source.UID == record.PreviousClusterUID && source.DeletionTimestamp.IsZero() {
 			failure := uncertainVersion("Cannot verify ownership of the recovery source Cluster %q", source.Name)
 			if source.Name != current {
-				if err := r.withdrawSchedule(ctx, server, source.Name); err != nil {
+				if err := r.withdrawScheduleAndMonitor(ctx, server, source.Name); err != nil {
 					stageReadyFailure(server, failure)
 					return false, err
 				}

@@ -607,17 +607,21 @@ func (r *Reconciler) withdrawForeignEndpoint(
 ) error {
 	// Clients read the contract without checking DatabaseServer readiness.
 	contractErr := r.withdrawContracts(ctx, server, endpoint)
-	scheduleErr := r.withdrawSchedule(ctx, server, endpoint.cluster)
-	withdrawn, monitorErr := r.withdrawPodMonitor(ctx, server, endpoint.cluster)
-	if withdrawn || monitorErr != nil {
-		stageWithdrawal(server, v1.ConditionMonitoringReady, monitorErr)
-	}
-	err := errors.Join(contractErr, scheduleErr, monitorErr)
+	err := errors.Join(contractErr, r.withdrawScheduleAndMonitor(ctx, server, endpoint.cluster))
 	if err != nil {
 		server.PendingWithdrawal = endpoint.cluster
 	}
 
 	return err
+}
+
+func (r *Reconciler) withdrawScheduleAndMonitor(ctx context.Context, server *components.Server, cluster string) error {
+	scheduleErr := r.withdrawSchedule(ctx, server, cluster)
+	withdrawn, monitorErr := r.withdrawPodMonitor(ctx, server, cluster)
+	if withdrawn || monitorErr != nil {
+		stageWithdrawal(server, v1.ConditionMonitoringReady, monitorErr)
+	}
+	return errors.Join(scheduleErr, monitorErr)
 }
 
 func (r *Reconciler) withdrawSchedule(ctx context.Context, server *components.Server, cluster string) error {
