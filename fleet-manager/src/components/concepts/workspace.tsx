@@ -192,7 +192,9 @@ export function Workspace({
     : pathname === "/" || (role === "local" && pathname.startsWith("/auth/"))
       ? "/fleet"
       : pathname;
-  const [sample, setSample] = useState(scenario);
+  const [sample, setSample] = useState<Scenario>(
+    role === "local" && scenario === "Expired" ? "Normal" : scenario,
+  );
   const settings = useWorkspaceSettings(sample);
   const folder = gitBase(settings.saved["git.path"]) ?? "";
   const [claimFile] = useState(() =>

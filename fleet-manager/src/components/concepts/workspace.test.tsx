@@ -529,3 +529,42 @@ it("does not claim list access when the Secret list is unavailable", () => {
   const row = screen.getByRole("row", { name: /secrets/ });
   expect(within(row).getByText("get")).toBeTruthy();
 });
+
+it("lists the same environments in Setup, navigation and New cluster", async () => {
+  mockMenuScroll();
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/environments" />);
+  const list = within(screen.getByRole("main"));
+  const names = list
+    .getAllByRole("link")
+    .filter((link) =>
+      link.getAttribute("href")?.startsWith("#/setup/environments/"),
+    )
+    .map((link) => link.getAttribute("href")?.split("/").at(-1))
+    .sort();
+  const navigation = within(
+    screen.getByRole("navigation", { name: "Environments" }),
+  );
+  const scopes = navigation
+    .getAllByRole("link")
+    .map((link) => link.textContent?.replace(/\d+$/, "").trim().toLowerCase())
+    .filter((name) => name !== "no environment");
+  expect(names).toEqual(scopes.sort());
+  await user.click(screen.getByRole("link", { name: "Fleet overview" }));
+  await user.click(screen.getByRole("link", { name: "New cluster" }));
+  await user.click(screen.getByRole("button", { name: /^Environment,/ }));
+  const options = await screen.findAllByRole("menuitemradio");
+  expect(
+    options.map((option) => option.textContent?.toLowerCase()).sort(),
+  ).toEqual(names);
+});
+
+it("never asks for a new session when login is off", () => {
+  render(
+    <Workspace scenario="Expired" role="local" initialPath="/setup/settings" />,
+  );
+  expect(screen.queryByRole("link", { name: "Open sign-in" })).toBeNull();
+  expect(
+    screen.getByRole("textbox", { name: "Branch" }).matches(":disabled"),
+  ).toBe(false);
+});

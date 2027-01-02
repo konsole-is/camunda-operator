@@ -224,7 +224,7 @@ export const ResourceDetail: Story = {
 };
 export const ReadOnly: Story = {
   name: "Read-only resource",
-  args: { initialPath: list + "/new", scenario: "Read only" },
+  args: { initialPath: list + "/staging", scenario: "Read only" },
 };
 export const Create: Story = {
   name: "Create resource",

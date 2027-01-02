@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { SETUP_ITEMS, setupItemOf, type SetupItem } from "../fleet/nav";
 import { draftErrors } from "../setup/environments/draft";
 import { Facts } from "./dashboard-parts";
+import { environments } from "./fixtures";
 import {
   ResourceDetail,
   ResourceEditor,
@@ -140,37 +141,17 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
       usage: rows.length === 1 ? "1 cluster" : rows.length + " clusters",
     };
   }
-  return [
-    {
-      name: "production",
-      href: "/setup/environments/production",
-      state: "Ready",
-      tone: "ok",
-      ...usage("Production"),
-    },
-    {
-      name: "staging",
-      href: "/setup/environments/staging",
-      state: "Warning",
-      tone: "warn",
-      ...usage("Staging"),
-    },
-    {
-      name: "development",
-      href: "/setup/environments/development",
-      state: "Ready",
-      tone: "ok",
-      ...usage("Development"),
-    },
-    {
-      name: "new",
-      href: "/setup/environments/new",
-      scope: "No namespaces",
-      state: "Unknown",
-      tone: "muted",
-      usage: "None",
-    },
-  ];
+  return environments.map((label) => {
+    const name = label.toLowerCase();
+    const warning = label === "Staging";
+    return {
+      name,
+      href: "/setup/environments/" + name,
+      state: warning ? "Warning" : "Ready",
+      tone: warning ? "warn" : "ok",
+      ...usage(label),
+    };
+  });
 }
 
 const back = { href: "/setup/environments", label: "Back to environments" };
@@ -230,7 +211,7 @@ function Environment({
           ["Used by", row?.usage ?? "None"],
         ]}
       />
-      {row && row.name !== "new" && (
+      {row && (
         <WorkspaceLink
           href={
             "/fleet?environment=" +
