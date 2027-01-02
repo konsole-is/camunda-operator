@@ -120,9 +120,8 @@ export function partsOf(c: Cluster) {
       kind: w.workload,
       pods: replicas(w.process + "-7a8b", replicasOf(config, w.process)),
     }));
-  const services = layout.some((w) => w.process === "gateway")
-    ? [gateway, ...apps]
-    : apps;
+  const standaloneGateway = layout.some((w) => w.process === "gateway");
+  const services = standaloneGateway ? [gateway, ...apps] : apps;
   const [search, ingress, bucket] = pluginValues(config);
   const access: Part = {
     name: "Access",
@@ -132,7 +131,7 @@ export function partsOf(c: Cluster) {
     pods: [],
     facts: [
       ["Host", ingress],
-      ["Service", c.name + "-gateway"],
+      ["Service", c.name + (standaloneGateway ? "-gateway" : "-zeebe")],
       ["Request", c.name + "-access"],
     ],
   };
@@ -170,6 +169,9 @@ export function partsOf(c: Cluster) {
     backup,
   ];
   const optimize = config.attachments?.optimize ? "Enabled" : "Not enabled";
+  if (config.suspend) {
+    for (const part of all) part.pods = [];
+  }
   return {
     brokers,
     services,

@@ -10,7 +10,11 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
-import { EnvironmentName, Readiness, summaryGrid } from "./dashboard-parts";
+import {
+  ClusterReadiness,
+  EnvironmentName,
+  summaryGrid,
+} from "./dashboard-parts";
 import {
   environments,
   issues,
@@ -163,7 +167,7 @@ export function ClusterList({
             <span className="hidden @min-[540px]/content:block">
               <EnvironmentName name={c.environment} />
             </span>
-            <Readiness ready={isReady(c)} />
+            <ClusterReadiness cluster={c} />
             <span className="hidden @min-[800px]/content:block">
               <span className="sr-only">Version </span>
               {c.version}

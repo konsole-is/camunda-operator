@@ -162,6 +162,7 @@ export const views = [
 ] as const;
 export type View = (typeof views)[number];
 
-export const isReady = (cluster: Cluster) => cluster.issue !== "broker";
+export const isReady = (cluster: Cluster) =>
+  !cluster.config?.suspend && cluster.issue !== "broker";
 
 export type OpenCluster = (cluster: Cluster, view?: ClusterPageName) => void;

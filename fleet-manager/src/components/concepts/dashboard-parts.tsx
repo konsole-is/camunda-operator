@@ -12,7 +12,7 @@ import {
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 
-import type { Environment } from "./fixtures";
+import { isReady, type Cluster, type Environment } from "./fixtures";
 const envColor = {
   Production: "bg-info",
   Staging: "bg-[var(--violet)]",
@@ -47,6 +47,14 @@ export function EnvironmentName({ name }: { name: Environment }) {
 
 export function Readiness({ ready }: { ready: boolean }) {
   return <Badge ok={ready}>{ready ? "Ready" : "Not ready"}</Badge>;
+}
+
+export function ClusterReadiness({ cluster }: { cluster: Cluster }) {
+  return cluster.config?.suspend ? (
+    <Badge ok={false}>Suspended</Badge>
+  ) : (
+    <Readiness ready={isReady(cluster)} />
+  );
 }
 
 export function Usage({ cpu, memory }: { cpu: number; memory: number }) {

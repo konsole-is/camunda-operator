@@ -17,7 +17,7 @@ import styles from "./dashboard.module.css";
 import {
   Badge,
   EnvironmentName,
-  Readiness,
+  ClusterReadiness,
   Facts,
   summaryGrid,
 } from "./dashboard-parts";
@@ -301,11 +301,7 @@ export function ClusterPage({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1>{c.name}</h1>
-        {current.suspend ? (
-          <Badge ok={false}>Suspended</Badge>
-        ) : (
-          <Readiness ready={isReady(c)} />
-        )}
+        <ClusterReadiness cluster={c} />
         <button
           className={cn(styles.control, "ml-auto")}
           aria-pressed={pinned}
@@ -443,7 +439,20 @@ export function ClusterPage({
           topology={topology}
         />
       )}
-      {view === "Overview" && (
+      {view === "Overview" && current.suspend && (
+        <section
+          className={cn(
+            styles.panel,
+            "flex flex-wrap items-center justify-between gap-3 p-5",
+          )}
+        >
+          <p>Workloads are stopped. Resume the cluster on the Claim tab.</p>
+          <button className={styles.control} onClick={claim}>
+            Edit claim
+          </button>
+        </section>
+      )}
+      {view === "Overview" && !current.suspend && (
         <>
           {issue && (
             <div

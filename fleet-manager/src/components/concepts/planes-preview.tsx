@@ -21,6 +21,7 @@ import {
   Badge,
   EnvironmentName,
   Readiness,
+  ClusterReadiness,
   summaryGrid,
 } from "./dashboard-parts";
 import { isReady, type Cluster, type OpenCluster } from "./fixtures";
@@ -301,7 +302,7 @@ function ServedClusters({
             <span className="block font-medium">{c.name}</span>
             <span className="text-xs text-muted">{c.namespace}</span>
           </span>
-          <Readiness ready={isReady(c)} />
+          <ClusterReadiness cluster={c} />
           <ChevronRight size={14} className="text-muted" />
         </button>
       ))}

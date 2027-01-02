@@ -403,7 +403,8 @@ export const Fleet: Story = { name: "Fleet overview" };
 export const Compact: Story = {
   name: "Fleet overview · 10 notifications",
   args: { start: "Fleet overview", busy: true },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Fleet overview" || !args.busy) return;
     const canvas = within(canvasElement);
     const summary = within(
       canvas.getByRole("region", { name: "Needs attention" }),
@@ -440,7 +441,8 @@ export const Compact: Story = {
 export const Planes: Story = {
   name: "Management planes",
   args: { start: "Management planes" },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Management planes") return;
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: /^Console .*healthy$/ }),
@@ -459,7 +461,8 @@ export const Plane: Story = {
 export const Cluster: Story = {
   name: "Cluster health",
   args: { start: "Overview", clusterName: "returns" },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Overview" || args.clusterName !== "returns") return;
     const canvas = within(canvasElement);
     const topology = within(canvas.getByRole("region", { name: "Topology" }));
     await userEvent.click(topology.getByRole("button", { name: "List" }));
@@ -491,7 +494,8 @@ export const Settings: Story = {
 export const Topology: Story = {
   name: "Change topology · standalone Operate",
   args: { start: "Topology", clusterName: "orders" },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Topology") return;
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: "Configure Operate" }),
@@ -521,7 +525,8 @@ export const Claim: Story = {
 export const ClaimDiff: Story = {
   name: "Compare claim YAML",
   args: { start: "Claim diff", clusterName: "orders" },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Claim diff") return;
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Saved" }));
     await expect(canvas.getByLabelText("Claim YAML")).toHaveTextContent(
@@ -548,7 +553,8 @@ export const Endpoints: Story = {
 export const Review: Story = {
   name: "Review changes",
   args: { start: "Review changes", clusterName: "orders" },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
+    if (args.start !== "Review changes") return;
     const canvas = within(canvasElement);
     await userEvent.click(
       canvas.getByRole("button", { name: "Back to editing" }),

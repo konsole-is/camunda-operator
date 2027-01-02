@@ -5,9 +5,14 @@ import { useState } from "react";
 import { ClusterPage } from "./cluster-preview";
 import { ComponentInspector } from "./component-inspector";
 import { reviewErrors } from "./component-settings";
-import { clusters, type Cluster, type ClusterPageName } from "./fixtures";
+import {
+  clusters,
+  isReady,
+  type Cluster,
+  type ClusterPageName,
+} from "./fixtures";
 import { configOf, sessionFor, stepsOf, writeClaim } from "./settings-data";
-import { partsOf } from "./topology-data";
+import { partsOf, podsOf } from "./topology-data";
 import { Topology } from "./topology-preview";
 
 afterEach(cleanup);
@@ -160,4 +165,40 @@ it("shows a saved Optimize attachment in the topology list", async () => {
   );
   await user.click(screen.getByRole("button", { name: "List" }));
   expect(screen.getByText("Optimize · Enabled")).toBeTruthy();
+});
+
+it("stops showing running workloads after the user saves a suspension", async () => {
+  const user = userEvent.setup();
+  const draft = writeClaim(sessionFor(orders), stepsOf("spec.suspend"), true);
+  render(<Preview initial={{ ...orders, draft }} />);
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  expect(screen.getByText("Suspended")).toBeTruthy();
+  expect(screen.queryAllByText(/pods ready/)).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "Edit claim" })).toBeTruthy();
+});
+
+it("excludes suspended workloads from fleet readiness", () => {
+  const cluster = { ...orders, config: { ...configOf(orders), suspend: true } };
+  expect(isReady(cluster)).toBe(false);
+  expect(podsOf(partsOf(cluster))).toEqual([]);
+});
+
+it("shows the broker service for access when the gateway is embedded", () => {
+  const cluster = {
+    ...orders,
+    config: {
+      ...configOf(orders),
+      cluster: { gateway: { mode: "Embedded" as const } },
+    },
+  };
+  render(
+    <ComponentInspector
+      cluster={cluster}
+      part={partsOf(cluster).access}
+      close={vi.fn()}
+      edit={vi.fn()}
+      claim={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("orders-zeebe")).toBeTruthy();
 });
