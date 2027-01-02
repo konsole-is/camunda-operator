@@ -1525,6 +1525,37 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, "2s", interval).Should(Succeed())
 	})
 
+	It("keeps a retained recovery answer readable when a rename also stops archiving", func() {
+		server, from := archivingServer()
+		askForRecovery(server, from.Add(time.Hour))
+		expectRecoveryCluster(server)
+
+		key := client.ObjectKey{Namespace: server.Namespace, Name: "replacement"}
+		Eventually(func(g Gomega) {
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+			latest.Spec.DatabaseServerConfig = key.Name
+			applyArchive(&latest.Spec, nil)
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+
+		recoverySucceeds(server)
+		expectLastRecovery(server, v1.RecoveryResultCompleted)
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServerConfig
+			g.Expect(k8sClient.Get(ctx, key, &current)).To(Succeed())
+			g.Expect(current.Spec.PITR.Enabled).To(BeFalse())
+		}, timeout, interval).Should(Succeed())
+
+		// The restore checks who answers the request before it reads the result.
+		Consistently(func(g Gomega) {
+			held := publishedContract(g, server)
+			g.Expect(held.OperatorRecovers()).To(BeTrue())
+			g.Expect(held.Spec.PITR.LastRecovery).NotTo(BeNil())
+			g.Expect(held.Spec.PITR.LastRecovery.Result).To(Equal(v1.RecoveryResultCompleted))
+		}, "2s", interval).Should(Succeed())
+	})
+
 	It("holds the contract it publishes until the recovery on it is answered", func() {
 		server, from := archivingServer()
 		previousRoot := publicCA(Default, server, publishedContract(Default, server)).Data[components.CAKey]

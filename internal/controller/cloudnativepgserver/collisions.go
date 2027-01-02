@@ -252,7 +252,9 @@ func (r *Reconciler) reconcileRetainedContracts(
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 				failures = append(failures, err)
 			}
-			if publication.archiveDisabled && superseded.Spec.PITR != nil && superseded.Spec.PITR.Enabled {
+			// A restore checks for operator recovery before reading the answer on its original contract.
+			if publication.archiveDisabled && superseded.Name != answering &&
+				superseded.Spec.PITR != nil && superseded.Spec.PITR.Enabled {
 				if err := r.disableRetainedRecovery(ctx, server, superseded.Name); err != nil {
 					failures = append(failures, err)
 				}
