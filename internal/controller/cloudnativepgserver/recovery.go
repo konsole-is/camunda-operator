@@ -777,6 +777,7 @@ func (r *Reconciler) advanceRecovery(
 	replacement := server.DeepCopy()
 	replacement.Cluster = recovered.Name
 	replacement.SystemIdentifier = recovered.Status.SystemID
+	replacement.Recovery.ClusterUID = recovered.UID
 	ca, err := r.recoveryCA(ctx, replacement, &recovered)
 	if err != nil || ca == nil {
 		return true, err

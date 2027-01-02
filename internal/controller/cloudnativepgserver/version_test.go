@@ -251,7 +251,7 @@ func TestVersionRecoveryWithoutSource(t *testing.T) {
 			PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
 		},
 	}
-	cluster.Name = state.Recovery.Cluster
+	cluster.Name, cluster.UID = state.Recovery.Cluster, "replacement"
 	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 	contract.Spec.Host = components.ReadWriteHost(state)
 	ca, leaf, _ := recoveryCertificates(t, server, cluster)
@@ -271,6 +271,7 @@ func TestVersionRecoveryWithoutSource(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, cluster.Name, state.Cluster)
 	assert.Equal(t, "recovered", state.SystemIdentifier)
+	assert.Equal(t, cluster.UID, state.Recovery.ClusterUID)
 }
 
 // TestLostRecoveryState protects both clusters when the server cannot verify a cutover.
@@ -3184,6 +3185,107 @@ func TestRecoveryCAFallback(t *testing.T) {
 					v1.ReasonPostgresVersionUncertain,
 				)
 			}
+		})
+	}
+}
+
+// TestRecoveryCAAfterCleanup protects the recorded replacement before a later request can supersede its record.
+func TestRecoveryCAAfterCleanup(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"new UID with queued request", "missing with queued request", "missing", "missing at apply"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, active := attempt.state, attempt.contract, attempt.active
+			if change == "missing" || change == "missing at apply" {
+				contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			}
+			objects := []client.Object{state.DatabaseServer, contract, attempt.secret, attempt.ca, attempt.leaf}
+			if change == "new UID with queued request" {
+				active.UID = "copy"
+				objects = append(objects, active)
+			}
+			if change == "missing at apply" {
+				objects = append(objects, active)
+			}
+
+			c := versionClient(t, objects...)
+			r := versionReconciler(c)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			clusterKey := client.ObjectKeyFromObject(active)
+			if change == "missing at apply" {
+				r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+					Get: func(ctx context.Context, live client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+						err := live.Get(ctx, key, obj, opts...)
+						if _, ok := obj.(*cnpgv1.Cluster); err == nil && ok && key == clusterKey {
+							require.NoError(t, live.Delete(ctx, obj))
+						}
+						return err
+					},
+				})
+			}
+
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			saved, err := components.ReadServer(&server)
+			require.NoError(t, err)
+			require.NotNil(t, saved.Recovery)
+			assert.Equal(t, "first", saved.Recovery.RequestID)
+			assert.Equal(t, state.Recovery.ClusterUID, saved.Recovery.ClusterUID)
+			var current cnpgv1.Cluster
+			err = c.Get(t.Context(), clusterKey, &current)
+			if change == "new UID with queued request" {
+				require.NoError(t, err)
+				assert.Equal(t, active.Spec.ImageName, current.Spec.ImageName)
+				assert.Empty(t, current.Annotations)
+			} else {
+				assert.True(t, apierrors.IsNotFound(err))
+			}
+			assertWithdrawalCondition(
+				t,
+				&server,
+				v1.ConditionReady,
+				metav1.ConditionFalse,
+				v1.ReasonPostgresVersionUncertain,
+			)
+		})
+	}
+}
+
+// TestRecoveryCALostUID refuses to republish a replacement when its saved UID is gone.
+func TestRecoveryCALostUID(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []string{"cutover", "completed"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, active := attempt.state, attempt.active
+			if step == "cutover" {
+				state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+			}
+			state.Recovery.ClusterUID = ""
+			require.NoError(t, state.WriteStatus())
+			active.UID = "other"
+			c := versionClient(t, state.DatabaseServer, active, attempt.secret, attempt.ca, attempt.leaf)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			assertWithdrawalCondition(
+				t,
+				&server,
+				v1.ConditionReady,
+				metav1.ConditionFalse,
+				v1.ReasonPostgresVersionUncertain,
+			)
 		})
 	}
 }

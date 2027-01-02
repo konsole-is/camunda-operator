@@ -95,11 +95,7 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	if err != nil {
 		return err
 	}
-	if cluster == nil {
-		return nil
-	}
-
-	if err := checkFailedRecovery(server, cluster); err != nil {
+	if err := checkRecordedRecovery(server, cluster); err != nil || cluster == nil {
 		return err
 	}
 
@@ -177,6 +173,9 @@ func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Serv
 	if active.Cluster == "" {
 		return uncertainVersion("DatabaseServer %q lost the cluster name of its unfinished recovery", server.Name)
 	}
+	if cutOver(server) && active.ClusterUID == "" {
+		return uncertainVersion("DatabaseServer %q lost the UID of the recovery cluster", server.Name)
+	}
 	if cutOver(server) || (active.ClusterUID == "" && active.PreviousCluster == "" && active.PreviousClusterUID == "") {
 		return nil
 	}
@@ -217,13 +216,28 @@ func recordAppliedIdentity(
 	return nil
 }
 
-// A failed cutover can leave the contract pointing at the rejected
-// cluster until the operator can publish the original endpoint again.
-func checkFailedRecovery(server *components.Server, cluster *cnpgv1.Cluster) error {
+// A new request can replace the record before the last cluster read.
+// Verify the active cluster while the previous request still identifies it.
+func checkRecordedRecovery(server *components.Server, cluster *cnpgv1.Cluster) error {
 	record := server.Recovery
-	if record == nil || record.Result != v1.RecoveryResultFailed {
+	if record == nil || record.CompletedAt == nil {
 		return nil
 	}
+	if record.Result == v1.RecoveryResultCompleted {
+		if cluster == nil {
+			return uncertainVersion("The recovered Cluster %q is missing", record.Cluster)
+		}
+		if record.ClusterUID != "" || record.PreviousCluster != "" {
+			return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
+		}
+		return nil
+	}
+
+	if record.Result != v1.RecoveryResultFailed || cluster == nil {
+		return nil
+	}
+	// A failed cutover can leave the contract pointing at the rejected
+	// cluster until the operator can publish the original endpoint again.
 	if (record.ClusterUID != "" && cluster.UID == record.ClusterUID) ||
 		(record.PreviousCluster != "" && cluster.Name != record.PreviousCluster) {
 		return uncertainVersion("Cluster %q conflicts with the failed recovery", cluster.Name)

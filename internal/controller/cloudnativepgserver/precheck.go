@@ -366,9 +366,13 @@ func (r *Reconciler) readDerivedCluster(
 		// Another cluster can take the name during the storage checks.
 		err = r.APIReader.Get(ctx, key, &cluster)
 		if apierrors.IsNotFound(err) {
-			if record := server.Recovery; record != nil && record.PreviousCluster == name &&
-				record.PreviousClusterUID != "" {
-				return derivedCluster{}, uncertainVersion("The original Cluster %q is missing", name)
+			if record := server.Recovery; record != nil {
+				if record.PreviousCluster == name && record.PreviousClusterUID != "" {
+					return derivedCluster{}, uncertainVersion("The original Cluster %q is missing", name)
+				}
+				if record.Result == v1.RecoveryResultCompleted {
+					return derivedCluster{}, uncertainVersion("The recovered Cluster %q is missing", name)
+				}
 			}
 			return derivedCluster{absent: true}, nil
 		}
@@ -399,7 +403,8 @@ func checkDerivedCluster(server *components.Server, cluster *cnpgv1.Cluster) err
 		if cluster.Name == record.PreviousCluster {
 			return verifyRecoveryCluster(server, cluster, record.PreviousClusterUID, record.PreviousSystemIdentifier)
 		}
-		if record.ClusterUID != "" && cluster.Name == record.Cluster {
+		if cluster.Name == record.Cluster &&
+			(record.ClusterUID != "" || record.PreviousCluster != "" || cutOver(server)) {
 			return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
 		}
 	}
