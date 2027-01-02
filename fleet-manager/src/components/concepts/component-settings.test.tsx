@@ -3,7 +3,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { claimAfter } from "@/lib/session";
 import { ComponentSettings, reviewErrors } from "./component-settings";
 import { clusters } from "./fixtures";
-import { configOf, sessionFor, stepsOf, writeClaim } from "./settings-data";
+import {
+  changesOf,
+  configOf,
+  scheduleLabel,
+  sessionFor,
+  stepsOf,
+  writeClaim,
+} from "./settings-data";
 
 afterEach(cleanup);
 
@@ -34,6 +41,7 @@ it("identifies saved Optimize settings as claim overrides that can be reset", ()
     />,
   );
   expect(screen.getByText(/^2 of \d+ set in the claim$/)).toBeTruthy();
+  expect(screen.queryAllByLabelText("Unsaved")).toHaveLength(0);
   const url = within(screen.getByRole("group", { name: "externalUrl" }));
   expect(url.getByText("Changed in the claim")).toBeTruthy();
   expect(url.getByRole("button", { name: /Reset/ })).toBeTruthy();
@@ -52,4 +60,50 @@ it("requires the Optimize authentication reference while the attachment remains"
   expect(reviewErrors(cluster, draft)).toContainEqual(
     expect.stringMatching(/Optimize/),
   );
+});
+
+it("marks edits to a newly attached Optimize as unsaved", () => {
+  const orders = clusters[0];
+  const session = writeClaim(
+    sessionFor(orders),
+    stepsOf("spec.attachments.optimize"),
+    config.attachments.optimize,
+  );
+  const draft = claimAfter(session).spec;
+  render(
+    <ComponentSettings
+      cluster={orders}
+      draft={draft}
+      current={configOf(orders)}
+      component="optimize"
+      changes={changesOf(session, draft)}
+      write={vi.fn()}
+      invalid={vi.fn()}
+      back={{ label: "Claim", go: vi.fn() }}
+      claim={vi.fn()}
+      topology={vi.fn()}
+    />,
+  );
+  expect(screen.getAllByText("Unsaved")).toHaveLength(2);
+  expect(screen.getByLabelText("Unsaved")).toBeTruthy();
+});
+
+it.each(["60 12 * * *", "0 24 * * *"])(
+  "rejects an impossible daily backup time of %s",
+  (schedule) => {
+    const draft = { ...config, attachments: { backupSchedule: { schedule } } };
+    expect(reviewErrors(cluster, draft)).toContainEqual(
+      expect.stringMatching(/schedule/),
+    );
+    expect(scheduleLabel(draft)).not.toMatch(/^Daily at/);
+  },
+);
+
+it("keeps the last valid daily backup time", () => {
+  const draft = {
+    ...config,
+    attachments: { backupSchedule: { schedule: "59 23 * * *" } },
+  };
+  expect(reviewErrors(cluster, draft)).toEqual([]);
+  expect(scheduleLabel(draft)).toBe("Daily at 23:59 UTC");
 });

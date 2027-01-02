@@ -248,9 +248,24 @@ export const standardSchedule = {
   schedule: "0 2 * * *",
   retained: { completed: 7, failed: 3 },
 };
+export function scheduleError(cron: string) {
+  const fields = cron.trim().split(/\s+/);
+  if (fields.length !== 5)
+    return "Enter a five-field backup schedule on the Claim tab.";
+  const [minute, hour] = fields;
+  if (
+    Number(minute) < 0 ||
+    Number(minute) > 59 ||
+    Number(hour) < 0 ||
+    Number(hour) > 23
+  )
+    return "Use minutes from 0 to 59 and hours from 0 to 23 in the backup schedule.";
+}
+
 export function scheduleLabel(config: Config) {
   const cron = config.attachments?.backupSchedule?.schedule;
   if (!cron) return "Off";
+  if (scheduleError(cron)) return cron + " UTC";
   const daily = /^(\d+) (\d+) \* \* \*$/.exec(cron);
   return daily
     ? "Daily at " +

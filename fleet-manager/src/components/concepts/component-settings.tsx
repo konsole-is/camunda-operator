@@ -17,6 +17,7 @@ import { SettingRow } from "../cluster/settings-editor";
 import { componentSettings, settingsGroupsOf } from "../cluster/settings";
 import { clusterFields, type SchemaGroup, type Step } from "@/lib/fields";
 import type { Resource } from "@/lib/k8s/kinds";
+import { equalJSON } from "@/lib/policy";
 
 import { cn } from "@/lib/utils";
 import type { Cluster } from "./fixtures";
@@ -28,6 +29,7 @@ import {
   maxPreviewReplicas,
   mergedOf,
   presetOf,
+  scheduleError,
   liveOf,
   fieldTitle,
   workloads,
@@ -83,8 +85,8 @@ export function reviewErrors(cluster: Cluster, draft: Config) {
       "Choose an authentication configuration for Optimize on the Claim tab.",
     );
   const schedule = draft.attachments?.backupSchedule;
-  if (schedule && schedule.schedule.trim().split(/\s+/).length !== 5)
-    errors.push("Enter a five-field backup schedule on the Claim tab.");
+  const scheduleProblem = schedule && scheduleError(schedule.schedule);
+  if (scheduleProblem) errors.push(scheduleProblem);
   for (const component of components) {
     const replicas = merged.spec[component]?.replicas;
     if (replicas != null && (replicas < 1 || replicas > maxPreviewReplicas))
@@ -251,11 +253,13 @@ export function ComponentSettings({
       : category(s) === active,
   );
   const isChanged = (s: Setting) =>
-    changes.some(
-      (c) =>
-        c.key === base + "." + s.label ||
-        c.key.startsWith(base + "." + s.label + "."),
-    );
+    component === "optimize"
+      ? "current" in s && !equalJSON(s.value, s.current)
+      : changes.some(
+          (c) =>
+            c.key === base + "." + s.label ||
+            c.key.startsWith(base + "." + s.label + "."),
+        );
   const mode = host
     ? "Embedded in " + host.label
     : component === "cluster"
