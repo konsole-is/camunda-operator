@@ -703,17 +703,21 @@ func (r *Reconciler) advanceRecovery(
 	// server does not own holds data of somebody else, and recovering into it
 	// would destroy that data.
 	if !ownedByServer(server, &recovered) {
-		// The refusal owns no cluster, so the record must not name one. The
-		// cleanup reads that name, and this cluster is somebody else's.
-		server.Recovery.Cluster = ""
-
-		return false, r.answerRecovery(
+		if err := r.answerRecovery(
 			ctx, server, contract, request, v1.RecoveryResultFailed,
 			fmt.Sprintf(
 				"A CloudNativePG cluster %s already exists and this DatabaseServer does not own "+
 					"it. Remove that cluster, or rename the server, then ask again", key,
 			),
-		)
+		); err != nil {
+			return false, err
+		}
+
+		// A retry needs the name until the refusal reaches the contract.
+		// Cleanup must never take this foreign cluster for our own.
+		server.Recovery.Cluster = ""
+
+		return false, nil
 	}
 
 	if phase, failing := cnpgcluster.Failing(&recovered); failing {
@@ -874,10 +878,6 @@ func (r *Reconciler) abandonRecovery(
 	}
 
 	before := server.DeepCopy()
-	server.Cluster = previous
-	server.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
-	server.Recovery.Cluster = ""
-
 	if err := r.answerRecovery(
 		ctx, server, contract, request, v1.RecoveryResultFailed,
 		fmt.Sprintf(
@@ -886,6 +886,10 @@ func (r *Reconciler) abandonRecovery(
 	); err != nil {
 		return err
 	}
+
+	server.Cluster = previous
+	server.SystemIdentifier = before.Recovery.PreviousSystemIdentifier
+	server.Recovery.Cluster = ""
 
 	// The move back is recorded at once, not left to the status write at the
 	// end of the pass, which a conflict loses. A look that finds it lost still

@@ -120,8 +120,7 @@ func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, cur
 func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Server, nameTaken bool) error {
 	// A failed first apply can record the retention floor before a single backup exists.
 	hasArchive := server.Archive != nil && (len(server.Archive.History) > 0 || server.Archive.Boundary != nil)
-	if server.Status.Version != "" || server.SystemIdentifier != "" || server.Recovery != nil ||
-		hasArchive || len(server.Volumes) > 0 {
+	if server.Status.Version != "" || server.SystemIdentifier != "" || server.Recovery != nil || hasArchive {
 		return uncertainVersion("DatabaseServer %q lacks a verified PostgreSQL major for existing data", server.Name)
 	}
 
@@ -132,6 +131,18 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 	// The name guard keeps this server off a foreign cluster and its claims.
 	if nameTaken {
 		return nil
+	}
+
+	// A claim can lose its labels or disappear before the server refreshes its status.
+	for _, volume := range server.Volumes {
+		key := types.NamespacedName{Namespace: server.Namespace, Name: volume.Name}
+		err := r.APIReader.Get(ctx, key, &corev1.PersistentVolumeClaim{})
+		if err == nil {
+			return uncertainVersion("Cannot determine the PostgreSQL major of volume claim %q", volume.Name)
+		}
+		if !apierrors.IsNotFound(err) {
+			return fmt.Errorf("checking the volume claim %s: %w", key, err)
+		}
 	}
 
 	namespace := client.InNamespace(server.Namespace)
@@ -242,6 +253,9 @@ func (r *Reconciler) runningCluster(
 	if server.Status.InitialVersion == "" {
 		return nil, r.checkNewServer(ctx, server, cluster != nil)
 	}
+	if !cutOver(server) {
+		return nil, r.checkOtherClusters(ctx, server, "")
+	}
 
 	return nil, nil
 }
@@ -272,6 +286,13 @@ func (r *Reconciler) clusterForContract(
 		// Without the recovery record, cleanup cannot tell which cluster to keep.
 		record := server.Recovery
 		if record != nil && record.Cluster != "" {
+			if record.Cluster == name && record.CompletedAt != nil && record.Result != v1.RecoveryResultCompleted {
+				return nil, uncertainVersion(
+					"DatabaseServerConfig %q still names a failed recovery cluster",
+					contract.Name,
+				)
+			}
+
 			return cluster, nil
 		}
 

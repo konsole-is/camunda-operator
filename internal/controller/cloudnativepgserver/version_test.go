@@ -187,11 +187,18 @@ func TestLostRecoveryState(t *testing.T) {
 		hasVersions bool
 		inProgress  bool
 		failed      bool
+		failedName  bool
+		missingHost bool
 	}{
 		{name: "unanswered recovery", previous: true, contract: true},
 		{name: "unanswered recovery with saved versions", previous: true, contract: true, hasVersions: true},
 		{name: "unfinished recovery lost provider progress", previous: true, contract: true, hasVersions: true, inProgress: true},
 		{name: "failed recovery still names replacement", previous: true, contract: true, hasVersions: true, failed: true},
+		{
+			name: "failed record retains the replacement name", previous: true, contract: true,
+			hasVersions: true, failed: true, failedName: true,
+		},
+		{name: "completed answer names absent cluster", contract: true, hasVersions: true, missingHost: true},
 		{name: "missing contract", hasVersions: true},
 		{name: "both clusters without a contract", previous: true, hasVersions: true},
 	} {
@@ -205,6 +212,16 @@ func TestLostRecoveryState(t *testing.T) {
 			}
 			if tc.inProgress {
 				server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{RequestID: "rollback", Contract: server.Name}
+			}
+			if tc.failedName {
+				state := &components.Server{
+					DatabaseServer: server, Cluster: server.Name,
+					Recovery: &components.Recovery{
+						RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1",
+						Result: v1.RecoveryResultFailed, CompletedAt: new(metav1.Now()),
+					},
+				}
+				require.NoError(t, state.WriteStatus())
 			}
 			recovered := &cnpgv1.Cluster{
 				ObjectMeta: ownedClusterMeta(server),
@@ -226,14 +243,26 @@ func TestLostRecoveryState(t *testing.T) {
 				previous.Status.SystemID = "previous"
 				objects = append(objects, previous)
 			}
+			host := "orders-r1-rw.shop.svc"
 			if tc.contract {
 				contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
-				contract.Spec.Host = "orders-r1-rw.shop.svc"
+				contract.Spec.Host = host
 				contract.Spec.PITR = &v1.PITRCapability{Enabled: true, Recovery: v1.RecoveryModeOperator}
 				contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "rollback"}
 				if tc.failed {
 					contract.Spec.PITR.LastRecovery = &v1.RecoveryOutcome{
 						RequestID: "rollback", Result: v1.RecoveryResultFailed, CompletedAt: metav1.Now(),
+					}
+				}
+				if tc.missingHost {
+					host = "orders-rw.shop.svc"
+					contract.Spec.Host = host
+					contract.Spec.PITR.LastRecovery = &v1.RecoveryOutcome{
+						RequestID: "rollback", Result: v1.RecoveryResultCompleted, CompletedAt: metav1.Now(),
+					}
+					server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{
+						RequestID: "rollback", Contract: server.Name,
+						Result: v1.RecoveryResultCompleted, CompletedAt: new(metav1.Now()),
 					}
 				}
 				objects = append(objects, contract)
@@ -262,16 +291,73 @@ func TestLostRecoveryState(t *testing.T) {
 			err = c.Get(t.Context(), key, &contract)
 			if tc.contract {
 				require.NoError(t, err)
-				assert.Equal(t, "orders-r1-rw.shop.svc", contract.Spec.Host)
-				if tc.failed {
+				assert.Equal(t, host, contract.Spec.Host)
+				switch {
+				case tc.failed:
 					require.NotNil(t, publishedOutcome(&contract))
 					assert.Equal(t, v1.RecoveryResultFailed, publishedOutcome(&contract).Result)
-				} else {
+				case tc.missingHost:
+					require.NotNil(t, publishedOutcome(&contract))
+					assert.Equal(t, v1.RecoveryResultCompleted, publishedOutcome(&contract).Result)
+				default:
 					assert.Nil(t, publishedOutcome(&contract))
 				}
 			} else {
 				assert.True(t, apierrors.IsNotFound(err))
 			}
+		})
+	}
+}
+
+// TestRefusalPublicationRetry preserves the active recovery across a failed contract write.
+func TestRefusalPublicationRetry(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []string{"collision", "abandon"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			state := &components.Server{
+				DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first",
+				Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1"},
+			}
+			if step == "abandon" {
+				state.Recovery.PreviousCluster = server.Name
+				state.Recovery.PreviousSystemIdentifier = state.SystemIdentifier
+				state.Cluster = state.Recovery.Cluster
+				state.SystemIdentifier = "second"
+			}
+			before := state.DeepCopy()
+			foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "another-owner")}
+			foreign.Name = state.Recovery.Cluster
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			request := recordedRequest(state.Recovery)
+			c := versionClient(t, server, foreign, contract)
+			failure := errors.New("contract write failed")
+			r := versionReconciler(interceptor.NewClient(c, interceptor.Funcs{
+				Patch: func(context.Context, client.WithWatch, client.Object, client.Patch, ...client.PatchOption) error {
+					return failure
+				},
+			}))
+
+			var err error
+			if step == "abandon" {
+				err = r.abandonRecovery(t.Context(), state, contract, request, "cluster removed")
+			} else {
+				_, err = r.advanceRecovery(
+					t.Context(),
+					state,
+					contract,
+					resolvedSpec{},
+					request,
+					components.ArchiveRecord{},
+				)
+			}
+			require.ErrorIs(t, err, failure)
+			assert.Equal(t, before.Recovery, state.Recovery)
+			assert.Equal(t, before.Cluster, state.Cluster)
+			assert.Equal(t, before.SystemIdentifier, state.SystemIdentifier)
 		})
 	}
 }
@@ -391,6 +477,32 @@ func TestVersionBootstrapRetry(t *testing.T) {
 	require.NoError(t, err)
 	var cluster cnpgv1.Cluster
 	require.NoError(t, c.Get(t.Context(), key, &cluster))
+	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:17", cluster.Spec.ImageName)
+}
+
+// TestBootstrapAfterClaimRemoval resumes the pinned major only after the last known claim disappears.
+func TestBootstrapAfterClaimRemoval(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	state := &components.Server{
+		DatabaseServer: server, Cluster: server.Name,
+		Volumes: []v1.VolumeStatus{{Name: "orders-1", Capacity: resource.MustParse("1Gi")}},
+	}
+	require.NoError(t, state.WriteStatus())
+	claim := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: "orders-1", Namespace: server.Namespace}}
+	c := versionClient(t, server, claim)
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)}
+	_, err := versionReconciler(c).Reconcile(t.Context(), req)
+	require.NoError(t, err)
+	var cluster cnpgv1.Cluster
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), req.NamespacedName, &cluster)))
+
+	require.NoError(t, c.Delete(t.Context(), claim))
+	_, err = versionReconciler(c).Reconcile(t.Context(), req)
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), req.NamespacedName, &cluster))
 	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:17", cluster.Spec.ImageName)
 }
 
