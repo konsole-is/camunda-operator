@@ -182,7 +182,7 @@ A completed rollback changes `spec.host`, so the record of the last probe clears
 | --- | --- | --- | --- |
 | `Ready` | `Healthy` | The server accepted the admin credentials and reported its version. | Nothing. |
 | `Ready` | `MissingSecret` | The CA or admin credentials Secret is missing or lacks a configured key. | Create the Secret or add the key in this namespace. |
-| `Ready` | `InvalidReference` | The CA reference is absent or the bundle is invalid. | Set [the CA reference](#server-ca) or replace the bundle. For a managed server, check `ContractReady` on the `DatabaseServer`. |
+| `Ready` | `InvalidReference` | The CA reference is absent or the operator cannot read or validate the bundle. | Check the operator’s access to the Secret. Set [the CA reference](#server-ca) or replace the bundle if needed. For a managed server, check `ContractReady` on the `DatabaseServer`. |
 | `Ready` | `ConnectionFailed` | The server did not accept the admin credentials, or did not answer. The message names the host, the port, and the error. | Make sure that the host and the port are correct and that the server is up. Make sure that the network allows the connection and that the credentials are valid. |
 
 | Field | Meaning |

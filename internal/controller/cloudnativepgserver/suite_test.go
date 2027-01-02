@@ -62,7 +62,7 @@ var (
 	// backupLists counts the base backup reads of the reconciler, so a spec
 	// can show that a server without an archive pays for none.
 	backupLists *backupListCounter
-	liveReads   *secretReader
+	liveReads   *trustReader
 
 	// objectStoreApplies is the client the components apply through, with a
 	// switch that refuses the ObjectStore of one namespace.
@@ -425,27 +425,36 @@ func (c *objectStoreApplyBlocker) refuses(namespace string) bool {
 	return c.refusing[namespace]
 }
 
-type secretReader struct {
+type trustReader struct {
 	client.Reader
 	mu     sync.Mutex
 	denied client.ObjectKey
 }
 
-func (r *secretReader) deny(key client.ObjectKey) {
+func (r *trustReader) deny(key client.ObjectKey) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.denied = key
 }
 
-// Get lets a spec deny access to one certificate without blocking contract writes.
-func (r *secretReader) Get(
+// Get can deny a certificate or Cluster read while still allowing contract writes.
+func (r *trustReader) Get(
 	ctx context.Context, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
 ) error {
 	r.mu.Lock()
 	denied := key == r.denied
 	r.mu.Unlock()
-	if _, ok := obj.(*corev1.Secret); ok && denied {
-		return apierrors.NewForbidden(corev1.Resource("secrets"), key.Name, errors.New("certificate read denied"))
+	if denied {
+		switch obj.(type) {
+		case *corev1.Secret:
+			return apierrors.NewForbidden(corev1.Resource("secrets"), key.Name, errors.New("certificate read denied"))
+		case *cnpgv1.Cluster:
+			return apierrors.NewForbidden(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").GroupResource(),
+				key.Name,
+				errors.New("cluster read denied"),
+			)
+		}
 	}
 	return r.Reader.Get(ctx, key, obj, opts...)
 }
@@ -658,7 +667,7 @@ var _ = BeforeSuite(func() {
 			asked:    map[string]int{},
 		}
 
-		liveReads = &secretReader{Reader: mgr.GetAPIReader()}
+		liveReads = &trustReader{Reader: mgr.GetAPIReader()}
 		reconciler = &Reconciler{
 			Client:          backupLists,
 			APIReader:       liveReads,

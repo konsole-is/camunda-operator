@@ -152,10 +152,19 @@ func (r *Reconciler) checkHeldCA(
 		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		return nil
 	}
-	err = r.verifyHeldCA(ctx, server, published)
-	if err == nil {
-		return nil
+	if err := r.verifyHeldCA(ctx, server, published); err != nil {
+		return r.withdrawHeldCA(ctx, server, published, check.report, err)
 	}
+	return nil
+}
+
+func (r *Reconciler) withdrawHeldCA(
+	ctx context.Context,
+	server *components.Server,
+	published *v1.DatabaseServerConfig,
+	report bool,
+	err error,
+) error {
 	var failure *conditions.PreCheckFailure
 	if errors.As(err, &failure) {
 		err = nil
@@ -167,7 +176,7 @@ func (r *Reconciler) checkHeldCA(
 		}
 	}
 
-	if check.report {
+	if report {
 		stageCAFailure(server, failure)
 		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
 			stageReadyFailure(server, failure)
@@ -195,7 +204,7 @@ func (r *Reconciler) renewHeldCA(
 	resolved := resolvedSpec{contract: published}
 	source, err := r.clusterWithCA(ctx, server, &resolved)
 	if err != nil {
-		return err
+		return r.withdrawHeldCA(ctx, server, published, report, err)
 	}
 	if source.taken != "" {
 		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}

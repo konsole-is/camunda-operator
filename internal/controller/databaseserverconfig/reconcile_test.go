@@ -22,6 +22,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"math/big"
 	"testing"
 	"time"
@@ -35,6 +36,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
@@ -140,6 +142,45 @@ func TestReconcilePublishesHealthyWhileTheCacheLagsTheLastWrite(t *testing.T) {
 	assert.Equal(t, v1.ReasonHealthy, ready.Reason)
 	assert.Equal(t, "17", got.Status.ServerVersion)
 	assert.Equal(t, "7412345678901234567", got.Status.SystemIdentifier)
+}
+
+// TestCAReadFailure keeps the read error for retry but no longer advertises a usable contract.
+func TestCAReadFailure(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+	require.NoError(t, v1.AddToScheme(scheme))
+	cfg := newDatabaseServerConfig("databases")
+	conditions.Stage(cfg, conditions.Ready(metav1.ConditionTrue, v1.ReasonHealthy, "Connected", cfg.Generation))
+	denied := errors.New("certificate read denied")
+	live := fake.NewClientBuilder().WithScheme(scheme).WithObjects(cfg).
+		WithStatusSubresource(cfg).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Get: func(
+				ctx context.Context, c client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption,
+			) error {
+				if key.Name == cfg.Spec.CASecretRef.Name {
+					return denied
+				}
+				return c.Get(ctx, key, obj, opts...)
+			},
+		}).Build()
+	r := &DatabaseServerConfigReconciler{Client: live, APIReader: live, Scheme: scheme}
+	key := client.ObjectKeyFromObject(cfg)
+	result, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.ErrorIs(t, err, denied)
+	assert.Zero(t, result)
+
+	var got v1.DatabaseServerConfig
+	require.NoError(t, live.Get(t.Context(), key, &got))
+	ready := meta.FindStatusCondition(got.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, metav1.ConditionFalse, ready.Status)
+	assert.Equal(t, v1.ReasonInvalidReference, ready.Reason)
+	assert.Contains(t, ready.Message, cfg.Spec.CASecretRef.Name)
+	assert.Contains(t, ready.Message, cfg.Spec.Host)
+	assert.NotContains(t, ready.Message, denied.Error())
 }
 
 // TestFutureCA schedules another check when the first root becomes valid without a Secret update.

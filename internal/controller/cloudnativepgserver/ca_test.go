@@ -575,12 +575,22 @@ var _ = Describe("PostgreSQL server CA", func() {
 		reason := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
 		Expect(reason.Message).To(ContainSubstring(bucket.Name))
 
-		By("rotating trust independently of the missing archive credentials")
+		By("withdrawing trust if the cluster cannot be read during rotation")
+		liveReads.deny(client.ObjectKeyFromObject(server))
+		DeferCleanup(liveReads.deny, client.ObjectKey{})
 		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
 		Expect(err).NotTo(HaveOccurred())
 		_, next := pem.Decode(chain)
 		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
 		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, "5s", interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+		Expect(conditionOf(server, v1.ConditionReady).Message).To(Equal(reason.Message))
+
+		By("rotating trust independently of the missing archive credentials")
+		liveReads.deny(client.ObjectKey{})
 		Eventually(func(g Gomega) {
 			current := publicCA(g, server, publishedContract(g, server))
 			g.Expect(current.Data[components.CAKey]).To(Equal(source.Data["ca.crt"]))

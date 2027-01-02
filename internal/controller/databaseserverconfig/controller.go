@@ -98,9 +98,8 @@ type DatabaseServerConfigReconciler struct {
 
 // Reconcile validates the contract against the live server and maintains its
 // Ready condition and the probed status fields. It never creates or mutates
-// other resources. If the last probe is fresh, the reconcile writes nothing
-// new. The status update is then a no-op on the server and wakes no watch.
-// The requeue sets the probe cadence, not a status-write loop.
+// other resources. It checks the CA even when the last probe is fresh.
+// If the CA cannot be read, it reports the failure and returns the read error.
 func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	// Live, not cached. A cached copy can carry a resourceVersion that the
 	// server has moved past, and the status write of that copy conflicts.
@@ -115,7 +114,7 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 	}
 
 	cond, next, err := r.validate(ctx, &cfg)
-	if err != nil {
+	if err != nil && cond.Type == "" {
 		return ctrl.Result{}, err
 	}
 
@@ -125,16 +124,16 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 		ctx,
 		component.ReconcileContext{Client: r.Client, Metrics: r.Metrics, Owner: &cfg},
 		ctrl.Result{RequeueAfter: next},
-		nil,
+		err,
 	)
 }
 
 // validate returns the Ready condition and the time until the next check.
-// A missing CA reference or an invalid bundle reports InvalidReference.
+// A missing CA reference or an unreadable or invalid bundle reports InvalidReference.
 // MissingSecret means a referenced Secret or key is missing.
 // A failed connection reports ConnectionFailed and retries after connectionRetryInterval.
 // A successful probe reports Healthy and records the version and system identifier on cfg.
-// A fresh probe keeps its Ready condition for the rest of the interval.
+// A fresh probe keeps its Ready condition while the CA remains valid.
 // A Secret read error other than NotFound goes back to the caller.
 func (r *DatabaseServerConfigReconciler) validate(
 	ctx context.Context,
@@ -163,15 +162,12 @@ func (r *DatabaseServerConfigReconciler) validate(
 	}
 
 	failure, checkAt, err := r.validateCA(ctx, cfg)
-	if err != nil {
-		return metav1.Condition{}, 0, err
-	}
 	if failure != nil {
 		var next time.Duration
 		if !checkAt.IsZero() {
 			next = max(time.Second, time.Until(checkAt))
 		}
-		return conditions.Failed(cfg, failure), next, nil
+		return conditions.Failed(cfg, failure), next, err
 	}
 
 	ready, next, err := r.validateCredentials(ctx, cfg)
@@ -262,7 +258,10 @@ func (r *DatabaseServerConfigReconciler) validateCA(
 	key := client.ObjectKey{Namespace: cfg.Namespace, Name: ref.Name}
 	secret, msg, err := secretref.Get(ctx, r.APIReader, key, ref.Key)
 	if err != nil {
-		return nil, time.Time{}, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("Cannot read the CA for %s. Check access to Secret %s key %q", endpoint, key, ref.Key),
+		}, time.Time{}, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
 	}
 	if msg != "" {
 		return &conditions.PreCheckFailure{
