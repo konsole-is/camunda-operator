@@ -143,10 +143,10 @@ export function builtinEntry(
  * object of the kind by name. A class has its controller and its state
  * (classState) as specs. A claim-editable config parameter without an allowed
  * list gets allowed: the objects of its kind in namespace, by name, with the
- * name as the label. An empty list disables the option except for the
- * optional backup storage of a management server. An option that is disabled
- * already keeps its reason. A locked parameter, or one with an allowed list
- * from the Environment, does not change. An option with a class parameter and a
+ * name as the label. Management backup storage allows an empty list and
+ * excludes names with dots, as the server reference requires. Other empty
+ * lists disable the option. A disabled option keeps its reason. A locked
+ * parameter or one with an allowed list stays as is. An option with a class and
  * claim-editable overrides parameter gets serverSize, with the size offers of
  * each class of that kind that context.objects holds, by class name. When
  * the policy gives the class parameter an allowed list, it holds only the
@@ -183,11 +183,13 @@ export function builtinOption(
       }
       const { namespace } = context;
       if (namespace === undefined) return rule;
+      const backup = rule.name === "objectStorageRef";
       const names = (context.objects[source] ?? [])
         .filter((o) => o.metadata?.namespace === namespace)
         .map((o) => o.metadata?.name ?? "")
+        .filter((name) => !backup || !name.includes("."))
         .sort(byCodeUnit);
-      if (names.length === 0 && rule.name !== "objectStorageRef") {
+      if (names.length === 0 && !backup) {
         empty.push(`No ${source} in ${namespace}`);
       }
       return {

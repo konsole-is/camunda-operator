@@ -551,7 +551,11 @@ describe("PlaneCreateFlow", () => {
             properties: {
               class: { type: "string", title: "Class" },
               databases: { type: "array", items: { type: "string" } },
-              objectStorageRef: { type: "string", title: "Backup storage" },
+              objectStorageRef: {
+                type: "string",
+                title: "Backup storage",
+                pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              },
               retentionDays: { type: "integer", title: "Retention" },
               overrides: {
                 type: "object",
@@ -568,6 +572,7 @@ describe("PlaneCreateFlow", () => {
       ],
       objectStorageConfigs: [
         { metadata: { name: "archive", namespace: "platform" } },
+        { metadata: { name: "archive.prod", namespace: "platform" } },
         { metadata: { name: "other", namespace: "ops" } },
       ],
       databaseServerClasses: [
@@ -649,6 +654,7 @@ describe("PlaneCreateFlow", () => {
     await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
     const bucket = screen.getByRole("combobox", { name: "Backup storage" });
     expect(screen.queryByRole("option", { name: "other" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "archive.prod" })).toBeNull();
     await userEvent.selectOptions(bucket, "archive");
     await userEvent.type(screen.getByLabelText("Retention"), "7");
     await userEvent.click(next());
