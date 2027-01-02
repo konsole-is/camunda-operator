@@ -86,9 +86,9 @@ export function shownViews(views: PlaneSectionViews): SectionView[] {
 
 /**
  * planeSectionViews returns the sections of step 4 as a plane claim sees
- * them: offeredSection with builtinOption in the namespace of draft, then
- * withMissingInputs over the picks of draft.
- * existing-database-configs has no parameter of an app that does not run.
+ * them, with builtinOption in the draft namespace and withMissingInputs.
+ * A changed backup choice needs a new pick. existing-database-configs
+ * omits parameters for apps that do not run.
  * objects are the source kinds of builtinOption, in every namespace.
  */
 export function planeSectionViews(
@@ -115,9 +115,17 @@ export function planeSectionViews(
     );
     return {
       ...offered,
-      options: offered.options.map((o) =>
-        runningOption(builtinOption(o, ctx.registrations, context), running),
-      ),
+      options: offered.options.map((o) => {
+        const option = builtinOption(o, ctx.registrations, context);
+        if (option.registration === "management-database-server")
+          return currentBackupChoices(
+            option,
+            draft.storage[offered.name]?.[0],
+            draft,
+            ctx,
+          );
+        return runningOption(option, running);
+      }),
     };
   };
   const databases = databaseSection(ctx.sections);
@@ -148,6 +156,102 @@ export function planeSectionViews(
     databases: views.databases && missing(views.databases),
     access: views.access && missing(views.access),
     others: views.others.map(missing),
+  };
+}
+
+// A name survives replacement, and an edit can redirect a bucket without
+// replacing it. A status update alone must keep the selection valid.
+function backupDestination(
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+  name: string,
+): string {
+  const namespace = draft.namespace?.name;
+  const config = ctx.objectStorageConfigs?.find(
+    (o) => o.metadata.namespace === namespace && o.metadata.name === name,
+  );
+  return JSON.stringify([
+    namespace,
+    name,
+    config?.metadata.uid,
+    config?.metadata.generation,
+  ]);
+}
+
+/** planeBackupSettings returns the destination identity and retention, including locked settings. */
+export function planeBackupSettings(
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): { destination?: string; retentionDays?: unknown } {
+  const section = databaseSection(ctx.sections)?.metadata.name;
+  const database = planeSelections(draft).find((p) => p.section === section);
+  if (database?.registration !== "management-database-server") return {};
+  const { objectStorageRef, retentionDays } =
+    effectiveSelection(database, draft, ctx).parameters ?? {};
+  return {
+    destination:
+      typeof objectStorageRef === "string"
+        ? backupDestination(draft, ctx, objectStorageRef)
+        : undefined,
+    retentionDays,
+  };
+}
+
+/** backupChoices returns the local destination and days behind the names the user picked. */
+export function backupChoices(
+  selection: PluginSelection,
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): NonNullable<PlaneDraft["backupChoices"]> {
+  const resolved = effectiveSelection(selection, draft, ctx).parameters;
+  const { objectStorageRef, retentionDays } = selection.parameters ?? {};
+  const choices: NonNullable<PlaneDraft["backupChoices"]> = {};
+  if (
+    typeof objectStorageRef === "string" &&
+    typeof resolved?.objectStorageRef === "string"
+  )
+    choices.objectStorageRef = {
+      name: objectStorageRef,
+      value: backupDestination(draft, ctx, resolved.objectStorageRef),
+    };
+  if (
+    typeof retentionDays === "string" &&
+    typeof resolved?.retentionDays === "number"
+  )
+    choices.retentionDays = {
+      name: retentionDays,
+      value: resolved.retentionDays,
+    };
+  return choices;
+}
+
+function currentBackupChoices(
+  option: OptionView,
+  selection: PluginSelection | undefined,
+  draft: PlaneDraft,
+  ctx: PlaneContext,
+): OptionView {
+  if (!draft.backupChoices || selection?.registration !== option.registration)
+    return option;
+  const current = backupChoices(selection, draft, ctx);
+  return {
+    ...option,
+    parameters: option.parameters.map((rule) => {
+      if (
+        !rule.claimEditable ||
+        !rule.allowed ||
+        (rule.name !== "objectStorageRef" && rule.name !== "retentionDays")
+      )
+        return rule;
+      const saved = draft.backupChoices?.[rule.name];
+      const now = current[rule.name];
+      if (!saved || saved.name !== now?.name || saved.value === now.value)
+        return rule;
+      return {
+        ...rule,
+        allowed: rule.allowed.filter((choice) => choice.name !== saved.name),
+      };
+    }),
   };
 }
 
@@ -231,15 +335,21 @@ export function runningSelection(
 }
 
 /**
- * databaseConfigErrors returns the errors of an existing-database-configs
- * selection: one for each running app without a DatabaseConfig, and one
- * for each DatabaseConfig that two running apps share. selection holds the
- * names of the request, policy values included.
+ * databaseConfigErrors checks the resolved request, including policy values.
+ * A new server needs both backup settings or neither. For existing databases,
+ * it reports each running app without a DatabaseConfig and each DatabaseConfig
+ * that two running apps share.
  */
 export function databaseConfigErrors(
   selection: PluginSelection | undefined,
   running: Running,
 ): string[] {
+  if (selection?.registration === "management-database-server") {
+    const { objectStorageRef, retentionDays } = selection.parameters ?? {};
+    return (objectStorageRef === undefined) === (retentionDays === undefined)
+      ? []
+      : ["Set backup storage and retention together."];
+  }
   if (selection?.registration !== EXISTING_DATABASE_CONFIGS) return [];
   const parameters = selection.parameters ?? {};
   const apps = new Map<string, string[]>();

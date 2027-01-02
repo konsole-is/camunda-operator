@@ -353,6 +353,12 @@ function missingObjectErrors(
         .find((v) => v.name === request.section)
         ?.options.find((o) => o.registration === request.registration)
         ?.parameters.find((p) => p.name === parameter);
+      if (kind === "ObjectStorageConfig" && parameter === "objectStorageRef") {
+        const action = shown?.claimEditable
+          ? "Choose another bucket or ask your admin."
+          : "Ask your admin to check the Environment.";
+        return [`Backup storage is unavailable in ${namespace}. ${action}`];
+      }
       if (shown?.claimEditable) {
         return [`Pick another ${kind} for ${shown.label}. ${name} ${where}.`];
       }

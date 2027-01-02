@@ -9,6 +9,7 @@ import type { CamundaManagementRelease } from "@/generated/crds/camundamanagemen
 import type { DatabaseConfig } from "@/generated/crds/databaseconfig";
 import type { DatabaseServerClass } from "@/generated/crds/databaseserverclass";
 import type { Environment } from "@/generated/crds/environment";
+import type { ObjectStorageConfig } from "@/generated/crds/objectstorageconfig";
 import type { PluginRegistration } from "@/generated/crds/pluginregistration";
 import type { PluginRequest } from "@/generated/crds/pluginrequest";
 import type { PluginSection } from "@/generated/crds/pluginsection";
@@ -77,6 +78,7 @@ export type PlaneCreateData = {
   authConfigs: Resource<"ManagementAuthConfig">[];
   databaseServerClasses: Resource<"DatabaseServerClass">[];
   databaseConfigs: Resource<"DatabaseConfig">[];
+  objectStorageConfigs: Resource<"ObjectStorageConfig">[];
   planes: PlaneSources;
 };
 
@@ -175,6 +177,7 @@ export function planeContextOf(
     registrations: models.registrations,
     accessRequests: models.accessRequests,
     authConfigs: models.authConfigs,
+    objectStorageConfigs: models.objects.ObjectStorageConfig,
     planeClaims: modelsOf(models.sources.claims),
   };
 }
@@ -375,6 +378,14 @@ export function PlaneCreateFlow({
     {},
     initial.databaseConfigs,
   );
+  const buckets = useResources(
+    "ObjectStorageConfig",
+    {},
+    initial.objectStorageConfigs,
+  );
+  const [bucketsFresh] = useWatchesFresh([
+    { kind: "ObjectStorageConfig", opts: {} },
+  ]);
   const planes = usePlanes(initial.planes);
   const managementClusters = useResources(
     "CamundaManagementCluster",
@@ -424,6 +435,11 @@ export function PlaneCreateFlow({
     objects: {
       DatabaseServerClass: modelsOf<DatabaseServerClass>(classes.items),
       DatabaseConfig: modelsOf<DatabaseConfig>(databaseConfigs.items),
+      ObjectStorageConfig: modelsOf<ObjectStorageConfig>(
+        bucketsFresh && !buckets.error
+          ? buckets.items.filter((bucket) => !bucket.metadata.deletionTimestamp)
+          : [],
+      ),
     },
     planes: planes.planes,
     sources: {
@@ -533,6 +549,11 @@ export function PlaneCreateFlow({
         </p>
       ))}
       <NotRead kinds={stale} />
+      {buckets.error && (
+        <p role="alert" className="text-sm text-bad">
+          Failed to read backup storage. {buckets.error}
+        </p>
+      )}
       {existing !== undefined && secretsError !== undefined && (
         <p role="alert" className="text-sm text-bad">
           Could not read Secret: {secretsError}

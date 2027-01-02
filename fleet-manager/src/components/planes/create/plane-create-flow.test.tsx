@@ -176,6 +176,7 @@ const data = {
   authConfigs: [],
   databaseServerClasses: [],
   databaseConfigs: [],
+  objectStorageConfigs: [],
   planes: { clusters: [], claims: [], namespaces: [], environments: [] },
 } as unknown as PlaneCreateData;
 
@@ -515,7 +516,7 @@ describe("PlaneCreateFlow", () => {
     ]);
   });
 
-  it("Create writes the class and the size values that the storage step picks", async () => {
+  function backupData(): PlaneCreateData {
     const withClass = (name: string, platformConfigRef: string) => {
       const env = environment(name, platformConfigRef);
       return {
@@ -527,12 +528,14 @@ describe("PlaneCreateFlow", () => {
             "management-database-server": {
               class: { claimEditable: true },
               overrides: { claimEditable: true },
+              objectStorageRef: { claimEditable: true },
+              retentionDays: { claimEditable: true },
             },
           },
         },
       };
     };
-    show({
+    return {
       ...data,
       environments: [
         withClass("production", "default-platform"),
@@ -548,6 +551,12 @@ describe("PlaneCreateFlow", () => {
             properties: {
               class: { type: "string", title: "Class" },
               databases: { type: "array", items: { type: "string" } },
+              objectStorageRef: {
+                type: "string",
+                title: "Backup storage",
+                pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+              },
+              retentionDays: { type: "integer", title: "Retention" },
               overrides: {
                 type: "object",
                 properties: {
@@ -560,6 +569,18 @@ describe("PlaneCreateFlow", () => {
           },
         }),
         ...data.registrations.slice(1),
+      ],
+      objectStorageConfigs: [
+        {
+          metadata: {
+            name: "archive",
+            namespace: "platform",
+            uid: "original",
+            generation: 1,
+          },
+        },
+        { metadata: { name: "archive.prod", namespace: "platform" } },
+        { metadata: { name: "other", namespace: "ops" } },
       ],
       databaseServerClasses: [
         {
@@ -577,13 +598,297 @@ describe("PlaneCreateFlow", () => {
           },
         },
       ],
-    } as unknown as PlaneCreateData);
+    } as unknown as PlaneCreateData;
+  }
+
+  it("blocks Create when the bucket watch goes stale or the selected bucket starts deleting", async () => {
+    const initial = backupData();
+    const { rerender } = show(initial);
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Backup storage"),
+      "archive",
+    );
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+
+    const refresh = (snapshot = initial) =>
+      rerender(
+        <PlaneCreateFlow
+          initial={snapshot}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+    watch.overdue = ["ObjectStorageConfig"];
+    refresh();
+    expect(create().disabled).toBe(true);
+    watch.overdue = [];
+    refresh();
+    expect(create().disabled).toBe(false);
+
+    const deleting = backupData();
+    deleting.objectStorageConfigs[0].metadata.deletionTimestamp =
+      "2027-01-02T00:00:00Z";
+    refresh(deleting);
+    expect(create().disabled).toBe(true);
+
+    refresh({ ...initial, objectStorageConfigs: [] });
+    expect(create().disabled).toBe(true);
+    const replacement = backupData();
+    replacement.objectStorageConfigs[0].metadata.uid = "replacement";
+    refresh(replacement);
+    expect(create().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(next().disabled).toBe(true);
+    const bucket = screen.getByLabelText("Backup storage");
+    await userEvent.selectOptions(bucket, "Clear selection");
+    await userEvent.selectOptions(bucket, "archive");
+    expect(next().disabled).toBe(false);
+    const edited = backupData();
+    edited.objectStorageConfigs[0].metadata = {
+      ...replacement.objectStorageConfigs[0].metadata,
+      resourceVersion: "42",
+    };
+    refresh(edited);
+    expect(next().disabled).toBe(false);
+    const redirected = backupData();
+    redirected.objectStorageConfigs[0].metadata = {
+      ...edited.objectStorageConfigs[0].metadata,
+      generation: 2,
+    };
+    refresh(redirected);
+    expect(next().disabled).toBe(true);
+  });
+
+  it("requires a fresh choice if a backup alias becomes a different bucket on Review", async () => {
+    const initial = backupData();
+    const policy = initial.environments[0].spec.parameters!;
+    policy["management-database-server"].objectStorageRef.allowed = [
+      { name: "daily", label: "Daily backups", value: "archive" },
+    ];
+    const { rerender } = show(initial);
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Backup storage"),
+      "Daily backups",
+    );
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+
+    const changed = backupData();
+    changed.objectStorageConfigs[0].metadata.name = "daily";
+    rerender(
+      <PlaneCreateFlow
+        initial={changed}
+        mode={fakeWriter.mode}
+        preview={previewPlaneCreate}
+        create={createPlane}
+      />,
+    );
+    expect(create().disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(next().disabled).toBe(true);
+    expect(
+      screen.getByRole("option", {
+        name: "daily (unavailable)",
+        selected: true,
+      }),
+    ).toBeTruthy();
+    const bucket = screen.getByLabelText("Backup storage");
+    await userEvent.selectOptions(bucket, "Clear selection");
+    expect(next().disabled).toBe(true);
+    await userEvent.selectOptions(bucket, "daily");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+  });
+
+  it.each(["an alias", "a locked bucket", "a config with the same name"])(
+    "requires a new review when a locked bucket replaces %s",
+    async (previous) => {
+      const initial = backupData();
+      const policy = initial.environments[0].spec.parameters!;
+      policy["management-database-server"].objectStorageRef =
+        previous === "an alias"
+          ? {
+              claimEditable: true,
+              allowed: [
+                { name: "daily", label: "Daily backups", value: "archive" },
+              ],
+            }
+          : { value: "archive" };
+      const { rerender } = show(initial);
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      if (previous === "an alias")
+        await userEvent.selectOptions(
+          screen.getByLabelText("Backup storage"),
+          "Daily backups",
+        );
+      await userEvent.type(screen.getByLabelText("Retention"), "7");
+      await userEvent.click(next());
+      await waitFor(() => expect(create().disabled).toBe(false));
+
+      const changed = backupData();
+      changed.objectStorageConfigs[1].metadata.name = "daily";
+      const params = changed.environments[0].spec.parameters!;
+      const replaced = previous === "a config with the same name";
+      if (replaced)
+        changed.objectStorageConfigs[0].metadata.uid = "replacement";
+      params["management-database-server"].objectStorageRef = {
+        value: replaced ? "archive" : "daily",
+      };
+      rerender(
+        <PlaneCreateFlow
+          initial={changed}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+      expect(create().disabled).toBe(true);
+      expect(screen.getByText(/backup settings changed/i)).toBeTruthy();
+      await userEvent.click(screen.getByRole("button", { name: "Back" }));
+      expect(
+        screen.queryByRole("combobox", { name: "Backup storage" }),
+      ).toBeNull();
+      await userEvent.click(next());
+      await waitFor(() => expect(create().disabled).toBe(false));
+    },
+  );
+
+  it.each(["changed", "removed and restored", "locked and restored"])(
+    "blocks a named retention choice %s with fewer days",
+    async (update) => {
+      const policy = (days: number) => {
+        const data = backupData();
+        const params = data.environments[0].spec.parameters!;
+        params["management-database-server"].retentionDays.allowed = [
+          { name: "standard", label: "Standard", value: days },
+        ];
+        return data;
+      };
+      const { rerender } = show(policy(30));
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText("Retention"),
+        "Standard",
+      );
+      await userEvent.selectOptions(
+        screen.getByLabelText("Backup storage"),
+        "archive",
+      );
+      expect(next().disabled).toBe(false);
+      const refresh = (initial: PlaneCreateData) =>
+        rerender(
+          <PlaneCreateFlow
+            initial={initial}
+            mode={fakeWriter.mode}
+            preview={previewPlaneCreate}
+            create={createPlane}
+          />,
+        );
+      if (update === "removed and restored") {
+        refresh(backupData());
+        expect(next().disabled).toBe(true);
+      }
+      if (update === "locked and restored") {
+        const locked = backupData();
+        const params = locked.environments[0].spec.parameters!;
+        params["management-database-server"].retentionDays = { value: 7 };
+        refresh(locked);
+        expect(next().disabled).toBe(false);
+      }
+      refresh(policy(1));
+      expect(next().disabled).toBe(true);
+      expect(
+        screen.getByRole("option", {
+          name: "standard (unavailable)",
+          selected: true,
+        }),
+      ).toBeTruthy();
+    },
+  );
+
+  it("can omit backups while the bucket watch is overdue", async () => {
+    watch.overdue = ["ObjectStorageConfig"];
+    show(backupData());
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    expect(screen.queryByRole("option", { name: "archive" })).toBeNull();
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+  });
+
+  it.each(["7", "month"])(
+    "lets a user clear retention %s when the policy switches between numbers and names",
+    async (previous) => {
+      const numeric = backupData();
+      const named = backupData();
+      const policy = named.environments[0].spec.parameters!;
+      policy["management-database-server"].retentionDays.allowed = [
+        { name: "month", label: "One month", value: 30 },
+      ];
+      const { rerender } = show(previous === "7" ? numeric : named);
+      await toStorage();
+      await userEvent.click(
+        screen.getByRole("radio", { name: /cloudnative-pg/ }),
+      );
+      const retention = screen.getByLabelText("Retention");
+      if (previous === "7") await userEvent.type(retention, "7");
+      else await userEvent.selectOptions(retention, "One month");
+      rerender(
+        <PlaneCreateFlow
+          initial={previous === "7" ? named : numeric}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+      expect(next().disabled).toBe(true);
+      expect(
+        screen.getByRole("option", {
+          name: `${previous} (unavailable)`,
+          selected: true,
+        }),
+      ).toBeTruthy();
+      await userEvent.selectOptions(
+        screen.getByLabelText("Retention"),
+        "Clear selection",
+      );
+      expect(next().disabled).toBe(false);
+    },
+  );
+
+  it("Create writes the class, size and local backup settings from the storage step", async () => {
+    show(backupData());
     await toStorage();
     await userEvent.click(
       screen.getByRole("radio", { name: /cloudnative-pg/ }),
     );
     await userEvent.click(screen.getByRole("radio", { name: /small/ }));
     await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
+    const bucket = screen.getByRole("combobox", { name: "Backup storage" });
+    expect(screen.queryByRole("option", { name: "other" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "archive.prod" })).toBeNull();
+    await userEvent.selectOptions(bucket, "archive");
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
     await userEvent.click(next());
     await waitFor(() => expect(create().disabled).toBe(false));
     await userEvent.click(create());
@@ -599,6 +904,8 @@ describe("PlaneCreateFlow", () => {
       )?.parameters,
     ).toEqual({
       class: "cloudnative-pg",
+      objectStorageRef: "archive",
+      retentionDays: 7,
       overrides: {
         size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
         storageSize: "20Gi",

@@ -38,7 +38,7 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
-	// Only the cluster this server controls can supply the certificates.
+	// cluster is nil unless this server controls it.
 	cluster *cnpgv1.Cluster
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.

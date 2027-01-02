@@ -15,6 +15,7 @@ import {
   databaseApps,
   EXISTING_DATABASE_CONFIGS,
   accessSelection,
+  backupChoices,
   managementHost,
   planeDeletion,
   planeSectionViews,
@@ -65,6 +66,23 @@ export function StorageAccessStep({
   const onChange =
     (name: string) =>
     (selections: PluginSelection[], errors: ValidationError[]) => {
+      if (
+        name === views.databases?.name &&
+        selections[0]?.registration === MANAGEMENT_DATABASE_SERVER
+      ) {
+        const choices = backupChoices(selections[0], draft, ctx);
+        const rules = views.databases.options.find(
+          (option) => option.registration === MANAGEMENT_DATABASE_SERVER,
+        )?.parameters;
+        for (const key of ["objectStorageRef", "retentionDays"] as const) {
+          if (!rules?.some((rule) => rule.name === key && rule.claimEditable))
+            continue;
+          const value = selections[0].parameters?.[key];
+          const choice = typeof value === "string" ? value : undefined;
+          if (choice !== draft.backupChoices?.[key]?.name)
+            set(["backupChoices", key], choices[key]);
+        }
+      }
       set(["storage", name], selections);
       onSectionErrors(name, errors);
     };

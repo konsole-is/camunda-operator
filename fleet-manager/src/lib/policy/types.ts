@@ -51,10 +51,10 @@ export type OptionView = {
  * retentionDays), and classParameter names the class parameter. lockedClass
  * is the class that the policy fixes when a claim cannot edit the class.
  * environment holds the values that the policy gives size, instances,
- * storageSize, and retentionDays, and covers names each of those parameters
- * that the option has, which the size inputs show in place of their own
- * rows. offers holds the size offers of each class of the kind of the class
- * parameter, by the value that a claim gives the class parameter.
+ * storageSize, and retentionDays. covers lists the top-level parameters
+ * that the size inputs replace because overrides accepts them.
+ * offers holds the size offers of each class by the value that a claim
+ * gives the class parameter.
  */
 export type ServerSize = {
   parameter: string;

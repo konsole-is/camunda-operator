@@ -902,6 +902,8 @@ describe("storageErrors and a live choice that is gone", () => {
         {
           class: { type: "string", title: "Class" },
           releaseRef: { type: "string", minLength: 1 },
+          objectStorageRef: { type: "string", title: "Backup storage" },
+          retentionDays: { type: "integer" },
           storage: {
             type: "string",
             title: "Storage",
@@ -941,6 +943,107 @@ describe("storageErrors and a live choice that is gone", () => {
   const errorsOf = (d: PlaneDraft, c: PlaneContext, objects: object) =>
     storageErrors(d, c, {}, planeSectionViews(d, c, objects), objects);
   const keycloakOnly = { mode: "keycloak" as const };
+
+  it("checks a resolved backup bucket only in the plane namespace without revealing its name", () => {
+    const c = live({
+      databaseServerClasses: ["large"],
+      parameters: {
+        "management-database-server": {
+          class: { value: "large" },
+          objectStorageRef: {
+            claimEditable: true,
+            allowed: [{ name: "daily", label: "Daily", value: "archive" }],
+          },
+          retentionDays: editable,
+        },
+      },
+    });
+    const d = draft({
+      storage: {
+        "management-database": [
+          {
+            ...database,
+            parameters: { objectStorageRef: "daily", retentionDays: 7 },
+          },
+        ],
+      },
+    });
+    const objects = (namespace?: string) => ({
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: namespace
+        ? [{ metadata: { name: "archive", namespace } }]
+        : [],
+    });
+    expect(errorsOf(d, c, objects("platform"))).toEqual([]);
+    for (const inventory of [objects(), objects("other")]) {
+      expect(errorsOf(d, c, inventory)).toEqual([
+        "Backup storage is unavailable in platform. Choose another bucket or ask your admin.",
+      ]);
+    }
+  });
+
+  it("offers a server without backups when no local bucket exists", () => {
+    const c = live({
+      databaseServerClasses: ["large"],
+      parameters: {
+        "management-database-server": {
+          class: { value: "large" },
+          objectStorageRef: editable,
+          retentionDays: editable,
+        },
+      },
+    });
+    const objects = {
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: [],
+    };
+    expect(errorsOf(draft(), c, objects)).toEqual([]);
+  });
+
+  it("requires both backup settings after applying the Environment policy", () => {
+    const policy = (settings: object) =>
+      live({
+        databaseServerClasses: ["large"],
+        parameters: {
+          "management-database-server": {
+            class: { value: "large" },
+            ...settings,
+          },
+        },
+      });
+    const objects = {
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: [config("archive")],
+    };
+    const bucket = { objectStorageRef: { value: "archive" } };
+    const retention = { retentionDays: { value: 7 } };
+    for (const settings of [bucket, retention]) {
+      expect(errorsOf(draft(), policy(settings), objects)).toEqual([
+        "Set backup storage and retention together.",
+      ]);
+    }
+    const locked = policy({ ...bucket, ...retention });
+    expect(errorsOf(draft(), locked, objects)).toEqual([]);
+    expect(
+      errorsOf(draft(), locked, { ...objects, ObjectStorageConfig: [] }),
+    ).toEqual([
+      "Backup storage is unavailable in platform. Ask your admin to check the Environment.",
+    ]);
+    const withDays = draft({
+      storage: {
+        "management-database": [
+          { ...database, parameters: { retentionDays: 7 } },
+        ],
+      },
+    });
+    expect(
+      errorsOf(
+        withDays,
+        policy({ ...bucket, retentionDays: editable }),
+        objects,
+      ),
+    ).toEqual([]);
+  });
 
   it("refuses a picked DatabaseConfig that is gone while another one is left, and names it", () => {
     const d = draft({

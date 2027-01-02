@@ -357,7 +357,7 @@ func retentionPolicy(values Resolved) string {
 }
 
 // scheduledBackup renders the ScheduledBackup that takes the base backups of
-// the current cluster. The first one runs at once, whatever the schedule says:
+// the current cluster. The first one runs as soon as Barman is ready:
 // the archive can be recovered from only after a base backup completes, so
 // waiting for the next scheduled slot would leave a window with no recovery
 // point at all.
@@ -371,6 +371,13 @@ func scheduledBackup(server *Server, values Resolved) *cnpgv1.ScheduledBackup {
 		schedule = values.Archive.BaseBackupSchedule
 	}
 
+	// A standby can rejoin before CloudNativePG selects a pod. CloudNativePG
+	// copies the target into the Backup before it advances the schedule.
+	var target cnpgv1.BackupTarget
+	if values.FirstBackup == FirstBackupOnPrimary {
+		target = cnpgv1.BackupTargetPrimary
+	}
+
 	return &cnpgv1.ScheduledBackup{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      BaseBackupName(server),
@@ -378,8 +385,10 @@ func scheduledBackup(server *Server, values Resolved) *cnpgv1.ScheduledBackup {
 			Labels:    managedLabels(server),
 		},
 		Spec: cnpgv1.ScheduledBackupSpec{
-			Schedule:            schedule,
-			Suspend:             new(values.Suspend),
+			Schedule: schedule,
+			Target:   target,
+			// CloudNativePG leaves the immediate run pending while the schedule is suspended.
+			Suspend:             new(values.Suspend || values.FirstBackup == FirstBackupWaiting),
 			Immediate:           new(true),
 			Method:              cnpgv1.BackupMethodPlugin,
 			PluginConfiguration: &cnpgv1.BackupPluginConfiguration{Name: BarmanPluginName},
