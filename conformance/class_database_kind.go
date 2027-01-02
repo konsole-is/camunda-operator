@@ -64,12 +64,14 @@ func (databaseKind) listContracts(
 
 func (databaseKind) serverFacts(server *v1.DatabaseServer) serverFacts {
 	return serverFacts{
-		ObservedGeneration: server.Status.ObservedGeneration,
-		Version:            server.Status.Version,
-		IgnoredFields:      server.Status.IgnoredFields,
-		Spec:               server.Spec,
-		Contract:           server.Spec.DatabaseServerConfig,
-		StatusEmpty:        equality.Semantic.DeepEqual(server.Status, v1.DatabaseServerStatus{}),
+		InitialVersion:         &server.Status.InitialVersion,
+		InitialVersionExplicit: server.Status.InitialVersionExplicit,
+		ObservedGeneration:     server.Status.ObservedGeneration,
+		Version:                server.Status.Version,
+		IgnoredFields:          server.Status.IgnoredFields,
+		Spec:                   server.Spec,
+		Contract:               server.Spec.DatabaseServerConfig,
+		StatusEmpty:            equality.Semantic.DeepEqual(server.Status, v1.DatabaseServerStatus{}),
 	}
 }
 

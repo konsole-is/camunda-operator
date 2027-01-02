@@ -61,9 +61,8 @@ version below each one.
   entry of `elasticsearch` is the Elasticsearch version. A `SearchServer` that
   names this release runs the version of its engine and leaves `spec.version`
   unset.
-- **`databaseServer.version`** is the PostgreSQL major version. A
-  `DatabaseServer` that names this release runs it and leaves `spec.version`
-  unset.
+- **`databaseServer.version`** sets the initial PostgreSQL major for a new
+  `DatabaseServer` that names this release and leaves `spec.version` unset.
 
 The Camunda, connectors, and Elasticsearch versions are the ones the
 end-to-end suite of this repository runs, which `test/e2e/matrix/8.10.env`
@@ -80,9 +79,9 @@ page shows.
 
 ## Roll the fleet
 
-Raise a version in this one file, and every resource that names `camunda-8-10`
-rolls to it. That is the point of a release: the version set of a platform
-lives in one place.
+Raise the Camunda version in this file to update the clusters that follow
+`camunda-8-10`. A change to the PostgreSQL default affects only servers
+that still need to choose a major.
 
 To roll in steps, create a second release and move resources to it one at a
 time by changing `releaseRef`. Name that second release for the version it
@@ -91,9 +90,9 @@ guide states for two releases side by side.
 
 Each kind keeps its own rule about a version it refuses. A cluster whose
 brokers run a higher version refuses a lower one and reports `Ready: False`
-with the reason `VersionDowngradeRefused`. A server whose data directory runs
-another PostgreSQL major refuses the change and reports `Ready: False` with the
-reason `VersionChangeRefused`. The
+with the reason `VersionDowngradeRefused`. A database server saves its initial
+major before it creates storage. Later edits to the release leave that major
+unchanged and cause no refusal. The
 [CamundaCluster](https://konsole-is.github.io/camunda-operator/dev/crds/camundacluster/#version)
 and
 [DatabaseServer](https://konsole-is.github.io/camunda-operator/dev/crds/databaseserver/)

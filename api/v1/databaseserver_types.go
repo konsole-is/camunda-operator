@@ -24,8 +24,8 @@ import (
 // DatabaseServerSpec defines the desired state of DatabaseServer.
 // +kubebuilder:validation:XValidation:rule="!has(self.releaseRef) || !has(self.managementReleaseRef)",message="set only one of releaseRef or managementReleaseRef"
 type DatabaseServerSpec struct {
-	// ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.
-	// An explicit version on this server wins.
+	// ManagementReleaseRef names the CamundaManagementRelease that supplies the initial
+	// PostgreSQL major when version is absent. The server ignores the release after selection.
 	// +kubebuilder:validation:MinLength=1
 	// +optional
 	ManagementReleaseRef string `json:"managementReleaseRef,omitempty"`
@@ -38,23 +38,21 @@ type DatabaseServerSpec struct {
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="class is immutable"
 	// +required
 	Class string `json:"class"`
-	// ReleaseRef names a cluster-scoped CamundaRelease that provides the
-	// PostgreSQL major version. A version on the server wins over the
-	// release.
+	// ReleaseRef names the cluster-scoped CamundaRelease that supplies the initial
+	// PostgreSQL major when version is absent. The server ignores the release after selection.
 	// +optional
 	ReleaseRef string `json:"releaseRef,omitempty"`
-	// Version is the PostgreSQL major version to run, as a number such as
-	// "17". The server refuses a version below 14, also when it comes from
-	// the release. 14 is the lowest PostgreSQL major of the Camunda minors
+	// Version sets the initial PostgreSQL major, such as "17". It overrides either
+	// release. The server refuses a major below 14, even from a release.
+	// 14 is the lowest PostgreSQL major of the Camunda minors
 	// that the operator supports. A CamundaCluster on a minor with a higher
 	// floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL
 	// 15 or later. Required unless the release provides it.
 	//
-	// The major version of a running server cannot change. The server
-	// refuses another major version, higher or lower, with Ready reason
-	// VersionChangeRefused. The server then keeps the major version it has.
-	// The same applies to a new major version from a release. To run another
-	// major version, create a new server and move the data to it.
+	// The server saves the choice before it creates storage. Later edits cannot
+	// change the major. A different explicit version gives the Ready reason
+	// VersionChangeRefused. Remove it or set it to the current major.
+	// Reapplying the original manifest leaves the current major in use.
 	// +kubebuilder:validation:Pattern=`^\d+$`
 	// +optional
 	Version string `json:"version,omitempty"`
@@ -234,13 +232,13 @@ const ReasonArchiveTaken = "ArchiveTaken"
 // CloudNativePG report. Repair the bucket or the credentials of the bucket.
 const ReasonArchiveFailing = "ArchiveFailing"
 
-// ReasonVersionChangeRefused is the Ready reason of a DatabaseServer whose
-// version names a PostgreSQL major version other than the one of its data
-// directory. The server keeps its current major version. A rollback in
-// progress finishes, and the server keeps the contract and the archive up to
-// date. A change of the major version needs a new server. No annotation
-// permits it.
+// ReasonVersionChangeRefused means that a later spec.version asks for another PostgreSQL major.
+// The server keeps its major, maintains its contract and archive, and finishes any rollback.
 const ReasonVersionChangeRefused = "VersionChangeRefused"
+
+// ReasonPostgresVersionUncertain means that the provider cannot establish which
+// PostgreSQL major is safe for the existing data. The server stops provider writes.
+const ReasonPostgresVersionUncertain = "PostgresVersionUncertain"
 
 // DatabaseServerRecoveryStatus is the recovery request that the server works
 // on now, or the last one that it answered. With it, a recovery can
@@ -285,11 +283,16 @@ type DatabaseServerStatus struct {
 	// class processed.
 	// +optional
 	ObservedGeneration int64 `json:"observedGeneration,omitempty"`
-	// Version is the PostgreSQL major version that the server runs, as a
-	// number such as "17". It comes from the server or from its release.
-	// While the server refuses a version change, it shows the major version
-	// of the data directory. It is empty until the controller of the class
-	// resolves the references of the server for the first time.
+	// InitialVersion is the PostgreSQL major that the class controller saved before
+	// provisioning. It stays the same even if the running major changes.
+	// +optional
+	InitialVersion string `json:"initialVersion,omitempty"`
+	// InitialVersionExplicit is true if spec.version supplied initialVersion.
+	// Otherwise the server took the initial major from a release.
+	// +optional
+	InitialVersionExplicit bool `json:"initialVersionExplicit,omitempty"`
+	// Version is the last PostgreSQL major that the provider confirmed for the data
+	// directory. It stays empty until the first observation and survives suspension.
 	// +optional
 	Version string `json:"version,omitempty"`
 	// IgnoredFields lists each field of the spec that is set and that the

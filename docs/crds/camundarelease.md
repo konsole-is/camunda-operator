@@ -1,8 +1,8 @@
 # CamundaRelease
 
-`CamundaRelease` is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the search server versions, and the PostgreSQL version. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.
+`CamundaRelease` is a cluster-scoped description of what a platform runs. It holds the Camunda version, the connectors version, the search server versions, and the initial PostgreSQL major for new servers. It also holds an optional pinned image per Camunda process and the environment that a version needs. You create it, or another tool creates it for you.
 
-A release separates what runs from the shape of a resource. The shape of a cluster lives in a [CamundaClusterPreset](camundaclusterpreset.md). A [DatabaseServer](databaseserver.md) or a [SearchServer](searchserver.md) sets its own shape and names a class. A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet to a new version set, the team edits one release. To move one resource, the owner changes one `releaseRef`.
+A release separates what runs from the shape of a resource. The shape of a cluster lives in a [CamundaClusterPreset](camundaclusterpreset.md). A [DatabaseServer](databaseserver.md) or a [SearchServer](searchserver.md) sets its own shape and names a class. A platform team keeps a handful of presets, such as `small` and `medium`, and one release per rollout, such as `camunda-8-9-4`. To move a fleet of clusters to a new version set, the team edits one release. To move one cluster, the owner changes its `releaseRef`.
 
 A release creates nothing, and it reports no status. A resource that fits no release leaves `releaseRef` unset and sets `version` inline.
 
@@ -28,9 +28,9 @@ graph LR
 
 ## Merge position
 
-A `CamundaCluster` merges its configuration in this order: the preset, then the release, then its own spec. A later layer wins. A `DatabaseServer` takes only the PostgreSQL version from the release, and a version on the server wins. A `SearchServer` takes only the version of its engine, and a version on the server wins. For a cluster, a release `extraEnv` entry replaces a preset entry with the same name, and a cluster entry replaces both. `extraEnvFrom` concatenates in the same order. The [merge rules](camundaclusterpreset.md#merge-rules) of the preset apply unchanged.
+A `CamundaCluster` merges its configuration in this order: the preset, then the release, then its own spec. A later layer wins. A new `DatabaseServer` takes its initial PostgreSQL major from the release unless the server sets `spec.version`. A `SearchServer` takes only the version of its engine, and a version on the server wins. For a cluster, a release `extraEnv` entry replaces a preset entry with the same name, and a cluster entry replaces both. `extraEnvFrom` concatenates in the same order. The [merge rules](camundaclusterpreset.md#merge-rules) of the preset apply unchanged.
 
-A resource that sets `spec.version` next to a `releaseRef` runs its own version. Leave `spec.version` unset to follow the release.
+A cluster or search server that sets `spec.version` next to a `releaseRef` runs its own version. Leave `spec.version` unset to follow the release.
 
 ## Versions
 
@@ -41,7 +41,7 @@ Each version in the table below moves on its own. The connectors, search server,
 | `spec.version` | The orchestration cluster processes | [CamundaCluster](camundacluster.md) |
 | `spec.connectors.version` | The connectors bundle image | [CamundaCluster](camundacluster.md) |
 | `spec.searchServer.versions` | The search servers, one version for each engine | [SearchServer](searchserver.md) |
-| `spec.databaseServer.version` | The PostgreSQL instances, as a major such as `17` | [DatabaseServer](databaseserver.md) |
+| `spec.databaseServer.version` | The initial PostgreSQL major for a new server, such as `17` | [DatabaseServer](databaseserver.md) |
 
 `spec.searchServer.versions` holds one entry for each search engine. The only engine is `elasticsearch`. A `SearchServer` reads the entry of its own engine. See [The search engine version](searchserver.md#the-search-engine-version).
 
@@ -66,11 +66,11 @@ spec:
     version: "17"
 ```
 
-When you edit a release, every resource that references it rolls to the new version. Each kind keeps its own rule about a version it refuses:
+When you edit a release, each resource handles the new version according to its own rules.
 
 - A cluster whose brokers run a higher version refuses the move and reports `Ready: False` with reason `VersionDowngradeRefused`. The [CamundaCluster page](camundacluster.md#version) states the rule and the annotation that sanctions a downgrade.
 - A cluster whose brokers run a version two or more minors below the release refuses the move and reports `Ready: False` with reason `VersionSkipRefused`. Move the release one minor at a time. The [CamundaCluster page](camundacluster.md#a-skipped-minor-is-refused) states the rule.
-- A server whose data directory runs another PostgreSQL major refuses the change and reports `Ready: False` with reason `VersionChangeRefused`. It keeps the major it has. The [DatabaseServer page](databaseserver.md#the-postgresql-version) states the rule.
+- A [DatabaseServer](databaseserver.md#the-postgresql-version) saves `status.initialVersion` before it creates storage. Later release edits leave its major unchanged, even before the first pod starts. They do not cause `VersionChangeRefused`.
 - Camunda 8.9 needs Elasticsearch 8.19 or later on major 8, or 9.2 or later on major 9. A `SearchServer` of the class `eck` on an earlier version reports `Ready: False` with reason `UnsupportedVersion`.
 - Camunda 8.10 needs Elasticsearch 9.4 or later on major 9. A cluster on 8.10 whose Elasticsearch runs 9.2 or 9.3 reports `Ready: False` with reason `UnsupportedVersion`. The [CamundaCluster page](camundacluster.md#secondary-storage) lists the floor of each minor.
 
@@ -93,7 +93,7 @@ A pinned image changes only what is pulled. The version gates, the downgrade rul
 
 A pin belongs to the version of the release. A cluster that runs another version does not pull it. When `spec.version` on the cluster wins over the release, or a restore sets the version, the cluster pulls the normal repository at that version. The `connectors` pin follows `connectors.version` the same way.
 
-A release pins no search server or PostgreSQL image. Those take their tag from `searchServer.versions` and `databaseServer.version`.
+A release pins no search server or PostgreSQL image. A search server takes its tag from `searchServer.versions`. A new database server can take its first tag from `databaseServer.version`.
 
 To pin an image for a few clusters only, create a second release with the pin. Then point the `releaseRef` of those clusters at it.
 
@@ -121,13 +121,13 @@ spec:
 
 ## Deletion
 
-A release owns nothing, so a delete removes nothing else. A resource that still names the deleted release reports `Ready: False` with reason `InvalidReference` and keeps running as it is. Move every resource to another release before you delete one.
+A release owns nothing, so deleting it removes nothing else. A resource that still needs it reports `Ready: False` with reason `InvalidReference` and keeps running. Move those resources to another release before you delete it. A database server with `spec.version` or a saved `status.initialVersion` no longer needs the release.
 
 ## Status
 
 A release reports no status. `kubectl get camundarelease` shows the Camunda version and the age. `kubectl get camundarelease -o wide` adds the connectors, search, and PostgreSQL versions. The column `Search` shows the version of the first entry of `spec.searchServer.versions`.
 
-Problems appear on the resource that references the release. A missing release gives `Ready: False` with reason `InvalidReference`.
+Problems appear on the resource that needs the release. A missing release gives that resource `Ready: False` with reason `InvalidReference`.
 
 ## Fields
 
@@ -172,7 +172,7 @@ spec:
 - [`config/example/releases`](https://github.com/konsole-is/camunda-operator/tree/main/config/example/releases): a ready-to-apply release. Every example inventory names it, except `camunda-cluster/elasticsearch`, which sets its versions inline.
 - [CamundaCluster](camundacluster.md): references this resource through `releaseRef` and runs what it names.
 - [SearchServer](searchserver.md): takes the entry of its engine in `searchServer.versions` through `releaseRef`.
-- [DatabaseServer](databaseserver.md): takes `databaseServer.version` through `releaseRef`.
+- [DatabaseServer](databaseserver.md) can take its initial major from `databaseServer.version` through `releaseRef`.
 - [CamundaClusterPreset](camundaclusterpreset.md): the shape of a cluster. The release sits between the preset and the cluster in the merge.
 - [CamundaPlatformConfig](camundaplatformconfig.md): renames image repositories for every cluster of an environment.
 - [Presets guide](../guides/presets.md): how presets and releases split the configuration of a fleet.

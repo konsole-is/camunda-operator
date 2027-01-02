@@ -17,83 +17,327 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"context"
+	"errors"
 	"testing"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/tools/events"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
+	"github.com/konsole-is/camunda-operator/internal/manager"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
-// The name of the cluster is derived, so a cluster under it can hold the data
-// directory of somebody else. Reading the major off that one pins the resolved
-// values to a version this server never ran, and Ready then reports a refused
-// version where the name being held is what the reader has to act on.
-func TestKeepRunningVersionReadsOnlyAClusterTheServerOwns(t *testing.T) {
+// TestVersionSelectionPrecedesProvisioning checks the restart boundary between the status write and the first apply.
+func TestVersionSelectionPrecedesProvisioning(t *testing.T) {
 	t.Parallel()
 
-	object := &v1.DatabaseServer{
-		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: "camunda-ns", UID: types.UID("server-uid")},
+	server := versionServer()
+	release := &v1.CamundaRelease{
+		ObjectMeta: metav1.ObjectMeta{Name: server.Spec.ReleaseRef},
+		Spec:       v1.CamundaReleaseSpec{DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"}},
 	}
-	server := &components.Server{DatabaseServer: object}
+	c := versionClient(t, server, release)
+	failure := errors.New("status unavailable")
+	blocked := interceptor.NewClient(c, interceptor.Funcs{
+		SubResourceUpdate: func(
+			context.Context, client.Client, string, client.Object, ...client.SubResourceUpdateOption,
+		) error {
+			return failure
+		},
+	})
 
-	tests := []struct {
+	ctx := t.Context()
+	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)}
+	reconcile := func(writer client.Client) error {
+		r := versionReconciler(c)
+		r.componentClient = writer
+		_, err := r.Reconcile(ctx, req)
+
+		return err
+	}
+	require.ErrorIs(t, reconcile(blocked), failure)
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, req.NamespacedName, &cnpgv1.Cluster{})))
+	var accounts corev1.ServiceAccountList
+	require.NoError(t, c.List(ctx, &accounts))
+	assert.Empty(t, accounts.Items)
+
+	release.Spec.DatabaseServer.Version = "18"
+	require.NoError(t, c.Update(ctx, release))
+	require.NoError(t, reconcile(c))
+	assert.True(t, apierrors.IsNotFound(c.Get(ctx, req.NamespacedName, &cnpgv1.Cluster{})))
+	require.NoError(t, c.Get(ctx, req.NamespacedName, server))
+	assert.Empty(t, server.Status.Version)
+	assert.Equal(t, "18", server.Status.InitialVersion)
+	assert.False(t, server.Status.InitialVersionExplicit)
+
+	require.NoError(t, c.Delete(ctx, release))
+	require.NoError(t, reconcile(c))
+	var cluster cnpgv1.Cluster
+	require.NoError(t, c.Get(ctx, req.NamespacedName, &cluster))
+	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:18", cluster.Spec.ImageName)
+}
+
+// TestRestoreVersionFromProvider loses the status after the provider has received the selection.
+func TestRestoreVersionFromProvider(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name    string
+		cluster string
+		data    *cnpgv1.ImageInfo
+		want    string
+	}{
+		{"before startup", "orders", nil, ""},
+		{"after recovery", "orders-r1", &cnpgv1.ImageInfo{MajorVersion: 17}, "17"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			server := versionServer()
+			cluster := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: tc.data},
+			}
+			cluster.Name = tc.cluster
+			cluster.Annotations = map[string]string{
+				components.InitialVersionAnnotation:         "17",
+				components.InitialVersionExplicitAnnotation: "true",
+			}
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Name = "old-contract"
+			contract.Spec.Host = tc.cluster + "-rw.shop.svc"
+			c := versionClient(t, server, cluster, contract)
+			key := client.ObjectKeyFromObject(server)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			assert.Equal(t, "17", server.Status.InitialVersion)
+			assert.True(t, server.Status.InitialVersionExplicit)
+			assert.Equal(t, tc.want, server.Status.Version)
+			state, err := components.ReadServer(server)
+			require.NoError(t, err)
+			assert.Equal(t, tc.cluster, state.Cluster)
+		})
+	}
+}
+
+// TestReapplyOriginalVersion preserves a confirmed upgrade when Git reapplies the creation manifest.
+func TestReapplyOriginalVersion(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Spec.Version = "17"
+	server.Status.InitialVersion = "17"
+	server.Status.InitialVersionExplicit = true
+	server.Status.Version = "18"
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "ghcr.io/cloudnative-pg/postgresql:18"},
+		Status:     cnpgv1.ClusterStatus{PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 18}},
+	}
+	c := versionClient(t, server, cluster)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	assert.Equal(t, "17", server.Spec.Version)
+	assert.Equal(t, "18", server.Status.Version)
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.NotEqual(t, v1.ReasonVersionChangeRefused, ready.Reason)
+	require.NoError(t, c.Get(t.Context(), key, cluster))
+	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:18", cluster.Spec.ImageName)
+	assert.Equal(t, "17", cluster.Annotations[components.InitialVersionAnnotation])
+	assert.Equal(t, "true", cluster.Annotations[components.InitialVersionExplicitAnnotation])
+}
+
+// TestUnresolvedEndpointStopsSelection covers a lost status after a rollback and a contract rename.
+func TestUnresolvedEndpointStopsSelection(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Spec.Version = "18"
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Name = "old-contract"
+	contract.Spec.Host = "orders-r1-rw.shop.svc"
+	c := versionClient(t, server, contract)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	assert.Empty(t, server.Status.InitialVersion)
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+}
+
+// TestConflictingSystemID checks that an unexpected replacement cannot inherit the server's selection.
+func TestConflictingSystemID(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+	require.NoError(t, state.WriteStatus())
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Status:     cnpgv1.ClusterStatus{SystemID: "second", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	}
+	c := versionClient(t, server, cluster)
+	key := client.ObjectKeyFromObject(server)
+	_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+	var accounts corev1.ServiceAccountList
+	require.NoError(t, c.List(t.Context(), &accounts))
+	assert.Empty(t, accounts.Items)
+}
+
+// TestVersionEvidenceStopsWrites protects existing storage from a new release default.
+func TestVersionEvidenceStopsWrites(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		initial  string
+		observed string
+		image    string
+		data     int
+	}{
+		{"unconfirmed cluster without a selection", "", "", "17", 0},
+		{"image ahead of the data directory", "17", "17", "18", 17},
+		{"conflicting data directory", "17", "17", "17", 16},
+		{"unexpected major before startup", "17", "", "17", 18},
+		{"retained data volume", "", "", "", 0},
+		{"claim appears before provisioning", "17", "", "", 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			server := versionServer()
+			server.Spec.Version = "18"
+			server.Spec.ReleaseRef = ""
+			server.Status.InitialVersion = tc.initial
+			server.Status.Version = tc.observed
+			var child client.Object
+			if tc.image == "" {
+				child = &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+					Name:      "orders-1",
+					Namespace: server.Namespace,
+					Labels:    map[string]string{"cnpg.io/cluster": server.Name},
+				}}
+			} else {
+				child = &cnpgv1.Cluster{
+					ObjectMeta: ownedClusterMeta(server),
+					Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:" + tc.image},
+					Status:     cnpgv1.ClusterStatus{PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: tc.data}},
+				}
+			}
+
+			c := versionClient(t, server, child)
+			key := client.ObjectKeyFromObject(server)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+			require.NotNil(t, ready)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+			assert.Equal(t, tc.initial, server.Status.InitialVersion)
+			assert.Equal(t, tc.observed, server.Status.Version)
+			var accounts corev1.ServiceAccountList
+			require.NoError(t, c.List(t.Context(), &accounts))
+			assert.Empty(t, accounts.Items)
+		})
+	}
+}
+
+func versionServer() *v1.DatabaseServer {
+	return &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "orders", Namespace: "shop", UID: "server-uid"},
+		Spec: v1.DatabaseServerSpec{
+			Class:                components.ShippedClass,
+			ReleaseRef:           "platform",
+			Size:                 serverSize(),
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
+			DatabaseServerConfig: "orders",
+		},
+	}
+}
+
+func versionReconciler(c client.Client) *Reconciler {
+	return &Reconciler{
+		Client: c, APIReader: c, Scheme: c.Scheme(), componentClient: c,
+		EventRecorder: events.NewFakeRecorder(20), restMapper: c.RESTMapper(), cnpgInstalled: true,
+	}
+}
+
+func versionClient(t *testing.T, objects ...client.Object) client.WithWatch {
+	t.Helper()
+
+	s := runtime.NewScheme()
+	require.NoError(t, manager.AddToScheme(s))
+	class := &v1.DatabaseServerClass{
+		ObjectMeta: metav1.ObjectMeta{Name: components.ShippedClass},
+		Spec:       v1.DatabaseServerClassSpec{Controller: components.ControllerName},
+	}
+
+	mapper := meta.NewDefaultRESTMapper(nil)
+	mapper.Add(corev1.SchemeGroupVersion.WithKind("ServiceAccount"), meta.RESTScopeNamespace)
+	mapper.Add(corev1.SchemeGroupVersion.WithKind("Secret"), meta.RESTScopeNamespace)
+	mapper.Add(v1.GroupVersion.WithKind("DatabaseServerConfig"), meta.RESTScopeNamespace)
+	mapper.Add(cnpgv1.SchemeGroupVersion.WithKind("Cluster"), meta.RESTScopeNamespace)
+	mapper.Add(v1.GroupVersion.WithKind("DatabaseServer"), meta.RESTScopeNamespace)
+
+	return fake.NewClientBuilder().WithScheme(s).WithRESTMapper(mapper).
+		WithStatusSubresource(&v1.DatabaseServer{}).WithObjects(class).WithObjects(objects...).Build()
+}
+
+// TestVersionObservationRequiresOwnership checks both the label and the controller reference.
+func TestVersionObservationRequiresOwnership(t *testing.T) {
+	t.Parallel()
+
+	object := versionServer()
+	object.Status.InitialVersion = "16"
+	for _, tt := range []struct {
 		name     string
 		meta     metav1.ObjectMeta
-		refuses  bool
 		expected string
 	}{
-		{
-			name:     "the cluster of the server",
-			meta:     ownedClusterMeta(object),
-			refuses:  true,
-			expected: "16",
-		},
-		{
-			name:     "a cluster another owner controls",
-			meta:     foreignClusterMeta(object, "other-uid"),
-			expected: "17",
-		},
-		{
-			name:     "a cluster nothing controls",
-			meta:     unownedClusterMeta(object),
-			expected: "17",
-		},
-	}
-
-	for _, tt := range tests {
+		{"owned", ownedClusterMeta(object), "16"},
+		{"foreign", foreignClusterMeta(object, "other-uid"), ""},
+		{"unowned", unownedClusterMeta(object), ""},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
+			server := &components.Server{DatabaseServer: object.DeepCopy()}
+			c := versionClient(t, &cnpgv1.Cluster{
+				ObjectMeta: tt.meta,
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:16"},
+				Status:     cnpgv1.ClusterStatus{PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 16}},
+			})
 
-			reconciler := &Reconciler{
-				APIReader: versionReader(t, &cnpgv1.Cluster{
-					ObjectMeta: tt.meta,
-					Status: cnpgv1.ClusterStatus{
-						PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 16},
-					},
-				}),
-			}
-			values := components.Resolved{Version: "17", DatabaseServerConfig: "camunda"}
-
-			refused, err := reconciler.keepRunningVersion(t.Context(), server, &values)
-
-			require.NoError(t, err)
-			assert.Equal(t, tt.expected, values.Version)
-			if !tt.refuses {
-				assert.Nil(t, refused)
-				return
-			}
-
-			require.NotNil(t, refused)
-			assert.Equal(t, v1.ReasonVersionChangeRefused, refused.Reason)
+			require.NoError(t, versionReconciler(c).observeVersion(t.Context(), server))
+			assert.Equal(t, tt.expected, server.Status.Version)
 		})
 	}
 }
@@ -120,80 +364,48 @@ func ownedClusterMeta(server *v1.DatabaseServer) metav1.ObjectMeta {
 // another DatabaseServer controls. It carries the label of this server too,
 // because a label is a value anybody can write.
 func foreignClusterMeta(server *v1.DatabaseServer, holder types.UID) metav1.ObjectMeta {
-	meta := ownedClusterMeta(server)
-	meta.OwnerReferences[0].Name = "holder"
-	meta.OwnerReferences[0].UID = holder
+	metadata := ownedClusterMeta(server)
+	metadata.OwnerReferences[0].Name = "holder"
+	metadata.OwnerReferences[0].UID = holder
 
-	return meta
+	return metadata
 }
 
 // unownedClusterMeta is the metadata of a cluster of the derived name that
 // nothing controls.
 func unownedClusterMeta(server *v1.DatabaseServer) metav1.ObjectMeta {
-	meta := ownedClusterMeta(server)
-	meta.OwnerReferences = nil
+	metadata := ownedClusterMeta(server)
+	metadata.OwnerReferences = nil
 
-	return meta
+	return metadata
 }
 
-// versionReader is the live reader of the version guard, holding the objects
-// the guard reads: the CloudNativePG clusters and the published contracts.
-func versionReader(t *testing.T, objects ...client.Object) client.Reader {
-	t.Helper()
-
-	s := runtime.NewScheme()
-	require.NoError(t, v1.AddToScheme(s))
-	require.NoError(t, cnpgv1.AddToScheme(s))
-
-	return fake.NewClientBuilder().WithScheme(s).WithObjects(objects...).Build()
-}
-
-// A refusal keeps a running server on the major it has. The two states that
-// must not refuse are the ones a server passes through on its way up: no
-// cluster yet, and a cluster that has not reported the major of its data
-// directory.
+// TestRefusedMajorChange distinguishes a Git reapply after an upgrade from a request to change major.
 func TestRefusedMajorChange(t *testing.T) {
 	t.Parallel()
 
-	tests := []struct {
-		name    string
-		version string
-		running *cnpgv1.ImageInfo
-		refuses bool
+	for _, tt := range []struct {
+		name      string
+		explicit  bool
+		requested string
+		refuses   bool
 	}{
-		{
-			name:    "the same major",
-			version: "17",
-			running: &cnpgv1.ImageInfo{MajorVersion: 17},
-		},
-		{
-			name:    "a higher major",
-			version: "18",
-			running: &cnpgv1.ImageInfo{MajorVersion: 17},
-			refuses: true,
-		},
-		{
-			name:    "a lower major",
-			version: "16",
-			running: &cnpgv1.ImageInfo{MajorVersion: 17},
-			refuses: true,
-		},
-		{
-			name:    "no major reported yet",
-			version: "18",
-		},
-		{
-			name:    "an empty major reported",
-			version: "18",
-			running: &cnpgv1.ImageInfo{Image: "ghcr.io/cloudnative-pg/postgresql:18"},
-		},
-	}
-
-	for _, tt := range tests {
+		{"release default omitted", false, "", false},
+		{"removed override", true, "", false},
+		{"acknowledges running version", true, "18", false},
+		{"reapplies original spec", true, "17", false},
+		{"asks for the previous release default", false, "17", true},
+		{"asks for a newer version", true, "19", true},
+		{"asks for an older version", true, "16", true},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			refused := refusedMajorChange(tt.version, tt.running)
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			server.Status.InitialVersionExplicit = tt.explicit
+			server.Spec.Version = tt.requested
+			refused := refusedMajorChange(server, "18")
 			if !tt.refuses {
 				assert.Nil(t, refused)
 				return
@@ -201,8 +413,8 @@ func TestRefusedMajorChange(t *testing.T) {
 
 			require.NotNil(t, refused)
 			assert.Equal(t, v1.ReasonVersionChangeRefused, refused.Reason)
-			assert.Contains(t, refused.Message, tt.version)
-			assert.Contains(t, refused.Message, "17")
+			assert.Contains(t, refused.Message, tt.requested)
+			assert.Contains(t, refused.Message, "18")
 		})
 	}
 }

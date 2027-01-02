@@ -57,7 +57,7 @@ On a [CamundaManagementCluster](camundamanagementcluster.md), set `spec.releaseR
 
 For a [claim](camundamanagementclusterclaim.md#versions), list the name in `spec.managementReleases.allowed` of the [Environment](environment.md) of its namespace. Set `spec.releaseRef` on the claim or let it follow the default. The claim passes the selected name to the plane and to its built-in database option.
 
-A [DatabaseServer](databaseserver.md) can also name the release directly in `spec.managementReleaseRef`. An explicit server version wins. Never change the major of a running server. The server refuses the change with `VersionChangeRefused`. A shared release edit can still update the apps while PostgreSQL keeps its old major. For a new major, move the data to a new server. A plane that uses external databases leaves their versions alone.
+A [DatabaseServer](databaseserver.md#the-postgresql-version) can name the release directly in `spec.managementReleaseRef`. It takes `spec.databaseServer.version` once unless the server sets `spec.version`. It saves the choice in `status.initialVersion` before it creates storage. Editing or deleting the release then leaves PostgreSQL on its chosen major, even before the first pod starts. A release edit can update the apps without causing `VersionChangeRefused` on the server. A plane that uses external databases leaves their versions alone.
 
 ## Pin images and set the environment
 
@@ -99,7 +99,7 @@ Managed Keycloak accepts only `extraEnv` with literal values or `valueFrom.secre
 
 4. Verify access to the apps. Move the other claims in batches or change the namespace default for claims that follow it. [Fleet Manager](../fleet-manager/presets-and-releases.md) can move several claims together.
 
-The release itself has no status. When a release disappears, its consumers report `InvalidReference` and keep their workloads. Restore the release under the same name to resume. A missing version also gives `InvalidReference`. An incompatible version gives `UnsupportedVersion`.
+The release itself has no status. When a release disappears, consumers that still need it report `InvalidReference` and keep their workloads. Restore the release under the same name to resume. A missing version also gives `InvalidReference`. An incompatible version gives `UnsupportedVersion`.
 
 ## Confirm a downgrade
 

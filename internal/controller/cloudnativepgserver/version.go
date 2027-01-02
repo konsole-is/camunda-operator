@@ -17,10 +17,12 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -35,54 +37,121 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
-const msgVersionChangeRefused = "The version %s that the spec asks for is not the major version %d that " +
-	"the server runs. The operator does not change the major version of a running server. " +
-	"CloudNativePG stops every instance to upgrade the data directory in place. No " +
-	"point-in-time restore reaches across a major. The archive of a new major needs a directory " +
-	"of its own in the bucket. The server keeps running %d until the version names that major " +
-	"again, on the server or on the release it reads. To run PostgreSQL %s, create a " +
-	"DatabaseServer on that version and move the data to it. A supported upgrade path comes in a " +
-	"later release, and no annotation lets this change through before then"
-
-// eventActionUpgrade is the action of the events that the controller records
-// about the PostgreSQL version of the server.
 const eventActionUpgrade = "Upgrade"
 
-// keepRunningVersion pins values.Version to the PostgreSQL major that the data
-// directory of the server runs, when values names another one, and returns the
-// refusal that Ready reports for it. It returns nil when the two agree.
-//
-// The server keeps running rather than stopping. Everything the reconcile
-// renders takes the pinned version, so a rollback in flight finishes on the
-// major it started from, and the contract, the archive, and the monitoring
-// stay maintained while the refusal stands.
-//
-// The applied cluster is read live. A cached copy that predates the major
-// CloudNativePG reported lets the change through once, and once is all
-// CloudNativePG needs to start the upgrade.
-func (r *Reconciler) keepRunningVersion(
-	ctx context.Context,
-	server *components.Server,
-	values *components.Resolved,
-) (*conditions.PreCheckFailure, error) {
-	cluster, err := r.runningCluster(ctx, server, values.DatabaseServerConfig)
-	if err != nil || cluster == nil {
-		return nil, err
+// observeVersion stages only a major confirmed by the data directory. An
+// image tag alone can describe a pending upgrade or an empty cluster.
+func (r *Reconciler) observeVersion(ctx context.Context, server *components.Server) error {
+	cluster, err := r.runningCluster(ctx, server, server.Spec.DatabaseServerConfig)
+	if err != nil {
+		return err
+	}
+	if cluster == nil {
+		return nil
 	}
 
-	running := cluster.Status.PGDataImageInfo
-	refused := refusedMajorChange(values.Version, running)
-	if refused == nil {
-		return nil, nil
+	if id := cluster.Status.SystemID; id != "" && server.SystemIdentifier != "" && id != server.SystemIdentifier &&
+		cluster.Name == server.Cluster && !cutOver(server) {
+		return uncertainVersion("Cluster %q has a different PostgreSQL system identifier", cluster.Name)
 	}
 
-	values.Version = strconv.Itoa(running.MajorVersion)
+	initial, explicit := server.Status.InitialVersion, server.Status.InitialVersionExplicit
+	if initial == "" {
+		initial = cluster.Annotations[components.InitialVersionAnnotation]
+		explicit, err = strconv.ParseBool(cluster.Annotations[components.InitialVersionExplicitAnnotation])
+		if err != nil || initial == "" {
+			return uncertainVersion("Cluster %q has no record of the initial PostgreSQL major", cluster.Name)
+		}
+	}
 
-	return refused, nil
+	current := cmp.Or(server.Status.Version, initial)
+	if err := checkClusterVersion(cluster, current); err != nil {
+		return err
+	}
+
+	// A contract can be the last record of a cutover. An active recovery
+	// decides its own next cluster, including when it abandons a cutover.
+	if server.Recovery == nil {
+		server.Cluster = cluster.Name
+	}
+	server.Status.InitialVersion = initial
+	server.Status.InitialVersionExplicit = explicit
+	if data := cluster.Status.PGDataImageInfo; data != nil && data.MajorVersion > 0 {
+		server.Status.Version = strconv.Itoa(data.MajorVersion)
+	}
+
+	return nil
+}
+
+func checkClusterVersion(cluster *cnpgv1.Cluster, current string) error {
+	if !strings.HasSuffix(cluster.Spec.ImageName, ":"+current) {
+		return uncertainVersion(
+			"Cluster %q has image %q but the server expects PostgreSQL %s",
+			cluster.Name, cluster.Spec.ImageName, current,
+		)
+	}
+
+	if data := cluster.Status.PGDataImageInfo; data != nil && data.MajorVersion != 0 &&
+		strconv.Itoa(data.MajorVersion) != current {
+		return uncertainVersion(
+			"Cluster %q reports PostgreSQL %d for its data directory but the server expects %s",
+			cluster.Name, data.MajorVersion, current,
+		)
+	}
+
+	return nil
+}
+
+// A retained claim can outlive its cluster. A recovered cluster can also
+// outlive the contract that named it. Neither permits a new default.
+func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Server, nameTaken bool) error {
+	if server.Status.Version != "" || server.SystemIdentifier != "" || server.Recovery != nil ||
+		server.Archive != nil || len(server.Volumes) > 0 {
+		return uncertainVersion("DatabaseServer %q lacks a verified PostgreSQL major for existing data", server.Name)
+	}
+
+	namespace := client.InNamespace(server.Namespace)
+	owner := client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)}
+	var clusters cnpgv1.ClusterList
+	if err := r.APIReader.List(ctx, &clusters, namespace, owner); err != nil {
+		return fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
+	}
+	for i := range clusters.Items {
+		if ownedByServer(server, &clusters.Items[i]) {
+			return uncertainVersion("DatabaseServer %q still owns Cluster %q", server.Name, clusters.Items[i].Name)
+		}
+	}
+
+	// The name guard keeps this server off a foreign cluster and its claims.
+	if nameTaken {
+		return nil
+	}
+
+	for _, match := range []client.MatchingLabels{
+		{components.CNPGClusterNameLabel: components.ClusterName(server)}, owner,
+	} {
+		var claims corev1.PersistentVolumeClaimList
+		if err := r.APIReader.List(ctx, &claims, namespace, match, client.Limit(1)); err != nil {
+			return fmt.Errorf("checking the volumes of %q: %w", server.Name, err)
+		}
+		if len(claims.Items) != 0 {
+			return uncertainVersion("Cannot determine the PostgreSQL major of volume claim %q", claims.Items[0].Name)
+		}
+	}
+
+	return nil
+}
+
+func uncertainVersion(format string, args ...any) error {
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonPostgresVersionUncertain,
+		Message: fmt.Sprintf(format, args...) + ". Check the cluster image and data directory before resuming",
+	}
 }
 
 // runningCluster returns the CloudNativePG cluster whose data directory the
-// server runs on, or nil when it runs on none.
+// server runs on. Until the first confirmation it rules out existing
+// data if it cannot find that cluster.
 //
 // status.provider.cluster names it, and Reconcile fills an empty one with the name of
 // the server. Neither is certain: a rollback whose status write was lost leaves
@@ -108,7 +177,11 @@ func (r *Reconciler) runningCluster(
 	// directory of somebody else, and the guard keeps the server off it, so
 	// its major is not the major this server runs. Passing over it leaves the
 	// contracts below to name the cluster the server does run.
-	if cluster != nil && ownedByServer(server, cluster) {
+	if cluster != nil && metav1.IsControlledBy(cluster, server) {
+		if !ownedByServer(server, cluster) {
+			return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", cluster.Name, server.Name)
+		}
+
 		return cluster, nil
 	}
 
@@ -121,23 +194,35 @@ func (r *Reconciler) runningCluster(
 		return nil, fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
 	}
 
+	var endpoint string
 	for _, published := range contractsByPreference(server, contractName, contracts.Items) {
 		if !ownedByServer(server, &published) {
 			continue
 		}
 
-		name, err := r.recoveredClusterOf(ctx, server, &published)
-		if err != nil {
-			return nil, err
-		}
-		if name == "" {
+		endpoint = published.Name
+		name := components.ClusterFromReadWriteHost(server, published.Spec.Host)
+		if name == "" || name == components.ClusterName(server) {
 			continue
 		}
 
 		recovered, err := r.clusterOrNil(ctx, server.Namespace, name)
-		if err != nil || recovered != nil {
-			return recovered, err
+		if err != nil {
+			return nil, err
 		}
+		if recovered != nil && ownedByServer(server, recovered) {
+			return recovered, nil
+		}
+	}
+
+	// A claim can appear between selection and provisioning, for example
+	// when a foreign cluster gives up the name and leaves its storage.
+	if server.Status.InitialVersion == "" || server.Status.Version == "" {
+		if endpoint != "" {
+			return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
+		}
+
+		return nil, r.checkNewServer(ctx, server, cluster != nil)
 	}
 
 	return nil, nil
@@ -197,29 +282,19 @@ func (r *Reconciler) clusterOrNil(
 	return &cluster, nil
 }
 
-// refusedMajorChange compares version with the major that running reports for
-// the data directory of the server. It refuses a change in either direction: a
-// lower major is not an upgrade at all, and CloudNativePG has no path back.
-//
-// A nil running means CloudNativePG has not written the data directory yet, so
-// the server is still bootstrapping and is never refused. Every CloudNativePG
-// release this operator supports reports the field: it arrived in 1.26, before
-// the floor that the installation docs name.
-func refusedMajorChange(version string, running *cnpgv1.ImageInfo) *conditions.PreCheckFailure {
-	if running == nil || running.MajorVersion == 0 {
-		return nil
-	}
-
-	major, err := strconv.Atoi(version)
-	if err != nil || major == running.MajorVersion {
+func refusedMajorChange(server *v1.DatabaseServer, current string) *conditions.PreCheckFailure {
+	requested := server.Spec.Version
+	if requested == "" || requested == current ||
+		(server.Status.InitialVersionExplicit && requested == server.Status.InitialVersion) {
 		return nil
 	}
 
 	return &conditions.PreCheckFailure{
 		Reason: v1.ReasonVersionChangeRefused,
 		Message: fmt.Sprintf(
-			msgVersionChangeRefused,
-			version, running.MajorVersion, running.MajorVersion, version,
+			"spec.version requests PostgreSQL %s. The server keeps PostgreSQL %s. "+
+				"Remove spec.version or set it to %s. Changing the major requires a separate upgrade",
+			requested, current, current,
 		),
 	}
 }

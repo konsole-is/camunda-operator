@@ -26,6 +26,7 @@ package cloudnativepg
 import (
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,6 +65,10 @@ const (
 	// superuser Secret that CloudNativePG writes.
 	SuperuserUsernameKey = "username"
 	SuperuserPasswordKey = "password"
+	// InitialVersionAnnotation and InitialVersionExplicitAnnotation preserve the
+	// original choice on the cluster if the server loses status during bootstrap.
+	InitialVersionAnnotation         = "camunda.io/initial-postgres-version"
+	InitialVersionExplicitAnnotation = "camunda.io/initial-postgres-version-explicit"
 	// RequestedStorageSizeAnnotation and RequestedWALStorageSizeAnnotation
 	// are the annotations of the CloudNativePG cluster that carry the volume
 	// sizes that the server asks for. The cluster keeps a larger volume
@@ -345,12 +350,18 @@ func cluster(
 	values Resolved,
 	requested RequestedStorage,
 ) *cnpgv1.Cluster {
+	annotations := requested.annotations()
+	if server.Status.InitialVersion != "" {
+		annotations[InitialVersionAnnotation] = server.Status.InitialVersion
+		annotations[InitialVersionExplicitAnnotation] = strconv.FormatBool(server.Status.InitialVersionExplicit)
+	}
+
 	return &cnpgv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:        ClusterName(server),
 			Namespace:   server.Namespace,
 			Labels:      managedLabels(server),
-			Annotations: requested.annotations(),
+			Annotations: annotations,
 		},
 		Spec: cnpgv1.ClusterSpec{
 			Instances:          int(values.Instances),

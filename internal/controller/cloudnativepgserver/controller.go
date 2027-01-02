@@ -235,9 +235,9 @@ type Reconciler struct {
 // Reconcile converges a DatabaseServer of a class that this controller
 // serves. A server of any other class gets no write, no event, and no
 // metrics series. For a served server, it resolves the class, the settings,
-// and the release, runs the pre-checks, reconciles the cluster, archive,
-// contract, and monitoring components, and derives the CR-level Ready
-// condition.
+// and the initial PostgreSQL major. It saves that choice before provisioning.
+// Later reconciles maintain the cluster, archive, contract, and monitoring
+// on the confirmed major and report Ready even when an explicit change fails.
 //
 // Status is written once per reconcile. The components and conditions.Stage
 // stage conditions on the in-memory server, and the deferred FlushStatus
@@ -298,27 +298,22 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	standingReady := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady).DeepCopy()
 
 	resolved, err := r.preCheck(ctx, server, class)
-	var failure *conditions.PreCheckFailure
-	if errors.As(err, &failure) {
-		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
+	if err != nil {
+		return ctrl.Result{}, reportPreCheckFailure(server, err)
+	}
+
+	// Only a choice read back from the API can authorize provisioning. A failed
+	// flush leaves both the provider and the next choice untouched.
+	if read.Status.InitialVersion == "" {
+		if server.Status.InitialVersion == "" {
+			server.Status.InitialVersion = resolved.values.Version
+			server.Status.InitialVersionExplicit = server.Spec.Version != ""
+		}
+
 		return ctrl.Result{}, nil
 	}
-	if err != nil {
-		return ctrl.Result{}, err
-	}
 
-	// Before anything renders, and before the recovery below builds from the
-	// values. A refused major change is not a stop: the resolved values keep
-	// the major the data directory runs, everything below reconciles on it,
-	// and Ready reports the refusal further down.
-	refusedVersion, err := r.keepRunningVersion(ctx, server, &resolved.values)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-
-	// After the guard, so the published version is the major the instances
-	// run rather than the one a refused change asks for.
-	server.Status.Version = resolved.values.Version
+	refusedVersion := refusedMajorChange(server.DatabaseServer, resolved.values.Version)
 
 	// Read once and used twice: the clamp below, and status.Volumes further
 	// down. Nothing this reconcile applies creates a claim, so the second
@@ -343,7 +338,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// and a request nobody answers holds whoever asked for good.
 	recovering, err := r.reconcileRecovery(ctx, server, resolved)
 	if err != nil {
-		return ctrl.Result{}, err
+		return ctrl.Result{}, reportPreCheckFailure(server, err)
 	}
 
 	if resolved.holdForSuspension {
@@ -384,7 +379,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// server belongs in between.
 	derived, err := r.readDerivedCluster(ctx, server)
 	if err != nil {
-		return ctrl.Result{}, err
+		return ctrl.Result{}, reportPreCheckFailure(server, err)
 	}
 	resolved.clusterTaken = derived.taken
 	resolved.clusterBlocked = clusterGuardReason(server, derived)

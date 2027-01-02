@@ -210,11 +210,12 @@ export interface CamundaManagementReleaseSpec {
     version: string;
   };
   /**
-   * DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it.
+   * DatabaseServer supplies the default PostgreSQL major for new built-in servers. External databases ignore it.
    */
   databaseServer?: {
     /**
-     * Version is a PostgreSQL major such as "17". A running server refuses a major change.
+     * Version is the initial PostgreSQL major, such as "17". An explicit spec.version on the server wins.
+     * Once the server saves its choice, changes to this release have no effect on that choice.
      */
     version: string;
   };

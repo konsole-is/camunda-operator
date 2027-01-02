@@ -723,6 +723,10 @@ func (r *Reconciler) advanceRecovery(
 		return true, nil
 	}
 
+	if err := checkClusterVersion(&recovered, resolved.values.Version); err != nil {
+		return true, err
+	}
+
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Cluster = recovered.Name
 

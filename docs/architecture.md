@@ -138,7 +138,7 @@ A reference by name points into the namespace of the resource that holds it. A `
 
 The same rule holds for Secrets. A namespaced kind reads its Secrets from its own namespace, so its Secret references name a Secret and a key, and never a namespace. `CamundaPlatformConfig` and `ManagementAuthConfig` are cluster-scoped, so their Secret references also name a namespace. The operator copies those Secrets into each namespace that reads them. A preset names no namespace. A Secret reference on a preset resolves in the namespace of each cluster that inherits it.
 
-A [CamundaManagementRelease](crds/camundamanagementrelease.md) holds the app versions of management planes and the major of their built-in PostgreSQL servers. The plane and server controllers resolve their own references and watch the release. A plane claim passes the selected name to both. The plane records the declared version on each workload and the last fully applied set in status.
+A [CamundaManagementRelease](crds/camundamanagementrelease.md) holds the app versions of management planes and the initial major for new PostgreSQL servers. A `DatabaseServer` saves its choice before provisioning and reports the last confirmed major separately. The plane and server controllers resolve their own references and watch the release. A plane claim passes the selected name to both. The plane records the declared version on each workload and the last fully applied set in status.
 
 The management plane is the one place where a resource reaches across namespaces. A `CamundaManagementCluster` selects `CamundaClusters` with `clusterSelector`, in the namespaces that `namespaceSelector` admits, and annotates the clusters that it serves. A `CamundaCluster` never references a management plane.
 

@@ -65,11 +65,13 @@ type serverSpec struct {
 // statusFields points into the status of a server, so the shared reconciler
 // writes it.
 type statusFields struct {
-	ObservedGeneration *int64
-	Version            *string
-	IgnoredFields      *[]string
-	Provider           **apiextensionsv1.JSON
-	Conditions         *[]metav1.Condition
+	InitialVersion         *string
+	InitialVersionExplicit *bool
+	ObservedGeneration     *int64
+	Version                *string
+	IgnoredFields          *[]string
+	Provider               **apiextensionsv1.JSON
+	Conditions             *[]metav1.Condition
 }
 
 // serverKind reads and writes the servers S, the classes C, and the contracts

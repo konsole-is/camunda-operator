@@ -17,6 +17,7 @@ limitations under the License.
 package cloudnativepg
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"strings"
@@ -38,8 +39,7 @@ const DefaultImageRepository = "ghcr.io/cloudnative-pg/postgresql"
 // Resolved is everything a server renders from: its spec, the settings of its
 // class, and its release, reduced once. Every renderer reads it.
 type Resolved struct {
-	// Version is the PostgreSQL major version: the one of the server, else
-	// the one of the release.
+	// Version is the last confirmed PostgreSQL major, or the initial choice before startup.
 	Version string
 	// ImageRepository is the repository of the PostgreSQL image, without a
 	// trailing slash.
@@ -112,7 +112,8 @@ type Archive struct {
 
 // Resolve reduces server, the settings of its class, and its release to the
 // values that the server renders from. Nil settings or a nil release are
-// empty. The result shares no memory with settings.
+// empty. The result shares no memory with settings. The last confirmed major
+// wins over the initial choice. Only a new server reads spec.version or the release.
 //
 // A server that the class cannot serve returns a *conditions.PreCheckFailure:
 // reason v1.ReasonSizeFormMissing without size.resources,
@@ -155,7 +156,7 @@ func Resolve(
 		}
 	}
 
-	version := spec.Version
+	version := cmp.Or(server.Status.Version, server.Status.InitialVersion, spec.Version)
 	if version == "" && release != nil {
 		version = release.Version
 	}

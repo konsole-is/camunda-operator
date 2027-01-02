@@ -132,8 +132,8 @@ func checkClassServerReady[Cfg serverClassConfig[Cfg, S, C, K], S, C, K statusOb
 
 // statusProblems lists what the status of server, with its facts, lacks:
 // Ready=True and status.observedGeneration for its generation,
-// status.version equal to version, and status.ignoredFields that name only
-// fields that the spec sets.
+// the expected running version and initial choice, and status.ignoredFields
+// that name only fields that the spec sets.
 func statusProblems[S statusObject](server S, facts serverFacts, version string) []string {
 	var problems []string
 
@@ -155,6 +155,18 @@ func statusProblems[S statusObject](server S, facts serverFacts, version string)
 			facts.Version,
 			version,
 		))
+	}
+
+	if initial := facts.InitialVersion; initial != nil {
+		switch {
+		case *initial != version:
+			problems = append(problems, fmt.Sprintf(
+				"status.initialVersion is %q, and the server started with spec.version %q",
+				*initial, version,
+			))
+		case !facts.InitialVersionExplicit:
+			problems = append(problems, "status.initialVersionExplicit is false for an explicit spec.version")
+		}
 	}
 
 	set := setPaths(facts.Spec)

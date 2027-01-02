@@ -34,6 +34,7 @@ graph LR
     DBS[DatabaseServer] -.->|class| CLS[DatabaseServerClass]
     CLS -.->|parametersRef| SET[CloudNativePGSettings]
     DBS -.->|releaseRef| CR[CamundaRelease]
+    DBS -.->|managementReleaseRef| CMR[CamundaManagementRelease]
     DBS -.->|backupStorage.objectStorageRef| OSC[ObjectStorageConfig]
     DBS -->|creates| PG["PostgreSQL instances"]
     DBS -->|publishes| DBSC[DatabaseServerConfig]
@@ -408,9 +409,12 @@ Set the field back to `false`, and the instances start again on the same volumes
 
 ## The PostgreSQL version
 
-For a management plane, set `spec.managementReleaseRef` to a [CamundaManagementRelease](camundamanagementrelease.md). The server reads `spec.databaseServer.version` from that release. Use only one of `managementReleaseRef` and `releaseRef`. The latter names a cluster release. An explicit `spec.version` wins in either case. A missing release gives `InvalidReference` even with an explicit version.
+Set `spec.version` to a PostgreSQL major such as `"17"` to choose it yourself. This value wins even when the release is missing. To use a release default, omit `spec.version` and set one of these references. The API rejects a server that sets both.
 
-`spec.version` is a bare PostgreSQL major, such as `17`. It selects the image tag. Without it, the server takes `spec.databaseServer.version` of the [CamundaRelease](camundarelease.md) that `spec.releaseRef` names. A version on the server wins over the release.
+- For a cluster, set `spec.releaseRef` to a [CamundaRelease](camundarelease.md).
+- For a management plane, set `spec.managementReleaseRef` to a [CamundaManagementRelease](camundamanagementrelease.md).
+
+Both releases give the default in `spec.databaseServer.version`. This server takes its initial major from `camunda-8-10`.
 
 ```yaml
 apiVersion: core.camunda.io/v1
@@ -423,7 +427,7 @@ spec:
   # ... the rest of your server
 ```
 
-Camunda 8.9 supports PostgreSQL 14 and later, and Camunda 8.10 supports PostgreSQL 15 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). A server without a version reports `Ready` `False` with reason `InvalidReference`. A server with a version below 14 reports `Ready` `False` with reason `UnsupportedVersion`:
+Camunda 8.9 supports PostgreSQL 14 and later, and Camunda 8.10 supports PostgreSQL 15 and later. See the [RDBMS version support policy](https://docs.camunda.io/docs/self-managed/concepts/databases/relational-db/rdbms-support-policy/). If the server needs a default and the release or its version is missing, `Ready` reports `InvalidReference`. Supply the missing value. The server waits before it creates storage. An initial version below 14 gives `UnsupportedVersion`.
 
 ```yaml
 status:
@@ -436,7 +440,11 @@ status:
 
 A `CamundaCluster` on 8.10 refuses a server below 15 with reason `UnsupportedVersion`. See [Secondary storage](camundacluster.md#secondary-storage).
 
-The major of a running server cannot change, up or down. A change on the server or on its release is refused with `Ready` `False`, reason `VersionChangeRefused`, and a Warning event of the same name. The server keeps running its major. Set the version back to clear the refusal.
+The server saves the choice in `status.initialVersion` before it creates storage. From then on, editing, replacing or deleting the release leaves the server on its chosen major. This holds even before the first pod starts, after a restart and during suspension. Clusters and management planes still need their own releases.
+
+Read `status.version` to find the last major that CloudNativePG confirmed for the data directory. It stays empty until the first confirmation. The server keeps this value during suspension.
+
+Changing `spec.version` cannot upgrade or downgrade a server. A new request for another major gives `Ready: False` and a Warning event with reason `VersionChangeRefused`. The server keeps its current major and continues backups and recovery. Remove `spec.version` or set it to the current major to clear the refusal. After a separate upgrade, you can reapply the original explicit `spec.version` without a refusal. The server keeps the upgraded major.
 
 To run a later major, create a new `DatabaseServer` on that major and move the data to it. A point-in-time restore cannot do this, because only the major that wrote an archive can read it.
 
@@ -481,6 +489,8 @@ Deleting a `DatabaseServer` of the class `cloudnative-pg` removes the CloudNativ
 ```yaml
 status:
   observedGeneration: 3
+  initialVersion: "17"
+  initialVersionExplicit: true
   version: "17"
   reachableFrom: "2026-07-25T09:58:00Z"
   objectStorageRefs:
@@ -530,7 +540,8 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `InvalidReference` | A referenced resource does not exist, the version is missing, or an edit waits for a rollback. The message names it. | Create the resource, or fix the spec. |
 | `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
 | `Ready` | `MissingSecret` | The credentials Secret of the bucket is missing or lacks a key. The message names it. | Create the Secret, or fix its keys. |
-| `Ready` | `VersionChangeRefused` | `version` names a major other than the one the server runs. The message names both. | Set the version back. See [The PostgreSQL version](#the-postgresql-version). |
+| `Ready` | `VersionChangeRefused` | A later `spec.version` requests a different major. | Remove `spec.version` or set it to the current major. See [The PostgreSQL version](#the-postgresql-version). |
+| `Ready` | `PostgresVersionUncertain` | The server cannot verify the major for existing data. It stops changes to the provider. | Check the cluster identity, image and data directory against the saved major. Resolve the conflict before you resume. |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
 | `ClusterReady` | `Healthy` | Every instance is ready. | Nothing. |
 | `ClusterReady` | `Failing` | CloudNativePG reports a phase that it does not leave on its own. The message names the phase. | Read the CloudNativePG cluster for the cause. |
@@ -559,7 +570,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 
 `MonitoringReady` and `ParametersReady` never affect `Ready`. `ArchiveReady` affects `Ready` only on a server with `pitr`.
 
-`status.version` is the PostgreSQL major that the server runs. `status.parameters` lists the PostgreSQL parameters that the server gives to PostgreSQL. See [PostgreSQL parameters](#postgresql-parameters). `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom`, `status.reachableUntil`, and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
+`status.initialVersion` records the first choice. `status.initialVersionExplicit` is true when `spec.version` supplied it. The field is absent for a release default. `status.version` records the last confirmed major. `status.parameters` lists the PostgreSQL parameters that the server gives to PostgreSQL. See [PostgreSQL parameters](#postgresql-parameters). `status.ignoredFields` lists the fields that the class does not use. See [The fields that a class reads](#the-fields-that-a-class-reads). `status.reachableFrom`, `status.reachableUntil`, and `status.objectStorageRefs` describe the archives. See [Retention](#retention). `status.recovery` is the last rollback. See [Refused requests](#refused-requests).
 
 `status.provider` is the state that the controller of the class keeps for the server. Its keys are not part of the API, and they can change in any release. Do not read them in a script or a tool.
 
@@ -577,8 +588,8 @@ The [API reference](api-reference.md#databaseserver) lists every field of `Datab
 - `identity.serviceAccountName` cannot be added, changed, or removed after you create the server: `identity.serviceAccountName is immutable`.
 - `storage` cannot be removed once set. `storage.size` cannot decrease or be removed once set. `storage.className` and `storage.encryption` cannot change once set.
 - `size` needs `resources`, `instanceClass`, or both. An amount must not be negative, and a limit must not be less than its request.
-- `version` is a bare major, such as `17`. A major below 14 is reported on `Ready` with reason `UnsupportedVersion`.
-- `version` cannot move to another major once the server runs. See [The PostgreSQL version](#the-postgresql-version).
+- `version` is a bare major, such as `17`. An initial major below 14 gives `Ready` reason `UnsupportedVersion`.
+- `version` cannot change the major once the server saves its choice. See [The PostgreSQL version](#the-postgresql-version).
 - `pitr.retentionDays` must be from 1 to 36500.
 - `instances` must be 1 or more.
 - `parameters` holds at most 64 names. The message of a refused name is `parameter <name> belongs to the operator or the provider and cannot be set`. The operator or the provider sets these names itself:
@@ -627,7 +638,8 @@ spec:
 
 - [DatabaseServerClass](databaseserverclass.md): the class that `spec.class` names.
 - [CloudNativePGSettings](cloudnativepgsettings.md): the settings of the class `cloudnative-pg`.
-- [CamundaRelease](camundarelease.md): the version that `spec.releaseRef` names.
+- [CamundaRelease](camundarelease.md) supplies the initial major through `spec.releaseRef`.
+- [CamundaManagementRelease](camundamanagementrelease.md) supplies the initial major through `spec.managementReleaseRef`.
 - [DatabaseServerConfig](databaseserverconfig.md): the contract this kind publishes.
 - [Database](database.md): creates the logical database and its users on the published contract.
 - [ObjectStorageConfig](objectstorageconfig.md): the bucket that `spec.backupStorage.objectStorageRef` names.

@@ -291,14 +291,8 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
 		expectConditionReason(server, v1.ConditionParametersReady, metav1.ConditionTrue, v1.ReasonHealthy)
 
-		By("naming a release that does not exist, which stops the pass at the pre-check")
-		Eventually(func(g Gomega) {
-			var latest v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-			latest.Spec.Version = ""
-			latest.Spec.ReleaseRef = "no-such-release"
-			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
+		By("naming a missing archive bucket so the pre-check stops before it reads parameters")
+		setArchive(server, &components.Archive{ObjectStorageRef: "missing", RetentionPeriodDays: 30})
 
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
 		expectConditionReason(

@@ -99,6 +99,7 @@ func TestDatabaseKindReadsTheFactsOfAServer(t *testing.T) {
 	got := databaseKind{}.serverFacts(server)
 
 	want := serverFacts{
+		InitialVersion:     new(""),
 		ObservedGeneration: 2,
 		Version:            "17",
 		IgnoredFields:      []string{"identity"},

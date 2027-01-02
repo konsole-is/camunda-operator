@@ -44,7 +44,7 @@ type CamundaManagementReleaseSpec struct {
 	// Hub supplies Camunda Hub on 8.10.
 	// +optional
 	Hub *ManagementWebRelease `json:"hub,omitempty"`
-	// DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it.
+	// DatabaseServer supplies the default PostgreSQL major for new built-in servers. External databases ignore it.
 	// +optional
 	DatabaseServer *ManagementDatabaseRelease `json:"databaseServer,omitempty"`
 	// Images pins a full image by tag or digest. An inline version that differs from this release skips its pin.
@@ -75,7 +75,8 @@ type ManagementWebRelease struct {
 
 // ManagementDatabaseRelease sets the version of a new PostgreSQL server.
 type ManagementDatabaseRelease struct {
-	// Version is a PostgreSQL major such as "17". A running server refuses a major change.
+	// Version is the initial PostgreSQL major, such as "17". An explicit spec.version on the server wins.
+	// Once the server saves its choice, changes to this release have no effect on that choice.
 	// +kubebuilder:validation:Pattern=`^\d+$`
 	Version string `json:"version"`
 }

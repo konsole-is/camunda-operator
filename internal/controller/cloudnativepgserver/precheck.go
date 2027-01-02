@@ -17,6 +17,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -50,15 +51,28 @@ type derivedCluster struct {
 	outage *components.ArchiveOutage
 }
 
-// preCheck resolves the settings of the class, the release, and the archive
-// bucket, and reduces them with the spec to the values of the server. A
+// reportPreCheckFailure puts a failed check on Ready and returns transient errors for retry.
+func reportPreCheckFailure(server *components.Server, err error) error {
+	var failure *conditions.PreCheckFailure
+	if !errors.As(err, &failure) {
+		return err
+	}
+
+	stageReadyFailure(server, failure)
+
+	return nil
+}
+
+// preCheck stages the observed major and resolves the class settings, the
+// initial release default when needed, and the archive bucket. A
 // failed check returns a *conditions.PreCheckFailure that carries its Ready
 // reason. An operator that started without the CloudNativePG CRDs reports
 // CNPGNotInstalled, and a server that asks for an archive on a cluster
 // without the plugin CRD reports BarmanPluginNotInstalled. A class whose
 // settings do not resolve reports ClassNotAccepted. A server that the
 // class cannot serve reports the reason of components.Resolve. A dangling
-// releaseRef and a bucket the plugin cannot address report InvalidReference.
+// release reference needed for selection and a bucket the plugin cannot
+// address report InvalidReference. Conflicting evidence stops provider writes.
 // Any other error is a transient API failure.
 //
 // A bucket that stops resolving under a server whose instances are already
@@ -92,38 +106,15 @@ func (r *Reconciler) preCheck(
 		return resolved, err
 	}
 
-	var releaseSpec *v1.ReleaseDatabaseServerSpec
-	if server.Spec.ReleaseRef != "" {
-		var release v1.CamundaRelease
-		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: server.Spec.ReleaseRef}, &release); err != nil {
-			if apierrors.IsNotFound(err) {
-				return resolved, &conditions.PreCheckFailure{
-					Reason:  v1.ReasonInvalidReference,
-					Message: fmt.Sprintf("CamundaRelease %q not found", server.Spec.ReleaseRef),
-				}
-			}
-			return resolved, fmt.Errorf("resolving release %q: %w", server.Spec.ReleaseRef, err)
-		}
-		releaseSpec = release.Spec.DatabaseServer
+	if err := r.observeVersion(ctx, server); err != nil {
+		return resolved, err
 	}
-	if name := server.Spec.ManagementReleaseRef; name != "" {
-		var release v1.CamundaManagementRelease
-		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: name}, &release); err != nil {
-			if apierrors.IsNotFound(err) {
-				return resolved, &conditions.PreCheckFailure{
-					Reason:  v1.ReasonInvalidReference,
-					Message: fmt.Sprintf("CamundaManagementRelease %q not found", name),
-				}
-			}
-			return resolved, fmt.Errorf("resolving management release %q: %w", name, err)
-		}
-		if db := release.Spec.DatabaseServer; db != nil {
-			releaseSpec = &v1.ReleaseDatabaseServerSpec{Version: db.Version}
-		} else if server.Spec.Version == "" {
-			return resolved, &conditions.PreCheckFailure{
-				Reason:  v1.ReasonInvalidReference,
-				Message: fmt.Sprintf("CamundaManagementRelease %q gives no spec.databaseServer.version", name),
-			}
+
+	var releaseSpec *v1.ReleaseDatabaseServerSpec
+	if server.Status.InitialVersion == "" && server.Spec.Version == "" {
+		releaseSpec, err = r.releaseDefault(ctx, server.Spec)
+		if err != nil {
+			return resolved, err
 		}
 	}
 
@@ -227,6 +218,47 @@ func (r *Reconciler) preCheck(
 	return resolved, nil
 }
 
+func (r *Reconciler) releaseDefault(
+	ctx context.Context,
+	spec v1.DatabaseServerSpec,
+) (*v1.ReleaseDatabaseServerSpec, error) {
+	if spec.ReleaseRef != "" {
+		var release v1.CamundaRelease
+		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: spec.ReleaseRef}, &release); err != nil {
+			if apierrors.IsNotFound(err) {
+				return nil, &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf("CamundaRelease %q not found", spec.ReleaseRef),
+				}
+			}
+			return nil, fmt.Errorf("resolving release %q: %w", spec.ReleaseRef, err)
+		}
+		return release.Spec.DatabaseServer, nil
+	}
+	if name := spec.ManagementReleaseRef; name != "" {
+		var release v1.CamundaManagementRelease
+		if err := r.APIReader.Get(ctx, types.NamespacedName{Name: name}, &release); err != nil {
+			if apierrors.IsNotFound(err) {
+				return nil, &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: fmt.Sprintf("CamundaManagementRelease %q not found", name),
+				}
+			}
+			return nil, fmt.Errorf("resolving management release %q: %w", name, err)
+		}
+		if db := release.Spec.DatabaseServer; db != nil {
+			return &v1.ReleaseDatabaseServerSpec{Version: db.Version}, nil
+		}
+
+		return nil, &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("CamundaManagementRelease %q gives no spec.databaseServer.version", name),
+		}
+	}
+
+	return nil, nil
+}
+
 // resolveArchiveStorage resolves the archive bucket of the resolved values into
 // the contract and, for a contract with static credentials, the keys of its
 // Secret. The bucket is read from namespace, the namespace of the server. It
@@ -325,7 +357,14 @@ func (r *Reconciler) readDerivedCluster(
 	}
 
 	controller := metav1.GetControllerOf(&cluster)
-	if controller != nil && controller.UID == server.UID {
+	if ownedByServer(server, &cluster) {
+		if err := checkClusterVersion(
+			&cluster,
+			cmp.Or(server.Status.Version, server.Status.InitialVersion),
+		); err != nil {
+			return derivedCluster{}, err
+		}
+
 		return derivedCluster{outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
 	}
 

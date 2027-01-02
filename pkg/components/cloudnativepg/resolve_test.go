@@ -125,6 +125,27 @@ func TestResolveTakesTheReleaseVersionUnderTheServer(t *testing.T) {
 	assert.Equal(t, "16", values.Version)
 }
 
+// TestResolveKeepsTheServerMajor covers a restart and a Git sync after an upgrade.
+func TestResolveKeepsTheServerMajor(t *testing.T) {
+	t.Parallel()
+
+	release := &v1.ReleaseDatabaseServerSpec{Version: "18"}
+	server := resolveServer()
+	server.Status.InitialVersion = "17"
+	server.Spec.Version = ""
+
+	values, err := Resolve(server, nil, release)
+	require.NoError(t, err)
+	assert.Equal(t, "17", values.Version)
+
+	server.Status.Version = "18"
+	server.Status.InitialVersionExplicit = true
+	server.Spec.Version = "17"
+	values, err = Resolve(server, nil, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "18", values.Version)
+}
+
 func TestResolveRefusesAServerWithoutResources(t *testing.T) {
 	t.Parallel()
 

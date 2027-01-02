@@ -83,11 +83,14 @@ Check: `CLASS-FINALIZER`
 Write the status of each of your servers. `kubectl get databaseserver` shows `Ready`, its reason, and the class. Set these fields:
 
 - The condition `Ready`, and `status.observedGeneration`. Give `Ready` the `observedGeneration` of the server too.
-- `status.version`, the PostgreSQL major that the server runs, such as `17`.
+- `status.initialVersion`, the PostgreSQL major that you saved before provisioning. Set `status.initialVersionExplicit` to true when the server specified that major.
+- `status.version`, the last major that the provider confirmed for the data directory, such as `17`. Leave it empty until then.
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
 - `status.parameters`, the PostgreSQL parameters that you give to your provider. See [PostgreSQL parameters](#postgresql-parameters).
 
-Use `spec.version` for the PostgreSQL major when the server sets it.
+Read the live database and its storage before you choose a default. Check the owner and the published endpoint, including after a recovery. Stop provider writes with `PostgresVersionUncertain` if you cannot verify the major for existing data.
+
+For a new server, use `spec.version` when the server sets it.
 Otherwise read `spec.databaseServer.version` from the release that the server names.
 
 | Built-in option | Server field | Release kind |
@@ -95,10 +98,14 @@ Otherwise read `spec.databaseServer.version` from the release that the server na
 | `database-server` | `spec.releaseRef` | [CamundaRelease](../crds/camundarelease.md) |
 | `management-database-server` | `spec.managementReleaseRef` | [CamundaManagementRelease](../crds/camundamanagementrelease.md) |
 
-Watch both kinds and reconcile the servers that use a release when it changes.
-The two kinds can share a name. Keep the running major when a release changes it and report `VersionChangeRefused`.
+Watch both kinds for missing defaults. The two kinds can share a name. The API rejects a server that sets both references.
+Save the initial choice in status and return. If the write fails, leave the provider untouched. Read the saved choice on the next pass before you create storage. Keep a copy on the provider so you can verify the choice if the server loses status.
 
-The operator supports PostgreSQL 14 and later. When no version resolves, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`. When the version is below 14, the reason is `UnsupportedVersion`.
+After selection, ignore release edits and deletion. Keep the last confirmed major through suspension and restart. Use the initial major until the first confirmation. Never copy a requested target into `status.version`.
+
+A later `spec.version` can repeat the original explicit choice or acknowledge the current major. For a different major, report `VersionChangeRefused` and continue maintenance on the current major. Changing the major requires a separate upgrade.
+
+The operator supports PostgreSQL 14 and later. When no version resolves, the class `cloudnative-pg` reports `Ready` `False` with reason `InvalidReference`. When the initial version is below 14, the reason is `UnsupportedVersion`.
 
 When a check of the server fails, set `Ready` to `False` with a reason of the API. The message names the field:
 
@@ -116,6 +123,8 @@ A class that orders a managed database can list the fields that it does not use:
 ```yaml
 status:
   observedGeneration: 2
+  initialVersion: "17"
+  initialVersionExplicit: true
   version: "17"
   ignoredFields:
     - size.resources
@@ -245,7 +254,7 @@ The API server checks these rules before your controller sees a change, so you d
 - `size` needs `resources`, `instanceClass`, or both, with no negative amount and no limit below its request.
 - `parameters` holds at most 64 names, and none that the operator or a provider sets itself. See [the validation rules of DatabaseServer](../crds/databaseserver.md#validation-rules).
 
-A change that the API server accepts and that your provider cannot do is yours to refuse on `Ready`. For example, the class `cloudnative-pg` refuses another PostgreSQL major with reason `VersionChangeRefused`.
+A change that the API server accepts and that your provider cannot do is yours to refuse on `Ready`. For example, the class `cloudnative-pg` refuses an edit to `spec.version` that requests another major with reason `VersionChangeRefused`.
 
 ## Run the conformance checks
 
@@ -396,7 +405,7 @@ The run runs the checks in this order:
 | Check | What it checks | Skippable |
 | --- | --- | --- |
 | `CLASS-ACCEPTED` | The class gets Accepted=True for its generation. A copy of the class whose `parametersRef` names a missing object gets Accepted=False with the reason InvalidParameters. A class without `parametersRef` gets only the first half. | No |
-| `CLASS-SERVER-READY` | A server of the template gets Ready=True and `status.observedGeneration` for its generation, and the `status.version` of `spec.version`. Each entry of `status.ignoredFields` is a field that the server sets. | No |
+| `CLASS-SERVER-READY` | A server of the template gets Ready=True and `status.observedGeneration` for its generation. It records the explicit `spec.version` in `status.initialVersion` with `status.initialVersionExplicit` true and reports the same running major in `status.version`. Each entry of `status.ignoredFields` is a field that the server sets. | No |
 | `CLASS-SIZE-FORM` | A server that sets only the other size form gets Ready=False with the reason SizeFormMissing, and the message names the size form of the class. | Yes |
 | `CLASS-SETTINGS-MISSING` | A server of the copy of the class, whose settings are missing, gets Ready=False with the reason ClassNotAccepted. | Yes |
 | `CLASS-OWN-ONLY` | A class of another controller, its server, and a server of a missing class get no status, finalizer, contract, or event in the quiet window. | No |

@@ -74,7 +74,7 @@ spec:
   # ... the rest of your server
 ```
 
-A `DatabaseServer` takes its PostgreSQL major from the `spec.databaseServer.version` of that release in the same way.
+A new `DatabaseServer` takes its initial PostgreSQL major once from `spec.databaseServer.version` unless the server sets `spec.version`.
 
 ## Write a preset
 
@@ -136,7 +136,7 @@ spec:
     version: "17"
 ```
 
-One release names every version of the platform. The `SearchServer` and the `DatabaseServer` that reference it take theirs from it.
+One release supplies the versions for a platform. A `SearchServer` can follow the release. A `DatabaseServer` uses it only for the initial choice.
 
 The backup policy of the preset takes effect on a cluster that sets `spec.backupStorageRef`. A cluster without a bucket takes no backups and ignores the policy. See the [backup guide](backup.md).
 
@@ -173,7 +173,7 @@ When you edit a preset, every cluster that references it takes the new baseline 
 
 You can roll versions in two ways. Name the release for the way you pick:
 
-- To move every resource at one time, edit the release in place. Name it for the minor line, for example `camunda-8-10`. Every resource that references it rolls its pods, whatever preset sizes it.
+- To move every cluster at one time, edit the release in place. Name it for the minor line, for example `camunda-8-10`. Each cluster that follows it rolls its pods, whatever preset sizes it.
 - To move resources in steps, keep one release per version, for example `camunda-8-9-4`. Create the next one, for example `camunda-8-9-5`. Then move resources to it one at a time by changing `releaseRef`. When every resource is on the new release, delete the old one.
 
 The examples on this page use the second way.
@@ -182,7 +182,7 @@ Every cluster whose brokers run a higher version refuses a lower one. Each one r
 
 Move a release one minor at a time. A cluster whose brokers run a version two or more minors below the release refuses the move. It reports `Ready: False` with reason `VersionSkipRefused` and keeps the version its brokers run. To recover, set the release to the next minor. Wait until every cluster runs the new minor before you raise the release again. [Upgrade](../crds/camundacluster.md#upgrade) says how long to wait.
 
-A `DatabaseServer` refuses a PostgreSQL major other than the one its data directory runs, higher or lower. It reports `Ready: False` with reason `VersionChangeRefused` and keeps the major it has. No annotation lets that change through. To run a later major, create a server on it and move the data over. The [DatabaseServer page](../crds/databaseserver.md#the-postgresql-version) states the rule.
+A release change leaves the PostgreSQL major of a [DatabaseServer](../crds/databaseserver.md#the-postgresql-version) alone once the server saves `status.initialVersion`. A later edit to `spec.version` on the server can give `VersionChangeRefused`.
 
 A resource that references a preset or a release that does not exist reports `Ready: False` with reason `InvalidReference` and keeps running as it is.
 

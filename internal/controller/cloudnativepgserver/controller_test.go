@@ -245,16 +245,27 @@ func createDatabaseServerRelease(version string) *v1.CamundaRelease {
 	return release
 }
 
-// updateRelease applies mutate to the latest revision of the release.
-func updateRelease(release *v1.CamundaRelease, mutate func(*v1.CamundaRelease)) {
+func serverWithVersion(version, release, management string, suspended bool) *v1.DatabaseServer {
 	GinkgoHelper()
 
-	Eventually(func(g Gomega) {
-		var latest v1.CamundaRelease
-		g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(release), &latest)).To(Succeed())
-		mutate(&latest)
-		g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
-	}, timeout, interval).Should(Succeed())
+	namespace := "dbs-" + utilrand.String(8)
+	Expect(k8sClient.Create(ctx, &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: namespace}})).To(Succeed())
+	server := &v1.DatabaseServer{
+		ObjectMeta: metav1.ObjectMeta{Name: "camunda", Namespace: namespace},
+		Spec: v1.DatabaseServerSpec{
+			Class:                components.ShippedClass,
+			Version:              version,
+			ReleaseRef:           release,
+			ManagementReleaseRef: management,
+			Size:                 serverSize(),
+			Storage:              &v1.ServerStorage{Size: new(resource.MustParse("1Gi"))},
+			DatabaseServerConfig: "camunda",
+			Suspend:              suspended,
+		},
+	}
+	createServer(server)
+
+	return server
 }
 
 // updateSettings applies mutate to the latest revision of the settings.
@@ -2521,69 +2532,98 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
-	// The data directory does not exist yet, so nothing refuses the change and
-	// the applied cluster shows which layer won.
-	It("runs its own version over the one the release names", func() {
-		server, _, _ := serverOnSettings("")
+	DescribeTable(
+		"keeps the initial major", func(management, suspended bool) {
+			name := "dbsr-" + utilrand.String(8)
+			release := &v1.CamundaRelease{
+				ObjectMeta: metav1.ObjectMeta{Name: name},
+				Spec:       v1.CamundaReleaseSpec{Version: "8.9.18"},
+			}
+			plane := &v1.CamundaManagementRelease{
+				ObjectMeta: metav1.ObjectMeta{Name: name},
+				Spec:       v1.CamundaManagementReleaseSpec{Identity: v1.ManagementAppRelease{Version: "8.10.7"}},
+			}
+			var source client.Object = release
+			orchestrationRef, managementRef := name, ""
+			if management {
+				source = plane
+				orchestrationRef, managementRef = "", name
+			}
+			server := serverWithVersion("", orchestrationRef, managementRef, suspended)
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+			Expect(conditionOf(server, v1.ConditionReady).Message).To(ContainSubstring(name))
 
-		setVersion(server, "18")
-
-		clusterKey := client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}
-		Eventually(func(g Gomega) {
+			By("waiting for the release to supply a default")
+			Expect(k8sClient.Create(ctx, source)).To(Succeed())
+			DeferCleanup(func() { _ = k8sClient.Delete(ctx, source) })
+			reconcileAgain(server, 1)
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonInvalidReference)
+			key := client.ObjectKeyFromObject(server)
 			var cluster cnpgv1.Cluster
-			g.Expect(k8sClient.Get(ctx, clusterKey, &cluster)).To(Succeed())
-			g.Expect(cluster.Spec.ImageName).To(HaveSuffix(":18"))
+			Expect(apierrors.IsNotFound(k8sClient.Get(ctx, key, &cluster))).To(BeTrue())
+
+			setDefault := func(major string) {
+				release.Spec.DatabaseServer = &v1.ReleaseDatabaseServerSpec{Version: major}
+				plane.Spec.DatabaseServer = &v1.ManagementDatabaseRelease{Version: major}
+				Expect(k8sClient.Update(ctx, source)).To(Succeed())
+			}
+			setDefault("17")
+			Eventually(func() error { return k8sClient.Get(ctx, key, &cluster) }, timeout, interval).Should(Succeed())
+			Expect(cluster.Spec.ImageName).To(HaveSuffix(":17"))
+
+			By("changing the default before the first pod starts")
+			setDefault("18")
+			reconcileAgain(server, 2)
+			Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
+			Expect(cluster.Spec.ImageName).To(HaveSuffix(":17"))
+			latest := reconciledServer(server)
+			Expect(latest.Status.InitialVersion).To(Equal("17"))
+			Expect(latest.Status.InitialVersionExplicit).To(BeFalse())
+			Expect(latest.Status.Version).To(BeEmpty())
+			Expect(latest.Spec.Version).To(BeEmpty())
+			if suspended {
+				Eventually(func(g Gomega) {
+					latest := reconciledServer(server)
+					latest.Spec.Suspend = false
+					g.Expect(k8sClient.Update(ctx, latest)).To(Succeed())
+				}, timeout, interval).Should(Succeed())
+			}
+
+			writeSuperuserSecret(server)
+			makeClusterHealthy(server, "7000000000000000014")
+			expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+			By("changing and deleting the release after startup")
+			setDefault("16")
+			reconcileAgain(server, 3)
+			expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+			Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+			reconcileAgain(server, 4)
+			expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+			Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+			Expect(k8sClient.Get(ctx, key, &cluster)).To(Succeed())
+			Expect(cluster.Spec.ImageName).To(HaveSuffix(":17"))
+			Expect(countEvents(Default, server, v1.ReasonVersionChangeRefused)).To(BeZero())
+		},
+		Entry("from a CamundaRelease", false, false),
+		Entry("from a CamundaManagementRelease while suspended", true, true),
+	)
+
+	It("uses an explicit major even when the release is missing", func() {
+		server := serverWithVersion("18", "missing", "", false)
+		var cluster cnpgv1.Cluster
+		Eventually(func() error {
+			return k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &cluster)
 		}, timeout, interval).Should(Succeed())
+		Expect(cluster.Spec.ImageName).To(HaveSuffix(":18"))
+		Expect(reconciledServer(server).Status.Version).To(BeEmpty())
+
+		Expect(reconciledServer(server).Status.InitialVersionExplicit).To(BeTrue())
+		setVersion(server, "13")
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonVersionChangeRefused)
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &cluster)).To(Succeed())
+		Expect(cluster.Spec.ImageName).To(HaveSuffix(":18"))
 	})
 
-	It("reports InvalidReference for a dangling releaseRef", func() {
-		server, _, release := serverOnSettings("")
-		Expect(k8sClient.Delete(ctx, release)).To(Succeed())
-
-		Eventually(func(g Gomega) {
-			ready := conditionOf(server, v1.ConditionReady)
-			g.Expect(ready).NotTo(BeNil())
-			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
-			g.Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
-			g.Expect(ready.Message).To(ContainSubstring(release.Name))
-		}, timeout, interval).Should(Succeed())
-	})
-
-	It("resolves the management release independently and refuses a change of major", func() {
-		server, _, clusterRelease := serverOnSettings("")
-		writeSuperuserSecret(server)
-		makeClusterHealthy(server, "7000000000000000014")
-		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
-		Eventually(func(g Gomega) {
-			var current v1.DatabaseServer
-			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &current)).To(Succeed())
-			current.Spec.ReleaseRef = ""
-			current.Spec.ManagementReleaseRef = clusterRelease.Name
-			g.Expect(k8sClient.Update(ctx, &current)).To(Succeed())
-		}, timeout, interval).Should(Succeed())
-		Eventually(func(g Gomega) {
-			g.Expect(conditionOf(server, v1.ConditionReady)).To(HaveField("Reason", v1.ReasonInvalidReference))
-		}, timeout, interval).Should(Succeed())
-		release := &v1.CamundaManagementRelease{
-			ObjectMeta: metav1.ObjectMeta{Name: clusterRelease.Name},
-			Spec: v1.CamundaManagementReleaseSpec{
-				Identity:       v1.ManagementAppRelease{Version: "8.10.7"},
-				DatabaseServer: &v1.ManagementDatabaseRelease{Version: "17"},
-			},
-		}
-		Expect(k8sClient.Create(ctx, release)).To(Succeed())
-		DeferCleanup(func() { _ = k8sClient.Delete(ctx, release) })
-		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
-		release.Spec.DatabaseServer.Version = "18"
-		Expect(k8sClient.Update(ctx, release)).To(Succeed())
-		Eventually(func(g Gomega) {
-			g.Expect(conditionOf(server, v1.ConditionReady)).To(HaveField("Reason", v1.ReasonVersionChangeRefused))
-		}, timeout, interval).Should(Succeed())
-	})
-
-	// Admission cannot catch this either: a release can raise the version, and
-	// the major the data directory runs is on the CloudNativePG cluster rather
-	// than on the spec.
 	It("refuses a major version change and keeps the image the server runs", func() {
 		server, _, release := serverOnSettings("")
 		writeSuperuserSecret(server)
@@ -2591,9 +2631,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 
-		updateRelease(release, func(r *v1.CamundaRelease) {
-			r.Spec.DatabaseServer.Version = "18"
-		})
+		setVersion(server, "18")
 
 		Eventually(func(g Gomega) {
 			ready := conditionOf(server, v1.ConditionReady)
@@ -2604,8 +2642,6 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(ready.Message).To(ContainSubstring("17"))
 		}, timeout, interval).Should(Succeed())
 
-		// CloudNativePG stops every instance to upgrade the data directory in
-		// place, so the refused server must apply nothing at all.
 		clusterKey := client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}
 		Consistently(func(g Gomega) {
 			var cluster cnpgv1.Cluster
@@ -2621,10 +2657,14 @@ var _ = Describe("CloudNativePG server controller", func() {
 			HaveField("Type", corev1.EventTypeWarning),
 		)))
 
-		By("keeping the running major in status.version, not the refused one")
-		var latest v1.DatabaseServer
-		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
-		Expect(latest.Status.Version).To(Equal("17"))
+		By("keeping the running major in status.version during the refusal")
+		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+
+		By("acknowledging the current major after the release disappears")
+		Expect(k8sClient.Delete(ctx, release)).To(Succeed())
+		setVersion(server, "17")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		Expect(reconciledServer(server).Status.InitialVersionExplicit).To(BeFalse())
 	})
 
 	// The refusal is one thing that happened, and it stands until the version
@@ -2632,15 +2672,13 @@ var _ = Describe("CloudNativePG server controller", func() {
 	// reader who runs kubectl describe sees the refusal rather than a page of
 	// copies of it.
 	It("records the version refusal once while it stands", func() {
-		server, _, release := serverOnSettings("")
+		server, _, _ := serverOnSettings("")
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000017")
 
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 
-		updateRelease(release, func(r *v1.CamundaRelease) {
-			r.Spec.DatabaseServer.Version = "18"
-		})
+		setVersion(server, "18")
 
 		Eventually(func(g Gomega) {
 			ready := conditionOf(server, v1.ConditionReady)

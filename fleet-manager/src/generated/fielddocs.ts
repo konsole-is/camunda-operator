@@ -2871,11 +2871,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#managementapprelease"
       },
       "spec.databaseServer": {
-        "description": "DatabaseServer supplies the PostgreSQL major of the built-in server. External databases ignore it.",
+        "description": "DatabaseServer supplies the default PostgreSQL major for new built-in servers. External databases ignore it.",
         "anchor": "#camundamanagementreleasespec"
       },
       "spec.databaseServer.version": {
-        "description": "Version is a PostgreSQL major such as \"17\". A running server refuses a major change.",
+        "description": "Version is the initial PostgreSQL major, such as \"17\". An explicit spec.version on the server wins.\nOnce the server saves its choice, changes to this release have no effect on that choice.",
         "anchor": "#managementdatabaserelease"
       },
       "spec.hub": {
@@ -3529,11 +3529,11 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#releaseconnectorsspec"
       },
       "spec.databaseServer": {
-        "description": "DatabaseServer holds the version of the PostgreSQL servers of this\nrelease. A DatabaseServer takes it through its releaseRef.",
+        "description": "DatabaseServer supplies the default PostgreSQL major for new servers that name this release.",
         "anchor": "#camundareleasespec"
       },
       "spec.databaseServer.version": {
-        "description": "Version is the PostgreSQL major version of the servers of this release,\nas a number such as \"17\". A server that references the release refuses\nan effective version below 14. Its own spec.version wins over this\nvalue. A server that already runs another major version refuses the\nchange and keeps its major version.",
+        "description": "Version is the initial PostgreSQL major, such as \"17\". A server refuses a major below 14.\nAn explicit spec.version on the server wins. Once the server saves its choice,\nchanges to this release have no effect on that choice.",
         "anchor": "#releasedatabaseserverspec"
       },
       "spec.extraEnv": {
@@ -4119,7 +4119,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.managementReleaseRef": {
-        "description": "ManagementReleaseRef names the CamundaManagementRelease that supplies the PostgreSQL major.\nAn explicit version on this server wins.",
+        "description": "ManagementReleaseRef names the CamundaManagementRelease that supplies the initial\nPostgreSQL major when version is absent. The server ignores the release after selection.",
         "anchor": "#databaseserverspec"
       },
       "spec.parameters": {
@@ -4135,7 +4135,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverpitr"
       },
       "spec.releaseRef": {
-        "description": "ReleaseRef names a cluster-scoped CamundaRelease that provides the\nPostgreSQL major version. A version on the server wins over the\nrelease.",
+        "description": "ReleaseRef names the cluster-scoped CamundaRelease that supplies the initial\nPostgreSQL major when version is absent. The server ignores the release after selection.",
         "anchor": "#databaseserverspec"
       },
       "spec.size": {
@@ -4199,7 +4199,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version is the PostgreSQL major version to run, as a number such as\n\"17\". The server refuses a version below 14, also when it comes from\nthe release. 14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe major version of a running server cannot change. The server\nrefuses another major version, higher or lower, with Ready reason\nVersionChangeRefused. The server then keeps the major version it has.\nThe same applies to a new major version from a release. To run another\nmajor version, create a new server and move the data to it.",
+        "description": "Version sets the initial PostgreSQL major, such as \"17\". It overrides either\nrelease. The server refuses a major below 14, even from a release.\n14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe server saves the choice before it creates storage. Later edits cannot\nchange the major. A different explicit version gives the Ready reason\nVersionChangeRefused. Remove it or set it to the current major.\nReapplying the original manifest leaves the current major in use.",
         "anchor": "#databaseserverspec"
       },
       "status": {
@@ -4212,6 +4212,14 @@ export const fieldDocs: FieldDocs = {
       },
       "status.ignoredFields": {
         "description": "IgnoredFields lists each field of the spec that is set and that the\nclass of the server does not use. Each entry is a path from spec, for\nexample size.instanceClass.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.initialVersion": {
+        "description": "InitialVersion is the PostgreSQL major that the class controller saved before\nprovisioning. It stays the same even if the running major changes.",
+        "anchor": "#databaseserverstatus"
+      },
+      "status.initialVersionExplicit": {
+        "description": "InitialVersionExplicit is true if spec.version supplied initialVersion.\nOtherwise the server took the initial major from a release.",
         "anchor": "#databaseserverstatus"
       },
       "status.objectStorageRefs": {
@@ -4275,7 +4283,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverrecoverystatus"
       },
       "status.version": {
-        "description": "Version is the PostgreSQL major version that the server runs, as a\nnumber such as \"17\". It comes from the server or from its release.\nWhile the server refuses a version change, it shows the major version\nof the data directory. It is empty until the controller of the class\nresolves the references of the server for the first time.",
+        "description": "Version is the last PostgreSQL major that the provider confirmed for the data\ndirectory. It stays empty until the first observation and survives suspension.",
         "anchor": "#databaseserverstatus"
       }
     },
