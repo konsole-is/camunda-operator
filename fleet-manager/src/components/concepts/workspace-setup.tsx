@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
   Boxes,
@@ -26,7 +26,6 @@ import {
   type ResourceRow,
 } from "./workspace-resources";
 import { WorkspaceLink } from "./workspace-navigation";
-import { WorkspaceSettings } from "./workspace-settings";
 import { sampleFleet } from "./workspace-fleet";
 import type { Scenario } from "./workspace";
 import styles from "./dashboard.module.css";
@@ -187,10 +186,12 @@ function Environment({
   const [saved, save] = useState({ name: row?.name ?? "", color: "#285cbd" });
   const [draft, setDraft] = useState(saved);
   const [editing, edit] = useState(!row);
+  const [ownsColor, setOwnsColor] = useState(false);
   const [takeover, allow] = useState(false);
   const [result, report] = useState("");
   const git = scenario === "Git";
-  const protectedField = !!row && !git && draft.color !== saved.color;
+  const protectedField =
+    !!row && !git && !ownsColor && draft.color !== saved.color;
   const dirty = draft.color !== saved.color || draft.name !== saved.name;
   const invalid = !/^#[a-f0-9]{6}$/i.test(draft.color)
     ? "Enter a six-digit hex color."
@@ -287,6 +288,7 @@ function Environment({
       onReset={reset}
       feedback={result && !dirty ? <p role="status">{result}</p> : undefined}
       onSave={() => {
+        if (takeover) setOwnsColor(true);
         save(draft);
         report(
           git
@@ -452,20 +454,17 @@ function Resources({
 export function Setup({
   path,
   scenario,
-  local,
+  settings,
   retry,
 }: {
   path: string;
   scenario: Scenario;
-  local: boolean;
+  settings: ReactNode;
   retry: () => void;
 }) {
   const item = setupItemOf(path);
   if (!item) return <SetupHome />;
-  if (item.slug === "settings")
-    return (
-      <WorkspaceSettings scenario={scenario} local={local} retry={retry} />
-    );
+  if (item.slug === "settings") return settings;
   return (
     <Resources
       key={path}

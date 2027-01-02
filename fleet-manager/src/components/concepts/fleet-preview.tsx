@@ -214,15 +214,19 @@ export function ClusterList({
   );
 }
 
+type ClusterEnvironment = Environment | "No environment";
+
 export function NewCluster({
   environment,
+  choices = environments,
   back,
 }: {
-  environment?: Environment;
+  environment?: ClusterEnvironment;
+  choices?: readonly ClusterEnvironment[];
   back: () => void;
 }) {
-  const [selected, setSelected] = useState<Environment>(
-    environment ?? environments[0],
+  const [selected, setSelected] = useState<ClusterEnvironment>(
+    environment ?? choices[0],
   );
   return (
     <>
@@ -235,20 +239,24 @@ export function NewCluster({
       <h1>New cluster</h1>
       <section className={cn(styles.panel, "grid max-w-2xl gap-5 p-6")}>
         <h2>Cluster identity</h2>
-        <div className="grid gap-2">
-          Environment
-          <Dropdown
-            label="Environment"
-            value={selected}
-            options={environments}
-            onChange={setSelected}
-            dots={{
-              Production: "text-info",
-              Staging: "text-[var(--violet)]",
-              Development: "text-warn",
-            }}
-          />
-        </div>
+        {choices.length > 0 ? (
+          <div className="grid gap-2">
+            Environment
+            <Dropdown
+              label="Environment"
+              value={selected}
+              options={choices}
+              onChange={setSelected}
+              dots={{
+                Production: "text-info",
+                Staging: "text-[var(--violet)]",
+                Development: "text-warn",
+              }}
+            />
+          </div>
+        ) : (
+          <p className="text-muted">No environments configured.</p>
+        )}
         <label className="grid gap-2">
           Cluster name
           <input className={styles.control} placeholder="orders" />

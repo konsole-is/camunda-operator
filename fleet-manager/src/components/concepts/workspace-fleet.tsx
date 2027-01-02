@@ -18,7 +18,13 @@ import {
 } from "./attention-preview";
 import { Facts, summaryGrid } from "./dashboard-parts";
 import { Dropdown } from "./dropdown";
-import { busyFleet, clusters, issues, type Cluster } from "./fixtures";
+import {
+  busyFleet,
+  clusters,
+  environments,
+  issues,
+  type Cluster,
+} from "./fixtures";
 import { NewCluster } from "./fleet-preview";
 import { Navigation, WorkspaceLink } from "./workspace-navigation";
 import type { Scenario } from "./workspace";
@@ -311,6 +317,7 @@ function ClusterLine({
       <div>
         <WorkspaceLink
           href={clusterPath(row) + scopeQuery}
+          aria-label={identity(row)}
           className="inline-flex min-h-6 items-center gap-2 font-semibold text-text hover:underline"
         >
           <Box size={15} className="shrink-0 text-muted" />
@@ -418,7 +425,11 @@ export function WorkspaceFleet({
     const loading = scenario === "Loading";
     return (
       <>
-        <h1>{scope || "Fleet overview"}</h1>
+        <h1>
+          {path.startsWith("/fleet/planes")
+            ? "Management planes"
+            : scope || "Fleet overview"}
+        </h1>
         <section
           className={cn(styles.panel, "grid justify-items-start gap-3 p-5")}
           role={loading ? "status" : "alert"}
@@ -449,7 +460,16 @@ export function WorkspaceFleet({
   if (path === "/fleet/clusters/new")
     return (
       <NewCluster
-        environment={clusters.find((c) => c.environment === scope)?.environment}
+        choices={
+          scenario === "No environments"
+            ? []
+            : [...environments, "No environment"]
+        }
+        environment={
+          scope === "No environment"
+            ? scope
+            : environments.find((name) => name === scope)
+        }
         back={() => navigate(back)}
       />
     );

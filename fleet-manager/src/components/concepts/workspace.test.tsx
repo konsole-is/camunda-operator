@@ -150,3 +150,86 @@ it.each(["No environments", "Empty"] as const)(
     );
   },
 );
+
+it.each(["Empty", "Unreadable", "Loading", "Stale"] as const)(
+  "keeps sample clusters out of management planes when the fleet is %s",
+  async (scenario) => {
+    const user = userEvent.setup();
+    render(<Workspace scenario={scenario} />);
+    await user.click(screen.getByRole("link", { name: "Management planes" }));
+    const main = within(screen.getByRole("main"));
+    expect(
+      main.getByRole("heading", { name: "Management planes" }),
+    ).toBeTruthy();
+    expect(main.queryByRole("button", { name: "orders" })).toBeNull();
+    if (scenario === "Unreadable")
+      expect(main.getByRole("alert").textContent).toContain(
+        "Cannot read clusters",
+      );
+  },
+);
+
+it("does not offer Production when there are no environments", async () => {
+  const user = userEvent.setup();
+  render(<Workspace scenario="No environments" />);
+  await user.click(screen.getByRole("link", { name: "New cluster" }));
+  expect(screen.getByRole("heading", { name: "New cluster" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Environment,/ })).toBeNull();
+  expect(screen.getByText(/No environments configured/)).toBeTruthy();
+});
+
+it("keeps ownership of the color after a direct save", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/environments/production" />);
+  async function changeColor(value: string) {
+    await user.click(screen.getByRole("button", { name: "Edit environment" }));
+    const field = screen.getByRole("textbox", { name: "Color" });
+    await user.clear(field);
+    await user.type(field, value);
+  }
+  await changeColor("#af2255");
+  await user.click(
+    screen.getByRole("checkbox", { name: "Take over these fields" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  expect(screen.getByText("#af2255")).toBeTruthy();
+  await changeColor("#222222");
+  expect(
+    screen.queryByRole("checkbox", { name: "Take over these fields" }),
+  ).toBeNull();
+  expect(screen.getByRole("button", { name: "Save preview" })).toHaveProperty(
+    "disabled",
+    false,
+  );
+});
+
+it("distinguishes clusters by namespace in the list of links", () => {
+  render(<Workspace />);
+  const table = within(screen.getByRole("region", { name: "Clusters" }));
+  for (const id of ["team-orders/orders", "team-west/orders"]) {
+    expect(table.getByRole("link", { name: id }).getAttribute("href")).toBe(
+      "#/fleet/clusters/" + id,
+    );
+  }
+});
+
+it("keeps the settings draft when the user visits Fleet and returns", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" />);
+  await user.type(screen.getByRole("textbox", { name: "Branch" }), "-preview");
+  await user.click(screen.getByRole("link", { name: "Fleet overview" }));
+  expect(screen.queryByRole("textbox", { name: "Branch" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Setup" }));
+  await user.click(
+    within(screen.getByRole("main")).getByRole("link", { name: "Settings" }),
+  );
+  expect(screen.getByRole("textbox", { name: "Branch" })).toHaveProperty(
+    "value",
+    "main-preview",
+  );
+  await user.click(screen.getByRole("button", { name: "Reset" }));
+  expect(screen.getByRole("textbox", { name: "Branch" })).toHaveProperty(
+    "value",
+    "main",
+  );
+});

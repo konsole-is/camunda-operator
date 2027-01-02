@@ -88,16 +88,7 @@ function Access({ local, partial }: { local: boolean; partial: boolean }) {
   );
 }
 
-export function WorkspaceSettings({
-  scenario,
-  local,
-  retry,
-}: {
-  scenario: Scenario;
-  local: boolean;
-  retry: () => void;
-}) {
-  const id = useId();
+export function useWorkspaceSettings(scenario: Scenario) {
   const [saved, save] = useState(defaults);
   const [draft, setDraft] = useState(() =>
     scenario === "Expired"
@@ -107,6 +98,44 @@ export function WorkspaceSettings({
   const [git, setGit] = useState(true);
   const [result, report] = useState("");
   const [conflict, setConflict] = useState(scenario === "Conflict");
+  return {
+    saved,
+    save,
+    draft,
+    setDraft,
+    git,
+    setGit,
+    result,
+    report,
+    conflict,
+    setConflict,
+  };
+}
+
+export function WorkspaceSettings({
+  settings,
+  scenario,
+  local,
+  retry,
+}: {
+  settings: ReturnType<typeof useWorkspaceSettings>;
+  scenario: Scenario;
+  local: boolean;
+  retry: () => void;
+}) {
+  const id = useId();
+  const {
+    saved,
+    save,
+    draft,
+    setDraft,
+    git,
+    setGit,
+    result,
+    report,
+    conflict,
+    setConflict,
+  } = settings;
   const partial = scenario === "Partial";
   const expired = scenario === "Expired";
   const locked = scenario === "Read only" || expired;

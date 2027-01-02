@@ -21,7 +21,7 @@ import {
   useWorkspaceTheme,
   type WorkspaceRole,
 } from "./workspace-navigation";
-import { environments, clusters, busyFleet, type Cluster } from "./fixtures";
+import { environments, type Cluster } from "./fixtures";
 import { PlanePage, Planes, planes, type Plane } from "./planes-preview";
 import {
   WorkspaceFleet,
@@ -30,6 +30,7 @@ import {
   sampleFleet,
 } from "./workspace-fleet";
 import { Setup } from "./workspace-setup";
+import { useWorkspaceSettings, WorkspaceSettings } from "./workspace-settings";
 import styles from "./dashboard.module.css";
 import workspace from "./workspace.module.css";
 
@@ -70,15 +71,14 @@ function route(initialPath: string) {
 function PlanesPreview({
   path,
   component,
-  scenario,
+  fleet,
   navigate,
 }: {
   path: string;
   component?: string;
-  scenario: Scenario;
+  fleet: Cluster[];
   navigate: (path: string) => void;
 }) {
-  const fleet = scenario === "Busy" ? busyFleet : clusters;
   const open = (row: Cluster) => navigate(clusterPath(row));
   const inspect = (plane: Plane, component?: string) =>
     navigate(
@@ -176,6 +176,7 @@ export function Workspace({
       ? "/fleet"
       : pathname;
   const [sample, setSample] = useState(scenario);
+  const settings = useWorkspaceSettings(sample);
   const rows = sampleFleet(sample);
   const available = !(
     ["Unreadable", "Loading", "Stale"] as Scenario[]
@@ -278,16 +279,27 @@ export function Workspace({
         <Setup
           path={path}
           scenario={sample}
-          local={role === "local"}
+          settings={
+            <WorkspaceSettings
+              settings={settings}
+              local={role === "local"}
+              scenario={sample}
+              retry={() => setSample("Normal")}
+            />
+          }
           retry={() => setSample("Normal")}
         />
       );
-    if (isPlanes)
+    if (isPlanes && available)
       return (
         <PlanesPreview
           component={params.get("component") ?? undefined}
           path={path}
-          scenario={sample}
+          fleet={rows.filter(
+            (row): row is Cluster =>
+              !row.mode &&
+              environments.some((name) => name === row.environment),
+          )}
           navigate={navigate}
         />
       );
