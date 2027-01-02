@@ -185,6 +185,11 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	require.ErrorAs(t, r.observeVersion(t.Context(), state), &failure)
 	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
 	assert.Equal(t, cluster.Name, state.Cluster)
+
+	state.Cluster = server.Name
+	state.Recovery.Cluster = ""
+	require.ErrorAs(t, r.observeVersion(t.Context(), state), &failure)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
 }
 
 // TestVersionRecoveryWithoutSource lets a recorded recovery finish after the old cluster disappears.
@@ -226,14 +231,15 @@ func TestLostRecoveryState(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		name        string
-		previous    bool
-		contract    bool
-		hasVersions bool
-		inProgress  bool
-		failed      bool
-		failedName  bool
-		missingHost bool
+		name         string
+		previous     bool
+		contract     bool
+		hasVersions  bool
+		inProgress   bool
+		failed       bool
+		failedName   bool
+		missingHost  bool
+		providerOnly bool
 	}{
 		{name: "unanswered recovery", previous: true, contract: true},
 		{name: "unanswered recovery with saved versions", previous: true, contract: true, hasVersions: true},
@@ -244,6 +250,10 @@ func TestLostRecoveryState(t *testing.T) {
 			hasVersions: true, failed: true, failedName: true,
 		},
 		{name: "completed answer names absent cluster", contract: true, hasVersions: true, missingHost: true},
+		{
+			name: "failure lost the recovery answer but kept the provider pointer", previous: true, contract: true,
+			hasVersions: true, failed: true, providerOnly: true,
+		},
 		{name: "missing contract", hasVersions: true},
 		{name: "both clusters without a contract", previous: true, hasVersions: true},
 	} {
@@ -257,6 +267,19 @@ func TestLostRecoveryState(t *testing.T) {
 			}
 			if tc.inProgress {
 				server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{RequestID: "rollback", Contract: server.Name}
+			}
+			if tc.providerOnly {
+				state := &components.Server{
+					DatabaseServer: server, Cluster: "orders-r1", SystemIdentifier: "replacement",
+					Recovery: &components.Recovery{
+						RequestID:       "rollback",
+						Contract:        server.Name,
+						Cluster:         "orders-r1",
+						PreviousCluster: server.Name,
+					},
+				}
+				require.NoError(t, state.WriteStatus())
+				server.Status.Recovery = nil
 			}
 			if tc.failedName {
 				state := &components.Server{
@@ -589,6 +612,35 @@ func TestVersionNameReleasedDuringBootstrap(t *testing.T) {
 	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 	require.NotNil(t, ready)
 	assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+}
+
+// TestVersionNameTakenDuringClaimCheck protects a cluster created while the operator checks storage.
+func TestVersionNameTakenDuringClaimCheck(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name}
+	c := versionClient(t, server)
+	r := versionReconciler(c)
+	standalone := &cnpgv1.Cluster{ObjectMeta: unownedClusterMeta(server)}
+	r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+		List: func(ctx context.Context, reader client.WithWatch, list client.ObjectList, opts ...client.ListOption) error {
+			if err := reader.List(ctx, list, opts...); err != nil {
+				return err
+			}
+			if _, ok := list.(*corev1.PersistentVolumeClaimList); ok && standalone.ResourceVersion == "" {
+				return reader.Create(ctx, standalone)
+			}
+
+			return nil
+		},
+	})
+	derived, err := r.readDerivedCluster(t.Context(), state)
+	require.NoError(t, err)
+	require.NotEmpty(t, standalone.ResourceVersion)
+	assert.NotEmpty(t, derived.taken)
+	assert.False(t, derived.absent)
 }
 
 // TestVersionForeignClusterWithdrawsContract protects clients even before the first data observation.

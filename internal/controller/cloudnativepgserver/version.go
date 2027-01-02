@@ -207,6 +207,12 @@ func (r *Reconciler) runningCluster(
 			return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", cluster.Name, server.Name)
 		}
 
+		// The provider can still name a failed replacement after the server
+		// loses the recovery outcome that identifies the previous cluster.
+		if server.Recovery == nil && cluster.Name != server.Name {
+			return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
+		}
+
 		// After status loss the original cluster can still be terminating
 		// while the contract points at its replacement.
 		if (server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero()) ||
@@ -286,7 +292,7 @@ func (r *Reconciler) clusterForContract(
 		return nil, nil
 	}
 	if ownedByServer(server, cluster) {
-		if !cluster.DeletionTimestamp.IsZero() && name != components.ClusterName(server) {
+		if !cluster.DeletionTimestamp.IsZero() {
 			return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
 		}
 

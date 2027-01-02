@@ -347,23 +347,27 @@ func (r *Reconciler) readDerivedCluster(
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
 
 	var cluster cnpgv1.Cluster
-	if err := r.APIReader.Get(ctx, key, &cluster); err != nil {
-		if apierrors.IsNotFound(err) {
-			// A foreign cluster can give up the name but leave its data
-			// between the first read and this one.
-			if server.Status.Version == "" {
-				if err := r.checkNewServer(ctx, server, false); err != nil {
-					return derivedCluster{}, err
-				}
-			} else if !cutOver(server) {
-				if err := r.checkOtherClusters(ctx, server, ""); err != nil {
-					return derivedCluster{}, err
-				}
+	err := r.APIReader.Get(ctx, key, &cluster)
+	if apierrors.IsNotFound(err) {
+		// A foreign cluster can give up the name but leave its data
+		// between the first read and this one.
+		if server.Status.Version == "" {
+			if err := r.checkNewServer(ctx, server, false); err != nil {
+				return derivedCluster{}, err
 			}
-
-			return derivedCluster{absent: true}, nil
+		} else if !cutOver(server) {
+			if err := r.checkOtherClusters(ctx, server, ""); err != nil {
+				return derivedCluster{}, err
+			}
 		}
 
+		// Another cluster can take the name during the storage checks.
+		err = r.APIReader.Get(ctx, key, &cluster)
+		if apierrors.IsNotFound(err) {
+			return derivedCluster{absent: true}, nil
+		}
+	}
+	if err != nil {
 		return derivedCluster{}, fmt.Errorf("reading the CloudNativePG cluster %s: %w", key, err)
 	}
 
