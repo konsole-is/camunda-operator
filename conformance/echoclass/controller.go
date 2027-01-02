@@ -455,14 +455,25 @@ func (r *reconciler[S, C, K]) serveForeign(ctx context.Context, server S) (ctrl.
 	return requeueOnConflict(r.client.Status().Update(ctx, server))
 }
 
-// cleanUp deletes the Secret of server and each contract that it published.
+// cleanUp deletes the Secrets of server and each contract that it published.
 // DefectLeavesContract keeps the contracts.
 func (r *reconciler[S, C, K]) cleanUp(ctx context.Context, server S) error {
-	secret := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Namespace: server.GetNamespace(), Name: secretName(server)},
-	}
-	if err := r.client.Delete(ctx, secret); client.IgnoreNotFound(err) != nil {
-		return fmt.Errorf("deleting the Secret %s: %w", secret.Name, err)
+	for _, secret := range r.secrets(server) {
+		key := client.ObjectKeyFromObject(secret)
+		var live corev1.Secret
+		if err := r.apiReader.Get(ctx, key, &live); err != nil {
+			if apierrors.IsNotFound(err) {
+				continue
+			}
+			return fmt.Errorf("reading the Secret %s: %w", key, err)
+		}
+		if !metav1.IsControlledBy(&live, server) {
+			continue
+		}
+		guard := client.Preconditions{UID: &live.UID, ResourceVersion: &live.ResourceVersion}
+		if err := r.client.Delete(ctx, secret, guard); client.IgnoreNotFound(err) != nil {
+			return fmt.Errorf("deleting the Secret %s: %w", secret.Name, err)
+		}
 	}
 
 	if r.opts.Defect == DefectLeavesContract {
@@ -519,8 +530,10 @@ func (r *reconciler[S, C, K]) serve(ctx context.Context, server S, class C) (met
 		return ready, nil
 	}
 
-	if err := r.apply(ctx, r.secret(server)); err != nil {
-		return ready, err
+	for _, secret := range r.secrets(server) {
+		if err := r.applySecret(ctx, server, secret); err != nil {
+			return ready, err
+		}
 	}
 
 	status := r.kind.serverStatus(server)
@@ -571,9 +584,28 @@ func (r *reconciler[S, C, K]) deleteOldContract(ctx context.Context, server S, o
 	return nil
 }
 
-// secret is the Secret with the credentials of server.
-func (r *reconciler[S, C, K]) secret(server S) *corev1.Secret {
-	return &corev1.Secret{
+func (r *reconciler[S, C, K]) applySecret(ctx context.Context, server S, desired *corev1.Secret) error {
+	key := client.ObjectKeyFromObject(desired)
+	var live corev1.Secret
+	err := r.apiReader.Get(ctx, key, &live)
+	switch {
+	case apierrors.IsNotFound(err):
+		live = *desired.DeepCopy()
+		if err := r.client.Create(ctx, &live, client.FieldOwner(fieldManager)); err != nil {
+			return fmt.Errorf("reserving the Secret %s: %w", key, err)
+		}
+	case err != nil:
+		return fmt.Errorf("reading the Secret %s: %w", key, err)
+	case !metav1.IsControlledBy(&live, server):
+		return fmt.Errorf("the server does not control Secret %s", key)
+	}
+	desired.UID, desired.ResourceVersion = live.UID, live.ResourceVersion
+
+	return r.apply(ctx, desired)
+}
+
+func (r *reconciler[S, C, K]) secrets(server S) []*corev1.Secret {
+	admin := &corev1.Secret{
 		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Secret"},
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace:       server.GetNamespace(),
@@ -582,6 +614,20 @@ func (r *reconciler[S, C, K]) secret(server S) *corev1.Secret {
 		},
 		Data: r.kind.secretData(server),
 	}
+	if r.opts.Kind != KindDatabase {
+		return []*corev1.Secret{admin}
+	}
+
+	ca := admin.DeepCopy()
+	ca.Name = caName(server)
+	ca.Data = map[string][]byte{caKey: publicCA}
+	ca.Immutable = new(true)
+
+	return []*corev1.Secret{admin, ca}
+}
+
+func caName(server client.Object) string {
+	return server.GetName() + "-ca"
 }
 
 func secretName(server client.Object) string {

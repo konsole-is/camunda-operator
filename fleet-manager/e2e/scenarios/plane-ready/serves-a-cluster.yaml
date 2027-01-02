@@ -5726,6 +5726,7 @@ metadata:
           f:name: {}
           f:passwordKey: {}
           f:usernameKey: {}
+        f:caSecretRef: {}
         f:engine: {}
         f:host: {}
         f:port: {}
@@ -5760,6 +5761,9 @@ spec:
     name: postgres-admin
     passwordKey: password
     usernameKey: username
+  caSecretRef:
+    key: ca.crt
+    name: postgres-ca
   engine: postgres
   host: 127.0.0.1
   port: 1
@@ -8700,6 +8704,13 @@ metadata:
               f:minimum: {}
               f:title: {}
               f:type: {}
+            f:objectStorageRef:
+              .: {}
+              f:description: {}
+              f:maxLength: {}
+              f:pattern: {}
+              f:title: {}
+              f:type: {}
             f:overrides:
               .: {}
               f:description: {}
@@ -8790,6 +8801,14 @@ metadata:
               f:minLength: {}
               f:title: {}
               f:type: {}
+            f:retentionDays:
+              .: {}
+              f:description: {}
+              f:format: {}
+              f:maximum: {}
+              f:minimum: {}
+              f:title: {}
+              f:type: {}
             f:size:
               .: {}
               f:description: {}
@@ -8842,6 +8861,7 @@ metadata:
               f:type: {}
           f:required: {}
           f:type: {}
+          f:x-kubernetes-validations: {}
         f:sections: {}
         f:serviceAccount:
           f:name: {}
@@ -8928,6 +8948,13 @@ spec:
         minimum: 1
         title: Instances
         type: integer
+      objectStorageRef:
+        description: The name of an ObjectStorageConfig in the namespace of the claim.
+          Set it with retentionDays to archive the whole server.
+        maxLength: 253
+        pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+        title: Backup storage
+        type: string
       overrides:
         description: The values of the claim that replace the values of the registration.
           The parameters merge by name.
@@ -9053,6 +9080,14 @@ spec:
         minLength: 1
         title: Release
         type: string
+      retentionDays:
+        description: How many days into the past a point-in-time restore can reach.
+          Set it with objectStorageRef.
+        format: int32
+        maximum: 36500
+        minimum: 1
+        title: Retention
+        type: integer
       size:
         description: The size of each instance, as spec.size of a DatabaseServer.
           A class that runs pods reads resources, and a class that orders a managed
@@ -9097,6 +9132,9 @@ spec:
     - class
     - releaseRef
     type: object
+    x-kubernetes-validations:
+    - message: Set objectStorageRef and retentionDays together.
+      rule: has(self.objectStorageRef) == has(self.retentionDays)
   sections:
   - management-database
   serviceAccount:
@@ -13186,6 +13224,26 @@ metadata:
   name: postgres-admin
   namespace: platform
   uid: bdd29a7b-3343-5b4d-92aa-b54ad9f7fdd7
+type: Opaque
+---
+apiVersion: v1
+data:
+  ca.crt: c2NlbmFyaW8=
+kind: Secret
+metadata:
+  creationTimestamp: "2026-01-01T00:00:00Z"
+  managedFields:
+  - apiVersion: v1
+    fieldsType: FieldsV1
+    fieldsV1:
+      f:stringData:
+        f:ca.crt: {}
+    manager: kubectl
+    operation: Apply
+    time: "2026-01-01T00:00:00Z"
+  name: postgres-ca
+  namespace: platform
+  uid: a2b6d7a2-967d-5a2d-ad37-ca2fb706011a
 type: Opaque
 ---
 apiVersion: v1

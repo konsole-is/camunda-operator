@@ -20,6 +20,8 @@ package databaseserverconfig
 
 import (
 	"context"
+	"crypto/x509"
+	"errors"
 	"fmt"
 	"time"
 
@@ -30,6 +32,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/validation"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -68,7 +71,7 @@ const (
 )
 
 // DatabaseServerConfigReconciler validates DatabaseServerConfig contracts. It
-// checks the admin credentials Secret reference, reaches the server with those
+// checks the CA bundle and admin credentials, reaches the server with those
 // credentials, and publishes the major version and the system identifier that
 // the server reports. It never provisions anything.
 type DatabaseServerConfigReconciler struct {
@@ -95,9 +98,8 @@ type DatabaseServerConfigReconciler struct {
 
 // Reconcile validates the contract against the live server and maintains its
 // Ready condition and the probed status fields. It never creates or mutates
-// other resources. If the last probe is fresh, the reconcile writes nothing
-// new. The status update is then a no-op on the server and wakes no watch.
-// The requeue sets the probe cadence, not a status-write loop.
+// other resources. It checks the CA even when the last probe is fresh.
+// If the CA cannot be read, it reports the failure and returns the read error.
 func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	// Live, not cached. A cached copy can carry a resourceVersion that the
 	// server has moved past, and the status write of that copy conflicts.
@@ -112,7 +114,7 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 	}
 
 	cond, next, err := r.validate(ctx, &cfg)
-	if err != nil {
+	if err != nil && cond.Type == "" {
 		return ctrl.Result{}, err
 	}
 
@@ -122,19 +124,17 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 		ctx,
 		component.ReconcileContext{Client: r.Client, Metrics: r.Metrics, Owner: &cfg},
 		ctrl.Result{RequeueAfter: next},
-		nil,
+		err,
 	)
 }
 
-// validate runs the documented checks of the contract and returns the Ready
-// condition and the time until the next check. If the admin credentials do
-// not resolve, the reason is MissingSecret. If the server does not answer
-// them, the reason is ConnectionFailed and the next check is after
-// connectionRetryInterval. When the server answers, the reason is Healthy and
-// validate records the version and the system identifier on cfg. If the probe is still
-// fresh for the current spec and Secret, validate does not repeat it. The
-// recorded Ready stands and the requeue is the remaining part of the
-// interval. It returns an error only for transient API failures.
+// validate returns the Ready condition and the time until the next check.
+// A missing CA reference or an unreadable or invalid bundle reports InvalidReference.
+// MissingSecret means a Secret or key is missing or the CA Secret is being deleted.
+// A failed connection reports ConnectionFailed and retries after connectionRetryInterval.
+// A successful probe reports Healthy and records the version and system identifier on cfg.
+// A fresh probe keeps its Ready condition while the CA remains valid.
+// A Secret read error other than NotFound goes back to the caller.
 func (r *DatabaseServerConfigReconciler) validate(
 	ctx context.Context,
 	cfg *v1.DatabaseServerConfig,
@@ -161,6 +161,30 @@ func (r *DatabaseServerConfigReconciler) validate(
 		cfg.Status.ProbedSecretVersion = ""
 	}
 
+	failure, checkAt, err := r.validateCA(ctx, cfg)
+	if failure != nil {
+		var next time.Duration
+		if !checkAt.IsZero() {
+			next = max(time.Second, time.Until(checkAt))
+		}
+		return conditions.Failed(cfg, failure), next, err
+	}
+
+	ready, next, err := r.validateCredentials(ctx, cfg)
+	if err != nil {
+		return ready, 0, err
+	}
+	// A missing credential waits for a watch event, but the CA still has an expiry.
+	if expiry := max(time.Second, time.Until(checkAt)); next == 0 || expiry < next {
+		next = expiry
+	}
+	return ready, next, nil
+}
+
+func (r *DatabaseServerConfigReconciler) validateCredentials(
+	ctx context.Context,
+	cfg *v1.DatabaseServerConfig,
+) (metav1.Condition, time.Duration, error) {
 	ref := cfg.Spec.AdminCredentialsSecretRef
 
 	secret, msg, err := secretref.Get(
@@ -216,6 +240,70 @@ func (r *DatabaseServerConfigReconciler) validate(
 		"Reached the server. It runs PostgreSQL "+major,
 		cfg.Generation,
 	), probeInterval, nil
+}
+
+func (r *DatabaseServerConfigReconciler) validateCA(
+	ctx context.Context,
+	cfg *v1.DatabaseServerConfig,
+) (*conditions.PreCheckFailure, time.Time, error) {
+	ref := cfg.Spec.CASecretRef
+	endpoint := probedEndpoint(cfg)
+	if ref == nil {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "Set spec.caSecretRef to the Secret and key with the CA certificates for " + endpoint,
+		}, time.Time{}, nil
+	}
+
+	if len(validation.IsDNS1123Subdomain(ref.Name)) > 0 || len(validation.IsConfigMapKey(ref.Key)) > 0 {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "Set spec.caSecretRef to a valid local Secret name and key for " + endpoint,
+		}, time.Time{}, nil
+	}
+
+	key := client.ObjectKey{Namespace: cfg.Namespace, Name: ref.Name}
+	secret, msg, err := secretref.Get(ctx, r.APIReader, key, ref.Key)
+	if err != nil {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("Cannot read the CA for %s. Check access to Secret %s key %q", endpoint, key, ref.Key),
+		}, time.Time{}, fmt.Errorf("reading the server CA Secret %s: %w", key, err)
+	}
+	if msg == "" && !secret.DeletionTimestamp.IsZero() {
+		msg = fmt.Sprintf("Secret %s is being deleted", key)
+	}
+	if msg != "" {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonMissingSecret,
+			Message: "CA for " + endpoint + ": " + msg,
+		}, time.Time{}, nil
+	}
+
+	roots, err := v1.ParsePostgresCA(secret.Data[ref.Key])
+	if err != nil {
+		// The Secret does not change when a CA becomes valid.
+		var next time.Time
+		var invalid x509.CertificateInvalidError
+		if errors.As(err, &invalid) && invalid.Reason == x509.Expired {
+			next = invalid.Cert.NotBefore
+		}
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: fmt.Sprintf("CA for %s in Secret %s key %q: %v", endpoint, key, ref.Key, err),
+		}, next, nil
+	}
+
+	// A later expiry can belong to a CA that only permits client authentication.
+	now := time.Now()
+	var expires time.Time
+	for _, root := range roots {
+		if !now.Before(root.NotBefore) && !now.After(root.NotAfter) &&
+			(expires.IsZero() || root.NotAfter.Before(expires)) {
+			expires = root.NotAfter
+		}
+	}
+	return nil, expires, nil
 }
 
 // probeIsFresh reports whether the recorded probe still stands for cfg as it
@@ -332,9 +420,12 @@ func (r *DatabaseServerConfigReconciler) SetupWithManager(mgr ctrl.Manager) erro
 		context.Background(), &v1.DatabaseServerConfig{},
 		databaseServerConfigSecretRefsField, func(o client.Object) []string {
 			cfg := o.(*v1.DatabaseServerConfig)
-			return []string{
-				refindex.NamespacedKey(cfg.Namespace, cfg.Spec.AdminCredentialsSecretRef.Name),
+			keys := []string{refindex.NamespacedKey(cfg.Namespace, cfg.Spec.AdminCredentialsSecretRef.Name)}
+			if ref := cfg.Spec.CASecretRef; ref != nil {
+				keys = append(keys, refindex.NamespacedKey(cfg.Namespace, ref.Name))
 			}
+
+			return keys
 		},
 	); err != nil {
 		return err

@@ -132,7 +132,7 @@ The operator serves the requests of seven [built-in registrations](pluginregistr
 | `existing-search` | `name` (required): a `SearchConfig` | none | `storage`, with `search` |
 | `existing-database` | `name` (required): a `DatabaseConfig` | none | `storage`, with `database` |
 | `existing-database-configs` | `keycloak`, `identity`, `webModeler`: `DatabaseConfig` names, `databases` | none | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each name that you set for a listed component |
-| `management-database-server` | `class` and `releaseRef` (required), `databases`, `size`, `instances`, `storageSize`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
+| `management-database-server` | `class` and `releaseRef` (required), `databases`, `size`, `instances`, `storageSize`, `objectStorageRef`, `retentionDays`, `parameters`, `overrides`: `size`, `instances`, `storageSize`, `parameters` | `storageClassName` | `keycloakDatabaseConfig`, `identityDatabaseConfig`, `webModelerDatabaseConfig`, one for each listed component |
 
 The operator serves a request only when its label `plugins.camunda.io/registration` and `spec.registration` name the same built-in registration. A request that already holds the finalizer `plugins.camunda.io/cleanup` stays served after a change of the label, so that its deletion completes.
 
@@ -482,9 +482,15 @@ spec:
           cpu: 250m
           memory: 512Mi
     storageSize: 8Gi
+    objectStorageRef: my-backup-bucket
+    retentionDays: 7
     databases: [keycloak, identity]
   # ... the rest of your request
 ```
+
+For [continuous backups](camundamanagementclusterclaim.md#continuous-backups), the claim resolves the bucket choice through its saved `Environment` policy. The example uses the `ObjectStorageConfig` named `my-backup-bucket` in `my-plane-ns`. The plugin sets `spec.backupStorage.objectStorageRef` and `spec.pitr.retentionDays` on the same `DatabaseServer`. It keeps the server and its data.
+
+Omit both parameters to leave backups off. A partial pair or a retention outside 1 to 36500 days gives `InvalidParameters`. Check [archive readiness](databaseserver.md#readiness-of-the-archive) on the server. `OutputsReady` only tells you when the database configs exist.
 
 `class` names the [DatabaseServerClass](databaseserverclass.md) of the server. The class `cloudnative-pg` needs `size`, with `resources`, and `storageSize`. The claim supplies `releaseRef`. It names the [management release](camundamanagementrelease.md) that supplies the PostgreSQL major. The request writes that name to `spec.managementReleaseRef` of the server. The old `version` parameter gives `InvalidParameters`. `size`, `instances`, and `storageSize` set the size of the server, and `overrides` replaces each of them. `parameters` and `overrides.parameters` set the PostgreSQL parameters of the server. See [PostgreSQL parameters of a built-in server](#postgresql-parameters-of-a-built-in-server). `databases` lists the components that get a database: `keycloak`, `identity`, and `webModeler`. The input `storageClassName` sets `spec.storage.className` of the server. The claim fills it from the `volume-encryption` section. Without it, the class of the server decides.
 

@@ -438,7 +438,7 @@ export function pointInTimeConfirm(
           ? "The operator does not roll the database server back. Suspend the cluster, so that it writes nothing more to the database. Then roll the server back to this time before you confirm."
           : "The operator does not roll the database server back. Roll it back to this time before you confirm.",
         "A rollback also undoes a database on the server that no Database resource describes. Roll back only a server that holds no such database.",
-        `If the provider creates a new instance for the rollback, for example Amazon RDS, set host on DatabaseServerConfig ${manual.serverConfig} to the new instance first.`,
+        `If the provider creates a new instance, update host on DatabaseServerConfig ${manual.serverConfig} before you confirm. If its CA differs, save the public CA certificates in a new Secret in the same namespace. Update host and caSecretRef together.`,
         "The restore reads the database as it stands. It deletes the broker volumes and creates them again from the Zeebe backup that covers the point.",
       ]
     : [

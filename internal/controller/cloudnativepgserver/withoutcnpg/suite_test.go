@@ -103,5 +103,39 @@ var _ = Describe("DatabaseServer without the CloudNativePG CRDs", func() {
 		var contract v1.DatabaseServerConfig
 		err := k8sClient.Get(ctx, client.ObjectKey{Namespace: "default", Name: "camunda"}, &contract)
 		Expect(err).To(HaveOccurred(), "no contract is published without CloudNativePG")
+
+		By("withdrawing trust from a contract left by an earlier installation")
+		previous := &v1.DatabaseServerConfig{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: server.Spec.DatabaseServerConfig, Namespace: server.Namespace,
+				OwnerReferences: []metav1.OwnerReference{
+					*metav1.NewControllerRef(server, v1.GroupVersion.WithKind("DatabaseServer")),
+				},
+			},
+			Spec: v1.DatabaseServerConfigSpec{
+				Engine:                    v1.DatabaseEnginePostgres,
+				Host:                      "camunda-rw.default.svc",
+				Port:                      5432,
+				AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{Name: "camunda-superuser"},
+				CASecretRef:               &v1.LocalSecretKeyRef{Name: "camunda-public-ca", Key: "ca.crt"},
+			},
+		}
+		Expect(k8sClient.Create(ctx, previous)).To(Succeed())
+		Eventually(func(g Gomega) {
+			var held v1.DatabaseServerConfig
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(previous), &held)).To(Succeed())
+			g.Expect(held.Spec.CASecretRef).To(BeNil())
+			g.Expect(held.Spec.Host).To(Equal(previous.Spec.Host))
+			g.Expect(held.Spec.AdminCredentialsSecretRef).To(Equal(previous.Spec.AdminCredentialsSecretRef))
+
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+			for _, name := range []string{v1.ConditionReady, v1.ConditionContractReady} {
+				condition := meta.FindStatusCondition(latest.Status.Conditions, name)
+				g.Expect(condition).NotTo(BeNil())
+				g.Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+				g.Expect(condition.Reason).To(Equal(v1.ReasonCNPGNotInstalled))
+			}
+		}, envtest.Timeout, envtest.Interval).Should(Succeed())
 	})
 })

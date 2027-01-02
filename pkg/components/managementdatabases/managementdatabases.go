@@ -48,6 +48,8 @@ type Values struct {
 	// StorageClassName is the StorageClass of the server volumes. Nil leaves
 	// the choice to the class.
 	StorageClassName *string
+	// Archive configures continuous backups of the whole server. Nil disables them.
+	Archive *Archive
 	// Parameters are the PostgreSQL parameters of the server. Nil sets none,
 	// so the server runs the defaults of its class.
 	Parameters map[string]string
@@ -58,8 +60,16 @@ type Values struct {
 	Labels map[string]string
 }
 
-// Server returns the DatabaseServer of v. It sets no storage when v has no
-// storage size and no storage class.
+// Archive pairs a local backup destination with a recovery window.
+type Archive struct {
+	// ObjectStorageRef names an ObjectStorageConfig in the namespace of the plane.
+	ObjectStorageRef string
+	// RetentionDays is the recovery window in days, from 1 to 36500.
+	RetentionDays int32
+}
+
+// Server returns the DatabaseServer of the plane. It sets volume storage
+// only for a size or class and point-in-time recovery only for an archive.
 func Server(v Values) *v1.DatabaseServer {
 	server := &v1.DatabaseServer{
 		ObjectMeta: metav1.ObjectMeta{Name: v.Server, Namespace: v.Namespace, Labels: v.Labels},
@@ -74,6 +84,11 @@ func Server(v Values) *v1.DatabaseServer {
 	}
 	if v.StorageSize != nil || v.StorageClassName != nil {
 		server.Spec.Storage = &v1.ServerStorage{Size: v.StorageSize, ClassName: v.StorageClassName}
+	}
+
+	if v.Archive != nil {
+		server.Spec.BackupStorage = &v1.ServerBackupStorage{ObjectStorageRef: v.Archive.ObjectStorageRef}
+		server.Spec.PITR = &v1.DatabaseServerPITR{RetentionDays: v.Archive.RetentionDays}
 	}
 
 	return server

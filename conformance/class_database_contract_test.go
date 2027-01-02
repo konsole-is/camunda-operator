@@ -17,7 +17,11 @@ limitations under the License.
 package conformance
 
 import (
+	"encoding/pem"
 	"testing"
+
+	"github.com/stretchr/testify/require"
+	"k8s.io/client-go/util/cert"
 
 	"github.com/stretchr/testify/assert"
 	corev1 "k8s.io/api/core/v1"
@@ -53,6 +57,7 @@ func servedContract() (*v1.DatabaseServer, *v1.DatabaseServerConfig, *corev1.Sec
 			Engine:                    v1.DatabaseEnginePostgres,
 			Host:                      "orders-pg.example.com",
 			Port:                      5432,
+			CASecretRef:               &v1.LocalSecretKeyRef{Name: "orders-ca", Key: "ca.crt"},
 			AdminCredentialsSecretRef: v1.LocalCredentialsSecretRef{Name: "orders-pg-admin"},
 			PITR: &v1.PITRCapability{
 				Enabled:             true,
@@ -69,6 +74,45 @@ func servedContract() (*v1.DatabaseServer, *v1.DatabaseServerConfig, *corev1.Sec
 	return server, contract, secret
 }
 
+// TestClassContractRequiresPublicCA requires a separate Secret with only the public CA bundle.
+func TestClassContractRequiresPublicCA(t *testing.T) {
+	t.Parallel()
+
+	server, contract, _ := servedContract()
+	chain, key, err := cert.GenerateSelfSignedCertKey(contract.Spec.Host, nil, nil)
+	require.NoError(t, err)
+	_, ca := pem.Decode(chain)
+	ref := contract.Spec.CASecretRef
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{Name: ref.Name, Namespace: contract.Namespace},
+		Data:       map[string][]byte{ref.Key: ca},
+	}
+	assert.NoError(t, checkPublicCA(ref, secret))
+	terminating := secret.DeepCopy()
+	terminating.DeletionTimestamp = new(metav1.Now())
+	assert.ErrorContains(t, checkPublicCA(ref, terminating), ref.Name)
+	contract.Spec.AdminCredentialsSecretRef = v1.LocalCredentialsSecretRef{
+		Name: ref.Name, UsernameKey: ref.Key, PasswordKey: ref.Key,
+	}
+	assert.Contains(
+		t, contractProblems(server, contract, secret),
+		"caSecretRef and adminCredentialsSecretRef must name separate Secrets",
+	)
+	assert.ErrorContains(t, checkPublicCA(nil, secret), "caSecretRef")
+	assert.ErrorContains(t, checkPublicCA(ref, nil), ref.Name)
+
+	secret.Data["ca.key"] = key
+	assert.ErrorContains(t, checkPublicCA(ref, secret), ref.Name)
+	delete(secret.Data, "ca.key")
+	secret.Data[ref.Key] = []byte("sensitive")
+	err = checkPublicCA(ref, secret)
+	require.ErrorContains(t, err, ref.Key)
+	assert.NotContains(t, err.Error(), "sensitive")
+	delete(secret.Data, ref.Key)
+	assert.ErrorContains(t, checkPublicCA(ref, secret), ref.Key)
+}
+
+// TestContractProblemsAcceptsTheContractOfTheGuide checks the documented provider example.
 func TestContractProblemsAcceptsTheContractOfTheGuide(t *testing.T) {
 	server, contract, secret := servedContract()
 

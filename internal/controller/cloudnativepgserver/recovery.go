@@ -766,6 +766,18 @@ func (r *Reconciler) advanceRecovery(
 		return true, err
 	}
 
+	if !hasRecoveryIdentity(&recovered) {
+		return true, nil
+	}
+
+	replacement := server.DeepCopy()
+	replacement.Cluster = recovered.Name
+	replacement.SystemIdentifier = recovered.Status.SystemID
+	ca, err := r.recoveryCA(ctx, replacement, &recovered)
+	if err != nil || ca == nil {
+		return true, err
+	}
+
 	previous, err := r.clusterOrNil(ctx, server.Namespace, server.Cluster)
 	if err != nil {
 		return true, err
@@ -849,17 +861,16 @@ func (r *Reconciler) completeRecovery(
 		return true, err
 	}
 
-	if contract.Spec.Host != components.ReadWriteHost(server) ||
-		contract.Status.ObservedGeneration != contract.Generation ||
-		recovered.Status.SystemID == "" ||
-		recovered.Status.PGDataImageInfo == nil || recovered.Status.PGDataImageInfo.MajorVersion == 0 {
+	if !hasRecoveryIdentity(&recovered) {
 		return true, nil
 	}
-	waiting, err := r.awaitRecoveryProbe(ctx, server, contract)
-	if waiting || err != nil {
+	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, &recovered); waiting || err != nil {
 		return waiting, err
 	}
-	if err := checkProbedIdentity(contract, &recovered); err != nil {
+
+	if err := r.answerRecovery(
+		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
+	); err != nil {
 		return false, err
 	}
 
@@ -873,34 +884,46 @@ func (r *Reconciler) completeRecovery(
 	// base backup whenever CloudNativePG gets to it, so its own record can
 	// already be open here, and closing it leaves the server with an archive
 	// that no restore can reach.
-	closeArchiveRecord(server, server.Recovery.PreviousCluster, metav1.Now())
-
-	if err := r.answerRecovery(
-		ctx, server, contract, request, v1.RecoveryResultCompleted, "",
-	); err != nil {
-		return false, err
-	}
+	closeArchiveRecord(server, server.Recovery.PreviousCluster, *server.Recovery.CompletedAt)
 
 	return r.removeSupersededCluster(ctx, server)
 }
 
-// Publishing an outcome changes the generation without changing the endpoint.
-// Only the probe record ties both PostgreSQL values to the current connection.
-func (r *Reconciler) awaitRecoveryProbe(
+// awaitRecoveryEndpoint publishes the verified CA and checks the live probe
+// before completion or deletion. A failed CA check can leave the last identity
+// in status, so both Ready and the probe must describe the current endpoint.
+func (r *Reconciler) awaitRecoveryEndpoint(
 	ctx context.Context,
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
+	cluster *cnpgv1.Cluster,
 ) (bool, error) {
-	if contract == nil || !contract.DeletionTimestamp.IsZero() || !contract.ProbedForCurrentSpec() ||
-		!meta.IsStatusConditionTrue(contract.Status.Conditions, v1.ConditionReady) ||
+	if contract == nil || !contract.DeletionTimestamp.IsZero() || contract.Spec.CASecretRef == nil ||
+		!matchesEndpoint(server, contract.Spec) || !contract.ProbedForCurrentSpec() ||
+		contract.Status.ObservedGeneration != contract.Generation ||
 		contract.Status.SystemIdentifier == "" || contract.Status.ServerVersion == "" {
 		return true, nil
 	}
-
-	ref := contract.Spec.AdminCredentialsSecretRef
-	if ref.Name != components.SuperuserSecretName(server) {
+	ready := meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady)
+	if ready == nil || ready.Status != metav1.ConditionTrue || ready.ObservedGeneration != contract.Generation {
 		return true, nil
 	}
+	if err := checkProbedIdentity(contract, cluster); err != nil {
+		return false, err
+	}
+
+	public, err := r.recoveryCA(ctx, server, cluster)
+	if err != nil || public == nil || *contract.Spec.CASecretRef != *public {
+		return true, err
+	}
+	live, err := r.recoveryContract(ctx, server, contract.Name)
+	if err != nil || live == nil || live.UID != contract.UID || live.ResourceVersion != contract.ResourceVersion ||
+		!live.DeletionTimestamp.IsZero() || !matchesEndpoint(server, live.Spec) ||
+		live.Spec.CASecretRef == nil || *live.Spec.CASecretRef != *public {
+		return true, err
+	}
+
+	ref := live.Spec.AdminCredentialsSecretRef
 	key := types.NamespacedName{Namespace: server.Namespace, Name: ref.Name}
 	secret, missing, err := secretref.Get(ctx, r.APIReader, key, ref.UsernameKey, ref.PasswordKey)
 	if err != nil {
@@ -908,7 +931,7 @@ func (r *Reconciler) awaitRecoveryProbe(
 	}
 
 	return missing != "" || !secret.DeletionTimestamp.IsZero() ||
-		secret.ResourceVersion != contract.Status.ProbedSecretVersion, nil
+		secret.ResourceVersion != live.Status.ProbedSecretVersion, nil
 }
 
 func checkProbedIdentity(contract *v1.DatabaseServerConfig, cluster *cnpgv1.Cluster) error {
@@ -1146,9 +1169,21 @@ func (r *Reconciler) deleteRecoverySource(
 	if contract != nil && contract.Spec.Host != components.ReadWriteHost(server) {
 		return false, uncertainVersion("DatabaseServerConfig %q names a different endpoint", contract.Name)
 	}
-	waiting, err := r.awaitRecoveryProbe(ctx, server, contract)
+	current, err := r.clusterOrNil(ctx, server.Namespace, components.ClusterName(server))
 	if err != nil {
 		return false, err
+	}
+	if current == nil {
+		return false, uncertainVersion("The recovered Cluster %q is missing", server.Cluster)
+	}
+	if err := verifyRecoveryCluster(server, current, record.ClusterUID, server.SystemIdentifier); err != nil {
+		return false, err
+	}
+	if phase, failing := cnpgcluster.Failing(current); failing {
+		return false, uncertainVersion("CloudNativePG reports %q for the recovered Cluster %q", phase, current.Name)
+	}
+	if waiting, err := r.awaitRecoveryEndpoint(ctx, server, contract, current); waiting || err != nil {
+		return waiting, err
 	}
 
 	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)
@@ -1163,25 +1198,6 @@ func (r *Reconciler) deleteRecoverySource(
 	); err != nil {
 		return false, err
 	}
-	current, err := r.clusterOrNil(ctx, server.Namespace, components.ClusterName(server))
-	if err != nil {
-		return false, err
-	}
-	if current == nil {
-		return false, uncertainVersion("The recovered Cluster %q is missing", server.Cluster)
-	}
-	if err := verifyRecoveryCluster(server, current, record.ClusterUID, server.SystemIdentifier); err != nil {
-		return false, err
-	}
-	if phase, failing := cnpgcluster.Failing(current); failing {
-		return false, uncertainVersion("CloudNativePG reports %q for the recovered Cluster %q", phase, current.Name)
-	}
-	if waiting {
-		return true, nil
-	}
-	if err := checkProbedIdentity(contract, current); err != nil {
-		return false, err
-	}
 
 	return false, r.deleteVerifiedCluster(ctx, previous)
 }
@@ -1194,10 +1210,14 @@ func (r *Reconciler) deleteVerifiedCluster(ctx context.Context, cluster *cnpgv1.
 	return nil
 }
 
+func hasRecoveryIdentity(cluster *cnpgv1.Cluster) bool {
+	data := cluster.Status.PGDataImageInfo
+	return cluster.Status.SystemID != "" && data != nil && data.MajorVersion > 0
+}
+
 func verifyRecoveryCluster(server *components.Server, cluster *cnpgv1.Cluster, uid types.UID, systemID string) error {
 	if !ownedByServer(server, cluster) || !cluster.DeletionTimestamp.IsZero() || uid == "" || cluster.UID != uid ||
-		systemID == "" || cluster.Status.SystemID != systemID ||
-		cluster.Status.PGDataImageInfo == nil || cluster.Status.PGDataImageInfo.MajorVersion == 0 {
+		!hasRecoveryIdentity(cluster) || cluster.Status.SystemID != systemID {
 		return uncertainVersion("Cannot verify the identity or data directory of Cluster %q", cluster.Name)
 	}
 
@@ -1325,11 +1345,8 @@ func (r *Reconciler) publishRecoveryOutcome(
 		return err
 	}
 
-	// The patch names the uid of the contract that was read, so an object
-	// created under that name since is refused rather than answered. The
-	// refusal comes back as an error, and the next look reads the object that
-	// is there: recoveryContract publishes on it when this server owns it, and
-	// leaves it alone when it does not.
+	// A cached contract can still name a withdrawn CA. A conflict keeps
+	// the original cluster until the controller rechecks the contract.
 	//nolint:staticcheck // the operator applies through the deprecated client.Apply patch
 	if err := r.Patch(
 		ctx, patch, client.Apply, components.RecoveryFieldManager, client.ForceOwnership,

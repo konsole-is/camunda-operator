@@ -41,6 +41,8 @@ import (
 type derivedCluster struct {
 	// A numeric tag can have leading zeros. Changing its spelling triggers a rollout.
 	imageTag string
+	// cluster is nil unless this server controls it.
+	cluster *cnpgv1.Cluster
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -51,6 +53,13 @@ type derivedCluster struct {
 	// belongs to somebody else carries none: its uploads are not this
 	// server's archive.
 	outage *components.ArchiveOutage
+}
+
+func cnpgNotInstalled() *conditions.PreCheckFailure {
+	return &conditions.PreCheckFailure{
+		Reason:  v1.ReasonCNPGNotInstalled,
+		Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
+	}
 }
 
 // reportPreCheckFailure marks Ready and, for ClusterTaken, ClusterReady. It returns transient errors for retry.
@@ -80,8 +89,9 @@ func reportPreCheckFailure(server *components.Server, err error) error {
 // Conflicting evidence gives PostgresVersionUncertain. The caller must
 // withdraw a *foreignEndpoint. Other errors need a retry.
 //
-// If a suspended server still requests suspension, a missing bucket sets
-// holdForSuspension so the caller can keep the Suspended condition.
+// A bucket that stops resolving under a server whose instances are already
+// down sets holdForSuspension. The bucket alone does not end Suspended.
+// The caller still checks the CA of the published contract.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *components.Server,
@@ -90,10 +100,7 @@ func (r *Reconciler) preCheck(
 	var resolved resolvedSpec
 
 	if !r.cnpgInstalled {
-		return resolved, &conditions.PreCheckFailure{
-			Reason:  v1.ReasonCNPGNotInstalled,
-			Message: "CloudNativePG is not installed on this cluster. Install it, then restart the operator",
-		}
+		return resolved, cnpgNotInstalled()
 	}
 
 	// Not AcceptClass: a server never reads the size offers of its class, so
@@ -190,14 +197,6 @@ func (r *Reconciler) preCheck(
 		// that reads the archive the rollback asked for.
 		resolved.archive.HeldIdentity = server.Recovery.Archive.Identity
 	}
-
-	// After every hold above, because a held recovery keeps the server on the
-	// contract that the record names and the name is read for that contract.
-	taken, err := r.contractTaken(ctx, server, resolved.values)
-	if err != nil {
-		return resolved, err
-	}
-	resolved.contractTaken = taken
 
 	// Here rather than beside the read of the cluster, which waits for the
 	// recovery to settle status.provider.cluster. The ObjectStore is named after the
@@ -386,6 +385,7 @@ func (r *Reconciler) readDerivedCluster(
 		}
 
 		return derivedCluster{
+			cluster:  &cluster,
 			imageTag: imageTag(cluster.Spec.ImageName),
 			outage:   components.ArchiveOutageOf(&cluster, time.Now()),
 		}, nil

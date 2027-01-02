@@ -26,6 +26,7 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -192,6 +193,18 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(contract.Spec.PITR.Recovery).To(Equal(v1.RecoveryModeOperator))
 		Expect(contract.Spec.PITR.RetentionPeriodDays).To(HaveValue(BeEquivalentTo(dsRetentionDays)))
 
+		By("reading only public CA certificates from the published Secret")
+		ref := contract.Spec.CASecretRef
+		Expect(ref).NotTo(BeNil())
+		Expect(ref.Key).To(Equal("ca.crt"))
+		var public corev1.Secret
+		Expect(utils.Get("secret", ref.Name, dsNamespace, &public)).To(Succeed())
+		Expect(metav1.IsControlledBy(&public, &read)).To(BeTrue())
+		Expect(public.Immutable).To(HaveValue(BeTrue()))
+		Expect(public.Data).To(HaveLen(1))
+		_, err := v1.ParsePostgresCA(public.Data[ref.Key])
+		Expect(err).NotTo(HaveOccurred())
+
 		By("waiting for the contract to report the identity of the instance behind it")
 		Eventually(func(g Gomega) {
 			var probed v1.DatabaseServerConfig
@@ -263,6 +276,34 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 		Expect(config.Spec.DatabaseName).To(Equal(dbDatabaseName))
 	})
 
+	It("accepts a TLS session and rejects plaintext with the same database credentials", func() {
+		var contract v1.DatabaseServerConfig
+		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
+
+		var config v1.DatabaseConfig
+		Expect(utils.Get(dbConfigResource, dsDatabase, dsNamespace, &config)).To(Succeed())
+
+		connect := func(mode string) (string, error) {
+			pod := psqlPod(
+				dsNamespace, contract.Spec.Host, mode, config.Spec.CredentialsSecretRef,
+				"SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()",
+			)
+			client := &pod.Spec.Containers[0]
+			client.Env = append(client.Env, corev1.EnvVar{Name: "PGSSLMODE", Value: mode})
+
+			return utils.RunPod(pod, podTimeout)
+		}
+
+		out, err := connect("require")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("t"))
+
+		out, err = connect("disable")
+		Expect(err).To(HaveOccurred())
+		Expect(out).To(ContainSubstring("pg_hba.conf rejects connection"))
+		Expect(out).To(ContainSubstring("no encryption"))
+	})
+
 	// work_mem applies on a reload, so neither step restarts the instance
 	// that the flows after this one run on.
 	It("applies a PostgreSQL parameter to the running server, and reports one that CloudNativePG refuses", func() {
@@ -314,4 +355,28 @@ var _ = Describe("DatabaseServer", Ordered, Label(utils.LabelDatabaseServer), fu
 
 	itRunsTheOrchestrationCluster(cluster)
 	itRunsAPointInTimeRestoreThroughTheDatabaseServer(cluster, dsServer)
+
+	It("streams WAL over TLS to a standby of the recovered server", func() {
+		server.Spec.Instances = new(int32(2))
+		Expect(apply(server)).To(Succeed())
+
+		var contract v1.DatabaseServerConfig
+		Expect(utils.Get(dbServerResource, dsServer, dsNamespace, &contract)).To(Succeed())
+
+		const query = `SELECT ssl FROM pg_stat_replication JOIN pg_stat_ssl USING (pid)
+			WHERE state = 'streaming' AND replay_lsn IS NOT NULL`
+		Eventually(func(g Gomega) {
+			expectReady(g, dsResource, dsServer, dsNamespace, v1.ReasonHealthy)
+
+			out, err := psqlOn(
+				dsNamespace,
+				contract.Spec.Host,
+				"standby",
+				contract.Spec.AdminCredentialsSecretRef,
+				query,
+			)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(strings.TrimSpace(out)).To(Equal("t"))
+		}, dsReadyTimeout, 10*time.Second).Should(Succeed())
+	})
 })

@@ -206,7 +206,9 @@ func assertDatabaseServerGoldens(
 		)
 	}
 
-	contract, err := ContractComponent(server, values, "", "", "")
+	contract, err := ContractComponent(
+		server, values, ContractState{CA: &v1.LocalSecretKeyRef{Name: "public-ca", Key: "ca.crt"}},
+	)
 	require.NoError(t, err)
 	golden.AssertComponentYAML(
 		t, filepath.Join(base, "contract.yaml"), contract,
@@ -252,6 +254,37 @@ func TestDatabaseServerGoldenReappliedVersion(t *testing.T) {
 		t, filepath.Join("testdata", "golden", "reapplied-version", "cluster.yaml"), cluster,
 		golden.WithScheme(goldenScheme(t)), golden.Update(*updateGolden),
 	)
+}
+
+// TestClusterRejectsPlaintext checks that tuning and recovery preserve both TLS rules.
+func TestClusterRejectsPlaintext(t *testing.T) {
+	t.Parallel()
+
+	want := []string{"hostnossl all all all reject", "hostnossl replication all all reject"}
+
+	for _, parameters := range []map[string]string{nil, {"work_mem": "16MB"}} {
+		f := goldenMinimalDatabaseServer()
+		f.server.Spec.Parameters = parameters
+		server, values := f.resolve(t)
+
+		comp, _, err := ClusterComponent(server, values, requestedOf(values), nil, "", "", 0)
+		require.NoError(t, err)
+
+		config := previewCluster(t, comp).Spec.PostgresConfiguration
+		assert.Equal(t, parameters, config.Parameters)
+		assert.Equal(t, want, config.PgHBA)
+
+		server, values, archive := recoveryServer(t)
+		values.Parameters = parameters
+
+		recovered, err := RecoveryCluster(
+			server, values, requestedOf(values), archive, "", server.Archive.History[0], server.Recovery.TargetTime,
+		)
+		require.NoError(t, err)
+
+		assert.Equal(t, parameters, recovered.Spec.PostgresConfiguration.Parameters)
+		assert.Equal(t, want, recovered.Spec.PostgresConfiguration.PgHBA)
+	}
 }
 
 // A server with parameters of its own and of its class runs a cluster that
@@ -481,7 +514,9 @@ func TestSuspensionKeepsTheDeclaredState(t *testing.T) {
 
 		clusterComp, _, err := ClusterComponent(server, values, requestedOf(values), archive, "", "", 0)
 		require.NoError(t, err)
-		contractComp, err := ContractComponent(server, values, "", "", "")
+		contractComp, err := ContractComponent(
+			server, values, ContractState{CA: &v1.LocalSecretKeyRef{Name: "public-ca", Key: "ca.crt"}},
+		)
 		require.NoError(t, err)
 		archiveComp, _, err := ArchiveComponent(server, values, archive, nil, nil, "", "")
 		require.NoError(t, err)

@@ -17,14 +17,61 @@ limitations under the License.
 package cloudnativepg
 
 import (
+	"encoding/pem"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/util/cert"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
+
+// TestPublicCASecret requires a certificate chain valid for the published Service.
+func TestPublicCASecret(t *testing.T) {
+	t.Parallel()
+
+	server := archiveServer()
+	chain, _, err := cert.GenerateSelfSignedCertKey(ReadWriteHost(server), nil, nil)
+	require.NoError(t, err)
+	_, ca := pem.Decode(chain)
+
+	public, expires, err := PublicCASecret(server, ca, chain)
+	require.NoError(t, err)
+	certificates, err := cert.ParseCertsPEM(chain)
+	require.NoError(t, err)
+	assert.Equal(t, certificates[0].NotAfter, expires)
+	assert.Equal(t, server.Namespace, public.Namespace)
+	assert.Equal(t, map[string][]byte{"ca.crt": ca}, public.Data)
+	require.NotNil(t, public.Immutable)
+	assert.True(t, *public.Immutable)
+
+	other, _, err := cert.GenerateSelfSignedCertKey(ReadWriteHost(server), nil, nil)
+	require.NoError(t, err)
+	_, wrong := pem.Decode(other)
+
+	for _, test := range []struct {
+		name         string
+		bundle, leaf []byte
+	}{
+		{"wrong issuer", wrong, chain},
+		{"invalid CA", []byte("sensitive"), chain},
+		{"invalid leaf", ca, []byte("sensitive")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			got, _, err := PublicCASecret(server, test.bundle, test.leaf)
+			require.Error(t, err)
+			assert.NotContains(t, err.Error(), "sensitive")
+			assert.Nil(t, got)
+		})
+	}
+
+	server.Cluster = recoveredClusterName
+	got, _, err := PublicCASecret(server, ca, chain)
+	require.Error(t, err, "the old certificate does not cover the replacement host")
+	assert.Nil(t, got)
+}
 
 // A recovery replaces the cluster, and every published name follows it: a
 // consumer that read the contract reaches the recovered server, not the one it
@@ -83,9 +130,7 @@ func TestContractWaitsForTheSuperuserSecret(t *testing.T) {
 	comp, err := ContractComponent(
 		archiveServer(),
 		Resolved{DatabaseServerConfig: "my-database-server"},
-		"",
-		"",
-		"",
+		ContractState{CA: &v1.LocalSecretKeyRef{Name: "verified", Key: "ca.crt"}},
 	)
 	require.NoError(t, err)
 
@@ -98,6 +143,7 @@ func TestContractWaitsForTheSuperuserSecret(t *testing.T) {
 	contract, ok := objects[0].(*v1.DatabaseServerConfig)
 	require.True(t, ok)
 	assert.Equal(t, "my-database-server", contract.Name)
+	assert.Equal(t, &v1.LocalSecretKeyRef{Name: "verified", Key: "ca.crt"}, contract.Spec.CASecretRef)
 	assert.Equal(t, "my-cluster-db-superuser", contract.Spec.AdminCredentialsSecretRef.Name)
 	assert.Equal(t, SuperuserUsernameKey, contract.Spec.AdminCredentialsSecretRef.UsernameKey)
 	assert.Equal(t, SuperuserPasswordKey, contract.Spec.AdminCredentialsSecretRef.PasswordKey)

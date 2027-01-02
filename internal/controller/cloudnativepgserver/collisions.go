@@ -18,6 +18,7 @@ package cloudnativepgserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -31,13 +32,47 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
-	"github.com/konsole-is/camunda-operator/pkg/labels"
 	"github.com/konsole-is/camunda-operator/pkg/wrappers/barmanobjectstore"
 )
 
-// contractTaken says why the DatabaseServerConfig that the resolved values
-// name is not this server's to publish, and returns the empty string when it is: the
-// object does not exist, or this server controls it.
+// contractPublication records the name published this pass or why an older contract still needs trust.
+type contractPublication struct {
+	name            string
+	held            bool
+	renewRetained   bool
+	archiveDisabled bool
+	caFailure       *conditions.PreCheckFailure
+}
+
+// contractClient prevents an apply from replacing a contract that changed after the ownership check.
+type contractClient struct {
+	client.Client
+	checked *v1.DatabaseServerConfig
+}
+
+// Patch binds an update to the contract whose ownership we checked. OCF clears the
+// UID and resource version on the desired object before it calls the client.
+func (c contractClient) Patch(
+	ctx context.Context,
+	obj client.Object,
+	patch client.Patch,
+	opts ...client.PatchOption,
+) error {
+	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
+		if c.checked == nil {
+			// The API server accepts version zero on creation but rejects it on custom resource updates.
+			// Otherwise a forced apply can adopt an external contract created during CA publication.
+			contract.ResourceVersion = "0"
+		} else {
+			contract.UID = c.checked.UID
+			contract.ResourceVersion = c.checked.ResourceVersion
+		}
+	}
+	return c.Client.Patch(ctx, obj, patch, opts...)
+}
+
+// publishedContract returns the contract this server controls, or a reason
+// to block publication when someone else holds the name.
 //
 // A contract that exists and carries no controller is taken, the way a
 // CloudNativePG cluster of the same shape is: it is the bring-your-own-server
@@ -50,13 +85,13 @@ import (
 // contract sits behind the superuser Secret, and a blocked resource stops
 // every resource after it, so a server still waiting for that Secret would
 // report the wait and never the holder.
-func (r *Reconciler) contractTaken(
+func (r *Reconciler) publishedContract(
 	ctx context.Context,
 	server *components.Server,
 	values components.Resolved,
-) (string, error) {
+) (*v1.DatabaseServerConfig, string, error) {
 	if values.DatabaseServerConfig == "" {
-		return "", nil
+		return nil, "", nil
 	}
 
 	key := types.NamespacedName{Namespace: server.Namespace, Name: values.DatabaseServerConfig}
@@ -64,10 +99,10 @@ func (r *Reconciler) contractTaken(
 	var contract v1.DatabaseServerConfig
 	if err := r.APIReader.Get(ctx, key, &contract); err != nil {
 		if apierrors.IsNotFound(err) {
-			return "", nil
+			return nil, "", nil
 		}
 
-		return "", fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
+		return nil, "", fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
 	}
 
 	// The controller reference alone, not ownedByServer. A contract that
@@ -75,10 +110,10 @@ func (r *Reconciler) contractTaken(
 	// it against ourselves would name this server as its own holder.
 	holder := metav1.GetControllerOf(&contract)
 	if holder != nil && holder.UID == server.UID {
-		return "", nil
+		return &contract, "", nil
 	}
 
-	return components.ContractTakenMessage(values.DatabaseServerConfig, holder), nil
+	return nil, components.ContractTakenMessage(values.DatabaseServerConfig, holder), nil
 }
 
 // archiveTaken says why the Barman Cloud ObjectStore of the name the server
@@ -154,8 +189,7 @@ func (r *Reconciler) serviceAccountTaken(
 	return fmt.Sprintf("ServiceAccount %q is controlled by %s %q", key.Name, holder.Kind, holder.Name), nil
 }
 
-// removeSupersededContracts deletes every DatabaseServerConfig that the server
-// owns and no longer publishes.
+// reconcileRetainedContracts checks trust on contracts still in use and removes superseded ones.
 //
 // spec.databaseServerConfig can be renamed. The contract of the name before it
 // keeps its owner reference and its pitr.recovery: operator declaration, so a
@@ -163,8 +197,7 @@ func (r *Reconciler) serviceAccountTaken(
 // that this controller never reads again. That restore waits for an answer
 // that never comes.
 //
-// It runs only when the contract the spec names now is published, so a
-// reconcile that could not apply it never takes the one that is there.
+// Deletion waits for the new contract, so a blocked rename keeps the old one.
 //
 // The contract that status.recovery names is never swept. It carries the
 // request while the recovery runs, and it carries the answer afterwards:
@@ -174,16 +207,23 @@ func (r *Reconciler) serviceAccountTaken(
 // contract, and status.recovery names that one instead.
 //
 // The list is cached: the contract is owned and watched.
-func (r *Reconciler) removeSupersededContracts(
-	ctx context.Context,
-	server *components.Server,
-	values components.Resolved,
+func (r *Reconciler) reconcileRetainedContracts(
+	ctx context.Context, server *components.Server, publication contractPublication,
 ) error {
+	// A failed rotation still needs to withdraw trust on every contract that names the endpoint.
+	var failures []error
+	current := publication.name
+	canRemove := current != ""
+	if current == "" {
+		current = server.Spec.DatabaseServerConfig
+		check := heldCheck{report: true, renew: publication.held, publicationFailure: publication.caFailure}
+		if err := r.checkHeldCA(ctx, server, current, check); err != nil {
+			failures = append(failures, err)
+		}
+	}
 	answering := ""
 	if running := server.Recovery; running != nil {
-		if running.CompletedAt == nil {
-			return nil
-		}
+		canRemove = canRemove && running.CompletedAt != nil
 		answering = running.Contract
 	}
 
@@ -191,32 +231,67 @@ func (r *Reconciler) removeSupersededContracts(
 	if err := r.List(
 		ctx, &contracts,
 		client.InNamespace(server.Namespace),
-		client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)},
+		client.MatchingFields{contractOwnerField: string(server.UID)},
 	); err != nil {
-		return fmt.Errorf("listing the contracts of %q: %w", server.Name, err)
+		failures = append(failures, fmt.Errorf("listing the contracts of %q: %w", server.Name, err))
+		return errors.Join(failures...)
 	}
 
 	// The replacement goes in first. The contract component blocks while the
 	// superuser Secret is missing and it publishes nothing then, so a sweep
 	// on that look leaves the server with no contract at all.
-	if !slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
-		return published.Name == values.DatabaseServerConfig && ownedByServer(server, &published)
-	}) {
-		return nil
-	}
-
+	hasCurrent := slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
+		return published.Name == current && metav1.IsControlledBy(&published, server)
+	})
+	canRemove = canRemove && hasCurrent
 	for i := range contracts.Items {
 		superseded := &contracts.Items[i]
-		if superseded.Name == values.DatabaseServerConfig || superseded.Name == answering ||
-			!ownedByServer(server, superseded) {
+		if !metav1.IsControlledBy(superseded, server) || superseded.Name == current {
 			continue
 		}
-		if err := r.deleteOwned(ctx, superseded); err != nil {
-			return fmt.Errorf("deleting the superseded contract %q: %w", superseded.Name, err)
+		if canRemove && superseded.Name != answering && ownedByServer(server, superseded) {
+			if err := r.deleteOwned(ctx, superseded); err != nil {
+				failures = append(failures, fmt.Errorf("deleting the superseded contract %q: %w", superseded.Name, err))
+			}
+		}
+
+		// A held rename leaves the last published contract serving the active endpoint.
+		report := !publication.renewRetained && !hasCurrent &&
+			superseded.Spec.Host == components.ReadWriteHost(server) &&
+			(publication.held || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
+		// A refused delete or a finalizer can leave the old contract readable.
+		check := heldCheck{
+			report: report, renew: publication.held || publication.renewRetained,
+			publicationFailure: publication.caFailure,
+		}
+		if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
+			failures = append(failures, err)
+		}
+		// A restore checks for operator recovery before reading the answer on its original contract.
+		if publication.archiveDisabled && superseded.Name != answering &&
+			superseded.Spec.PITR != nil && superseded.Spec.PITR.Enabled {
+			if err := r.disableRetainedRecovery(ctx, server, superseded.Name); err != nil {
+				failures = append(failures, err)
+			}
 		}
 	}
 
-	return nil
+	return errors.Join(failures...)
+}
+
+// A blocked rename can leave the old endpoint in use after archiving stops.
+// Read its version after the CA update and leave the last recovery outcome untouched.
+func (r *Reconciler) disableRetainedRecovery(ctx context.Context, server *components.Server, name string) error {
+	held, _, err := r.publishedContract(ctx, server, components.Resolved{DatabaseServerConfig: name})
+	if err != nil || held == nil || !held.DeletionTimestamp.IsZero() || !matchesEndpoint(server, held.Spec) {
+		return err
+	}
+	if held.Spec.PITR == nil || !held.Spec.PITR.Enabled {
+		return nil
+	}
+	return r.applyContractFields(ctx, held, "camunda-operator/cloudnativepgserver-retained", map[string]any{
+		"pitr": map[string]any{"enabled": false, "recovery": string(v1.RecoveryModeExternal)},
+	})
 }
 
 // stageTakenNames reports every derived name of the server that somebody else

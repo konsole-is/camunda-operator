@@ -452,6 +452,12 @@ describe("draftErrors", () => {
       "spec.adminCredentialsSecretRef",
     ],
     [
+      "DatabaseServerConfig",
+      postgres,
+      (s: typeof postgres.spec) => void delete s.caSecretRef,
+      "spec.caSecretRef",
+    ],
+    [
       "DatabaseConfig",
       ordersDb,
       (s: typeof ordersDb.spec) => void (s.databaseName = ""),

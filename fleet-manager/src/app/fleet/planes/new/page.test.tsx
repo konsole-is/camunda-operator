@@ -38,6 +38,7 @@ const data: Record<string, unknown[]> = {
   ManagementAuthConfig: [],
   DatabaseServerClass: [],
   DatabaseConfig: [],
+  ObjectStorageConfig: [{ metadata: { name: "archive", namespace: "plane" } }],
 };
 
 const failing = vi.hoisted(() => ({ kind: "" }));
@@ -104,10 +105,12 @@ describe("NewPlanePage", () => {
       "Environment",
       "ManagementAuthConfig",
       "Namespace",
+      "ObjectStorageConfig",
       "PluginRegistration",
       "PluginRequest",
       "PluginSection",
     ]);
+    expect(initial()?.objectStorageConfigs).toEqual(data.ObjectStorageConfig);
     expect(
       screen.getByRole("heading", { name: "New management plane" }),
     ).toBeTruthy();

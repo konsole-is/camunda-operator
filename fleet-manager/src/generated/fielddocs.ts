@@ -4394,6 +4394,18 @@ export const fieldDocs: FieldDocs = {
         "description": "UsernameKey is the key in the Secret that holds the plaintext username.",
         "anchor": "#localcredentialssecretref"
       },
+      "spec.caSecretRef": {
+        "description": "CASecretRef names a Secret and key in this namespace with one or more\npublic certificate authority (CA) certificates in PEM format. Supply it\nfor an external server. Keep private keys out of the bundle.\nA managed server sets this field to null when it loses trust in its CA.\nWithout this reference the contract reports Ready=False.",
+        "anchor": "#databaseserverconfigspec"
+      },
+      "spec.caSecretRef.key": {
+        "description": "Key is the key in the Secret that holds the value.",
+        "anchor": "#localsecretkeyref"
+      },
+      "spec.caSecretRef.name": {
+        "description": "Name is the name of the Secret that holds the value.",
+        "anchor": "#localsecretkeyref"
+      },
       "spec.engine": {
         "description": "Engine is the database engine of the server. See DatabaseEngine for\nthe accepted values.",
         "anchor": "#databaseserverconfigspec"
@@ -4471,7 +4483,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverconfig"
       },
       "status.conditions": {
-        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, MissingSecret, or ConnectionFailed.",
+        "description": "Conditions represent the current validation state. The Ready condition\nhas the reasons Healthy, InvalidReference, MissingSecret, or ConnectionFailed.",
         "anchor": "#databaseserverconfigstatus"
       },
       "status.observedGeneration": {
@@ -8165,7 +8177,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#cloudnativepgsettingsspec"
       },
       "spec.archive.baseBackupSchedule": {
-        "description": "BaseBackupSchedule is when the server takes a base backup. It is the\nsix-field cron of CloudNativePG (seconds first, in UTC), or one of the\ndescriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,\n@hourly and @every. The first base backup runs as soon as the server is\nup, whatever the schedule says. A recovery from the archive is possible\nonly after that backup completes.\n\nThe API server refuses the five-field cron of a Kubernetes CronJob.\nCloudNativePG reads the first field as seconds, so a five-field value\nruns at a different time than intended.\n\nEach field has the bounds that CloudNativePG accepts. Seconds and\nminutes take 0-59, and hours take 0-23. The day of the month takes\n1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes\n0-6 or SUN-SAT. The schema cannot find a range whose first value is\nabove its second, such as FRI-MON. The operator refuses such a range:\neach class that points to these settings reports Accepted False with\nthe reason InvalidParameters.\n\nA step has at most three digits. An @every number has at most six\ndigits on each side of the point. These limits are stricter than the\nparser of CloudNativePG. That parser accepts a longer number, then\noverflows and stops taking base backups.",
+        "description": "BaseBackupSchedule is when the server takes a base backup. It is the\nsix-field cron of CloudNativePG (seconds first, in UTC), or one of the\ndescriptors @yearly, @annually, @monthly, @weekly, @daily, @midnight,\n@hourly and @every. The first base backup runs on the primary as soon\nas the primary is healthy and Barman is ready, whatever the schedule\nsays. Recovery from the archive requires that backup to complete.\n\nThe API server refuses the five-field cron of a Kubernetes CronJob.\nCloudNativePG reads the first field as seconds, so a five-field value\nruns at a different time than intended.\n\nEach field has the bounds that CloudNativePG accepts. Seconds and\nminutes take 0-59, and hours take 0-23. The day of the month takes\n1-31, and the month takes 1-12 or JAN-DEC. The day of the week takes\n0-6 or SUN-SAT. The schema cannot find a range whose first value is\nabove its second, such as FRI-MON. The operator refuses such a range:\neach class that points to these settings reports Accepted False with\nthe reason InvalidParameters.\n\nA step has at most three digits. An @every number has at most six\ndigits on each side of the point. These limits are stricter than the\nparser of CloudNativePG. That parser accepts a longer number, then\noverflows and stops taking base backups.",
         "anchor": "#cloudnativepgarchive"
       },
       "spec.imageRepository": {

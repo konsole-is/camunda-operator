@@ -80,6 +80,17 @@ var _ = Describe("DatabaseServerConfig schema", func() {
 				o.Spec.PITR = &v1.PITRCapability{Enabled: true, RetentionPeriodDays: new(int32(7))}
 			}, "",
 		),
+		Entry("accepts a withdrawn CA reference", func(o *v1.DatabaseServerConfig) { o.Spec.CASecretRef = nil }, ""),
+		Entry(
+			"rejects an empty CA Secret name", func(o *v1.DatabaseServerConfig) {
+				o.Spec.CASecretRef.Name = ""
+			}, "spec.caSecretRef.name",
+		),
+		Entry(
+			"rejects an empty CA key", func(o *v1.DatabaseServerConfig) {
+				o.Spec.CASecretRef.Key = ""
+			}, "spec.caSecretRef.key",
+		),
 		Entry("rejects unknown engine", func(o *v1.DatabaseServerConfig) { o.Spec.Engine = "mysql" }, "spec.engine"),
 		Entry("rejects port 0", func(o *v1.DatabaseServerConfig) { o.Spec.Port = 0 }, "spec.port"),
 		Entry("rejects port above 65535", func(o *v1.DatabaseServerConfig) { o.Spec.Port = 70000 }, "spec.port"),

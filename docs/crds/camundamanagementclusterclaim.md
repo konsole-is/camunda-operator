@@ -101,6 +101,71 @@ The claim must select an option from a section with the `managementDatabases` sl
 
 The option writes one `DatabaseConfig` for each item, and the plane names them in `databaseConfigRef` of Keycloak, Management Identity, and Web Modeler or Hub. Hub uses the management database of Web Modeler, so a plane that moves to Hub keeps its projects. When you turn on Web Modeler or Hub after creation, the plane stays without it until the option reports the new `DatabaseConfig`. Until then, `ManagementClusterReady` is `False` with reason `Blocked`, and the message is `waiting for the outputs of management-database`.
 
+### Continuous backups
+
+The `management-database-server` option can archive all databases on `<claim>-db` together. For each backup setting the claim omits, the controller uses the value from the recorded policy. If the policy sets both, backups run even when the claim omits both. To leave backups off, omit both settings from the policy and the claim.
+
+Before creating a claim, let its [Environment](environment.md#policy) offer a bucket. This example lets the claim select `daily`. The plugin receives the name of the [ObjectStorageConfig](objectstorageconfig.md) in the namespace of the claim.
+
+```yaml
+apiVersion: fleet.camunda.io/v1alpha1
+kind: Environment
+metadata:
+  name: production
+spec:
+  parameters:
+    management-database-server:
+      objectStorageRef:
+        claimEditable: true
+        allowed:
+          - name: daily
+            label: Daily backups
+            value: my-backup-bucket
+      retentionDays:
+        claimEditable: true
+  # ... the rest of your environment
+```
+
+To require backups instead, remove `allowed` and both `claimEditable` entries. Set `value` on each parameter. Use the actual config name and the number of days as the two values.
+
+For an existing claim, check `status.resolvedPolicy.parameters.management-database-server` first. The claim keeps the policy it recorded at creation. Changing the `Environment` later cannot grant that claim access or turn off required backups. A choice outside the recorded policy gives `NotAllowed`.
+
+If the policy offers `daily`, add these parameters to the existing selection. Keep the other parameters and plugins. The operator updates the same server and keeps its volumes and data.
+
+```yaml
+apiVersion: fleet.camunda.io/v1alpha1
+kind: CamundaManagementClusterClaim
+metadata:
+  name: my-plane
+  namespace: my-plane-ns
+spec:
+  plugins:
+    - section: management-database
+      registration: management-database-server
+      parameters:
+        objectStorageRef: daily
+        retentionDays: 7
+        # ... the other parameters of your server
+    # ... the other plugins of your claim
+  # ... the rest of your claim
+```
+
+The [PluginRequest](pluginrequest.md#management-plane-databases) needs both settings or neither after the controller combines the policy and claim. If the policy sets the bucket and lets you choose retention, set only `retentionDays` in the claim. Use a whole number from 1 to 36500. If the request has only one setting, it reports `InvalidParameters` and leaves the server unchanged.
+
+Check the server for the first full backup and the start of the recovery window.
+
+```bash
+kubectl get databaseserver my-plane-db -n my-plane-ns -o yaml
+```
+
+If `my-backup-bucket` is missing or disappears, the server reports `InvalidReference`. Restore the `ObjectStorageConfig` in `my-plane-ns` or select another allowed bucket.
+
+Wait for both `Ready=True` and `ArchiveReady=True` with reason `Healthy` on the current server generation. Check that `status.reachableFrom` shows a time for the new archive. The first base backup must finish before the archive can serve a restore.
+
+After changing buckets, verify that a full backup started after the switch and reached the new bucket. A backup already running at the switch can finish in the old bucket.
+
+If storage disappears, `ArchiveReady` and the recovery window can still show the last successful backup. Always check `Ready` too. A completed `DatabaseBackup` only covers one database. Neither that dump nor an archive with reason `Disabled` or `ArchiveFailing` proves continuous backups are working. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
+
 ## Access
 
 With an option of the section `access`, the plugin reports one host, and the plane gets its URLs on that host. For the host `plane.example.com`:

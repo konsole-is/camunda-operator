@@ -420,9 +420,15 @@ func imageMajorVersion(image string) int {
 	return major
 }
 
-// writeSuperuserSecret creates the Secret that CloudNativePG writes for the
-// superuser of the cluster.
+// writeSuperuserSecret supplies the credentials and certificates of the active cluster.
 func writeSuperuserSecret(server *v1.DatabaseServer) {
+	GinkgoHelper()
+
+	writeCertificates(server, components.ClusterName(providerState(server)))
+	writeCredentials(server)
+}
+
+func writeCredentials(server *v1.DatabaseServer) {
 	GinkgoHelper()
 
 	Expect(k8sClient.Create(ctx, &corev1.Secret{
@@ -854,8 +860,17 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("holds the first contract until CloudNativePG reports the server CA", func() {
+		server := serverInNamespace(nil)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(apierrors.IsNotFound(k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{}))).To(BeTrue())
+	})
+
 	It("holds the contract until CloudNativePG has written the superuser Secret", func() {
 		server := serverInNamespace(nil)
+		writeCertificates(server, server.Name)
 
 		contract := expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, "Blocked")
 		Expect(contract.Message).To(ContainSubstring("camunda-superuser"))
@@ -867,6 +882,119 @@ var _ = Describe("CloudNativePG server controller", func() {
 		writeSuperuserSecret(server)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 	})
+
+	DescribeTable(
+		"starts the immediate base backup when Barman runs on the primary", func(existing bool) {
+			bucket := archiveBucket()
+			archive := &components.Archive{ObjectStorageRef: bucket.Name, RetentionPeriodDays: 7}
+			var server *v1.DatabaseServer
+			if existing {
+				server = serverInBucketNamespace(bucket, nil)
+			} else {
+				server = serverInBucketNamespace(bucket, archive)
+			}
+			writeSuperuserSecret(server)
+			makeClusterHealthy(server, "7000000000000000001")
+
+			key := client.ObjectKeyFromObject(server)
+			cluster := mustCluster(Default, key)
+			primary := server.Name + "-1"
+			cluster.Status.CurrentPrimary = primary
+			cluster.Status.TargetPrimary = primary
+			cluster.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{cnpgv1.PodHealthy: {primary}}
+			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      primary,
+					Namespace: server.Namespace,
+					Labels: map[string]string{
+						components.CNPGClusterNameLabel: cluster.Name,
+						cnpgPodRoleLabel:                cnpgInstanceRole,
+					},
+					OwnerReferences: []metav1.OwnerReference{
+						*metav1.NewControllerRef(cluster, cnpgv1.SchemeGroupVersion.WithKind("Cluster")),
+					},
+				},
+				Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "postgres", Image: "postgres:17"}}},
+			}
+			ready := corev1.PodStatus{
+				Phase:      corev1.PodRunning,
+				Conditions: []corev1.PodCondition{{Type: corev1.PodReady, Status: corev1.ConditionTrue}},
+			}
+			if existing {
+				old := pod.DeepCopy()
+				Expect(k8sClient.Create(ctx, old)).To(Succeed())
+				old.Status = ready
+				Expect(k8sClient.Status().Update(ctx, old)).To(Succeed())
+				setArchive(server, archive)
+			}
+
+			var schedule cnpgv1.ScheduledBackup
+			Eventually(func(g Gomega) {
+				g.Expect(mustCluster(g, key).Spec.Plugins).To(HaveLen(1))
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+			uid := schedule.UID
+
+			By("keeping the first run pending even after CloudNativePG loads the plugin")
+			cluster = mustCluster(Default, key)
+			cluster.Status.PluginStatus = []cnpgv1.PluginStatus{{Name: components.BarmanPluginName, Version: "0.16.0"}}
+			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			Consistently(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.Spec.Suspend).To(HaveValue(BeTrue()))
+				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
+			}, time.Second, interval).Should(Succeed())
+
+			By("targeting the verified primary while a standby is starting")
+			if existing {
+				Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+			}
+			pod.Spec.InitContainers = []corev1.Container{
+				{
+					Name:          barmanSidecarName,
+					Image:         "barman:latest",
+					RestartPolicy: new(corev1.ContainerRestartPolicyAlways),
+				},
+			}
+			standby := pod.DeepCopy()
+			standby.Name = server.Name + "-2"
+			Expect(k8sClient.Create(ctx, standby)).To(Succeed())
+			Expect(k8sClient.Create(ctx, pod)).To(Succeed())
+			pod.Status = ready
+			pod.Status.InitContainerStatuses = []corev1.ContainerStatus{{
+				Name: barmanSidecarName, Ready: true, Started: new(true),
+				State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}},
+			}}
+			Expect(k8sClient.Status().Update(ctx, pod)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.UID).To(Equal(uid))
+				g.Expect(schedule.Spec.Suspend).To(HaveValue(BeFalse()))
+				g.Expect(schedule.Spec.Immediate).To(HaveValue(BeTrue()))
+				g.Expect(schedule.Spec.Target).To(Equal(cnpgv1.BackupTargetPrimary))
+			}, timeout, interval).Should(Succeed())
+
+			By("returning later backups to the cluster policy on the same schedule")
+			schedule.Status.LastCheckTime = new(metav1.Now())
+			Expect(k8sClient.Status().Update(ctx, &schedule)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+				g.Expect(schedule.UID).To(Equal(uid))
+				g.Expect(schedule.Spec.Target).To(BeEmpty())
+			}, timeout, interval).Should(Succeed())
+
+			By("keeping the running schedule through a later pod replacement")
+			Expect(k8sClient.Delete(ctx, pod, client.GracePeriodSeconds(0))).To(Succeed())
+			reconcileAgain(server, 1)
+			Expect(k8sClient.Get(ctx, key, &schedule)).To(Succeed())
+			Expect(schedule.UID).To(Equal(uid))
+			Expect(schedule.Spec.Suspend).To(HaveValue(BeFalse()))
+		},
+		Entry("when a running server enables archiving", true),
+		Entry("when a new server starts with archiving", false),
+	)
 
 	It("archives to a bucket and reports the archive ready after the first base backup", func() {
 		bucket := archiveBucket()
@@ -1210,6 +1338,24 @@ var _ = Describe("CloudNativePG server controller", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("removes the previous contract after a rename even if the archive apply fails", func() {
+		server, _ := archivingServer()
+		old := contractKey(server)
+		objectStoreApplies.refuse(server.Namespace)
+		DeferCleanup(objectStoreApplies.allow, server.Namespace)
+		renameContract(server, "camunda-renamed")
+		expectCondition(server, v1.ConditionArchiveReady, metav1.ConditionFalse)
+
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServerConfig
+			key := client.ObjectKey{Namespace: server.Namespace, Name: "camunda-renamed"}
+			g.Expect(k8sClient.Get(ctx, key, &current)).To(Succeed())
+			g.Expect(current.Spec.CASecretRef).NotTo(BeNil())
+			g.Expect(k8sClient.Get(ctx, old, &v1.DatabaseServerConfig{})).
+				To(MatchError(apierrors.IsNotFound, "not found"))
+		}, timeout, interval).Should(Succeed())
+	})
+
 	It("removes the contract it published under the previous name", func() {
 		server := serverInNamespace(nil)
 		writeSuperuserSecret(server)
@@ -1239,8 +1385,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		makeClusterHealthy(server, "7000000000000000014")
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 
-		// The label of this server, and no owner reference. The sweep runs
-		// over a label selector, and a label is a value anybody can write.
+		// A label alone cannot authorize deletion. Anyone can copy it.
 		stranger := &v1.DatabaseServerConfig{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "camunda-stranger",
@@ -1451,7 +1596,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		Expect(k8sClient.Create(ctx, occupant)).To(Succeed())
 
 		server := serverNamed(namespace, "camunda", "camunda", nil)
-		writeSuperuserSecret(server)
+		writeCredentials(server)
 
 		taken := expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
@@ -1507,7 +1652,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		})
 		// CloudNativePG wrote this Secret for the occupant. Nothing but the
 		// guard keeps the contract off the endpoint it belongs to.
-		writeSuperuserSecret(server)
+		writeCredentials(server)
 
 		taken := expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionFalse, v1.ReasonClusterTaken)
 		Expect(taken.Message).To(ContainSubstring(`DatabaseServer "holder"`))
@@ -1545,6 +1690,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(metav1.IsControlledBy(&live, reconciledServer(server))).To(BeTrue())
 		}, timeout, interval).Should(Succeed())
 
+		writeCertificates(server, server.Name)
 		makeClusterHealthy(server, "7000000000000000001")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
@@ -1653,6 +1799,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			g.Expect(metav1.IsControlledBy(mustCluster(g, key), reconciledServer(server))).To(BeTrue())
 		}, timeout, interval).Should(Succeed())
 
+		writeCertificates(server, server.Name)
 		makeClusterHealthy(server, "7000000000000000001")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
 		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
@@ -1868,6 +2015,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 		ready := expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonArchiveTaken)
 		Expect(ready.Message).To(Equal(taken.Message))
 
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
 		key := client.ObjectKey{Namespace: namespace, Name: "camunda"}
 		Consistently(func(g Gomega) {
 			// No plugin entry, so no write-ahead log of this server reaches

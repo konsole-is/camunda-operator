@@ -2160,6 +2160,11 @@ func (in *DatabaseServerConfigList) DeepCopyObject() runtime.Object {
 func (in *DatabaseServerConfigSpec) DeepCopyInto(out *DatabaseServerConfigSpec) {
 	*out = *in
 	out.AdminCredentialsSecretRef = in.AdminCredentialsSecretRef
+	if in.CASecretRef != nil {
+		in, out := &in.CASecretRef, &out.CASecretRef
+		*out = new(LocalSecretKeyRef)
+		**out = **in
+	}
 	if in.PITR != nil {
 		in, out := &in.PITR, &out.PITR
 		*out = new(PITRCapability)

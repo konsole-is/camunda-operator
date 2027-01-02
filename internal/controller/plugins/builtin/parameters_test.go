@@ -18,6 +18,7 @@ package builtin
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -75,6 +76,41 @@ func TestCheckParameters(t *testing.T) {
 			for _, f := range tt.wantFields {
 				assert.Contains(t, failure.Message, f)
 			}
+		})
+	}
+}
+
+// TestManagementArchiveSchema checks the limits of the DatabaseServer that
+// receives the bucket name and retention period.
+func TestManagementArchiveSchema(t *testing.T) {
+	schema := schemaOf(t, pluginstartup.RegistrationManagementDatabaseServer)
+	const base = `{"class":"cloudnative-pg","releaseRef":"plane"`
+	for _, tt := range []struct {
+		name, fields, want string
+	}{
+		{"omitted", "", ""},
+		{"one day", `,"objectStorageRef":"backups","retentionDays":1`, ""},
+		{"maximum", `,"objectStorageRef":"` + strings.Repeat("a", 253) + `","retentionDays":36500`, ""},
+		{"no retention", `,"objectStorageRef":"backups"`, "retentionDays"},
+		{"no storage", `,"retentionDays":7`, "objectStorageRef"},
+		{"empty name", `,"objectStorageRef":"","retentionDays":7`, "objectStorageRef"},
+		{"other namespace", `,"objectStorageRef":"other/backups","retentionDays":7`, "objectStorageRef"},
+		{"long name", `,"objectStorageRef":"` + strings.Repeat("a", 254) + `","retentionDays":7`, "objectStorageRef"},
+		{"zero", `,"objectStorageRef":"backups","retentionDays":0`, "retentionDays"},
+		{"negative", `,"objectStorageRef":"backups","retentionDays":-1`, "retentionDays"},
+		{"too long", `,"objectStorageRef":"backups","retentionDays":36501`, "retentionDays"},
+		{"null", `,"objectStorageRef":null,"retentionDays":null`, "objectStorageRef"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := checkParameters(t, schema, &apiextensionsv1.JSON{Raw: []byte(base + tt.fields + "}")})
+			if tt.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, err, &failure)
+			assert.Equal(t, pluginsv1alpha1.ReasonInvalidParameters, failure.Reason)
+			assert.Contains(t, failure.Message, tt.want)
 		})
 	}
 }

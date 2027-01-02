@@ -36,6 +36,18 @@ import (
 // points to no settings.
 const DefaultImageRepository = "ghcr.io/cloudnative-pg/postgresql"
 
+// FirstBackupState controls the immediate run of a new base backup schedule.
+type FirstBackupState uint8
+
+const (
+	// FirstBackupDefault leaves target selection to CloudNativePG.
+	FirstBackupDefault FirstBackupState = iota
+	// FirstBackupWaiting keeps the immediate run pending until Barman starts.
+	FirstBackupWaiting
+	// FirstBackupOnPrimary sends the immediate run to the verified primary.
+	FirstBackupOnPrimary
+)
+
 // Resolved is everything a server renders from: its spec, the settings of its
 // class, and its release, reduced once. Every renderer reads it.
 type Resolved struct {
@@ -73,6 +85,8 @@ type Resolved struct {
 	// Archive is the continuous archive. It is set only for a server with
 	// pitr and backupStorage.
 	Archive *Archive
+	// FirstBackup returns to the default once CloudNativePG creates the first Backup.
+	FirstBackup FirstBackupState
 	// Suspend stops the instances and keeps their volumes.
 	Suspend bool
 	// Parameters are the PostgreSQL parameters that the cluster carries: the

@@ -9,6 +9,9 @@ spec:
   engine: postgres
   host: "postgres.default.svc.cluster.local"
   port: 5432
+  caSecretRef:
+    name: databaseserverconfig-sample-ca
+    key: ca.crt
   adminCredentialsSecretRef:
     name: databaseserverconfig-sample-admin-credentials
     usernameKey: username
