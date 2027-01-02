@@ -902,6 +902,8 @@ describe("storageErrors and a live choice that is gone", () => {
         {
           class: { type: "string", title: "Class" },
           releaseRef: { type: "string", minLength: 1 },
+          objectStorageRef: { type: "string", title: "Backup storage" },
+          retentionDays: { type: "integer" },
           storage: {
             type: "string",
             title: "Storage",
@@ -941,6 +943,62 @@ describe("storageErrors and a live choice that is gone", () => {
   const errorsOf = (d: PlaneDraft, c: PlaneContext, objects: object) =>
     storageErrors(d, c, {}, planeSectionViews(d, c, objects), objects);
   const keycloakOnly = { mode: "keycloak" as const };
+
+  it("checks a resolved backup bucket only in the plane namespace", () => {
+    const c = live({
+      databaseServerClasses: ["large"],
+      parameters: {
+        "management-database-server": {
+          class: { value: "large" },
+          objectStorageRef: {
+            claimEditable: true,
+            allowed: [{ name: "daily", label: "Daily", value: "archive" }],
+          },
+          retentionDays: editable,
+        },
+      },
+    });
+    const d = draft({
+      storage: {
+        "management-database": [
+          {
+            ...database,
+            parameters: { objectStorageRef: "daily", retentionDays: 7 },
+          },
+        ],
+      },
+    });
+    const objects = (namespace?: string) => ({
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: namespace
+        ? [{ metadata: { name: "archive", namespace } }]
+        : [],
+    });
+    expect(errorsOf(d, c, objects("platform"))).toEqual([]);
+    for (const inventory of [objects(), objects("other")]) {
+      expect(errorsOf(d, c, inventory)).toEqual([
+        "Pick another ObjectStorageConfig for Backup storage. archive is not in platform.",
+      ]);
+    }
+  });
+
+  it("offers a server without backups when no local bucket exists", () => {
+    const c = live({
+      databaseServerClasses: ["large"],
+      parameters: {
+        "management-database-server": {
+          class: { value: "large" },
+          objectStorageRef: editable,
+          retentionDays: editable,
+        },
+      },
+    });
+    const objects = {
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: [],
+    };
+    expect(errorsOf(draft(), c, objects)).toEqual([]);
+  });
 
   it("refuses a picked DatabaseConfig that is gone while another one is left, and names it", () => {
     const d = draft({

@@ -162,6 +162,8 @@ If `my-backup-bucket` is missing or disappears, the server reports `InvalidRefer
 
 Wait for both `Ready=True` and `ArchiveReady=True` with reason `Healthy` on the current server generation. Check that `status.reachableFrom` shows a time for the new archive. The first base backup must finish before the archive can serve a restore.
 
+After changing buckets, verify that a full backup started after the switch and reached the new bucket. A backup already running at the switch can finish in the old bucket.
+
 If storage disappears, `ArchiveReady` and the recovery window can still show the last successful backup. Always check `Ready` too. A completed `DatabaseBackup` only covers one database. Neither that dump nor an archive with reason `Disabled` or `ArchiveFailing` proves continuous backups are working. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
 
 ## Access

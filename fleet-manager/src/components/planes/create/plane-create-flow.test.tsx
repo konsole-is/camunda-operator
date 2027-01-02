@@ -176,6 +176,7 @@ const data = {
   authConfigs: [],
   databaseServerClasses: [],
   databaseConfigs: [],
+  objectStorageConfigs: [],
   planes: { clusters: [], claims: [], namespaces: [], environments: [] },
 } as unknown as PlaneCreateData;
 
@@ -515,7 +516,7 @@ describe("PlaneCreateFlow", () => {
     ]);
   });
 
-  it("Create writes the class and the size values that the storage step picks", async () => {
+  it("Create writes the class, size and local backup settings from the storage step", async () => {
     const withClass = (name: string, platformConfigRef: string) => {
       const env = environment(name, platformConfigRef);
       return {
@@ -527,6 +528,8 @@ describe("PlaneCreateFlow", () => {
             "management-database-server": {
               class: { claimEditable: true },
               overrides: { claimEditable: true },
+              objectStorageRef: { claimEditable: true },
+              retentionDays: { claimEditable: true },
             },
           },
         },
@@ -548,6 +551,8 @@ describe("PlaneCreateFlow", () => {
             properties: {
               class: { type: "string", title: "Class" },
               databases: { type: "array", items: { type: "string" } },
+              objectStorageRef: { type: "string", title: "Backup storage" },
+              retentionDays: { type: "integer", title: "Retention" },
               overrides: {
                 type: "object",
                 properties: {
@@ -560,6 +565,10 @@ describe("PlaneCreateFlow", () => {
           },
         }),
         ...data.registrations.slice(1),
+      ],
+      objectStorageConfigs: [
+        { metadata: { name: "archive", namespace: "platform" } },
+        { metadata: { name: "other", namespace: "ops" } },
       ],
       databaseServerClasses: [
         {
@@ -584,6 +593,10 @@ describe("PlaneCreateFlow", () => {
     );
     await userEvent.click(screen.getByRole("radio", { name: /small/ }));
     await userEvent.type(screen.getByLabelText("Storage size"), "20Gi");
+    const bucket = screen.getByRole("combobox", { name: "Backup storage" });
+    expect(screen.queryByRole("option", { name: "other" })).toBeNull();
+    await userEvent.selectOptions(bucket, "archive");
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
     await userEvent.click(next());
     await waitFor(() => expect(create().disabled).toBe(false));
     await userEvent.click(create());
@@ -599,6 +612,8 @@ describe("PlaneCreateFlow", () => {
       )?.parameters,
     ).toEqual({
       class: "cloudnative-pg",
+      objectStorageRef: "archive",
+      retentionDays: 7,
       overrides: {
         size: { resources: { requests: { cpu: "1", memory: "2Gi" } } },
         storageSize: "20Gi",

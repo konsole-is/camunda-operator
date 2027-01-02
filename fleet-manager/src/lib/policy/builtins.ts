@@ -79,7 +79,10 @@ export const BUILTIN_OPTIONS: Readonly<Record<string, BuiltinOption>> = {
     hidden: [],
   },
   "management-database-server": {
-    lists: { class: "DatabaseServerClass" },
+    lists: {
+      class: "DatabaseServerClass",
+      objectStorageRef: "ObjectStorageConfig",
+    },
     hidden: ["databases", "releaseRef"],
   },
   "existing-database-configs": {
@@ -140,8 +143,8 @@ export function builtinEntry(
  * object of the kind by name. A class has its controller and its state
  * (classState) as specs. A claim-editable config parameter without an allowed
  * list gets allowed: the objects of its kind in namespace, by name, with the
- * name as the label. An empty list disables the option: "No <kind> in
- * <namespace>", or for classes "No <kind> is offered". An option that is disabled
+ * name as the label. An empty list disables the option except for the
+ * optional backup storage of a management server. An option that is disabled
  * already keeps its reason. A locked parameter, or one with an allowed list
  * from the Environment, does not change. An option with a class parameter and a
  * claim-editable overrides parameter gets serverSize, with the size offers of
@@ -184,7 +187,9 @@ export function builtinOption(
         .filter((o) => o.metadata?.namespace === namespace)
         .map((o) => o.metadata?.name ?? "")
         .sort(byCodeUnit);
-      if (names.length === 0) empty.push(`No ${source} in ${namespace}`);
+      if (names.length === 0 && rule.name !== "objectStorageRef") {
+        empty.push(`No ${source} in ${namespace}`);
+      }
       return {
         ...rule,
         allowed: names.map((name) => ({ name, label: name })),
