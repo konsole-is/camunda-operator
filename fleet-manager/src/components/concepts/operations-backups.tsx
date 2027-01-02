@@ -177,7 +177,8 @@ export function Recovery({ start }: { start: Example }) {
     </Heading>
   );
   const target = storage.kind === "rdbms" ? "PostgreSQL" : "Elasticsearch";
-  if (screen === "schedule") return <Schedule onBack={back} />;
+  if (screen === "schedule")
+    return <Schedule postgres={storage.kind === "rdbms"} onBack={back} />;
   if (screen === "time" && recovery)
     return (
       <>

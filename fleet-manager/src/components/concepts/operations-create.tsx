@@ -8,6 +8,8 @@ import {
 } from "@/lib/planes/identity";
 import { cn } from "@/lib/utils";
 import { Facts } from "./dashboard-parts";
+import { busyFleet } from "./fixtures";
+import { planes } from "./planes-preview";
 import {
   scheduleError,
   standardSchedule,
@@ -48,6 +50,12 @@ const identities = [
   "External Keycloak",
   oidcLabel,
 ];
+const namespaces = new Set([
+  "platform",
+  "platform-staging",
+  "team-orders-staging",
+  ...busyFleet.map((c) => c.namespace),
+]);
 
 export function Create({ plane }: { plane: boolean }) {
   const steps = plane ? planeStages : stages;
@@ -95,35 +103,45 @@ export function Create({ plane }: { plane: boolean }) {
   const storageOptions = plane
     ? ["PostgreSQL"]
     : ["Elasticsearch", "PostgreSQL"];
-  const error =
-    step === 0
-      ? claimNameErrors(
-          name,
-          newNamespace || environment === "Staging"
-            ? []
-            : [plane ? "plane-production" : "orders"],
-        )[0] ||
-        (plane && external
-          ? externalKeycloakErrors(keycloak)[0]?.message
-          : undefined)
-      : isStorage && !plane
-        ? searchServerNameErrors(name, [
-            { section: "secondary-storage", registration: secondary },
-          ])[0] ||
-          (bucket === "Restricted bucket"
-            ? "The backup plugin has no write grant for this bucket. Choose another bucket."
-            : undefined)
-        : step === 2
-          ? plane
-            ? !admin.trim() || (!oidc && !adminEmail.includes("@"))
-              ? "Enter the first administrator and a valid email for Keycloak."
-              : undefined
-            : !/^[1-6]$/.test(replicas)
-              ? "Choose 1 to 6 gateway replicas for this preview."
-              : undefined
-          : !plane && step === 3 && scheduled && enabled
-            ? scheduleError(cron)
-            : undefined;
+  function stepError() {
+    if (step === 0) {
+      const taken = plane
+        ? ns === "platform"
+          ? planes
+          : []
+        : busyFleet.filter((c) => c.namespace === ns);
+      const invalid = claimNameErrors(
+        name,
+        taken.map((c) => c.name),
+      )[0];
+      if (invalid) return invalid;
+      if (newNamespace && namespaces.has(ns))
+        return `The namespace ${ns} already exists.`;
+      if (plane && planes.some((p) => p.name === name))
+        return `Another plane already writes the contract ${name}. Choose another name.`;
+      if (plane && external)
+        return externalKeycloakErrors(keycloak)[0]?.message;
+    }
+    if (isStorage && !plane) {
+      const invalid = searchServerNameErrors(name, [
+        { section: "secondary-storage", registration: secondary },
+      ])[0];
+      if (invalid) return invalid;
+      if (bucket === "Restricted bucket")
+        return "The backup plugin has no write grant for this bucket. Choose another bucket.";
+    }
+    if (step === 2) {
+      if (plane && (!admin.trim() || (!oidc && !adminEmail.includes("@"))))
+        return oidc
+          ? "Enter the first administrator."
+          : "Enter the first administrator and a valid email for Keycloak.";
+      if (!plane && !/^[1-6]$/.test(replicas))
+        return "Choose 1 to 6 gateway replicas for this preview.";
+    }
+    if (!plane && step === 3 && scheduled && enabled)
+      return scheduleError(cron);
+  }
+  const error = stepError();
   const claim = {
     apiVersion: "fleet.camunda.io/v1alpha1",
     kind: plane ? "CamundaManagementClusterClaim" : "CamundaClusterClaim",

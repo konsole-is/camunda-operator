@@ -40,6 +40,89 @@ it("keeps edits on a stale claim and prevents a silent overwrite", async () => {
   expect(screen.getByDisplayValue("12")).toBeDefined();
 });
 
+it("keeps typed confirmation but drops field takeover in Git mode", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Edit plane" />);
+  await user.selectOptions(
+    screen.getByLabelText("Where users sign in"),
+    "OIDC from the platform config",
+  );
+  await user.click(button("Review changes"));
+  await user.click(screen.getByLabelText("Use Git"));
+  expect(screen.queryByRole("checkbox", { name: /Take over/ })).toBeNull();
+  expect(button("Push to Git").disabled).toBe(true);
+  await user.type(screen.getByLabelText(/to confirm/), "plane-production");
+  expect(button("Push to Git").disabled).toBe(false);
+  await user.click(screen.getByLabelText("Use Git"));
+  expect(button("Save").disabled).toBe(true);
+});
+
+it("keeps PostgreSQL in both schedule claims after returning from restore", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Restore dump" />);
+  await user.click(button("Back to backups"));
+  await user.click(button("Change schedule"));
+  await user.type(screen.getByRole("spinbutton"), "2");
+  for (const mode of ["Saved", "Proposed"]) {
+    await user.click(button(mode));
+    const yaml = screen.getByLabelText("Claim YAML").textContent;
+    expect(yaml).toContain("existing-database");
+    expect(yaml).not.toContain("existing-search");
+  }
+});
+
+it("limits completed backup retention to a positive 32-bit integer", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Schedule" />);
+  const count = screen.getByRole("spinbutton");
+  for (const value of ["0", "2147483648", "1.5"]) {
+    await user.clear(count);
+    await user.type(count, value);
+    expect(button("Review changes").disabled).toBe(true);
+  }
+  await user.clear(count);
+  await user.type(count, "1");
+  expect(button("Review changes").disabled).toBe(false);
+});
+
+it("uses the plane Keycloak realm for the issuer and discovery endpoints", () => {
+  render(<Operations start="Contract" />);
+  const issuer = "https://plane.example.com/auth/realms/camunda-platform";
+  expect(screen.getByText(issuer)).toBeDefined();
+  expect(
+    screen.getByText(issuer + "/protocol/openid-connect/token"),
+  ).toBeDefined();
+});
+
+it("blocks a request to create an existing namespace", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="New cluster" />);
+  await user.selectOptions(
+    screen.getByLabelText("Namespace"),
+    "Create a namespace",
+  );
+  const name = screen.getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "team-orders");
+  expect(button("Next").disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /namespace team-orders already exists/i,
+  );
+});
+
+it("checks plane contract names across environments", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="New plane" />);
+  await user.selectOptions(screen.getByLabelText("Environment"), "Staging");
+  const name = screen.getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "plane-production");
+  expect(button("Next").disabled).toBe(true);
+  expect(screen.getByRole("alert").textContent).toMatch(
+    /contract plane-production/i,
+  );
+});
+
 it("requires a fresh acknowledgement when the external rollback time changes", async () => {
   const user = userEvent.setup();
   render(<Operations start="External recovery" />);

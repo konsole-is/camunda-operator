@@ -31,9 +31,11 @@ import styles from "./dashboard.module.css";
 
 export function Schedule({
   conflict = false,
+  postgres = false,
   onBack,
 }: {
   conflict?: boolean;
+  postgres?: boolean;
   onBack?: () => void;
 }) {
   const [cron, setCron] = useState(standardSchedule.schedule);
@@ -48,6 +50,11 @@ export function Schedule({
   const saved = stale ? 7 : conflict ? 9 : 7;
   const base = {
     ...current,
+    plugins: current.plugins?.map((plugin) =>
+      postgres && plugin.section === "secondary-storage"
+        ? { ...plugin, registration: "existing-database" }
+        : plugin,
+    ),
     attachments: {
       backupSchedule: {
         ...standardSchedule,
@@ -68,8 +75,8 @@ export function Schedule({
   const changes = changesOf(session, draft);
   const error =
     scheduleError(cron) ||
-    (!/^\d+$/.test(count) || !Number.isSafeInteger(Number(count))
-      ? "Enter a whole number of backups to keep."
+    (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 2147483647
+      ? "Enter a whole number from 1 to 2147483647."
       : undefined);
   const back =
     onBack ??

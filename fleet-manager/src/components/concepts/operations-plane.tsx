@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronRight, Copy } from "lucide-react";
+import { keycloakIssuer } from "@/lib/planes/identity";
 import { versionChangeWarnings, versionsOf } from "@/lib/planes/versions";
 import { parseVersion, versionBelow } from "@/lib/policy";
 import { cn } from "@/lib/utils";
@@ -493,9 +494,11 @@ function Address({ label, url }: { label: string; url: string }) {
 }
 
 function Contract({ oidc }: { oidc: boolean }) {
-  const issuer = oidc
-    ? "https://sso.example.com"
-    : "https://plane.example.com/auth/realms/camunda";
+  const provider = oidc
+    ? ({ kind: "known", url: "https://sso.example.com" } as const)
+    : keycloakIssuer("https://plane.example.com/auth", undefined);
+  if (provider.kind !== "known") return <Notice>Issuer unavailable</Notice>;
+  const issuer = provider.url;
   const api = issuer + "/protocol/openid-connect";
   return (
     <div className={columns}>
@@ -694,17 +697,27 @@ function PlaneReview({
                   Add the Optimize callbacks to the identity provider.
                 </Notice>
               )}
-              <p>
-                kubectl owns the identity provider and administrator fields.
-              </p>
-              <Check checked={take} onChange={setTake}>
-                Take over these fields
-              </Check>
+              {!git && (
+                <>
+                  <p>
+                    kubectl owns the identity provider and administrator fields.
+                  </p>
+                  <Check checked={take} onChange={setTake}>
+                    Take over these fields
+                  </Check>
+                </>
+              )}
             </>
           )}
         </Panel>
         <Panel title="Apply the claim">
-          <Check checked={git} onChange={setGit}>
+          <Check
+            checked={git}
+            onChange={(value) => {
+              setGit(value);
+              setTake(false);
+            }}
+          >
             Use Git
           </Check>
           {signIn && (
@@ -712,7 +725,9 @@ function PlaneReview({
           )}
           <button
             className={styles.primary}
-            disabled={downgrade || (signIn && (!take || typed !== plane.name))}
+            disabled={
+              downgrade || (signIn && ((!git && !take) || typed !== plane.name))
+            }
             onClick={() => send(git)}
           >
             {git ? "Push to Git" : "Save"}
