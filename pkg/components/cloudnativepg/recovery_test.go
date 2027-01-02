@@ -479,8 +479,7 @@ func TestRecoveryClusterNeedsTheRecordFirst(t *testing.T) {
 	assert.Contains(t, err.Error(), "records no recovery cluster")
 }
 
-// The outcome belongs to the version of the contract that the server checked.
-// A new CA on the same object needs its own successful probe.
+// TestRecoveryOutcomePatchStatesOneField checks the contract version required for completion.
 func TestRecoveryOutcomePatchStatesOneField(t *testing.T) {
 	t.Parallel()
 

@@ -1815,7 +1815,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 		probeContract(server)
 		Eventually(withdrawn, timeout, interval).Should(Receive(Succeed()))
 
-		By("waiting for a probe of the republished CA before retiring the original")
+		By("waiting for the republished contract to report Ready before retiring the original")
 		Eventually(func(g Gomega) {
 			contract := publishedContract(g, server)
 			g.Expect(contract.Spec.CASecretRef).NotTo(BeNil())

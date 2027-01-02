@@ -1120,8 +1120,8 @@ func (r *Reconciler) publishRecoveryOutcome(
 		return err
 	}
 
-	// The cache can still show the probed CA after withdrawal. A conflict
-	// keeps the original cluster until a probe covers the new contract.
+	// A cached contract can still name a withdrawn CA. A conflict keeps
+	// the original cluster until the controller rechecks the contract.
 	//nolint:staticcheck // the operator applies through the deprecated client.Apply patch
 	if err := r.Patch(
 		ctx, patch, client.Apply, components.RecoveryFieldManager, client.ForceOwnership,
