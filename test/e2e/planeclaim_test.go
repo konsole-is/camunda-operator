@@ -260,7 +260,7 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		Expect(backups.Items).To(ContainElement(SatisfyAll(
 			HaveField("Spec.Cluster.Name", cloudnativepg.ClusterName(original)),
 			HaveField("Spec.Method", cnpgv1.BackupMethodPlugin),
-			HaveField("Status.Phase", cnpgv1.BackupPhaseCompleted),
+			HaveField("Status.Phase", cnpgv1.BackupPhase(cnpgv1.BackupPhaseCompleted)),
 		)))
 
 		By("reading the original row on the same server")
