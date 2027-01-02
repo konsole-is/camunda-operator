@@ -351,6 +351,10 @@ func (r *Reconciler) readDerivedCluster(
 	var cluster cnpgv1.Cluster
 	err := r.APIReader.Get(ctx, key, &cluster)
 	if apierrors.IsNotFound(err) {
+		if record := server.Recovery; record != nil && record.CompletedAt == nil && record.Cluster != "" {
+			// Only the recovery can build a cluster while its source or replacement is missing.
+			return derivedCluster{absent: true}, nil
+		}
 		// A foreign cluster can give up the name but leave its data
 		// between the first read and this one.
 		if server.Status.Version == "" {
@@ -413,22 +417,29 @@ func checkDerivedCluster(server *components.Server, cluster *cnpgv1.Cluster) err
 	return checkClusterVersion(server, cluster, cmp.Or(server.Status.Version, server.Status.InitialVersion))
 }
 
-// clusterGuardReason returns why the cluster component must not apply the
-// cluster of the name the server derives, or the empty string when it may.
-//
-// A rollback that cut over owns that name until it is answered, so a cluster
-// that is gone under it stops the component instead of being built again. The
-// component renders no bootstrap, so the apply would put an empty database
-// under the recovered name, and completeRecovery would read the object the
-// component had just built and wait for a probe that cannot come. Blocking
-// leaves the name absent for the next look, which abandons the rollback and
-// puts the server back on the cluster it came from.
-func clusterGuardReason(server *components.Server, derived derivedCluster) string {
-	if derived.taken != "" || !derived.absent || !cutOver(server) {
+// clusterGuardReason blocks an ordinary apply when the name is taken or
+// the database behind a published endpoint disappears. An empty database
+// would have a different system identifier and prevent recovery.
+func clusterGuardReason(
+	server *components.Server,
+	derived derivedCluster,
+	contract *v1.DatabaseServerConfig,
+) string {
+	if derived.taken != "" || !derived.absent {
 		return derived.taken
 	}
+	if cutOver(server) {
+		return components.RecoveryHoldsClusterMessage(components.ClusterName(server))
+	}
+	record := server.Recovery
+	if (record != nil && record.CompletedAt == nil) || (server.Status.Version != "" && contract != nil) {
+		return fmt.Sprintf(
+			"Cluster %q is missing. Check the original database and its storage before restoring service",
+			components.ClusterName(server),
+		)
+	}
 
-	return components.RecoveryHoldsClusterMessage(components.ClusterName(server))
+	return ""
 }
 
 // contractWithdrawalReason returns why the contract component withdraws the

@@ -97,8 +97,14 @@ func (r *Reconciler) reconcileRecovery(
 	}
 
 	contract, err := r.recoveryContract(ctx, server, resolved.values.DatabaseServerConfig)
-	if err != nil || contract == nil {
+	if err != nil {
 		return false, err
+	}
+	if contract == nil {
+		if cutOver(server) {
+			return r.completeRecovery(ctx, server, nil, recordedRequest(server.Recovery))
+		}
+		return false, nil
 	}
 
 	request, ok := pendingRequest(server, contract)
@@ -989,6 +995,10 @@ func (r *Reconciler) abandonRecovery(
 				"cluster %q and no previous cluster",
 			cause, client.ObjectKeyFromObject(server), server.Recovery.Cluster,
 		)
+	}
+
+	if contract == nil {
+		return errMissingRecoveryContract
 	}
 
 	source, err := r.clusterOrNil(ctx, server.Namespace, previous)

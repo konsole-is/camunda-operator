@@ -44,6 +44,11 @@ const caManager client.FieldOwner = "camunda-operator/cloudnativepgserver-ca"
 
 var errRecoveryCA = errors.New("publishing the recovery CA")
 
+var errMissingRecoveryContract = &conditions.PreCheckFailure{
+	Reason:  string(component.GuardBlocked),
+	Message: "Waiting to restore the original endpoint after the recovery cluster failed",
+}
+
 // heldCheck controls trust renewal and whether this contract determines server readiness.
 type heldCheck struct {
 	report             bool
@@ -382,6 +387,48 @@ func (r *Reconciler) verifyHeldCA(
 		}
 	}
 	return nil
+}
+
+// restoreOriginalContract recreates the endpoint where the next reconcile
+// can publish the failure. Keep the saved cutover until that answer succeeds.
+func (r *Reconciler) restoreOriginalContract(
+	ctx context.Context,
+	recCtx component.ReconcileContext,
+	server *components.Server,
+	resolved resolvedSpec,
+) error {
+	original := server.DeepCopy()
+	original.Cluster = server.Recovery.PreviousCluster
+	original.ClusterUID = server.Recovery.PreviousClusterUID
+	original.SystemIdentifier = server.Recovery.PreviousSystemIdentifier
+	derived, err := r.clusterForApply(ctx, original, &resolved)
+	if err != nil {
+		return err
+	}
+	if resolved.contractTaken != "" {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonContractTaken, Message: resolved.contractTaken}
+	}
+	if derived.taken != "" {
+		return &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: derived.taken}
+	}
+	if resolved.caError != nil {
+		return resolved.caError
+	}
+	if resolved.caFailure != nil {
+		return resolved.caFailure
+	}
+	if derived.cluster == nil || !cnpgcluster.Converged(derived.cluster) || resolved.ca == nil {
+		return errMissingRecoveryContract
+	}
+
+	contract, err := components.ContractComponent(original, resolved.values, components.ContractState{
+		CA: resolved.ca, ArchiveTaken: resolved.archiveTaken,
+	})
+	if err != nil {
+		return err
+	}
+	recCtx.Client = checkedClient{Client: recCtx.Client, contract: resolved.contract}
+	return contract.Reconcile(ctx, recCtx)
 }
 
 // recoveryCA keeps the current cluster active until the replacement has credentials and a verified public CA.

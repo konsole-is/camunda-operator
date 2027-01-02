@@ -3567,3 +3567,54 @@ func TestVersionBlockedServiceAccount(t *testing.T) {
 		apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(monitor), &monitoringv1.PodMonitor{})),
 	)
 }
+
+// TestRecoveryCARestoreContract waits for the verified original before replacing a lost contract.
+func TestRecoveryCARestoreContract(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{"credentials", "failover", "changed UID", "changed data", "changed owner"} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, previous := attempt.state, attempt.previous
+			state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+			attempt.active.Status.Phase = cnpgv1.PhaseUnrecoverable
+			require.NoError(t, state.WriteStatus())
+			ca, leaf, _ := recoveryCertificates(t, state.DatabaseServer, previous)
+			secret := attempt.secret.DeepCopy()
+			secret.Name = previous.Name + "-superuser"
+			switch change {
+			case "credentials":
+				delete(secret.Data, "password")
+			case "failover":
+				previous.Status.Phase = cnpgv1.PhaseFailOver
+			case "changed UID":
+				previous.UID = "other"
+			case "changed data":
+				previous.Status.PGDataImageInfo.MajorVersion = 18
+			case "changed owner":
+				previous.OwnerReferences = foreignClusterMeta(state.DatabaseServer, "stranger").OwnerReferences
+			}
+
+			c := versionClient(t, state.DatabaseServer, previous, attempt.active, secret, ca, leaf)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			result, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.Positive(t, result.RequeueAfter)
+			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			saved, err := components.ReadServer(&server)
+			require.NoError(t, err)
+			assert.Equal(t, attempt.active.Name, saved.Cluster)
+			assert.Nil(t, saved.Recovery.CompletedAt)
+			assert.True(t, meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionContractReady))
+			var live cnpgv1.Cluster
+			require.NoError(t, c.Get(t.Context(), key, &live))
+			assert.Equal(t, previous.UID, live.UID)
+			assert.Equal(t, previous.OwnerReferences, live.OwnerReferences)
+			assert.Nil(t, live.DeletionTimestamp)
+		})
+	}
+}

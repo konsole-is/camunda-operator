@@ -137,10 +137,9 @@ func (r RequestedStorage) annotations() map[string]string {
 // the saved identity. Applied holds the parameters that the applied cluster
 // carries.
 //
-// blocked is why a cluster of that name is not this component's to apply, from
-// ClusterTakenMessage or RecoveryHoldsClusterMessage, and it is empty when the
-// name is the component's. A guard blocks the apply while it is set, and a
-// taken name is reported by the caller as v1.ReasonClusterTaken.
+// Set blocked when another owner holds the name or an ordinary apply
+// would create an empty database in place of a missing one. The caller
+// reports a taken name as v1.ReasonClusterTaken.
 //
 // A blocked component is never suspended, whatever spec.suspend says. ocf
 // decides suspension before it reaches any guard, and a suspended component

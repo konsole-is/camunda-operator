@@ -1719,6 +1719,61 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("restores from the archive without recreating a missing source as an empty database", func() {
+		server, from := archivingServer()
+		key := client.ObjectKeyFromObject(server)
+		original := mustCluster(Default, key)
+		Expect(k8sClient.Delete(ctx, original)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+
+		request := askForRecovery(server, from.Add(time.Hour))
+		expectRecoveryCluster(server)
+		expectAbsent(server, server.Name)
+		Expect(providerState(reconciledServer(server)).SystemIdentifier).To(Equal(original.Status.SystemID))
+
+		recoverySucceeds(server)
+		Expect(expectLastRecovery(server, v1.RecoveryResultCompleted).RequestID).To(Equal(request.RequestID))
+		expectAbsent(server, server.Name)
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(recoveryHost(server)))
+	})
+
+	It("recreates a lost contract on the verified original when the replacement fails", func() {
+		server, from := archivingServer()
+		original := publishedContract(Default, server).Spec
+		request := askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		bringRecoveryClusterUp(server, name)
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(recoveryHost(server)))
+		}, timeout, interval).Should(Succeed())
+
+		By("losing the contract and the replacement before the next recovery check")
+		liveReads.denyContract(contractKey(server))
+		DeferCleanup(liveReads.denyContract, client.ObjectKey{})
+		setRecoveryClusterPhase(server, name, cnpgv1.PhaseUnrecoverable, recoveredSystemIdentifier)
+		ca := writeCertificates(server, server.Name)
+		Expect(k8sClient.Delete(ctx, ca)).To(Succeed())
+		Expect(k8sClient.Delete(ctx, publishedContract(Default, server))).To(Succeed())
+		liveReads.denyContract(client.ObjectKey{})
+
+		By("keeping the cutover record until the original endpoint can prove its identity")
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal(name))
+		Expect(k8sClient.Get(ctx, contractKey(server), &v1.DatabaseServerConfig{})).
+			To(MatchError(apierrors.IsNotFound, "not found"))
+		ca.ObjectMeta = metav1.ObjectMeta{Name: ca.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, ca)).To(Succeed())
+		Expect(expectLastRecovery(server, v1.RecoveryResultFailed).RequestID).To(Equal(request.RequestID))
+		restored := publishedContract(Default, server).Spec
+		Expect(restored.Host).To(Equal(original.Host))
+		Expect(restored.CASecretRef).To(Equal(original.CASecretRef))
+		Expect(restored.AdminCredentialsSecretRef).To(Equal(original.AdminCredentialsSecretRef))
+		Expect(providerState(reconciledServer(server)).Cluster).To(Equal(server.Name))
+		Expect(mustCluster(Default, client.ObjectKeyFromObject(server)).DeletionTimestamp).To(BeNil())
+	})
+
 	It("keeps the original endpoint until the cutover identities reach status", func() {
 		server, from := archivingServer()
 		request := askForRecovery(server, from.Add(time.Hour))

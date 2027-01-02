@@ -116,10 +116,7 @@ type resolvedSpec struct {
 	// so this is filled in after the recovery and not by preCheck: see
 	// clusterTaken.
 	clusterTaken string
-	// clusterBlocked is why the cluster component must not apply the cluster of
-	// the name the server derives. It is clusterTaken while the name is held,
-	// and it also covers the cluster that a running rollback cut over to and
-	// that is gone: see clusterGuardReason.
+	// clusterBlocked protects a taken name or a missing database from an empty bootstrap.
 	clusterBlocked string
 	// contractWithdrawn is why the contract component withdraws the contract.
 	// It is clusterTaken, except while a rollback that cut over is unanswered:
@@ -359,13 +356,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	recoveryFailure, recoveryErr := recoveryCAStatus(recoveryErr)
 	// While the recovery waits for its CA, the active archive still needs rotated credentials.
 	if recoveryErr != nil && recoveryFailure == nil {
-		if err := reportPreCheckFailure(server, recoveryErr); err != nil {
-			return ctrl.Result{}, err
-		}
-
-		// The original cluster can lose its owner watch while the replacement still needs CA rotation.
-		publication.held = true
-		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
+		return r.handleRecoveryError(ctx, recCtx, server, resolved, &publication, recoveryErr)
 	}
 
 	if resolved.holdContract(read, server) {
@@ -416,7 +407,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{}, reportPreCheckFailure(server, err)
 	}
 	resolved.clusterTaken = derived.taken
-	resolved.clusterBlocked = clusterGuardReason(server, derived)
+	resolved.clusterBlocked = clusterGuardReason(server, derived, resolved.contract)
 	resolved.contractWithdrawn = contractWithdrawalReason(server, derived)
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
 	resolved.values.FirstBackup = firstBackupState(derived.cluster, pods)
@@ -538,6 +529,36 @@ func (r *Reconciler) handlePreCheckError(
 	}
 
 	return true, nil
+}
+
+// handleRecoveryError keeps trust current when recovery stops the normal component apply.
+func (r *Reconciler) handleRecoveryError(
+	ctx context.Context,
+	recCtx component.ReconcileContext,
+	server *components.Server,
+	resolved resolvedSpec,
+	publication *contractPublication,
+	err error,
+) (ctrl.Result, error) {
+	if retry := reportPreCheckFailure(server, err); retry != nil {
+		return ctrl.Result{}, retry
+	}
+	if errors.Is(err, errMissingRecoveryContract) {
+		stageCAFailure(server, errMissingRecoveryContract)
+		err = r.restoreOriginalContract(ctx, recCtx, server, resolved)
+		if retry := reportPreCheckFailure(server, err); retry != nil {
+			return ctrl.Result{}, retry
+		}
+		var failure *conditions.PreCheckFailure
+		if errors.As(err, &failure) {
+			stageCAFailure(server, failure)
+		}
+	} else {
+		// The original cluster can lose its owner watch while the replacement still needs CA rotation.
+		publication.held = true
+	}
+
+	return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 }
 
 func (s resolvedSpec) canRecordArchive() bool {
