@@ -770,6 +770,92 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 	}
 }
 
+// TestVersionInterruptedCutover keeps a restart from repeating a cutover whose cluster name was lost.
+func TestVersionInterruptedCutover(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{
+		"new UID before publication", "new identifier after publication", "stale endpoint", "unchanged",
+	} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			server.Status.Version = "17"
+			source := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+				Status: cnpgv1.ClusterStatus{
+					SystemID: "shared", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+					Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1,
+				},
+			}
+			source.UID = "source"
+			active := source.DeepCopy()
+			active.Name, active.UID = "orders-r1", "active"
+			state := &components.Server{
+				DatabaseServer: server, SystemIdentifier: active.Status.SystemID,
+				Recovery: &components.Recovery{
+					RequestID: "first", Contract: server.Name,
+					Cluster: active.Name, ClusterUID: active.UID,
+					PreviousCluster: source.Name, PreviousClusterUID: source.UID,
+					PreviousSystemIdentifier: source.Status.SystemID,
+				},
+			}
+			if change == "stale endpoint" {
+				state.Cluster = active.Name
+			}
+			require.NoError(t, state.WriteStatus())
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Spec.Host = "orders-r1-rw.shop.svc"
+			contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "first"}
+			contract.Spec.PITR = &v1.PITRCapability{Enabled: true, Recovery: v1.RecoveryModeOperator}
+			if change == "new UID before publication" {
+				active.UID = "different"
+			} else {
+				contract.Spec.PITR.LastRecovery = &v1.RecoveryOutcome{
+					RequestID: "first", Result: v1.RecoveryResultCompleted, CompletedAt: metav1.Now(),
+				}
+				if change == "new identifier after publication" {
+					active.Status.SystemID = "different"
+				}
+			}
+			if change == "stale endpoint" {
+				contract.Spec.Host = "orders-rw.shop.svc"
+			}
+			secret := recoveryTestSecret(contract)
+			recordRecoveryProbe(contract, active.Status.SystemID)
+			c := versionClient(t, server, source, active, contract, secret)
+			ctx := t.Context()
+			key := client.ObjectKeyFromObject(server)
+			_, err := versionReconciler(c).Reconcile(ctx, ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(ctx, key, server))
+			saved, err := components.ReadServer(server)
+			require.NoError(t, err)
+			require.NotNil(t, saved.Recovery)
+			assert.Equal(t, state.Recovery.Cluster, saved.Recovery.Cluster)
+			assert.Equal(t, state.Recovery.ClusterUID, saved.Recovery.ClusterUID)
+			assert.Equal(t, state.Recovery.PreviousClusterUID, saved.Recovery.PreviousClusterUID)
+			assert.Equal(t, state.SystemIdentifier, saved.SystemIdentifier)
+			require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(active), &cnpgv1.Cluster{}))
+			err = c.Get(ctx, key, &cnpgv1.Cluster{})
+			if change == "unchanged" {
+				assert.True(t, apierrors.IsNotFound(err))
+				assert.Equal(t, active.Name, saved.Cluster)
+				assert.Equal(t, v1.RecoveryResultCompleted, saved.Recovery.Result)
+				return
+			}
+			assert.NoError(t, err)
+			assert.Nil(t, saved.Recovery.CompletedAt)
+			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+			require.NotNil(t, ready)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+		})
+	}
+}
+
 // TestRecoveryCleanupRetry keeps the recorded identities until the previous cluster is gone.
 func TestRecoveryCleanupRetry(t *testing.T) {
 	t.Parallel()
@@ -778,6 +864,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 		"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe",
 		"failed probe", "unrecoverable replacement", "rotated secret",
 		"lost name with changed identifier", "lost name with missing identifier",
+		"identifier changed during apply",
 	} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
@@ -839,6 +926,32 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			state, err = components.ReadServer(server)
 			require.NoError(t, err)
 			switch next {
+			case "identifier changed during apply":
+				contract.Status.ProbedSecretVersion = "stale"
+				active.Status.SystemID = "changed"
+				c = versionClient(t, server, active, previous, contract, secret)
+				r = versionReconciler(c)
+				r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+					Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+						err := reader.Get(ctx, key, obj, opts...)
+						if cluster, ok := obj.(*cnpgv1.Cluster); ok && key.Name == active.Name {
+							cluster.Status.SystemID = state.SystemIdentifier
+						}
+						return err
+					},
+				})
+				key := client.ObjectKeyFromObject(server)
+				_, err = r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+				require.NoError(t, c.Get(t.Context(), key, server))
+				saved, err := components.ReadServer(server)
+				require.NoError(t, err)
+				assert.Equal(t, state.SystemIdentifier, saved.SystemIdentifier)
+				ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+				require.NotNil(t, ready)
+				assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+				require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
+				return
 			case "lost name with changed identifier", "lost name with missing identifier":
 				state.Cluster = ""
 				require.NoError(t, state.WriteStatus())

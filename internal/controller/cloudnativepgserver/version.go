@@ -68,8 +68,8 @@ func stageInitialVersion(server *components.Server, version string, parameters *
 // observeVersion stages only a major confirmed by the data directory. An
 // image tag alone can describe a pending upgrade or an empty cluster.
 func (r *Reconciler) observeVersion(ctx context.Context, server *components.Server) error {
-	if active := server.Recovery; active != nil && active.CompletedAt == nil && active.Cluster == "" {
-		return uncertainVersion("DatabaseServer %q lost the cluster name of its unfinished recovery", server.Name)
+	if err := r.restoreCutover(ctx, server); err != nil {
+		return err
 	}
 
 	cluster, err := r.runningCluster(ctx, server, server.Spec.DatabaseServerConfig)
@@ -133,6 +133,48 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		(cluster.Status.SystemID != "" || strings.TrimLeft(confirmed, "0") == current) {
 		server.Status.Version = strconv.Itoa(data.MajorVersion)
 	}
+
+	return nil
+}
+
+// restoreCutover verifies the saved identity before repairing the active
+// name. Repeating the cutover could replace the UIDs that protect both clusters.
+func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Server) error {
+	active := server.Recovery
+	if active == nil || active.CompletedAt != nil {
+		return nil
+	}
+	if active.Cluster == "" {
+		return uncertainVersion("DatabaseServer %q lost the cluster name of its unfinished recovery", server.Name)
+	}
+	if cutOver(server) || (active.ClusterUID == "" && active.PreviousCluster == "" && active.PreviousClusterUID == "") {
+		return nil
+	}
+
+	cluster, err := r.clusterOrNil(ctx, server.Namespace, active.Cluster)
+	if err != nil {
+		return err
+	}
+	if cluster == nil {
+		return uncertainVersion("The recovered Cluster %q is missing", active.Cluster)
+	}
+	if err := verifyRecoveryCluster(server, cluster, active.ClusterUID, server.SystemIdentifier); err != nil {
+		return err
+	}
+	server.Cluster = cluster.Name
+
+	return nil
+}
+
+func recordAppliedIdentity(server *components.Server, data components.ClusterData) *conditions.PreCheckFailure {
+	identifier, ok := data.SystemIdentifier.Get()
+	if !ok || identifier == "" {
+		return nil
+	}
+	if server.SystemIdentifier != "" && identifier != server.SystemIdentifier {
+		return uncertainVersion("Cluster %q changed its PostgreSQL system identifier", server.Cluster)
+	}
+	server.SystemIdentifier = identifier
 
 	return nil
 }

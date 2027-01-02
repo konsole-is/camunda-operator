@@ -315,6 +315,10 @@ func (r *Reconciler) recordPublishedOutcome(
 	)
 
 	if published.Result == v1.RecoveryResultCompleted {
+		if carry != nil && carry.ClusterUID != "" &&
+			(carry.Cluster != server.Cluster || contract.Spec.Host != components.ReadWriteHost(server)) {
+			return uncertainVersion("DatabaseServerConfig %q conflicts with the recorded cutover", contract.Name)
+		}
 		current, err := r.recoveredClusterOf(ctx, server, contract)
 		if err != nil {
 			return err

@@ -133,8 +133,8 @@ func (r RequestedStorage) annotations() map[string]string {
 //
 // The returned data cells are set only when the component applied the
 // cluster. SystemIdentifier holds the PostgreSQL system identifier that
-// CloudNativePG reports, empty until it has detected one, and the controller
-// mirrors it to status. Applied holds the parameters that the applied cluster
+// CloudNativePG reports, empty until it has detected one. Check it against
+// the saved identity. Applied holds the parameters that the applied cluster
 // carries.
 //
 // blocked is why a cluster of that name is not this component's to apply, from

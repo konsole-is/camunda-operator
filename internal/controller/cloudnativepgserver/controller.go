@@ -404,13 +404,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive))
 
+	if failure := recordAppliedIdentity(server, built.clusterData); failure != nil {
+		stageReadyFailure(server, failure)
+
+		return ctrl.Result{}, reconcileErr
+	}
+
 	if err := r.removeSupersededContracts(ctx, server, resolved.values); err != nil {
 		return ctrl.Result{}, errors.Join(reconcileErr, err)
 	}
 
-	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
-		server.SystemIdentifier = identifier
-	}
 	// The clock is read here, after the ObjectStore of the new location is
 	// applied. A backup that began while the old one still stood therefore
 	// began before the boundary, whatever its start says.
