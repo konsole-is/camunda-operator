@@ -39,6 +39,19 @@ import (
 
 const eventActionUpgrade = "Upgrade"
 
+// stageInitialVersion keeps the original choice when the provider recovered it.
+func stageInitialVersion(server *components.Server, version string, parameters *parametersStage) {
+	if server.Status.InitialVersion == "" {
+		server.Status.InitialVersion = version
+		server.Status.InitialVersionExplicit = server.Spec.Version != ""
+	}
+
+	pending := components.ParametersNotCheckedCondition()
+	pending.Message = "The server saves the PostgreSQL major first. It checks parameters once ClusterReady is True."
+	setParametersReady(server, pending)
+	parameters.staged = true
+}
+
 // observeVersion stages only a major confirmed by the data directory. An
 // image tag alone can describe a pending upgrade or an empty cluster.
 func (r *Reconciler) observeVersion(ctx context.Context, server *components.Server) error {
@@ -186,7 +199,7 @@ func (r *Reconciler) checkOtherClusters(ctx context.Context, server *components.
 	return nil
 }
 
-func uncertainVersion(format string, args ...any) error {
+func uncertainVersion(format string, args ...any) *conditions.PreCheckFailure {
 	return &conditions.PreCheckFailure{
 		Reason:  v1.ReasonPostgresVersionUncertain,
 		Message: fmt.Sprintf(format, args...) + ". Check the cluster image and data directory before resuming",
@@ -339,36 +352,46 @@ func (r *Reconciler) clusterForContract(
 	}
 
 	// The name guard runs only for the selected cluster after selection.
-	// Withdraw the schedule first so a retry still has the contract to follow.
 	if server.Status.InitialVersion == "" || name != components.ClusterName(server) {
-		if err := r.withdrawForeignEndpoint(ctx, server, contract, name); err != nil {
-			return nil, err
+		return nil, &foreignEndpoint{
+			PreCheckFailure: uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name),
+			contract:        contract,
+			cluster:         name,
 		}
-		return nil, uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
 	}
 
 	return nil, nil
 }
 
+// foreignEndpoint identifies an owned contract that points at another server's cluster.
+type foreignEndpoint struct {
+	*conditions.PreCheckFailure
+	contract *v1.DatabaseServerConfig
+	cluster  string
+}
+
+// Unwrap exposes the failure that sets the Ready condition.
+func (e *foreignEndpoint) Unwrap() error { return e.PreCheckFailure }
+
 func (r *Reconciler) withdrawForeignEndpoint(
 	ctx context.Context,
 	server *components.Server,
-	contract *v1.DatabaseServerConfig,
-	name string,
+	endpoint *foreignEndpoint,
 ) error {
+	// Withdraw the schedule first so a retry still has the contract to follow.
 	var schedule cnpgv1.ScheduledBackup
-	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
+	key := types.NamespacedName{Namespace: server.Namespace, Name: endpoint.cluster}
 	err := r.APIReader.Get(ctx, key, &schedule)
 	if err != nil && !apierrors.IsNotFound(err) {
 		return fmt.Errorf("reading the base backup schedule %s: %w", key, err)
 	}
-	if err == nil && ownedByServer(server, &schedule) && schedule.Spec.Cluster.Name == name {
+	if err == nil && ownedByServer(server, &schedule) && schedule.Spec.Cluster.Name == endpoint.cluster {
 		if err := r.deleteOwned(ctx, &schedule); err != nil {
 			return fmt.Errorf("withdrawing the base backup schedule %s: %w", key, err)
 		}
 	}
 
-	return r.deleteOwned(ctx, contract)
+	return r.deleteOwned(ctx, endpoint.contract)
 }
 
 // contractsByPreference orders published so that the contract a rollback

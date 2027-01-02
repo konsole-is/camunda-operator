@@ -64,16 +64,16 @@ func reportPreCheckFailure(server *components.Server, err error) error {
 }
 
 // preCheck stages the observed major and resolves the class settings, the
-// initial release default when needed, and the archive bucket. A
-// failed check returns a *conditions.PreCheckFailure that carries its Ready
-// reason. An operator that started without the CloudNativePG CRDs reports
+// initial release default when needed, and the archive bucket. A failed
+// check returns or wraps a *conditions.PreCheckFailure with the Ready reason.
+// An operator that started without the CloudNativePG CRDs reports
 // CNPGNotInstalled, and a server that asks for an archive on a cluster
 // without the plugin CRD reports BarmanPluginNotInstalled. A class whose
 // settings do not resolve reports ClassNotAccepted. A server that the
-// class cannot serve reports the reason of components.Resolve. A dangling
-// release reference needed for selection and a bucket the plugin cannot
-// address report InvalidReference. Conflicting cluster version evidence
-// returns PostgresVersionUncertain. Other errors need a retry.
+// class cannot serve reports the reason of components.Resolve. A missing
+// release needed for selection or an unusable bucket gives InvalidReference.
+// Conflicting evidence gives PostgresVersionUncertain. The caller must
+// withdraw a *foreignEndpoint. Other errors need a retry.
 //
 // If a suspended server still requests suspension, a missing bucket sets
 // holdForSuspension so the caller can keep the Suspended condition.

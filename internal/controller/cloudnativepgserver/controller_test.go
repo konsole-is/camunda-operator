@@ -2930,7 +2930,9 @@ var _ = Describe("CloudNativePG server controller", func() {
 		writeSuperuserSecret(server)
 		makeClusterHealthy(server, "7000000000000000003")
 		expectCondition(server, v1.ConditionClusterReady, metav1.ConditionTrue)
-		Expect(reconciledServer(server).Status.Version).To(Equal("17"))
+		Eventually(func() string {
+			return reconciledServer(server).Status.Version
+		}, timeout, interval).Should(Equal("17"))
 
 		var cluster cnpgv1.Cluster
 		key := client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}

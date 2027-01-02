@@ -256,6 +256,7 @@ var _ = Describe("PostgreSQL parameters of a server", func() {
 	It("reports the parameters as not checked while the cluster is not ready", func() {
 		server := serverInNamespace(nil)
 		setParameters(server, map[string]string{"work_mem": "16MB"})
+		expectClusterParameters(server, map[string]string{"work_mem": "16MB"})
 
 		condition := expectConditionReason(
 			server, v1.ConditionParametersReady, metav1.ConditionUnknown, v1.ReasonParametersNotChecked,

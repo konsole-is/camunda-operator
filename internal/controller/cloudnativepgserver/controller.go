@@ -299,16 +299,20 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	resolved, err := r.preCheck(ctx, server, class)
 	if err != nil {
+		var endpoint *foreignEndpoint
+		if errors.As(err, &endpoint) {
+			if withdrawErr := r.withdrawForeignEndpoint(ctx, server, endpoint); withdrawErr != nil {
+				return ctrl.Result{}, withdrawErr
+			}
+		}
+
 		return ctrl.Result{}, reportPreCheckFailure(server, err)
 	}
 
 	// Only a choice read back from the API can authorize provisioning. A failed
 	// flush leaves both the provider and the next choice untouched.
 	if read.Status.InitialVersion == "" {
-		if server.Status.InitialVersion == "" {
-			server.Status.InitialVersion = resolved.values.Version
-			server.Status.InitialVersionExplicit = server.Spec.Version != ""
-		}
+		stageInitialVersion(server, resolved.values.Version, &parameters)
 
 		return ctrl.Result{}, nil
 	}

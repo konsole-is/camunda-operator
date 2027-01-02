@@ -51,6 +51,7 @@ func TestVersionSelectionPrecedesProvisioning(t *testing.T) {
 	t.Parallel()
 
 	server := versionServer()
+	server.Spec.Parameters = map[string]string{"work_mem": "16MB"}
 	release := &v1.CamundaRelease{
 		ObjectMeta: metav1.ObjectMeta{Name: server.Spec.ReleaseRef},
 		Spec:       v1.CamundaReleaseSpec{DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "17"}},
@@ -88,6 +89,10 @@ func TestVersionSelectionPrecedesProvisioning(t *testing.T) {
 	assert.Empty(t, server.Status.Version)
 	assert.Equal(t, "18", server.Status.InitialVersion)
 	assert.False(t, server.Status.InitialVersionExplicit)
+	parameters := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionParametersReady)
+	require.NotNil(t, parameters)
+	assert.Equal(t, v1.ReasonParametersNotChecked, parameters.Reason)
+	assert.Contains(t, parameters.Message, "ClusterReady")
 
 	require.NoError(t, c.Delete(ctx, release))
 	require.NoError(t, reconcile(c))
@@ -706,7 +711,16 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 			schedule.Spec.Cluster.Name = name
 			c := versionClient(t, server, foreign, contract, schedule)
 			key := client.ObjectKeyFromObject(server)
-			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			r := versionReconciler(c)
+			state, err := components.ReadServer(server)
+			require.NoError(t, err)
+			var failure *conditions.PreCheckFailure
+			require.ErrorAs(t, r.observeVersion(t.Context(), state), &failure)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+			require.NoError(t, c.Get(t.Context(), key, &v1.DatabaseServerConfig{}))
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(schedule), &cnpgv1.ScheduledBackup{}))
+
+			_, err = r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
 			require.NoError(t, err)
 			require.NoError(t, c.Get(t.Context(), key, server))
 			assert.Empty(t, server.Status.InitialVersion)
