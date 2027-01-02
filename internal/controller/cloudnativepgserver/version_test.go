@@ -137,6 +137,37 @@ func TestRestoreVersionFromProvider(t *testing.T) {
 	}
 }
 
+// TestVersionRepairCompletedRecovery keeps cleanup on the published cluster after losing status.provider.
+func TestVersionRepairCompletedRecovery(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	now := metav1.Now()
+	server.Status.Recovery = &v1.DatabaseServerRecoveryStatus{
+		Contract: server.Name, Result: v1.RecoveryResultCompleted, CompletedAt: &now,
+	}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Status:     cnpgv1.ClusterStatus{SystemID: "recovered", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	}
+	cluster.Name = "orders-r1"
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-r1-rw.shop.svc"
+	c := versionClient(t, server, cluster, contract)
+	r := versionReconciler(c)
+	state, err := components.ReadServer(server)
+	require.NoError(t, err)
+	state.Cluster = server.Name
+	require.NoError(t, r.observeVersion(t.Context(), state))
+	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
+	assert.Equal(t, cluster.Name, state.Cluster)
+	assert.Equal(t, "recovered", state.SystemIdentifier)
+}
+
 // TestReapplyOriginalVersion preserves a confirmed upgrade when Git reapplies the creation manifest.
 func TestReapplyOriginalVersion(t *testing.T) {
 	t.Parallel()
@@ -237,6 +268,40 @@ func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
 }
 
+// TestVersionLostStatusWithdrawsForeignEndpoint protects clients after the server loses its entire status.
+func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{"orders", "orders-r1"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
+			foreign.Name = name
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Spec.Host = name + "-rw.shop.svc"
+			schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+			schedule.Name = name
+			schedule.Spec.Cluster.Name = name
+			c := versionClient(t, server, foreign, contract, schedule)
+			key := client.ObjectKeyFromObject(server)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			assert.Empty(t, server.Status.InitialVersion)
+			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+			assert.True(
+				t,
+				apierrors.IsNotFound(
+					c.Get(t.Context(), client.ObjectKeyFromObject(schedule), &cnpgv1.ScheduledBackup{}),
+				),
+			)
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(foreign), &cnpgv1.Cluster{}))
+		})
+	}
+}
+
 // TestUnresolvedEndpointStopsSelection covers a lost status after a rollback and a contract rename.
 func TestUnresolvedEndpointStopsSelection(t *testing.T) {
 	t.Parallel()
@@ -261,14 +326,24 @@ func TestUnresolvedEndpointStopsSelection(t *testing.T) {
 func TestConflictingSystemID(t *testing.T) {
 	t.Parallel()
 
-	for name, late := range map[string]bool{"on entry": false, "before apply": true} {
-		t.Run(name, func(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved string
+		late  bool
+	}{
+		{"on entry", "first", false},
+		{"before apply", "first", true},
+		{"on first observation", "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			server := versionServer()
 			server.Status.InitialVersion = "17"
-			server.Status.Version = "17"
-			state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
+			if tc.saved != "" {
+				server.Status.Version = "17"
+			}
+			state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: tc.saved}
 			require.NoError(t, state.WriteStatus())
 			cluster := &cnpgv1.Cluster{
 				ObjectMeta: ownedClusterMeta(server),
@@ -281,7 +356,7 @@ func TestConflictingSystemID(t *testing.T) {
 			c := versionClient(t, server, cluster)
 			key := client.ObjectKeyFromObject(server)
 			r := versionReconciler(c)
-			if late {
+			if tc.late {
 				first := true
 				r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
 					Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, object client.Object, opts ...client.GetOption) error {

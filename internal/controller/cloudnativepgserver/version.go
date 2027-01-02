@@ -64,10 +64,13 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		return err
 	}
 
-	// A contract can be the last record of a cutover. An active recovery
-	// decides its own next cluster, including when it abandons a cutover.
-	if server.Recovery == nil && cluster.Name != server.Cluster {
+	// Only an unfinished recovery decides its own next cluster. Cleanup
+	// after a completed recovery must preserve the published cluster.
+	if cluster.Name != server.Cluster && (server.Recovery == nil || server.Recovery.CompletedAt != nil) {
 		server.Cluster = cluster.Name
+		server.SystemIdentifier = cluster.Status.SystemID
+	}
+	if cluster.Name == server.Cluster && server.SystemIdentifier == "" {
 		server.SystemIdentifier = cluster.Status.SystemID
 	}
 	server.Status.InitialVersion = initial
@@ -152,21 +155,8 @@ func uncertainVersion(format string, args ...any) error {
 	}
 }
 
-// runningCluster returns the CloudNativePG cluster whose data directory the
-// server runs on. Until the first confirmation it rules out existing
-// data if it cannot find that cluster.
-//
-// status.provider.cluster names it, and Reconcile fills an empty one with the name of
-// the server. Neither is certain: a rollback whose status write was lost leaves
-// that field on the cluster the rollback already removed, and the name of the
-// server is that same cluster. The contracts the server owns are the second
-// record of which cluster it runs from, and reconcileRecovery repairs
-// status.provider.cluster from one of them a step further on.
-//
-// Every owned contract is read, not the one the spec names now: a rename that
-// lands before the repair leaves the name of the spec unpublished, and the
-// cluster is named by the contract of the name before it. They are read live,
-// because a guard that finds nothing lets the change through.
+// runningCluster returns an owned CloudNativePG cluster or nil if it finds
+// none. A nil cluster does not rule out existing data.
 func (r *Reconciler) runningCluster(
 	ctx context.Context,
 	server *components.Server,
@@ -188,6 +178,9 @@ func (r *Reconciler) runningCluster(
 		return cluster, nil
 	}
 
+	// A lost status write after recovery can leave the recorded name on
+	// a deleted cluster. After a rename the old contract can be the only
+	// one that still names the recovered cluster.
 	var contracts v1.DatabaseServerConfigList
 	if err := r.APIReader.List(
 		ctx, &contracts,
@@ -204,17 +197,9 @@ func (r *Reconciler) runningCluster(
 		}
 
 		endpoint = published.Name
-		name := components.ClusterFromReadWriteHost(server, published.Spec.Host)
-		if name == "" || name == components.ClusterName(server) {
-			continue
-		}
-
-		recovered, err := r.clusterOrNil(ctx, server.Namespace, name)
-		if err != nil {
-			return nil, err
-		}
-		if recovered != nil && ownedByServer(server, recovered) {
-			return recovered, nil
+		active, err := r.clusterForContract(ctx, server, &published, cluster)
+		if err != nil || active != nil {
+			return active, err
 		}
 	}
 
@@ -228,6 +213,64 @@ func (r *Reconciler) runningCluster(
 	}
 
 	return nil, nil
+}
+
+func (r *Reconciler) clusterForContract(
+	ctx context.Context,
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+	cluster *cnpgv1.Cluster,
+) (*cnpgv1.Cluster, error) {
+	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
+	if name == "" {
+		return nil, nil
+	}
+
+	if name != components.ClusterName(server) {
+		var err error
+		cluster, err = r.clusterOrNil(ctx, server.Namespace, name)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if cluster == nil || ownedByServer(server, cluster) {
+		return cluster, nil
+	}
+	if metav1.IsControlledBy(cluster, server) {
+		return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", name, server.Name)
+	}
+
+	// The name guard runs only for the selected cluster after selection.
+	// Withdraw the schedule first so a retry still has the contract to follow.
+	if server.Status.InitialVersion == "" || name != components.ClusterName(server) {
+		if err := r.withdrawForeignEndpoint(ctx, server, contract, name); err != nil {
+			return nil, err
+		}
+		return nil, uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
+	}
+
+	return nil, nil
+}
+
+func (r *Reconciler) withdrawForeignEndpoint(
+	ctx context.Context,
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+	name string,
+) error {
+	var schedule cnpgv1.ScheduledBackup
+	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
+	err := r.APIReader.Get(ctx, key, &schedule)
+	if err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("reading the base backup schedule %s: %w", key, err)
+	}
+	if err == nil && ownedByServer(server, &schedule) && schedule.Spec.Cluster.Name == name {
+		if err := r.deleteOwned(ctx, &schedule); err != nil {
+			return fmt.Errorf("withdrawing the base backup schedule %s: %w", key, err)
+		}
+	}
+
+	return r.deleteOwned(ctx, contract)
 }
 
 // contractsByPreference orders published so that the contract a rollback

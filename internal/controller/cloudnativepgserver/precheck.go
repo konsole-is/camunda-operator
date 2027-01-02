@@ -72,12 +72,11 @@ func reportPreCheckFailure(server *components.Server, err error) error {
 // settings do not resolve reports ClassNotAccepted. A server that the
 // class cannot serve reports the reason of components.Resolve. A dangling
 // release reference needed for selection and a bucket the plugin cannot
-// address report InvalidReference. Conflicting evidence stops provider writes.
-// Any other error is a transient API failure.
+// address report InvalidReference. Conflicting cluster version evidence
+// returns PostgresVersionUncertain. Other errors need a retry.
 //
-// A bucket that stops resolving under a server whose instances are already
-// down is neither: the result carries holdForSuspension, and the caller stops
-// the reconcile so the server keeps the Suspended it reached.
+// If a suspended server still requests suspension, a missing bucket sets
+// holdForSuspension so the caller can keep the Suspended condition.
 func (r *Reconciler) preCheck(
 	ctx context.Context,
 	server *components.Server,

@@ -113,7 +113,8 @@ type Archive struct {
 // Resolve reduces server, the settings of its class, and its release to the
 // values that the server renders from. Nil settings or a nil release are
 // empty. The result shares no memory with settings. The last confirmed major
-// wins over the initial choice. Only a new server reads spec.version or the release.
+// wins over the initial choice. A saved major makes spec.version and the
+// release irrelevant to version selection.
 //
 // A server that the class cannot serve returns a *conditions.PreCheckFailure:
 // reason v1.ReasonSizeFormMissing without size.resources,
