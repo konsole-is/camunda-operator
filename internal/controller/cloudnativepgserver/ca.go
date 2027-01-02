@@ -177,10 +177,7 @@ func (r *Reconciler) withdrawHeldCA(
 	}
 
 	if report {
-		stageCAFailure(server, failure)
-		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
-			stageReadyFailure(server, failure)
-		}
+		stageHeldCA(server, failure)
 	}
 
 	if published.Spec.CASecretRef != nil {

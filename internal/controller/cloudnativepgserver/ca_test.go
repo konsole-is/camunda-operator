@@ -28,6 +28,7 @@ import (
 	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/cert"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -521,6 +522,18 @@ var _ = Describe("PostgreSQL server CA", func() {
 			result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result.RequeueAfter).To(Equal(defaultRetryInterval))
+
+			By("keeping the suspension recoverable when the next cluster read fails")
+			held := providerState(reconciledServer(server))
+			r.APIReader = &trustReader{Reader: r.APIReader, denied: client.ObjectKeyFromObject(server)}
+			err = r.renewHeldCA(ctx, held, publishedContract(Default, server), true)
+			Expect(apierrors.IsForbidden(err)).To(BeTrue())
+			ready := meta.FindStatusCondition(held.Status.Conditions, v1.ConditionReady)
+			Expect(ready.Reason).To(Equal(v1.ReasonInvalidReference))
+			stageHeldCA(held, nil)
+			ready = meta.FindStatusCondition(held.Status.Conditions, v1.ConditionReady)
+			Expect(ready.Reason).To(Equal(string(component.Suspended)))
+			Expect(ready.Status).To(Equal(metav1.ConditionTrue))
 
 			By("repairing trust before the archive returns")
 			source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
