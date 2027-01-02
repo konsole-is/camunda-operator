@@ -1483,6 +1483,92 @@ func TestVersionLostStatusWithdrawsForeignEndpoint(t *testing.T) {
 	}
 }
 
+// TestVersionRestoredOwnership keeps a lost owner reference from resetting the original choice.
+func TestVersionRestoredOwnership(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	release := &v1.CamundaRelease{
+		ObjectMeta: metav1.ObjectMeta{Name: server.Spec.ReleaseRef},
+		Spec:       v1.CamundaReleaseSpec{DatabaseServer: &v1.ReleaseDatabaseServerSpec{Version: "18"}},
+	}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: components.DefaultImageRepository + ":17"},
+		Status:     cnpgv1.ClusterStatus{SystemID: "original", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	}
+	cluster.Annotations = map[string]string{
+		components.InitialVersionAnnotation:         "17",
+		components.InitialVersionExplicitAnnotation: "false",
+		components.ConfirmedVersionAnnotation:       "17",
+	}
+	t.Run("a conflicting saved choice cannot overwrite the original", func(t *testing.T) {
+		selected := versionServer()
+		selected.Status.InitialVersion = "18"
+		c := versionClient(t, selected, cluster.DeepCopy())
+		key := client.ObjectKeyFromObject(selected)
+		_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+		require.NoError(t, err)
+		require.NoError(t, c.Get(t.Context(), key, selected))
+		ready := meta.FindStatusCondition(selected.Status.Conditions, v1.ConditionReady)
+		require.NotNil(t, ready)
+		assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+		var live cnpgv1.Cluster
+		require.NoError(t, c.Get(t.Context(), key, &live))
+		assert.Equal(t, "17", live.Annotations[components.InitialVersionAnnotation])
+	})
+
+	cluster.OwnerReferences = nil
+	for name, value := range cluster.Annotations {
+		t.Run(name, func(t *testing.T) {
+			occupied := cluster.DeepCopy()
+			occupied.Annotations = map[string]string{name: value}
+			lost := versionServer()
+			schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(lost)}
+			schedule.Spec.Cluster.Name = occupied.Name
+			c := versionClient(t, lost, release, occupied, schedule)
+			key := client.ObjectKeyFromObject(lost)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, lost))
+			assert.Empty(t, lost.Status.InitialVersion)
+			assert.Empty(t, lost.Status.Version)
+			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, schedule)))
+		})
+	}
+	claim := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{
+		Name: "orders-1", Namespace: server.Namespace, Labels: map[string]string{"cnpg.io/cluster": server.Name},
+	}}
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-rw.shop.svc"
+	c := versionClient(t, server, release, cluster, claim, contract)
+	key := client.ObjectKeyFromObject(server)
+	reconcile := func() {
+		_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+		require.NoError(t, err)
+		require.NoError(t, c.Get(t.Context(), key, server))
+	}
+	reconcile()
+	require.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, contract)))
+	reconcile()
+	assert.Empty(t, server.Status.InitialVersion)
+	assert.Empty(t, server.Status.Version)
+	taken := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionClusterReady)
+	require.NotNil(t, taken)
+	assert.Equal(t, v1.ReasonClusterTaken, taken.Reason)
+
+	require.NoError(t, c.Get(t.Context(), key, cluster))
+	cluster.OwnerReferences = ownedClusterMeta(server).OwnerReferences
+	require.NoError(t, c.Update(t.Context(), cluster))
+	reconcile()
+	reconcile()
+	assert.Equal(t, "17", server.Status.InitialVersion)
+	assert.Equal(t, "17", server.Status.Version)
+	require.NoError(t, c.Get(t.Context(), key, cluster))
+	assert.Equal(t, "17", cluster.Annotations[components.InitialVersionAnnotation])
+	assert.Equal(t, components.DefaultImageRepository+":17", cluster.Spec.ImageName)
+}
+
 // TestVersionForeignReplacement protects clients when a cluster name changes hands after a rollback.
 func TestVersionForeignReplacement(t *testing.T) {
 	t.Parallel()

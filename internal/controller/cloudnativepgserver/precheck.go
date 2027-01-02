@@ -354,7 +354,7 @@ func (r *Reconciler) readDerivedCluster(
 		// A foreign cluster can give up the name but leave its data
 		// between the first read and this one.
 		if server.Status.Version == "" {
-			if err := r.checkNewServer(ctx, server, false); err != nil {
+			if err := r.checkNewServer(ctx, server, nil); err != nil {
 				return derivedCluster{}, err
 			}
 		} else if !cutOver(server) {

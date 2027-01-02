@@ -42,7 +42,7 @@ import (
 
 const eventActionUpgrade = "Upgrade"
 
-// foreignEndpoint identifies an owned contract that points at another server's cluster.
+// foreignEndpoint identifies a foreign cluster and any owned contract that points to it.
 type foreignEndpoint struct {
 	*conditions.PreCheckFailure
 	contract *v1.DatabaseServerConfig
@@ -189,6 +189,12 @@ func rejectedByRecovery(record *components.Recovery, cluster *cnpgv1.Cluster) bo
 }
 
 func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, current string) error {
+	initial := server.Status.InitialVersion
+	saved := cluster.Annotations[components.InitialVersionAnnotation]
+	if initial != "" && saved != "" && strings.TrimLeft(initial, "0") != strings.TrimLeft(saved, "0") {
+		return uncertainVersion("Cluster %q records a different initial PostgreSQL major", cluster.Name)
+	}
+
 	if id := cluster.Status.SystemID; id != "" && server.SystemIdentifier != "" && id != server.SystemIdentifier &&
 		cluster.Name == components.ClusterName(server) {
 		return uncertainVersion("Cluster %q has a different PostgreSQL system identifier", cluster.Name)
@@ -223,7 +229,7 @@ func imageTag(image string) string {
 
 // A retained claim can outlive its cluster. A recovered cluster can also
 // outlive the contract that named it. Neither permits a new default.
-func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Server, nameTaken bool) error {
+func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Server, occupant *cnpgv1.Cluster) error {
 	// A failed first apply can record the retention floor before a single backup exists.
 	hasArchive := server.Archive != nil && (len(server.Archive.History) > 0 || server.Archive.Boundary != nil)
 	if server.Status.Version != "" || server.SystemIdentifier != "" || server.Recovery != nil || hasArchive {
@@ -235,7 +241,22 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 	}
 
 	// The name guard keeps this server off a foreign cluster and its claims.
-	if nameTaken {
+	if occupant != nil {
+		// The original cluster can lose its owner reference. A surviving
+		// marker rules out a new choice but cannot prove the old value.
+		_, initial := occupant.Annotations[components.InitialVersionAnnotation]
+		_, explicit := occupant.Annotations[components.InitialVersionExplicitAnnotation]
+		_, confirmed := occupant.Annotations[components.ConfirmedVersionAnnotation]
+		if initial || explicit || confirmed {
+			message := components.ClusterTakenMessage(occupant.Name, metav1.GetControllerOf(occupant))
+			stageFailure(server, v1.ConditionClusterReady, v1.ReasonClusterTaken, message)
+
+			return &foreignEndpoint{
+				PreCheckFailure: &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: message},
+				cluster:         occupant.Name,
+			}
+		}
+
 		return nil
 	}
 
@@ -373,7 +394,7 @@ func (r *Reconciler) runningCluster(
 		return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
 	}
 	if server.Status.InitialVersion == "" {
-		return nil, r.checkNewServer(ctx, server, cluster != nil)
+		return nil, r.checkNewServer(ctx, server, cluster)
 	}
 	if active := server.Recovery; active != nil && active.CompletedAt == nil {
 		if cutOver(server) {
@@ -509,7 +530,7 @@ func (r *Reconciler) withdrawForeignEndpoint(
 		return err
 	}
 
-	if !endpoint.contract.DeletionTimestamp.IsZero() {
+	if endpoint.contract == nil || !endpoint.contract.DeletionTimestamp.IsZero() {
 		return nil
 	}
 	if err := r.deleteOwned(ctx, endpoint.contract); err != nil {
