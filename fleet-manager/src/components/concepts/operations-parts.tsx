@@ -1,4 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { ArrowLeft, CircleAlert, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
@@ -17,6 +24,25 @@ export function story(id: string) {
   return "./?path=/story/concepts-" + id;
 }
 
+const HeadingContext = createContext<
+  ((node: HTMLHeadingElement, title: ReactNode) => void) | null
+>(null);
+
+export function HeadingFocus({ children }: { children: ReactNode }) {
+  const previous = useRef<{
+    node: HTMLHeadingElement;
+    title: ReactNode;
+  } | null>(null);
+  const focus = useCallback((node: HTMLHeadingElement, title: ReactNode) => {
+    const last = previous.current;
+    previous.current = { node, title };
+    if (!last || (last.node === node && last.title === title)) return;
+    if (node.getBoundingClientRect().top < 0) node.scrollIntoView?.();
+    node.focus({ preventScroll: true });
+  }, []);
+  return <HeadingContext value={focus}>{children}</HeadingContext>;
+}
+
 export function Heading({
   children,
   back,
@@ -29,14 +55,10 @@ export function Heading({
   tools?: ReactNode;
 }) {
   const ref = useRef<HTMLHeadingElement>(null);
-  const previous = useRef(children);
+  const focus = useContext(HeadingContext);
   useEffect(() => {
-    if (previous.current === children) return;
-    previous.current = children;
-    if (ref.current && ref.current.getBoundingClientRect().top < 0)
-      ref.current?.scrollIntoView?.();
-    ref.current?.focus({ preventScroll: true });
-  }, [children]);
+    if (ref.current) focus?.(ref.current, children);
+  }, [children, focus]);
   return (
     <div className="space-y-2">
       {onBack && (

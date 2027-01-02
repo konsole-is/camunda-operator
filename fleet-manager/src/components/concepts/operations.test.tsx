@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it } from "vitest";
@@ -7,6 +8,49 @@ afterEach(cleanup);
 
 const button = (name: string) =>
   screen.getByRole<HTMLButtonElement>("button", { name });
+
+const heading = (name: string) =>
+  screen.getByRole("heading", { level: 1, name });
+
+it("keeps focus on Docs navigation when multiple stories mount", () => {
+  render(<button>Docs navigation</button>);
+  const navigation = button("Docs navigation");
+  navigation.focus();
+  render(
+    <StrictMode>
+      <Operations start="Release change" />
+      <Operations start="Schedule" />
+    </StrictMode>,
+  );
+  expect(document.activeElement).toBe(navigation);
+});
+
+it("focuses the heading on plane review and on return to editing", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Release change" />);
+  button("Review changes").focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(heading("Review changes"));
+  await user.click(button("Back to editing"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
+it("focuses the discard prompt and the plane when editing resumes", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Release change" />);
+  button("Reset edits").focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(heading("Discard unsaved changes?"));
+  await user.click(button("Keep editing"));
+  expect(document.activeElement).toBe(heading("plane-production"));
+});
+
+it("focuses the updated heading when starting a manual backup", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Backups" />);
+  await user.click(button("Back up now"));
+  expect(document.activeElement).toBe(heading("Back up orders"));
+});
 
 it("keeps the cluster name across steps and refuses an unavailable grant", async () => {
   const user = userEvent.setup();

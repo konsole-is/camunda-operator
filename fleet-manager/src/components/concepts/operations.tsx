@@ -13,7 +13,7 @@ import {
 import { Logo } from "../fleet/logo";
 import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
-import { story } from "./operations-parts";
+import { HeadingFocus, story } from "./operations-parts";
 import { Create } from "./operations-create";
 import { Delete, ClusterState } from "./operations-cluster";
 import { Recovery, recoveryStarts } from "./operations-backups";
@@ -140,7 +140,9 @@ export function Operations({ start }: { start: Start }) {
           </header>
           <main className="mx-auto max-w-[1480px] px-4 py-6 @min-[640px]:px-8 @min-[1250px]:px-10 @min-[1250px]:py-8">
             <div key={start} className="@container/content flex flex-col gap-5">
-              <Page start={start} />
+              <HeadingFocus>
+                <Page start={start} />
+              </HeadingFocus>
             </div>
           </main>
         </div>
