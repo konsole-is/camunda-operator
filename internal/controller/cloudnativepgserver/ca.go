@@ -23,11 +23,11 @@ import (
 	"fmt"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -72,7 +72,7 @@ func (r *Reconciler) clusterForApply(
 	return current, nil
 }
 
-// A successful withdrawal can stage ContractReady=True during the same pass.
+// The component can stage a guard failure before certificate validation supplies the reason.
 // Only a change from the last published status counts as a transition.
 func stageCAFailure(server, read *components.Server, failure *conditions.PreCheckFailure) {
 	if failure == nil {
@@ -89,64 +89,93 @@ func stageCAFailure(server, read *components.Server, failure *conditions.PreChec
 // checkHeldCA withdraws trust even when a failed precheck stops normal publication.
 func (r *Reconciler) checkHeldCA(
 	ctx context.Context,
-	recCtx component.ReconcileContext,
 	server, read *components.Server,
 	name string,
 ) error {
 	values := components.Resolved{DatabaseServerConfig: name}
 	published, _, err := r.publishedContract(ctx, server, values)
-	if err != nil || published == nil || published.Spec.CASecretRef == nil {
+	if err != nil || published == nil {
 		return err
 	}
-	active := server.DeepCopy()
-	active.Cluster = components.ClusterFromReadWriteHost(server, published.Spec.Host)
-	if active.Cluster == "" {
+	// The withdrawal can succeed while the status write loses a conflict.
+	if published.Spec.CASecretRef == nil &&
+		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		return nil
 	}
-	source, err := r.readDerivedCluster(ctx, active)
-	if err != nil {
-		return err
-	}
-	err = r.verifyHeldCA(ctx, active, source.cluster, published.Spec.CASecretRef)
+	err = r.verifyHeldCA(ctx, server, published)
 	var failure *conditions.PreCheckFailure
 	if !errors.As(err, &failure) {
 		return err
 	}
 
-	contract, err := components.ContractComponent(
-		active,
-		values,
-		components.ContractState{Published: published, TrustLost: true},
-	)
-	if err != nil {
-		return err
-	}
-	recCtx.Owner = active.DatabaseServer
-	err = contract.Reconcile(ctx, recCtx)
 	if name == server.Spec.DatabaseServerConfig {
 		stageCAFailure(server, read, failure)
+		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
+			stageReadyFailure(server, failure)
+		}
 	}
 
-	return err
+	if published.Spec.CASecretRef == nil {
+		return nil
+	}
+	return r.withdrawCA(ctx, published)
+}
+
+// Omitting the field from an apply leaves it in place when another manager also owns it.
+// Apply an explicit null to the exact contract whose ownership we checked.
+func (r *Reconciler) withdrawCA(ctx context.Context, published *v1.DatabaseServerConfig) error {
+	patch := &unstructured.Unstructured{Object: map[string]any{
+		"spec": map[string]any{"caSecretRef": nil},
+	}}
+	patch.SetGroupVersionKind(v1.GroupVersion.WithKind(published.GetKind()))
+	patch.SetNamespace(published.Namespace)
+	patch.SetName(published.Name)
+	patch.SetUID(published.UID)
+	patch.SetResourceVersion(published.ResourceVersion)
+	if err := r.Apply(
+		ctx,
+		client.ApplyConfigurationFromUnstructured(patch),
+		caManager,
+		client.ForceOwnership,
+	); err != nil {
+		return fmt.Errorf(
+			"withdrawing the CA from DatabaseServerConfig %s: %w",
+			client.ObjectKeyFromObject(published),
+			err,
+		)
+	}
+	return nil
 }
 
 func (r *Reconciler) verifyHeldCA(
 	ctx context.Context,
 	server *components.Server,
-	cluster *cnpgv1.Cluster,
-	ref *v1.LocalSecretKeyRef,
+	published *v1.DatabaseServerConfig,
 ) error {
-	desired, err := r.serverCA(ctx, server, cluster)
+	active := server.DeepCopy()
+	active.Cluster = components.ClusterFromReadWriteHost(server, published.Spec.Host)
+	if active.Cluster == "" {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "The contract does not name a read-write Service of this server",
+		}
+	}
+	source, err := r.readDerivedCluster(ctx, active)
 	if err != nil {
 		return err
 	}
-	if ref.Name != desired.Name || ref.Key != components.CAKey {
+	desired, err := r.serverCA(ctx, active, source.cluster)
+	if err != nil {
+		return err
+	}
+	ref := published.Spec.CASecretRef
+	if ref == nil || ref.Name != desired.Name || ref.Key != components.CAKey {
 		return &conditions.PreCheckFailure{
 			Reason:  v1.ReasonInvalidReference,
-			Message: "The published CA no longer matches " + components.ReadWriteHost(server),
+			Message: "The published CA no longer matches " + published.Spec.Host,
 		}
 	}
-	live, err := r.readPublicCA(ctx, server, desired)
+	live, err := r.readPublicCA(ctx, active, desired)
 	if err != nil {
 		return err
 	}

@@ -79,8 +79,8 @@ type resolvedSpec struct {
 	// resolve.
 	archiveLocation string
 	// holdForSuspension says that the archive of a server whose instances are
-	// already down did not resolve. The reconcile then stops and leaves the
-	// conditions alone: see preCheck.
+	// already down did not resolve. The server stays suspended while the
+	// controller still checks trust in the published endpoint.
 	holdForSuspension bool
 	// holdForRecovery says that the spec moved the contract, or moved or
 	// removed the archive, that the running recovery depends on. The resolved
@@ -98,7 +98,6 @@ type resolvedSpec struct {
 	// the apply on it and ContractReady reports ContractTaken: see
 	// publishedContract.
 	contractTaken string
-	published     *v1.DatabaseServerConfig
 	// archiveTaken says why the Barman Cloud ObjectStore of the name the
 	// server derives is not this server's to write, and it is empty when the
 	// name is free or the ObjectStore is the server's own. The cluster then
@@ -281,7 +280,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 	// Every exit stages ParametersReady, the early ones as not checked.
 	var parameters parametersStage
+	var published string
 	defer func() {
+		// A failure before publication can still leave clients using an obsolete CA.
+		err = errors.Join(err, r.reconcileRetainedContracts(ctx, server, read, published))
 		parameters.finish(server)
 		if writeErr := server.WriteStatus(); writeErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, writeErr)
@@ -304,7 +306,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var failure *conditions.PreCheckFailure
 	if errors.As(err, &failure) {
 		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
-		return ctrl.Result{}, r.reconcileRetainedContracts(ctx, recCtx, server, read, resolvedSpec{})
+		return ctrl.Result{}, nil
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -350,7 +352,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if resolved.holdForSuspension {
-		return ctrl.Result{}, r.reconcileRetainedContracts(ctx, recCtx, server, read, resolvedSpec{})
+		return ctrl.Result{}, nil
 	}
 
 	// The move is decided before the components build, and a reconcile that
@@ -406,8 +408,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive))
 
-	if err := r.reconcileRetainedContracts(ctx, recCtx, server, read, resolved); err != nil {
-		return ctrl.Result{}, errors.Join(reconcileErr, err)
+	if reconcileErr == nil && resolved.ca != nil {
+		published = resolved.values.DatabaseServerConfig
 	}
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
@@ -541,7 +543,7 @@ func (r *Reconciler) buildComponents(
 
 	built.contract, err = components.ContractComponent(
 		server, values, components.ContractState{
-			CA: resolved.ca, Published: resolved.published, TrustLost: resolved.caFailure != nil,
+			CA:        resolved.ca,
 			Withdrawn: resolved.contractWithdrawn, Taken: resolved.contractTaken, ArchiveTaken: resolved.archiveTaken,
 		},
 	)

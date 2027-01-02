@@ -41,10 +41,6 @@ const CAKey = "ca.crt"
 type ContractState struct {
 	// CA names the verified public copy, or nil while it is unavailable.
 	CA *v1.LocalSecretKeyRef
-	// Published is the contract the server controls at the requested name.
-	Published *v1.DatabaseServerConfig
-	// TrustLost withdraws trust even if the superuser Secret is also missing.
-	TrustLost bool
 	// Withdrawn names a cluster collision that requires removal of the owned contract.
 	Withdrawn string
 	// Taken blocks writes to a contract held by another owner or by an administrator.
@@ -104,7 +100,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.
 // It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
-// When trust fails it removes only the CA reference from the contract it published.
+// Without a verified CA, publication blocks so the controller can withdraw trust separately.
 func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
@@ -132,16 +128,7 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 	}
 
 	block := state.Taken
-	previous := state.Published
-	withdrawCA := state.TrustLost && previous != nil && metav1.IsControlledBy(previous, server)
-	if withdrawCA {
-		desired.Spec = *previous.Spec.DeepCopy()
-		desired.Spec.CASecretRef = nil
-		desired.Spec.Recovery = nil
-		if desired.Spec.PITR != nil {
-			desired.Spec.PITR.LastRecovery = nil
-		}
-	} else if block == "" && state.CA == nil {
+	if block == "" && state.CA == nil {
 		block = "Waiting for the server CA certificate and superuser credentials"
 	}
 
@@ -155,11 +142,9 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 		WithName("contract").
 		WithConditionType(v1.ConditionContractReady).
 		WithFeatureGate(feature.NewBooleanGate(state.Withdrawn == "" || state.Taken != ""))
-	if !withdrawCA {
-		builder.WithResource(superuser, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary())
-	}
 
 	return builder.
+		WithResource(superuser, component.ReadOnly(), component.BlockOnAbsence(), component.Auxiliary()).
 		WithResource(contract, component.BlockOnForeignController(), component.DeleteOnlyIfOwned()).
 		Build()
 }

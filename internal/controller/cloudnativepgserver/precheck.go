@@ -200,11 +200,10 @@ func (r *Reconciler) preCheck(
 
 	// After every hold above, because a held recovery keeps the server on the
 	// contract that the record names and the name is read for that contract.
-	published, taken, err := r.publishedContract(ctx, server, resolved.values)
+	_, taken, err := r.publishedContract(ctx, server, resolved.values)
 	if err != nil {
 		return resolved, err
 	}
-	resolved.published = published
 	resolved.contractTaken = taken
 
 	// Here rather than beside the read of the cluster, which waits for the

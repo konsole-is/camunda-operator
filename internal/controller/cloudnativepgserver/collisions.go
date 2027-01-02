@@ -21,7 +21,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -173,14 +172,19 @@ func (r *Reconciler) serviceAccountTaken(
 //
 // The list is cached: the contract is owned and watched.
 func (r *Reconciler) reconcileRetainedContracts(
-	ctx context.Context, recCtx component.ReconcileContext, server, read *components.Server, resolved resolvedSpec,
+	ctx context.Context, server, read *components.Server, current string,
 ) error {
 	if !r.cnpgInstalled {
 		return nil
 	}
-	current := resolved.values.DatabaseServerConfig
+	canRemove := current != ""
+	if current == "" {
+		current = server.Spec.DatabaseServerConfig
+		if err := r.checkHeldCA(ctx, server, read, current); err != nil {
+			return err
+		}
+	}
 	answering := ""
-	canRemove := resolved.ca != nil
 	if running := server.Recovery; running != nil {
 		canRemove = canRemove && running.CompletedAt != nil
 		answering = running.Contract
@@ -203,11 +207,11 @@ func (r *Reconciler) reconcileRetainedContracts(
 	})
 	for i := range contracts.Items {
 		superseded := &contracts.Items[i]
-		if !ownedByServer(server, superseded) || superseded.Name == current && resolved.ca != nil {
+		if !ownedByServer(server, superseded) || superseded.Name == current {
 			continue
 		}
 		if !canRemove || superseded.Name == answering {
-			if err := r.checkHeldCA(ctx, recCtx, server, read, superseded.Name); err != nil {
+			if err := r.checkHeldCA(ctx, server, read, superseded.Name); err != nil {
 				return err
 			}
 			continue

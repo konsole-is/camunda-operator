@@ -127,16 +127,13 @@ func (r *DatabaseServerConfigReconciler) Reconcile(ctx context.Context, req ctrl
 	)
 }
 
-// validate runs the documented checks of the contract and returns the Ready
-// condition and the time until the next check. A missing CA reference or an
-// invalid bundle reports InvalidReference. If the CA or admin credentials do
-// not resolve, the reason is MissingSecret. If the server does not answer
-// them, the reason is ConnectionFailed and the next check is after
-// connectionRetryInterval. When the server answers, the reason is Healthy and
-// validate records the version and the system identifier on cfg. If the probe is still
-// fresh for the current spec and Secret, validate does not repeat it. The
-// recorded Ready stands and the requeue is the remaining part of the
-// interval. It returns an error only for transient API failures.
+// validate returns the Ready condition and the time until the next check.
+// A missing CA reference or an invalid bundle reports InvalidReference.
+// MissingSecret means a referenced Secret or key is missing.
+// A failed connection reports ConnectionFailed and retries after connectionRetryInterval.
+// A successful probe reports Healthy and records the version and system identifier on cfg.
+// A fresh probe keeps its Ready condition for the rest of the interval.
+// A Secret read error other than NotFound goes back to the caller.
 func (r *DatabaseServerConfigReconciler) validate(
 	ctx context.Context,
 	cfg *v1.DatabaseServerConfig,

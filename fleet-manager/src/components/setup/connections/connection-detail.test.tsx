@@ -314,28 +314,32 @@ async function openDelete(name: string) {
 }
 
 describe("ConnectionDetail with changes", () => {
-  it("repairs a missing PostgreSQL CA without changing the endpoint or recovery settings", async () => {
-    const sources = connectionFixtures();
-    const server = sources.databaseServerConfigs[0];
-    delete server.spec.caSecretRef;
-    server.spec.pitr = { enabled: true, retentionPeriodDays: 7 };
-    const { actions } = edit(inTeamA("DatabaseServerConfig", "postgres"), {
-      sources,
-    });
-    const ca = within(screen.getByRole("group", { name: "CA certificate" }));
-    fireEvent.change(ca.getByLabelText("Secret"), {
-      target: { value: "postgres-ca" },
-    });
-    fireEvent.change(ca.getByLabelText("Key"), {
-      target: { value: "roots.pem" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    await screen.findByRole("region", { name: "Review the contract" });
-    expect(actions.previewChange.mock.calls[0][0].apply[0].spec).toEqual({
-      ...server.spec,
-      caSecretRef: { name: "postgres-ca", key: "roots.pem" },
-    });
-  });
+  it.each(["absent", "null"])(
+    "repairs a PostgreSQL CA reference when it is %s and keeps the endpoint and recovery settings",
+    async (state) => {
+      const sources = connectionFixtures();
+      const server = sources.databaseServerConfigs[0];
+      if (state === "null") server.spec.caSecretRef = null;
+      else delete server.spec.caSecretRef;
+      server.spec.pitr = { enabled: true, retentionPeriodDays: 7 };
+      const { actions } = edit(inTeamA("DatabaseServerConfig", "postgres"), {
+        sources,
+      });
+      const ca = within(screen.getByRole("group", { name: "CA certificate" }));
+      fireEvent.change(ca.getByLabelText("Secret"), {
+        target: { value: "postgres-ca" },
+      });
+      fireEvent.change(ca.getByLabelText("Key"), {
+        target: { value: "roots.pem" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Review" }));
+      await screen.findByRole("region", { name: "Review the contract" });
+      expect(actions.previewChange.mock.calls[0][0].apply[0].spec).toEqual({
+        ...server.spec,
+        caSecretRef: { name: "postgres-ca", key: "roots.pem" },
+      });
+    },
+  );
 
   it("saves a contract created by hand through the review", async () => {
     const target = inTeamA("DatabaseServerConfig", "postgres");

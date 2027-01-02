@@ -30,7 +30,9 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -434,6 +436,52 @@ type backupListCounter struct {
 	beforeOutcome func()
 	// failStatusPatch makes the next status patch fail, when a spec set it.
 	failStatusPatch bool
+	fullNamespace   string
+	afterWithdrawal func()
+}
+
+// Apply lets a spec cause a status conflict after the CA reference is gone.
+func (c *backupListCounter) Apply(
+	ctx context.Context,
+	obj runtime.ApplyConfiguration,
+	opts ...client.ApplyOption,
+) error {
+	if err := c.Client.Apply(ctx, obj, opts...); err != nil {
+		return err
+	}
+	if new(client.ApplyOptions).ApplyOptions(opts).FieldManager == string(caManager) {
+		c.mu.Lock()
+		hook := c.afterWithdrawal
+		c.afterWithdrawal = nil
+		c.mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+	}
+	return nil
+}
+
+func (c *backupListCounter) onWithdrawal(hook func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.afterWithdrawal = hook
+}
+
+// Create models a namespace that has reached its Secret quota.
+func (c *backupListCounter) Create(ctx context.Context, obj client.Object, opts ...client.CreateOption) error {
+	c.mu.Lock()
+	refuse := c.fullNamespace == obj.GetNamespace() && c.fullNamespace != ""
+	c.mu.Unlock()
+	if _, ok := obj.(*corev1.Secret); ok && refuse {
+		return apierrors.NewForbidden(corev1.Resource("secrets"), obj.GetName(), errors.New("Secret quota exhausted"))
+	}
+	return c.Client.Create(ctx, obj, opts...)
+}
+
+func (c *backupListCounter) refuseSecrets(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.fullNamespace = namespace
 }
 
 // Status refuses the next status patch when a spec asked for it, and passes

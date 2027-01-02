@@ -50,7 +50,7 @@ Ask your PostgreSQL provider for the CA certificates that sign the server certif
 kubectl create secret generic my-db-server-ca -n my-cluster-ns --from-file=ca.crt
 ```
 
-Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. The operator checks that the bundle holds only public CA certificates. It checks the bundle again when the Secret changes. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
+Set `spec.caSecretRef.name` to the Secret name and `spec.caSecretRef.key` to the key that holds the certificates. Apply both fields together. The operator checks that the bundle holds only public CA certificates. It checks the bundle again when the Secret changes. A valid replacement alone does not trigger a new [server probe](#server-probe). The external probe checks the credentials without verifying the server certificate against this bundle.
 
 To rotate the CA, first publish a bundle with both the old and new CA certificates. Keep both until the server and its clients have switched. Then remove the old certificate.
 
@@ -205,7 +205,7 @@ The [API reference](api-reference.md#databaseserverconfig) lists every field of 
 - `spec.engine` must be `postgres`.
 - `spec.host` and `spec.adminCredentialsSecretRef.name` must not be empty.
 - `spec.port` must be from 1 to 65535.
-- The contract needs `spec.caSecretRef` to become ready. A provider can remove the reference when it loses trust in the server.
+- The contract needs `spec.caSecretRef` to become ready. A provider can set it to `null` when it loses trust in the server.
 - If `spec.pitr.enabled` is `true`, `spec.pitr.retentionPeriodDays` must be set and from 1 to 36500.
 - If `spec.pitr.recovery` is `operator`, `spec.pitr.enabled` must be `true`.
 - `spec.recovery.targetTime` and `spec.pitr.lastRecovery.targetTime` must be RFC 3339 with a zone, for example `2026-08-20T14:30:00Z`.

@@ -22,6 +22,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -135,6 +136,16 @@ var _ = Describe("PostgreSQL server CA", func() {
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 		original := publishedContract(Default, server)
 		snapshot := publicCA(Default, server, original)
+
+		By("applying the same contract with a second field manager")
+		shared := &v1.DatabaseServerConfig{
+			TypeMeta:   metav1.TypeMeta{APIVersion: v1.GroupVersion.String(), Kind: "DatabaseServerConfig"},
+			ObjectMeta: metav1.ObjectMeta{Name: original.Name, Namespace: server.Namespace},
+			Spec:       original.Spec,
+		}
+		//nolint:staticcheck // the test applies a typed contract through the client.Apply patch
+		Expect(k8sClient.Patch(ctx, shared, client.Apply, client.FieldOwner("second-owner"))).To(Succeed())
+
 		missing := original.Spec
 		missing.CASecretRef = nil
 
@@ -165,6 +176,61 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(k8sClient.Update(ctx, source)).To(Succeed())
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 		Expect(publishedContract(Default, server).Spec).To(Equal(original.Spec))
+	})
+
+	It("withdraws the old CA when the namespace refuses a rotated Secret", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+		original := publishedContract(Default, server)
+		snapshot := publicCA(Default, server, original)
+
+		backupLists.refuseSecrets(server.Namespace)
+		DeferCleanup(backupLists.refuseSecrets, "")
+		chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+		Expect(err).NotTo(HaveOccurred())
+		_, next := pem.Decode(chain)
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+			g.Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+			g.Expect(conditionOf(server, v1.ConditionContractReady).Status).To(Equal(metav1.ConditionFalse))
+		}, timeout, interval).Should(Succeed())
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(snapshot), snapshot)).To(Succeed())
+
+		backupLists.refuseSecrets("")
+		Eventually(func(g Gomega) {
+			current := publicCA(g, server, publishedContract(g, server))
+			g.Expect(current.Data[components.CAKey]).To(Equal(source.Data[components.CAKey]))
+		}, timeout, interval).Should(Succeed())
+		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
+	})
+
+	It("reports trust loss while suspension holds the archive", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		suspend(server)
+		hibernate(server)
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+		By("losing the status write after the controller clears the reference")
+		touched := make(chan error, 1)
+		backupLists.onWithdrawal(func() { touched <- touchServer(server) })
+		DeferCleanup(func() { backupLists.onWithdrawal(nil) })
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		Eventually(touched, timeout, interval).Should(Receive(Succeed()))
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+		Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
 	})
 
 	It("withdraws the CA while missing archive credentials block publication", func() {

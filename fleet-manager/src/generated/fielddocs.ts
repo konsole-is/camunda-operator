@@ -4387,7 +4387,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#localcredentialssecretref"
       },
       "spec.caSecretRef": {
-        "description": "CASecretRef names a Secret and key in this namespace with one or more\npublic certificate authority (CA) certificates in PEM format. Supply it\nfor an external server. Keep private keys out of the bundle.\nA managed server removes the reference when it loses trust in its CA.\nWithout this reference the contract reports Ready=False.",
+        "description": "CASecretRef names a Secret and key in this namespace with one or more\npublic certificate authority (CA) certificates in PEM format. Supply it\nfor an external server. Keep private keys out of the bundle.\nA managed server sets this field to null when it loses trust in its CA.\nWithout this reference the contract reports Ready=False.",
         "anchor": "#databaseserverconfigspec"
       },
       "spec.caSecretRef.key": {
