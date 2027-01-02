@@ -126,7 +126,7 @@ spec:
   # ... the rest of your environment
 ```
 
-To require backups instead, set `value` on both parameters and leave `claimEditable` off. Use the actual config name and the number of days as the two values.
+To require backups instead, remove `allowed` and both `claimEditable` entries. Set `value` on each parameter. Use the actual config name and the number of days as the two values.
 
 For an existing claim, check `status.resolvedPolicy.parameters.management-database-server` first. The claim keeps the policy it recorded at creation. Changing the `Environment` later cannot grant that claim access. A choice outside the recorded policy gives `NotAllowed`.
 
@@ -160,7 +160,9 @@ kubectl get databaseserver my-plane-db -n my-plane-ns -o yaml
 
 If `my-backup-bucket` is missing or disappears, the server reports `InvalidReference`. Restore the `ObjectStorageConfig` in `my-plane-ns` or select another allowed bucket.
 
-Wait for `ArchiveReady=True` with reason `Healthy` and a time in `status.reachableFrom` for the new archive. The first base backup must finish before the archive can serve a restore. A completed `DatabaseBackup` only covers one database. Neither that dump nor an archive with reason `Disabled` or `ArchiveFailing` proves continuous backups are working. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
+Wait for both `Ready=True` and `ArchiveReady=True` with reason `Healthy` on the current server generation. Check that `status.reachableFrom` shows a time for the new archive. The first base backup must finish before the archive can serve a restore.
+
+If storage disappears, `ArchiveReady` and the recovery window can still show the last successful backup. Always check `Ready` too. A completed `DatabaseBackup` only covers one database. Neither that dump nor an archive with reason `Disabled` or `ArchiveFailing` proves continuous backups are working. See [Readiness of the archive](databaseserver.md#readiness-of-the-archive).
 
 ## Access
 

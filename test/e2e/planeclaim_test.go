@@ -271,6 +271,31 @@ var _ = Describe("CamundaManagementClusterClaim", Ordered, Label(utils.LabelPlan
 		out, err := planeIdentitySQL(current, "SELECT id FROM archive_probe")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(strings.TrimSpace(out)).To(Equal("42"))
+
+		By("losing the storage config after the first full backup")
+		_, err = utils.Kubectl("delete", oscResource, backupStorage, "-n", planeClaimNamespace)
+		Expect(err).NotTo(HaveOccurred())
+		Eventually(func(g Gomega) {
+			expectConditionFalse(
+				g,
+				dsResource,
+				server,
+				planeClaimNamespace,
+				v1.ConditionReady,
+				v1.ReasonInvalidReference,
+			)
+			ready, err := utils.Condition(planeClaimResource, planeClaimName, planeClaimNamespace, v1.ConditionReady)
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(ready).NotTo(BeNil())
+			g.Expect(ready.Status).To(Equal(metav1.ConditionFalse))
+		}, 2*time.Minute, 5*time.Second).Should(Succeed())
+
+		var unavailable v1.DatabaseServer
+		Expect(utils.Get(dsResource, server, planeClaimNamespace, &unavailable)).To(Succeed())
+		Expect(unavailable.UID).To(Equal(before.UID))
+		out, err = planeIdentitySQL(serverState(Default, &unavailable), "SELECT id FROM archive_probe")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(strings.TrimSpace(out)).To(Equal("42"))
 	})
 })
 

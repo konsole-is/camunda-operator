@@ -257,6 +257,10 @@ function serverSizeOf(
   const [classParameter, classKind] = classEntry;
   const classes: readonly ServerClass[] = context.objects[classKind] ?? [];
   const properties = overrides.schema?.properties;
+  const canOverride = (name: string) =>
+    typeof properties === "object" &&
+    properties !== null &&
+    Object.hasOwn(properties, name);
   const policies = parameterPolicies(registration, context.environment);
   const policy = "value" in policies ? policies.value : {};
   const valueOf = (name: string) => {
@@ -285,13 +289,10 @@ function serverSizeOf(
         ),
       ),
     },
-    covers: SIZE_PARAMETERS.filter((name) =>
-      parameters.some((r) => r.name === name),
+    covers: SIZE_PARAMETERS.filter(
+      (name) => canOverride(name) && parameters.some((r) => r.name === name),
     ),
-    retention:
-      typeof properties === "object" &&
-      properties !== null &&
-      Object.hasOwn(properties, "retentionDays"),
+    retention: canOverride("retentionDays"),
     offers: offersOf(
       classes,
       classRule?.claimEditable
