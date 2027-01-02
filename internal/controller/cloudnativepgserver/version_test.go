@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
@@ -1155,7 +1156,7 @@ func afterDeleteConflict(t *testing.T, rename bool) cleanupAttempt {
 		DatabaseServer: server, Cluster: active.Name, SystemIdentifier: active.Status.SystemID,
 		Recovery: &components.Recovery{
 			RequestID: "first", Contract: server.Name,
-			Result: v1.RecoveryResultCompleted, CompletedAt: new(metav1.Now()),
+			Result: v1.RecoveryResultCompleted, CompletedAt: new(metav1.NewTime(time.Now().Truncate(time.Second))),
 			Cluster: active.Name, ClusterUID: active.UID,
 			PreviousCluster: previous.Name, PreviousClusterUID: previous.UID,
 			PreviousSystemIdentifier: previous.Status.SystemID,
@@ -2734,4 +2735,94 @@ func TestRecoveryCleanupTrust(t *testing.T) {
 			assert.Nil(t, current.Spec.CASecretRef)
 		})
 	}
+}
+
+// TestRecoveryCleanupAnswer protects the original until the replacement contract carries the answer.
+func TestRecoveryCleanupAnswer(t *testing.T) {
+	t.Parallel()
+
+	attempt := afterDeleteConflict(t, false)
+	state, contract := attempt.state, attempt.contract
+	request := recordedRequest(state.Recovery)
+	contract.UID = "recreated"
+	contract.Spec.Recovery = &request
+	contract.Spec.PITR.LastRecovery = nil
+	c := versionClient(
+		t, state.DatabaseServer, attempt.active, attempt.previous, contract, attempt.secret,
+		attempt.ca, attempt.leaf,
+	)
+	key := client.ObjectKeyFromObject(contract)
+	require.NoError(t, c.Get(t.Context(), key, contract))
+	conflict := apierrors.NewConflict(
+		v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+		contract.Name, errors.New("contract changed"),
+	)
+	blocked := interceptor.NewClient(c, interceptor.Funcs{
+		Patch: func(ctx context.Context, live client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+			if _, ok := obj.(*corev1.Secret); ok {
+				return live.Patch(ctx, obj, patch, opts...)
+			}
+			require.Equal(t, contract.UID, obj.GetUID())
+			require.Equal(t, contract.ResourceVersion, obj.GetResourceVersion())
+			return conflict
+		},
+	})
+	_, err := versionReconciler(blocked).reconcileRecovery(t.Context(), state, attempt.resolved)
+	require.ErrorIs(t, err, conflict)
+	source := client.ObjectKeyFromObject(attempt.previous)
+	require.NoError(t, c.Get(t.Context(), source, &cnpgv1.Cluster{}))
+	require.NoError(t, c.Get(t.Context(), key, contract))
+	require.Nil(t, publishedOutcome(contract))
+
+	before := contract.DeepCopy()
+	pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)
+	require.NoError(t, err)
+	require.True(t, pending)
+	require.NoError(t, c.Get(t.Context(), source, &cnpgv1.Cluster{}))
+	require.NoError(t, c.Get(t.Context(), key, contract))
+	outcome := publishedOutcome(contract)
+	require.True(t, request.AnsweredBy(outcome))
+	require.Equal(t, v1.RecoveryResultCompleted, outcome.Result)
+	require.Equal(t, *state.Recovery.CompletedAt, outcome.CompletedAt)
+
+	// The fake client drops fields owned by other managers on apply.
+	contract.Spec = before.Spec
+	contract.Spec.PITR.LastRecovery = outcome
+	contract.Generation++
+	require.NoError(t, c.Update(t.Context(), contract))
+	pending, err = versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)
+	require.NoError(t, err)
+	require.True(t, pending)
+	require.NoError(t, c.Get(t.Context(), source, &cnpgv1.Cluster{}))
+	recordRecoveryProbe(contract, state.SystemIdentifier)
+	require.NoError(t, c.Update(t.Context(), contract))
+	_, err = versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)
+	require.NoError(t, err)
+	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), source, &cnpgv1.Cluster{})))
+}
+
+// TestRecoveryCleanupAlias checks trust on a contract whose finalizer delays deletion.
+func TestRecoveryCleanupAlias(t *testing.T) {
+	t.Parallel()
+
+	attempt := afterDeleteConflict(t, true)
+	state, contract := attempt.state, attempt.contract
+	state.Spec.DatabaseServerConfig = attempt.resolved.values.DatabaseServerConfig
+	contract.Finalizers = []string{"test.example.org/hold"}
+	contract.DeletionTimestamp = new(metav1.Now())
+	public, _, err := components.PublicCASecret(
+		state,
+		attempt.ca.Data[components.CAKey],
+		attempt.leaf.Data[corev1.TLSCertKey],
+	)
+	require.NoError(t, err)
+	verify := func() error {
+		c := versionClient(t, state.DatabaseServer, attempt.active, contract, attempt.ca, attempt.leaf, public)
+		return versionReconciler(c).verifyHeldCA(t.Context(), state, contract)
+	}
+	require.NoError(t, verify())
+	attempt.active.UID = "reused"
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, verify(), &failure)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
 }

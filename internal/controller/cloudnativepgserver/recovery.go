@@ -1193,6 +1193,13 @@ func (r *Reconciler) deleteRecoverySource(
 		return waiting, err
 	}
 
+	// A recreated contract can carry the request without its answer.
+	// Publishing the answer changes the generation the probe must cover.
+	if request, ok := pendingRequest(server, contract); ok && recoveryAnswered(record, request) &&
+		!request.AnsweredBy(publishedOutcome(contract)) {
+		return true, r.republishRecoveryOutcome(ctx, contract, record)
+	}
+
 	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)
 	if err != nil || previous == nil {
 		return false, err

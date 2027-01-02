@@ -221,16 +221,8 @@ func (r *Reconciler) renewHeldCA(
 	if err != nil {
 		return r.withdrawHeldCA(ctx, server, published, report, err)
 	}
-	if record := server.Recovery; record != nil && record.ClusterUID != "" &&
-		source.cluster != nil && source.cluster.Name == record.Cluster {
-		if err := verifyRecoveryCluster(
-			server,
-			source.cluster,
-			record.ClusterUID,
-			server.SystemIdentifier,
-		); err != nil {
-			return r.withdrawHeldCA(ctx, server, published, report, err)
-		}
+	if err := checkHeldReplacement(server, source.cluster); err != nil {
+		return r.withdrawHeldCA(ctx, server, published, report, err)
 	}
 	if source.taken != "" {
 		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}
@@ -329,6 +321,15 @@ func (r *Reconciler) applyContractFields(
 	return nil
 }
 
+func checkHeldReplacement(server *components.Server, cluster *cnpgv1.Cluster) error {
+	record := server.Recovery
+	if record == nil || record.ClusterUID == "" || cluster == nil || cluster.Name != record.Cluster {
+		return nil
+	}
+
+	return verifyRecoveryCluster(server, cluster, record.ClusterUID, server.SystemIdentifier)
+}
+
 func (r *Reconciler) verifyHeldCA(
 	ctx context.Context,
 	server *components.Server,
@@ -358,6 +359,9 @@ func (r *Reconciler) verifyHeldCA(
 	if previous && source.cluster != nil && (source.cluster.UID != record.PreviousClusterUID ||
 		active.SystemIdentifier == "" || source.cluster.Status.SystemID != active.SystemIdentifier) {
 		return uncertainVersion("Cannot verify the original Cluster %q of the retained contract", active.Cluster)
+	}
+	if err := checkHeldReplacement(active, source.cluster); err != nil {
+		return err
 	}
 	verified, err := r.serverCA(ctx, active, source.cluster)
 	if err != nil {
