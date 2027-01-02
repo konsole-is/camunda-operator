@@ -145,15 +145,16 @@ function PlaneName({ plane }: { plane: Plane }) {
 }
 
 export function Planes({
+  items = planes,
   fleet,
   open,
   inspect,
-}: PlaneProps & { inspect: OpenPlane }) {
+}: PlaneProps & { inspect: OpenPlane; items?: Plane[] }) {
   return (
     <>
       <h1>Management planes</h1>
       <div className="grid items-start gap-5 @min-[790px]/content:grid-cols-2">
-        {planes.map((plane) => (
+        {items.map((plane) => (
           <section className={styles.panel} key={plane.name}>
             <button
               className="group flex w-full flex-wrap items-center gap-3 rounded-t-xl p-5 text-left hover:bg-panel-2/50"

@@ -176,6 +176,7 @@ export const Filtered: Story = {
     await userEvent.click(
       await canvas.findByRole("menuitemradio", { name: "team-orders" }),
     );
+    await expect(canvas.getByText("2 of 4")).toBeVisible();
     await userEvent.type(
       canvas.getByRole("searchbox", { name: "Search clusters" }),
       "returns",
@@ -229,9 +230,9 @@ export const Create: Story = {
 };
 export const ResourceEditor: Story = {
   name: "Resource editor and field ownership",
-  args: { initialPath: list + "/production" },
+  args: { initialPath: list + "/production", scenario: "Direct" },
   play: async ({ canvasElement, args }) => {
-    if (args.scenario !== "Normal" || args.role === "cluster-manager") return;
+    if (args.scenario !== "Direct" || args.role === "cluster-manager") return;
     if (!atStart(args.initialPath, list + "/production")) return;
     const canvas = within(canvasElement);
     await userEvent.click(

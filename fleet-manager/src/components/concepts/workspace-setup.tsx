@@ -175,13 +175,13 @@ const back = { href: "/setup/environments", label: "Back to environments" };
 function Environment({
   row,
   rows,
-  scenario,
+  gitBranch,
   readOnly,
 }: {
   row?: ResourceRow;
   rows: ResourceRow[];
   readOnly: string;
-  scenario: Scenario;
+  gitBranch?: string;
 }) {
   const [saved, save] = useState({ name: row?.name ?? "", color: "#285cbd" });
   const [draft, setDraft] = useState(saved);
@@ -189,7 +189,7 @@ function Environment({
   const [ownsColor, setOwnsColor] = useState(false);
   const [takeover, allow] = useState(false);
   const [result, report] = useState("");
-  const git = scenario === "Git";
+  const git = !!gitBranch;
   const protectedField =
     !!row && !git && !ownsColor && draft.color !== saved.color;
   const dirty = draft.color !== saved.color || draft.name !== saved.name;
@@ -273,7 +273,7 @@ function Environment({
       title={row ? "Edit environment" : "New environment"}
       description={
         git
-          ? "Preview a commit to main. GitOps applies it later."
+          ? "Preview a commit to " + gitBranch + ". GitOps applies it later."
           : "Preview a direct change to Kubernetes."
       }
       back={back}
@@ -356,11 +356,13 @@ function Environment({
 function Resources({
   item,
   path,
+  gitBranch,
   scenario,
   retry,
 }: {
   item: SetupItem;
   path: string;
+  gitBranch?: string;
   scenario: Scenario;
   retry: () => void;
 }) {
@@ -413,7 +415,7 @@ function Resources({
         key={path}
         row={row}
         rows={rows}
-        scenario={scenario}
+        gitBranch={gitBranch}
         readOnly={readOnly}
       />
     );
@@ -453,11 +455,13 @@ function Resources({
 
 export function Setup({
   path,
+  gitBranch,
   scenario,
   settings,
   retry,
 }: {
   path: string;
+  gitBranch?: string;
   scenario: Scenario;
   settings: ReactNode;
   retry: () => void;
@@ -469,6 +473,7 @@ export function Setup({
     <Resources
       key={path}
       item={item}
+      gitBranch={gitBranch}
       path={path}
       scenario={scenario}
       retry={retry}

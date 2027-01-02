@@ -67,7 +67,9 @@ it("keeps global alerts when an environment scopes the fleet and search only nar
     screen.getByRole("region", { name: "Needs attention" }),
   );
   expect(alerts.getByText(/Global/)).toBeTruthy();
+  expect(alerts.getByText("3")).toBeTruthy();
   expect(alerts.queryByText(/team-store/)).toBeNull();
+  expect(alerts.queryByRole("button", { name: "View all" })).toBeNull();
   await user.type(
     screen.getByRole("searchbox", { name: "Search clusters" }),
     "missing",
@@ -180,7 +182,12 @@ it("does not offer Production when there are no environments", async () => {
 
 it("keeps ownership of the color after a direct save", async () => {
   const user = userEvent.setup();
-  render(<Workspace initialPath="/setup/environments/production" />);
+  render(
+    <Workspace
+      initialPath="/setup/environments/production"
+      scenario="Direct"
+    />,
+  );
   async function changeColor(value: string) {
     await user.click(screen.getByRole("button", { name: "Edit environment" }));
     const field = screen.getByRole("textbox", { name: "Color" });
@@ -233,3 +240,54 @@ it("keeps the settings draft when the user visits Fleet and returns", async () =
     "main",
   );
 });
+
+it("uses the saved Git mode for environment edits", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" />);
+  expect(screen.getByRole("checkbox", { name: "Git mode" })).toHaveProperty(
+    "checked",
+    true,
+  );
+  await user.click(
+    within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+      "link",
+      { name: "Setup" },
+    ),
+  );
+  await user.click(
+    within(screen.getByRole("main")).getByRole("link", {
+      name: "Environments",
+    }),
+  );
+  await user.click(screen.getByRole("link", { name: /^production/ }));
+  await user.click(screen.getByRole("button", { name: "Edit environment" }));
+  expect(screen.getByText(/Preview a commit to main/)).toBeTruthy();
+});
+
+it("keeps the empty environment list consistent with the navigation", () => {
+  render(<Workspace scenario="Empty" />);
+  expect(screen.queryByRole("navigation", { name: "Environments" })).toBeNull();
+});
+
+it("shows only healthy planes in the quiet fleet", () => {
+  render(<Workspace initialPath="/fleet/planes" scenario="Quiet" />);
+  expect(screen.getByText("plane-production")).toBeTruthy();
+  expect(screen.queryByText("plane-nonproduction")).toBeNull();
+});
+
+it("reports an unavailable broker as a readiness failure without a separate warning", () => {
+  render(<Workspace initialPath="/fleet/clusters/team-orders/returns" />);
+  expect(screen.getByText("One broker is unavailable")).toBeTruthy();
+  expect(screen.getByText("None reported")).toBeTruthy();
+});
+
+it.each(["Expired", "Read only"] as const)(
+  "shows saved credentials without a picker for %s settings",
+  (scenario) => {
+    render(<Workspace initialPath="/setup/settings" scenario={scenario} />);
+    expect(screen.getByText("fleet-git")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: /^Git credentials Secret/ }),
+    ).toBeNull();
+  },
+);

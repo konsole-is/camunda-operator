@@ -89,13 +89,15 @@ function Access({ local, partial }: { local: boolean; partial: boolean }) {
 }
 
 export function useWorkspaceSettings(scenario: Scenario) {
-  const [saved, save] = useState(defaults);
+  const [saved, save] = useState(() =>
+    scenario === "Direct" ? { ...defaults, "git.repository": "" } : defaults,
+  );
   const [draft, setDraft] = useState(() =>
     scenario === "Expired"
       ? { ...defaults, "git.branch": "release" }
       : defaults,
   );
-  const [git, setGit] = useState(true);
+  const [git, setGit] = useState(!!saved["git.repository"]);
   const [result, report] = useState("");
   const [conflict, setConflict] = useState(scenario === "Conflict");
   return {
@@ -164,12 +166,18 @@ export function WorkspaceSettings({
         {secret ? (
           <>
             <p className="font-medium">{label}</p>
-            <Dropdown
-              label={label}
-              options={partial ? ["None", draft[key]].filter(Boolean) : secrets}
-              value={draft[key] || "None"}
-              onChange={(value) => change(key, value === "None" ? "" : value)}
-            />
+            {locked ? (
+              <span className={styles.control}>{draft[key] || "None"}</span>
+            ) : (
+              <Dropdown
+                label={label}
+                options={
+                  partial ? ["None", draft[key]].filter(Boolean) : secrets
+                }
+                value={draft[key] || "None"}
+                onChange={(value) => change(key, value === "None" ? "" : value)}
+              />
+            )}
           </>
         ) : (
           <>

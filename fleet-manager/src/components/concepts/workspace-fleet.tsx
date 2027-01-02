@@ -241,7 +241,8 @@ type Props = {
 };
 
 function RowFacts({ row }: { row: FleetRow }) {
-  const issue = row.issue ? issues[row.issue] : undefined;
+  const warning =
+    row.issue && row.issue !== "broker" ? issues[row.issue] : undefined;
   if (row.mode === "Waiting for resources")
     return (
       <p>Claim accepted. Waiting for the operator to create the cluster.</p>
@@ -278,7 +279,7 @@ function RowFacts({ row }: { row: FleetRow }) {
               ? "No backups"
               : "10 hr ago",
         ],
-        ["Warnings", issue?.title ?? "None reported"],
+        ["Warnings", warning?.title ?? "None reported"],
       ]}
     />
   );
@@ -461,7 +462,7 @@ export function WorkspaceFleet({
     return (
       <NewCluster
         choices={
-          scenario === "No environments"
+          scenario === "No environments" || scenario === "Empty"
             ? []
             : [...environments, "No environment"]
         }

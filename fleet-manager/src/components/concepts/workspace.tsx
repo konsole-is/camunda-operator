@@ -45,6 +45,7 @@ export const scenarios = [
   "Partial",
   "No environments",
   "Git",
+  "Direct",
   "Expired",
   "Conflict",
   "Read only",
@@ -72,11 +73,13 @@ function PlanesPreview({
   path,
   component,
   fleet,
+  availablePlanes,
   navigate,
 }: {
   path: string;
   component?: string;
   fleet: Cluster[];
+  availablePlanes: Plane[];
   navigate: (path: string) => void;
 }) {
   const open = (row: Cluster) => navigate(clusterPath(row));
@@ -86,10 +89,18 @@ function PlanesPreview({
         plane.name +
         (component ? "?component=" + component : ""),
     );
-  const plane = planes.find(
+  const plane = availablePlanes.find(
     (item) => path === "/fleet/planes/platform/" + item.name,
   );
-  if (!plane) return <Planes fleet={fleet} open={open} inspect={inspect} />;
+  if (!plane)
+    return (
+      <Planes
+        items={availablePlanes}
+        fleet={fleet}
+        open={open}
+        inspect={inspect}
+      />
+    );
   return (
     <>
       <WorkspaceLink
@@ -279,6 +290,11 @@ export function Workspace({
         <Setup
           path={path}
           scenario={sample}
+          gitBranch={
+            settings.saved["git.repository"]
+              ? settings.saved["git.branch"] || "main"
+              : undefined
+          }
           settings={
             <WorkspaceSettings
               settings={settings}
@@ -295,6 +311,11 @@ export function Workspace({
         <PlanesPreview
           component={params.get("component") ?? undefined}
           path={path}
+          availablePlanes={
+            sample === "Quiet" || sample === "Empty"
+              ? planes.filter((plane) => !plane.issue)
+              : planes
+          }
           fleet={rows.filter(
             (row): row is Cluster =>
               !row.mode &&
@@ -405,7 +426,7 @@ export function Workspace({
                     </WorkspaceLink>
                   )}
                 </nav>
-                {sample !== "No environments" && (
+                {sample !== "No environments" && sample !== "Empty" && (
                   <nav aria-label="Environments">
                     <p className={workspace.caption}>Environments</p>
                     {[...environments, "No environment"].map((name) => (
