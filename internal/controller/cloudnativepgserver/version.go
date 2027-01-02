@@ -117,7 +117,7 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 
 	confirmed := cluster.Annotations[components.ConfirmedVersionAnnotation]
-	current := strings.TrimLeft(cmp.Or(server.Status.Version, confirmed, initial), "0")
+	current := recordedMajor(server, cluster)
 	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
 	}
@@ -196,12 +196,14 @@ func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Serv
 	return nil
 }
 
-func recordAppliedIdentity(server *components.Server, data components.ClusterData) *conditions.PreCheckFailure {
+func recordAppliedIdentity(
+	server *components.Server, checked *cnpgv1.Cluster, data components.ClusterData,
+) *conditions.PreCheckFailure {
 	identifier, ok := data.SystemIdentifier.Get()
 	if !ok || identifier == "" {
-		if cutOver(server) {
+		if cutOver(server) || (checked != nil && checked.Status.SystemID != "") {
 			return uncertainVersion(
-				"Cannot confirm the PostgreSQL system identifier of recovery Cluster %q",
+				"Cannot confirm the PostgreSQL system identifier of Cluster %q",
 				server.Cluster,
 			)
 		}
@@ -231,6 +233,14 @@ func checkFailedRecovery(server *components.Server, cluster *cnpgv1.Cluster) err
 	}
 
 	return nil
+}
+
+func recordedMajor(server *components.Server, cluster *cnpgv1.Cluster) string {
+	version := cmp.Or(
+		server.Status.Version, cluster.Annotations[components.ConfirmedVersionAnnotation],
+		server.Status.InitialVersion, cluster.Annotations[components.InitialVersionAnnotation],
+	)
+	return strings.TrimLeft(version, "0")
 }
 
 func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, current string) error {

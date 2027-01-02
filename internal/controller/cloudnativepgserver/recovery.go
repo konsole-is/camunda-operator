@@ -1251,7 +1251,7 @@ func verifyRecoveryCluster(server *components.Server, cluster *cnpgv1.Cluster, u
 		return uncertainVersion("Cannot verify the identity or data directory of Cluster %q", cluster.Name)
 	}
 
-	return checkClusterVersion(server, cluster, server.Status.Version)
+	return checkClusterVersion(server, cluster, recordedMajor(server, cluster))
 }
 
 // ownedByServer reports whether server is the controller of obj and labelled

@@ -435,10 +435,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	recCtx.Client = checkedClient{Client: recCtx.Client, cluster: derived.cluster, contract: resolved.contract}
 	reconcileErr := errors.Join(recoveryErr, resolved.caError, built.cluster.Reconcile(ctx, recCtx))
-	if failure := recordAppliedIdentity(server, built.clusterData); failure != nil {
+	if failure := recordAppliedIdentity(server, derived.cluster, built.clusterData); failure != nil {
 		stageReadyFailure(server, failure)
+		if reconcileErr != nil {
+			return ctrl.Result{}, reconcileErr
+		}
 
-		return ctrl.Result{}, reconcileErr
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 	reconcileErr = errors.Join(reconcileErr, reconcileComponents(ctx, recCtx, built.afterCluster(resolved.holdArchive)))
 
@@ -463,7 +466,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// A taken ObjectStore writes none for the same reason. The server takes
 	// the archive off the cluster while that name is held, so nothing of this
 	// server reaches the bucket that a record here names.
-	if !resolved.holdArchive && !resolved.clusterOrArchiveTaken() {
+	if resolved.canRecordArchive() {
 		now := metav1.Now()
 		advanceArchiveFloor(server, resolved.values, now)
 		reconcileArchiveHistory(
@@ -535,6 +538,10 @@ func (r *Reconciler) handlePreCheckError(
 	}
 
 	return true, nil
+}
+
+func (s resolvedSpec) canRecordArchive() bool {
+	return !s.holdArchive && !s.clusterOrArchiveTaken()
 }
 
 func (s resolvedSpec) clusterOrArchiveTaken() bool {

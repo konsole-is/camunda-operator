@@ -1043,6 +1043,7 @@ func TestVersionInterruptedCutover(t *testing.T) {
 
 	for _, change := range []string{
 		"new UID before publication", "new identifier after publication", "stale endpoint", "unchanged",
+		"lost name and observed major",
 	} {
 		t.Run(change, func(t *testing.T) {
 			t.Parallel()
@@ -1072,6 +1073,10 @@ func TestVersionInterruptedCutover(t *testing.T) {
 			}
 			if change == "stale endpoint" {
 				state.Cluster = active.Name
+			}
+			if change == "lost name and observed major" {
+				state.Status.Version = ""
+				active.Annotations = map[string]string{components.ConfirmedVersionAnnotation: "17"}
 			}
 			require.NoError(t, state.WriteStatus())
 			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
@@ -1110,8 +1115,9 @@ func TestVersionInterruptedCutover(t *testing.T) {
 			assert.Equal(t, state.SystemIdentifier, saved.SystemIdentifier)
 			require.NoError(t, c.Get(ctx, client.ObjectKeyFromObject(active), &cnpgv1.Cluster{}))
 			err = c.Get(ctx, key, &cnpgv1.Cluster{})
-			if change == "unchanged" {
+			if change == "unchanged" || change == "lost name and observed major" {
 				assert.True(t, apierrors.IsNotFound(err))
+				assert.Equal(t, "17", saved.Status.Version)
 				assert.Equal(t, active.Name, saved.Cluster)
 				assert.Equal(t, v1.RecoveryResultCompleted, saved.Recovery.Result)
 				return
@@ -3081,5 +3087,103 @@ func TestRecoveryCAMissingSource(t *testing.T) {
 			metav1.ConditionFalse,
 			v1.ReasonPostgresVersionUncertain,
 		)
+	}
+}
+
+// TestRecoveryCAFallback checks the original again when the operator resumes a failed rollback.
+func TestRecoveryCAFallback(t *testing.T) {
+	t.Parallel()
+
+	for _, change := range []string{
+		"lost observed major", "conflicting data", "changed owner during apply", "owner changed after status loss",
+	} {
+		t.Run(change, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, previous := attempt.state, attempt.contract, attempt.previous
+			state.Cluster, state.SystemIdentifier = previous.Name, previous.Status.SystemID
+			state.Recovery.Cluster, state.Recovery.Result = "", v1.RecoveryResultFailed
+			state.Status.InitialVersion = "16"
+			previous.Annotations = map[string]string{
+				components.InitialVersionAnnotation:         "16",
+				components.InitialVersionExplicitAnnotation: "true",
+				components.ConfirmedVersionAnnotation:       "17",
+			}
+			contract.Spec.PITR.LastRecovery.Result = v1.RecoveryResultFailed
+			contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			ca, leaf, ref := recoveryCertificates(t, state.DatabaseServer, previous)
+			secret := attempt.secret.DeepCopy()
+			secret.Name = components.SuperuserSecretName(state)
+			lostOwner := change == "changed owner during apply" || change == "owner changed after status loss"
+			if change == "owner changed after status loss" {
+				state.Recovery = nil
+				contract.Spec.PITR, contract.Spec.Recovery = nil, nil
+			}
+			if lostOwner {
+				contract.Spec.CASecretRef = nil
+			} else {
+				state.Status.Version = ""
+				contract.Spec.Host = components.ReadWriteHost(state)
+				contract.Spec.AdminCredentialsSecretRef.Name = secret.Name
+				contract.Spec.CASecretRef = ref
+				recordRecoveryProbe(contract, previous.Status.SystemID)
+			}
+			if change == "conflicting data" {
+				previous.Status.PGDataImageInfo.MajorVersion = 18
+			}
+
+			require.NoError(t, state.WriteStatus())
+			c := versionClient(t, state.DatabaseServer, previous, contract, secret, ca, leaf)
+			r := versionReconciler(c)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			conflict := apierrors.NewConflict(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").
+					GroupResource(),
+				previous.Name,
+				errors.New("owner changed"),
+			)
+			if lostOwner {
+				r.componentClient = interceptor.NewClient(c, interceptor.Funcs{
+					Patch: func(ctx context.Context, live client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+						if _, ok := obj.(*cnpgv1.Cluster); !ok {
+							return live.Patch(ctx, obj, patch, opts...)
+						}
+						var claimed cnpgv1.Cluster
+						require.NoError(t, live.Get(ctx, key, &claimed))
+						claimed.OwnerReferences = foreignClusterMeta(state.DatabaseServer, "stranger").OwnerReferences
+						require.NoError(t, live.Update(ctx, &claimed))
+						return conflict
+					},
+				})
+			}
+
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			var live v1.DatabaseServerConfig
+			require.NoError(t, c.Get(t.Context(), key, &live))
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			switch change {
+			case "changed owner during apply", "owner changed after status loss":
+				require.ErrorIs(t, err, conflict)
+				assert.Equal(t, contract.Spec.Host, live.Spec.Host)
+				assert.Nil(t, live.Spec.CASecretRef)
+			case "lost observed major":
+				require.NoError(t, err)
+				assert.Equal(t, "17", server.Status.Version)
+				assert.Equal(t, "16", server.Status.InitialVersion)
+				assert.Equal(t, ref, live.Spec.CASecretRef)
+			case "conflicting data":
+				require.NoError(t, err)
+				assert.Empty(t, server.Status.Version)
+				assertWithdrawalCondition(
+					t,
+					&server,
+					v1.ConditionReady,
+					metav1.ConditionFalse,
+					v1.ReasonPostgresVersionUncertain,
+				)
+			}
+		})
 	}
 }
