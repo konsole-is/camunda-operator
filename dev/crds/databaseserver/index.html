@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3988,7 +3988,8 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <h3 id="schedule">Schedule<a class="headerlink" href="#schedule" title="Permanent link">&para;</a></h3>
 <p>The server takes a base backup on the schedule <code>archive.baseBackupSchedule</code> of the settings of its class. The default runs daily at 02:00 UTC. <a href="../cloudnativepgsettings/#base-backups">Base backups</a> gives the format.</p>
 <h3 id="readiness-of-the-archive">Readiness of the archive<a class="headerlink" href="#readiness-of-the-archive" title="Permanent link">&para;</a></h3>
-<p>The first base backup runs as soon as the server is up, whatever the schedule says. <code>ArchiveReady</code> is <code>False</code> with reason <code>Blocked</code> until that backup completes, because no restore can start without a base backup.</p>
+<p>When you enable archiving on a running server, CloudNativePG rolls out the Barman plugin to the instance pods. The first base backup runs on the primary as soon as CloudNativePG reports it healthy and its Barman sidecar is ready. It does not wait for a standby or the next scheduled time. The same rule applies to a new server. For later backups, CloudNativePG follows the target policy of the cluster.</p>
+<p><code>ArchiveReady</code> stays <code>False</code> with reason <code>Blocked</code> until the first base backup completes. To verify the new archive, check for <code>Ready=True</code> and <code>ArchiveReady=True</code> with reason <code>Healthy</code>. The start of the recovery window appears in <code>status.reachableFrom</code>.</p>
 <p>If uploads of the write-ahead log fail for more than five minutes, <code>ArchiveReady</code> and <code>Ready</code> turn <code>False</code> with reason <code>ArchiveFailing</code>. The message says what CloudNativePG reports. The archive holds every point up to the last segment that arrived. A restore cannot reach a point after it, and <code>status.reachableUntil</code> shows that point:</p>
 <div class="language-yaml highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="nt">status</span><span class="p">:</span>
 </span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="w">  </span><span class="nt">reachableFrom</span><span class="p">:</span><span class="w"> </span><span class="s">"2026-07-25T09:58:00Z"</span>
@@ -4352,7 +4353,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>ArchiveReady</code></td>
 <td><code>Blocked</code></td>
 <td>The archive holds no base backup yet.</td>
-<td>Wait. If it never completes, read the CloudNativePG <code>Backup</code> for the cause.</td>
+<td>If no <code>Backup</code> exists, check the <code>ScheduledBackup</code>. It stays suspended until the primary is healthy and its Barman sidecar is ready. Check the primary pod for startup failures. If a <code>Backup</code> exists, read its status for the cause.</td>
 </tr>
 <tr>
 <td><code>ArchiveReady</code></td>

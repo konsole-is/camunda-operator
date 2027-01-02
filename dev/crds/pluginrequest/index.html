@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3651,7 +3651,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </tr>
 <tr>
 <td><code>management-database-server</code></td>
-<td><code>class</code> and <code>releaseRef</code> (required), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
+<td><code>class</code> and <code>releaseRef</code> (required), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>objectStorageRef</code>, <code>retentionDays</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
 <td><code>storageClassName</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code>, one for each listed component</td>
 </tr>
@@ -4003,9 +4003,13 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-14-21"><a id="__codelineno-14-21" name="__codelineno-14-21" href="#__codelineno-14-21"></a><span class="w">          </span><span class="nt">cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">250m</span>
 </span><span id="__span-14-22"><a id="__codelineno-14-22" name="__codelineno-14-22" href="#__codelineno-14-22"></a><span class="w">          </span><span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">512Mi</span>
 </span><span id="__span-14-23"><a id="__codelineno-14-23" name="__codelineno-14-23" href="#__codelineno-14-23"></a><span class="w">    </span><span class="nt">storageSize</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8Gi</span>
-</span><span id="__span-14-24"><a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="w">    </span><span class="nt">databases</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">keycloak</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">identity</span><span class="p p-Indicator">]</span>
-</span><span id="__span-14-25"><a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
+</span><span id="__span-14-24"><a id="__codelineno-14-24" name="__codelineno-14-24" href="#__codelineno-14-24"></a><span class="w">    </span><span class="nt">objectStorageRef</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my-backup-bucket</span>
+</span><span id="__span-14-25"><a id="__codelineno-14-25" name="__codelineno-14-25" href="#__codelineno-14-25"></a><span class="w">    </span><span class="nt">retentionDays</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">7</span>
+</span><span id="__span-14-26"><a id="__codelineno-14-26" name="__codelineno-14-26" href="#__codelineno-14-26"></a><span class="w">    </span><span class="nt">databases</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">keycloak</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">identity</span><span class="p p-Indicator">]</span>
+</span><span id="__span-14-27"><a id="__codelineno-14-27" name="__codelineno-14-27" href="#__codelineno-14-27"></a><span class="w">  </span><span class="c1"># ... the rest of your request</span>
 </span></code></pre></div>
+<p>For <a href="../camundamanagementclusterclaim/#continuous-backups">continuous backups</a>, the claim resolves the bucket choice through its saved <code>Environment</code> policy. The example uses the <code>ObjectStorageConfig</code> named <code>my-backup-bucket</code> in <code>my-plane-ns</code>. The plugin sets <code>spec.backupStorage.objectStorageRef</code> and <code>spec.pitr.retentionDays</code> on the same <code>DatabaseServer</code>. It keeps the server and its data.</p>
+<p>Omit both parameters to leave backups off. A partial pair or a retention outside 1 to 36500 days gives <code>InvalidParameters</code>. Check <a href="../databaseserver/#readiness-of-the-archive">archive readiness</a> on the server. <code>OutputsReady</code> only tells you when the database configs exist.</p>
 <p><code>class</code> names the <a href="../databaseserverclass/">DatabaseServerClass</a> of the server. The class <code>cloudnative-pg</code> needs <code>size</code>, with <code>resources</code>, and <code>storageSize</code>. The claim supplies <code>releaseRef</code>. It names the <a href="../camundamanagementrelease/">management release</a> that supplies the PostgreSQL major. The request writes that name to <code>spec.managementReleaseRef</code> of the server. The old <code>version</code> parameter gives <code>InvalidParameters</code>. <code>size</code>, <code>instances</code>, and <code>storageSize</code> set the size of the server, and <code>overrides</code> replaces each of them. <code>parameters</code> and <code>overrides.parameters</code> set the PostgreSQL parameters of the server. See <a href="#postgresql-parameters-of-a-built-in-server">PostgreSQL parameters of a built-in server</a>. <code>databases</code> lists the components that get a database: <code>keycloak</code>, <code>identity</code>, and <code>webModeler</code>. The input <code>storageClassName</code> sets <code>spec.storage.className</code> of the server. The claim fills it from the <code>volume-encryption</code> section. Without it, the class of the server decides.</p>
 <p>A parameter that the registration does not know, or a value of the wrong type, gives <code>OutputsReady</code> and <code>Ready</code> <code>False</code> with reason <code>InvalidParameters</code>. The message names the parameter.</p>
 <p>The operator applies a <a href="../databaseserver/"><code>DatabaseServer</code></a> and a <a href="../database/"><code>Database</code></a> for each listed component, in the namespace of the request. <code>&lt;plane&gt;</code> is the name of the management plane claim:</p>

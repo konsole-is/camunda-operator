@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3438,7 +3438,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 <td><code>management-database-server</code></td>
 <td><code>management-database</code></td>
 <td><code>Default</code></td>
-<td><code>class</code> (required), <code>releaseRef</code> (required, set by the claim controller), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
+<td><code>class</code> (required), <code>releaseRef</code> (required, set by the claim controller), <code>databases</code>, <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>objectStorageRef</code>, <code>retentionDays</code>, <code>parameters</code>, <code>overrides</code>: <code>size</code>, <code>instances</code>, <code>storageSize</code>, <code>parameters</code></td>
 <td><code>class</code>, <code>overrides</code></td>
 <td><code>volume-encryption/storageClassName</code></td>
 <td><code>keycloakDatabaseConfig</code>, <code>identityDatabaseConfig</code>, <code>webModelerDatabaseConfig</code></td>
@@ -3456,6 +3456,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </table>
 <p>The claim sets a top-level string parameter named <code>releaseRef</code> to its resolved release name, even if a plugin selection supplies another value. On a plane claim the name refers to a <a href="../camundamanagementrelease/">CamundaManagementRelease</a>. The built-in <code>management-database-server</code> requires this parameter.</p>
 <p>In <code>database-server</code> and <code>management-database-server</code>, <code>parameters</code> holds PostgreSQL parameters of the server. <code>overrides.parameters</code> merges with it one name at a time, while each other field of <code>overrides</code> replaces its field as a whole. See <a href="../pluginrequest/#postgresql-parameters-of-a-built-in-server">PostgreSQL parameters of a built-in server</a>.</p>
+<p>For <code>management-database-server</code>, the <code>Environment</code> must authorize the backup destination. Set <code>objectStorageRef</code> and <code>retentionDays</code> together at the top level of the parameters. Neither belongs in <code>overrides</code>. See <a href="../camundamanagementclusterclaim/#continuous-backups">Continuous backups</a> for a policy and a claim.</p>
 <p>Without an <code>Environment</code>, a new cluster claim selects <code>search-server</code> for its secondary storage, and a new management plane claim selects <code>management-database-server</code> for its databases. A claim selects the other options only when you pick them.</p>
 <p>In a namespace of an <code>Environment</code>, the <code>class</code> of <code>search-server</code> must be in <code>spec.searchServerClasses</code>. The <code>class</code> of <code>database-server</code> and of <code>management-database-server</code> must be in <code>spec.databaseServerClasses</code>. Otherwise the claim is refused with <code>NotAllowed</code>. See <a href="../environment/#policy">Environment</a>.</p>
 <p>Every input of a built-in registration is optional. Every built-in registration supports the deletion policies <code>Delete</code> and <code>Orphan</code>. The registrations of existing resources write nothing, so both policies keep everything in place.</p>

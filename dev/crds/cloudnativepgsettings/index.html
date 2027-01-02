@@ -62,7 +62,7 @@
     
     
   <meta name="panzoom-theme" content="material">
-<meta name="panzoom-data" content='{"selectors": [".d2", ".mermaid"], "initial_zoom_level": 1.0}'> </head>
+<meta name="panzoom-data" content='{"selectors": [".mermaid", ".d2"], "initial_zoom_level": 1.0}'> </head>
   
   
     
@@ -3500,7 +3500,7 @@ Hold "Alt" / "Option" to enable pan &amp; zoom
 </span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">    </span><span class="nt">baseBackupSchedule</span><span class="p">:</span><span class="w"> </span><span class="s">"0</span><span class="nv"> </span><span class="s">30</span><span class="nv"> </span><span class="s">1</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*</span><span class="nv"> </span><span class="s">*"</span>
 </span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span><span class="c1"># ... the rest of your settings</span>
 </span></code></pre></div>
-<p>The first base backup of a server runs as soon as the server is up, whatever the schedule says.</p>
+<p>The first base backup runs on the primary as soon as the primary is healthy and Barman is ready. It does not wait for the next scheduled time. Later backups follow the target policy of the CloudNativePG cluster. See <a href="../databaseserver/#readiness-of-the-archive">Readiness of the archive</a>.</p>
 <p>The API server refuses these values:</p>
 <ul>
 <li>A five-field cron. CloudNativePG reads its first field as seconds, so <code>0 2 * * *</code> runs every hour, not daily.</li>
