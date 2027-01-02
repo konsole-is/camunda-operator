@@ -2,6 +2,8 @@ import { useState } from "react";
 import { stringify } from "yaml";
 import { Check as Done, ChevronRight } from "lucide-react";
 import { claimNameErrors, searchServerNameErrors } from "@/lib/claims/names";
+import { adminErrors } from "@/lib/planes/components";
+import { EMPTY_PLANE_DRAFT } from "@/lib/planes/draft";
 import {
   externalKeycloakErrors,
   externalKeycloakSpecOf,
@@ -131,11 +133,18 @@ export function Create({ plane }: { plane: boolean }) {
         return "The backup plugin has no write grant for this bucket. Choose another bucket.";
     }
     if (step === 2) {
-      if (plane && (!admin.trim() || (!oidc && !adminEmail.includes("@"))))
-        return oidc
-          ? "Enter the first administrator."
-          : "Enter the first administrator and a valid email for Keycloak.";
-      if (!plane && !/^[1-6]$/.test(replicas))
+      if (plane)
+        return adminErrors({
+          ...EMPTY_PLANE_DRAFT,
+          mode: oidc ? "oidc" : external ? "externalKeycloak" : "keycloak",
+          admin: {
+            username: admin.trim(),
+            email: adminEmail,
+            claimName: "sub",
+            claimValue: admin.trim(),
+          },
+        })[0];
+      if (!/^[1-6]$/.test(replicas))
         return "Choose 1 to 6 gateway replicas for this preview.";
     }
     if (!plane && step === 3 && scheduled && enabled)
@@ -187,7 +196,10 @@ export function Create({ plane }: { plane: boolean }) {
               identity: {
                 admin: oidc
                   ? { claimName: "sub", claimValue: admin }
-                  : { username: admin, email: adminEmail },
+                  : {
+                      username: admin,
+                      ...(adminEmail && { email: adminEmail }),
+                    },
               },
               ...(consoleEnabled && { console: {} }),
             },

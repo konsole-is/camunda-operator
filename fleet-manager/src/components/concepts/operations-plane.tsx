@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { ChevronRight, Copy } from "lucide-react";
 import { keycloakIssuer } from "@/lib/planes/identity";
+import {
+  KEYCLOAK_DELETED,
+  OIDC_CALLBACKS,
+  OPTIMIZE_RESTARTS,
+} from "@/lib/planes/impacts";
 import { versionChangeWarnings, versionsOf } from "@/lib/planes/versions";
 import { parseVersion, versionBelow } from "@/lib/policy";
 import { cn } from "@/lib/utils";
@@ -519,7 +524,12 @@ function Contract({ oidc }: { oidc: boolean }) {
           facts={[
             ["Client ID", "optimize"],
             ["Audience", "optimize-api"],
-            ["Secret", "platform / optimize-credentials"],
+            [
+              "Secret",
+              oidc
+                ? "platform / optimize-credentials"
+                : "platform / plane-production-optimize-client",
+            ],
             ["Key", "client-secret"],
             ["Reader", "team-orders / orders"],
           ]}
@@ -672,7 +682,7 @@ function PlaneReview({
             <Notice error={downgrade}>
               {warnings.join(" ")}{" "}
               {downgrade &&
-                "Confirm this downgrade on the management release rollout page."}
+                "Only an admin can confirm a downgrade on the management release rollout page."}
             </Notice>
           )}
           {draft.selector !== defaults.selector && (
@@ -693,10 +703,11 @@ function PlaneReview({
                 stays.
               </p>
               {draft.identity === oidcLabel && (
-                <Notice>
-                  Add the Optimize callbacks to the identity provider.
+                <Notice error>
+                  {KEYCLOAK_DELETED} {OIDC_CALLBACKS}
                 </Notice>
               )}
+              <p>{OPTIMIZE_RESTARTS}</p>
               {!git && (
                 <>
                   <p>

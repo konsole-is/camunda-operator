@@ -30,16 +30,22 @@ import {
 import styles from "./dashboard.module.css";
 
 export function Schedule({
-  conflict = false,
-  postgres = false,
+  conflict,
+  postgres,
+  schedule,
+  onSave,
   onBack,
 }: {
-  conflict?: boolean;
-  postgres?: boolean;
-  onBack?: () => void;
+  conflict: boolean;
+  postgres: boolean;
+  schedule: typeof standardSchedule;
+  onSave: (next: typeof standardSchedule, git: boolean) => void;
+  onBack: () => void;
 }) {
-  const [cron, setCron] = useState(standardSchedule.schedule);
-  const [count, setCount] = useState(conflict ? "10" : "7");
+  const [cron, setCron] = useState(schedule.schedule);
+  const [count, setCount] = useState(
+    conflict ? "10" : String(schedule.retained.completed),
+  );
   const [review, setReview] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [stale, setStale] = useState(conflict);
@@ -47,7 +53,7 @@ export function Schedule({
   const [sent, setSent] = useState(false);
   const cluster = clusters[0];
   const current = configOf(cluster);
-  const saved = stale ? 7 : conflict ? 9 : 7;
+  const saved = stale ? standardSchedule : schedule;
   const base = {
     ...current,
     plugins: current.plugins?.map((plugin) =>
@@ -56,10 +62,7 @@ export function Schedule({
         : plugin,
     ),
     attachments: {
-      backupSchedule: {
-        ...standardSchedule,
-        retained: { completed: saved, failed: 3 },
-      },
+      backupSchedule: saved,
     },
   };
   const session = writeClaim(
@@ -78,17 +81,12 @@ export function Schedule({
     (!/^\d+$/.test(count) || Number(count) < 1 || Number(count) > 2147483647
       ? "Enter a whole number from 1 to 2147483647."
       : undefined);
-  const back =
-    onBack ??
-    (() => {
-      window.open(story("operations--backups"), "_top");
-    });
   if (leaving)
-    return <Discard cancel={() => setLeaving(false)} confirm={back} />;
+    return <Discard cancel={() => setLeaving(false)} confirm={onBack} />;
   if (sent)
     return (
       <>
-        <Heading back="Back to backups" onBack={back}>
+        <Heading back="Back to backups" onBack={onBack}>
           orders
         </Heading>
         <p role="status">
@@ -110,7 +108,7 @@ export function Schedule({
             ? () => setReview(false)
             : changes.length || error
               ? () => setLeaving(true)
-              : back
+              : onBack
         }
       >
         {review ? "Review changes" : "orders"}
@@ -125,8 +123,8 @@ export function Schedule({
         <Panel title="Backup schedule · Changed">
           <Facts
             facts={[
-              ["Schedule (UTC)", standardSchedule.schedule + " → " + cron],
-              ["Completed backups", saved + " → " + count],
+              ["Schedule (UTC)", saved.schedule + " → " + cron],
+              ["Completed backups", saved.retained.completed + " → " + count],
               ["Restart", "None"],
             ]}
           />
@@ -156,8 +154,8 @@ export function Schedule({
             <button
               className={styles.control}
               onClick={() => {
-                setCron(standardSchedule.schedule);
-                setCount(String(saved));
+                setCron(saved.schedule);
+                setCount(String(saved.retained.completed));
               }}
             >
               Reset to saved
@@ -184,7 +182,17 @@ export function Schedule({
         <button
           className={styles.primary}
           disabled={!!error || !changes.length || (review && stale)}
-          onClick={() => (review ? setSent(true) : setReview(true))}
+          onClick={() => {
+            if (!review) return setReview(true);
+            onSave(
+              {
+                schedule: cron,
+                retained: { ...saved.retained, completed: Number(count) },
+              },
+              git,
+            );
+            setSent(true);
+          }}
         >
           {review ? (git ? "Push to Git" : "Save") : "Review changes"}
         </button>

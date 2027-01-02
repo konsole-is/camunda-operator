@@ -90,6 +90,9 @@ it("uses the plane Keycloak realm for the issuer and discovery endpoints", () =>
   const issuer = "https://plane.example.com/auth/realms/camunda-platform";
   expect(screen.getByText(issuer)).toBeDefined();
   expect(
+    screen.getByText("platform / plane-production-optimize-client"),
+  ).toBeDefined();
+  expect(
     screen.getByText(issuer + "/protocol/openid-connect/token"),
   ).toBeDefined();
 });
@@ -163,6 +166,10 @@ it("requires field takeover and the plane name for a sign-in change", async () =
   expect(button("Save").disabled).toBe(true);
   await user.click(screen.getByRole("checkbox", { name: /Take over/ }));
   expect(button("Save").disabled).toBe(false);
+  expect(screen.getByText(/deletes the Keycloak/)).toBeDefined();
+  expect(
+    screen.getByText(/Optimize of each served cluster restarts/),
+  ).toBeDefined();
 });
 
 it("reviews an external Keycloak Secret reference in the selected environment", async () => {
@@ -233,6 +240,7 @@ it("leaves a downgrade for the rollout page even in Git mode", async () => {
   );
   await user.click(button("Review changes"));
   expect(screen.getByRole("alert").textContent).toMatch(/rollout page/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/only an admin/i);
   expect(button("Save").disabled).toBe(true);
   await user.click(screen.getByLabelText("Use Git"));
   expect(button("Push to Git").disabled).toBe(true);
@@ -258,4 +266,50 @@ it("keeps a schedule draft when the user cancels leaving the editor", async () =
   await user.click(button("Back to backups"));
   await user.click(button("Keep editing"));
   expect(screen.getByDisplayValue("12")).toBeDefined();
+});
+
+it("keeps a saved schedule on returning to backup history and editing again", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Backups" />);
+  await user.click(button("Change schedule"));
+  const count = screen.getByRole("spinbutton");
+  await user.clear(count);
+  await user.type(count, "12");
+  await user.click(button("Review changes"));
+  await user.click(button("Save"));
+  await user.click(button("Back to backups"));
+  expect(screen.getByText(/12 completed/)).toBeDefined();
+  await user.click(button("Change schedule"));
+  expect(screen.getByDisplayValue("12")).toBeDefined();
+  expect(button("Review changes").disabled).toBe(true);
+});
+
+it("allows a deleted backup name to be used again", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="Backups" />);
+  await user.click(button("Delete backup"));
+  await user.click(button("Delete backup"));
+  await user.click(button("Back up now"));
+  const name = screen.getByLabelText("Name");
+  await user.clear(name);
+  await user.type(name, "orders-nightly");
+  expect(button("Start backup").disabled).toBe(false);
+});
+
+it("rejects a short administrator email but omits an optional empty email", async () => {
+  const user = userEvent.setup();
+  render(<Operations start="New plane" />);
+  await user.click(button("Next"));
+  await user.click(button("Next"));
+  const field = screen.getByLabelText("Email");
+  await user.clear(field);
+  await user.type(field, "@");
+  expect(button("Next").disabled).toBe(true);
+  await user.clear(field);
+  expect(button("Next").disabled).toBe(false);
+  await user.click(button("Next"));
+  await user.click(button("Next"));
+  expect(screen.getByLabelText("Proposed claim").textContent).not.toContain(
+    "email:",
+  );
 });

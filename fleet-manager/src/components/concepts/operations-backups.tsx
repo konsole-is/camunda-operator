@@ -22,6 +22,7 @@ import type { BackupRow } from "../cluster/backups";
 import { TypedConfirm } from "../fleet/typed-confirm";
 import { Facts } from "./dashboard-parts";
 import { Schedule } from "./operations-cluster";
+import { standardSchedule } from "./settings-data";
 import {
   actions,
   Check,
@@ -34,6 +35,8 @@ import {
 import styles from "./dashboard.module.css";
 
 export const recoveryStarts = [
+  "Schedule",
+  "Claim conflict",
   "Backups",
   "No storage",
   "Restore backup",
@@ -61,7 +64,11 @@ const nightly: BackupRow = {
   details: [],
 };
 
-function contextFor(start: Example): BackupContext {
+function contextFor(
+  start: Example,
+  schedule: typeof standardSchedule,
+  deleted: boolean,
+): BackupContext {
   const external = start === "External recovery";
   const postgres =
     external ||
@@ -69,14 +76,14 @@ function contextFor(start: Example): BackupContext {
     start === "Shared server" ||
     start === "Point in time";
   const schedules = [
-    { name: "nightly", cron: "0 2 * * *", completed: 7, failed: 3 },
+    { name: "nightly", cron: schedule.schedule, ...schedule.retained },
   ];
   return {
     cluster: "orders",
     namespace: "team-orders",
     now,
     clusterVersion: "8.9.23",
-    backupNames: [nightly.name, "orders-manual"],
+    backupNames: deleted ? ["orders-manual"] : [nightly.name, "orders-manual"],
     restoreNames: [],
     readingRestores: [],
     suspension: external
@@ -129,17 +136,29 @@ function contextFor(start: Example): BackupContext {
 }
 
 export function Recovery({ start }: { start: Example }) {
+  const [conflict, setConflict] = useState(start === "Claim conflict");
+  const [schedule, setSchedule] = useState(
+    conflict
+      ? {
+          ...standardSchedule,
+          retained: { ...standardSchedule.retained, completed: 9 },
+        }
+      : standardSchedule,
+  );
+  const [proposed, setProposed] = useState<typeof standardSchedule>();
   const [screen, show] = useState<Screen>(
-    start === "Point in time" || start === "External recovery"
-      ? "time"
-      : start === "Restore backup" || start === "Restore dump"
-        ? "restore"
-        : "history",
+    conflict || start === "Schedule"
+      ? "schedule"
+      : start === "Point in time" || start === "External recovery"
+        ? "time"
+        : start === "Restore backup" || start === "Restore dump"
+          ? "restore"
+          : "history",
   );
   const [queue, setQueue] = useState<{ name: string; source?: string }[]>([]);
   const [deleted, setDeleted] = useState(false);
   const [name, setName] = useState(manualBackupName("orders", now));
-  const context = contextFor(start);
+  const context = contextFor(start, schedule, deleted);
   const { storage } = context;
   const row: BackupRow = {
     ...nightly,
@@ -178,7 +197,18 @@ export function Recovery({ start }: { start: Example }) {
   );
   const target = storage.kind === "rdbms" ? "PostgreSQL" : "Elasticsearch";
   if (screen === "schedule")
-    return <Schedule postgres={storage.kind === "rdbms"} onBack={back} />;
+    return (
+      <Schedule
+        postgres={storage.kind === "rdbms"}
+        conflict={conflict}
+        schedule={schedule}
+        onSave={(next, git) => (git ? setProposed(next) : setSchedule(next))}
+        onBack={() => {
+          setConflict(false);
+          back();
+        }}
+      />
+    );
   if (screen === "time" && recovery)
     return (
       <>
@@ -353,6 +383,7 @@ export function Recovery({ start }: { start: Example }) {
                 <button
                   className={styles.control}
                   onClick={() => show("schedule")}
+                  disabled={!!proposed}
                 >
                   Change schedule
                 </button>
@@ -360,10 +391,22 @@ export function Recovery({ start }: { start: Example }) {
             >
               <Facts
                 facts={[
-                  ["Schedule", "0 2 * * * · UTC"],
-                  ["Keep", "7 completed · 3 failed"],
+                  ["Schedule", schedule.schedule + " · UTC"],
+                  [
+                    "Keep",
+                    schedule.retained.completed +
+                      " completed · " +
+                      schedule.retained.failed +
+                      " failed",
+                  ],
                 ]}
               />
+              {proposed && (
+                <Notice>
+                  Waiting for GitOps · {proposed.schedule} UTC · Keep{" "}
+                  {proposed.retained.completed} completed
+                </Notice>
+              )}
             </Panel>
           </div>
           <Panel

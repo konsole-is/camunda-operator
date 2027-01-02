@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import styles from "./dashboard.module.css";
 import { story } from "./operations-parts";
 import { Create } from "./operations-create";
-import { Delete, Schedule, ClusterState } from "./operations-cluster";
+import { Delete, ClusterState } from "./operations-cluster";
 import { Recovery, recoveryStarts } from "./operations-backups";
 import { Management, planeStarts } from "./operations-plane";
 
@@ -27,8 +27,6 @@ export const starts = [
   "Unmanaged cluster",
   "Suspended cluster",
   "Diagnostics",
-  "Schedule",
-  "Claim conflict",
   "Delete cluster",
   "Blocked delete",
   ...recoveryStarts,
@@ -165,9 +163,6 @@ function Page({ start }: { start: Start }) {
           blocked={start === "Blocked delete"}
         />
       );
-    case "Claim conflict":
-    case "Schedule":
-      return <Schedule conflict={start === "Claim conflict"} />;
     case "Waiting claim":
     case "Rejected claim":
     case "Git pending":
