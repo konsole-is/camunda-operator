@@ -260,7 +260,13 @@ export function Workspace({
   const admin = role !== "cluster-manager";
   const isSetup = path.startsWith("/setup");
   const isPlanes = path.startsWith("/fleet/planes");
-  const hasEnvironments = sample !== "No environments" && sample !== "Empty";
+  const labels = new Set<string>(
+    sample === "No environments" || sample === "Empty" ? [] : environments,
+  );
+  for (const name of colors.keys())
+    labels.add(name[0].toUpperCase() + name.slice(1));
+  const choices = [...labels];
+  const hasEnvironments = choices.length > 0;
   const scope = hasEnvironments ? (params.get("environment") ?? "") : "";
   const isPinned = pins.some((pin) => path === "/fleet/clusters/" + pin);
   const title =
@@ -319,6 +325,7 @@ export function Workspace({
           path={path}
           scenario={sample}
           edits={{
+            choices,
             colors,
             apply: (name, color) =>
               setColors((prev) => new Map(prev).set(name, color)),
@@ -369,6 +376,8 @@ export function Workspace({
       <WorkspaceFleet
         key={scope}
         rows={rows}
+        choices={choices}
+        colors={colors}
         path={path}
         tab={params.get("tab")}
         scope={scope}
@@ -471,7 +480,7 @@ export function Workspace({
                 {hasEnvironments && (
                   <nav aria-label="Environments">
                     <p className={workspace.caption}>Environments</p>
-                    {[...environments, "No environment"].map((name) => (
+                    {[...choices, "No environment"].map((name) => (
                       <WorkspaceLink
                         key={name}
                         href={"/fleet?environment=" + encodeURIComponent(name)}
@@ -607,7 +616,7 @@ export function Workspace({
                   {status}
                 </span>
                 {theme}
-                <Account role={role} />
+                <Account role={role} expired={sample === "Expired"} />
               </header>
               <main
                 tabIndex={-1}

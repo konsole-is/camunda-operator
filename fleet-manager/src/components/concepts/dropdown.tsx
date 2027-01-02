@@ -12,6 +12,7 @@ type Props<T extends string> = {
   className?: string;
   hints?: Partial<Record<T, string>>;
   dots?: Partial<Record<T, string>>;
+  dotColor?: string;
 };
 
 export function Dropdown<T extends string>({
@@ -22,6 +23,7 @@ export function Dropdown<T extends string>({
   className,
   hints,
   dots,
+  dotColor,
 }: Props<T>) {
   const selected = useRef<HTMLDivElement>(null);
   const dot = dots?.[value as T];
@@ -41,8 +43,9 @@ export function Dropdown<T extends string>({
         className={cn(styles.control, styles.trigger, className)}
       >
         <span>
-          {dot && (
+          {(dotColor ?? dot) && (
             <span
+              style={{ backgroundColor: dotColor }}
               className={cn(
                 "mr-2 inline-block size-2 rounded-full bg-current",
                 dot,

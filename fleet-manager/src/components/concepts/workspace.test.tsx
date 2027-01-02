@@ -572,3 +572,40 @@ it("never asks for a new session when login is off", () => {
     screen.getByRole("textbox", { name: "Branch" }).matches(":disabled"),
   ).toBe(false);
 });
+
+it("keeps a directly created environment in Setup and the cluster picker", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/new-environment" scenario="Direct" />);
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
+  const color = screen.getByRole("textbox", { name: "Color" });
+  await user.clear(color);
+  await user.type(color, "#af2255");
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  await user.click(screen.getByRole("link", { name: "Back to environments" }));
+  expect(
+    within(screen.getByRole("main")).getByRole("link", { name: /^qa/ }),
+  ).toBeTruthy();
+  await user.click(screen.getByRole("link", { name: "New environment" }));
+  await user.type(screen.getByRole("textbox", { name: "Name" }), "qa");
+  expect(screen.getByRole("button", { name: "Save preview" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  await user.click(screen.getByRole("link", { name: "Qa 0" }));
+  await user.click(screen.getByRole("link", { name: "New cluster" }));
+  const picker = screen.getByRole("button", { name: "Environment, Qa" });
+  expect(picker.querySelector("span span")?.getAttribute("style")).toContain(
+    "rgb(175, 34, 85)",
+  );
+});
+
+it("shows the expired session in the account menu", async () => {
+  const user = userEvent.setup();
+  render(<Workspace scenario="Expired" />);
+  await user.click(screen.getByRole("button", { name: "AM, Account" }));
+  const account = within(
+    await screen.findByRole("dialog", { name: "Account" }),
+  );
+  expect(account.getByText("Session ended")).toBeTruthy();
+  expect(account.queryByText(/Session ends at/)).toBeNull();
+});

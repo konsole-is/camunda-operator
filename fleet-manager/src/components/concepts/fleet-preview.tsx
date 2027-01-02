@@ -20,7 +20,6 @@ import {
   issues,
   isReady,
   type Cluster,
-  type Environment,
   type OpenCluster,
 } from "./fixtures";
 
@@ -217,15 +216,15 @@ export function ClusterList({
 export function NewCluster({
   environment,
   choices = environments,
+  colors,
   back,
 }: {
-  environment?: Environment;
-  choices?: readonly Environment[];
+  environment?: string;
+  choices?: readonly string[];
+  colors?: ReadonlyMap<string, string>;
   back: () => void;
 }) {
-  const [selected, setSelected] = useState<Environment>(
-    environment ?? choices[0],
-  );
+  const [selected, setSelected] = useState(environment ?? choices[0]);
   return (
     <>
       <button
@@ -243,6 +242,7 @@ export function NewCluster({
             <Dropdown
               label="Environment"
               value={selected}
+              dotColor={colors?.get(selected.toLowerCase())}
               options={choices}
               onChange={setSelected}
               dots={{

@@ -44,7 +44,13 @@ export function WorkspaceLink({
 
 export type WorkspaceRole = "admin" | "cluster-manager" | "local";
 
-export function Account({ role }: { role: WorkspaceRole }) {
+export function Account({
+  role,
+  expired,
+}: {
+  role: WorkspaceRole;
+  expired: boolean;
+}) {
   if (role === "local") return null;
   const admin = role === "admin";
   return (
@@ -68,7 +74,9 @@ export function Account({ role }: { role: WorkspaceRole }) {
         </div>
         <div>
           {admin ? "Administrator" : "Cluster manager"}
-          <p className="text-xs text-muted">Session ends at 18:30 UTC</p>
+          <p className="text-xs text-muted">
+            {expired ? "Session ended" : "Session ends at 18:30 UTC"}
+          </p>
         </div>
         <WorkspaceLink href="/auth/signed-out" className={styles.control}>
           <LogOut size={15} /> Sign out

@@ -18,13 +18,7 @@ import {
 } from "./attention-preview";
 import { Facts, summaryGrid } from "./dashboard-parts";
 import { Dropdown } from "./dropdown";
-import {
-  busyFleet,
-  clusters,
-  environments,
-  issues,
-  type Cluster,
-} from "./fixtures";
+import { busyFleet, clusters, issues, type Cluster } from "./fixtures";
 import { NewCluster } from "./fleet-preview";
 import { Navigation, WorkspaceLink } from "./workspace-navigation";
 import type { Scenario } from "./workspace";
@@ -237,6 +231,8 @@ function notices(rows: FleetRow[], scenario: Scenario, scope: string) {
 
 type Props = {
   rows: FleetRow[];
+  choices: string[];
+  colors: ReadonlyMap<string, string>;
   scenario: Scenario;
   path: string;
   tab: string | null;
@@ -398,6 +394,8 @@ function ClusterLine({
 
 export function WorkspaceFleet({
   rows,
+  choices,
+  colors,
   scenario,
   path,
   tab,
@@ -483,12 +481,9 @@ export function WorkspaceFleet({
   if (path === "/fleet/clusters/new")
     return (
       <NewCluster
-        choices={
-          scenario === "No environments" || scenario === "Empty"
-            ? []
-            : environments
-        }
-        environment={environments.find((name) => name === scope)}
+        choices={choices}
+        colors={colors}
+        environment={choices.find((name) => name === scope)}
         back={() => navigate(back)}
       />
     );
@@ -578,7 +573,7 @@ export function WorkspaceFleet({
           Metrics unavailable. CPU and memory warnings are incomplete.
         </p>
       )}
-      {scenario === "No environments" && (
+      {scenario === "No environments" && !choices.length && (
         <p className="text-muted">
           No environments configured. This list includes every namespace.
         </p>

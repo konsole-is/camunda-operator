@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { SETUP_ITEMS, setupItemOf, type SetupItem } from "../fleet/nav";
 import { draftErrors } from "../setup/environments/draft";
 import { Facts } from "./dashboard-parts";
-import { environments } from "./fixtures";
 import {
   ResourceDetail,
   ResourceEditor,
@@ -128,8 +127,7 @@ function SetupHome() {
   );
 }
 
-function environmentRows(scenario: Scenario): ResourceRow[] {
-  if (scenario === "No environments" || scenario === "Empty") return [];
+function environmentRows(scenario: Scenario, choices: string[]): ResourceRow[] {
   const fleet = sampleFleet(scenario);
   function usage(name: string) {
     if (scenario === "Stale" || scenario === "Loading")
@@ -141,7 +139,7 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
       usage: rows.length === 1 ? "1 cluster" : rows.length + " clusters",
     };
   }
-  return environments.map((label) => {
+  return choices.map((label) => {
     const name = label.toLowerCase();
     const warning = label === "Staging";
     return {
@@ -158,6 +156,7 @@ const back = { href: "/setup/environments", label: "Back to environments" };
 
 export type EnvironmentProposal = { color: string; file: string };
 type EnvironmentEdits = {
+  choices: string[];
   colors: ReadonlyMap<string, string>;
   apply: (name: string, color: string) => void;
   branch?: string;
@@ -199,7 +198,7 @@ function Environment({
   const invalid = draftErrors(
     { name: draft.name, spec: { color: draft.color } },
     {
-      isNew: !row,
+      isNew: !row && !saved.name,
       taken: [...rows.map((item) => item.name), ...edits.pending.keys()],
     },
   )[0]?.message;
@@ -321,7 +320,7 @@ function Environment({
           edit(false);
           return;
         }
-        if (row) edits.apply(row.name, draft.color);
+        edits.apply(draft.name, draft.color);
         save(draft);
         report("Saved in this preview.");
         allow(false);
@@ -402,21 +401,20 @@ function Resources({
       : scenario === "Read only"
         ? "Read only · No write permission"
         : "";
-  const rows: ResourceRow[] =
-    scenario === "Empty"
+  const rows: ResourceRow[] = !ref
+    ? environmentRows(scenario, edits.choices)
+    : scenario === "Empty"
       ? []
-      : ref
-        ? [
-            {
-              name: ref.split("/").at(-1)!,
-              scope: item.slug === "connections" ? "team-a" : "Cluster-wide",
-              state: "Unknown",
-              tone: "muted",
-              usage: "Unavailable",
-              href: item.href + "/" + ref,
-            },
-          ]
-        : environmentRows(scenario);
+      : [
+          {
+            name: ref.split("/").at(-1)!,
+            scope: item.slug === "connections" ? "team-a" : "Cluster-wide",
+            state: "Unknown",
+            tone: "muted",
+            usage: "Unavailable",
+            href: item.href + "/" + ref,
+          },
+        ];
   const row = rows.find((entry) => entry.href === path);
   if (scenario === "Unreadable")
     return (
