@@ -743,6 +743,55 @@ var _ = Describe("PostgreSQL server CA", func() {
 		}, Entry("does not recreate a deleted contract", false), Entry("leaves an external replacement alone", true),
 	)
 
+	It("restores suspended readiness after the CA and data directory agree again", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		makeClusterHealthy(server, "7000000000000000001")
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		suspend(server)
+		hibernate(server)
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+		original := publishedContract(Default, server)
+
+		key := client.ObjectKeyFromObject(server)
+		setDataMajor := func(major int) {
+			GinkgoHelper()
+			Eventually(func(g Gomega) {
+				cluster := mustCluster(g, key)
+				cluster.Status.PGDataImageInfo.MajorVersion = major
+				g.Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
+			}, timeout, interval).Should(Succeed())
+		}
+		setDataMajor(18)
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		expectConditionReason(
+			server,
+			v1.ConditionContractReady,
+			metav1.ConditionFalse,
+			v1.ReasonPostgresVersionUncertain,
+		)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+
+		By("repairing the CA first while the data directory still blocks publication")
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		setDataMajor(17)
+		Eventually(func(g Gomega) {
+			current := publishedContract(g, server)
+			g.Expect(current.UID).To(Equal(original.UID))
+			g.Expect(current.Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		}, timeout, interval).Should(Succeed())
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		Expect(mustCluster(Default, key).Annotations).To(HaveKeyWithValue("cnpg.io/hibernation", "on"))
+	})
+
 	DescribeTable(
 		"repairs trust while suspension holds the archive", func(rename bool) {
 			bucket := archiveBucket()

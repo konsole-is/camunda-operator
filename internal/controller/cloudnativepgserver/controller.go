@@ -416,6 +416,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	render := resolved
 	render.values.Version = cmp.Or(derived.imageTag, resolved.values.Version)
+	suspension := render.deferSuspension(server, recovering)
 	built, err := r.buildComponents(server, render, archiveStart)
 	if err != nil {
 		return ctrl.Result{}, err
@@ -497,6 +498,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// on, so each wins over whatever the components report. The hold goes
 	// last: a rollback that nobody answers holds whoever asked for good, while
 	// a refused version leaves a server that runs.
+	stageReadyFailure(server, suspension)
 	stageReadyFailure(server, recoveryFailure)
 	stageReadyFailure(server, resolved.caFailure)
 	stageReadyFailure(server, takenFailure(resolved))

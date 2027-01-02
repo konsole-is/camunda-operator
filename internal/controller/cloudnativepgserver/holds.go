@@ -27,6 +27,26 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
+// deferSuspension keeps the replacement reachable for the probe that
+// authorizes completion and deletion of the original cluster.
+func (s *resolvedSpec) deferSuspension(server *components.Server, recovering bool) *conditions.PreCheckFailure {
+	if !s.values.Suspend || instancesAreDown(server) {
+		return nil
+	}
+	record := server.Recovery
+	cleaning := recovering && record != nil && record.Result == v1.RecoveryResultCompleted
+	if !cutOver(server) && !cleaning {
+		return nil
+	}
+
+	s.values.Suspend = false
+	return &conditions.PreCheckFailure{
+		Reason: string(component.PendingSuspension),
+		Message: "Suspension is waiting for recovery to verify the replacement and remove the original cluster. " +
+			"Check the DatabaseServerConfig and its probe",
+	}
+}
+
 // recoveryHoldsSpec reports that the spec moved something the running recovery
 // depends on, or nil when it did not.
 //

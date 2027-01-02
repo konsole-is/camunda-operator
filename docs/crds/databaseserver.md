@@ -429,6 +429,8 @@ When the settings of the class turn on monitoring, each server gets a `PodMonito
 
 Once you repair the certificates, the operator restores the CA reference even if the archive is still missing. `ContractReady` returns to `Healthy` and `Ready` to `Suspended`. The instances stay stopped.
 
+If a rollback has switched the contract, suspension waits for the replacement to pass the [recovery checks](#what-a-rollback-does). The operator stops the old backup schedule after the contract reports `Completed`. It keeps the replacement running so the probe can reach it. While `Ready` reports `PendingSuspension`, check the contract and its probe. After the checks pass, the operator removes the original cluster and suspends the replacement automatically.
+
 The base backup schedule stops with the server. The write-ahead log of the last moments before the stop still reaches the bucket.
 
 The published contract stays, but the server does not answer. Suspend a server only after every cluster that uses it is suspended.
@@ -563,6 +565,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `Blocked` | The archive holds no base backup yet, or `ClusterReady` is `Blocked`. | Wait for the base backup. Otherwise read `ClusterReady`. |
 | `Ready` | `Creating`, `Updating`, `Failing`, `Degraded`, `Down` | `ClusterReady` holds `Ready` back. | Read the row of `ClusterReady` with the same reason. |
 | `Ready` | `ArchiveFailing` | The write-ahead log does not reach the bucket. | Read `ArchiveReady`. |
+| `Ready` | `PendingSuspension` | The replacement must stay reachable until the rollback passes its final checks. | Check the contract, credentials and certificates. See [Suspend](#suspend). |
 | `Ready` | `Suspended` | `spec.suspend` is true and the instances are stopped. | Nothing. |
 | `Ready` | `ClusterTaken`, `ContractTaken`, `ArchiveTaken` | Another owner holds a name that the server derives. | See [Name collisions](#name-collisions). |
 | `Ready` | `CNPGNotInstalled` | The Kubernetes cluster did not serve the CloudNativePG kinds when the operator started. | Install CloudNativePG, then restart the operator. |

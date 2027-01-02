@@ -1156,6 +1156,12 @@ func (r *Reconciler) deleteRecoverySource(
 		return false, uncertainVersion("Cluster %q does not match the recorded recovery source", listed.Name)
 	}
 
+	// The old archive closed at completion. Its schedule must stop even if
+	// a new probe has to wait for credentials or certificates.
+	if err := r.withdrawSchedule(ctx, server, listed.Name); err != nil {
+		return false, err
+	}
+
 	contract, err := r.recoveryContract(ctx, server, record.Contract)
 	if err != nil {
 		return false, err

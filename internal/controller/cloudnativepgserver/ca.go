@@ -260,6 +260,7 @@ func stageHeldCA(server *components.Server, failure *conditions.PreCheckFailure)
 	if contract != nil {
 		switch contract.Reason {
 		case v1.ReasonMissingSecret,
+			v1.ReasonPostgresVersionUncertain,
 			v1.ReasonInvalidReference,
 			v1.ReasonCNPGNotInstalled,
 			string(component.GuardBlocked):

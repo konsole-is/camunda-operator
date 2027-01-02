@@ -1719,6 +1719,37 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("waits to suspend until a fresh probe permits source cleanup", func() {
+		server, from := archivingServer()
+		request := askForRecovery(server, from.Add(time.Hour))
+		recoverySucceeds(server)
+		record := expectAnsweredRecovery(server, request.RequestID)
+		Expect(record.Result).To(Equal(v1.RecoveryResultCompleted))
+		previous := client.ObjectKeyFromObject(server)
+		active := client.ObjectKey{Namespace: server.Namespace, Name: record.Cluster}
+
+		By("rotating the credentials while the completion still needs a current probe")
+		var secret corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: active.Name + "-superuser"}
+		Expect(k8sClient.Get(ctx, key, &secret)).To(Succeed())
+		secret.Data["password"] = []byte("rotated")
+		Expect(k8sClient.Update(ctx, &secret)).To(Succeed())
+		suspend(server)
+		Eventually(func(g Gomega) {
+			latest := reconciledServer(server)
+			g.Expect(latest.Status.ObservedGeneration).To(Equal(latest.Generation))
+			g.Expect(mustCluster(g, active).Annotations).To(HaveKeyWithValue("cnpg.io/hibernation", "off"))
+			g.Expect(mustCluster(g, previous).UID).To(Equal(record.PreviousClusterUID))
+			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, previous, &cnpgv1.ScheduledBackup{}))).To(BeTrue())
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, string(component.PendingSuspension))
+
+		probeContract(server)
+		expectGone(previous, &cnpgv1.Cluster{})
+		hibernate(reconciledServer(server))
+		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+	})
+
 	It("finishes a recovery that the spec suspends after the contract moved", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))
