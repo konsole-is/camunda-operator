@@ -210,7 +210,7 @@ The contract waits for that Secret and the server certificate. The operator read
 
 The operator copies only the public CA certificates to `ca.crt` in an immutable Secret. The contract points to that copy in `spec.caSecretRef`. The source Secret can hold a signing key. Never mount it in a client.
 
-When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. If verification fails or the operator cannot publish a changed CA, it sets the reference to `null`. It keeps the endpoint, credentials and recovery records. Check `ContractReady` on the server. The operator checks the certificates again when either Secret changes.
+When the CA changes, the operator publishes a new copy before it changes the reference. Earlier copies stay available to existing clients until you delete the server. If verification fails or the operator cannot publish a changed CA, it sets the reference to `null`. It keeps the endpoint, credentials and recovery records. If you stop archiving while the CA is missing, the contract still disables point-in-time recovery. Check `ContractReady` on the server. The operator checks the certificates again when either Secret changes.
 
 Give the contract to a `Database` in the same namespace:
 

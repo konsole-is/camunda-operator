@@ -98,6 +98,7 @@ type resolvedSpec struct {
 	// the apply on it and ContractReady reports ContractTaken: see
 	// publishedContract.
 	contractTaken string
+	contract      *v1.DatabaseServerConfig
 	// archiveTaken says why the Barman Cloud ObjectStore of the name the
 	// server derives is not this server's to write, and it is empty when the
 	// name is free or the ObjectStore is the server's own. The cluster then
@@ -559,12 +560,14 @@ func (r *Reconciler) buildComponents(
 	built.archive = archive
 	built.archiveDestination = destination
 
-	built.contract, err = components.ContractComponent(
-		server, values, components.ContractState{
-			CA:        resolved.ca,
-			Withdrawn: resolved.contractWithdrawn, Taken: resolved.contractTaken, ArchiveTaken: resolved.archiveTaken,
-		},
-	)
+	state := components.ContractState{
+		CA:        resolved.ca,
+		Withdrawn: resolved.contractWithdrawn, Taken: resolved.contractTaken, ArchiveTaken: resolved.archiveTaken,
+	}
+	if resolved.caFailure != nil {
+		state.Held = resolved.contract
+	}
+	built.contract, err = components.ContractComponent(server, values, state)
 	if err != nil {
 		return built, fmt.Errorf("building contract component: %w", err)
 	}

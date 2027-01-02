@@ -41,6 +41,8 @@ const CAKey = "ca.crt"
 type ContractState struct {
 	// CA names the verified public copy, or nil while it is unavailable.
 	CA *v1.LocalSecretKeyRef
+	// Held is the live contract to keep current while its CA is unavailable.
+	Held *v1.DatabaseServerConfig
 	// Withdrawn names a cluster collision that requires removal of the owned contract.
 	Withdrawn string
 	// Taken blocks writes to a contract held by another owner or by an administrator.
@@ -100,7 +102,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.
 // It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
-// Without a verified CA, publication blocks so the controller can withdraw trust separately.
+// After CA withdrawal, it can still update the recovery capability of the same endpoint.
 func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
@@ -129,7 +131,16 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 
 	block := state.Taken
 	if block == "" && state.CA == nil {
-		block = "Waiting for the server CA certificate and superuser credentials"
+		held := state.Held
+		if held != nil && held.Spec.CASecretRef == nil && metav1.IsControlledBy(held, server) &&
+			held.Name == desired.Name && held.Namespace == desired.Namespace &&
+			held.Spec.Host == desired.Spec.Host && held.Spec.Port == desired.Spec.Port &&
+			held.Spec.AdminCredentialsSecretRef == desired.Spec.AdminCredentialsSecretRef {
+			// A replacement at this name must wait for verified trust before publication.
+			desired.UID, desired.ResourceVersion = held.UID, held.ResourceVersion
+		} else {
+			block = "Waiting for the server CA certificate and superuser credentials"
+		}
 	}
 
 	contract, err := databaseserverconfig.NewBuilder(desired).

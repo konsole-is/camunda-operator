@@ -241,6 +241,34 @@ var _ = Describe("PostgreSQL server CA", func() {
 		expectCondition(server, v1.ConditionReady, metav1.ConditionTrue)
 	})
 
+	It("updates the recovery capability when archiving stops after CA withdrawal", func() {
+		server, _ := archivingServer()
+		active := publishedContract(Default, server).Spec
+		Expect(active.PITR.Enabled).To(BeTrue())
+		Expect(k8sClient.Delete(ctx, writeCertificates(server, server.Name))).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+
+		Eventually(func(g Gomega) {
+			var latest v1.DatabaseServer
+			g.Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(server), &latest)).To(Succeed())
+			applyArchive(&latest.Spec, nil)
+			g.Expect(k8sClient.Update(ctx, &latest)).To(Succeed())
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionTrue, "Disabled")
+
+		Eventually(func(g Gomega) {
+			current := publishedContract(g, server).Spec
+			g.Expect(current.PITR.Enabled).To(BeFalse())
+			g.Expect(current.PITR.Recovery).To(Equal(v1.RecoveryModeExternal))
+			g.Expect(current.Host).To(Equal(active.Host))
+			g.Expect(current.AdminCredentialsSecretRef).To(Equal(active.AdminCredentialsSecretRef))
+			g.Expect(current.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+	})
+
 	It("reports trust loss while suspension holds the archive", func() {
 		bucket := archiveBucket()
 		server := serverInBucketNamespace(bucket, &components.Archive{
