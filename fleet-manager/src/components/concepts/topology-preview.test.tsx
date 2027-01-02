@@ -1,16 +1,114 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { ClusterPage } from "./cluster-preview";
 import { ComponentInspector } from "./component-inspector";
 import { reviewErrors } from "./component-settings";
-import { clusters } from "./fixtures";
-import { configOf } from "./settings-data";
+import { clusters, type Cluster, type ClusterPageName } from "./fixtures";
+import { configOf, sessionFor, stepsOf, writeClaim } from "./settings-data";
 import { partsOf } from "./topology-data";
 import { Topology } from "./topology-preview";
 
 afterEach(cleanup);
 
 const orders = clusters[0];
+
+function Preview({ initial }: { initial: Cluster }) {
+  const [cluster, setCluster] = useState(initial);
+  const [view, setView] = useState<ClusterPageName>("Review changes");
+  return (
+    <ClusterPage
+      cluster={cluster}
+      view={view}
+      updateCluster={(patch) => setCluster((c) => ({ ...c, ...patch(c) }))}
+      open={(_, tab) => setView(tab ?? "Overview")}
+      pinned={false}
+      onPin={vi.fn()}
+    />
+  );
+}
+
+it("keeps the original service account annotation keys in review", () => {
+  const draft = writeClaim(
+    sessionFor(orders),
+    stepsOf("spec.cluster.serviceAccount.annotations"),
+    { "a..b": "one", "example.com/team": "two" },
+  );
+  render(<Preview initial={{ ...orders, draft }} />);
+  expect(screen.getByText("a..b")).toBeTruthy();
+  expect(screen.getByText("example.com/team")).toBeTruthy();
+});
+
+it("reports the saved broker count when the failed pod remains", async () => {
+  const user = userEvent.setup();
+  const returns = clusters[1];
+  const draft = writeClaim(
+    sessionFor(returns),
+    stepsOf("spec.cluster.zeebe.replicas"),
+    4,
+  );
+  render(<Preview initial={{ ...returns, draft }} />);
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  expect(
+    screen.getAllByText(/Only 3 of 4 brokers are ready/).length,
+  ).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "Inspect pod" })).toBeTruthy();
+});
+
+it("clears the broker alert after the failed pod leaves the preview", async () => {
+  const user = userEvent.setup();
+  const returns = clusters[1];
+  const draft = writeClaim(
+    writeClaim(
+      sessionFor(returns),
+      stepsOf("spec.cluster.zeebe.replicationFactor"),
+      2,
+    ),
+    stepsOf("spec.cluster.zeebe.replicas"),
+    2,
+  );
+  render(<Preview initial={{ ...returns, draft }} />);
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  expect(screen.getByText(/Saved in this preview/)).toBeTruthy();
+  expect(screen.queryByText("Broker not ready")).toBeNull();
+  expect(screen.queryByText("View backups")).toBeNull();
+});
+
+it("uses the saved access host for embedded apps", () => {
+  const config = configOf(orders);
+  const cluster = {
+    ...orders,
+    config: {
+      ...config,
+      plugins: config.plugins!.map((plugin) =>
+        plugin.section === "access"
+          ? { ...plugin, parameters: { host: "custom.example.com" } }
+          : plugin,
+      ),
+    },
+  };
+  render(
+    <ComponentInspector
+      cluster={cluster}
+      part={partsOf(cluster).services[0]}
+      app="Operate"
+      close={vi.fn()}
+      edit={vi.fn()}
+      claim={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("https://custom.example.com/operate")).toBeTruthy();
+});
+
+it("blocks a gateway with no pods in the preview", () => {
+  expect(
+    reviewErrors(orders, {
+      ...configOf(orders),
+      cluster: { gateway: { replicas: 0 } },
+    }),
+  ).toContainEqual(expect.stringMatching(/replicas for Gateway/));
+});
 
 it("shows both partition leaders on the only broker after scaling down", () => {
   const config = {

@@ -23,6 +23,7 @@ import {
 } from "./dashboard-parts";
 import {
   issues,
+  issueOf,
   isReady,
   type Cluster,
   type ClusterPageName,
@@ -31,7 +32,14 @@ import {
 } from "./fixtures";
 
 import { Health, Topology } from "./topology-preview";
-import { partsOf, type Part, type Pod, type Inspect } from "./topology-data";
+import {
+  partsOf,
+  ready,
+  warning,
+  type Part,
+  type Pod,
+  type Inspect,
+} from "./topology-data";
 import { ClaimPanel } from "./claim-preview";
 import {
   ComponentSettings,
@@ -255,8 +263,13 @@ export function ClusterPage({
   const topology = () => open(c, "Topology");
   const overview = () => open(c, "Overview");
   const save = () => {
+    const { brokers } = partsOf({ ...c, config: draft });
+    const cleared =
+      (c.issue === "broker" && ready(brokers)) ||
+      (c.issue === "memory" && !warning(brokers));
     updateCluster(() => ({
       config: draft,
+      issue: cleared ? undefined : c.issue,
       version: versionOf(draft),
       draft: undefined,
     }));
@@ -283,7 +296,7 @@ export function ClusterPage({
     open(c, "Component");
   };
   const affected = parts.brokers.pods.find((p) => !p.ready || p.memory >= 75);
-  const issue = c.issue && issues[c.issue];
+  const issue = issueOf(c);
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
@@ -535,9 +548,7 @@ export function ClusterPage({
                   >
                     <span className="w-36">{name}</span>
                     <Badge ok={ok}>{ok ? "True" : "False"}</Badge>
-                    {!ok && (
-                      <span className="text-muted">{issues.broker.detail}</span>
-                    )}
+                    {!ok && <span className="text-muted">{issue?.detail}</span>}
                   </div>
                 );
               },

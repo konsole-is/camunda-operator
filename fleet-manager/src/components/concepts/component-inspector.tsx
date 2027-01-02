@@ -8,6 +8,7 @@ import { podCount, ready, type Part, type Pod } from "./topology-data";
 
 import {
   configOf,
+  pluginValues,
   requests,
   components,
   labels,
@@ -35,6 +36,7 @@ export function ComponentInspector({
   claim,
 }: Selection) {
   const config = configOf(cluster);
+  const host = pluginValues(config)[1];
   const resource = part.component && requests(config, part.component);
   const partitions = config.cluster?.zeebe?.partitions ?? 3;
   const shown = Math.min(partitions, 12);
@@ -180,20 +182,12 @@ export function ComponentInspector({
                       <Facts
                         facts={
                           app === "Gateway"
-                            ? [
-                                [
-                                  "gRPC",
-                                  "grpc." + cluster.name + ".example.com:443",
-                                ],
-                              ]
+                            ? [["gRPC", "grpc." + host + ":443"]]
                             : app
                               ? [
                                   [
                                     "Endpoint",
-                                    "https://" +
-                                      cluster.name +
-                                      ".example.com/" +
-                                      app.toLowerCase(),
+                                    "https://" + host + "/" + app.toLowerCase(),
                                   ],
                                 ]
                               : [["Embedded apps", part.apps.join(", ")]]

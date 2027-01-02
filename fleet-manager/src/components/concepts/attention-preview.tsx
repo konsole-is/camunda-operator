@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { issues, type Cluster, type Environment } from "./fixtures";
+import { issueOf, type Cluster, type Environment } from "./fixtures";
 import { planes } from "./planes-preview";
 import { Dropdown } from "./dropdown";
 import styles from "./dashboard.module.css";
@@ -18,8 +18,8 @@ export function notifications(
   environment: Environment | undefined,
 ) {
   const clusters = fleet.flatMap((c) => {
-    if (!c.issue) return [];
-    const issue = issues[c.issue];
+    const issue = issueOf(c);
+    if (!issue) return [];
     return [
       {
         ...issue,

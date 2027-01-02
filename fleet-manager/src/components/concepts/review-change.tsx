@@ -67,7 +67,7 @@ function Value({ value, field }: { value: unknown; field: string }) {
     <dl className="grid gap-1">
       {entries.map(([key, item]) => {
         const label =
-          field.endsWith("Labels") || field.endsWith("Annotations")
+          /(?:labels|annotations)$/i.test(field) || field === "nodeSelector"
             ? key
             : fieldTitle(key);
         return (
@@ -104,7 +104,7 @@ function entriesOf(value: unknown, field: string) {
     }
     return entries;
   }
-  if ((field === "podLabels" || field === "podAnnotations") && isObject(value))
+  if (/(?:labels|annotations)$/i.test(field) && isObject(value))
     return new Map(Object.entries(value));
 }
 

@@ -283,7 +283,7 @@ export function fieldTitle(label: string) {
       const words = part
         .replace(/([a-z])([A-Z])/g, (_, a, b) => a + " " + b.toLowerCase())
         .replace(/\b(id|url|ttl|aws|gcp)\b/g, (term) => term.toUpperCase());
-      return words[0].toUpperCase() + words.slice(1);
+      return words.charAt(0).toUpperCase() + words.slice(1);
     })
     .join(" · ");
   return words;

@@ -106,7 +106,6 @@ export const issues = {
   broker: {
     icon: CircleAlert,
     title: "Broker not ready",
-    detail: "Only 2 of 3 brokers are ready.",
     age: "12 min",
     color: "text-bad",
   },
@@ -125,6 +124,16 @@ export const issues = {
     color: "text-warn",
   },
 };
+
+export function issueOf(cluster: Cluster) {
+  if (!cluster.issue) return;
+  if (cluster.issue !== "broker") return issues[cluster.issue];
+  const count = cluster.config?.cluster?.zeebe?.replicas ?? 3;
+  return {
+    ...issues.broker,
+    detail: `Only ${count - 1} of ${count} brokers are ready.`,
+  };
+}
 
 export const clusterTabs = [
   "Overview",

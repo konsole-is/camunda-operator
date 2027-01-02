@@ -57,9 +57,10 @@ export function reviewErrors(cluster: Cluster, draft: Config) {
   if (schedule && schedule.schedule.trim().split(/\s+/).length !== 5)
     errors.push("Enter a five-field backup schedule on the Claim tab.");
   for (const component of components) {
-    if ((merged.spec[component]?.replicas ?? 0) > maxPreviewReplicas)
+    const replicas = merged.spec[component]?.replicas;
+    if (replicas != null && (replicas < 1 || replicas > maxPreviewReplicas))
       errors.push(
-        `The preview supports up to ${maxPreviewReplicas} replicas for ${labels[component]}.`,
+        `Choose 1 to ${maxPreviewReplicas} replicas for ${labels[component]} in this preview.`,
       );
   }
   if (
