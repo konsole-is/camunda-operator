@@ -45,11 +45,10 @@ import (
 
 const eventActionUpgrade = "Upgrade"
 
-// foreignEndpoint identifies a foreign cluster and the contracts to check for that endpoint.
+// foreignEndpoint identifies a cluster whose endpoint the server must withdraw.
 type foreignEndpoint struct {
 	*conditions.PreCheckFailure
-	contracts []v1.DatabaseServerConfig
-	cluster   string
+	cluster string
 }
 
 // Unwrap exposes the failure that sets the Ready condition.
@@ -77,8 +76,14 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 			return err
 		}
 		server.PendingWithdrawal = ""
-		if cluster != nil && !metav1.IsControlledBy(cluster, server) {
-			return foreignClusterFailure(server, cluster, nil)
+		if cluster == nil {
+			return &foreignEndpoint{
+				PreCheckFailure: uncertainVersion("Cluster %q disappeared during endpoint withdrawal", name),
+				cluster:         name,
+			}
+		}
+		if !metav1.IsControlledBy(cluster, server) {
+			return foreignClusterFailure(server, cluster)
 		}
 	}
 
@@ -262,7 +267,7 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		_, explicit := occupant.Annotations[components.InitialVersionExplicitAnnotation]
 		_, confirmed := occupant.Annotations[components.ConfirmedVersionAnnotation]
 		if initial || explicit || confirmed {
-			return takenEndpoint(occupant, nil)
+			return takenEndpoint(occupant)
 		}
 
 		return nil
@@ -373,7 +378,7 @@ func (r *Reconciler) runningCluster(
 		}
 
 		endpoint = published.Name
-		active, err := r.clusterForContract(ctx, server, &published, cluster, contracts.Items)
+		active, err := r.clusterForContract(ctx, server, &published, cluster)
 		if err != nil {
 			return nil, err
 		}
@@ -391,8 +396,13 @@ func (r *Reconciler) runningCluster(
 		return active, nil
 	}
 
-	if controlled && endpoint == "" {
-		return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
+	if endpoint == "" {
+		if err := r.checkWithdrawalTargets(ctx, server); err != nil {
+			return nil, err
+		}
+		if controlled {
+			return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
+		}
 	}
 
 	// The name guard must still withdraw a published contract if a foreign
@@ -405,6 +415,45 @@ func (r *Reconciler) runningCluster(
 	return nil, r.checkUnpublishedCluster(ctx, server, cluster)
 }
 
+// A failed status write can lose the cleanup target after the contract is gone.
+func (r *Reconciler) checkWithdrawalTargets(ctx context.Context, server *components.Server) error {
+	if server.Recovery != nil && server.Recovery.CompletedAt == nil {
+		return nil
+	}
+
+	check := func(name string) error {
+		if name == "" {
+			return nil
+		}
+		cluster, err := r.clusterOrNil(ctx, server.Namespace, name)
+		if err != nil || cluster == nil || metav1.IsControlledBy(cluster, server) {
+			return err
+		}
+
+		return foreignClusterFailure(server, cluster)
+	}
+
+	var schedules cnpgv1.ScheduledBackupList
+	if err := r.APIReader.List(ctx, &schedules, client.InNamespace(server.Namespace)); err != nil {
+		return fmt.Errorf("checking the schedules of %q: %w", server.Name, err)
+	}
+	for i := range schedules.Items {
+		schedule := &schedules.Items[i]
+		if schedule.Name == schedule.Spec.Cluster.Name && metav1.IsControlledBy(schedule, server) {
+			if err := check(schedule.Name); err != nil {
+				return err
+			}
+		}
+	}
+
+	monitor, err := r.ownedPodMonitor(ctx, server)
+	if err != nil || monitor == nil {
+		return err
+	}
+
+	return check(monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel])
+}
+
 func (r *Reconciler) checkUnpublishedCluster(
 	ctx context.Context,
 	server *components.Server,
@@ -412,7 +461,7 @@ func (r *Reconciler) checkUnpublishedCluster(
 ) error {
 	// A schedule or monitor can outlive the contract while the old cluster terminates.
 	if occupant != nil && server.Recovery != nil && server.Recovery.CompletedAt != nil {
-		return takenEndpoint(occupant, nil)
+		return takenEndpoint(occupant)
 	}
 	if server.Status.InitialVersion == "" {
 		return r.checkNewServer(ctx, server, occupant)
@@ -454,7 +503,6 @@ func (r *Reconciler) clusterForContract(
 	server *components.Server,
 	contract *v1.DatabaseServerConfig,
 	cluster *cnpgv1.Cluster,
-	contracts []v1.DatabaseServerConfig,
 ) (*cnpgv1.Cluster, error) {
 	name := components.ClusterFromReadWriteHost(server, contract.Spec.Host)
 	if name == "" {
@@ -519,31 +567,26 @@ func (r *Reconciler) clusterForContract(
 		return nil, nil
 	}
 
-	return nil, foreignClusterFailure(server, cluster, contracts)
+	return nil, foreignClusterFailure(server, cluster)
 }
 
-func foreignClusterFailure(
-	server *components.Server,
-	cluster *cnpgv1.Cluster,
-	contracts []v1.DatabaseServerConfig,
-) *foreignEndpoint {
+func foreignClusterFailure(server *components.Server, cluster *cnpgv1.Cluster) *foreignEndpoint {
 	if server.Status.InitialVersion != "" && cluster.Name == components.ClusterName(server) {
-		return takenEndpoint(cluster, contracts)
+		return takenEndpoint(cluster)
 	}
 
 	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, cluster.Name)
 
-	return &foreignEndpoint{PreCheckFailure: failure, contracts: contracts, cluster: cluster.Name}
+	return &foreignEndpoint{PreCheckFailure: failure, cluster: cluster.Name}
 }
 
-func takenEndpoint(cluster *cnpgv1.Cluster, contracts []v1.DatabaseServerConfig) *foreignEndpoint {
+func takenEndpoint(cluster *cnpgv1.Cluster) *foreignEndpoint {
 	return &foreignEndpoint{
 		PreCheckFailure: &conditions.PreCheckFailure{
 			Reason:  v1.ReasonClusterTaken,
 			Message: components.ClusterTakenMessage(cluster.Name, metav1.GetControllerOf(cluster)),
 		},
-		contracts: contracts,
-		cluster:   cluster.Name,
+		cluster: cluster.Name,
 	}
 }
 
@@ -587,20 +630,36 @@ func (r *Reconciler) withdrawContracts(
 	server *components.Server,
 	endpoint *foreignEndpoint,
 ) error {
+	// A rename can leave several contracts, including one that lost its label.
+	var contracts v1.DatabaseServerConfigList
+	if err := r.APIReader.List(ctx, &contracts, client.InNamespace(server.Namespace)); err != nil {
+		stageWithdrawal(server, v1.ConditionContractReady, err)
+
+		return fmt.Errorf("checking the contracts of %q: %w", server.Name, err)
+	}
+
 	var errs []error
 	current := false
-	for i := range endpoint.contracts {
-		contract := &endpoint.contracts[i]
-		if !ownedByServer(server, contract) ||
-			components.ClusterFromReadWriteHost(server, contract.Spec.Host) != endpoint.cluster {
+	for i := range contracts.Items {
+		contract := &contracts.Items[i]
+		named := contract.Name == server.Spec.DatabaseServerConfig
+		current = current || named
+		if !metav1.IsControlledBy(contract, server) {
+			if named {
+				message := components.ContractTakenMessage(contract.Name, metav1.GetControllerOf(contract))
+				stageFailure(server, v1.ConditionContractReady, v1.ReasonContractTaken, message)
+			}
+
+			continue
+		}
+		if components.ClusterFromReadWriteHost(server, contract.Spec.Host) != endpoint.cluster {
 			continue
 		}
 		var err error
 		if contract.DeletionTimestamp.IsZero() {
 			err = r.deleteOwned(ctx, contract)
 		}
-		if contract.Name == server.Spec.DatabaseServerConfig {
-			current = true
+		if named {
 			stageWithdrawal(server, v1.ConditionContractReady, err)
 		}
 		if err != nil {
@@ -615,39 +674,10 @@ func (r *Reconciler) withdrawContracts(
 		}
 	}
 	if !current {
-		if err := r.withdrawCurrentContract(ctx, server, endpoint.cluster); err != nil {
-			errs = append(errs, err)
-		}
+		stageWithdrawal(server, v1.ConditionContractReady, nil)
 	}
 
 	return errors.Join(errs...)
-}
-
-func (r *Reconciler) withdrawCurrentContract(ctx context.Context, server *components.Server, cluster string) error {
-	// A lost label hides a contract from the list without changing its owner.
-	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Spec.DatabaseServerConfig}
-	var contract v1.DatabaseServerConfig
-	err := r.APIReader.Get(ctx, key, &contract)
-	switch {
-	case apierrors.IsNotFound(err):
-		stageWithdrawal(server, v1.ConditionContractReady, nil)
-	case err != nil:
-		stageWithdrawal(server, v1.ConditionContractReady, err)
-
-		return fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
-	case !metav1.IsControlledBy(&contract, server):
-		message := components.ContractTakenMessage(key.Name, metav1.GetControllerOf(&contract))
-		stageFailure(server, v1.ConditionContractReady, v1.ReasonContractTaken, message)
-	case components.ClusterFromReadWriteHost(server, contract.Spec.Host) == cluster:
-		if contract.DeletionTimestamp.IsZero() {
-			err = r.deleteOwned(ctx, &contract)
-		}
-		stageWithdrawal(server, v1.ConditionContractReady, err)
-
-		return err
-	}
-
-	return nil
 }
 
 func stageWithdrawal(server *components.Server, kind string, err error) {
@@ -664,28 +694,37 @@ func stageWithdrawal(server *components.Server, kind string, err error) {
 }
 
 func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) (bool, error) {
+	monitor, err := r.ownedPodMonitor(ctx, server)
+	if err != nil || monitor == nil {
+		return true, err
+	}
+	if monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] != cluster {
+		return false, nil
+	}
+
+	return true, r.deleteOwned(ctx, monitor)
+}
+
+func (r *Reconciler) ownedPodMonitor(ctx context.Context, server *components.Server) (*monitoringv1.PodMonitor, error) {
 	served, err := apikind.Served(r.restMapper, podMonitorKind)
 	if err != nil || !served {
-		return !served, err
+		return nil, err
 	}
 
 	var monitor monitoringv1.PodMonitor
 	key := types.NamespacedName{Namespace: server.Namespace, Name: components.PodMonitorName(server)}
 	if err := r.APIReader.Get(ctx, key, &monitor); err != nil {
 		if apierrors.IsNotFound(err) {
-			return true, nil
+			return nil, nil
 		}
 
-		return false, fmt.Errorf("reading the PodMonitor %s: %w", key, err)
+		return nil, fmt.Errorf("reading the PodMonitor %s: %w", key, err)
 	}
 	if !metav1.IsControlledBy(&monitor, server) {
-		return true, nil
-	}
-	if monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] != cluster {
-		return false, nil
+		return nil, nil
 	}
 
-	return true, r.deleteOwned(ctx, &monitor)
+	return &monitor, nil
 }
 
 // contractsByPreference orders published so that the contract a rollback

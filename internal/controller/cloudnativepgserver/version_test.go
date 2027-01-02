@@ -1581,6 +1581,20 @@ func TestVersionWithdrawalAfterRestart(t *testing.T) {
 	assert.Equal(t, foreign.Name, pending.PendingWithdrawal)
 	assert.NotEqual(t, foreign.Name, pending.Cluster)
 
+	t.Run("status write lost", func(t *testing.T) {
+		restarted := versionClient(t, versionServer(), foreign.DeepCopy(), schedule.DeepCopy())
+		_, err := versionReconciler(restarted).Reconcile(t.Context(), req)
+		require.NoError(t, err)
+		assert.True(t, apierrors.IsNotFound(restarted.Get(t.Context(), scheduleKey, &cnpgv1.ScheduledBackup{})))
+	})
+
+	t.Run("foreign cluster disappeared", func(t *testing.T) {
+		restarted := versionClient(t, server.DeepCopy(), schedule.DeepCopy())
+		_, err := versionReconciler(restarted).Reconcile(t.Context(), req)
+		require.NoError(t, err)
+		assert.True(t, apierrors.IsNotFound(restarted.Get(t.Context(), scheduleKey, &cnpgv1.ScheduledBackup{})))
+	})
+
 	t.Run("ownership restored before retry", func(t *testing.T) {
 		restored := foreign.DeepCopy()
 		restored.OwnerReferences = ownedClusterMeta(server).OwnerReferences
@@ -1731,6 +1745,52 @@ func TestVersionWithdrawalAliases(t *testing.T) {
 	external := current.DeepCopy()
 	external.ObjectMeta = foreignClusterMeta(server, "other-server")
 	external.Name = "external"
+
+	t.Run("old name lost its label", func(t *testing.T) {
+		old := prior.DeepCopy()
+		old.Labels = nil
+		c := versionClient(t, server.DeepCopy(), foreign.DeepCopy(), old, current.DeepCopy())
+		_, err := versionReconciler(
+			c,
+		).Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+		require.NoError(t, err)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(old), old))
+		assert.NotNil(t, old.DeletionTimestamp)
+	})
+
+	t.Run("schedule rejection outlasts a contract conflict", func(t *testing.T) {
+		schedule := &cnpgv1.ScheduledBackup{ObjectMeta: ownedClusterMeta(server)}
+		schedule.Name = foreign.Name
+		schedule.Spec.Cluster.Name = foreign.Name
+		c := versionClient(t, server.DeepCopy(), foreign.DeepCopy(), prior.DeepCopy(), current.DeepCopy(), schedule)
+		blocked := apierrors.NewServiceUnavailable("schedule unavailable")
+		conflict := true
+		fail := interceptor.NewClient(c, interceptor.Funcs{
+			Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+				if _, ok := obj.(*cnpgv1.ScheduledBackup); ok {
+					return blocked
+				}
+				if obj.GetName() == prior.Name && conflict {
+					conflict = false
+					return apierrors.NewConflict(
+						v1.GroupVersion.WithResource("databaseserverconfigs").GroupResource(),
+						prior.Name,
+						nil,
+					)
+				}
+				return writer.Delete(ctx, obj, opts...)
+			},
+		})
+		for range 2 {
+			_, err := versionReconciler(
+				fail,
+			).Reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+			require.ErrorIs(t, err, blocked)
+		}
+		var old v1.DatabaseServerConfig
+		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(prior), &old))
+		assert.NotNil(t, old.DeletionTimestamp)
+	})
 
 	c := versionClient(t, server, foreign, prior, current, other, external)
 	req := ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)}
