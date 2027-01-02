@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n,t,e){let r=Array.isArray(t)?t[0]:t;return n.find(n=>n.value===r)?.value??e}function e(){return(e=n((()=>{})))()}export{t as n,e as t};
