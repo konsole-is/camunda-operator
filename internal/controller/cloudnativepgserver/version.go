@@ -59,9 +59,13 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		}
 	}
 
-	current := cmp.Or(server.Status.Version, initial)
+	current := cmp.Or(server.Status.Version, cluster.Annotations[components.ConfirmedVersionAnnotation], initial)
 	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
+	}
+	data := cluster.Status.PGDataImageInfo
+	if server.Status.Version == "" && current != initial && (data == nil || data.MajorVersion == 0) {
+		return uncertainVersion("Cluster %q has not confirmed the PostgreSQL major of its data directory", cluster.Name)
 	}
 
 	// Only an unfinished recovery decides its own next cluster. Cleanup
@@ -75,7 +79,7 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 	server.Status.InitialVersion = initial
 	server.Status.InitialVersionExplicit = explicit
-	if data := cluster.Status.PGDataImageInfo; data != nil && data.MajorVersion > 0 {
+	if data != nil && data.MajorVersion > 0 {
 		server.Status.Version = strconv.Itoa(data.MajorVersion)
 	}
 
@@ -117,16 +121,8 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		return uncertainVersion("DatabaseServer %q lacks a verified PostgreSQL major for existing data", server.Name)
 	}
 
-	namespace := client.InNamespace(server.Namespace)
-	owner := client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)}
-	var clusters cnpgv1.ClusterList
-	if err := r.APIReader.List(ctx, &clusters, namespace, owner); err != nil {
-		return fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
-	}
-	for i := range clusters.Items {
-		if ownedByServer(server, &clusters.Items[i]) {
-			return uncertainVersion("DatabaseServer %q still owns Cluster %q", server.Name, clusters.Items[i].Name)
-		}
+	if err := r.checkOtherClusters(ctx, server, ""); err != nil {
+		return err
 	}
 
 	// The name guard keeps this server off a foreign cluster and its claims.
@@ -134,6 +130,8 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		return nil
 	}
 
+	namespace := client.InNamespace(server.Namespace)
+	owner := client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)}
 	for _, match := range []client.MatchingLabels{
 		{components.CNPGClusterNameLabel: components.ClusterName(server)}, owner,
 	} {
@@ -143,6 +141,23 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		}
 		if len(claims.Items) != 0 {
 			return uncertainVersion("Cannot determine the PostgreSQL major of volume claim %q", claims.Items[0].Name)
+		}
+	}
+
+	return nil
+}
+
+func (r *Reconciler) checkOtherClusters(ctx context.Context, server *components.Server, known string) error {
+	var clusters cnpgv1.ClusterList
+	owner := client.MatchingLabels{labels.DatabaseServerKey: labels.OwnerName(server.Name)}
+	if err := r.APIReader.List(ctx, &clusters, client.InNamespace(server.Namespace), owner); err != nil {
+		return fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
+	}
+
+	for i := range clusters.Items {
+		cluster := &clusters.Items[i]
+		if cluster.Name != known && ownedByServer(server, cluster) {
+			return uncertainVersion("DatabaseServer %q still owns Cluster %q", server.Name, cluster.Name)
 		}
 	}
 
@@ -211,7 +226,7 @@ func (r *Reconciler) runningCluster(
 	}
 
 	if controlled && endpoint == "" {
-		return cluster, nil
+		return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
 	}
 
 	// The name guard must still withdraw a published contract if a foreign
@@ -245,7 +260,19 @@ func (r *Reconciler) clusterForContract(
 			return nil, err
 		}
 	}
-	if cluster == nil || ownedByServer(server, cluster) {
+	if cluster == nil {
+		return nil, nil
+	}
+	if ownedByServer(server, cluster) {
+		// The contract moves before the probe confirms the replacement.
+		// Without the recovery record, cleanup cannot tell which cluster to keep.
+		request := contract.Spec.Recovery
+		missingRecord := server.Recovery == nil || server.Recovery.Cluster == ""
+		if name != components.ClusterName(server) && missingRecord &&
+			request != nil && !request.AnsweredBy(publishedOutcome(contract)) {
+			return nil, uncertainVersion("DatabaseServerConfig %q has an unresolved recovery", contract.Name)
+		}
+
 		return cluster, nil
 	}
 	if metav1.IsControlledBy(cluster, server) {

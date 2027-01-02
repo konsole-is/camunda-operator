@@ -355,6 +355,10 @@ func (r *Reconciler) readDerivedCluster(
 				if err := r.checkNewServer(ctx, server, false); err != nil {
 					return derivedCluster{}, err
 				}
+			} else if !cutOver(server) {
+				if err := r.checkOtherClusters(ctx, server, ""); err != nil {
+					return derivedCluster{}, err
+				}
 			}
 
 			return derivedCluster{absent: true}, nil

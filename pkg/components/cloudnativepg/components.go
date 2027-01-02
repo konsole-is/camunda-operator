@@ -69,6 +69,8 @@ const (
 	// original choice on the cluster if the server loses status during bootstrap.
 	InitialVersionAnnotation         = "camunda.io/initial-postgres-version"
 	InitialVersionExplicitAnnotation = "camunda.io/initial-postgres-version-explicit"
+	// ConfirmedVersionAnnotation records the last observed major for comparison with the live data after status loss.
+	ConfirmedVersionAnnotation = "camunda.io/confirmed-postgres-version"
 	// RequestedStorageSizeAnnotation and RequestedWALStorageSizeAnnotation
 	// are the annotations of the CloudNativePG cluster that carry the volume
 	// sizes that the server asks for. The cluster keeps a larger volume
@@ -354,6 +356,9 @@ func cluster(
 	if server.Status.InitialVersion != "" {
 		annotations[InitialVersionAnnotation] = server.Status.InitialVersion
 		annotations[InitialVersionExplicitAnnotation] = strconv.FormatBool(server.Status.InitialVersionExplicit)
+	}
+	if server.Status.Version != "" {
+		annotations[ConfirmedVersionAnnotation] = server.Status.Version
 	}
 
 	return &cnpgv1.Cluster{

@@ -176,6 +176,88 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	assert.Equal(t, "recovered", state.SystemIdentifier)
 }
 
+// TestLostRecoveryState protects both clusters when the server cannot verify a cutover.
+func TestLostRecoveryState(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		previous    bool
+		contract    bool
+		hasVersions bool
+	}{
+		{"unanswered recovery", true, true, false},
+		{"unanswered recovery with saved versions", true, true, true},
+		{"missing contract", false, false, true},
+		{"both clusters without a contract", true, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			if tc.hasVersions {
+				server.Status.InitialVersion = "17"
+				server.Status.Version = "17"
+			}
+			recovered := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+				Status: cnpgv1.ClusterStatus{
+					SystemID:        "replacement",
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+				},
+			}
+			recovered.Name = "orders-r1"
+			recovered.Annotations = map[string]string{
+				components.InitialVersionAnnotation:         "17",
+				components.InitialVersionExplicitAnnotation: "false",
+			}
+			objects := []client.Object{server, recovered}
+			if tc.previous {
+				previous := recovered.DeepCopy()
+				previous.Name = server.Name
+				previous.Status.SystemID = "previous"
+				objects = append(objects, previous)
+			}
+			if tc.contract {
+				contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+				contract.Spec.Host = "orders-r1-rw.shop.svc"
+				contract.Spec.PITR = &v1.PITRCapability{Enabled: true, Recovery: v1.RecoveryModeOperator}
+				contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "rollback"}
+				objects = append(objects, contract)
+			}
+
+			c := versionClient(t, objects...)
+			key := client.ObjectKeyFromObject(server)
+			for range 3 {
+				_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+				require.NoError(t, err)
+			}
+			require.NoError(t, c.Get(t.Context(), key, server))
+			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+			require.NotNil(t, ready)
+			assert.Equal(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(recovered), &cnpgv1.Cluster{}))
+			var previous cnpgv1.Cluster
+			err := c.Get(t.Context(), key, &previous)
+			if tc.previous {
+				require.NoError(t, err)
+				assert.Equal(t, "previous", previous.Status.SystemID)
+			} else {
+				assert.True(t, apierrors.IsNotFound(err))
+			}
+			var contract v1.DatabaseServerConfig
+			err = c.Get(t.Context(), key, &contract)
+			if tc.contract {
+				require.NoError(t, err)
+				assert.Nil(t, publishedOutcome(&contract))
+			} else {
+				assert.True(t, apierrors.IsNotFound(err))
+			}
+		})
+	}
+}
+
 // TestCompleteRecoveryChecksEvidence keeps the previous cluster until the live data and identity agree.
 func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 	t.Parallel()
@@ -265,6 +347,15 @@ func TestReapplyOriginalVersion(t *testing.T) {
 	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:18", cluster.Spec.ImageName)
 	assert.Equal(t, "17", cluster.Annotations[components.InitialVersionAnnotation])
 	assert.Equal(t, "true", cluster.Annotations[components.InitialVersionExplicitAnnotation])
+
+	server.Status = v1.DatabaseServerStatus{}
+	require.NoError(t, c.Status().Update(t.Context(), server))
+	_, err = versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	assert.Equal(t, "17", server.Status.InitialVersion)
+	assert.True(t, server.Status.InitialVersionExplicit)
+	assert.Equal(t, "18", server.Status.Version)
 }
 
 // TestVersionBootstrapRetry allows a retry when the first apply recorded only the retention floor.

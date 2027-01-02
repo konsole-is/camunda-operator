@@ -149,7 +149,14 @@ func statusProblems[S statusObject](server S, facts serverFacts, version string)
 		))
 	}
 
-	if facts.Version != version {
+	matchesVersion := func(actual string) bool {
+		if facts.InitialVersion == nil || actual == "" {
+			return actual == version
+		}
+
+		return strings.TrimLeft(actual, "0") == strings.TrimLeft(version, "0")
+	}
+	if !matchesVersion(facts.Version) {
 		problems = append(problems, fmt.Sprintf(
 			"status.version is %q, and spec.version is %q",
 			facts.Version,
@@ -159,7 +166,7 @@ func statusProblems[S statusObject](server S, facts serverFacts, version string)
 
 	if initial := facts.InitialVersion; initial != nil {
 		switch {
-		case *initial != version:
+		case !matchesVersion(*initial):
 			problems = append(problems, fmt.Sprintf(
 				"status.initialVersion is %q, and the server started with spec.version %q",
 				*initial, version,

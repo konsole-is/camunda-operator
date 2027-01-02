@@ -197,7 +197,10 @@ func TestServerStatusProblemsAcceptsAServedServer(t *testing.T) {
 	}
 
 	assert.Empty(t, serverStatusProblems(server, "17"))
+	server.Spec.Version = "017"
+	assert.Empty(t, serverStatusProblems(server, server.Spec.Version))
 
+	server.Spec.Version = "17"
 	server.Status.InitialVersionExplicit = false
 	assert.Equal(
 		t, []string{
