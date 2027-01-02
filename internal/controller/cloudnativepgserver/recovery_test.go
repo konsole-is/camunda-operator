@@ -1719,6 +1719,30 @@ var _ = Describe("DatabaseServer recovery", func() {
 		}, timeout, interval).Should(Succeed())
 	})
 
+	It("keeps the original endpoint until the cutover identities reach status", func() {
+		server, from := archivingServer()
+		request := askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		original := publishedContract(Default, server)
+		attempted := objectStoreApplies.blockCutover(client.ObjectKeyFromObject(server))
+		DeferCleanup(func() { objectStoreApplies.blockCutover(client.ObjectKey{}) })
+		bringRecoveryClusterUp(server, name)
+		Eventually(attempted, timeout, interval).Should(Receive())
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(original.Spec.Host))
+		Expect(publishedContract(Default, server).Spec.CASecretRef).To(Equal(original.Spec.CASecretRef))
+		state := providerState(reconciledServer(server))
+		Expect(state.Cluster).To(Equal(server.Name))
+		Expect(state.Recovery.ClusterUID).To(BeEmpty())
+
+		By("suspending the server before the next status write can succeed")
+		suspend(server)
+		objectStoreApplies.blockCutover(client.ObjectKey{})
+		outcome := expectLastRecovery(server, v1.RecoveryResultFailed)
+		Expect(outcome.RequestID).To(Equal(request.RequestID))
+		Expect(publishedContract(Default, server).Spec.Host).To(Equal(original.Spec.Host))
+		Expect(mustCluster(Default, client.ObjectKeyFromObject(server)).DeletionTimestamp).To(BeNil())
+	})
+
 	It("waits to suspend until a fresh probe permits source cleanup", func() {
 		server, from := archivingServer()
 		request := askForRecovery(server, from.Add(time.Hour))
@@ -1743,6 +1767,26 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(apierrors.IsNotFound(k8sClient.Get(ctx, previous, &cnpgv1.ScheduledBackup{}))).To(BeTrue())
 		}, timeout, interval).Should(Succeed())
 		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, string(component.PendingSuspension))
+
+		By("guarding the first backup and reporting a WAL outage while the replacement still runs")
+		latest := reconciledServer(server)
+		stoppedAt := metav1.NewTime(metav1.Now().Rfc3339Copy().Add(-2 * components.ArchiveOutageGracePeriod))
+		completeBaseBackup(latest, "base-2", stoppedAt)
+		Eventually(func(g Gomega) {
+			g.Expect(archiveHistory(server)).To(HaveLen(2))
+		}, timeout, interval).Should(Succeed())
+		reportArchiving(latest, metav1.ConditionFalse, stoppedAt)
+		expectConditionReason(server, v1.ConditionArchiveReady, metav1.ConditionFalse, v1.ReasonArchiveFailing)
+		Eventually(func(g Gomega) {
+			history := archiveHistory(server)
+			g.Expect(history).To(HaveLen(2))
+			g.Expect(history[1].ServerName).To(Equal(active.Name))
+			g.Expect(history[1].UnverifiedFrom).NotTo(BeNil())
+			g.Expect(history[1].UnverifiedFrom.Time).To(BeTemporally("==", stoppedAt.Time))
+		}, timeout, interval).Should(Succeed())
+		var schedule cnpgv1.ScheduledBackup
+		Expect(k8sClient.Get(ctx, active, &schedule)).To(Succeed())
+		Expect(schedule.Spec.Suspend).To(HaveValue(BeTrue()))
 
 		probeContract(server)
 		expectGone(previous, &cnpgv1.Cluster{})

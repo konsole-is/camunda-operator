@@ -115,7 +115,7 @@ func (r *Reconciler) reconcileRecovery(
 	published := publishedOutcome(contract)
 	switch {
 	case recoveryAnswered(server.Recovery, request):
-		return false, r.republishRecoveryOutcome(ctx, contract, server.Recovery)
+		return r.republishRecoveryOutcome(ctx, contract, server.Recovery)
 
 	case request.AnsweredBy(published):
 		if err := r.recordPublishedOutcome(ctx, server, contract, published); err != nil {
@@ -125,10 +125,8 @@ func (r *Reconciler) reconcileRecovery(
 		return r.cleanUpAnsweredRecovery(ctx, server)
 	}
 
-	// Past the cutover the contract already points at the cluster the recovery
-	// built, and the cluster it replaces is on its way out. Nothing puts the
-	// server back on it, so the recovery runs to Completed whatever the spec
-	// says by then.
+	// Once status selects the replacement, clients can see its endpoint
+	// before the next reconcile. A spec edit must not undo the switch.
 	if cutOver(server) {
 		return r.completeRecovery(ctx, server, contract, request)
 	}
@@ -193,8 +191,8 @@ func recordedArchive(
 	}
 }
 
-// cutOver reports whether the contract of the server already points at the
-// cluster that the recorded recovery built.
+// cutOver reports whether the server selected the replacement.
+// The contract can still name the original cluster.
 func cutOver(server *components.Server) bool {
 	recovery := server.Recovery
 	if recovery == nil || recovery.CompletedAt != nil || recovery.Cluster == "" {
@@ -423,20 +421,23 @@ func (r *Reconciler) recordForeignRecoveryCluster(
 	)
 }
 
-// republishRecoveryOutcome publishes the recorded answer on the contract when
-// the contract does not already carry it. A contract that somebody deleted and
-// created again under its name carries no answer at all, and whoever asked
-// reads the contract, not the status of this server.
+// republishRecoveryOutcome restores the recorded answer on a recreated
+// contract. A true result requires another check of the contract before cleanup.
 func (r *Reconciler) republishRecoveryOutcome(
 	ctx context.Context,
 	contract *v1.DatabaseServerConfig,
 	answered *components.Recovery,
-) error {
-	if recordedRequest(answered).AnsweredBy(publishedOutcome(contract)) {
-		return nil
+) (bool, error) {
+	outcome := publishedOutcome(contract)
+	if recordedRequest(answered).AnsweredBy(outcome) {
+		if outcome.Result == answered.Result && outcome.CompletedAt.Equal(answered.CompletedAt) {
+			return false, nil
+		}
+	} else if request := contract.Spec.Recovery; request == nil || !recoveryMatches(answered, *request) {
+		return false, nil
 	}
 
-	return r.publishRecoveryOutcome(ctx, contract, v1.RecoveryOutcome{
+	return true, r.publishRecoveryOutcome(ctx, contract, v1.RecoveryOutcome{
 		RequestID:   answered.RequestID,
 		RequestedBy: answered.RequestedBy,
 		TargetTime:  answered.TargetTime,
@@ -797,9 +798,8 @@ func (r *Reconciler) advanceRecovery(
 	return true, nil
 }
 
-// completeRecovery finishes a recovery whose cluster the contract already
-// points at: it waits for the contract to reach that server, publishes the
-// outcome, and removes what the recovery replaced.
+// completeRecovery waits for the contract to reach the selected replacement
+// before publishing the outcome and removing the original.
 func (r *Reconciler) completeRecovery(
 	ctx context.Context,
 	server *components.Server,
@@ -951,8 +951,7 @@ func checkProbedIdentity(contract *v1.DatabaseServerConfig, cluster *cnpgv1.Clus
 	return nil
 }
 
-// abandonRecovery refuses a request whose cluster the contract already moved
-// to and which cannot serve the server any more.
+// abandonRecovery refuses a request when its selected cluster can no longer serve the server.
 //
 // The contract goes back to the cluster it came from. That cluster still holds
 // the data, and nothing has removed it: the removal runs after the answer, and
@@ -1193,11 +1192,9 @@ func (r *Reconciler) deleteRecoverySource(
 		return waiting, err
 	}
 
-	// A recreated contract can carry the request without its answer.
 	// Publishing the answer changes the generation the probe must cover.
-	if request, ok := pendingRequest(server, contract); ok && recoveryAnswered(record, request) &&
-		!request.AnsweredBy(publishedOutcome(contract)) {
-		return true, r.republishRecoveryOutcome(ctx, contract, record)
+	if changed, err := r.republishRecoveryOutcome(ctx, contract, record); changed || err != nil {
+		return changed, err
 	}
 
 	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)

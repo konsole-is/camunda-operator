@@ -27,6 +27,12 @@ import (
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 )
 
+// holdContract keeps the old endpoint until status records both cluster
+// identities. A lost write must leave the original safe to keep serving.
+func (s resolvedSpec) holdContract(read, server *components.Server) bool {
+	return s.holdForSuspension || (cutOver(server) && !cutOver(read))
+}
+
 // deferSuspension keeps the replacement reachable for the probe that
 // authorizes completion and deletion of the original cluster.
 func (s *resolvedSpec) deferSuspension(server *components.Server, recovering bool) *conditions.PreCheckFailure {

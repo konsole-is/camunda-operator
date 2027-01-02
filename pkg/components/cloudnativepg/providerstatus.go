@@ -33,13 +33,13 @@ import (
 // status.provider of a server. No reader outside this controller depends on
 // it.
 type ProviderStatus struct {
-	// Cluster is the CloudNativePG cluster that the published contract points
-	// at. It is the name of the server until a recovery replaces it.
+	// Cluster names the selected CloudNativePG cluster. During recovery
+	// the contract can still point at the previous cluster.
 	Cluster string `json:"cluster,omitempty"`
 	// PendingWithdrawal names a foreign cluster whose endpoint still needs cleanup.
 	PendingWithdrawal string `json:"pendingWithdrawal,omitempty"`
-	// SystemIdentifier is the identity of the PostgreSQL instance behind the
-	// contract, as CloudNativePG reports it. A recovery keeps it.
+	// SystemIdentifier is the PostgreSQL identity that CloudNativePG
+	// reports for Cluster. A replacement can have a different identity.
 	SystemIdentifier string `json:"systemIdentifier,omitempty"`
 	// Archive is the state of the continuous archive. It is nil until the
 	// server writes an archive, and the removal of spec.pitr keeps it.

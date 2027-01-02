@@ -1171,7 +1171,9 @@ func afterDeleteConflict(t *testing.T, rename bool) cleanupAttempt {
 	recordRecoveryProbe(contract, active.Status.SystemID)
 	contract.Spec.PITR = &v1.PITRCapability{
 		Enabled: true, Recovery: v1.RecoveryModeOperator,
-		LastRecovery: &v1.RecoveryOutcome{RequestID: "first", Result: v1.RecoveryResultCompleted},
+		LastRecovery: &v1.RecoveryOutcome{
+			RequestID: "first", Result: v1.RecoveryResultCompleted, CompletedAt: *state.Recovery.CompletedAt,
+		},
 	}
 	contract.Spec.Recovery = &v1.RecoveryRequest{RequestID: "second"}
 	resolved := resolvedSpec{values: components.Resolved{DatabaseServerConfig: contract.Name, Suspend: true}}
@@ -2741,12 +2743,32 @@ func TestRecoveryCleanupTrust(t *testing.T) {
 func TestRecoveryCleanupAnswer(t *testing.T) {
 	t.Parallel()
 
+	for _, result := range []v1.RecoveryResult{"", v1.RecoveryResultFailed, v1.RecoveryResultUnavailable} {
+		name := string(result)
+		if name == "" {
+			name = "missing"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkRecoveryCleanupAnswer(t, result)
+		})
+	}
+}
+
+func checkRecoveryCleanupAnswer(t *testing.T, result v1.RecoveryResult) {
+	t.Helper()
+
 	attempt := afterDeleteConflict(t, false)
 	state, contract := attempt.state, attempt.contract
 	request := recordedRequest(state.Recovery)
 	contract.UID = "recreated"
 	contract.Spec.Recovery = &request
-	contract.Spec.PITR.LastRecovery = nil
+	if result == "" {
+		contract.Spec.PITR.LastRecovery = nil
+	} else {
+		contract.Spec.PITR.LastRecovery.Result = result
+	}
+	initial := publishedOutcome(contract)
 	c := versionClient(
 		t, state.DatabaseServer, attempt.active, attempt.previous, contract, attempt.secret,
 		attempt.ca, attempt.leaf,
@@ -2772,7 +2794,7 @@ func TestRecoveryCleanupAnswer(t *testing.T) {
 	source := client.ObjectKeyFromObject(attempt.previous)
 	require.NoError(t, c.Get(t.Context(), source, &cnpgv1.Cluster{}))
 	require.NoError(t, c.Get(t.Context(), key, contract))
-	require.Nil(t, publishedOutcome(contract))
+	require.Equal(t, initial, publishedOutcome(contract))
 
 	before := contract.DeepCopy()
 	pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, attempt.resolved)

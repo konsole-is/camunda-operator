@@ -204,6 +204,8 @@ type objectStoreApplyBlocker struct {
 	mu              sync.Mutex
 	refusing        map[string]bool
 	blockedContract client.ObjectKey
+	blockedCutover  client.ObjectKey
+	cutoverAttempt  chan struct{}
 	// beforeApply runs before each ObjectStore apply that passes, when a spec
 	// set it.
 	beforeApply func(store *barmanobjectstore.ObjectStore)
@@ -213,6 +215,53 @@ type objectStoreApplyBlocker struct {
 	// dryRunManagers records, by namespace, the field manager of each dry run
 	// of a cluster.
 	dryRunManagers map[string][]string
+}
+
+func (c *objectStoreApplyBlocker) blockCutover(key client.ObjectKey) <-chan struct{} {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.blockedCutover = key
+	c.cutoverAttempt = make(chan struct{}, 1)
+	return c.cutoverAttempt
+}
+
+// Status lets a spec refuse the first status that names the recovered cluster.
+func (c *objectStoreApplyBlocker) Status() client.SubResourceWriter {
+	return &cutoverStatusWriter{SubResourceWriter: c.Client.Status(), c: c}
+}
+
+type cutoverStatusWriter struct {
+	client.SubResourceWriter
+	c *objectStoreApplyBlocker
+}
+
+// Update leaves the source in status until the spec releases the conflict.
+func (w *cutoverStatusWriter) Update(
+	ctx context.Context,
+	obj client.Object,
+	opts ...client.SubResourceUpdateOption,
+) error {
+	w.c.mu.Lock()
+	key, attempted := w.c.blockedCutover, w.c.cutoverAttempt
+	w.c.mu.Unlock()
+	if owner, ok := obj.(*v1.DatabaseServer); ok && key == client.ObjectKeyFromObject(owner) {
+		state, err := components.ReadServer(owner)
+		if err != nil {
+			return err
+		}
+		if cutOver(state) {
+			select {
+			case attempted <- struct{}{}:
+			default:
+			}
+			return apierrors.NewConflict(
+				v1.GroupVersion.WithResource("databaseservers").GroupResource(),
+				owner.Name, errors.New("cutover status changed"),
+			)
+		}
+	}
+	return w.SubResourceWriter.Update(ctx, obj, opts...)
 }
 
 // refuseParameter makes the stand-in webhook refuse a cluster in namespace

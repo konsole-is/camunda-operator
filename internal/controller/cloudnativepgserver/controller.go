@@ -368,10 +368,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
-	if resolved.holdForSuspension {
+	if resolved.holdContract(read, server) {
 		publication.held = true
 		return ctrl.Result{RequeueAfter: r.heldContractRetry(server)}, nil
 	}
+	suspension := resolved.deferSuspension(server, recovering)
 
 	// The move is decided before the components build, and a reconcile that
 	// finds one reads no backups at all: the ObjectStore it is about to apply
@@ -422,7 +423,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	render := resolved
 	render.values.Version = cmp.Or(derived.imageTag, resolved.values.Version)
-	suspension := render.deferSuspension(server, recovering)
 	built, err := r.buildComponents(server, render, archiveStart)
 	if err != nil {
 		return ctrl.Result{}, err
