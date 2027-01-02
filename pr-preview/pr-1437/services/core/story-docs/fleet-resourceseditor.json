@@ -1,0 +1,84 @@
+{
+  "components": {
+    "fleet-resourceseditor": {
+      "id": "fleet-resourceseditor",
+      "name": "ResourcesEditor",
+      "path": "./src/components/fleet/resources-editor.stories.tsx",
+      "import": "import { ResourcesEditor } from './resources-editor';\nimport { fn } from 'storybook/test';",
+      "stories": {
+        "fleet-resourceseditor--set": {
+          "id": "fleet-resourceseditor--set",
+          "name": "Set",
+          "snippet": "const Set = () => (\n  <ResourcesEditor\n    label=\"Zeebe resources\"\n    onChange={fn()}\n    defaultValue={{\n      requests: { cpu: \"500m\", memory: \"2Gi\" },\n      limits: { cpu: \"2\", memory: \"4Gi\" },\n    }}\n  />\n);",
+          "template": [
+            "const Set = () => (\n  <ResourcesEditor",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": "\n    label=\"Zeebe resources\"",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": "\n    onChange={fn()}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attr",
+              "arg": "defaultValue",
+              "text": "\n    defaultValue={{\n      requests: { cpu: \"500m\", memory: \"2Gi\" },\n      limits: { cpu: \"2\", memory: \"4Gi\" },\n    }}",
+              "space": "\n    "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "onChange",
+                "defaultValue"
+              ],
+              "separator": "\n    ",
+              "text": "",
+              "space": "\n    "
+            },
+            "\n  />\n);"
+          ]
+        },
+        "fleet-resourceseditor--empty": {
+          "id": "fleet-resourceseditor--empty",
+          "name": "Empty",
+          "snippet": "const Empty = () => (\n  <ResourcesEditor label=\"Gateway resources\" onChange={fn()} />\n);",
+          "template": [
+            "const Empty = () => (\n  <ResourcesEditor",
+            {
+              "kind": "attr",
+              "arg": "label",
+              "text": " label=\"Gateway resources\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "onChange",
+              "text": " onChange={fn()}",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "label",
+                "onChange"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />\n);"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
