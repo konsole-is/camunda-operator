@@ -231,15 +231,21 @@ export function runningSelection(
 }
 
 /**
- * databaseConfigErrors returns the errors of an existing-database-configs
- * selection: one for each running app without a DatabaseConfig, and one
- * for each DatabaseConfig that two running apps share. selection holds the
- * names of the request, policy values included.
+ * databaseConfigErrors checks the resolved request, including policy values.
+ * A new server needs both backup settings or neither. For existing databases,
+ * it reports each running app without a DatabaseConfig and each DatabaseConfig
+ * that two running apps share.
  */
 export function databaseConfigErrors(
   selection: PluginSelection | undefined,
   running: Running,
 ): string[] {
+  if (selection?.registration === "management-database-server") {
+    const { objectStorageRef, retentionDays } = selection.parameters ?? {};
+    return (objectStorageRef === undefined) === (retentionDays === undefined)
+      ? []
+      : ["Set backup storage and retention together."];
+  }
   if (selection?.registration !== EXISTING_DATABASE_CONFIGS) return [];
   const parameters = selection.parameters ?? {};
   const apps = new Map<string, string[]>();

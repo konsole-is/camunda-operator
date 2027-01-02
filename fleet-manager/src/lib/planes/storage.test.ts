@@ -1000,6 +1000,51 @@ describe("storageErrors and a live choice that is gone", () => {
     expect(errorsOf(draft(), c, objects)).toEqual([]);
   });
 
+  it("requires both backup settings after applying the Environment policy", () => {
+    const policy = (settings: object) =>
+      live({
+        databaseServerClasses: ["large"],
+        parameters: {
+          "management-database-server": {
+            class: { value: "large" },
+            ...settings,
+          },
+        },
+      });
+    const objects = {
+      DatabaseServerClass: [serverClass("large")],
+      ObjectStorageConfig: [config("archive")],
+    };
+    const bucket = { objectStorageRef: { value: "archive" } };
+    const retention = { retentionDays: { value: 7 } };
+    for (const settings of [bucket, retention]) {
+      expect(errorsOf(draft(), policy(settings), objects)).toEqual([
+        "Set backup storage and retention together.",
+      ]);
+    }
+    const locked = policy({ ...bucket, ...retention });
+    expect(errorsOf(draft(), locked, objects)).toEqual([]);
+    expect(
+      errorsOf(draft(), locked, { ...objects, ObjectStorageConfig: [] }),
+    ).toEqual([
+      "The ObjectStorageConfig archive that the policy gives Backup storage is not in platform. Ask your admin to change the policy of the Environment.",
+    ]);
+    const withDays = draft({
+      storage: {
+        "management-database": [
+          { ...database, parameters: { retentionDays: 7 } },
+        ],
+      },
+    });
+    expect(
+      errorsOf(
+        withDays,
+        policy({ ...bucket, retentionDays: editable }),
+        objects,
+      ),
+    ).toEqual([]);
+  });
+
   it("refuses a picked DatabaseConfig that is gone while another one is left, and names it", () => {
     const d = draft({
       ...keycloakOnly,

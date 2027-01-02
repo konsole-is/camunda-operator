@@ -145,12 +145,14 @@ export function ParameterField({
       // The options use their position as the value, so an enum value of ""
       // does not collide with the placeholder.
       const picked = editor.options.indexOf(value as string);
+      const unavailable =
+        picked === -1 && typeof value === "string" && value !== "";
       return (
         <div className="flex max-w-sm flex-col gap-1">
           {label}
           <NativeSelect
             id={id}
-            value={picked === -1 ? "" : String(picked)}
+            value={picked === -1 && !unavailable ? "" : String(picked)}
             aria-invalid={invalid}
             aria-describedby={describedBy}
             onChange={(e) =>
@@ -161,7 +163,14 @@ export function ParameterField({
               )
             }
           >
-            <NativeSelectOption value="">Choose one</NativeSelectOption>
+            <NativeSelectOption value="">
+              {unavailable ? "Clear selection" : "Choose one"}
+            </NativeSelectOption>
+            {unavailable && (
+              <NativeSelectOption value="-1" disabled>
+                {value} (unavailable)
+              </NativeSelectOption>
+            )}
             {editor.options.map((name, index) => (
               <NativeSelectOption key={name} value={String(index)}>
                 {labelOf(name, index)}

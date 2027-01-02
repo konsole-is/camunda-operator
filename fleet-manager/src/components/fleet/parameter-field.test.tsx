@@ -85,6 +85,36 @@ describe("ParameterField", () => {
     expect(onValue).toHaveBeenLastCalledWith("s3");
   });
 
+  it("keeps a removed choice visible until the user clears or replaces it", async () => {
+    const onValue = vi.fn();
+    render(
+      <ParameterField
+        id="p"
+        rule={editable(
+          { type: "string" },
+          {
+            label: "Backup storage",
+            name: "objectStorageRef",
+            allowed: [{ name: "other", label: "Other" }],
+          },
+        )}
+        value="archive"
+        onValue={onValue}
+      />,
+    );
+    const select = screen.getByLabelText("Backup storage");
+    const stale = screen.getByRole("option", {
+      name: "archive (unavailable)",
+      selected: true,
+    }) as HTMLOptionElement;
+    expect(stale.disabled).toBe(true);
+    expect(onValue).not.toHaveBeenCalled();
+    await userEvent.selectOptions(select, "Clear selection");
+    expect(onValue).toHaveBeenLastCalledWith(undefined);
+    await userEvent.selectOptions(select, "Other");
+    expect(onValue).toHaveBeenLastCalledWith("other");
+  });
+
   it("picks allowed names of a list with a checkbox for each", async () => {
     const onValue = vi.fn();
     render(
