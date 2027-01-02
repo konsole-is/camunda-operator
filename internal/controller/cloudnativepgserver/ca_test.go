@@ -385,6 +385,13 @@ var _ = Describe("PostgreSQL server CA", func() {
 			Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
 			Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
 
+			By("retrying without a watch event when the controller uses its default interval")
+			r := *reconciler
+			r.RetryInterval = 0
+			result, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: client.ObjectKeyFromObject(server)})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.RequeueAfter).To(Equal(defaultRetryInterval))
+
 			By("repairing trust before the archive returns")
 			source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
 			Expect(k8sClient.Create(ctx, source)).To(Succeed())
@@ -493,6 +500,14 @@ var _ = Describe("PostgreSQL server CA", func() {
 		var retained v1.DatabaseServerConfig
 		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), &retained)).To(Succeed())
 		Expect(retained.Spec).To(Equal(stranger.Spec))
+
+		By("restoring trust on the old name without taking over the new one")
+		source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(Equal(held.Spec.CASecretRef))
+		}, timeout, interval).Should(Succeed())
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
 	})
 
 	It("refuses a public Secret name held by an unrelated Secret", func() {

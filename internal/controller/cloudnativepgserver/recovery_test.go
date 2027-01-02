@@ -1525,6 +1525,7 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 	It("holds the contract it publishes until the recovery on it is answered", func() {
 		server, from := archivingServer()
+		previousRoot := publicCA(Default, server, publishedContract(Default, server)).Data[components.CAKey]
 		askForRecovery(server, from.Add(time.Hour))
 
 		expectRecoveryCluster(server)
@@ -1564,6 +1565,21 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(contract.Spec.PITR.LastRecovery).NotTo(BeNil())
 			g.Expect(contract.Spec.PITR.LastRecovery.Result).To(Equal(v1.RecoveryResultCompleted))
 		}, "2s", interval).Should(Succeed())
+
+		By("rotating trust on both names before the restore reads its answer")
+		answered := publishedContract(Default, server).Spec
+		source := writeCertificates(server, recoveryCluster(server))
+		source.Data["ca.crt"] = append(source.Data["ca.crt"], previousRoot...)
+		Expect(k8sClient.Update(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			var current v1.DatabaseServerConfig
+			g.Expect(k8sClient.Get(ctx, renamedKey, &current)).To(Succeed())
+			g.Expect(publicCA(g, server, &current).Data[components.CAKey]).To(Equal(source.Data["ca.crt"]))
+			held := publishedContract(g, server)
+			g.Expect(held.Spec.CASecretRef).To(Equal(current.Spec.CASecretRef))
+			held.Spec.CASecretRef = answered.CASecretRef
+			g.Expect(held.Spec).To(Equal(answered))
+		}, timeout, interval).Should(Succeed())
 	})
 
 	It("leaves a cluster it does not own where it is when it cleans up", func() {

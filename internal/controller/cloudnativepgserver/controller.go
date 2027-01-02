@@ -282,11 +282,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 	// Every exit stages ParametersReady, the early ones as not checked.
 	var parameters parametersStage
-	var published string
-	var suspended bool
+	var publication contractPublication
 	defer func() {
 		// A failure before publication can still leave clients using an obsolete CA.
-		if retainedErr := r.reconcileRetainedContracts(ctx, server, published, suspended); retainedErr != nil {
+		if retainedErr := r.reconcileRetainedContracts(ctx, server, publication); retainedErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, retainedErr)
 		}
 		preserveTransitionTime(server, read, v1.ConditionReady)
@@ -361,8 +360,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if resolved.holdForSuspension {
-		suspended = true
-		return ctrl.Result{RequeueAfter: r.RetryInterval}, nil
+		publication.suspended = true
+		return ctrl.Result{RequeueAfter: r.retryInterval()}, nil
 	}
 
 	// The move is decided before the components build, and a reconcile that
@@ -426,7 +425,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Recording an archive move also persists the component conditions.
 	stageCAFailure(server, resolved.caFailure)
 	preserveTransitionTime(server, read, v1.ConditionContractReady)
-	published = resolved.publishedContractName(server)
+	publication.name = resolved.publishedContractName(server)
+	publication.taken = resolved.contractTaken != ""
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
 		server.SystemIdentifier = identifier

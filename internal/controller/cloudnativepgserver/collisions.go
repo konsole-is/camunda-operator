@@ -172,6 +172,12 @@ func (r *Reconciler) serviceAccountTaken(
 	return fmt.Sprintf("ServiceAccount %q is controlled by %s %q", key.Name, holder.Kind, holder.Name), nil
 }
 
+type contractPublication struct {
+	name      string
+	suspended bool
+	taken     bool
+}
+
 // reconcileRetainedContracts checks trust on contracts still in use and removes superseded ones.
 //
 // spec.databaseServerConfig can be renamed. The contract of the name before it
@@ -191,12 +197,14 @@ func (r *Reconciler) serviceAccountTaken(
 //
 // The list is cached: the contract is owned and watched.
 func (r *Reconciler) reconcileRetainedContracts(
-	ctx context.Context, server *components.Server, current string, suspended bool,
+	ctx context.Context, server *components.Server, publication contractPublication,
 ) error {
+	current := publication.name
 	canRemove := current != ""
 	if current == "" {
 		current = server.Spec.DatabaseServerConfig
-		if err := r.checkHeldCA(ctx, server, current, heldCheck{report: true, suspended: suspended}); err != nil {
+		check := heldCheck{report: true, renew: publication.suspended}
+		if err := r.checkHeldCA(ctx, server, current, check); err != nil {
 			return err
 		}
 	}
@@ -229,9 +237,11 @@ func (r *Reconciler) reconcileRetainedContracts(
 		}
 		if !canRemove || superseded.Name == answering || !ownedByServer(server, superseded) {
 			// A held rename leaves the last published contract serving the active endpoint.
-			report := !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
-				(suspended || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
-			check := heldCheck{report: report, suspended: suspended}
+			renamed := publication.taken || publication.name != ""
+			report := !renamed && !hasCurrent && superseded.Spec.Host == components.ReadWriteHost(server) &&
+				(publication.suspended || meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady))
+			// A restore still reads the original contract after the new name is published.
+			check := heldCheck{report: report, renew: publication.suspended || renamed}
 			if err := r.checkHeldCA(ctx, server, superseded.Name, check); err != nil {
 				return err
 			}

@@ -112,8 +112,8 @@ func preserveTransitionTime(server, read *components.Server, conditionType strin
 }
 
 type heldCheck struct {
-	report    bool
-	suspended bool
+	report bool
+	renew  bool
 }
 
 // checkHeldCA withdraws trust even when a failed precheck stops normal publication.
@@ -128,8 +128,8 @@ func (r *Reconciler) checkHeldCA(
 	if err != nil || published == nil {
 		return err
 	}
-	if check.suspended && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
-		return r.reconcileSuspendedCA(ctx, server, published, check.report)
+	if check.renew && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
+		return r.renewHeldCA(ctx, server, published, check.report)
 	}
 	// The withdrawal can succeed while the status write loses a conflict.
 	if published.Spec.CASecretRef == nil &&
@@ -163,8 +163,8 @@ func matchesEndpoint(server *components.Server, spec v1.DatabaseServerConfigSpec
 		ref.PasswordKey == components.SuperuserPasswordKey
 }
 
-// An unavailable archive holds the other components in place, including the recovery settings.
-func (r *Reconciler) reconcileSuspendedCA(
+// A suspended or renamed contract keeps its endpoint, credentials and recovery outcome.
+func (r *Reconciler) renewHeldCA(
 	ctx context.Context, server *components.Server, published *v1.DatabaseServerConfig, report bool,
 ) error {
 	resolved := resolvedSpec{contract: published}
