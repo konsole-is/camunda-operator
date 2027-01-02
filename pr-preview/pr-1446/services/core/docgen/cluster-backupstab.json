@@ -1,0 +1,219 @@
+{
+  "components": {
+    "cluster-backupstab": {
+      "id": "cluster-backupstab",
+      "path": "./src/components/cluster/backups-tab.stories.tsx",
+      "name": "BackupsTab",
+      "description": "BackupsTab is the content of the Backups tab: the backup storage and the\nschedules, the backups, and the restores of one cluster. actions is the\nnode of the cluster.backups.actions slot, shown in the header. When\nrowActions is set, the backup table has an Actions column with its node\nfor each row. unread holds the kinds that the page could not read: a\nlist of backups or restores that depends on one of them names the kind,\nand never says that there are none.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "BackupsTab",
+        "exportName": "BackupsTab",
+        "filePath": "src/components/cluster/backups-tab.tsx",
+        "props": {
+          "storage": {
+            "name": "storage",
+            "required": true,
+            "type": {
+              "name": "BackupStorage"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          },
+          "backups": {
+            "name": "backups",
+            "required": true,
+            "type": {
+              "name": "BackupRow[]",
+              "element": {
+                "name": "BackupRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          },
+          "restores": {
+            "name": "restores",
+            "required": true,
+            "type": {
+              "name": "RestoreRow[]",
+              "element": {
+                "name": "RestoreRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          },
+          "actions": {
+            "name": "actions",
+            "required": false,
+            "type": {
+              "name": "ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          },
+          "rowActions": {
+            "name": "rowActions",
+            "required": false,
+            "type": {
+              "name": "(row: BackupRow) => ReactNode"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          },
+          "unread": {
+            "name": "unread",
+            "required": false,
+            "type": {
+              "name": "readonly string[]",
+              "element": {
+                "name": "string"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/cluster/backups-tab.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "storage": {
+          "name": "storage",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "other",
+            "value": "BackupStorage"
+          },
+          "table": {
+            "type": {
+              "summary": "BackupStorage"
+            }
+          }
+        },
+        "backups": {
+          "name": "backups",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "BackupRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "BackupRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "BackupRow[]"
+            }
+          }
+        },
+        "restores": {
+          "name": "restores",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "RestoreRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "RestoreRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "RestoreRow[]"
+            }
+          }
+        },
+        "actions": {
+          "name": "actions",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "other",
+            "value": "ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "ReactNode"
+            }
+          }
+        },
+        "rowActions": {
+          "name": "rowActions",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "function",
+            "value": "(row: BackupRow) => ReactNode"
+          },
+          "table": {
+            "type": {
+              "summary": "(row: BackupRow) => ReactNode"
+            }
+          }
+        },
+        "unread": {
+          "name": "unread",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "readonly string[]",
+            "name": "array",
+            "value": {
+              "name": "string"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "readonly string[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        }
+      }
+    }
+  }
+}

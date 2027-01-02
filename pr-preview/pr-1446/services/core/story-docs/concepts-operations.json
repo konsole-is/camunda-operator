@@ -1,0 +1,973 @@
+{
+  "components": {
+    "concepts-operations": {
+      "id": "concepts-operations",
+      "name": "Operations",
+      "path": "./src/components/concepts/operations.stories.tsx",
+      "import": "import { Operations } from './operations';",
+      "stories": {
+        "concepts-operations--create-cluster": {
+          "id": "concepts-operations--create-cluster",
+          "name": "Create a cluster",
+          "snippet": "const CreateCluster = () => <Operations key=\"New cluster\" start=\"New cluster\" />;",
+          "template": [
+            "const CreateCluster = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"New cluster\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"New cluster\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--waiting": {
+          "id": "concepts-operations--waiting",
+          "name": "Cluster · waiting for storage",
+          "snippet": "const Waiting = () => <Operations key=\"Waiting claim\" start=\"Waiting claim\" />;",
+          "template": [
+            "const Waiting = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Waiting claim\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Waiting claim\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--rejected": {
+          "id": "concepts-operations--rejected",
+          "name": "Cluster · claim rejected",
+          "snippet": "const Rejected = () => <Operations\n  key=\"Rejected claim\"\n  start=\"Rejected claim\"\n/>;",
+          "template": [
+            "const Rejected = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Rejected claim\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Rejected claim\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--git": {
+          "id": "concepts-operations--git",
+          "name": "Cluster · waiting for GitOps",
+          "snippet": "const Git = () => <Operations key=\"Git pending\" start=\"Git pending\" />;",
+          "template": [
+            "const Git = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Git pending\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Git pending\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--suspended": {
+          "id": "concepts-operations--suspended",
+          "name": "Cluster · suspended",
+          "snippet": "const Suspended = () => <Operations\n  key=\"Suspended cluster\"\n  start=\"Suspended cluster\"\n/>;",
+          "template": [
+            "const Suspended = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Suspended cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Suspended cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--unmanaged": {
+          "id": "concepts-operations--unmanaged",
+          "name": "Cluster · not managed",
+          "snippet": "const Unmanaged = () => <Operations\n  key=\"Unmanaged cluster\"\n  start=\"Unmanaged cluster\"\n/>;",
+          "template": [
+            "const Unmanaged = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Unmanaged cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Unmanaged cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--diagnostics": {
+          "id": "concepts-operations--diagnostics",
+          "name": "Cluster · partial telemetry",
+          "snippet": "const Diagnostics = () => <Operations key=\"Diagnostics\" start=\"Diagnostics\" />;",
+          "template": [
+            "const Diagnostics = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Diagnostics\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Diagnostics\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--schedule": {
+          "id": "concepts-operations--schedule",
+          "name": "Cluster · edit backup schedule",
+          "snippet": "const Schedule = () => <Operations key=\"Schedule\" start=\"Schedule\" />;",
+          "template": [
+            "const Schedule = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Schedule\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Schedule\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--conflict": {
+          "id": "concepts-operations--conflict",
+          "name": "Cluster · claim conflict",
+          "snippet": "const Conflict = () => <Operations\n  key=\"Claim conflict\"\n  start=\"Claim conflict\"\n/>;",
+          "template": [
+            "const Conflict = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Claim conflict\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Claim conflict\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--delete-cluster": {
+          "id": "concepts-operations--delete-cluster",
+          "name": "Delete a cluster",
+          "snippet": "const DeleteCluster = () => <Operations\n  key=\"Delete cluster\"\n  start=\"Delete cluster\"\n/>;",
+          "template": [
+            "const DeleteCluster = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Delete cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Delete cluster\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--blocked-delete": {
+          "id": "concepts-operations--blocked-delete",
+          "name": "Cluster · deletion blocked",
+          "snippet": "const BlockedDelete = () => <Operations\n  key=\"Blocked delete\"\n  start=\"Blocked delete\"\n/>;",
+          "template": [
+            "const BlockedDelete = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Blocked delete\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Blocked delete\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--backups": {
+          "id": "concepts-operations--backups",
+          "name": "Backups · run and manage",
+          "snippet": "const Backups = () => <Operations key=\"Backups\" start=\"Backups\" />;",
+          "template": [
+            "const Backups = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Backups\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Backups\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--no-storage": {
+          "id": "concepts-operations--no-storage",
+          "name": "Backups · no storage",
+          "snippet": "const NoStorage = () => <Operations key=\"No storage\" start=\"No storage\" />;",
+          "template": [
+            "const NoStorage = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"No storage\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"No storage\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--restore": {
+          "id": "concepts-operations--restore",
+          "name": "Restore · search snapshot",
+          "snippet": "const Restore = () => <Operations key=\"Restore backup\" start=\"Restore backup\" />;",
+          "template": [
+            "const Restore = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Restore backup\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Restore backup\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--postgre-sql": {
+          "id": "concepts-operations--postgre-sql",
+          "name": "Restore · PostgreSQL dump",
+          "snippet": "const PostgreSQL = () => <Operations key=\"Restore dump\" start=\"Restore dump\" />;",
+          "template": [
+            "const PostgreSQL = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Restore dump\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Restore dump\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--point-in-time": {
+          "id": "concepts-operations--point-in-time",
+          "name": "Restore · point in time",
+          "snippet": "const PointInTime = () => <Operations\n  key=\"Point in time\"\n  start=\"Point in time\"\n/>;",
+          "template": [
+            "const PointInTime = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Point in time\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Point in time\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--external": {
+          "id": "concepts-operations--external",
+          "name": "Restore · external rollback",
+          "snippet": "const External = () => <Operations\n  key=\"External recovery\"\n  start=\"External recovery\"\n/>;",
+          "template": [
+            "const External = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"External recovery\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"External recovery\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--blocked": {
+          "id": "concepts-operations--blocked",
+          "name": "Restore · shared server",
+          "snippet": "const Blocked = () => <Operations key=\"Shared server\" start=\"Shared server\" />;",
+          "template": [
+            "const Blocked = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Shared server\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Shared server\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--failed-restore": {
+          "id": "concepts-operations--failed-restore",
+          "name": "Restore · failed",
+          "snippet": "const FailedRestore = () => <Operations\n  key=\"Failed restore\"\n  start=\"Failed restore\"\n/>;",
+          "template": [
+            "const FailedRestore = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Failed restore\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Failed restore\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--create-plane": {
+          "id": "concepts-operations--create-plane",
+          "name": "Create a management plane",
+          "snippet": "const CreatePlane = () => <Operations key=\"New plane\" start=\"New plane\" />;",
+          "template": [
+            "const CreatePlane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"New plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"New plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--plane": {
+          "id": "concepts-operations--plane",
+          "name": "Plane · overview",
+          "snippet": "const Plane = () => <Operations key=\"Plane overview\" start=\"Plane overview\" />;",
+          "template": [
+            "const Plane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Plane overview\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Plane overview\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--served": {
+          "id": "concepts-operations--served",
+          "name": "Plane · attachment reason",
+          "snippet": "const Served = () => <Operations\n  key=\"Clusters served\"\n  start=\"Clusters served\"\n/>;",
+          "template": [
+            "const Served = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Clusters served\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Clusters served\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--callbacks": {
+          "id": "concepts-operations--callbacks",
+          "name": "Plane · Optimize callbacks",
+          "snippet": "const Callbacks = () => <Operations key=\"Callbacks\" start=\"Callbacks\" />;",
+          "template": [
+            "const Callbacks = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Callbacks\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Callbacks\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--contract": {
+          "id": "concepts-operations--contract",
+          "name": "Plane · identity contract",
+          "snippet": "const Contract = () => <Operations key=\"Contract\" start=\"Contract\" />;",
+          "template": [
+            "const Contract = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Contract\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Contract\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--endpoints": {
+          "id": "concepts-operations--endpoints",
+          "name": "Plane · endpoints",
+          "snippet": "const Endpoints = () => <Operations\n  key=\"Plane endpoints\"\n  start=\"Plane endpoints\"\n/>;",
+          "template": [
+            "const Endpoints = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Plane endpoints\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Plane endpoints\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--edit-plane": {
+          "id": "concepts-operations--edit-plane",
+          "name": "Plane · edit claim",
+          "snippet": "const EditPlane = () => <Operations key=\"Edit plane\" start=\"Edit plane\" />;",
+          "template": [
+            "const EditPlane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Edit plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Edit plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--release": {
+          "id": "concepts-operations--release",
+          "name": "Plane · change management release",
+          "snippet": "const Release = () => <Operations key=\"Release change\" start=\"Release change\" />;",
+          "template": [
+            "const Release = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Release change\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Release change\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        },
+        "concepts-operations--suspended-plane": {
+          "id": "concepts-operations--suspended-plane",
+          "name": "Plane · suspended",
+          "snippet": "const SuspendedPlane = () => <Operations\n  key=\"Suspended plane\"\n  start=\"Suspended plane\"\n/>;",
+          "template": [
+            "const SuspendedPlane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Suspended plane\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Suspended plane\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--unmanaged-plane": {
+          "id": "concepts-operations--unmanaged-plane",
+          "name": "Plane · not managed",
+          "snippet": "const UnmanagedPlane = () => <Operations\n  key=\"Unmanaged plane\"\n  start=\"Unmanaged plane\"\n/>;",
+          "template": [
+            "const UnmanagedPlane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": "\n  key=\"Unmanaged plane\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": "\n  start=\"Unmanaged plane\"",
+              "space": "\n  "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": "\n  ",
+              "text": "",
+              "space": "\n  "
+            },
+            "\n/>;"
+          ]
+        },
+        "concepts-operations--delete-plane": {
+          "id": "concepts-operations--delete-plane",
+          "name": "Delete a management plane",
+          "snippet": "const DeletePlane = () => <Operations key=\"Delete plane\" start=\"Delete plane\" />;",
+          "template": [
+            "const DeletePlane = () => <Operations",
+            {
+              "kind": "attr",
+              "arg": "key",
+              "text": " key=\"Delete plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attr",
+              "arg": "start",
+              "text": " start=\"Delete plane\"",
+              "space": " "
+            },
+            {
+              "kind": "attrs",
+              "spread": true,
+              "except": [
+                "key",
+                "start"
+              ],
+              "separator": " ",
+              "text": "",
+              "space": " "
+            },
+            " />;"
+          ]
+        }
+      }
+    }
+  },
+  "nonManifestStories": {}
+}
