@@ -942,7 +942,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 		"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe",
 		"failed probe", "unrecoverable replacement", "rotated secret",
 		"lost name with changed identifier", "lost name with missing identifier",
-		"identifier changed during apply",
+		"identifier changed during apply", "source lost label", "source lost owner",
 	} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
@@ -1004,6 +1004,24 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			state, err = components.ReadServer(server)
 			require.NoError(t, err)
 			switch next {
+			case "source lost label", "source lost owner":
+				if next == "source lost label" {
+					previous.Labels = nil
+				} else {
+					previous.OwnerReferences = nil
+				}
+				c = versionClient(t, server, active, previous, contract, secret)
+				_, err = versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
+				var failure *conditions.PreCheckFailure
+				require.ErrorAs(t, err, &failure)
+				assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+				require.Equal(t, "first", state.Recovery.RequestID)
+				require.Equal(t, previous.UID, state.Recovery.PreviousClusterUID)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), previous))
+				require.Nil(t, previous.DeletionTimestamp)
+				owner := ownedClusterMeta(server)
+				previous.Labels, previous.OwnerReferences = owner.Labels, owner.OwnerReferences
+				require.NoError(t, c.Update(t.Context(), previous))
 			case "identifier changed during apply":
 				contract.Status.ProbedSecretVersion = "stale"
 				active.Status.SystemID = "changed"
@@ -1103,7 +1121,7 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 			err = c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{})
 			assert.True(t, apierrors.IsNotFound(err))
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(active), &cnpgv1.Cluster{}))
-			if next == "queued request" {
+			if next == "queued request" || next == "source lost label" || next == "source lost owner" {
 				assert.Equal(t, "second", state.Recovery.RequestID)
 			}
 		})

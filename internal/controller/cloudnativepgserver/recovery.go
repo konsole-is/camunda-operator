@@ -1063,23 +1063,36 @@ func (r *Reconciler) removeSupersededCluster(
 	if err := r.APIReader.List(ctx, &clusters, scope...); err != nil {
 		return false, fmt.Errorf("listing the clusters of %q: %w", server.Name, err)
 	}
+	record := server.Recovery
+	sourceDeleted := false
 	for i := range clusters.Items {
 		superseded := &clusters.Items[i]
 		if superseded.Name == current || !ownedByServer(server, superseded) || !superseded.DeletionTimestamp.IsZero() {
 			continue
 		}
-		if server.Recovery.Result == v1.RecoveryResultCompleted {
+		if record.Result == v1.RecoveryResultCompleted {
 			if waiting, err := r.deleteRecoverySource(ctx, server, superseded); waiting || err != nil {
 				return waiting, err
 			}
+			sourceDeleted = true
 			continue
 		}
 		// After a failed cutover only the abandoned UID belongs to this
 		// request. An earlier rollback can still have an unverified source.
-		if uid := server.Recovery.ClusterUID; uid != "" && uid == superseded.UID {
+		if uid := record.ClusterUID; uid != "" && uid == superseded.UID {
 			if err := r.deleteVerifiedCluster(ctx, superseded); err != nil {
 				return false, err
 			}
+		}
+	}
+	// A source that lost its label can outlive a failed delete.
+	if !sourceDeleted && record.Result == v1.RecoveryResultCompleted && record.PreviousClusterUID != "" {
+		source, err := r.clusterOrNil(ctx, server.Namespace, record.PreviousCluster)
+		if err != nil {
+			return false, err
+		}
+		if source != nil && source.UID == record.PreviousClusterUID && source.DeletionTimestamp.IsZero() {
+			return false, uncertainVersion("Cannot verify ownership of the recovery source Cluster %q", source.Name)
 		}
 	}
 
