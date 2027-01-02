@@ -1975,6 +1975,38 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectLastRecovery(server, v1.RecoveryResultCompleted)
 	})
 
+	It("rotates archive credentials while quota blocks the recovery CA", func() {
+		server, from := archivingServer()
+		active := publishedContract(Default, server).Spec
+		askForRecovery(server, from.Add(time.Hour))
+		expectRecoveryCluster(server)
+
+		backupLists.refuseSecrets(server.Namespace)
+		DeferCleanup(backupLists.refuseSecrets, "")
+		bringRecoveryClusterUp(server, recoveryCluster(server))
+
+		By("rotating the bucket credentials in place while the active server still archives")
+		var source corev1.Secret
+		key := client.ObjectKey{Namespace: server.Namespace, Name: server.Spec.BackupStorage.ObjectStorageRef}
+		Expect(k8sClient.Get(ctx, key, &source)).To(Succeed())
+		source.Data["secretAccessKey"] = []byte("rotated-secret")
+		Expect(k8sClient.Update(ctx, &source)).To(Succeed())
+
+		key.Name = components.ArchiveSecretName(providerState(server))
+		Eventually(func(g Gomega) {
+			var archive corev1.Secret
+			g.Expect(k8sClient.Get(ctx, key, &archive)).To(Succeed())
+			g.Expect(archive.Data["secretAccessKey"]).To(Equal(source.Data["secretAccessKey"]))
+			current := publishedContract(g, server).Spec
+			g.Expect(current.Host).To(Equal(active.Host))
+			g.Expect(current.CASecretRef).To(Equal(active.CASecretRef))
+		}, timeout, interval).Should(Succeed())
+
+		backupLists.refuseSecrets("")
+		probeContract(server)
+		expectLastRecovery(server, v1.RecoveryResultCompleted)
+	})
+
 	It("keeps the bucket of a running recovery while the spec names another", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))

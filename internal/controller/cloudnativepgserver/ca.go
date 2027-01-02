@@ -38,6 +38,8 @@ import (
 
 const caManager client.FieldOwner = "camunda-operator/cloudnativepgserver-ca"
 
+var errRecoveryCA = errors.New("publishing the recovery CA")
+
 // clusterForApply keeps the last ownership check next to the cluster apply.
 // A recovery can lose its cluster while the public Secret is being published.
 func (r *Reconciler) clusterForApply(
@@ -209,7 +211,10 @@ func (r *Reconciler) recoveryCA(
 	if errors.As(err, &failure) {
 		return nil, nil
 	}
-	return ca, err
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", errRecoveryCA, err)
+	}
+	return ca, nil
 }
 
 func (r *Reconciler) publishServerCA(

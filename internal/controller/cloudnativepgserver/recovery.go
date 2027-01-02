@@ -805,11 +805,8 @@ func (r *Reconciler) completeRecovery(
 	}
 
 	public, err := r.recoveryCA(ctx, server, &recovered)
-	if err != nil {
-		return false, err
-	}
-	if public == nil || *contract.Spec.CASecretRef != *public {
-		return true, nil
+	if err != nil || public == nil || *contract.Spec.CASecretRef != *public {
+		return true, err
 	}
 
 	// The archive of the cluster that goes ends where the contract left it.

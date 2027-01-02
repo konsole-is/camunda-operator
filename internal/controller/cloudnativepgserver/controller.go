@@ -347,9 +347,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	// Before the hold below: a suspended server refuses a recovery request,
 	// and a request nobody answers holds whoever asked for good.
-	recovering, err := r.reconcileRecovery(ctx, server, resolved)
-	if err != nil {
-		return ctrl.Result{}, err
+	recovering, recoveryErr := r.reconcileRecovery(ctx, server, resolved)
+	// While the recovery waits for its CA, the active archive still needs rotated credentials.
+	if recoveryErr != nil && !errors.Is(recoveryErr, errRecoveryCA) {
+		return ctrl.Result{}, recoveryErr
 	}
 
 	if resolved.holdForSuspension {
@@ -408,13 +409,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	reconcileErr := errors.Join(
+		recoveryErr,
 		resolved.caError,
 		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
 	)
 
-	if reconcileErr == nil && resolved.ca != nil {
-		published = resolved.values.DatabaseServerConfig
-	}
+	published = resolved.publishedContractName(reconcileErr)
 
 	if identifier, ok := built.clusterData.SystemIdentifier.Get(); ok && identifier != "" {
 		server.SystemIdentifier = identifier
@@ -488,6 +488,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	return ctrl.Result{
 		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersPending, built.cluster),
 	}, nil
+}
+
+// A blocked contract keeps the old name in use until the replacement has a CA.
+func (s resolvedSpec) publishedContractName(reconcileErr error) string {
+	if reconcileErr != nil || s.ca == nil {
+		return ""
+	}
+	return s.values.DatabaseServerConfig
 }
 
 // all returns the components in reconcile order.
