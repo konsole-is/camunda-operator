@@ -21,12 +21,13 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"slices"
 	"time"
 )
 
-// ParsePostgresCA returns the public CA certificates in a PEM bundle with at least one
-// currently valid CA. It rejects PEM headers and other data except whitespace.
-// An x509.CertificateInvalidError identifies the next CA to become valid.
+// ParsePostgresCA requires a PEM bundle with a current CA that permits server authentication.
+// It returns all CA certificates and rejects PEM headers and other data except whitespace.
+// Retry at Cert.NotBefore on x509.CertificateInvalidError.
 // The caller must verify the server certificate against these CAs.
 func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 	var roots []*x509.Certificate
@@ -58,7 +59,7 @@ func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 	now := time.Now()
 	var next *x509.Certificate
 	for _, root := range roots {
-		if now.After(root.NotAfter) || root.NotAfter.Before(root.NotBefore) {
+		if !permitsServerAuth(root) || now.After(root.NotAfter) || root.NotAfter.Before(root.NotBefore) {
 			continue
 		}
 		if !now.Before(root.NotBefore) {
@@ -75,5 +76,14 @@ func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 			Detail: "the next CA becomes valid at " + next.NotBefore.Format(time.RFC3339),
 		}
 	}
-	return nil, errors.New("no CA certificate is currently valid")
+	return nil, errors.New("no CA certificate is currently valid for server authentication")
+}
+
+// Go checks extended key usage on the whole chain, including the root.
+func permitsServerAuth(root *x509.Certificate) bool {
+	if len(root.ExtKeyUsage) == 0 && len(root.UnknownExtKeyUsage) == 0 {
+		return true
+	}
+	return slices.Contains(root.ExtKeyUsage, x509.ExtKeyUsageServerAuth) ||
+		slices.Contains(root.ExtKeyUsage, x509.ExtKeyUsageAny)
 }

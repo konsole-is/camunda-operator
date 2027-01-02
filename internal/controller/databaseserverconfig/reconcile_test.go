@@ -206,18 +206,25 @@ func TestCAExpiry(t *testing.T) {
 
 	end := time.Now().Add(time.Minute).Truncate(time.Second)
 	bundle := append(testRoot(t, 1, end.Add(-time.Hour)), testRoot(t, 2, end.Add(time.Minute))...)
+	bundle = append(bundle, testRoot(t, 3, end.Add(-30*time.Minute), x509.ExtKeyUsageClientAuth)...)
 	cfg := newDatabaseServerConfig("databases")
 	admin := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "admin-creds", Namespace: cfg.Namespace},
 		Data:       map[string][]byte{"username": []byte("postgres"), "password": []byte("secret")},
 	}
-	reader := fake.NewClientBuilder().WithObjects(caSecret(cfg.Namespace, bundle), admin).Build()
+	reader := fake.NewClientBuilder().WithObjects(caSecret(cfg.Namespace, bundle)).Build()
 	r := &DatabaseServerConfigReconciler{
 		APIReader: reader,
 		probe: func(context.Context, *v1.DatabaseServerConfig, string, string) (string, string, error) {
 			return "17", "7412345678901234567", nil
 		},
 	}
+
+	ready, next, err := r.validate(t.Context(), cfg)
+	require.NoError(t, err)
+	require.Equal(t, v1.ReasonMissingSecret, ready.Reason)
+	assert.InDelta(t, time.Until(end).Seconds(), next.Seconds(), 1)
+	require.NoError(t, reader.Create(t.Context(), admin))
 
 	for range 2 {
 		ready, next, err := r.validate(t.Context(), cfg)
@@ -228,14 +235,14 @@ func TestCAExpiry(t *testing.T) {
 	}
 }
 
-func testRoot(t *testing.T, serial int64, start time.Time) []byte {
+func testRoot(t *testing.T, serial int64, start time.Time, usage ...x509.ExtKeyUsage) []byte {
 	t.Helper()
 
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
 	template := &x509.Certificate{
 		SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: true,
-		NotBefore: start, NotAfter: start.Add(time.Hour),
+		NotBefore: start, NotAfter: start.Add(time.Hour), ExtKeyUsage: usage,
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, public, private)
 	require.NoError(t, err)

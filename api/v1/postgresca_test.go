@@ -36,9 +36,9 @@ func TestPostgresCA(t *testing.T) {
 
 	public, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	certificate := func(serial int64, ca bool, offset time.Duration) []byte {
+	certificate := func(serial int64, ca bool, offset time.Duration, usage ...x509.ExtKeyUsage) []byte {
 		template := &x509.Certificate{
-			SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: ca,
+			SerialNumber: big.NewInt(serial), BasicConstraintsValid: true, IsCA: ca, ExtKeyUsage: usage,
 			NotBefore: time.Now().Add(offset - time.Hour), NotAfter: time.Now().Add(offset + time.Hour),
 		}
 		der, err := x509.CreateCertificate(rand.Reader, template, template, public, private)
@@ -59,7 +59,17 @@ func TestPostgresCA(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, roots, 3)
 
+	clientOnly := certificate(6, true, 0, x509.ExtKeyUsageClientAuth)
+	for _, usage := range []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageAny} {
+		server := certificate(7, true, 0, usage)
+		roots, err = ParsePostgresCA(bytes.Join([][]byte{server, clientOnly}, nil))
+		require.NoError(t, err)
+		assert.Len(t, roots, 2)
+	}
+
 	for name, input := range map[string][]byte{
+		"client authentication only":              clientOnly,
+		"expired server CA and current client CA": bytes.Join([][]byte{expired, clientOnly}, nil),
 		"expired":           expired,
 		"not yet valid":     future,
 		"gap between roots": bytes.Join([][]byte{expired, future}, nil),

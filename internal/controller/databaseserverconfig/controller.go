@@ -171,7 +171,14 @@ func (r *DatabaseServerConfigReconciler) validate(
 	}
 
 	ready, next, err := r.validateCredentials(ctx, cfg)
-	return ready, min(next, max(time.Second, time.Until(checkAt))), err
+	if err != nil {
+		return ready, 0, err
+	}
+	// A missing credential waits for a watch event, but the CA still has an expiry.
+	if expiry := max(time.Second, time.Until(checkAt)); next == 0 || expiry < next {
+		next = expiry
+	}
+	return ready, next, nil
 }
 
 func (r *DatabaseServerConfigReconciler) validateCredentials(
@@ -284,11 +291,12 @@ func (r *DatabaseServerConfigReconciler) validateCA(
 		}, next, nil
 	}
 
-	// Even a fresh probe cannot keep the contract ready after the last current CA expires.
+	// A later expiry can belong to a CA that only permits client authentication.
 	now := time.Now()
 	var expires time.Time
 	for _, root := range roots {
-		if !now.Before(root.NotBefore) && root.NotAfter.After(expires) {
+		if !now.Before(root.NotBefore) && !now.After(root.NotAfter) &&
+			(expires.IsZero() || root.NotAfter.Before(expires)) {
 			expires = root.NotAfter
 		}
 	}
