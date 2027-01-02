@@ -39,6 +39,8 @@ import (
 // derivedCluster is what a live read of the CloudNativePG cluster of the name
 // the server derives found.
 type derivedCluster struct {
+	// A numeric tag can have leading zeros. Changing its spelling triggers a rollout.
+	imageTag string
 	// taken says why that cluster is not this server's to write, and it is
 	// empty when the name is free or the cluster is the server's own.
 	taken string
@@ -380,7 +382,10 @@ func (r *Reconciler) readDerivedCluster(
 			return derivedCluster{}, err
 		}
 
-		return derivedCluster{outage: components.ArchiveOutageOf(&cluster, time.Now())}, nil
+		return derivedCluster{
+			imageTag: imageTag(cluster.Spec.ImageName),
+			outage:   components.ArchiveOutageOf(&cluster, time.Now()),
+		}, nil
 	}
 
 	return derivedCluster{taken: components.ClusterTakenMessage(name, controller)}, nil

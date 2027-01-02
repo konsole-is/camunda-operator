@@ -24,6 +24,7 @@ limitations under the License.
 package cloudnativepgserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -390,7 +391,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	resolved.contractWithdrawn = contractWithdrawalReason(server, derived)
 	resolved.archiveOutage = reportedArchiveOutage(derived.outage, resolved.values)
 
-	built, err := r.buildComponents(server, resolved, archiveStart)
+	render := resolved
+	render.values.Version = cmp.Or(derived.imageTag, resolved.values.Version)
+	built, err := r.buildComponents(server, render, archiveStart)
 	if err != nil {
 		return ctrl.Result{}, err
 	}

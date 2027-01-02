@@ -208,9 +208,21 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	c = versionClient(t, server, previous, cluster, contract)
 	r = versionReconciler(c)
 	require.NoError(t, r.observeVersion(t.Context(), state))
-	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	require.ErrorAs(t, r.cleanUpAnsweredRecovery(t.Context(), state), &failure)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
 	assert.Equal(t, cluster.Name, state.Cluster)
+
+	// Refusing a later request cannot authorize deletion of the unverified source.
+	state.Recovery = &components.Recovery{
+		RequestID: "later", Contract: server.Name, Result: v1.RecoveryResultFailed, CompletedAt: &now,
+	}
+	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	var retained cnpgv1.Cluster
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &retained))
+	assert.True(t, retained.DeletionTimestamp.IsZero())
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
 }
 
 // TestVersionRecoveryWithoutSource lets a recorded recovery finish after the old cluster disappears.
@@ -513,6 +525,178 @@ func TestCompleteRecoveryChecksEvidence(t *testing.T) {
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(contract), contract))
 			assert.Nil(t, publishedOutcome(contract))
+		})
+	}
+}
+
+// TestVersionStaleRecoveryAnswer protects the published cluster after a lost status write.
+func TestVersionStaleRecoveryAnswer(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name}
+	current := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Status:     cnpgv1.ClusterStatus{SystemID: "shared", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	}
+	current.Annotations = map[string]string{
+		components.InitialVersionAnnotation:         "17",
+		components.InitialVersionExplicitAnnotation: "false",
+	}
+	current.Name, current.UID = "orders-r1", "active"
+	previous := current.DeepCopy()
+	previous.Name, previous.UID = server.Name, "original"
+	previous.DeletionTimestamp = new(metav1.Now())
+	previous.Finalizers = []string{"test.example.org/hold"}
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = "orders-r1-rw.shop.svc"
+	contract.Status.SystemIdentifier = current.Status.SystemID
+	answer := &v1.RecoveryOutcome{Result: v1.RecoveryResultCompleted, RequestID: "rollback", CompletedAt: metav1.Now()}
+	contract.Spec.PITR = &v1.PITRCapability{LastRecovery: answer}
+	c := versionClient(t, server, current, previous, contract)
+	r := versionReconciler(c)
+	require.NoError(t, r.observeVersion(t.Context(), state))
+	require.Equal(t, current.Name, state.Cluster)
+
+	stale := contract.DeepCopy()
+	stale.Spec.Host = "orders-rw.shop.svc"
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, r.recordPublishedOutcome(t.Context(), state, stale, answer), &failure)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+	assert.Equal(t, current.Name, state.Cluster)
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(current), &cnpgv1.Cluster{}))
+}
+
+// TestRecoveryCleanupRechecksLiveClusters covers changes after cutover, including a retry after a restart.
+func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name   string
+		change func(*cnpgv1.Cluster)
+	}{
+		{"unchanged", nil},
+		{"new UID", func(c *cnpgv1.Cluster) { c.UID = "replacement" }},
+		{"new owner", func(c *cnpgv1.Cluster) { c.OwnerReferences[0].UID = "another-server" }},
+		{"lost label", func(c *cnpgv1.Cluster) { c.Labels = nil }},
+		{"terminating", func(c *cnpgv1.Cluster) { c.DeletionTimestamp = new(metav1.Now()) }},
+		{"different image", func(c *cnpgv1.Cluster) { c.Spec.ImageName = "postgres:18" }},
+		{"different data", func(c *cnpgv1.Cluster) { c.Status.PGDataImageInfo.MajorVersion = 18 }},
+		{"unknown data", func(c *cnpgv1.Cluster) { c.Status.PGDataImageInfo = nil }},
+		{"different system", func(c *cnpgv1.Cluster) { c.Status.SystemID = "another-db" }},
+		{"unknown system", func(c *cnpgv1.Cluster) { c.Status.SystemID = "" }},
+	} {
+		for _, target := range []string{"orders", "orders-r1"} {
+			t.Run(target+"/"+tc.name, func(t *testing.T) {
+				t.Parallel()
+
+				server := versionServer()
+				server.Status.InitialVersion = "17"
+				server.Status.Version = "17"
+				state := &components.Server{
+					DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first",
+					Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1"},
+				}
+				source := &cnpgv1.Cluster{
+					ObjectMeta: ownedClusterMeta(server),
+					Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+					Status: cnpgv1.ClusterStatus{
+						Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1, SystemID: "first",
+						PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+					},
+				}
+				source.UID = "source"
+				recovered := source.DeepCopy()
+				recovered.Name, recovered.UID, recovered.Status.SystemID = state.Recovery.Cluster, "active", "second"
+				contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+				contract.Spec.Host = "orders-r1-rw.shop.svc"
+				contract.Status.SystemIdentifier = recovered.Status.SystemID
+				c := versionClient(t, server, source, recovered, contract)
+				r := versionReconciler(c)
+				request := recordedRequest(state.Recovery)
+				_, err := r.advanceRecovery(
+					t.Context(), state, contract, resolvedSpec{values: components.Resolved{Version: "17"}},
+					request, components.ArchiveRecord{},
+				)
+				require.NoError(t, err)
+				require.Equal(t, recovered.Name, state.Cluster)
+				state.Recovery = answeredRecovery(
+					state.Recovery, request, contract.Name, v1.RecoveryResultCompleted, "", metav1.Now(),
+				)
+				require.NoError(t, state.WriteStatus())
+				state, err = components.ReadServer(server)
+				require.NoError(t, err)
+				r.APIReader = interceptor.NewClient(c, interceptor.Funcs{
+					Get: func(ctx context.Context, reader client.WithWatch, key client.ObjectKey, obj client.Object, opts ...client.GetOption) error {
+						if err := reader.Get(ctx, key, obj, opts...); err != nil {
+							return err
+						}
+						if cluster, ok := obj.(*cnpgv1.Cluster); ok && key.Name == target && tc.change != nil {
+							tc.change(cluster)
+						}
+						return nil
+					},
+				})
+				r.Client = interceptor.NewClient(c, interceptor.Funcs{
+					Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
+						if tc.change == nil {
+							pre := (&client.DeleteOptions{}).ApplyOptions(opts).Preconditions
+							require.NotNil(t, pre)
+							require.Equal(t, &source.UID, pre.UID)
+							require.NotNil(t, pre.ResourceVersion)
+							require.NotEmpty(t, *pre.ResourceVersion)
+						}
+						return writer.Delete(ctx, obj, opts...)
+					},
+				})
+				err = r.cleanUpAnsweredRecovery(t.Context(), state)
+				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(recovered), &cnpgv1.Cluster{}))
+				getSource := c.Get(t.Context(), client.ObjectKeyFromObject(source), &cnpgv1.Cluster{})
+				if tc.change == nil {
+					require.NoError(t, err)
+					assert.True(t, apierrors.IsNotFound(getSource))
+					return
+				}
+				require.NoError(t, getSource)
+				var failure *conditions.PreCheckFailure
+				require.ErrorAs(t, err, &failure)
+				assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+			})
+		}
+	}
+}
+
+// TestVersionPreservesLiveImageTag keeps the original tag when the numeric major matches.
+func TestVersionPreservesLiveImageTag(t *testing.T) {
+	t.Parallel()
+
+	for _, tag := range []string{"17", "017"} {
+		t.Run(tag, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Spec.Version = "017"
+			server.Status.InitialVersion = "17"
+			server.Status.InitialVersionExplicit = true
+			image := components.DefaultImageRepository + ":" + tag
+			cluster := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: image},
+				Status: cnpgv1.ClusterStatus{
+					SystemID:        "first",
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+				},
+			}
+			c := versionClient(t, server, cluster)
+			key := client.ObjectKeyFromObject(server)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			assert.Equal(t, "17", server.Status.Version)
+			require.NoError(t, c.Get(t.Context(), key, cluster))
+			assert.Equal(t, image, cluster.Spec.ImageName)
+			assert.Equal(t, "17", cluster.Annotations[components.ConfirmedVersionAnnotation])
 		})
 	}
 }
@@ -912,6 +1096,8 @@ func TestVersionEvidenceStopsWrites(t *testing.T) {
 	}{
 		{"unconfirmed cluster without a selection", "", "", "17", 0},
 		{"image ahead of the data directory", "17", "17", "18", 17},
+		{"signed image tag", "17", "17", "+17", 17},
+		{"non-numeric image tag", "17", "17", "017.1", 17},
 		{"conflicting data directory", "17", "17", "17", 16},
 		{"unexpected major before startup", "17", "", "17", 18},
 		{"retained data volume", "", "", "", 0},

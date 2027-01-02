@@ -87,17 +87,19 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		if err != nil || initial == "" {
 			return uncertainVersion("Cluster %q has no record of the initial PostgreSQL major", cluster.Name)
 		}
-	} else if initial == saved && cluster.Annotations[components.InitialVersionExplicitAnnotation] == "true" {
+	} else if strings.TrimLeft(initial, "0") == strings.TrimLeft(saved, "0") &&
+		cluster.Annotations[components.InitialVersionExplicitAnnotation] == "true" {
 		explicit = true
 	}
 
 	confirmed := cluster.Annotations[components.ConfirmedVersionAnnotation]
-	current := cmp.Or(server.Status.Version, confirmed, initial)
+	current := strings.TrimLeft(cmp.Or(server.Status.Version, confirmed, initial), "0")
 	if err := checkClusterVersion(server, cluster, current); err != nil {
 		return err
 	}
 	data := cluster.Status.PGDataImageInfo
-	if server.Status.Version == "" && current != initial && (data == nil || data.MajorVersion == 0) {
+	if server.Status.Version == "" && current != strings.TrimLeft(initial, "0") &&
+		(data == nil || data.MajorVersion == 0) {
 		return uncertainVersion("Cluster %q has not confirmed the PostgreSQL major of its data directory", cluster.Name)
 	}
 
@@ -115,7 +117,8 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 
 	// CloudNativePG fills PGDataImageInfo from the image before any pod
 	// starts. Only an instance can report the first system identifier.
-	if data != nil && data.MajorVersion > 0 && (cluster.Status.SystemID != "" || confirmed == current) {
+	if data != nil && data.MajorVersion > 0 &&
+		(cluster.Status.SystemID != "" || strings.TrimLeft(confirmed, "0") == current) {
 		server.Status.Version = strconv.Itoa(data.MajorVersion)
 	}
 
@@ -129,7 +132,7 @@ func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, cur
 	}
 
 	current = strings.TrimLeft(current, "0")
-	if !strings.HasSuffix(cluster.Spec.ImageName, ":"+current) {
+	if current == "" || strings.TrimLeft(imageTag(cluster.Spec.ImageName), "0") != current {
 		return uncertainVersion(
 			"Cluster %q has image %q but the server expects PostgreSQL %s",
 			cluster.Name, cluster.Spec.ImageName, current,
@@ -145,6 +148,14 @@ func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, cur
 	}
 
 	return nil
+}
+
+func imageTag(image string) string {
+	if colon := strings.LastIndexByte(image, ':'); colon > 0 {
+		return image[colon+1:]
+	}
+
+	return ""
 }
 
 // A retained claim can outlive its cluster. A recovered cluster can also

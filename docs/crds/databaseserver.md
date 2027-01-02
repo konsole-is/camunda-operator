@@ -339,7 +339,9 @@ Before the rollback, the server waits up to 5 minutes until the bucket holds the
 
 When the new cluster is healthy, the contract points at it. The contract carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
 
-The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The contract probe must also report the same PostgreSQL system identifier as the new cluster. The rollback pauses if the identifiers differ or the major conflicts with the saved version. The server reports `Ready: False` with reason `PostgresVersionUncertain`. Compare the endpoint, cluster identity and data directory with the server status before you resume.
+The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The contract probe must also report the same PostgreSQL system identifier as the new cluster.
+
+Before deleting the old cluster, the operator checks both clusters again. It keeps the old data if either cluster has a new UID under the same name or if verification fails. The server reports `Ready: False` with reason `PostgresVersionUncertain`. Check the published host and each cluster's owner and UID. Compare each PostgreSQL system identifier, image tag and data directory major with the server status.
 
 If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 
@@ -453,6 +455,8 @@ To run a later major, create a new `DatabaseServer` on that major and move the d
 ## Images
 
 The image is `ghcr.io/cloudnative-pg/postgresql:<version>` by default. For an air-gapped cluster, set `imageRepository` in the settings of the class. See [Image](cloudnativepgsettings.md#image).
+
+The operator compares numeric majors. If the running image has the tag `:017`, setting `spec.version` to `"17"` keeps that tag.
 
 If the mirror needs a pull Secret, create the ServiceAccount `my-db-postgres` with the Secret before you create the server. The operator takes over the ServiceAccount and does not change its `imagePullSecrets`. When you delete the server, the ServiceAccount goes with it, also one that you created. The pull Secret stays.
 

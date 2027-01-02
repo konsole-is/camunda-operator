@@ -53,9 +53,12 @@ func fullProviderStatus() ProviderStatus {
 		},
 		Volumes: []v1.VolumeStatus{{Name: "orders-db-r1-1", Capacity: resource.MustParse("20Gi")}},
 		Recovery: &RecoveryProgress{
-			RequestID:       "request-1",
-			Cluster:         "orders-db-r1",
-			PreviousCluster: "orders-db",
+			RequestID:                "request-1",
+			Cluster:                  "orders-db-r1",
+			ClusterUID:               "recovered",
+			PreviousCluster:          "orders-db",
+			PreviousClusterUID:       "original",
+			PreviousSystemIdentifier: "7412345678901234566",
 			Archive: &RecoveryArchiveRef{
 				ServerName:          "orders-db",
 				ObjectStorageRef:    "orders-backups",
@@ -102,7 +105,10 @@ func TestProviderStatusRoundTrips(t *testing.T) {
 		t, []string{"history", "boundary", "reachableFrom"}, mapKeys(keys["archive"].(map[string]any)),
 	)
 	assert.ElementsMatch(
-		t, []string{"requestID", "cluster", "previousCluster", "archive", "closedSegment"},
+		t, []string{
+			"requestID", "cluster", "clusterUID", "previousCluster", "previousClusterUID",
+			"previousSystemIdentifier", "archive", "closedSegment",
+		},
 		mapKeys(keys["recovery"].(map[string]any)),
 	)
 }
@@ -153,15 +159,18 @@ func TestServerRoundTripsThroughTheStatus(t *testing.T) {
 		Volumes:            state.Volumes,
 		RejectedParameters: state.RejectedParameters,
 		Recovery: &Recovery{
-			RequestID:       "request-1",
-			Contract:        "orders-db",
-			RequestedBy:     "orders/pitr-1",
-			TargetTime:      "2026-08-05T00:00:00Z",
-			Cluster:         state.Recovery.Cluster,
-			PreviousCluster: state.Recovery.PreviousCluster,
-			Archive:         state.Recovery.Archive,
-			StartedAt:       new(atTime("2026-08-12T00:00:00Z")),
-			ClosedSegment:   state.Recovery.ClosedSegment,
+			RequestID:                "request-1",
+			Contract:                 "orders-db",
+			RequestedBy:              "orders/pitr-1",
+			TargetTime:               "2026-08-05T00:00:00Z",
+			Cluster:                  state.Recovery.Cluster,
+			ClusterUID:               state.Recovery.ClusterUID,
+			PreviousCluster:          state.Recovery.PreviousCluster,
+			PreviousClusterUID:       state.Recovery.PreviousClusterUID,
+			PreviousSystemIdentifier: state.Recovery.PreviousSystemIdentifier,
+			Archive:                  state.Recovery.Archive,
+			StartedAt:                new(atTime("2026-08-12T00:00:00Z")),
+			ClosedSegment:            state.Recovery.ClosedSegment,
 		},
 	}
 	require.NoError(t, server.WriteStatus())

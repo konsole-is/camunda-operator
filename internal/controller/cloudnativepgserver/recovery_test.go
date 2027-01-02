@@ -2197,8 +2197,8 @@ var _ = Describe("DatabaseServer recovery", func() {
 		Expect(outcome.Message).To(ContainSubstring("suspended"))
 	})
 
-	// The contract is read from the cache, so the object under that name can
-	// have been deleted and created again by the time the answer is written.
+	// A contract can be deleted and recreated under the same name between
+	// the read and the outcome write.
 	// An answer on the replacement answers a request that nobody made on it,
 	// and the replacement can belong to another server.
 	It("answers a recovery only on the contract it read", func() {

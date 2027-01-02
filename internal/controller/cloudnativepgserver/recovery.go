@@ -85,7 +85,7 @@ func (r *Reconciler) reconcileRecovery(
 	server *components.Server,
 	resolved resolvedSpec,
 ) (bool, error) {
-	contract, err := r.recoveryContract(ctx, server, resolved.values)
+	contract, err := r.recoveryContract(ctx, server, resolved.values.DatabaseServerConfig)
 	if err != nil || contract == nil {
 		return false, err
 	}
@@ -208,14 +208,12 @@ func cutOver(server *components.Server) bool {
 // this contract in that case, and Ready reports why. The record always names
 // a contract this server published, so the ownership test never hides one.
 //
-// The read is cached: the contract is owned and watched, so every write to it
-// comes back here.
+// A cached answer can point back to a terminating cluster after status loss.
 func (r *Reconciler) recoveryContract(
 	ctx context.Context,
 	server *components.Server,
-	values components.Resolved,
+	name string,
 ) (*v1.DatabaseServerConfig, error) {
-	name := values.DatabaseServerConfig
 	if running := server.Recovery; running != nil && running.CompletedAt == nil {
 		name = running.Contract
 	}
@@ -226,7 +224,7 @@ func (r *Reconciler) recoveryContract(
 	key := types.NamespacedName{Namespace: server.Namespace, Name: name}
 
 	var contract v1.DatabaseServerConfig
-	if err := r.Get(ctx, key, &contract); err != nil {
+	if err := r.APIReader.Get(ctx, key, &contract); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
 		}
@@ -397,6 +395,10 @@ func (r *Reconciler) recoveredClusterOf(
 		return nil, nil
 	}
 
+	if !candidate.DeletionTimestamp.IsZero() {
+		return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
+	}
+
 	return &candidate, nil
 }
 
@@ -454,7 +456,11 @@ func (r *Reconciler) cleanUpAnsweredRecovery(
 	ctx context.Context,
 	server *components.Server,
 ) error {
-	if err := r.removeAbandonedRecoveryCluster(ctx, server); err != nil {
+	if server.Recovery.Result == v1.RecoveryResultCompleted {
+		if name := server.Recovery.Cluster; name != "" && name != components.ClusterName(server) {
+			return uncertainVersion("The completed recovery names a different Cluster %q", name)
+		}
+	} else if err := r.removeAbandonedRecoveryCluster(ctx, server); err != nil {
 		return err
 	}
 
@@ -741,6 +747,17 @@ func (r *Reconciler) advanceRecovery(
 		return true, err
 	}
 
+	previous, err := r.clusterOrNil(ctx, server.Namespace, server.Cluster)
+	if err != nil {
+		return true, err
+	}
+	if previous != nil && ownedByServer(server, previous) {
+		if err := checkClusterVersion(server, previous, resolved.values.Version); err != nil {
+			return true, err
+		}
+		server.Recovery.PreviousClusterUID = previous.UID
+	}
+	server.Recovery.ClusterUID = recovered.UID
 	server.Recovery.PreviousCluster = server.Cluster
 	server.Recovery.PreviousSystemIdentifier = server.SystemIdentifier
 	server.Cluster = recovered.Name
@@ -806,6 +823,9 @@ func (r *Reconciler) completeRecovery(
 	}
 
 	current := cmp.Or(server.Status.Version, server.Status.InitialVersion)
+	if recovered.UID != server.Recovery.ClusterUID {
+		return true, uncertainVersion("The UID of recovery Cluster %q changed after cutover", recovered.Name)
+	}
 	if err := checkClusterVersion(server, &recovered, current); err != nil {
 		return true, err
 	}
@@ -958,9 +978,8 @@ func (r *Reconciler) createRecoveryCluster(
 	return nil
 }
 
-// removeSupersededCluster deletes every CloudNativePG cluster of the server,
-// and every base backup schedule of one, that is not the cluster the contract
-// now points at.
+// removeSupersededCluster removes the cluster this recovery replaced or
+// abandoned and the schedules that no longer serve the current cluster.
 //
 // The schedule has to go with the cluster it names. It follows the cluster
 // name, so the archive component writes a schedule for the recovered cluster
@@ -970,9 +989,8 @@ func (r *Reconciler) createRecoveryCluster(
 // Both loops delete what this server owns, not what carries its label. A label
 // is a value anybody can write, and the objects here hold whole databases.
 //
-// The lists are cached. Both kinds are watched, and every delete names the
-// object it read by uid, so a cached entry of an object that has gone deletes
-// nothing.
+// The lists are cached. A completed rollback needs fresh evidence for both
+// clusters before it can delete the previous database.
 func (r *Reconciler) removeSupersededCluster(
 	ctx context.Context,
 	server *components.Server,
@@ -989,11 +1007,21 @@ func (r *Reconciler) removeSupersededCluster(
 	}
 	for i := range clusters.Items {
 		superseded := &clusters.Items[i]
-		if superseded.Name == current || !ownedByServer(server, superseded) {
+		if superseded.Name == current || !ownedByServer(server, superseded) || !superseded.DeletionTimestamp.IsZero() {
 			continue
 		}
-		if err := r.deleteOwned(ctx, superseded); err != nil {
-			return fmt.Errorf("deleting the superseded cluster %q: %w", superseded.Name, err)
+		if server.Recovery.Result == v1.RecoveryResultCompleted {
+			if err := r.deleteRecoverySource(ctx, server, superseded); err != nil {
+				return err
+			}
+			continue
+		}
+		// After a failed cutover only the abandoned UID belongs to this
+		// request. An earlier rollback can still have an unverified source.
+		if uid := server.Recovery.ClusterUID; uid != "" && uid == superseded.UID {
+			if err := r.deleteVerifiedCluster(ctx, superseded); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -1014,6 +1042,73 @@ func (r *Reconciler) removeSupersededCluster(
 	}
 
 	return nil
+}
+
+func (r *Reconciler) deleteRecoverySource(
+	ctx context.Context,
+	server *components.Server,
+	listed *cnpgv1.Cluster,
+) error {
+	record := server.Recovery
+	if listed.Name != record.PreviousCluster || listed.UID != record.PreviousClusterUID {
+		return uncertainVersion("Cluster %q does not match the recorded recovery source", listed.Name)
+	}
+
+	contract, err := r.recoveryContract(ctx, server, record.Contract)
+	if err != nil {
+		return err
+	}
+	if contract == nil || !contract.DeletionTimestamp.IsZero() ||
+		contract.Spec.Host != components.ReadWriteHost(server) ||
+		contract.Status.SystemIdentifier != server.SystemIdentifier {
+		return uncertainVersion("DatabaseServerConfig %q no longer confirms the recovered cluster", record.Contract)
+	}
+
+	previous, err := r.clusterOrNil(ctx, server.Namespace, listed.Name)
+	if err != nil || previous == nil {
+		return err
+	}
+	if err := verifyRecoveryCluster(
+		server,
+		previous,
+		record.PreviousClusterUID,
+		record.PreviousSystemIdentifier,
+	); err != nil {
+		return err
+	}
+	current, err := r.clusterOrNil(ctx, server.Namespace, components.ClusterName(server))
+	if err != nil {
+		return err
+	}
+	if current == nil {
+		return uncertainVersion("The recovered Cluster %q is missing", server.Cluster)
+	}
+	if err := verifyRecoveryCluster(server, current, record.ClusterUID, server.SystemIdentifier); err != nil {
+		return err
+	}
+
+	return r.deleteVerifiedCluster(ctx, previous)
+}
+
+func (r *Reconciler) deleteVerifiedCluster(ctx context.Context, cluster *cnpgv1.Cluster) error {
+	// A UID prevents deleting a replacement. A resource version also protects
+	// a cluster whose owner or data changed after the read.
+	pre := client.Preconditions{UID: &cluster.UID, ResourceVersion: &cluster.ResourceVersion}
+	if err := r.Delete(ctx, cluster, pre); err != nil && !apierrors.IsNotFound(err) {
+		return fmt.Errorf("deleting the superseded cluster %q: %w", cluster.Name, err)
+	}
+
+	return nil
+}
+
+func verifyRecoveryCluster(server *components.Server, cluster *cnpgv1.Cluster, uid types.UID, systemID string) error {
+	if !ownedByServer(server, cluster) || !cluster.DeletionTimestamp.IsZero() || uid == "" || cluster.UID != uid ||
+		systemID == "" || cluster.Status.SystemID != systemID ||
+		cluster.Status.PGDataImageInfo == nil || cluster.Status.PGDataImageInfo.MajorVersion == 0 {
+		return uncertainVersion("Cannot verify the identity or data directory of Cluster %q", cluster.Name)
+	}
+
+	return checkClusterVersion(server, cluster, server.Status.Version)
 }
 
 // ownedByServer reports whether server is the controller of obj and labelled
@@ -1109,7 +1204,9 @@ func answeredRecovery(
 
 	if carry != nil {
 		answered.Cluster = carry.Cluster
+		answered.ClusterUID = carry.ClusterUID
 		answered.PreviousCluster = carry.PreviousCluster
+		answered.PreviousClusterUID = carry.PreviousClusterUID
 		answered.PreviousSystemIdentifier = carry.PreviousSystemIdentifier
 		answered.Archive = carry.Archive
 		answered.StartedAt = carry.StartedAt

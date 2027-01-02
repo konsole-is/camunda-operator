@@ -24,6 +24,7 @@ import (
 
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 )
@@ -125,9 +126,13 @@ type RecoveryProgress struct {
 	RequestID string `json:"requestID"`
 	// Cluster is the CloudNativePG cluster that the recovery builds.
 	Cluster string `json:"cluster,omitempty"`
+	// ClusterUID identifies the recovered cluster at cutover.
+	ClusterUID types.UID `json:"clusterUID,omitempty"`
 	// PreviousCluster is the cluster that the contract pointed at before the
 	// recovery moved it.
 	PreviousCluster string `json:"previousCluster,omitempty"`
+	// PreviousClusterUID limits cleanup to the original cluster.
+	PreviousClusterUID types.UID `json:"previousClusterUID,omitempty"`
 	// PreviousSystemIdentifier belongs to PreviousCluster if the cutover fails.
 	PreviousSystemIdentifier string `json:"previousSystemIdentifier,omitempty"`
 	// Archive is the archive that the recovery reads.
@@ -182,7 +187,9 @@ type Recovery struct {
 	RequestedBy              string
 	TargetTime               string
 	Cluster                  string
+	ClusterUID               types.UID
 	PreviousCluster          string
+	PreviousClusterUID       types.UID
 	PreviousSystemIdentifier string
 	Archive                  *RecoveryArchiveRef
 	StartedAt                *metav1.Time
@@ -252,7 +259,9 @@ func joinRecovery(neutral *v1.DatabaseServerRecoveryStatus, progress *RecoveryPr
 	}
 	if progress != nil && progress.RequestID == neutral.RequestID {
 		recovery.Cluster = progress.Cluster
+		recovery.ClusterUID = progress.ClusterUID
 		recovery.PreviousCluster = progress.PreviousCluster
+		recovery.PreviousClusterUID = progress.PreviousClusterUID
 		recovery.PreviousSystemIdentifier = progress.PreviousSystemIdentifier
 		recovery.Archive = progress.Archive
 		recovery.ClosedSegment = progress.ClosedSegment
@@ -289,7 +298,9 @@ func (s *Server) WriteStatus() error {
 			state.Recovery = &RecoveryProgress{
 				RequestID:                r.RequestID,
 				Cluster:                  r.Cluster,
+				ClusterUID:               r.ClusterUID,
 				PreviousCluster:          r.PreviousCluster,
+				PreviousClusterUID:       r.PreviousClusterUID,
 				PreviousSystemIdentifier: r.PreviousSystemIdentifier,
 				Archive:                  r.Archive,
 				ClosedSegment:            r.ClosedSegment,
