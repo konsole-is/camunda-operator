@@ -682,3 +682,32 @@ it("shows a color change only when the color differs", async () => {
   await user.clear(screen.getByRole("textbox", { name: "Color" }));
   expect(screen.getByText("Color · #285cbd → Default")).toBeTruthy();
 });
+
+it("shows a muted marker in New cluster after clearing an environment color", async () => {
+  mockMenuScroll();
+  const user = userEvent.setup();
+  render(
+    <Workspace
+      initialPath="/setup/environments/production"
+      scenario="Direct"
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Edit environment" }));
+  await user.clear(screen.getByRole("textbox", { name: "Color" }));
+  await user.click(
+    screen.getByRole("checkbox", { name: "Take over these fields" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  await user.click(screen.getByRole("link", { name: "View clusters" }));
+  await user.click(screen.getByRole("link", { name: "New cluster" }));
+
+  const picker = screen.getByRole("button", {
+    name: "Environment, Production",
+  });
+  expect(picker.querySelector(".bg-muted")).toBeTruthy();
+  await user.click(picker);
+  const option = await screen.findByRole("menuitemradio", {
+    name: "Production",
+  });
+  expect(option.querySelector(".bg-muted")).toBeTruthy();
+});

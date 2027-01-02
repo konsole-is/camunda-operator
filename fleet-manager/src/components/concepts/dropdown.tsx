@@ -28,8 +28,8 @@ export function Dropdown<T extends string>({
   const selected = useRef<HTMLDivElement>(null);
   function marker(option: string) {
     const color = dotColor?.(option);
-    const dot = dots?.[option as T];
-    if (!(color ?? dot)) return null;
+    const dot = color === "" ? "bg-muted" : dots?.[option as T];
+    if (!color && !dot) return null;
     return (
       <span
         style={{ backgroundColor: color }}
