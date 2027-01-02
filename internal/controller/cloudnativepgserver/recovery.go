@@ -26,6 +26,7 @@ import (
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -868,6 +869,7 @@ func (r *Reconciler) completeRecovery(
 // Only the probe record ties both PostgreSQL values to the current connection.
 func awaitRecoveryProbe(contract *v1.DatabaseServerConfig, systemID, major string) (bool, error) {
 	if contract == nil || !contract.DeletionTimestamp.IsZero() || !contract.ProbedForCurrentSpec() ||
+		!meta.IsStatusConditionTrue(contract.Status.Conditions, v1.ConditionReady) ||
 		contract.Status.SystemIdentifier == "" || contract.Status.ServerVersion == "" {
 		return true, nil
 	}
@@ -1102,6 +1104,9 @@ func (r *Reconciler) deleteRecoverySource(
 	}
 	if err := verifyRecoveryCluster(server, current, record.ClusterUID, server.SystemIdentifier); err != nil {
 		return false, err
+	}
+	if phase, failing := cnpgcluster.Failing(current); failing {
+		return false, uncertainVersion("CloudNativePG reports %q for the recovered Cluster %q", phase, current.Name)
 	}
 	if waiting, err := awaitRecoveryProbe(
 		contract,

@@ -289,6 +289,7 @@ func TestLostRecoveryState(t *testing.T) {
 		{name: "unfinished recovery lost provider progress", previous: true, contract: true, hasVersions: true, inProgress: true},
 		{name: "failed recovery still names replacement", previous: true, contract: true, hasVersions: true, failed: true},
 		{name: "failed cutover lost its source", contract: true, hasVersions: true, failed: true, abandoned: true},
+		{name: "failed cutover lost source and status", contract: true, failed: true, abandoned: true},
 		{
 			name: "failed record retains the replacement name", previous: true, contract: true,
 			hasVersions: true, failed: true, failedName: true,
@@ -347,6 +348,8 @@ func TestLostRecoveryState(t *testing.T) {
 			if tc.abandoned {
 				recovered.UID = "abandoned"
 				recovered.Status.Phase = cnpgv1.PhaseUnrecoverable
+			}
+			if tc.abandoned && tc.hasVersions {
 				state := &components.Server{
 					DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "previous",
 					Recovery: &components.Recovery{
@@ -412,7 +415,13 @@ func TestLostRecoveryState(t *testing.T) {
 				state, err := components.ReadServer(server)
 				require.NoError(t, err)
 				assert.Equal(t, server.Name, state.Cluster)
-				assert.Equal(t, "previous", state.SystemIdentifier)
+				if tc.hasVersions {
+					assert.Equal(t, "previous", state.SystemIdentifier)
+				} else {
+					assert.Empty(t, state.SystemIdentifier)
+					assert.Empty(t, server.Status.Version)
+					assert.Empty(t, server.Status.InitialVersion)
+				}
 			}
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(recovered), &cnpgv1.Cluster{}))
 			var previous cnpgv1.Cluster
@@ -507,6 +516,10 @@ func recordRecoveryProbe(contract *v1.DatabaseServerConfig, id string) {
 	contract.Status.ProbedEndpoint = fmt.Sprintf("%s:%d", contract.Spec.Host, contract.Spec.Port)
 	contract.Status.ProbedSecretName = ref.Name
 	contract.Status.ProbedSecretKeys = ref.UsernameKey + "/" + ref.PasswordKey
+	meta.SetStatusCondition(&contract.Status.Conditions, metav1.Condition{
+		Type: v1.ConditionReady, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
+		ObservedGeneration: contract.Generation,
+	})
 }
 
 // TestCompleteRecoveryChecksEvidence keeps the previous cluster until the live data and identity agree.
@@ -721,7 +734,10 @@ func TestRecoveryCleanupRechecksLiveClusters(t *testing.T) {
 func TestRecoveryCleanupRetry(t *testing.T) {
 	t.Parallel()
 
-	for _, next := range []string{"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe"} {
+	for _, next := range []string{
+		"queued request", "renamed contract", "lost contract", "stale probe", "conflicting probe",
+		"failed probe", "unrecoverable replacement",
+	} {
 		t.Run(next, func(t *testing.T) {
 			t.Parallel()
 
@@ -794,17 +810,22 @@ func TestRecoveryCleanupRetry(t *testing.T) {
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 				recordRecoveryProbe(contract, state.SystemIdentifier)
 				require.NoError(t, c.Update(t.Context(), contract))
-			case "stale probe", "conflicting probe":
-				if next == "stale probe" {
+			case "stale probe", "conflicting probe", "failed probe", "unrecoverable replacement":
+				switch next {
+				case "stale probe":
 					contract.Spec.AdminCredentialsSecretRef.Name = "changed"
-				} else {
+				case "failed probe":
+					meta.FindStatusCondition(contract.Status.Conditions, v1.ConditionReady).Status = metav1.ConditionFalse
+				case "unrecoverable replacement":
+					active.Status.Phase = cnpgv1.PhaseUnrecoverable
+				case "conflicting probe":
 					contract.Status.ServerVersion = "16"
 				}
 				c = versionClient(t, server, active, previous, contract)
 				pending, err := versionReconciler(c).reconcileRecovery(t.Context(), state, resolved)
 				require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
 				require.Equal(t, "first", state.Recovery.RequestID)
-				if next == "stale probe" {
+				if next == "stale probe" || next == "failed probe" {
 					require.NoError(t, err)
 					assert.True(t, pending)
 				} else {

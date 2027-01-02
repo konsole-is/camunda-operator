@@ -37,6 +37,7 @@ import (
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
 	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
+	"github.com/konsole-is/camunda-operator/pkg/wrappers/cnpgcluster"
 )
 
 const eventActionUpgrade = "Upgrade"
@@ -392,6 +393,9 @@ func (r *Reconciler) clusterForContract(
 		}
 
 		request, outcome := contract.Spec.Recovery, publishedOutcome(contract)
+		if phase, failing := cnpgcluster.Failing(cluster); failing && name != components.ClusterName(server) {
+			return nil, uncertainVersion("Cannot adopt Cluster %q while CloudNativePG reports %q", name, phase)
+		}
 		if name != components.ClusterName(server) && request != nil && !request.AnsweredBy(outcome) {
 			return nil, uncertainVersion("DatabaseServerConfig %q has an unresolved recovery", contract.Name)
 		}
