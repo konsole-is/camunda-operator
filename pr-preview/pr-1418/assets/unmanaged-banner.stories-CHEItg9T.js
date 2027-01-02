@@ -1,4 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";import{n as t,r}from"./banners-CnNGCqmv.js";var e,i,a,o;function s(){return(s=n((()=>{r(),e={title:`cluster/UnmanagedBanner`,component:t},i={name:`Default`},a={name:`Management plane`,args:{subject:`management plane`}},o=[`Default`,`ManagementPlane`],i.parameters={...i.parameters,docs:{...i.parameters?.docs,source:{originalSource:`{ name: "Default" }`,...i.parameters?.docs?.source}}},a.parameters={...a.parameters,docs:{...a.parameters?.docs,source:{originalSource:`{
-  name: "Management plane",
-  args: { subject: "management plane" },
-}`,...a.parameters?.docs?.source}}}})))()}s();export{i as Default,a as ManagementPlane,o as __namedExportsOrder,e as default};
