@@ -20,7 +20,6 @@ import {
   issues,
   isReady,
   type Cluster,
-  type Environment,
   type OpenCluster,
 } from "./fixtures";
 
@@ -216,14 +215,16 @@ export function ClusterList({
 
 export function NewCluster({
   environment,
+  choices = environments,
+  colors,
   back,
 }: {
-  environment?: Environment;
+  environment?: string;
+  choices?: readonly string[];
+  colors?: ReadonlyMap<string, string>;
   back: () => void;
 }) {
-  const [selected, setSelected] = useState<Environment>(
-    environment ?? environments[0],
-  );
+  const [selected, setSelected] = useState(environment ?? choices[0]);
   return (
     <>
       <button
@@ -235,20 +236,25 @@ export function NewCluster({
       <h1>New cluster</h1>
       <section className={cn(styles.panel, "grid max-w-2xl gap-5 p-6")}>
         <h2>Cluster identity</h2>
-        <div className="grid gap-2">
-          Environment
-          <Dropdown
-            label="Environment"
-            value={selected}
-            options={environments}
-            onChange={setSelected}
-            dots={{
-              Production: "text-info",
-              Staging: "text-[var(--violet)]",
-              Development: "text-warn",
-            }}
-          />
-        </div>
+        {choices.length > 0 ? (
+          <div className="grid gap-2">
+            Environment
+            <Dropdown
+              label="Environment"
+              value={selected}
+              dotColor={(name) => colors?.get(name.toLowerCase())}
+              options={choices}
+              onChange={setSelected}
+              dots={{
+                Production: "text-info",
+                Staging: "text-[var(--violet)]",
+                Development: "text-warn",
+              }}
+            />
+          </div>
+        ) : (
+          <p className="text-muted">No environments configured.</p>
+        )}
         <label className="grid gap-2">
           Cluster name
           <input className={styles.control} placeholder="orders" />

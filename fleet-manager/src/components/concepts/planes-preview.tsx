@@ -145,15 +145,16 @@ function PlaneName({ plane }: { plane: Plane }) {
 }
 
 export function Planes({
+  items = planes,
   fleet,
   open,
   inspect,
-}: PlaneProps & { inspect: OpenPlane }) {
+}: PlaneProps & { inspect: OpenPlane; items?: Plane[] }) {
   return (
     <>
       <h1>Management planes</h1>
       <div className="grid items-start gap-5 @min-[790px]/content:grid-cols-2">
-        {planes.map((plane) => (
+        {items.map((plane) => (
           <section className={styles.panel} key={plane.name}>
             <button
               className="group flex w-full flex-wrap items-center gap-3 rounded-t-xl p-5 text-left hover:bg-panel-2/50"
@@ -351,7 +352,12 @@ export function PlanePage({
   open,
   fleet,
   component,
-}: PlaneProps & { plane: Plane; component?: string }) {
+  colors,
+}: PlaneProps & {
+  plane: Plane;
+  component?: string;
+  colors?: ReadonlyMap<string, string>;
+}) {
   const clusters = served(plane, fleet);
   return (
     <>
@@ -362,7 +368,11 @@ export function PlanePage({
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
           {[...new Set(clusters.map((c) => c.environment))].map((name) => (
-            <EnvironmentName key={name} name={name} />
+            <EnvironmentName
+              key={name}
+              name={name}
+              color={colors?.get(name.toLowerCase())}
+            />
           ))}
           <span>platform</span>
           <span>Camunda {plane.version}</span>

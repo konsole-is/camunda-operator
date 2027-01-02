@@ -12,6 +12,7 @@ type Props<T extends string> = {
   className?: string;
   hints?: Partial<Record<T, string>>;
   dots?: Partial<Record<T, string>>;
+  dotColor?: (option: string) => string | undefined;
 };
 
 export function Dropdown<T extends string>({
@@ -22,9 +23,23 @@ export function Dropdown<T extends string>({
   className,
   hints,
   dots,
+  dotColor,
 }: Props<T>) {
   const selected = useRef<HTMLDivElement>(null);
-  const dot = dots?.[value as T];
+  function marker(option: string) {
+    const color = dotColor?.(option);
+    const dot = color === "" ? "bg-muted" : dots?.[option as T];
+    if (!color && !dot) return null;
+    return (
+      <span
+        style={{ backgroundColor: color }}
+        className={cn(
+          "mr-2 inline-block size-2 shrink-0 rounded-full bg-current",
+          dot,
+        )}
+      />
+    );
+  }
   return (
     <Menu.Root
       modal={false}
@@ -40,15 +55,8 @@ export function Dropdown<T extends string>({
         aria-label={label + ", " + value}
         className={cn(styles.control, styles.trigger, className)}
       >
-        <span>
-          {dot && (
-            <span
-              className={cn(
-                "mr-2 inline-block size-2 rounded-full bg-current",
-                dot,
-              )}
-            />
-          )}
+        <span className="flex min-w-0 items-center text-left wrap-anywhere whitespace-normal">
+          {marker(value)}
           {value}
         </span>
         <ChevronDown size={15} />
@@ -75,14 +83,7 @@ export function Dropdown<T extends string>({
             >
               <div className="min-w-0 grow">
                 <span>
-                  {dots?.[option] && (
-                    <span
-                      className={cn(
-                        "mr-2 inline-block size-2 rounded-full bg-current",
-                        dots[option],
-                      )}
-                    />
-                  )}
+                  {marker(option)}
                   {option}
                 </span>
                 {hints?.[option] && (

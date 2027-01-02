@@ -36,10 +36,22 @@ export function Badge({ children, ok }: { children: ReactNode; ok: boolean }) {
   );
 }
 
-export function EnvironmentName({ name }: { name: Environment }) {
+export function EnvironmentName({
+  name,
+  color,
+}: {
+  name: Environment;
+  color?: string;
+}) {
   return (
     <span className="flex items-center gap-2">
-      <span className={cn("size-2 rounded-[2px]", envColor[name])} />
+      <span
+        style={{ backgroundColor: color }}
+        className={cn(
+          "size-2 rounded-[2px]",
+          color === "" ? "bg-muted" : envColor[name],
+        )}
+      />
       {name}
     </span>
   );
