@@ -21,7 +21,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"time"
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
@@ -57,8 +56,9 @@ type verifiedCA struct {
 	ca, leaf metav1.ObjectMeta
 }
 
-// clusterForApply keeps the last ownership check next to the cluster apply.
-// A recovery can lose its cluster while the public Secret is being published.
+// clusterForApply refreshes the contract in resolved and can publish the
+// public Secret. Check resolved.caFailure and resolved.caError even when
+// the cluster is safe to apply.
 func (r *Reconciler) clusterForApply(
 	ctx context.Context, server *components.Server, resolved *resolvedSpec,
 ) (derivedCluster, error) {
@@ -72,6 +72,9 @@ func (r *Reconciler) clusterForApply(
 	return r.clusterWithCA(ctx, server, resolved)
 }
 
+// clusterWithCA can publish the public Secret and sets the CA fields in resolved.
+// A nil error still allows a CA failure so suspension and archiving can proceed.
+// Report resolved.caFailure and return resolved.caError for retry.
 func (r *Reconciler) clusterWithCA(
 	ctx context.Context, server *components.Server, resolved *resolvedSpec,
 ) (derivedCluster, error) {
@@ -149,7 +152,7 @@ func (r *Reconciler) checkHeldCA(
 		return r.renewHeldCA(ctx, server, published, check.report)
 	}
 	// The withdrawal can succeed while the status write loses a conflict.
-	if matchesCAReference(published, nil) &&
+	if published.Spec.CASecretRef == nil &&
 		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		return nil
 	}
@@ -181,7 +184,7 @@ func (r *Reconciler) withdrawHeldCA(
 		stageHeldCA(server, failure)
 	}
 
-	if !matchesCAReference(published, nil) {
+	if published.Spec.CASecretRef != nil {
 		err = errors.Join(err, r.applyCAReference(ctx, published, nil))
 	}
 	return err
@@ -207,7 +210,7 @@ func (r *Reconciler) renewHeldCA(
 	if source.taken != "" {
 		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}
 	}
-	if !matchesCAReference(published, resolved.ca) {
+	if !ptr.Equal(published.Spec.CASecretRef, resolved.ca) {
 		if err := r.applyCAReference(ctx, published, resolved.ca); err != nil {
 			if resolved.caFailure == nil {
 				resolved.caFailure = &conditions.PreCheckFailure{
@@ -260,31 +263,16 @@ func stageHeldCA(server *components.Server, failure *conditions.PreCheckFailure)
 	}
 }
 
-// The CA manager owns only this reference. If it still owns a null field, a retry
-// must finish the withdrawal even though the typed reference already reads as nil.
-func matchesCAReference(published *v1.DatabaseServerConfig, ref *v1.LocalSecretKeyRef) bool {
-	if ref != nil || published.Spec.CASecretRef != nil {
-		return ptr.Equal(published.Spec.CASecretRef, ref)
-	}
-	return !slices.ContainsFunc(published.ManagedFields, func(entry metav1.ManagedFieldsEntry) bool {
-		return entry.Manager == string(caManager) && entry.Operation == metav1.ManagedFieldsOperationApply
-	})
-}
-
-// Omission alone leaves a co-owned CA in place. Apply null to withdraw trust,
-// then omit the field to remove it from the contract.
+// Omitting the field from an apply leaves it in place when another manager also owns it.
+// An explicit null withdraws it on the exact contract whose ownership we checked.
 func (r *Reconciler) applyCAReference(
 	ctx context.Context, published *v1.DatabaseServerConfig, ref *v1.LocalSecretKeyRef,
 ) error {
+	var value any
 	if ref != nil {
-		return r.applyContractFields(ctx, published, caManager, map[string]any{
-			"caSecretRef": map[string]any{"name": ref.Name, "key": ref.Key},
-		})
+		value = map[string]any{"name": ref.Name, "key": ref.Key}
 	}
-	if published.Spec.CASecretRef == nil {
-		return r.applyContractFields(ctx, published, caManager, nil)
-	}
-	return r.applyContractFields(ctx, published, caManager, map[string]any{"caSecretRef": nil}, nil)
+	return r.applyContractFields(ctx, published, caManager, map[string]any{"caSecretRef": value})
 }
 
 // Separate field managers let the provider update the CA and recovery capability independently.
@@ -292,32 +280,25 @@ func (r *Reconciler) applyContractFields(
 	ctx context.Context,
 	published *v1.DatabaseServerConfig,
 	manager client.FieldOwner,
-	specs ...map[string]any,
+	spec map[string]any,
 ) error {
-	version := published.ResourceVersion
-	for _, spec := range specs {
-		patch := &unstructured.Unstructured{Object: map[string]any{}}
-		if spec != nil {
-			patch.Object["spec"] = spec
-		}
-		patch.SetGroupVersionKind(v1.GroupVersion.WithKind(published.GetKind()))
-		patch.SetNamespace(published.Namespace)
-		patch.SetName(published.Name)
-		patch.SetUID(published.UID)
-		patch.SetResourceVersion(version)
-		if err := r.Apply(
-			ctx,
-			client.ApplyConfigurationFromUnstructured(patch),
-			manager,
-			client.ForceOwnership,
-		); err != nil {
-			return fmt.Errorf(
-				"updating DatabaseServerConfig %s: %w",
-				client.ObjectKeyFromObject(published),
-				err,
-			)
-		}
-		version = patch.GetResourceVersion()
+	patch := &unstructured.Unstructured{Object: map[string]any{"spec": spec}}
+	patch.SetGroupVersionKind(v1.GroupVersion.WithKind(published.GetKind()))
+	patch.SetNamespace(published.Namespace)
+	patch.SetName(published.Name)
+	patch.SetUID(published.UID)
+	patch.SetResourceVersion(published.ResourceVersion)
+	if err := r.Apply(
+		ctx,
+		client.ApplyConfigurationFromUnstructured(patch),
+		manager,
+		client.ForceOwnership,
+	); err != nil {
+		return fmt.Errorf(
+			"updating DatabaseServerConfig %s: %w",
+			client.ObjectKeyFromObject(published),
+			err,
+		)
 	}
 	return nil
 }

@@ -179,7 +179,7 @@ type DatabaseServerConfigSpec struct {
 	// CASecretRef names a Secret and key in this namespace with one or more
 	// public certificate authority (CA) certificates in PEM format. Supply it
 	// for an external server. Keep private keys out of the bundle.
-	// A managed server removes this field when it loses trust in its CA.
+	// A managed server sets this field to null when it loses trust in its CA.
 	// Without this reference the contract reports Ready=False.
 	// +structType=atomic
 	// +nullable

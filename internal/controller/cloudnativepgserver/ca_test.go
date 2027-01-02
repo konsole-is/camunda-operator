@@ -132,7 +132,7 @@ func expectCAWithdrawn(server *v1.DatabaseServer, original *v1.DatabaseServerCon
 		g.Expect(raw.GetUID()).To(Equal(original.UID))
 		g.Expect(metav1.IsControlledBy(raw, server)).To(BeTrue())
 		g.Expect(raw.GetAnnotations()).To(HaveKeyWithValue("example.com/retained", "keep"))
-		g.Expect(raw.Object["spec"]).NotTo(HaveKey("caSecretRef"))
+		g.Expect(raw.Object["spec"]).To(HaveKeyWithValue("caSecretRef", BeNil()))
 		g.Expect(publishedContract(g, server).Spec).To(Equal(expected))
 	}, timeout, interval).Should(Succeed())
 }
@@ -360,17 +360,6 @@ var _ = Describe("PostgreSQL server CA", func() {
 			Expect(result).To(Equal(ctrl.Result{}))
 		}
 		expectRetry()
-
-		By("interrupting withdrawal after the reference loses its name and key")
-		backupLists.onWithdrawal(func() { backupLists.refuseWithdrawal(server.Namespace) })
-		DeferCleanup(func() { backupLists.onWithdrawal(nil) })
-		backupLists.refuseWithdrawal("")
-		Eventually(func(g Gomega) {
-			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
-		}, timeout, interval).Should(Succeed())
-		expectRetry()
-		Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
-		Expect(conditionOf(server, v1.ConditionContractReady).Status).To(Equal(metav1.ConditionFalse))
 
 		backupLists.refuseWithdrawal("")
 		expectCAWithdrawn(server, original)
