@@ -32,10 +32,12 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/events"
+	"k8s.io/client-go/util/workqueue"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/manager"
@@ -172,6 +174,49 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	require.NoError(t, r.observeVersion(t.Context(), state))
 	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
+	assert.Equal(t, cluster.Name, state.Cluster)
+	assert.Equal(t, "recovered", state.SystemIdentifier)
+
+	state.Recovery.Cluster = cluster.Name
+	state.SystemIdentifier = ""
+	contract.Spec.Host = "orders-rw.shop.svc"
+	r = versionReconciler(versionClient(t, server, previous, cluster, contract))
+	var failure *conditions.PreCheckFailure
+	require.ErrorAs(t, r.observeVersion(t.Context(), state), &failure)
+	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+	assert.Equal(t, cluster.Name, state.Cluster)
+}
+
+// TestVersionRecoveryWithoutSource lets a recorded recovery finish after the old cluster disappears.
+func TestVersionRecoveryWithoutSource(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion = "17"
+	server.Status.Version = "17"
+	state := &components.Server{
+		DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first",
+		Recovery: &components.Recovery{RequestID: "rollback", Contract: server.Name, Cluster: "orders-r1"},
+	}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+		Status: cnpgv1.ClusterStatus{
+			Phase: cnpgv1.PhaseHealthy, ReadyInstances: 1, SystemID: "recovered",
+			PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17},
+		},
+	}
+	cluster.Name = state.Recovery.Cluster
+	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+	contract.Spec.Host = components.ReadWriteHost(state)
+	r := versionReconciler(versionClient(t, server, cluster, contract))
+	require.NoError(t, r.observeVersion(t.Context(), state))
+	require.Equal(t, server.Name, state.Cluster)
+	_, err := r.advanceRecovery(
+		t.Context(), state, contract, resolvedSpec{values: components.Resolved{Version: "17"}},
+		recordedRequest(state.Recovery), components.ArchiveRecord{},
+	)
+	require.NoError(t, err)
 	assert.Equal(t, cluster.Name, state.Cluster)
 	assert.Equal(t, "recovered", state.SystemIdentifier)
 }
@@ -500,7 +545,15 @@ func TestBootstrapAfterClaimRemoval(t *testing.T) {
 	assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), req.NamespacedName, &cluster)))
 
 	require.NoError(t, c.Delete(t.Context(), claim))
-	_, err = versionReconciler(c).Reconcile(t.Context(), req)
+	queue := workqueue.NewTypedRateLimitingQueue(workqueue.DefaultTypedControllerRateLimiter[ctrl.Request]())
+	defer queue.ShutDown()
+	r := versionReconciler(c)
+	r.enqueueForDataClaim().Delete(t.Context(), event.DeleteEvent{Object: claim}, queue)
+	require.Equal(t, 1, queue.Len())
+	retry, _ := queue.Get()
+	defer queue.Done(retry)
+	require.Equal(t, req, retry)
+	_, err = r.Reconcile(t.Context(), retry)
 	require.NoError(t, err)
 	require.NoError(t, c.Get(t.Context(), req.NamespacedName, &cluster))
 	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:17", cluster.Spec.ImageName)

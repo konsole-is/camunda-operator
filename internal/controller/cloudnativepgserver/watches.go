@@ -161,12 +161,17 @@ func (r *Reconciler) enqueueForDataClaim() handler.EventHandler {
 	return handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
 		cluster := o.GetLabels()[components.CNPGClusterNameLabel]
 		owner := o.GetLabels()[labels.DatabaseServerKey]
-		if cluster == "" && owner == "" {
-			return nil
-		}
-
 		return r.serversMatching(ctx, o.GetNamespace(), func(server *components.Server) bool {
-			return components.ClusterName(server) == cluster || owner == labels.OwnerName(server.Name)
+			if components.ClusterName(server) == cluster || owner == labels.OwnerName(server.Name) {
+				return true
+			}
+			for _, volume := range server.Volumes {
+				if volume.Name == o.GetName() {
+					return true
+				}
+			}
+
+			return false
 		})
 	})
 }

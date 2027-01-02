@@ -253,11 +253,15 @@ func (r *Reconciler) runningCluster(
 	if server.Status.InitialVersion == "" {
 		return nil, r.checkNewServer(ctx, server, cluster != nil)
 	}
-	if !cutOver(server) {
-		return nil, r.checkOtherClusters(ctx, server, "")
+	if active := server.Recovery; active != nil && active.CompletedAt == nil {
+		if cutOver(server) {
+			return nil, nil
+		}
+
+		return nil, r.checkOtherClusters(ctx, server, active.Cluster)
 	}
 
-	return nil, nil
+	return nil, r.checkOtherClusters(ctx, server, "")
 }
 
 func (r *Reconciler) clusterForContract(
@@ -282,13 +286,19 @@ func (r *Reconciler) clusterForContract(
 		return nil, nil
 	}
 	if ownedByServer(server, cluster) {
+		if !cluster.DeletionTimestamp.IsZero() && name != components.ClusterName(server) {
+			return nil, uncertainVersion("DatabaseServerConfig %q names a terminating cluster", contract.Name)
+		}
+
 		// The contract moves before the probe confirms the replacement.
 		// Without the recovery record, cleanup cannot tell which cluster to keep.
 		record := server.Recovery
 		if record != nil && record.Cluster != "" {
-			if record.Cluster == name && record.CompletedAt != nil && record.Result != v1.RecoveryResultCompleted {
+			recovered := record.Result == v1.RecoveryResultCompleted
+			namesReplacement := record.Cluster == name
+			if record.CompletedAt != nil && recovered != namesReplacement {
 				return nil, uncertainVersion(
-					"DatabaseServerConfig %q still names a failed recovery cluster",
+					"DatabaseServerConfig %q conflicts with the recovery outcome",
 					contract.Name,
 				)
 			}
