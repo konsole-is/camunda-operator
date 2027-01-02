@@ -81,6 +81,10 @@ func ParsePostgresCA(data []byte) ([]*x509.Certificate, error) {
 
 // Go checks extended key usage on the whole chain, including the root.
 func permitsServerAuth(root *x509.Certificate) bool {
+	if len(root.UnhandledCriticalExtensions) != 0 ||
+		root.PublicKeyAlgorithm == x509.UnknownPublicKeyAlgorithm || root.PublicKeyAlgorithm == x509.DSA {
+		return false
+	}
 	if len(root.ExtKeyUsage) == 0 && len(root.UnknownExtKeyUsage) == 0 {
 		return true
 	}
