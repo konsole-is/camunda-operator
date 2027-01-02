@@ -234,7 +234,12 @@ func TestVersionRecoveryWithoutSource(t *testing.T) {
 	cluster.Name = state.Recovery.Cluster
 	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 	contract.Spec.Host = components.ReadWriteHost(state)
-	r := versionReconciler(versionClient(t, server, cluster, contract))
+	c := versionClient(t, server, cluster, contract)
+	r := versionReconciler(c)
+	require.NoError(t, r.observeVersion(t.Context(), state))
+	require.Equal(t, server.Name, state.Cluster)
+	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "another-owner")}
+	require.NoError(t, c.Create(t.Context(), foreign))
 	require.NoError(t, r.observeVersion(t.Context(), state))
 	require.Equal(t, server.Name, state.Cluster)
 	_, err := r.advanceRecovery(

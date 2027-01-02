@@ -368,9 +368,9 @@ func (r *Reconciler) clusterForContract(
 		return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", name, server.Name)
 	}
 
-	// Either cluster can linger after a rollback and block the name guard.
-	// Only an active cutover still needs the contract to answer its request.
-	if name == components.ClusterName(server) && cutOver(server) {
+	// Recovery needs the contract to switch to a healthy replacement or
+	// answer a failed cutover before the name guard withdraws the endpoint.
+	if name == components.ClusterName(server) && server.Recovery != nil && server.Recovery.CompletedAt == nil {
 		return nil, nil
 	}
 
