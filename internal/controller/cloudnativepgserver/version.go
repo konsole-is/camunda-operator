@@ -218,11 +218,8 @@ func (r *Reconciler) recordAppliedIdentity(
 	// A guard can stop at the ServiceAccount before the cluster extractor runs.
 	// Recheck the live identity so archive and monitoring changes can still proceed.
 	if !ok && checked != nil && clusterErr == nil && !cutOver(server) {
-		ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionClusterReady)
-		if ready != nil && ready.Reason == string(component.GuardBlocked) {
-			_, err := r.confirmCACluster(ctx, server, checked)
-			return err
-		}
+		_, err := r.confirmCACluster(ctx, server, checked)
+		return err
 	}
 	if !ok || identifier == "" {
 		if clusterErr != nil || cutOver(server) || (checked != nil && checked.Status.SystemID != "") {

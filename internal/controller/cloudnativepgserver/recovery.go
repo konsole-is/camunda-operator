@@ -1255,6 +1255,7 @@ func hasRecoveryIdentity(cluster *cnpgv1.Cluster) bool {
 
 func verifyRecoveryCluster(server *components.Server, cluster *cnpgv1.Cluster, uid types.UID, systemID string) error {
 	if !ownedByServer(server, cluster) || !cluster.DeletionTimestamp.IsZero() || uid == "" || cluster.UID != uid ||
+		(cluster.Name == components.ClusterName(server) && server.ClusterUID != "" && cluster.UID != server.ClusterUID) ||
 		!hasRecoveryIdentity(cluster) || cluster.Status.SystemID != systemID {
 		return uncertainVersion("Cannot verify the identity or data directory of Cluster %q", cluster.Name)
 	}

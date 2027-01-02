@@ -27,6 +27,7 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -3303,7 +3304,7 @@ func TestRecoveryCAAfterCleanup(t *testing.T) {
 func TestRecoveryCALostUID(t *testing.T) {
 	t.Parallel()
 
-	for _, step := range []string{"cutover", "completed", "conflict at cutover"} {
+	for _, step := range []string{"cutover", "completed", "conflict at cutover", "held contract"} {
 		t.Run(step, func(t *testing.T) {
 			t.Parallel()
 
@@ -3312,7 +3313,7 @@ func TestRecoveryCALostUID(t *testing.T) {
 			if step != "completed" {
 				state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
 			}
-			if step == "conflict at cutover" {
+			if step == "conflict at cutover" || step == "held contract" {
 				state.ClusterUID = "saved"
 				state.Recovery.ClusterUID = "other"
 			} else {
@@ -3320,13 +3321,34 @@ func TestRecoveryCALostUID(t *testing.T) {
 			}
 			require.NoError(t, state.WriteStatus())
 			active.UID = "other"
-			c := versionClient(t, state.DatabaseServer, active, attempt.secret, attempt.ca, attempt.leaf)
+			objects := []client.Object{state.DatabaseServer, active, attempt.secret, attempt.ca, attempt.leaf}
+			if step == "held contract" {
+				attempt.contract.Spec.CASecretRef = nil
+				objects = append(objects, attempt.contract)
+			}
+			c := versionClient(t, objects...)
 			key := client.ObjectKeyFromObject(state.DatabaseServer)
 			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
 			require.NoError(t, err)
-			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
+			var published v1.DatabaseServerConfig
+			err = c.Get(t.Context(), key, &published)
+			if step == "held contract" {
+				require.NoError(t, err)
+				assert.Nil(t, published.Spec.CASecretRef)
+			} else {
+				assert.True(t, apierrors.IsNotFound(err))
+			}
 			var server v1.DatabaseServer
 			require.NoError(t, c.Get(t.Context(), key, &server))
+			if step == "held contract" {
+				assertWithdrawalCondition(
+					t,
+					&server,
+					v1.ConditionContractReady,
+					metav1.ConditionFalse,
+					v1.ReasonPostgresVersionUncertain,
+				)
+			}
 			assertWithdrawalCondition(
 				t,
 				&server,
@@ -3502,4 +3524,46 @@ func TestVersionOwnershipBeforeStartup(t *testing.T) {
 			assert.Equal(t, "postgres:17", claimed.Spec.ImageName)
 		})
 	}
+}
+
+// TestVersionBlockedServiceAccount keeps independent maintenance running after the grace period expires.
+func TestVersionBlockedServiceAccount(t *testing.T) {
+	t.Parallel()
+
+	server := versionServer()
+	server.Status.InitialVersion, server.Status.Version = "17", "17"
+	server.Status.Conditions = []metav1.Condition{{
+		Type: v1.ConditionClusterReady, Status: metav1.ConditionFalse, Reason: string(component.GuardBlocked),
+		LastTransitionTime: metav1.NewTime(time.Now().Add(-time.Hour)),
+	}}
+	cluster := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17", Instances: 1},
+		Status:     cnpgv1.ClusterStatus{SystemID: "original", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
+	}
+	cluster.UID = "source"
+	state := &components.Server{DatabaseServer: server, Cluster: server.Name}
+	ca, leaf, _ := recoveryCertificates(t, server, cluster)
+	secret := recoveryTestSecret(&v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)})
+	secret.Name = components.SuperuserSecretName(state)
+	account := &corev1.ServiceAccount{ObjectMeta: foreignClusterMeta(server, "another-owner")}
+	account.Name = components.ServiceAccountName(server)
+	monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(server)}
+	monitor.Name, monitor.UID = components.PodMonitorName(state), "monitor"
+	monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: cluster.Name}
+
+	c := versionClient(t, server, cluster, account, monitor, ca, leaf, secret)
+	r := versionReconciler(c)
+	r.GracePeriods.Datastore = 30 * time.Minute
+	key := client.ObjectKeyFromObject(server)
+	_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	for _, kind := range []string{v1.ConditionClusterReady, v1.ConditionReady} {
+		assertWithdrawalCondition(t, server, kind, metav1.ConditionFalse, string(component.Down))
+	}
+	assert.True(
+		t,
+		apierrors.IsNotFound(c.Get(t.Context(), client.ObjectKeyFromObject(monitor), &monitoringv1.PodMonitor{})),
+	)
 }
