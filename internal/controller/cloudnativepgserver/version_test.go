@@ -1332,6 +1332,17 @@ func TestVersionForeignClusterWithdrawsContract(t *testing.T) {
 func TestVersionWithdrawalFailure(t *testing.T) {
 	t.Parallel()
 
+	for _, target := range []types.UID{"PodMonitor", "DatabaseServerConfig"} {
+		t.Run(string(target), func(t *testing.T) {
+			t.Parallel()
+			testWithdrawalFailure(t, target)
+		})
+	}
+}
+
+func testWithdrawalFailure(t *testing.T, target types.UID) {
+	t.Helper()
+
 	server := versionServer()
 	server.Generation = 3
 	server.Status.InitialVersion = "17"
@@ -1350,11 +1361,13 @@ func TestVersionWithdrawalFailure(t *testing.T) {
 	monitor := &monitoringv1.PodMonitor{ObjectMeta: ownedClusterMeta(server)}
 	monitor.Name = components.PodMonitorName(state)
 	monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
+	monitor.UID = "PodMonitor"
+	contract.UID = "DatabaseServerConfig"
 	c := versionClient(t, server, foreign, contract, schedule, monitor)
-	failure := apierrors.NewServiceUnavailable("monitoring unavailable")
+	failure := apierrors.NewServiceUnavailable("delete unavailable")
 	blocked := interceptor.NewClient(c, interceptor.Funcs{
 		Delete: func(ctx context.Context, writer client.WithWatch, obj client.Object, opts ...client.DeleteOption) error {
-			if _, ok := obj.(*monitoringv1.PodMonitor); ok {
+			if obj.GetUID() == target {
 				return failure
 			}
 			return writer.Delete(ctx, obj, opts...)
@@ -1366,17 +1379,24 @@ func TestVersionWithdrawalFailure(t *testing.T) {
 	monitorKey := client.ObjectKeyFromObject(monitor)
 	req := ctrl.Request{NamespacedName: key}
 	require.NoError(t, c.Get(ctx, key, foreign))
+	generation := server.Generation
 	result, err := versionReconciler(blocked).Reconcile(ctx, req)
 	require.ErrorIs(t, err, failure)
 	assert.Zero(t, result)
 	require.NoError(t, c.Get(ctx, key, server))
+	assert.Equal(t, generation, server.Generation)
 	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 	require.NotNil(t, ready)
 	assert.Equal(t, server.Generation, ready.ObservedGeneration)
 	assert.Equal(t, metav1.ConditionFalse, ready.Status)
 	assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
-	require.NoError(t, c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{}))
+	monitorErr := c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})
+	if target == monitor.UID {
+		require.NoError(t, monitorErr)
+	} else {
+		assert.True(t, apierrors.IsNotFound(monitorErr))
+	}
 	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
 
 	result, err = versionReconciler(c).Reconcile(ctx, req)
