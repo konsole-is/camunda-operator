@@ -1,9 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";import{t}from"./jsx-runtime-CGaD2xCj.js";function e({namespace:n,serviceName:t,externalUrl:e}){return e?(0,r.jsxs)(`p`,{className:`text-sm [overflow-wrap:anywhere]`,children:[`People open the fleet manager at`,` `,(0,r.jsx)(`a`,{href:e,className:`text-info underline underline-offset-2`,children:e}),` `,`and sign in there.`]}):(0,r.jsxs)(`div`,{className:`space-y-2 text-sm`,children:[(0,r.jsx)(`pre`,{className:`rounded-md bg-panel-2 px-3 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]`,children:(0,r.jsx)(`code`,{className:`font-mono text-xs text-text`,children:`kubectl -n ${n} port-forward service/${t??`<fleet manager Service>`} 3000:3000`})}),(0,r.jsx)(`p`,{className:`text-muted`,children:`Then open http://localhost:3000.`})]})}var r;function i(){return(i=n((()=>{r=t()})))()}var a,o,s,c,l;function u(){return(u=n((()=>{i(),a={title:`setup/AccessSection`,component:e,args:{namespace:`camunda-system`}},o={name:`With the Service name`,args:{serviceName:`camunda-operator-fleet-manager`}},s={name:`Without the Service name`},c={name:`With login`,args:{externalUrl:`https://fleet.example.com`}},l=[`WithTheServiceName`,`WithoutTheServiceName`,`WithLogin`],o.parameters={...o.parameters,docs:{...o.parameters?.docs,source:{originalSource:`{
-  name: "With the Service name",
-  args: { serviceName: "camunda-operator-fleet-manager" },
-}`,...o.parameters?.docs?.source}}},s.parameters={...s.parameters,docs:{...s.parameters?.docs,source:{originalSource:`{
-  name: "Without the Service name",
-}`,...s.parameters?.docs?.source}}},c.parameters={...c.parameters,docs:{...c.parameters?.docs,source:{originalSource:`{
-  name: "With login",
-  args: { externalUrl: "https://fleet.example.com" },
-}`,...c.parameters?.docs?.source}}}})))()}u();export{c as WithLogin,o as WithTheServiceName,s as WithoutTheServiceName,l as __namedExportsOrder,a as default};
