@@ -249,12 +249,7 @@ func (r *Reconciler) checkNewServer(ctx context.Context, server *components.Serv
 		_, explicit := occupant.Annotations[components.InitialVersionExplicitAnnotation]
 		_, confirmed := occupant.Annotations[components.ConfirmedVersionAnnotation]
 		if initial || explicit || confirmed {
-			message := components.ClusterTakenMessage(occupant.Name, metav1.GetControllerOf(occupant))
-
-			return &foreignEndpoint{
-				PreCheckFailure: &conditions.PreCheckFailure{Reason: v1.ReasonClusterTaken, Message: message},
-				cluster:         occupant.Name,
-			}
+			return takenEndpoint(occupant, nil)
 		}
 
 		return nil
@@ -393,18 +388,31 @@ func (r *Reconciler) runningCluster(
 		(controlled || server.Status.InitialVersion == "" || (cluster == nil && server.Status.Version == "")) {
 		return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
 	}
+
+	return nil, r.checkUnpublishedCluster(ctx, server, cluster)
+}
+
+func (r *Reconciler) checkUnpublishedCluster(
+	ctx context.Context,
+	server *components.Server,
+	occupant *cnpgv1.Cluster,
+) error {
+	// A schedule or monitor can outlive the contract while the old cluster terminates.
+	if occupant != nil && server.Recovery != nil && server.Recovery.CompletedAt != nil {
+		return takenEndpoint(occupant, nil)
+	}
 	if server.Status.InitialVersion == "" {
-		return nil, r.checkNewServer(ctx, server, cluster)
+		return r.checkNewServer(ctx, server, occupant)
 	}
 	if active := server.Recovery; active != nil && active.CompletedAt == nil {
 		if cutOver(server) {
-			return nil, nil
+			return nil
 		}
 
-		return nil, r.checkOtherClusters(ctx, server, active.Cluster)
+		return r.checkOtherClusters(ctx, server, active.Cluster)
 	}
 
-	return nil, r.checkOtherClusters(ctx, server, "")
+	return r.checkOtherClusters(ctx, server, "")
 }
 
 func recordedClusterIsCurrent(server *components.Server, cluster *cnpgv1.Cluster) bool {
@@ -498,15 +506,24 @@ func (r *Reconciler) clusterForContract(
 		return nil, nil
 	}
 
-	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
 	if server.Status.InitialVersion != "" && name == components.ClusterName(server) {
-		failure = &conditions.PreCheckFailure{
-			Reason:  v1.ReasonClusterTaken,
-			Message: components.ClusterTakenMessage(name, metav1.GetControllerOf(cluster)),
-		}
+		return nil, takenEndpoint(cluster, contracts)
 	}
 
+	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
+
 	return nil, &foreignEndpoint{PreCheckFailure: failure, contracts: contracts, cluster: name}
+}
+
+func takenEndpoint(cluster *cnpgv1.Cluster, contracts []v1.DatabaseServerConfig) *foreignEndpoint {
+	return &foreignEndpoint{
+		PreCheckFailure: &conditions.PreCheckFailure{
+			Reason:  v1.ReasonClusterTaken,
+			Message: components.ClusterTakenMessage(cluster.Name, metav1.GetControllerOf(cluster)),
+		},
+		contracts: contracts,
+		cluster:   cluster.Name,
+	}
 }
 
 func (r *Reconciler) withdrawForeignEndpoint(

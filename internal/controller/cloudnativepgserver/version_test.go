@@ -1654,14 +1654,21 @@ func TestVersionForeignReplacement(t *testing.T) {
 	t.Parallel()
 
 	for _, tc := range []struct {
-		result   v1.RecoveryResult
-		active   string
-		retiring string
+		result      v1.RecoveryResult
+		active      string
+		retiring    string
+		hasContract bool
 	}{
-		{v1.RecoveryResultCompleted, "orders-r1", "orders"},
-		{v1.RecoveryResultFailed, "orders", "orders-r1"},
+		{v1.RecoveryResultCompleted, "orders-r1", "orders", true},
+		{v1.RecoveryResultFailed, "orders", "orders-r1", true},
+		{v1.RecoveryResultCompleted, "orders-r1", "orders", false},
+		{v1.RecoveryResultFailed, "orders", "orders-r1", false},
 	} {
-		t.Run(string(tc.result), func(t *testing.T) {
+		name := string(tc.result)
+		if !tc.hasContract {
+			name += " without contract"
+		}
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			server := versionServer()
@@ -1691,10 +1698,18 @@ func TestVersionForeignReplacement(t *testing.T) {
 			monitor.Name = components.PodMonitorName(state)
 			monitor.Spec.Selector.MatchLabels = map[string]string{components.CNPGClusterNameLabel: state.Cluster}
 
-			c := versionClient(t, server, retiring, foreign, contract, schedule, monitor)
+			objects := []client.Object{server, retiring, foreign, schedule, monitor}
+			if tc.hasContract {
+				objects = append(objects, contract)
+			}
+			c := versionClient(t, objects...)
 			key := client.ObjectKeyFromObject(server)
 			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
 			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, server))
+			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+			require.NotNil(t, ready)
+			assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
 			monitorKey := client.ObjectKeyFromObject(monitor)
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), monitorKey, &monitoringv1.PodMonitor{})))
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
@@ -1705,6 +1720,7 @@ func TestVersionForeignReplacement(t *testing.T) {
 				),
 			)
 			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(foreign), &cnpgv1.Cluster{}))
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(retiring), &cnpgv1.Cluster{}))
 		})
 	}
 }
