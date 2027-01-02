@@ -51,20 +51,31 @@ export function notifications(
   return [...management, ...clusters].sort((a, b) => a.priority - b.priority);
 }
 export type Notice = ReturnType<typeof notifications>[number];
-type OpenNotice = (item: Notice) => void;
-export type AttentionProps = {
-  show: OpenNotice;
-  items: Notice[];
+export type NoticeFields = Pick<
+  Notice,
+  | "title"
+  | "detail"
+  | "subject"
+  | "scope"
+  | "icon"
+  | "color"
+  | "priority"
+  | "age"
+>;
+type OpenNotice<T> = (item: T) => void;
+export type AttentionProps<T extends NoticeFields = Notice> = {
+  show: OpenNotice<T>;
+  items: T[];
   viewAll: () => void;
 };
 
-function NoticeRow({
+function NoticeRow<T extends NoticeFields>({
   item,
   show,
   full = false,
 }: {
-  show: OpenNotice;
-  item: Notice;
+  show: OpenNotice<T>;
+  item: T;
   full?: boolean;
 }) {
   return (
@@ -118,7 +129,11 @@ function NoticeRow({
     </button>
   );
 }
-export function Attention({ items, viewAll, show }: AttentionProps) {
+export function Attention<T extends NoticeFields>({
+  items,
+  viewAll,
+  show,
+}: AttentionProps<T>) {
   return (
     <section
       aria-label="Needs attention"
@@ -156,13 +171,13 @@ export function Attention({ items, viewAll, show }: AttentionProps) {
 }
 
 const pageSize = 6;
-export function Notifications({
+export function Notifications<T extends NoticeFields>({
   items,
   show,
   back,
 }: {
-  show: OpenNotice;
-  items: Notice[];
+  show: OpenNotice<T>;
+  items: T[];
   back: () => void;
 }) {
   const [query, search] = useState("");

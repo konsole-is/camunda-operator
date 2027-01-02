@@ -1,0 +1,546 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Box,
+  Clock3,
+  GitBranch,
+  LayoutDashboard,
+  Network,
+  PanelLeft,
+  Settings2,
+  X,
+} from "lucide-react";
+import { returnPath } from "@/lib/auth/return-path";
+import { Logo } from "../fleet/logo";
+import { cn } from "@/lib/utils";
+import {
+  Account,
+  Breadcrumbs,
+  Navigation,
+  SignIn,
+  WorkspaceLink,
+  useWorkspaceTheme,
+  type WorkspaceRole,
+} from "./workspace-navigation";
+import { environments, clusters, busyFleet, type Cluster } from "./fixtures";
+import { PlanePage, Planes, planes, type Plane } from "./planes-preview";
+import {
+  WorkspaceFleet,
+  clusterPath,
+  identity,
+  sampleFleet,
+} from "./workspace-fleet";
+import { Setup } from "./workspace-setup";
+import styles from "./dashboard.module.css";
+import workspace from "./workspace.module.css";
+
+export const scenarios = [
+  "Normal",
+  "Loading",
+  "Unreadable",
+  "Stale",
+  "Empty",
+  "Quiet",
+  "Busy",
+  "Partial",
+  "No environments",
+  "Git",
+  "Expired",
+  "Conflict",
+  "Read only",
+] as const;
+export type Scenario = (typeof scenarios)[number];
+type Props = {
+  initialPath?: string;
+  role?: WorkspaceRole;
+  scenario?: Scenario;
+  collapsed?: boolean;
+  palette?: "Graphite" | "Navy";
+  renderPage?: (path: string) => ReactNode;
+};
+
+function route(initialPath: string) {
+  const hash = window.location.hash.slice(1);
+  return hash.startsWith("/fleet") ||
+    hash.startsWith("/setup") ||
+    hash.startsWith("/auth/")
+    ? hash
+    : initialPath;
+}
+
+function PlanesPreview({
+  path,
+  component,
+  scenario,
+  navigate,
+}: {
+  path: string;
+  component?: string;
+  scenario: Scenario;
+  navigate: (path: string) => void;
+}) {
+  const fleet = scenario === "Busy" ? busyFleet : clusters;
+  const open = (row: Cluster) => navigate(clusterPath(row));
+  const inspect = (plane: Plane, component?: string) =>
+    navigate(
+      "/fleet/planes/platform/" +
+        plane.name +
+        (component ? "?component=" + component : ""),
+    );
+  const plane = planes.find(
+    (item) => path === "/fleet/planes/platform/" + item.name,
+  );
+  if (!plane) return <Planes fleet={fleet} open={open} inspect={inspect} />;
+  return (
+    <>
+      <WorkspaceLink
+        href="/fleet/planes"
+        className="min-h-7 text-muted hover:text-text"
+      >
+        Back to management planes
+      </WorkspaceLink>
+      <PlanePage
+        plane={plane}
+        open={open}
+        fleet={fleet}
+        component={component}
+      />
+    </>
+  );
+}
+
+function Banners({ scenario }: { scenario: Scenario }) {
+  if (scenario === "Expired")
+    return (
+      <div
+        role="alert"
+        className={cn(styles.panel, "flex flex-wrap items-center gap-3 p-4")}
+      >
+        <Clock3 size={18} className="text-warn" />
+        <div className="min-w-40 flex-1">
+          <strong>Your session ended</strong>
+          <p className="text-muted">
+            Your edits stay here. Sign in on the new tab, then return to this
+            page.
+          </p>
+        </div>
+        <a
+          href="#/auth/signed-in"
+          target="_blank"
+          rel="noreferrer"
+          className={styles.control}
+        >
+          Open sign-in
+        </a>
+      </div>
+    );
+  if (scenario !== "Git") return null;
+  return (
+    <section className={cn(styles.panel, "flex items-start gap-3 p-4")}>
+      <GitBranch size={18} className="mt-0.5 shrink-0 text-info" />
+      <div>
+        <h2>Waiting for GitOps to apply</h2>
+        <p className="mt-1 text-[13px] text-muted">
+          <code>fleet/team-a/camundaclusterclaims/orders.yaml</code> · Pushed 2
+          min ago
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Workspace renders sample pages inside the Graphite preview. Pass an app
+ * path as initialPath. Return a page from renderPage for each path your
+ * story supplies and null to use the built-in examples for other paths.
+ */
+export function Workspace({
+  initialPath = "/fleet",
+  scenario = "Normal",
+  role = "admin",
+  collapsed = false,
+  palette = "Graphite",
+  renderPage,
+}: Props) {
+  const standalone =
+    new URLSearchParams(window.location.search).get("viewMode") === "story";
+  const [url, setUrl] = useState(() =>
+    standalone ? route(initialPath) : initialPath,
+  );
+  const [pathname, query] = url.split("?");
+  const params = new URLSearchParams(query);
+  const denied = role === "cluster-manager" && pathname.startsWith("/setup");
+  const path = denied
+    ? "/fleet/no-access"
+    : pathname === "/"
+      ? "/fleet"
+      : pathname;
+  const [sample, setSample] = useState(scenario);
+  const rows = sampleFleet(sample);
+  const available = !(
+    ["Unreadable", "Loading", "Stale"] as Scenario[]
+  ).includes(sample);
+  const [pins, setPins] = useState(["team-orders/orders", "team-old/archive"]);
+  function togglePin(id: string) {
+    setPins((prev) =>
+      prev.includes(id) ? prev.filter((pin) => pin !== id) : [...prev, id],
+    );
+  }
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [hidden, hide] = useState(collapsed);
+  const { scheme, theme } = useWorkspaceTheme();
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const rail = useRef<HTMLElement>(null);
+  const prev = useRef(url);
+  useEffect(() => {
+    if (!standalone) return;
+    const back = () => {
+      setMobileOpen(false);
+      setUrl(route(initialPath));
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [initialPath, standalone]);
+  useEffect(() => {
+    if (prev.current === url) return;
+    prev.current = url;
+    root.current?.querySelector("main")?.focus({ preventScroll: true });
+    root.current?.scrollIntoView?.({ block: "start" });
+  }, [url]);
+  function navigate(next: string) {
+    if (standalone && next !== url)
+      window.history.pushState(null, "", "#" + next);
+    setMobileOpen(false);
+    if (next === url) root.current?.querySelector("main")?.focus();
+    setUrl(next);
+  }
+  const mobile = () => (root.current?.clientWidth ?? 0) < 1024;
+  function close() {
+    setMobileOpen(false);
+    toggle.current?.focus();
+  }
+  const admin = role !== "cluster-manager";
+  const isSetup = path.startsWith("/setup");
+  const isPlanes = path.startsWith("/fleet/planes");
+  const scope = params.get("environment") ?? "";
+  const isPinned = pins.some((pin) => path === "/fleet/clusters/" + pin);
+  const title =
+    path === "/setup"
+      ? "Setup"
+      : isPlanes
+        ? "Management planes"
+        : path === "/fleet/no-access"
+          ? "Access denied"
+          : path === "/fleet/attention"
+            ? "Needs attention"
+            : path === "/fleet/clusters/new"
+              ? "New cluster"
+              : path.startsWith("/fleet/clusters/")
+                ? path.split("/").at(-1)!
+                : scope || "Fleet overview";
+  const signIn = path.startsWith("/auth/") && role !== "local";
+  const status =
+    sample === "Stale"
+      ? "Disconnected"
+      : sample === "Loading"
+        ? "Connecting"
+        : sample === "Unreadable"
+          ? "Unavailable"
+          : sample === "Expired"
+            ? "Session ended"
+            : sample === "Partial"
+              ? "Partial data"
+              : "Live";
+  function content() {
+    if (path === "/fleet/no-access")
+      return (
+        <div
+          className={cn(
+            styles.panel,
+            "grid max-w-xl justify-items-start gap-4 p-6",
+          )}
+        >
+          <h1>Setup is for admins</h1>
+          <p>
+            As a cluster manager, you can manage clusters and management planes.
+            Ask an admin to change Setup.
+          </p>
+          <WorkspaceLink href="/fleet" className={styles.primary}>
+            Go to Fleet
+          </WorkspaceLink>
+        </div>
+      );
+    const custom = renderPage?.(path);
+    if (custom != null) return custom;
+    if (isSetup)
+      return (
+        <Setup
+          path={path}
+          scenario={sample}
+          local={role === "local"}
+          retry={() => setSample("Normal")}
+        />
+      );
+    if (isPlanes)
+      return (
+        <PlanesPreview
+          component={params.get("component") ?? undefined}
+          path={path}
+          scenario={sample}
+          navigate={navigate}
+        />
+      );
+    return (
+      <WorkspaceFleet
+        key={scope}
+        rows={rows}
+        path={path}
+        scope={scope}
+        scenario={sample}
+        pins={pins}
+        togglePin={togglePin}
+        retry={() => setSample("Normal")}
+      />
+    );
+  }
+  return (
+    <Navigation value={navigate}>
+      <div
+        ref={root}
+        className={cn(
+          styles.dashboard,
+          workspace.root,
+          "@container text-sm wrap-anywhere",
+        )}
+        data-palette={palette}
+        style={{ colorScheme: scheme }}
+      >
+        {signIn ? (
+          <SignIn
+            path={path}
+            theme={theme}
+            returnTo={returnPath(params.get("return"))}
+          />
+        ) : (
+          <div className="min-h-dvh @min-[1024px]:flex">
+            <div
+              className={cn(
+                styles.rail,
+                "shrink-0",
+                mobileOpen ? "block" : "hidden",
+                hidden ? "@min-[1024px]:hidden" : "@min-[1024px]:block",
+              )}
+            >
+              <aside
+                ref={rail}
+                className={styles.sidebar}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape" && mobile()) close();
+                }}
+              >
+                <div
+                  className={cn(
+                    styles.brand,
+                    "flex min-h-17 items-center justify-between pl-2",
+                  )}
+                >
+                  <Logo />
+                  <button
+                    className={cn(
+                      styles.icon,
+                      "@min-[1024px]:absolute @min-[1024px]:invisible",
+                    )}
+                    aria-label="Close navigation"
+                    onClick={close}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+                <nav aria-label="Workspace" className="space-y-1">
+                  <WorkspaceLink
+                    className={styles.nav}
+                    href="/fleet"
+                    aria-current={
+                      !scope &&
+                      !isPinned &&
+                      !isSetup &&
+                      !isPlanes &&
+                      path !== "/fleet/no-access"
+                        ? "page"
+                        : undefined
+                    }
+                  >
+                    <LayoutDashboard size={17} />
+                    Fleet overview
+                  </WorkspaceLink>
+                  <WorkspaceLink
+                    className={styles.nav}
+                    href="/fleet/planes"
+                    aria-current={isPlanes ? "page" : undefined}
+                  >
+                    <Network size={17} />
+                    Management planes
+                  </WorkspaceLink>
+                  {admin && (
+                    <WorkspaceLink
+                      className={styles.nav}
+                      href="/setup"
+                      aria-current={isSetup ? "page" : undefined}
+                    >
+                      <Settings2 size={17} />
+                      Setup
+                    </WorkspaceLink>
+                  )}
+                </nav>
+                {sample !== "No environments" && (
+                  <nav aria-label="Environments">
+                    <p className={workspace.caption}>Environments</p>
+                    {[...environments, "No environment"].map((name) => (
+                      <WorkspaceLink
+                        key={name}
+                        href={"/fleet?environment=" + encodeURIComponent(name)}
+
+                        className={styles.nav}
+                        aria-current={
+                          scope === name && !isPinned ? "page" : undefined
+                        }
+                      >
+                        <span
+                          className={cn(
+                            "size-2 rounded-[2px]",
+                            name === "Production"
+                              ? "bg-info"
+                              : name === "Staging"
+                                ? "bg-[var(--violet)]"
+                                : name === "Development"
+                                  ? "bg-warn"
+                                  : "bg-muted",
+                          )}
+                        />
+                        {name}{" "}
+                        {available && (
+                          <span className="ml-auto text-xs">
+                            {
+                              rows.filter((row) => row.environment === name)
+                                .length
+                            }
+                          </span>
+                        )}
+                      </WorkspaceLink>
+                    ))}
+                  </nav>
+                )}
+                {pins.length > 0 && (
+                  <nav aria-label="Pinned clusters">
+                    <p className={workspace.caption}>Pinned clusters</p>
+                    {pins.map((id) => {
+                      const row = rows.find((row) => identity(row) === id);
+                      return available && row ? (
+                        <WorkspaceLink
+                          key={id}
+                          href={clusterPath(row)}
+
+                          className={styles.nav}
+                          aria-current={
+                            clusterPath(row) === path ? "page" : undefined
+                          }
+                        >
+                          <Box size={16} className="shrink-0" />
+                          <span>{id}</span>
+                        </WorkspaceLink>
+                      ) : (
+                        <div
+                          key={id}
+                          className="flex items-center justify-between pl-3 text-xs text-muted"
+                        >
+                          <span>
+                            {id}
+                            <br />
+                            Unavailable
+                          </span>
+                          <button
+                            aria-label={"Remove pin " + id}
+                            className={styles.icon}
+                            onClick={() => togglePin(id)}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </nav>
+                )}
+                <div className="mt-auto border-t border-divider px-3 pt-4 text-muted">
+                  {role === "local"
+                    ? "Login off"
+                    : admin
+                      ? "Alex Morgan"
+                      : "Jamie Sun"}
+                  <p className="font-medium text-text">
+                    {admin ? "Administrator" : "Cluster manager"}
+                  </p>
+                </div>
+              </aside>
+            </div>
+            <div className="min-w-0 grow">
+              <header className="flex min-h-15 flex-wrap items-center gap-2 border-b border-border px-3 py-2 @min-[650px]:gap-3 @min-[650px]:px-6">
+                <button
+                  ref={toggle}
+                  aria-label="Toggle navigation"
+                  className={styles.icon}
+                  onClick={() => {
+                    if (!mobile()) {
+                      hide(!hidden);
+                      if (hidden)
+                        requestAnimationFrame(() =>
+                          rail.current
+                            ?.querySelector<HTMLElement>("a")
+                            ?.focus(),
+                        );
+                      return;
+                    }
+                    if (mobileOpen) {
+                      close();
+                      return;
+                    }
+                    setMobileOpen(true);
+                    requestAnimationFrame(() =>
+                      (
+                        rail.current?.querySelector<HTMLElement>(
+                          "a[aria-current]",
+                        ) ?? rail.current?.querySelector<HTMLElement>("a")
+                      )?.focus(),
+                    );
+                  }}
+                >
+                  <PanelLeft size={17} />
+                </button>
+                <Breadcrumbs path={path} title={title} />
+                <span className="flex items-center gap-1.5 text-xs text-muted">
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      status === "Live" ? "bg-ok" : "bg-warn",
+                    )}
+                  />
+                  {status}
+                </span>
+                {theme}
+                <Account role={role} />
+              </header>
+              <main
+                tabIndex={-1}
+                className="mx-auto max-w-[1480px] px-4 py-6 @min-[640px]:px-8 @min-[1250px]:px-10 @min-[1250px]:py-8"
+              >
+                <div className="@container/content flex flex-col gap-5">
+                  <Banners scenario={sample} />
+                  {content()}
+                </div>
+              </main>
+            </div>
+          </div>
+        )}
+      </div>
+    </Navigation>
+  );
+}
