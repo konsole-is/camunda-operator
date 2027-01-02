@@ -15,7 +15,8 @@
             "name": "spec",
             "required": true,
             "type": {
-              "name": "EnvSpec"
+              "name": "EnvSpec",
+              "declared": "S"
             },
             "description": "",
             "defaultValue": null,
@@ -89,7 +90,8 @@
               }
             ]
           }
-        }
+        },
+        "typeParams": "S extends EnvSpec"
       },
       "argTypes": {
         "spec": {
