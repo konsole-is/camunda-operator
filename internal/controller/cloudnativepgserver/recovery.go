@@ -392,16 +392,7 @@ func (r *Reconciler) recoveredClusterOf(
 		)
 	}
 	if !ownedByServer(server, &candidate) {
-		r.EventRecorder.Eventf(
-			server.DatabaseServer,
-			nil,
-			corev1.EventTypeWarning,
-			eventReasonRecoveryClusterNotOwned,
-			eventActionRecover,
-			"DatabaseServerConfig %s names the cluster %q, which this server does not own. The "+
-				"server keeps running from %q",
-			client.ObjectKeyFromObject(contract), name, components.ClusterName(server),
-		)
+		r.recordForeignRecoveryCluster(server, contract, name)
 
 		return nil, nil
 	}
@@ -414,6 +405,22 @@ func (r *Reconciler) recoveredClusterOf(
 	}
 
 	return &candidate, nil
+}
+
+func (r *Reconciler) recordForeignRecoveryCluster(
+	server *components.Server,
+	contract *v1.DatabaseServerConfig,
+	name string,
+) {
+	r.EventRecorder.Eventf(
+		server.DatabaseServer,
+		nil,
+		corev1.EventTypeWarning,
+		eventReasonRecoveryClusterNotOwned,
+		eventActionRecover,
+		"DatabaseServerConfig %s names Cluster %q, which this server does not own. The server will not switch from %q",
+		client.ObjectKeyFromObject(contract), name, components.ClusterName(server),
+	)
 }
 
 // republishRecoveryOutcome publishes the recorded answer on the contract when

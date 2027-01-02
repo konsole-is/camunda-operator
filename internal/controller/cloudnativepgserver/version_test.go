@@ -650,6 +650,37 @@ func TestVersionStaleRecoveryAnswer(t *testing.T) {
 		assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
 		assert.Equal(t, current.Name, saved.Cluster)
 	})
+	t.Run("withdrawing a foreign recovery endpoint warns once", func(t *testing.T) {
+		t.Parallel()
+
+		saved := &components.Server{
+			DatabaseServer: versionServer(), Cluster: current.Name, SystemIdentifier: current.Status.SystemID,
+		}
+		saved.Status.InitialVersion = "17"
+		saved.Status.Version = "17"
+		require.NoError(t, saved.WriteStatus())
+		foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(saved.DatabaseServer, "other-server")}
+		foreign.Name = "orders-r9"
+		published := contract.DeepCopy()
+		published.Spec.Host = "orders-r9-rw.shop.svc"
+		published.Finalizers = []string{"test.example.org/hold"}
+		c := versionClient(t, saved.DatabaseServer, current, foreign, published)
+		recorder := events.NewFakeRecorder(4)
+		r := versionReconciler(c)
+		r.EventRecorder = recorder
+		key := client.ObjectKeyFromObject(saved.DatabaseServer)
+		for range 2 {
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, published))
+			require.NotNil(t, published.DeletionTimestamp)
+		}
+		require.Len(t, recorder.Events, 1)
+		warning := <-recorder.Events
+		assert.Contains(t, warning, "RecoveryClusterNotOwned")
+		assert.Contains(t, warning, foreign.Name)
+		assert.Contains(t, warning, current.Name)
+	})
 	t.Run("restore the answer while the source is terminating", func(t *testing.T) {
 		t.Parallel()
 

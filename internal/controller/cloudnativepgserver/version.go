@@ -509,7 +509,19 @@ func (r *Reconciler) withdrawForeignEndpoint(
 		return err
 	}
 
-	return r.deleteOwned(ctx, endpoint.contract)
+	if !endpoint.contract.DeletionTimestamp.IsZero() {
+		return nil
+	}
+	if err := r.deleteOwned(ctx, endpoint.contract); err != nil {
+		return err
+	}
+	outcome := publishedOutcome(endpoint.contract)
+	if outcome != nil && outcome.Result == v1.RecoveryResultCompleted &&
+		endpoint.cluster != components.ClusterName(server) {
+		r.recordForeignRecoveryCluster(server, endpoint.contract, endpoint.cluster)
+	}
+
+	return nil
 }
 
 func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) error {
