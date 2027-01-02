@@ -175,16 +175,22 @@ function environmentRows(scenario: Scenario): ResourceRow[] {
 
 const back = { href: "/setup/environments", label: "Back to environments" };
 
+type EnvironmentGit = {
+  branch?: string;
+  pending: ReadonlyMap<string, string>;
+  push: (name: string, color: string) => void;
+};
+
 function Environment({
   row,
   rows,
-  gitBranch,
+  git,
   readOnly,
 }: {
   row?: ResourceRow;
   rows: ResourceRow[];
   readOnly: string;
-  gitBranch?: string;
+  git: EnvironmentGit;
 }) {
   const [saved, save] = useState({ name: row?.name ?? "", color: "#285cbd" });
   const [draft, setDraft] = useState(saved);
@@ -192,13 +198,15 @@ function Environment({
   const [ownsColor, setOwnsColor] = useState(false);
   const [takeover, allow] = useState(false);
   const [result, report] = useState("");
-  const git = !!gitBranch;
   const protectedField =
-    !!row && !git && !ownsColor && draft.color !== saved.color;
+    !!row && !git.branch && !ownsColor && draft.color !== saved.color;
   const dirty = draft.color !== saved.color || draft.name !== saved.name;
   const invalid = draftErrors(
     { name: draft.name, spec: { color: draft.color } },
-    { isNew: !row, taken: rows.map((item) => item.name) },
+    {
+      isNew: !row,
+      taken: [...rows.map((item) => item.name), ...git.pending.keys()],
+    },
   )[0]?.message;
   function reset() {
     setDraft(saved);
@@ -231,6 +239,31 @@ function Environment({
       </p>
     </ResourcePanel>
   );
+  const proposal = git.pending.get(draft.name);
+  if (!editing && proposal !== undefined)
+    return (
+      <ResourceDetail
+        title={draft.name}
+        description="Environment · Pending change"
+        back={back}
+        aside={usage}
+      >
+        <ResourcePanel title="Waiting for GitOps">
+          <p role="status">
+            Preview pushed. You can edit again after GitOps applies the change.
+          </p>
+          <Facts
+            facts={[
+              [
+                "Live color",
+                row ? saved.color || "Default" : "No live environment",
+              ],
+              ["Proposed color", proposal || "Default"],
+            ]}
+          />
+        </ResourcePanel>
+      </ResourceDetail>
+    );
   if (!editing && row)
     return (
       <ResourceDetail
@@ -272,8 +305,8 @@ function Environment({
     <ResourceEditor
       title={row ? "Edit environment" : "New environment"}
       description={
-        git
-          ? "Preview a commit to " + gitBranch + ". GitOps applies it later."
+        git.branch
+          ? "Preview a commit to " + git.branch + ". GitOps applies it later."
           : "Preview a direct change to Kubernetes."
       }
       back={back}
@@ -288,13 +321,14 @@ function Environment({
       onReset={reset}
       feedback={result && !dirty ? <p role="status">{result}</p> : undefined}
       onSave={() => {
+        if (git.branch) {
+          git.push(draft.name, draft.color);
+          edit(false);
+          return;
+        }
         if (takeover) setOwnsColor(true);
         save(draft);
-        report(
-          git
-            ? "Preview pushed. Waiting for GitOps."
-            : "Saved in this preview.",
-        );
+        report("Saved in this preview.");
         allow(false);
         if (row) edit(false);
       }}
@@ -356,13 +390,13 @@ function Environment({
 function Resources({
   item,
   path,
-  gitBranch,
+  git,
   scenario,
   retry,
 }: {
   item: SetupItem;
   path: string;
-  gitBranch?: string;
+  git: EnvironmentGit;
   scenario: Scenario;
   retry: () => void;
 }) {
@@ -415,7 +449,7 @@ function Resources({
         key={path}
         row={row}
         rows={rows}
-        gitBranch={gitBranch}
+        git={git}
         readOnly={readOnly}
       />
     );
@@ -455,13 +489,13 @@ function Resources({
 
 export function Setup({
   path,
-  gitBranch,
+  git,
   scenario,
   settings,
   retry,
 }: {
   path: string;
-  gitBranch?: string;
+  git: EnvironmentGit;
   scenario: Scenario;
   settings: ReactNode;
   retry: () => void;
@@ -473,7 +507,7 @@ export function Setup({
     <Resources
       key={path}
       item={item}
-      gitBranch={gitBranch}
+      git={git}
       path={path}
       scenario={scenario}
       retry={retry}

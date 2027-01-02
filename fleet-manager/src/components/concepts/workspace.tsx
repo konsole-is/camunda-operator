@@ -188,6 +188,7 @@ export function Workspace({
       : pathname;
   const [sample, setSample] = useState(scenario);
   const settings = useWorkspaceSettings(sample);
+  const [pending, setPending] = useState(new Map<string, string>());
   const rows = sampleFleet(sample);
   const available = !(
     ["Unreadable", "Loading", "Stale"] as Scenario[]
@@ -292,11 +293,15 @@ export function Workspace({
         <Setup
           path={path}
           scenario={sample}
-          gitBranch={
-            settings.saved["git.repository"]
-              ? settings.saved["git.branch"] || "main"
-              : undefined
-          }
+          git={{
+            branch: settings.saved["git.repository"]
+              ? settings.saved["git.branch"] ||
+                "the repository’s default branch"
+              : undefined,
+            pending,
+            push: (name, color) =>
+              setPending((prev) => new Map(prev).set(name, color)),
+          }}
           settings={
             <WorkspaceSettings
               settings={settings}
@@ -331,6 +336,7 @@ export function Workspace({
         key={scope}
         rows={rows}
         path={path}
+        tab={params.get("tab")}
         scope={scope}
         scenario={sample}
         pins={pins}

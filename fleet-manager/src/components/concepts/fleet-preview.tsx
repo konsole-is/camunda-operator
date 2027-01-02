@@ -214,18 +214,16 @@ export function ClusterList({
   );
 }
 
-type ClusterEnvironment = Environment | "No environment";
-
 export function NewCluster({
   environment,
   choices = environments,
   back,
 }: {
-  environment?: ClusterEnvironment;
-  choices?: readonly ClusterEnvironment[];
+  environment?: Environment;
+  choices?: readonly Environment[];
   back: () => void;
 }) {
-  const [selected, setSelected] = useState<ClusterEnvironment>(
+  const [selected, setSelected] = useState<Environment>(
     environment ?? choices[0],
   );
   return (

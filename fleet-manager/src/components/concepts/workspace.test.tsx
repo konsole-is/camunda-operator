@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { SETUP_ITEMS } from "../fleet/nav";
 import { Workspace } from "./workspace";
 import { sampleFleet } from "./workspace-fleet";
@@ -242,34 +242,40 @@ it("keeps the settings draft when the user visits Fleet and returns", async () =
   );
 });
 
-it("uses the saved Git mode for environment edits", async () => {
-  const user = userEvent.setup();
-  render(<Workspace initialPath="/setup/settings" />);
-  expect(screen.getByRole("checkbox", { name: "Git mode" })).toHaveProperty(
-    "checked",
-    true,
-  );
-  const branch = screen.getByRole("textbox", { name: "Branch" });
-  await user.clear(branch);
-  await user.type(branch, "release");
-  await user.click(screen.getByRole("button", { name: "Save preview" }));
-  await user.type(branch, "-draft");
-  await user.click(screen.getByRole("checkbox", { name: "Git mode" }));
-  await user.click(
-    within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
-      "link",
-      { name: "Setup" },
-    ),
-  );
-  await user.click(
-    within(screen.getByRole("main")).getByRole("link", {
-      name: "Environments",
-    }),
-  );
-  await user.click(screen.getByRole("link", { name: /^production/ }));
-  await user.click(screen.getByRole("button", { name: "Edit environment" }));
-  expect(screen.getByText(/Preview a commit to release\./)).toBeTruthy();
-});
+it.each([
+  ["release", "release"],
+  ["", "the repository’s default branch"],
+])(
+  "uses the saved Git branch %j for environment edits",
+  async (saved, label) => {
+    const user = userEvent.setup();
+    render(<Workspace initialPath="/setup/settings" />);
+    expect(screen.getByRole("checkbox", { name: "Git mode" })).toHaveProperty(
+      "checked",
+      true,
+    );
+    const branch = screen.getByRole("textbox", { name: "Branch" });
+    await user.clear(branch);
+    if (saved) await user.type(branch, saved);
+    await user.click(screen.getByRole("button", { name: "Save preview" }));
+    await user.type(branch, "-draft");
+    await user.click(screen.getByRole("checkbox", { name: "Git mode" }));
+    await user.click(
+      within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole(
+        "link",
+        { name: "Setup" },
+      ),
+    );
+    await user.click(
+      within(screen.getByRole("main")).getByRole("link", {
+        name: "Environments",
+      }),
+    );
+    await user.click(screen.getByRole("link", { name: /^production/ }));
+    await user.click(screen.getByRole("button", { name: "Edit environment" }));
+    expect(screen.getByText(/Preview a commit/).textContent).toContain(label);
+  },
+);
 
 it("keeps the empty environment list consistent with the navigation", () => {
   render(<Workspace scenario="Empty" />);
@@ -310,14 +316,16 @@ it("counts each namespace once in the environment summary", () => {
   ).toContain("4 namespaces");
 });
 
-it("allows a cleared Secret to be restored while listing is unavailable", async ({
-  onTestFinished,
-}) => {
+function mockMenuScroll() {
   const scroll = Element.prototype.scrollIntoView;
   Element.prototype.scrollIntoView = vi.fn();
   onTestFinished(() => {
     Element.prototype.scrollIntoView = scroll;
   });
+}
+
+it("allows a cleared Secret to be restored while listing is unavailable", async () => {
+  mockMenuScroll();
   const user = userEvent.setup();
   render(<Workspace initialPath="/setup/settings" scenario="Partial" />);
   const branch = screen.getByRole("textbox", { name: "Branch" });
@@ -385,3 +393,52 @@ it.each(["Normal", "Busy", "Partial"] as const)(
     }
   },
 );
+
+it("opens the Backups tab from an alert and the overview from the same cluster’s row", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/fleet?environment=Production" />);
+  const alerts = within(
+    screen.getByRole("region", { name: "Needs attention" }),
+  );
+  await user.click(alerts.getByText("Backup failed"));
+  expect(screen.getByRole("heading", { name: "Backups" })).toBeTruthy();
+  await user.click(
+    screen.getByRole("link", { name: "Back to fleet overview" }),
+  );
+  await user.click(screen.getByRole("link", { name: "team-billing/billing" }));
+  expect(screen.getByRole("heading", { name: "Overview" })).toBeTruthy();
+});
+
+it("offers only configured environments when creating from the unassigned fleet", async () => {
+  mockMenuScroll();
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/fleet?environment=No%20environment" />);
+  await user.click(screen.getByRole("link", { name: "New cluster" }));
+  await user.click(
+    screen.getByRole("button", { name: "Environment, Production" }),
+  );
+  expect(
+    await screen.findByRole("menuitemradio", { name: "Staging" }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("menuitemradio", { name: "No environment" }),
+  ).toBeNull();
+});
+
+it("keeps the live color and blocks further edits while GitOps is pending", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/environments/production" />);
+  await user.click(screen.getByRole("button", { name: "Edit environment" }));
+  const color = screen.getByRole("textbox", { name: "Color" });
+  await user.clear(color);
+  await user.type(color, "#af2255");
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  expect(screen.getByText(/Waiting for GitOps/)).toBeTruthy();
+  expect(screen.getByText("#285cbd")).toBeTruthy();
+  expect(screen.getByText("#af2255")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit environment" })).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Back to environments" }));
+  await user.click(screen.getByRole("link", { name: /^production/ }));
+  expect(screen.getByText(/Waiting for GitOps/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Edit environment" })).toBeNull();
+});

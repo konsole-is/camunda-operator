@@ -239,6 +239,7 @@ type Props = {
   rows: FleetRow[];
   scenario: Scenario;
   path: string;
+  tab: string | null;
   scope: string;
   pins: string[];
   togglePin: (id: string) => void;
@@ -399,6 +400,7 @@ export function WorkspaceFleet({
   rows,
   scenario,
   path,
+  tab,
   scope,
   pins,
   togglePin,
@@ -484,13 +486,9 @@ export function WorkspaceFleet({
         choices={
           scenario === "No environments" || scenario === "Empty"
             ? []
-            : [...environments, "No environment"]
+            : environments
         }
-        environment={
-          scope === "No environment"
-            ? scope
-            : environments.find((name) => name === scope)
-        }
+        environment={environments.find((name) => name === scope)}
         back={() => navigate(back)}
       />
     );
@@ -525,7 +523,7 @@ export function WorkspaceFleet({
           <PinButton id={identity(row)} pins={pins} togglePin={togglePin} />
         </div>
         <section className={cn(styles.panel, "grid max-w-2xl gap-4 p-5")}>
-          <h2>{row.issue === "backup" ? "Backups" : "Overview"}</h2>
+          <h2>{tab === "backups" ? "Backups" : "Overview"}</h2>
           <RowFacts row={row} />
         </section>
       </>
