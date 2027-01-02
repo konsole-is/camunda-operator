@@ -633,6 +633,53 @@ func TestVersionStaleRecoveryAnswer(t *testing.T) {
 	contract.Status.SystemIdentifier = current.Status.SystemID
 	answer := &v1.RecoveryOutcome{Result: v1.RecoveryResultCompleted, RequestID: "rollback", CompletedAt: metav1.Now()}
 	contract.Spec.PITR = &v1.PITRCapability{LastRecovery: answer}
+	t.Run("a stale contract cannot replace a live recovered cluster", func(t *testing.T) {
+		t.Parallel()
+
+		source := previous.DeepCopy()
+		source.DeletionTimestamp = nil
+		published := contract.DeepCopy()
+		published.Spec.Host = "orders-rw.shop.svc"
+		recordRecoveryProbe(published, source.Status.SystemID)
+		saved := &components.Server{
+			DatabaseServer: versionServer(), Cluster: current.Name, SystemIdentifier: current.Status.SystemID,
+		}
+		r := versionReconciler(versionClient(t, saved.DatabaseServer, source, current, published))
+		var failure *conditions.PreCheckFailure
+		require.ErrorAs(t, r.observeVersion(t.Context(), saved), &failure)
+		assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+		assert.Equal(t, current.Name, saved.Cluster)
+	})
+	t.Run("restore the answer while the source is terminating", func(t *testing.T) {
+		t.Parallel()
+
+		lost := versionServer()
+		published := contract.DeepCopy()
+		published.Spec.PITR.Enabled = true
+		published.Spec.PITR.Recovery = v1.RecoveryModeOperator
+		published.Spec.Recovery = &v1.RecoveryRequest{RequestID: answer.RequestID}
+		secret := recoveryTestSecret(published)
+		recordRecoveryProbe(published, current.Status.SystemID)
+		c := versionClient(t, lost, current, previous, published, secret)
+		key := client.ObjectKeyFromObject(lost)
+		for range 2 {
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			require.NoError(t, c.Get(t.Context(), key, lost))
+			saved, err := components.ReadServer(lost)
+			require.NoError(t, err)
+			require.Equal(t, current.Name, saved.Cluster)
+		}
+		ready := meta.FindStatusCondition(lost.Status.Conditions, v1.ConditionReady)
+		require.NotNil(t, ready)
+		assert.NotEqual(t, v1.ReasonPostgresVersionUncertain, ready.Reason)
+		require.NotNil(t, lost.Status.Recovery)
+		assert.Equal(t, answer.RequestID, lost.Status.Recovery.RequestID)
+		assert.Equal(t, answer.Result, lost.Status.Recovery.Result)
+		require.NoError(t, c.Get(t.Context(), key, published))
+		assert.Equal(t, contract.Spec.Host, published.Spec.Host)
+		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(current), &cnpgv1.Cluster{}))
+	})
 	for _, conflict := range []string{"identifier", "major"} {
 		t.Run(conflict, func(t *testing.T) {
 			t.Parallel()

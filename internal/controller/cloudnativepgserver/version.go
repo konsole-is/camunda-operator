@@ -308,18 +308,16 @@ func (r *Reconciler) runningCluster(
 	// its major is not the major this server runs. Passing over it leaves the
 	// contracts below to name the cluster the server does run.
 	controlled := cluster != nil && metav1.IsControlledBy(cluster, server)
+	// After status loss the provider can name a failed replacement or
+	// a completed one whose source is still terminating.
+	unconfirmed := controlled && server.Recovery == nil && cluster.Name != server.Name &&
+		cluster.DeletionTimestamp.IsZero()
 	if controlled {
 		if !ownedByServer(server, cluster) {
 			return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", cluster.Name, server.Name)
 		}
 
-		// The provider can still name a failed replacement after the server
-		// loses the recovery outcome that identifies the previous cluster.
-		if server.Recovery == nil && cluster.Name != server.Name {
-			return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
-		}
-
-		if recordedClusterIsCurrent(server, cluster) {
+		if !unconfirmed && recordedClusterIsCurrent(server, cluster) {
 			return cluster, nil
 		}
 	}
@@ -347,9 +345,21 @@ func (r *Reconciler) runningCluster(
 
 		endpoint = published.Name
 		active, err := r.clusterForContract(ctx, server, &published, cluster)
-		if err != nil || active != nil {
-			return active, err
+		if err != nil {
+			return nil, err
 		}
+		if active == nil {
+			continue
+		}
+		if unconfirmed && active.Name != cluster.Name {
+			return nil, uncertainVersion(
+				"DatabaseServerConfig %q conflicts with Cluster %q",
+				published.Name,
+				cluster.Name,
+			)
+		}
+
+		return active, nil
 	}
 
 	if controlled && endpoint == "" {
