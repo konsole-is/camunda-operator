@@ -19,6 +19,7 @@ export const Navigation = createContext<(path: string) => void>(() => {});
 /** WorkspaceLink keeps app paths inside the preview, even in a new tab. */
 export function WorkspaceLink({
   href,
+  onClick,
   ...props
 }: ComponentProps<"a"> & { href: string }) {
   const navigate = useContext(Navigation);
@@ -27,7 +28,11 @@ export function WorkspaceLink({
       {...props}
       href={"#" + href}
       onClick={(event) => {
+        onClick?.(event);
         if (
+          event.defaultPrevented ||
+          (props.target && props.target !== "_self") ||
+          event.currentTarget.hasAttribute("download") ||
           event.metaKey ||
           event.ctrlKey ||
           event.shiftKey ||

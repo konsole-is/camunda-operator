@@ -352,7 +352,12 @@ export function PlanePage({
   open,
   fleet,
   component,
-}: PlaneProps & { plane: Plane; component?: string }) {
+  colors,
+}: PlaneProps & {
+  plane: Plane;
+  component?: string;
+  colors?: ReadonlyMap<string, string>;
+}) {
   const clusters = served(plane, fleet);
   return (
     <>
@@ -363,7 +368,11 @@ export function PlanePage({
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
           {[...new Set(clusters.map((c) => c.environment))].map((name) => (
-            <EnvironmentName key={name} name={name} />
+            <EnvironmentName
+              key={name}
+              name={name}
+              color={colors?.get(name.toLowerCase())}
+            />
           ))}
           <span>platform</span>
           <span>Camunda {plane.version}</span>

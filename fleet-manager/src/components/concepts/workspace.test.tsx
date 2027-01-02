@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { SETUP_ITEMS } from "../fleet/nav";
 import { Workspace } from "./workspace";
+import { Navigation, WorkspaceLink } from "./workspace-navigation";
 import { sampleFleet } from "./workspace-fleet";
 
 afterEach(() => {
@@ -213,6 +214,12 @@ it("keeps ownership of the color after a direct save", async () => {
     "disabled",
     false,
   );
+  await user.click(screen.getByRole("button", { name: "Save preview" }));
+  await user.click(screen.getByRole("link", { name: "Management planes" }));
+  await user.click(screen.getByRole("heading", { name: "plane-production" }));
+  const plane = within(screen.getByRole("main"));
+  const dot = plane.getByText("Production").querySelector("span");
+  expect(dot?.style.backgroundColor).toBe("rgb(34, 34, 34)");
 });
 
 it("distinguishes clusters by namespace in the list of links", () => {
@@ -620,4 +627,36 @@ it("shows the expired session in the account menu", async () => {
   );
   expect(account.getByText("Session ended")).toBeTruthy();
   expect(account.queryByText(/Session ends at/)).toBeNull();
+});
+
+it("unlocks the retained Settings draft when signing in after expiry", async () => {
+  const user = userEvent.setup();
+  render(<Workspace initialPath="/setup/settings" scenario="Expired" />);
+  await user.click(screen.getByRole("button", { name: "AM, Account" }));
+  await user.click(await screen.findByRole("link", { name: "Sign out" }));
+  await user.click(screen.getByRole("link", { name: "Sign in again" }));
+  expect(screen.queryByText("Your session ended")).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Setup" }));
+  await user.click(
+    within(screen.getByRole("main")).getByRole("link", { name: "Settings" }),
+  );
+  const branch = screen.getByRole("textbox", { name: "Branch" });
+  expect(branch).toHaveProperty("value", "release");
+  expect(branch.matches(":disabled")).toBe(false);
+});
+
+it("respects a caller’s link handler and a separate browsing context", async () => {
+  const user = userEvent.setup();
+  const navigate = vi.fn();
+  const clicked = vi.fn();
+  render(
+    <Navigation value={navigate}>
+      <WorkspaceLink href="/setup" target="_blank" onClick={clicked}>
+        Setup
+      </WorkspaceLink>
+    </Navigation>,
+  );
+  await user.click(screen.getByRole("link", { name: "Setup" }));
+  expect(clicked).toHaveBeenCalledOnce();
+  expect(navigate).not.toHaveBeenCalled();
 });

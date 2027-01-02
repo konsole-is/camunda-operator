@@ -74,12 +74,14 @@ function route(initialPath: string) {
 function PlanesPreview({
   path,
   component,
+  colors,
   fleet,
   availablePlanes,
   navigate,
 }: {
   path: string;
   component?: string;
+  colors: ReadonlyMap<string, string>;
   fleet: Cluster[];
   availablePlanes: Plane[];
   navigate: (path: string) => void;
@@ -113,6 +115,7 @@ function PlanesPreview({
       </WorkspaceLink>
       <PlanePage
         plane={plane}
+        colors={colors}
         open={open}
         fleet={fleet}
         component={component}
@@ -246,6 +249,8 @@ export function Workspace({
     root.current?.scrollIntoView?.({ block: "start" });
   }, [url]);
   function navigate(next: string) {
+    if (sample === "Expired" && signIn && !next.startsWith("/auth/"))
+      setSample("Normal");
     if (standalone && next !== url)
       window.history.pushState(null, "", "#" + next);
     setMobileOpen(false);
@@ -357,6 +362,7 @@ export function Workspace({
     if (isPlanes && available)
       return (
         <PlanesPreview
+          colors={colors}
           component={params.get("component") ?? undefined}
           path={path}
           availablePlanes={
