@@ -358,14 +358,13 @@ spec:
               version:
                 description: |-
                   Version sets the initial PostgreSQL major, such as "17". It overrides either
-                  release. The server refuses a major below 14, even from a release.
-                  14 is the lowest PostgreSQL major of the Camunda minors
-                  that the operator supports. A CamundaCluster on a minor with a higher
-                  floor refuses a server below that floor: Camunda 8.10 needs PostgreSQL
-                  15 or later. Required unless the release provides it.
+                  release. A new server needs this field unless a release supplies the major.
+                  The server refuses a major below 14, even from a release. This is the lowest
+                  major that the supported Camunda minors allow. A CamundaCluster refuses a
+                  server below the minimum for its minor. Camunda 8.10 needs PostgreSQL 15 or later.
 
-                  The server saves the choice before it creates storage. Later edits cannot
-                  change the major. A different explicit version gives the Ready reason
+                  The server saves the choice before it creates storage. You can then omit
+                  this field. Later edits cannot change the major. A conflicting version gives the Ready reason
                   VersionChangeRefused. Remove it or set it to the current major.
                   Reapplying the original manifest leaves the current major in use.
                 pattern: ^\d+$

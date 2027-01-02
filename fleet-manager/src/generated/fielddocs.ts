@@ -4199,7 +4199,7 @@ export const fieldDocs: FieldDocs = {
         "anchor": "#databaseserverspec"
       },
       "spec.version": {
-        "description": "Version sets the initial PostgreSQL major, such as \"17\". It overrides either\nrelease. The server refuses a major below 14, even from a release.\n14 is the lowest PostgreSQL major of the Camunda minors\nthat the operator supports. A CamundaCluster on a minor with a higher\nfloor refuses a server below that floor: Camunda 8.10 needs PostgreSQL\n15 or later. Required unless the release provides it.\n\nThe server saves the choice before it creates storage. Later edits cannot\nchange the major. A different explicit version gives the Ready reason\nVersionChangeRefused. Remove it or set it to the current major.\nReapplying the original manifest leaves the current major in use.",
+        "description": "Version sets the initial PostgreSQL major, such as \"17\". It overrides either\nrelease. A new server needs this field unless a release supplies the major.\nThe server refuses a major below 14, even from a release. This is the lowest\nmajor that the supported Camunda minors allow. A CamundaCluster refuses a\nserver below the minimum for its minor. Camunda 8.10 needs PostgreSQL 15 or later.\n\nThe server saves the choice before it creates storage. You can then omit\nthis field. Later edits cannot change the major. A conflicting version gives the Ready reason\nVersionChangeRefused. Remove it or set it to the current major.\nReapplying the original manifest leaves the current major in use.",
         "anchor": "#databaseserverspec"
       },
       "status": {
