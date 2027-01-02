@@ -1813,6 +1813,47 @@ var _ = Describe("DatabaseServer recovery", func() {
 		expectGone(client.ObjectKey{Namespace: server.Namespace, Name: "camunda"}, &cnpgv1.Cluster{})
 	})
 
+	It("rejects a recreated original when the replacement fails", func() {
+		server, from := archivingServer()
+		askForRecovery(server, from.Add(time.Hour))
+		bringRecoveryClusterUp(server, "camunda-r1")
+		host := "camunda-r1-rw." + server.Namespace + ".svc"
+		Eventually(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, timeout, interval).Should(Equal(host))
+
+		By("recreating the original under a different UID with the same owner, major and system identifier")
+		key := client.ObjectKeyFromObject(server)
+		original := mustCluster(Default, key)
+		Expect(k8sClient.Delete(ctx, original)).To(Succeed())
+		expectGone(key, &cnpgv1.Cluster{})
+		recreated := &cnpgv1.Cluster{
+			ObjectMeta: metav1.ObjectMeta{
+				Name: key.Name, Namespace: key.Namespace,
+				Labels: original.Labels, OwnerReferences: original.OwnerReferences,
+			},
+			Spec: original.Spec,
+		}
+		Expect(k8sClient.Create(ctx, recreated)).To(Succeed())
+		Expect(recreated.UID).NotTo(Equal(original.UID))
+		recreated.Status = original.Status
+		Expect(k8sClient.Status().Update(ctx, recreated)).To(Succeed())
+
+		By("losing the replacement and its CA before the probe")
+		Expect(k8sClient.Delete(ctx, writeCertificates(server, "camunda-r1"))).To(Succeed())
+		setRecoveryClusterPhase(server, "camunda-r1", cnpgv1.PhaseUnrecoverable, recoveredSystemIdentifier)
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonPostgresVersionUncertain)
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		Consistently(func(g Gomega) {
+			g.Expect(mustCluster(g, key).ResourceVersion).To(Equal(recreated.ResourceVersion))
+			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(host))
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+			g.Expect(providerState(reconciledServer(server)).Recovery.PreviousClusterUID).To(Equal(original.UID))
+		}, "2s", interval).Should(Succeed())
+	})
+
 	It("gives the server back to the cluster it came from when the new one fails", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))

@@ -433,23 +433,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		grace.Restart(server, v1.ConditionClusterReady, v1.ReasonClusterTaken)
 	}
 
-	recCtx.Client = contractClient{Client: recCtx.Client, checked: resolved.contract}
-	reconcileErr := errors.Join(
-		recoveryErr,
-		resolved.caError,
-		reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive)),
-	)
-
-	// Recording an archive move also persists the component conditions.
-	stageCAFailure(server, resolved.caFailure)
-	preserveTransitionTime(server, read, v1.ConditionContractReady)
-	publication = resolved.publication(server)
-
+	recCtx.Client = checkedClient{Client: recCtx.Client, cluster: derived.cluster, contract: resolved.contract}
+	reconcileErr := errors.Join(recoveryErr, resolved.caError, built.cluster.Reconcile(ctx, recCtx))
 	if failure := recordAppliedIdentity(server, built.clusterData); failure != nil {
 		stageReadyFailure(server, failure)
 
 		return ctrl.Result{}, reconcileErr
 	}
+	reconcileErr = errors.Join(reconcileErr, reconcileComponents(ctx, recCtx, built.afterCluster(resolved.holdArchive)))
+
+	// Recording an archive move also persists the component conditions.
+	stageCAFailure(server, resolved.caFailure)
+	preserveTransitionTime(server, read, v1.ConditionContractReady)
+	publication = resolved.publication(server)
 
 	// The clock is read here, after the ObjectStore of the new location is
 	// applied. A backup that began while the old one still stood therefore
@@ -561,12 +557,7 @@ func (s resolvedSpec) publication(server *components.Server) contractPublication
 	return result
 }
 
-// all returns the components in reconcile order.
-func (c serverComponents) all() []*component.Component {
-	return []*component.Component{c.cluster, c.archive, c.contract, c.monitoring}
-}
-
-// applying returns the components to reconcile, in the same order. It leaves
+// afterCluster returns the components that depend on the cluster identity. It leaves
 // the archive out while the server holds it: the ObjectStore is one object,
 // and rewriting it while a recovery reads the archive it describes points the
 // cluster that is recovering somewhere that archive is not.
@@ -576,12 +567,12 @@ func (c serverComponents) all() []*component.Component {
 // cluster of that name, and the ones the server applied before it lost the
 // cluster are still there. They withdraw them while the name is held, the
 // contract outside a cut-over rollback, and withdrawing takes a reconcile.
-func (c serverComponents) applying(holdArchive bool) []*component.Component {
+func (c serverComponents) afterCluster(holdArchive bool) []*component.Component {
 	if !holdArchive {
-		return c.all()
+		return []*component.Component{c.archive, c.contract, c.monitoring}
 	}
 
-	return []*component.Component{c.cluster, c.contract, c.monitoring}
+	return []*component.Component{c.contract, c.monitoring}
 }
 
 // buildComponents builds the four components in dependency order: cluster,

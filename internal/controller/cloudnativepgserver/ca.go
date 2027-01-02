@@ -351,18 +351,12 @@ func (r *Reconciler) verifyHeldCA(
 		}
 	}
 	record := server.Recovery
-	previous := active.Cluster != components.ClusterName(server) && record != nil &&
-		active.Cluster == record.PreviousCluster
-	if previous {
+	if record != nil && active.Cluster == record.PreviousCluster {
 		active.SystemIdentifier = record.PreviousSystemIdentifier
 	}
 	source, err := r.readDerivedCluster(ctx, active)
 	if err != nil {
 		return err
-	}
-	if previous && source.cluster != nil && (source.cluster.UID != record.PreviousClusterUID ||
-		active.SystemIdentifier == "" || source.cluster.Status.SystemID != active.SystemIdentifier) {
-		return uncertainVersion("Cannot verify the original Cluster %q of the retained contract", active.Cluster)
 	}
 	verified, err := r.serverCA(ctx, active, source.cluster)
 	if err != nil {

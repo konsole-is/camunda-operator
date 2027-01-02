@@ -2853,7 +2853,10 @@ func TestRecoveryCleanupAlias(t *testing.T) {
 func TestRecoveryCAPublication(t *testing.T) {
 	t.Parallel()
 
-	for _, change := range []string{"missing identity", "missing major", "lost contract and new UID", "failover"} {
+	for _, change := range []string{
+		"missing identity", "missing major", "lost contract and new UID", "failover",
+		"identity changed during apply", "apply conflict",
+	} {
 		t.Run(change, func(t *testing.T) {
 			t.Parallel()
 
@@ -2902,8 +2905,39 @@ func TestRecoveryCAPublication(t *testing.T) {
 
 			c := versionClient(t, objects...)
 			key := client.ObjectKeyFromObject(state.DatabaseServer)
-			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
-			require.NoError(t, err)
+			r := versionReconciler(c)
+			conflict := apierrors.NewConflict(
+				cnpgv1.SchemeGroupVersion.WithResource("clusters").
+					GroupResource(),
+				attempt.active.Name,
+				errors.New("cluster changed"),
+			)
+			if change == "identity changed during apply" || change == "apply conflict" {
+				r.componentClient = interceptor.NewClient(c, interceptor.Funcs{
+					Patch: func(ctx context.Context, live client.WithWatch, obj client.Object, patch client.Patch, opts ...client.PatchOption) error {
+						cluster, ok := obj.(*cnpgv1.Cluster)
+						if !ok {
+							return live.Patch(ctx, obj, patch, opts...)
+						}
+						if change == "apply conflict" {
+							var current cnpgv1.Cluster
+							require.NoError(t, live.Get(ctx, client.ObjectKeyFromObject(obj), &current))
+							assert.Equal(t, current.UID, cluster.UID)
+							assert.Equal(t, current.ResourceVersion, cluster.ResourceVersion)
+							return conflict
+						}
+						err := live.Patch(ctx, obj, patch, opts...)
+						cluster.Status.SystemID = "changed"
+						return err
+					},
+				})
+			}
+			_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			if change == "apply conflict" {
+				require.ErrorIs(t, err, conflict)
+			} else {
+				require.NoError(t, err)
+			}
 			var live v1.DatabaseServerConfig
 			err = c.Get(t.Context(), client.ObjectKeyFromObject(contract), &live)
 			if change == "lost contract and new UID" {
@@ -2962,5 +2996,90 @@ func TestRecoveryCAFailover(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, pending)
 		})
+	}
+}
+
+// TestRecoveryCALostIdentifier keeps a new probe from replacing lost cutover evidence.
+func TestRecoveryCALostIdentifier(t *testing.T) {
+	t.Parallel()
+
+	for _, step := range []string{"completion", "delete retry"} {
+		t.Run(step, func(t *testing.T) {
+			t.Parallel()
+
+			attempt := afterDeleteConflict(t, false)
+			state, contract, active := attempt.state, attempt.contract, attempt.active
+			contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+			if step == "completion" {
+				state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+				contract.Spec.PITR.LastRecovery = nil
+			}
+			state.SystemIdentifier = ""
+			require.NoError(t, state.WriteStatus())
+			active.Status.SystemID = "changed"
+			recordRecoveryProbe(contract, active.Status.SystemID)
+			c := versionClient(
+				t,
+				state.DatabaseServer,
+				active,
+				attempt.previous,
+				contract,
+				attempt.secret,
+				attempt.ca,
+				attempt.leaf,
+			)
+			key := client.ObjectKeyFromObject(state.DatabaseServer)
+			_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			var server v1.DatabaseServer
+			require.NoError(t, c.Get(t.Context(), key, &server))
+			saved, err := components.ReadServer(&server)
+			require.NoError(t, err)
+			assert.Empty(t, saved.SystemIdentifier)
+			if step == "completion" {
+				assert.Nil(t, saved.Recovery.CompletedAt)
+			}
+			require.NoError(t, c.Get(t.Context(), key, &cnpgv1.Cluster{}))
+			assertWithdrawalCondition(
+				t,
+				&server,
+				v1.ConditionReady,
+				metav1.ConditionFalse,
+				v1.ReasonPostgresVersionUncertain,
+			)
+		})
+	}
+}
+
+// TestRecoveryCAMissingSource prevents switching back to a missing original.
+func TestRecoveryCAMissingSource(t *testing.T) {
+	t.Parallel()
+
+	attempt := afterDeleteConflict(t, false)
+	state, contract, active := attempt.state, attempt.contract, attempt.active
+	state.Recovery.CompletedAt, state.Recovery.Result = nil, ""
+	require.NoError(t, state.WriteStatus())
+	contract.Spec.PITR.LastRecovery = nil
+	contract.Spec.Recovery = new(recordedRequest(state.Recovery))
+	active.Status.Phase = cnpgv1.PhaseUnrecoverable
+	c := versionClient(t, state.DatabaseServer, active, contract, attempt.secret, attempt.ca, attempt.leaf)
+	key := client.ObjectKeyFromObject(state.DatabaseServer)
+	for range 2 {
+		_, err := versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+		require.NoError(t, err)
+		assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &cnpgv1.Cluster{})))
+		var server v1.DatabaseServer
+		require.NoError(t, c.Get(t.Context(), key, &server))
+		saved, err := components.ReadServer(&server)
+		require.NoError(t, err)
+		assert.Equal(t, active.Name, saved.Cluster)
+		assert.Nil(t, saved.Recovery.CompletedAt)
+		assertWithdrawalCondition(
+			t,
+			&server,
+			v1.ConditionReady,
+			metav1.ConditionFalse,
+			v1.ReasonPostgresVersionUncertain,
+		)
 	}
 }

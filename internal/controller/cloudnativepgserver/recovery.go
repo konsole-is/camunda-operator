@@ -984,6 +984,19 @@ func (r *Reconciler) abandonRecovery(
 		)
 	}
 
+	source, err := r.clusterOrNil(ctx, server.Namespace, previous)
+	if err != nil {
+		return err
+	}
+	if source == nil && server.Recovery.PreviousClusterUID != "" {
+		return uncertainVersion("The original Cluster %q is missing", previous)
+	}
+	if source != nil && ownedByServer(server, source) {
+		if err := checkDerivedCluster(server, source); err != nil {
+			return err
+		}
+	}
+
 	before := server.DeepCopy()
 	if err := r.answerRecovery(
 		ctx, server, contract, request, v1.RecoveryResultFailed,

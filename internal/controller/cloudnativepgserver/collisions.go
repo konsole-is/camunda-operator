@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"slices"
 
+	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -44,28 +45,32 @@ type contractPublication struct {
 	caFailure       *conditions.PreCheckFailure
 }
 
-// contractClient prevents an apply from replacing a contract that changed after the ownership check.
-type contractClient struct {
+// checkedClient binds component writes to the cluster and contract checked before publication.
+type checkedClient struct {
 	client.Client
-	checked *v1.DatabaseServerConfig
+	cluster  *cnpgv1.Cluster
+	contract *v1.DatabaseServerConfig
 }
 
-// Patch binds an update to the contract whose ownership we checked. OCF clears the
-// UID and resource version on the desired object before it calls the client.
-func (c contractClient) Patch(
+// Patch restores the UID and resource version that OCF clears before applying a resource.
+func (c checkedClient) Patch(
 	ctx context.Context,
 	obj client.Object,
 	patch client.Patch,
 	opts ...client.PatchOption,
 ) error {
-	if contract, ok := obj.(*v1.DatabaseServerConfig); ok {
-		if c.checked == nil {
+	switch target := obj.(type) {
+	case *cnpgv1.Cluster:
+		if c.cluster != nil {
+			target.UID, target.ResourceVersion = c.cluster.UID, c.cluster.ResourceVersion
+		}
+	case *v1.DatabaseServerConfig:
+		if c.contract == nil {
 			// The API server accepts version zero on creation but rejects it on custom resource updates.
 			// Otherwise a forced apply can adopt an external contract created during CA publication.
-			contract.ResourceVersion = "0"
+			target.ResourceVersion = "0"
 		} else {
-			contract.UID = c.checked.UID
-			contract.ResourceVersion = c.checked.ResourceVersion
+			target.UID, target.ResourceVersion = c.contract.UID, c.contract.ResourceVersion
 		}
 	}
 	return c.Client.Patch(ctx, obj, patch, opts...)

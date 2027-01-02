@@ -99,10 +99,8 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 		return nil
 	}
 
-	// A failed cutover can leave the contract pointing at the rejected
-	// cluster until the operator can publish the original endpoint again.
-	if rejectedByRecovery(server.Recovery, cluster) {
-		return uncertainVersion("Cluster %q conflicts with the failed recovery", cluster.Name)
+	if err := checkFailedRecovery(server, cluster); err != nil {
+		return err
 	}
 
 	initial, explicit := server.Status.InitialVersion, server.Status.InitialVersionExplicit
@@ -160,7 +158,20 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 // name. Repeating the cutover could replace the UIDs that protect both clusters.
 func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Server) error {
 	active := server.Recovery
-	if active == nil || active.CompletedAt != nil {
+	if active == nil {
+		return nil
+	}
+
+	// A new probe and the live cluster can agree on a different database.
+	// Neither can replace the identity recorded at cutover.
+	if active.ClusterUID != "" && server.SystemIdentifier == "" &&
+		(active.CompletedAt == nil || active.Result == v1.RecoveryResultCompleted) {
+		return uncertainVersion(
+			"DatabaseServer %q lost the PostgreSQL system identifier recorded at cutover",
+			server.Name,
+		)
+	}
+	if active.CompletedAt != nil {
 		return nil
 	}
 	if active.Cluster == "" {
@@ -188,6 +199,12 @@ func (r *Reconciler) restoreCutover(ctx context.Context, server *components.Serv
 func recordAppliedIdentity(server *components.Server, data components.ClusterData) *conditions.PreCheckFailure {
 	identifier, ok := data.SystemIdentifier.Get()
 	if !ok || identifier == "" {
+		if cutOver(server) {
+			return uncertainVersion(
+				"Cannot confirm the PostgreSQL system identifier of recovery Cluster %q",
+				server.Cluster,
+			)
+		}
 		return nil
 	}
 	if server.SystemIdentifier != "" && identifier != server.SystemIdentifier {
@@ -198,13 +215,22 @@ func recordAppliedIdentity(server *components.Server, data components.ClusterDat
 	return nil
 }
 
-func rejectedByRecovery(record *components.Recovery, cluster *cnpgv1.Cluster) bool {
+// A failed cutover can leave the contract pointing at the rejected
+// cluster until the operator can publish the original endpoint again.
+func checkFailedRecovery(server *components.Server, cluster *cnpgv1.Cluster) error {
+	record := server.Recovery
 	if record == nil || record.Result != v1.RecoveryResultFailed {
-		return false
+		return nil
+	}
+	if (record.ClusterUID != "" && cluster.UID == record.ClusterUID) ||
+		(record.PreviousCluster != "" && cluster.Name != record.PreviousCluster) {
+		return uncertainVersion("Cluster %q conflicts with the failed recovery", cluster.Name)
+	}
+	if cluster.Name == record.PreviousCluster {
+		return checkDerivedCluster(server, cluster)
 	}
 
-	return (record.ClusterUID != "" && cluster.UID == record.ClusterUID) ||
-		(record.PreviousCluster != "" && cluster.Name != record.PreviousCluster)
+	return nil
 }
 
 func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, current string) error {
