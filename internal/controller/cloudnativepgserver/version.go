@@ -27,8 +27,10 @@ import (
 
 	cnpgv1 "github.com/cloudnative-pg/api/pkg/api/v1"
 	monitoringv1 "github.com/prometheus-operator/prometheus-operator/pkg/apis/monitoring/v1"
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -544,53 +546,114 @@ func (r *Reconciler) withdrawForeignEndpoint(
 		}
 	}
 
-	if err := r.withdrawPodMonitor(ctx, server, endpoint.cluster); err != nil {
+	withdrawn, err := r.withdrawPodMonitor(ctx, server, endpoint.cluster)
+	if withdrawn || err != nil {
+		stageWithdrawal(server, v1.ConditionMonitoringReady, err)
+	}
+	if err != nil {
 		return err
 	}
 
+	return r.withdrawContracts(ctx, server, endpoint)
+}
+
+func (r *Reconciler) withdrawContracts(
+	ctx context.Context,
+	server *components.Server,
+	endpoint *foreignEndpoint,
+) error {
 	var errs []error
+	current := false
 	for i := range endpoint.contracts {
 		contract := &endpoint.contracts[i]
-		if !contract.DeletionTimestamp.IsZero() || !ownedByServer(server, contract) ||
+		if !ownedByServer(server, contract) ||
 			components.ClusterFromReadWriteHost(server, contract.Spec.Host) != endpoint.cluster {
 			continue
 		}
-		if err := r.deleteOwned(ctx, contract); err != nil {
+		var err error
+		if contract.DeletionTimestamp.IsZero() {
+			err = r.deleteOwned(ctx, contract)
+		}
+		if contract.Name == server.Spec.DatabaseServerConfig {
+			current = true
+			stageWithdrawal(server, v1.ConditionContractReady, err)
+		}
+		if err != nil {
 			errs = append(errs, err)
 
 			continue
 		}
 		outcome := publishedOutcome(contract)
-		if outcome != nil && outcome.Result == v1.RecoveryResultCompleted &&
+		if contract.DeletionTimestamp.IsZero() && outcome != nil && outcome.Result == v1.RecoveryResultCompleted &&
 			endpoint.cluster != components.ClusterName(server) {
 			r.recordForeignRecoveryCluster(server, contract, endpoint.cluster)
+		}
+	}
+	if !current && endpoint.cluster == components.ClusterName(server) {
+		if err := r.checkRemainingContract(ctx, server); err != nil {
+			errs = append(errs, err)
 		}
 	}
 
 	return errors.Join(errs...)
 }
 
-func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) error {
+func (r *Reconciler) checkRemainingContract(ctx context.Context, server *components.Server) error {
+	// A contract outside the label selector can belong to another server.
+	key := types.NamespacedName{Namespace: server.Namespace, Name: server.Spec.DatabaseServerConfig}
+	var contract v1.DatabaseServerConfig
+	err := r.APIReader.Get(ctx, key, &contract)
+	switch {
+	case apierrors.IsNotFound(err):
+		stageWithdrawal(server, v1.ConditionContractReady, nil)
+	case err != nil:
+		stageWithdrawal(server, v1.ConditionContractReady, err)
+
+		return fmt.Errorf("reading DatabaseServerConfig %s: %w", key, err)
+	case !metav1.IsControlledBy(&contract, server):
+		message := components.ContractTakenMessage(key.Name, metav1.GetControllerOf(&contract))
+		stageFailure(server, v1.ConditionContractReady, v1.ReasonContractTaken, message)
+	}
+
+	return nil
+}
+
+func stageWithdrawal(server *components.Server, kind string, err error) {
+	if err != nil {
+		stageFailure(server, kind, string(component.Error), err.Error())
+
+		return
+	}
+
+	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+		Type: kind, Status: metav1.ConditionTrue, Reason: string(component.Disabled),
+		ObservedGeneration: server.Generation, Message: "The server does not own the cluster",
+	})
+}
+
+func (r *Reconciler) withdrawPodMonitor(ctx context.Context, server *components.Server, cluster string) (bool, error) {
 	served, err := apikind.Served(r.restMapper, podMonitorKind)
 	if err != nil || !served {
-		return err
+		return !served, err
 	}
 
 	var monitor monitoringv1.PodMonitor
 	key := types.NamespacedName{Namespace: server.Namespace, Name: components.PodMonitorName(server)}
 	if err := r.APIReader.Get(ctx, key, &monitor); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil
+			return true, nil
 		}
 
-		return fmt.Errorf("reading the PodMonitor %s: %w", key, err)
+		return false, fmt.Errorf("reading the PodMonitor %s: %w", key, err)
 	}
-	if ownedByServer(server, &monitor) &&
-		monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] == cluster {
-		return r.deleteOwned(ctx, &monitor)
+	if !ownedByServer(server, &monitor) {
+		return true, nil
+	}
+	if monitor.Spec.Selector.MatchLabels[components.CNPGClusterNameLabel] != cluster {
+		return false, nil
 	}
 
-	return nil
+	return true, r.deleteOwned(ctx, &monitor)
 }
 
 // contractsByPreference orders published so that the contract a rollback

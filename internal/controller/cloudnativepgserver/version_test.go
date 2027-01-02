@@ -1344,15 +1344,9 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	t.Helper()
 
 	server := versionServer()
-	server.Generation = 3
 	server.Status.InitialVersion = "17"
 	server.Status.Version = "17"
-	for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
-		meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
-			Type: kind, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
-			ObservedGeneration: server.Generation,
-		})
-	}
+	markHealthyBeforeWithdrawal(server)
 	state := &components.Server{DatabaseServer: server, Cluster: server.Name, SystemIdentifier: "first"}
 	require.NoError(t, state.WriteStatus())
 	foreign := &cnpgv1.Cluster{ObjectMeta: foreignClusterMeta(server, "other-server")}
@@ -1388,18 +1382,17 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	require.NoError(t, c.Get(ctx, key, server))
 	assert.Equal(t, generation, server.Generation)
 	for _, kind := range []string{v1.ConditionReady, v1.ConditionClusterReady} {
-		ready := meta.FindStatusCondition(server.Status.Conditions, kind)
-		require.NotNil(t, ready, kind)
-		assert.Equal(t, generation, ready.ObservedGeneration, kind)
-		assert.Equal(t, metav1.ConditionFalse, ready.Status, kind)
-		assert.Equal(t, v1.ReasonClusterTaken, ready.Reason, kind)
+		assertWithdrawalCondition(t, server, kind, metav1.ConditionFalse, v1.ReasonClusterTaken)
 	}
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &cnpgv1.ScheduledBackup{})))
 	monitorErr := c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})
 	if target == monitor.UID {
 		require.NoError(t, monitorErr)
+		assertWithdrawalCondition(t, server, v1.ConditionMonitoringReady, metav1.ConditionFalse, "Error")
 	} else {
 		assert.True(t, apierrors.IsNotFound(monitorErr))
+		assertWithdrawalCondition(t, server, v1.ConditionMonitoringReady, metav1.ConditionTrue, "Disabled")
+		assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionFalse, "Error")
 	}
 	require.NoError(t, c.Get(ctx, key, &v1.DatabaseServerConfig{}))
 
@@ -1408,9 +1401,40 @@ func testWithdrawalFailure(t *testing.T, target types.UID) {
 	assert.Equal(t, defaultRetryInterval, result.RequeueAfter)
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, monitorKey, &monitoringv1.PodMonitor{})))
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, key, &v1.DatabaseServerConfig{})))
+	require.NoError(t, c.Get(ctx, key, server))
+	assertWithdrawalCondition(t, server, v1.ConditionMonitoringReady, metav1.ConditionTrue, "Disabled")
+	assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionTrue, "Disabled")
 	var remaining cnpgv1.Cluster
 	require.NoError(t, c.Get(ctx, key, &remaining))
 	assert.Equal(t, foreign, &remaining)
+}
+
+func markHealthyBeforeWithdrawal(server *v1.DatabaseServer) {
+	server.Generation = 3
+	for _, kind := range []string{
+		v1.ConditionReady, v1.ConditionClusterReady, v1.ConditionContractReady, v1.ConditionMonitoringReady,
+	} {
+		meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+			Type: kind, Status: metav1.ConditionTrue, Reason: v1.ReasonHealthy,
+			ObservedGeneration: server.Generation,
+		})
+	}
+}
+
+func assertWithdrawalCondition(
+	t *testing.T,
+	server *v1.DatabaseServer,
+	kind string,
+	status metav1.ConditionStatus,
+	reason string,
+) {
+	t.Helper()
+
+	condition := meta.FindStatusCondition(server.Status.Conditions, kind)
+	require.NotNil(t, condition, kind)
+	assert.Equal(t, server.Generation, condition.ObservedGeneration, kind)
+	assert.Equal(t, status, condition.Status, kind)
+	assert.Equal(t, reason, condition.Reason, kind)
 }
 
 // TestVersionWithdrawalOwnershipChange protects a schedule that changes hands while the server withdraws its endpoint.
@@ -1647,6 +1671,17 @@ func TestVersionWithdrawalAliases(t *testing.T) {
 		require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(kept), kept))
 		assert.Nil(t, kept.GetDeletionTimestamp())
 	}
+
+	reused := &v1.DatabaseServerConfig{ObjectMeta: foreignClusterMeta(server, "other-server")}
+	reused.Name = current.Name
+	reused.Labels = nil
+	require.NoError(t, c.Create(t.Context(), reused))
+	_, err := versionReconciler(c).Reconcile(t.Context(), req)
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), req.NamespacedName, server))
+	assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(reused), reused))
+	assert.Nil(t, reused.DeletionTimestamp)
 }
 
 // TestVersionForeignReplacement protects clients when a cluster name changes hands after a rollback.
@@ -1672,6 +1707,7 @@ func TestVersionForeignReplacement(t *testing.T) {
 			t.Parallel()
 
 			server := versionServer()
+			markHealthyBeforeWithdrawal(server)
 			server.Status.InitialVersion = "17"
 			server.Status.Version = "17"
 			now := metav1.Now()
@@ -1710,6 +1746,8 @@ func TestVersionForeignReplacement(t *testing.T) {
 			ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
 			require.NotNil(t, ready)
 			assert.Equal(t, v1.ReasonClusterTaken, ready.Reason)
+			assertWithdrawalCondition(t, server, v1.ConditionContractReady, metav1.ConditionTrue, "Disabled")
+			assertWithdrawalCondition(t, server, v1.ConditionMonitoringReady, metav1.ConditionTrue, "Disabled")
 			monitorKey := client.ObjectKeyFromObject(monitor)
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), monitorKey, &monitoringv1.PodMonitor{})))
 			assert.True(t, apierrors.IsNotFound(c.Get(t.Context(), key, &v1.DatabaseServerConfig{})))
