@@ -456,7 +456,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// A taken ObjectStore writes none for the same reason. The server takes
 	// the archive off the cluster while that name is held, so nothing of this
 	// server reaches the bucket that a record here names.
-	if !resolved.holdArchive && resolved.clusterTaken == "" && resolved.archiveTaken == "" {
+	if !resolved.holdArchive && !resolved.clusterOrArchiveTaken() {
 		now := metav1.Now()
 		advanceArchiveFloor(server, resolved.values, now)
 		reconcileArchiveHistory(
@@ -509,6 +509,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	return ctrl.Result{
 		RequeueAfter: r.requeueAfter(server, resolved, derived, recovering, parametersPending, built.cluster),
 	}, nil
+}
+
+func (s resolvedSpec) clusterOrArchiveTaken() bool {
+	return s.clusterTaken != "" || s.archiveTaken != ""
 }
 
 func (s resolvedSpec) publication(server *components.Server) contractPublication {
@@ -669,7 +673,7 @@ func (r *Reconciler) requeueAfter(
 	// Each of these repeats: nothing carries the moment the thing it waits for
 	// arrives, so the look runs again until it does.
 	if recovering || resolved.values.FirstBackup == components.FirstBackupWaiting ||
-		resolved.clusterTaken != "" || resolved.archiveTaken != "" ||
+		resolved.clusterOrArchiveTaken() ||
 		!meta.IsStatusConditionTrue(server.Status.Conditions, v1.ConditionContractReady) {
 		waits = append(waits, r.retryInterval())
 	}
