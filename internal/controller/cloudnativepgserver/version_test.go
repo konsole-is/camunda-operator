@@ -40,6 +40,7 @@ import (
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
 	"github.com/konsole-is/camunda-operator/internal/manager"
 	components "github.com/konsole-is/camunda-operator/pkg/components/cloudnativepg"
+	"github.com/konsole-is/camunda-operator/pkg/conditions"
 	"github.com/konsole-is/camunda-operator/pkg/labels"
 )
 
@@ -77,7 +78,7 @@ func TestVersionSelectionPrecedesProvisioning(t *testing.T) {
 	require.NoError(t, c.List(ctx, &accounts))
 	assert.Empty(t, accounts.Items)
 
-	release.Spec.DatabaseServer.Version = "18"
+	release.Spec.DatabaseServer.Version = "018"
 	require.NoError(t, c.Update(ctx, release))
 	require.NoError(t, reconcile(c))
 	assert.True(t, apierrors.IsNotFound(c.Get(ctx, req.NamespacedName, &cnpgv1.Cluster{})))
@@ -154,9 +155,16 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 		Status:     cnpgv1.ClusterStatus{SystemID: "recovered", PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: 17}},
 	}
 	cluster.Name = "orders-r1"
+	previous := &cnpgv1.Cluster{
+		ObjectMeta: ownedClusterMeta(server),
+		Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+		Status:     cnpgv1.ClusterStatus{SystemID: "previous"},
+	}
+	previous.Finalizers = []string{"test.example.org/hold"}
+	previous.DeletionTimestamp = &now
 	contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
 	contract.Spec.Host = "orders-r1-rw.shop.svc"
-	c := versionClient(t, server, cluster, contract)
+	c := versionClient(t, server, previous, cluster, contract)
 	r := versionReconciler(c)
 	state, err := components.ReadServer(server)
 	require.NoError(t, err)
@@ -166,6 +174,67 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
 	assert.Equal(t, cluster.Name, state.Cluster)
 	assert.Equal(t, "recovered", state.SystemIdentifier)
+}
+
+// TestCompleteRecoveryChecksEvidence keeps the previous cluster until the live data and identity agree.
+func TestCompleteRecoveryChecksEvidence(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		major    int
+		systemID string
+		probedID string
+		wait     bool
+	}{
+		{"data directory changed", 16, "first", "first", false},
+		{"cluster replaced", 17, "second", "second", false},
+		{"probe reached another server", 17, "first", "second", false},
+		{"missing system identifier", 17, "", "first", true},
+		{"unconfirmed data directory", 0, "first", "first", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			server := versionServer()
+			server.Status.InitialVersion = "17"
+			server.Status.Version = "17"
+			state := &components.Server{
+				DatabaseServer:   server,
+				Cluster:          "orders-r1",
+				SystemIdentifier: "first",
+				Recovery:         &components.Recovery{Cluster: "orders-r1", PreviousCluster: server.Name},
+			}
+			previous := &cnpgv1.Cluster{ObjectMeta: ownedClusterMeta(server)}
+			recovered := &cnpgv1.Cluster{
+				ObjectMeta: ownedClusterMeta(server),
+				Spec:       cnpgv1.ClusterSpec{ImageName: "postgres:17"},
+				Status: cnpgv1.ClusterStatus{
+					SystemID:        tc.systemID,
+					PGDataImageInfo: &cnpgv1.ImageInfo{MajorVersion: tc.major},
+				},
+			}
+			recovered.Name = state.Cluster
+			contract := &v1.DatabaseServerConfig{ObjectMeta: ownedClusterMeta(server)}
+			contract.Spec.Host = components.ReadWriteHost(state)
+			contract.Status.SystemIdentifier = tc.probedID
+			c := versionClient(t, server, previous, recovered, contract)
+
+			pending, err := versionReconciler(c).completeRecovery(t.Context(), state, contract, v1.RecoveryRequest{})
+			if tc.wait {
+				require.NoError(t, err)
+				assert.True(t, pending)
+			} else {
+				var failure *conditions.PreCheckFailure
+				require.ErrorAs(t, err, &failure)
+				assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+			}
+			assert.Nil(t, state.Recovery.CompletedAt)
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(previous), &cnpgv1.Cluster{}))
+			require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(contract), contract))
+			assert.Nil(t, publishedOutcome(contract))
+		})
+	}
 }
 
 // TestReapplyOriginalVersion preserves a confirmed upgrade when Git reapplies the creation manifest.
@@ -561,7 +630,9 @@ func TestRefusedMajorChange(t *testing.T) {
 		{"release default omitted", false, "", false},
 		{"removed override", true, "", false},
 		{"acknowledges running version", true, "18", false},
+		{"acknowledges running version with leading zero", false, "018", false},
 		{"reapplies original spec", true, "17", false},
+		{"reapplies original spec with leading zero", true, "017", false},
 		{"asks for the previous release default", false, "17", true},
 		{"asks for a newer version", true, "19", true},
 		{"asks for an older version", true, "16", true},

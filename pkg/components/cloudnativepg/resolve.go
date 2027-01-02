@@ -166,7 +166,7 @@ func Resolve(
 	}
 
 	resolved := Resolved{
-		Version:              version,
+		Version:              strings.TrimLeft(version, "0"),
 		ImageRepository:      strings.TrimSuffix(settings.ImageRepository, "/"),
 		DatabaseServerConfig: spec.DatabaseServerConfig,
 		Instances:            1,

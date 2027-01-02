@@ -88,6 +88,7 @@ func checkClusterVersion(server *components.Server, cluster *cnpgv1.Cluster, cur
 		return uncertainVersion("Cluster %q has a different PostgreSQL system identifier", cluster.Name)
 	}
 
+	current = strings.TrimLeft(current, "0")
 	if !strings.HasSuffix(cluster.Spec.ImageName, ":"+current) {
 		return uncertainVersion(
 			"Cluster %q has image %q but the server expects PostgreSQL %s",
@@ -170,12 +171,18 @@ func (r *Reconciler) runningCluster(
 	// directory of somebody else, and the guard keeps the server off it, so
 	// its major is not the major this server runs. Passing over it leaves the
 	// contracts below to name the cluster the server does run.
-	if cluster != nil && metav1.IsControlledBy(cluster, server) {
+	controlled := cluster != nil && metav1.IsControlledBy(cluster, server)
+	if controlled {
 		if !ownedByServer(server, cluster) {
 			return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", cluster.Name, server.Name)
 		}
 
-		return cluster, nil
+		// After status loss the original cluster can still be terminating
+		// while the contract points at its replacement.
+		if (server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero()) ||
+			(server.Recovery != nil && server.Recovery.CompletedAt == nil) {
+			return cluster, nil
+		}
 	}
 
 	// A lost status write after recovery can leave the recorded name on
@@ -203,9 +210,14 @@ func (r *Reconciler) runningCluster(
 		}
 	}
 
+	if controlled && endpoint == "" {
+		return cluster, nil
+	}
+
 	// The name guard must still withdraw a published contract if a foreign
 	// cluster takes the name before the first data observation.
-	if endpoint != "" && (server.Status.InitialVersion == "" || (cluster == nil && server.Status.Version == "")) {
+	if endpoint != "" &&
+		(controlled || server.Status.InitialVersion == "" || (cluster == nil && server.Status.Version == "")) {
 		return nil, uncertainVersion("Cannot verify the cluster behind DatabaseServerConfig %q", endpoint)
 	}
 	if server.Status.InitialVersion == "" {
@@ -328,9 +340,9 @@ func (r *Reconciler) clusterOrNil(
 }
 
 func refusedMajorChange(server *v1.DatabaseServer, current string) *conditions.PreCheckFailure {
-	requested := server.Spec.Version
-	if requested == "" || requested == current ||
-		(server.Status.InitialVersionExplicit && requested == server.Status.InitialVersion) {
+	requested := strings.TrimLeft(server.Spec.Version, "0")
+	if server.Spec.Version == "" || requested == current ||
+		(server.Status.InitialVersionExplicit && requested == strings.TrimLeft(server.Status.InitialVersion, "0")) {
 		return nil
 	}
 
@@ -339,7 +351,7 @@ func refusedMajorChange(server *v1.DatabaseServer, current string) *conditions.P
 		Message: fmt.Sprintf(
 			"spec.version requests PostgreSQL %s. The server keeps PostgreSQL %s. "+
 				"Remove spec.version or set it to %s. Changing the major requires a separate upgrade",
-			requested, current, current,
+			server.Spec.Version, current, current,
 		),
 	}
 }

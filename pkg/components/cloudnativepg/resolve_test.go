@@ -114,12 +114,14 @@ func TestResolveTakesTheReleaseVersionUnderTheServer(t *testing.T) {
 
 	release := &v1.ReleaseDatabaseServerSpec{Version: "16"}
 
-	values, err := Resolve(resolveServer(), nil, release)
+	server := resolveServer()
+	server.Spec.Version = "017"
+	values, err := Resolve(server, nil, release)
 	require.NoError(t, err)
 	assert.Equal(t, "17", values.Version, "the version of the server wins")
 
-	server := resolveServer()
 	server.Spec.Version = ""
+	release.Version = "016"
 	values, err = Resolve(server, nil, release)
 	require.NoError(t, err)
 	assert.Equal(t, "16", values.Version)

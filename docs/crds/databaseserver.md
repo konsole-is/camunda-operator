@@ -337,7 +337,9 @@ The answer arrives in `spec.pitr.lastRecovery` on the same contract. [DatabaseSe
 
 Before the rollback, the server waits up to 5 minutes until the bucket holds the requested point. Then the operator builds a new CloudNativePG cluster from the archive. The new cluster has the name of the server and a suffix, for example `my-db-r1` for the first rollback of `my-db`.
 
-When the new cluster is healthy, the contract points at it, and the operator removes the old cluster and its volumes. The contract then carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
+When the new cluster is healthy, the contract points at it. The contract carries a new `host`, such as `my-db-r1-rw.my-cluster-ns.svc`, and a new superuser Secret. A `CamundaCluster` restarts its pods to use them.
+
+The operator keeps the old cluster and its volumes until CloudNativePG confirms the PostgreSQL major of the recovered data directory. The contract probe must also report the same PostgreSQL system identifier as the new cluster. The rollback pauses if the identifiers differ or the major conflicts with the saved version. The server reports `Ready: False` with reason `PostgresVersionUncertain`. Compare the endpoint, cluster identity and data directory with the server status before you resume.
 
 If the bucket does not hold the point, the rollback ends with `result: Failed`. The server keeps running from the old cluster. Repair the bucket or its credentials, then ask again. While the uploads fail, a request for a point after `status.reachableUntil` gets this result.
 

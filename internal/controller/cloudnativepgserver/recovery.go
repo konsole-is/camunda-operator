@@ -801,6 +801,11 @@ func (r *Reconciler) completeRecovery(
 		)
 	}
 
+	current := cmp.Or(server.Status.Version, server.Status.InitialVersion)
+	if err := checkClusterVersion(server, &recovered, current); err != nil {
+		return true, err
+	}
+
 	// The components of the previous reconcile republish the contract from
 	// status.provider.cluster, and the contract controller then reaches the server it
 	// names now. Both are read back here: the endpoint says the contract was
@@ -808,8 +813,15 @@ func (r *Reconciler) completeRecovery(
 	// probe answered for that endpoint rather than for the one before it.
 	if contract.Spec.Host != components.ReadWriteHost(server) ||
 		contract.Status.ObservedGeneration != contract.Generation ||
-		contract.Status.SystemIdentifier == "" {
+		contract.Status.SystemIdentifier == "" || recovered.Status.SystemID == "" ||
+		recovered.Status.PGDataImageInfo == nil || recovered.Status.PGDataImageInfo.MajorVersion == 0 {
 		return true, nil
+	}
+	if contract.Status.SystemIdentifier != recovered.Status.SystemID {
+		return true, uncertainVersion(
+			"DatabaseServerConfig %q reached a different PostgreSQL system than Cluster %q",
+			contract.Name, recovered.Name,
+		)
 	}
 
 	// The archive of the cluster that goes ends where the contract left it.
