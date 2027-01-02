@@ -190,6 +190,19 @@ func TestVersionRepairCompletedRecovery(t *testing.T) {
 	state.Recovery.Cluster = ""
 	require.ErrorAs(t, r.observeVersion(t.Context(), state), &failure)
 	assert.Equal(t, v1.ReasonPostgresVersionUncertain, failure.Reason)
+
+	// A restore can keep the system identifier of its source.
+	previous.DeletionTimestamp = nil
+	previous.Status.SystemID = cluster.Status.SystemID
+	contract.Spec.Host = "orders-r1-rw.shop.svc"
+	state.Recovery.Cluster = cluster.Name
+	state.SystemIdentifier = cluster.Status.SystemID
+	c = versionClient(t, server, previous, cluster, contract)
+	r = versionReconciler(c)
+	require.NoError(t, r.observeVersion(t.Context(), state))
+	require.NoError(t, r.cleanUpAnsweredRecovery(t.Context(), state))
+	require.NoError(t, c.Get(t.Context(), client.ObjectKeyFromObject(cluster), &cnpgv1.Cluster{}))
+	assert.Equal(t, cluster.Name, state.Cluster)
 }
 
 // TestVersionRecoveryWithoutSource lets a recorded recovery finish after the old cluster disappears.
@@ -519,6 +532,16 @@ func TestReapplyOriginalVersion(t *testing.T) {
 	assert.Equal(t, "ghcr.io/cloudnative-pg/postgresql:18", cluster.Spec.ImageName)
 	assert.Equal(t, "17", cluster.Annotations[components.InitialVersionAnnotation])
 	assert.Equal(t, "true", cluster.Annotations[components.InitialVersionExplicitAnnotation])
+
+	server.Status.InitialVersionExplicit = false
+	require.NoError(t, c.Status().Update(t.Context(), server))
+	_, err = versionReconciler(c).Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+	require.NoError(t, c.Get(t.Context(), key, server))
+	assert.True(t, server.Status.InitialVersionExplicit)
+	ready = meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	require.NotNil(t, ready)
+	assert.NotEqual(t, v1.ReasonVersionChangeRefused, ready.Reason)
 
 	server.Status = v1.DatabaseServerStatus{}
 	require.NoError(t, c.Status().Update(t.Context(), server))

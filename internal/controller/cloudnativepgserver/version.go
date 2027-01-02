@@ -55,12 +55,15 @@ func (r *Reconciler) observeVersion(ctx context.Context, server *components.Serv
 	}
 
 	initial, explicit := server.Status.InitialVersion, server.Status.InitialVersionExplicit
+	saved := cluster.Annotations[components.InitialVersionAnnotation]
 	if initial == "" {
-		initial = cluster.Annotations[components.InitialVersionAnnotation]
+		initial = saved
 		explicit, err = strconv.ParseBool(cluster.Annotations[components.InitialVersionExplicitAnnotation])
 		if err != nil || initial == "" {
 			return uncertainVersion("Cluster %q has no record of the initial PostgreSQL major", cluster.Name)
 		}
+	} else if initial == saved && cluster.Annotations[components.InitialVersionExplicitAnnotation] == "true" {
+		explicit = true
 	}
 
 	current := cmp.Or(server.Status.Version, cluster.Annotations[components.ConfirmedVersionAnnotation], initial)
@@ -213,10 +216,14 @@ func (r *Reconciler) runningCluster(
 			return cluster, r.checkOtherClusters(ctx, server, cluster.Name)
 		}
 
-		// After status loss the original cluster can still be terminating
-		// while the contract points at its replacement.
-		if (server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero()) ||
-			(server.Recovery != nil && server.Recovery.CompletedAt == nil) {
+		if server.Recovery != nil && server.Recovery.CompletedAt == nil {
+			return cluster, nil
+		}
+
+		// The source can still exist and share the recovered system identifier.
+		completed := server.Recovery != nil && server.Recovery.Result == v1.RecoveryResultCompleted
+		if server.SystemIdentifier != "" && cluster.DeletionTimestamp.IsZero() &&
+			(!completed || server.Recovery.Cluster == cluster.Name) {
 			return cluster, nil
 		}
 	}
