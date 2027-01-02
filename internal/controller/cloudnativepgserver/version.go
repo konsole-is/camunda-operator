@@ -39,6 +39,16 @@ import (
 
 const eventActionUpgrade = "Upgrade"
 
+// foreignEndpoint identifies an owned contract that points at another server's cluster.
+type foreignEndpoint struct {
+	*conditions.PreCheckFailure
+	contract *v1.DatabaseServerConfig
+	cluster  string
+}
+
+// Unwrap exposes the failure that sets the Ready condition.
+func (e *foreignEndpoint) Unwrap() error { return e.PreCheckFailure }
+
 // stageInitialVersion keeps the original choice when the provider recovered it.
 func stageInitialVersion(server *components.Server, version string, parameters *parametersStage) {
 	if server.Status.InitialVersion == "" {
@@ -384,16 +394,6 @@ func (r *Reconciler) clusterForContract(
 
 	return nil, &foreignEndpoint{PreCheckFailure: failure, contract: contract, cluster: name}
 }
-
-// foreignEndpoint identifies an owned contract that points at another server's cluster.
-type foreignEndpoint struct {
-	*conditions.PreCheckFailure
-	contract *v1.DatabaseServerConfig
-	cluster  string
-}
-
-// Unwrap exposes the failure that sets the Ready condition.
-func (e *foreignEndpoint) Unwrap() error { return e.PreCheckFailure }
 
 func (r *Reconciler) withdrawForeignEndpoint(
 	ctx context.Context,
