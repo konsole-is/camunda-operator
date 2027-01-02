@@ -1311,6 +1311,26 @@ var _ = Describe("DatabaseServer recovery", func() {
 		)).To(MatchError(apierrors.IsNotFound, "not found"))
 	})
 
+	It("waits for both credential keys before moving to the recovered cluster", func() {
+		server, from := archivingServer()
+		askForRecovery(server, from.Add(time.Hour))
+		name := recoveryCluster(server)
+		writeCertificates(server, name)
+		credentials := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Namespace: server.Namespace, Name: name + "-superuser"},
+			Data:       map[string][]byte{"username": []byte("postgres")},
+		}
+		Expect(k8sClient.Create(ctx, credentials)).To(Succeed())
+		setRecoveryClusterPhase(server, name, cnpgv1.PhaseHealthy, recoveredSystemIdentifier)
+		Consistently(func(g Gomega) string {
+			return publishedContract(g, server).Spec.Host
+		}, "2s", interval).Should(Equal("camunda-rw." + server.Namespace + ".svc"))
+		credentials.Data["password"] = []byte("secret")
+		Expect(k8sClient.Update(ctx, credentials)).To(Succeed())
+		probeContract(server)
+		expectLastRecovery(server, v1.RecoveryResultCompleted)
+	})
+
 	It("abandons a rollback whose cluster another owner took after the cutover", func() {
 		server, from := archivingServer()
 		askForRecovery(server, from.Add(time.Hour))
@@ -1322,6 +1342,10 @@ var _ = Describe("DatabaseServer recovery", func() {
 			g.Expect(providerState(reconciledServer(server)).Cluster).To(Equal("camunda-r1"))
 			g.Expect(publishedContract(g, server).Spec.Host).To(Equal(host))
 		}, timeout, interval).Should(Succeed())
+
+		By("losing the CA of the original cluster before the replacement changes owners")
+		original := writeCertificates(server, server.Name)
+		Expect(k8sClient.Delete(ctx, original)).To(Succeed())
 
 		// What a delete and a create under the derived name leaves behind: a
 		// converged cluster of that name that holds the database of somebody
@@ -1350,6 +1374,13 @@ var _ = Describe("DatabaseServer recovery", func() {
 
 		outcome := expectLastRecovery(server, v1.RecoveryResultFailed)
 		Expect(outcome.Message).To(ContainSubstring("does not own it"))
+
+		By("withdrawing trust in the abandoned cluster until the original CA is repaired")
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		original.ObjectMeta = metav1.ObjectMeta{Name: original.Name, Namespace: server.Namespace}
+		Expect(k8sClient.Create(ctx, original)).To(Succeed())
 
 		By("running from the cluster it came from again")
 		Eventually(func(g Gomega) {

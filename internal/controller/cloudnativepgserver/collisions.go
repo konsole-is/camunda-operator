@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/sourcehawk/operator-component-framework/pkg/component"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -153,8 +154,7 @@ func (r *Reconciler) serviceAccountTaken(
 	return fmt.Sprintf("ServiceAccount %q is controlled by %s %q", key.Name, holder.Kind, holder.Name), nil
 }
 
-// removeSupersededContracts deletes every DatabaseServerConfig that the server
-// owns and no longer publishes.
+// reconcileRetainedContracts checks trust on contracts still in use and removes superseded ones.
 //
 // spec.databaseServerConfig can be renamed. The contract of the name before it
 // keeps its owner reference and its pitr.recovery: operator declaration, so a
@@ -162,8 +162,7 @@ func (r *Reconciler) serviceAccountTaken(
 // that this controller never reads again. That restore waits for an answer
 // that never comes.
 //
-// It runs only when the contract the spec names now is published, so a
-// reconcile that could not apply it never takes the one that is there.
+// Deletion waits for the new contract, so a blocked rename keeps the old one.
 //
 // The contract that status.recovery names is never swept. It carries the
 // request while the recovery runs, and it carries the answer afterwards:
@@ -173,16 +172,17 @@ func (r *Reconciler) serviceAccountTaken(
 // contract, and status.recovery names that one instead.
 //
 // The list is cached: the contract is owned and watched.
-func (r *Reconciler) removeSupersededContracts(
-	ctx context.Context,
-	server *components.Server,
-	values components.Resolved,
+func (r *Reconciler) reconcileRetainedContracts(
+	ctx context.Context, recCtx component.ReconcileContext, server, read *components.Server, resolved resolvedSpec,
 ) error {
+	if !r.cnpgInstalled {
+		return nil
+	}
+	current := resolved.values.DatabaseServerConfig
 	answering := ""
+	canRemove := resolved.ca != nil
 	if running := server.Recovery; running != nil {
-		if running.CompletedAt == nil {
-			return nil
-		}
+		canRemove = canRemove && running.CompletedAt != nil
 		answering = running.Contract
 	}
 
@@ -198,16 +198,18 @@ func (r *Reconciler) removeSupersededContracts(
 	// The replacement goes in first. The contract component blocks while the
 	// superuser Secret is missing and it publishes nothing then, so a sweep
 	// on that look leaves the server with no contract at all.
-	if !slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
-		return published.Name == values.DatabaseServerConfig && ownedByServer(server, &published)
-	}) {
-		return nil
-	}
-
+	canRemove = canRemove && slices.ContainsFunc(contracts.Items, func(published v1.DatabaseServerConfig) bool {
+		return published.Name == current && ownedByServer(server, &published)
+	})
 	for i := range contracts.Items {
 		superseded := &contracts.Items[i]
-		if superseded.Name == values.DatabaseServerConfig || superseded.Name == answering ||
-			!ownedByServer(server, superseded) {
+		if !ownedByServer(server, superseded) || superseded.Name == current && resolved.ca != nil {
+			continue
+		}
+		if !canRemove || superseded.Name == answering {
+			if err := r.checkHeldCA(ctx, recCtx, server, read, superseded.Name); err != nil {
+				return err
+			}
 			continue
 		}
 		if err := r.deleteOwned(ctx, superseded); err != nil {

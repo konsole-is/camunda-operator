@@ -91,14 +91,9 @@ func (r *Reconciler) checkHeldCA(
 	ctx context.Context,
 	recCtx component.ReconcileContext,
 	server, read *components.Server,
+	name string,
 ) error {
-	if !r.cnpgInstalled {
-		return nil
-	}
-	values := components.Resolved{DatabaseServerConfig: server.Spec.DatabaseServerConfig}
-	if running := server.Recovery; running != nil && running.CompletedAt == nil {
-		values.DatabaseServerConfig = running.Contract
-	}
+	values := components.Resolved{DatabaseServerConfig: name}
 	published, _, err := r.publishedContract(ctx, server, values)
 	if err != nil || published == nil || published.Spec.CASecretRef == nil {
 		return err
@@ -112,18 +107,10 @@ func (r *Reconciler) checkHeldCA(
 	if err != nil {
 		return err
 	}
-	public, err := r.serverCA(ctx, active, source.cluster)
+	err = r.verifyHeldCA(ctx, active, source.cluster, published.Spec.CASecretRef)
 	var failure *conditions.PreCheckFailure
-	switch {
-	case err != nil && !errors.As(err, &failure):
+	if !errors.As(err, &failure) {
 		return err
-	case err == nil && public.Name == published.Spec.CASecretRef.Name && published.Spec.CASecretRef.Key == components.CAKey:
-		return nil
-	case err == nil:
-		failure = &conditions.PreCheckFailure{
-			Reason:  v1.ReasonInvalidReference,
-			Message: "The published CA no longer matches " + published.Spec.Host,
-		}
 	}
 
 	contract, err := components.ContractComponent(
@@ -134,10 +121,42 @@ func (r *Reconciler) checkHeldCA(
 	if err != nil {
 		return err
 	}
+	recCtx.Owner = active.DatabaseServer
 	err = contract.Reconcile(ctx, recCtx)
-	stageCAFailure(server, read, failure)
+	if name == server.Spec.DatabaseServerConfig {
+		stageCAFailure(server, read, failure)
+	}
 
 	return err
+}
+
+func (r *Reconciler) verifyHeldCA(
+	ctx context.Context,
+	server *components.Server,
+	cluster *cnpgv1.Cluster,
+	ref *v1.LocalSecretKeyRef,
+) error {
+	desired, err := r.serverCA(ctx, server, cluster)
+	if err != nil {
+		return err
+	}
+	if ref.Name != desired.Name || ref.Key != components.CAKey {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonInvalidReference,
+			Message: "The published CA no longer matches " + components.ReadWriteHost(server),
+		}
+	}
+	live, err := r.readPublicCA(ctx, server, desired)
+	if err != nil {
+		return err
+	}
+	if live == nil {
+		return &conditions.PreCheckFailure{
+			Reason:  v1.ReasonMissingSecret,
+			Message: fmt.Sprintf("Public CA Secret %s not found", client.ObjectKeyFromObject(desired)),
+		}
+	}
+	return nil
 }
 
 // recoveryCA keeps the current cluster active until the replacement has credentials and a verified public CA.
@@ -165,21 +184,52 @@ func (r *Reconciler) publishServerCA(
 	}
 
 	credentials := client.ObjectKey{Namespace: server.Namespace, Name: components.SuperuserSecretName(server)}
-	if msg, err := secretref.CheckKeys(ctx, r.APIReader, credentials); err != nil || msg != "" {
+	admin, msg, err := secretref.Get(
+		ctx,
+		r.APIReader,
+		credentials,
+		components.SuperuserUsernameKey,
+		components.SuperuserPasswordKey,
+	)
+	if err != nil || msg != "" || !admin.DeletionTimestamp.IsZero() ||
+		len(admin.Data[components.SuperuserUsernameKey]) == 0 || len(admin.Data[components.SuperuserPasswordKey]) == 0 {
 		return nil, err
 	}
 
+	live, err := r.readPublicCA(ctx, server, desired)
+	if err != nil {
+		return nil, err
+	}
 	key := client.ObjectKeyFromObject(desired)
-	var live corev1.Secret
-	err = r.APIReader.Get(ctx, key, &live)
-	switch {
-	case apierrors.IsNotFound(err):
+	if live == nil {
 		// Apply alone can adopt an unowned Secret created between the read and the write.
 		// Reserve the name atomically, then bind the apply to that exact object.
-		live = *desired.DeepCopy()
-		if err := r.Create(ctx, &live, caManager); err != nil {
+		live = desired.DeepCopy()
+		if err := r.Create(ctx, live, caManager); err != nil {
 			return nil, fmt.Errorf("reserving public CA Secret %s: %w", key, err)
 		}
+	}
+
+	desired.UID, desired.ResourceVersion = live.UID, live.ResourceVersion
+	//nolint:staticcheck // the operator applies typed resources through the client.Apply patch
+	if err := r.Patch(ctx, desired, client.Apply, caManager, client.ForceOwnership); err != nil {
+		return nil, fmt.Errorf("publishing public CA Secret %s: %w", key, err)
+	}
+
+	return &v1.LocalSecretKeyRef{Name: desired.Name, Key: components.CAKey}, nil
+}
+
+func (r *Reconciler) readPublicCA(
+	ctx context.Context,
+	server *components.Server,
+	desired *corev1.Secret,
+) (*corev1.Secret, error) {
+	key := client.ObjectKeyFromObject(desired)
+	var live corev1.Secret
+	err := r.APIReader.Get(ctx, key, &live)
+	switch {
+	case apierrors.IsNotFound(err):
+		return nil, nil
 	case err != nil:
 		return nil, fmt.Errorf("reading public CA Secret %s: %w", key, err)
 	case !metav1.IsControlledBy(&live, server) || !live.DeletionTimestamp.IsZero() ||
@@ -193,14 +243,7 @@ func (r *Reconciler) publishServerCA(
 			),
 		}
 	}
-
-	desired.UID, desired.ResourceVersion = live.UID, live.ResourceVersion
-	//nolint:staticcheck // the operator applies typed resources through the client.Apply patch
-	if err := r.Patch(ctx, desired, client.Apply, caManager, client.ForceOwnership); err != nil {
-		return nil, fmt.Errorf("publishing public CA Secret %s: %w", key, err)
-	}
-
-	return &v1.LocalSecretKeyRef{Name: desired.Name, Key: components.CAKey}, nil
+	return &live, nil
 }
 
 func (r *Reconciler) serverCA(

@@ -185,6 +185,54 @@ var _ = Describe("PostgreSQL server CA", func() {
 		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
 	})
 
+	It("stops trusting a replaced public Secret during an archive failure", func() {
+		bucket := archiveBucket()
+		server := serverInBucketNamespace(bucket, &components.Archive{
+			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+		})
+		writeSuperuserSecret(server)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		public := publicCA(Default, server, publishedContract(Default, server))
+		Expect(k8sClient.Delete(ctx, &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: bucket.Name, Namespace: server.Namespace},
+		})).To(Succeed())
+		expectConditionReason(server, v1.ConditionReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+		Expect(k8sClient.Delete(ctx, public)).To(Succeed())
+		other := &corev1.Secret{
+			ObjectMeta: metav1.ObjectMeta{Name: public.Name, Namespace: server.Namespace},
+			Data:       public.Data, Immutable: new(true),
+		}
+		Expect(k8sClient.Create(ctx, other)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		var retained corev1.Secret
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(other), &retained)).To(Succeed())
+		Expect(retained.ResourceVersion).To(Equal(other.ResourceVersion))
+	})
+
+	It("withdraws trust from the previous contract during a blocked rename", func() {
+		server := serverInNamespace(nil)
+		source := writeCertificates(server, server.Name)
+		writeCredentials(server)
+		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+		held := publishedContract(Default, server)
+		stranger := &v1.DatabaseServerConfig{
+			ObjectMeta: metav1.ObjectMeta{Name: "occupied", Namespace: server.Namespace},
+			Spec:       held.Spec,
+		}
+		Expect(k8sClient.Create(ctx, stranger)).To(Succeed())
+		renameContract(server, stranger.Name)
+		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonContractTaken)
+		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+		Eventually(func(g Gomega) {
+			g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+		}, timeout, interval).Should(Succeed())
+		var retained v1.DatabaseServerConfig
+		Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(stranger), &retained)).To(Succeed())
+		Expect(retained.Spec).To(Equal(stranger.Spec))
+	})
+
 	It("refuses a public Secret name held by an unrelated Secret", func() {
 		server := serverInNamespace(nil)
 		source := writeCertificates(server, server.Name)

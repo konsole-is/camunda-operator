@@ -304,7 +304,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	var failure *conditions.PreCheckFailure
 	if errors.As(err, &failure) {
 		conditions.Stage(server.DatabaseServer, conditions.Failed(server.DatabaseServer, failure))
-		return ctrl.Result{}, r.checkHeldCA(ctx, recCtx, server, read)
+		return ctrl.Result{}, r.reconcileRetainedContracts(ctx, recCtx, server, read, resolvedSpec{})
 	}
 	if err != nil {
 		return ctrl.Result{}, err
@@ -350,7 +350,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if resolved.holdForSuspension {
-		return ctrl.Result{}, r.checkHeldCA(ctx, recCtx, server, read)
+		return ctrl.Result{}, r.reconcileRetainedContracts(ctx, recCtx, server, read, resolvedSpec{})
 	}
 
 	// The move is decided before the components build, and a reconcile that
@@ -406,7 +406,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 
 	reconcileErr := reconcileComponents(ctx, recCtx, built.applying(resolved.holdArchive))
 
-	if err := r.removeSupersededContracts(ctx, server, resolved.values); err != nil {
+	if err := r.reconcileRetainedContracts(ctx, recCtx, server, read, resolved); err != nil {
 		return ctrl.Result{}, errors.Join(reconcileErr, err)
 	}
 

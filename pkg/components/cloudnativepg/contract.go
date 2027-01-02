@@ -104,7 +104,7 @@ func PublicCASecret(server *Server, bundle, chain []byte) (*corev1.Secret, error
 
 // ContractComponent publishes the endpoint, credentials and verified CA together.
 // It waits for the superuser Secret. It leaves the request and outcome of a recovery to their own writers.
-// When trust fails it removes only the CA reference from a contract for this endpoint.
+// When trust fails it removes only the CA reference from the contract it published.
 func ContractComponent(server *Server, values Resolved, state ContractState) (*component.Component, error) {
 	superuser, err := secret.NewBuilder(superuserSecretRef(server)).Build()
 	if err != nil {
@@ -133,8 +133,7 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 
 	block := state.Taken
 	previous := state.Published
-	withdrawCA := state.TrustLost && previous != nil && previous.Spec.Host == desired.Spec.Host &&
-		metav1.IsControlledBy(previous, server)
+	withdrawCA := state.TrustLost && previous != nil && metav1.IsControlledBy(previous, server)
 	if withdrawCA {
 		desired.Spec = *previous.Spec.DeepCopy()
 		desired.Spec.CASecretRef = nil
@@ -143,7 +142,7 @@ func ContractComponent(server *Server, values Resolved, state ContractState) (*c
 			desired.Spec.PITR.LastRecovery = nil
 		}
 	} else if block == "" && state.CA == nil {
-		block = "Waiting for the server CA certificate"
+		block = "Waiting for the server CA certificate and superuser credentials"
 	}
 
 	contract, err := databaseserverconfig.NewBuilder(desired).
