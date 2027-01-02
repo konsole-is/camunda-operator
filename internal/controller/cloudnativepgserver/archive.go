@@ -93,7 +93,9 @@ func barmanReady(cluster *cnpgv1.Cluster, pods *corev1.PodList) bool {
 		if !slices.ContainsFunc(pod.Status.Conditions, podReady) {
 			continue
 		}
-		if !slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
+		// CloudNativePG fails a running backup if its target is absent from the healthy list.
+		if !slices.Contains(cluster.Status.InstancesStatus[cnpgv1.PodHealthy], pod.Name) ||
+			!slices.ContainsFunc(pod.Status.InitContainerStatuses, barmanRunning) {
 			return false
 		}
 		if pod.Name == cluster.Status.CurrentPrimary {

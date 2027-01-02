@@ -66,7 +66,11 @@ func TestBarmanReady(t *testing.T) {
 
 	cluster := &cnpgv1.Cluster{
 		ObjectMeta: metav1.ObjectMeta{UID: "current"},
-		Status:     cnpgv1.ClusterStatus{CurrentPrimary: "db-1", TargetPrimary: "db-1"},
+		Status: cnpgv1.ClusterStatus{
+			CurrentPrimary:  "db-1",
+			TargetPrimary:   "db-1",
+			InstancesStatus: map[cnpgv1.PodStatus][]string{cnpgv1.PodHealthy: {"db-1", "db-2"}},
+		},
 	}
 	primary := corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -112,6 +116,10 @@ func TestBarmanReady(t *testing.T) {
 	stopped.Status.InitContainerStatuses[0].State.Running = nil
 	switching := cluster.DeepCopy()
 	switching.Status.TargetPrimary = standby.Name
+	noHealth := cluster.DeepCopy()
+	noHealth.Status.InstancesStatus = nil
+	primaryOnly := cluster.DeepCopy()
+	primaryOnly.Status.InstancesStatus[cnpgv1.PodHealthy] = []string{primary.Name}
 
 	for _, tt := range []struct {
 		name    string
@@ -124,14 +132,16 @@ func TestBarmanReady(t *testing.T) {
 		{"previous cluster", cluster, []corev1.Pod{*foreign}, false},
 		{"primary terminating", cluster, []corev1.Pod{*deleting}, false},
 		{"primary unready", cluster, []corev1.Pod{*unready}, false},
+		{"primary awaiting CNPG health", noHealth, []corev1.Pod{primary}, false},
+		{"ready standby awaiting CNPG health", primaryOnly, []corev1.Pod{primary, *standby}, false},
 		{"sidecar starting", cluster, []corev1.Pod{*starting}, false},
 		{"sidecar stopped", cluster, []corev1.Pod{*stopped}, false},
 		{"switchover", switching, []corev1.Pod{primary, *standby}, false},
 		{"eligible standby lacks Barman", cluster, []corev1.Pod{primary, *rolling}, false},
 		{"old standby could rejoin", cluster, []corev1.Pod{primary, *rejoining}, false},
-		{"failed standby cannot rejoin", cluster, []corev1.Pod{primary, *terminated}, true},
-		{"updated standby is starting", cluster, []corev1.Pod{primary, *updating}, true},
-		{"primary alone", cluster, []corev1.Pod{primary}, true},
+		{"failed standby cannot rejoin", primaryOnly, []corev1.Pod{primary, *terminated}, true},
+		{"updated standby is starting", primaryOnly, []corev1.Pod{primary, *updating}, true},
+		{"primary alone", primaryOnly, []corev1.Pod{primary}, true},
 		{"both targets ready", cluster, []corev1.Pod{primary, *standby}, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

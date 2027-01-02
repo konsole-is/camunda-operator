@@ -857,6 +857,7 @@ var _ = Describe("CloudNativePG server controller", func() {
 			primary := server.Name + "-1"
 			cluster.Status.CurrentPrimary = primary
 			cluster.Status.TargetPrimary = primary
+			cluster.Status.InstancesStatus = map[cnpgv1.PodStatus][]string{cnpgv1.PodHealthy: {primary}}
 			Expect(k8sClient.Status().Update(ctx, cluster)).To(Succeed())
 
 			pod := &corev1.Pod{
