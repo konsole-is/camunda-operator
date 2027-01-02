@@ -88,7 +88,7 @@ Write the status of each of your servers. `kubectl get databaseserver` shows `Re
 - `status.ignoredFields`, each field that is set and that your class does not use, as a path from `spec`.
 - `status.parameters`, the PostgreSQL parameters that you give to your provider. See [PostgreSQL parameters](#postgresql-parameters).
 
-Read the live database and its storage before you choose a default. Check the owner and the published endpoint, including after a recovery. Stop provider writes with `PostgresVersionUncertain` if you cannot verify the major for existing data.
+Read the live database and its storage before you choose a default. Check the owner and the published endpoint, including after a recovery. Stop database changes with `PostgresVersionUncertain` if you cannot verify the major for existing data. Withdraw your contract and backup schedule if they target another owner's cluster.
 
 For a new server, use `spec.version` when the server sets it.
 Otherwise read `spec.databaseServer.version` from the release that the server names.

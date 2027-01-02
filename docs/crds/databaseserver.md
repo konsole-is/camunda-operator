@@ -543,7 +543,7 @@ The reasons `ClassNotAccepted`, `SizeFormMissing`, `StorageSizeMissing`, and `Ba
 | `Ready` | `UnsupportedVersion` | The version is below 14. The message names the floor and the version. | Set version 14 or later. See [The PostgreSQL version](#the-postgresql-version). |
 | `Ready` | `MissingSecret` | The credentials Secret of the bucket is missing or lacks a key. The message names it. | Create the Secret, or fix its keys. |
 | `Ready` | `VersionChangeRefused` | A later `spec.version` requests a different major. | Remove `spec.version` or set it to the current major. See [The PostgreSQL version](#the-postgresql-version). |
-| `Ready` | `PostgresVersionUncertain` | The server cannot verify the major for existing data. It stops changes to the provider. | Check the cluster identity, image and data directory against the saved major. Resolve the conflict before you resume. |
+| `Ready` | `PostgresVersionUncertain` | The server cannot verify the major for existing data. It stops changes to the database. If the endpoint points to another owner's cluster, the server removes its own `DatabaseServerConfig` and `ScheduledBackup` for that cluster. | Check the endpoint, cluster identity, image and data directory against the saved major. Resolve the conflict before you resume. |
 | `ClusterReady` | `Creating`, `Updating` | CloudNativePG is starting or changing the instances. | Wait. |
 | `ClusterReady` | `Healthy` | Every instance is ready. | Nothing. |
 | `ClusterReady` | `Failing` | CloudNativePG reports a phase that it does not leave on its own. The message names the phase. | Read the CloudNativePG cluster for the cause. |

@@ -236,8 +236,8 @@ const ReasonArchiveFailing = "ArchiveFailing"
 // The server keeps its major, maintains its contract and archive, and finishes any rollback.
 const ReasonVersionChangeRefused = "VersionChangeRefused"
 
-// ReasonPostgresVersionUncertain means that the provider cannot establish which
-// PostgreSQL major is safe for the existing data. The server stops provider writes.
+// ReasonPostgresVersionUncertain stops cluster changes when the server cannot verify the PostgreSQL major.
+// The server withdraws its contract and backup schedule if they target another owner's cluster.
 const ReasonPostgresVersionUncertain = "PostgresVersionUncertain"
 
 // DatabaseServerRecoveryStatus is the recovery request that the server works

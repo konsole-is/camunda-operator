@@ -368,18 +368,21 @@ func (r *Reconciler) clusterForContract(
 		return nil, uncertainVersion("Cluster %q lacks the label of DatabaseServer %q", name, server.Name)
 	}
 
-	// A previous cluster can block the name guard after recovery. During
-	// cutover the operator still needs the contract to answer the request.
-	replacement := name != server.Name && !cutOver(server)
-	if server.Status.InitialVersion == "" || name != components.ClusterName(server) || replacement {
-		return nil, &foreignEndpoint{
-			PreCheckFailure: uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name),
-			contract:        contract,
-			cluster:         name,
+	// Either cluster can linger after a rollback and block the name guard.
+	// Only an active cutover still needs the contract to answer its request.
+	if name == components.ClusterName(server) && cutOver(server) {
+		return nil, nil
+	}
+
+	failure := uncertainVersion("DatabaseServer %q does not own Cluster %q", server.Name, name)
+	if server.Status.InitialVersion != "" && name == components.ClusterName(server) {
+		failure = &conditions.PreCheckFailure{
+			Reason:  v1.ReasonClusterTaken,
+			Message: components.ClusterTakenMessage(name, metav1.GetControllerOf(cluster)),
 		}
 	}
 
-	return nil, nil
+	return nil, &foreignEndpoint{PreCheckFailure: failure, contract: contract, cluster: name}
 }
 
 // foreignEndpoint identifies an owned contract that points at another server's cluster.
