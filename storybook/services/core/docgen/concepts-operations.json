@@ -1,0 +1,173 @@
+{
+  "components": {
+    "concepts-operations": {
+      "id": "concepts-operations",
+      "path": "./src/components/concepts/operations.stories.tsx",
+      "name": "Operations",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Operations",
+        "exportName": "Operations",
+        "filePath": "src/components/concepts/operations.tsx",
+        "props": {
+          "start": {
+            "name": "start",
+            "required": true,
+            "type": {
+              "name": "enum",
+              "raw": "\"Backups\" | \"Blocked delete\" | \"Callbacks\" | \"Claim conflict\" | \"Clusters served\" | \"Contract\" | \"Delete cluster\" | \"Delete plane\" | \"Diagnostics\" | \"Edit plane\" | \"External recovery\" | \"Failed restore\" | \"Git pending\" | \"New cluster\" | \"New plane\" | \"No storage\" | \"Plane endpoints\" | \"Plane overview\" | \"Point in time\" | \"Rejected claim\" | \"Release change\" | \"Restore backup\" | \"Restore dump\" | \"Schedule\" | \"Shared server\" | \"Suspended cluster\" | \"Suspended plane\" | \"Unmanaged cluster\" | \"Unmanaged plane\" | \"Waiting claim\"",
+              "value": [
+                {
+                  "value": "\"Backups\""
+                },
+                {
+                  "value": "\"Blocked delete\""
+                },
+                {
+                  "value": "\"Callbacks\""
+                },
+                {
+                  "value": "\"Claim conflict\""
+                },
+                {
+                  "value": "\"Clusters served\""
+                },
+                {
+                  "value": "\"Contract\""
+                },
+                {
+                  "value": "\"Delete cluster\""
+                },
+                {
+                  "value": "\"Delete plane\""
+                },
+                {
+                  "value": "\"Diagnostics\""
+                },
+                {
+                  "value": "\"Edit plane\""
+                },
+                {
+                  "value": "\"External recovery\""
+                },
+                {
+                  "value": "\"Failed restore\""
+                },
+                {
+                  "value": "\"Git pending\""
+                },
+                {
+                  "value": "\"New cluster\""
+                },
+                {
+                  "value": "\"New plane\""
+                },
+                {
+                  "value": "\"No storage\""
+                },
+                {
+                  "value": "\"Plane endpoints\""
+                },
+                {
+                  "value": "\"Plane overview\""
+                },
+                {
+                  "value": "\"Point in time\""
+                },
+                {
+                  "value": "\"Rejected claim\""
+                },
+                {
+                  "value": "\"Release change\""
+                },
+                {
+                  "value": "\"Restore backup\""
+                },
+                {
+                  "value": "\"Restore dump\""
+                },
+                {
+                  "value": "\"Schedule\""
+                },
+                {
+                  "value": "\"Shared server\""
+                },
+                {
+                  "value": "\"Suspended cluster\""
+                },
+                {
+                  "value": "\"Suspended plane\""
+                },
+                {
+                  "value": "\"Unmanaged cluster\""
+                },
+                {
+                  "value": "\"Unmanaged plane\""
+                },
+                {
+                  "value": "\"Waiting claim\""
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/concepts/operations.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "start": {
+          "name": "start",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "\"Backups\" | \"Blocked delete\" | \"Callbacks\" | \"Claim conflict\" | \"Clusters served\" | \"Contract\" | \"Delete cluster\" | \"Delete plane\" | \"Diagnostics\" | \"Edit plane\" | \"External recovery\" | \"Failed restore\" | \"Git pending\" | \"New cluster\" | \"New plane\" | \"No storage\" | \"Plane endpoints\" | \"Plane overview\" | \"Point in time\" | \"Rejected claim\" | \"Release change\" | \"Restore backup\" | \"Restore dump\" | \"Schedule\" | \"Shared server\" | \"Suspended cluster\" | \"Suspended plane\" | \"Unmanaged cluster\" | \"Unmanaged plane\" | \"Waiting claim\"",
+            "name": "enum",
+            "value": [
+              "Backups",
+              "Blocked delete",
+              "Callbacks",
+              "Claim conflict",
+              "Clusters served",
+              "Contract",
+              "Delete cluster",
+              "Delete plane",
+              "Diagnostics",
+              "Edit plane",
+              "External recovery",
+              "Failed restore",
+              "Git pending",
+              "New cluster",
+              "New plane",
+              "No storage",
+              "Plane endpoints",
+              "Plane overview",
+              "Point in time",
+              "Rejected claim",
+              "Release change",
+              "Restore backup",
+              "Restore dump",
+              "Schedule",
+              "Shared server",
+              "Suspended cluster",
+              "Suspended plane",
+              "Unmanaged cluster",
+              "Unmanaged plane",
+              "Waiting claim"
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"Backups\" | \"Blocked delete\" | \"Callbacks\" | \"Claim conflict\" | \"Clusters served\" | \"Contract\" | \"Delete cluster\" | \"Delete plane\" | \"Diagnostics\" | \"Edit plane\" | \"External recovery\" | \"Failed restore\" | \"Git pending\" | \"New cluster\" | \"New plane\" | \"No storage\" | \"Plane endpoints\" | \"Plane overview\" | \"Point in time\" | \"Rejected claim\" | \"Release change\" | \"Restore backup\" | \"Restore dump\" | \"Schedule\" | \"Shared server\" | \"Suspended cluster\" | \"Suspended plane\" | \"Unmanaged cluster\" | \"Unmanaged plane\" | \"Waiting claim\""
+            }
+          }
+        }
+      }
+    }
+  }
+}
