@@ -1,1 +1,0 @@
-import{n}from"./rolldown-runtime-BFuRBzZv.js";function t(n){return`${n.kind}/${n.namespace??``}/${n.name}`}function e(n){let{namespace:t,name:e}=n.metadata;return{apiVersion:n.apiVersion,kind:n.kind,...t===void 0?{}:{namespace:t},name:e}}function r(){return(r=n((()=>{})))()}export{t as n,e as r,r as t};
