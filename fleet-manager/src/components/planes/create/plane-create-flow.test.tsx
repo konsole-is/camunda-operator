@@ -516,7 +516,7 @@ describe("PlaneCreateFlow", () => {
     ]);
   });
 
-  it("Create writes the class, size and local backup settings from the storage step", async () => {
+  function backupData(): PlaneCreateData {
     const withClass = (name: string, platformConfigRef: string) => {
       const env = environment(name, platformConfigRef);
       return {
@@ -535,7 +535,7 @@ describe("PlaneCreateFlow", () => {
         },
       };
     };
-    show({
+    return {
       ...data,
       environments: [
         withClass("production", "default-platform"),
@@ -586,7 +586,55 @@ describe("PlaneCreateFlow", () => {
           },
         },
       ],
-    } as unknown as PlaneCreateData);
+    } as unknown as PlaneCreateData;
+  }
+
+  it("blocks Create while the selected bucket is only in the watch cache", async () => {
+    const initial = backupData();
+    const { rerender } = show(initial);
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    await userEvent.selectOptions(
+      screen.getByLabelText("Backup storage"),
+      "archive",
+    );
+    await userEvent.type(screen.getByLabelText("Retention"), "7");
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+
+    const refresh = () =>
+      rerender(
+        <PlaneCreateFlow
+          initial={initial}
+          mode={fakeWriter.mode}
+          preview={previewPlaneCreate}
+          create={createPlane}
+        />,
+      );
+    watch.overdue = ["ObjectStorageConfig"];
+    refresh();
+    expect(create().disabled).toBe(true);
+    watch.overdue = [];
+    refresh();
+    expect(create().disabled).toBe(false);
+  });
+
+  it("can omit backups while the bucket watch is overdue", async () => {
+    watch.overdue = ["ObjectStorageConfig"];
+    show(backupData());
+    await toStorage();
+    await userEvent.click(
+      screen.getByRole("radio", { name: /cloudnative-pg/ }),
+    );
+    expect(screen.queryByRole("option", { name: "archive" })).toBeNull();
+    await userEvent.click(next());
+    await waitFor(() => expect(create().disabled).toBe(false));
+  });
+
+  it("Create writes the class, size and local backup settings from the storage step", async () => {
+    show(backupData());
     await toStorage();
     await userEvent.click(
       screen.getByRole("radio", { name: /cloudnative-pg/ }),

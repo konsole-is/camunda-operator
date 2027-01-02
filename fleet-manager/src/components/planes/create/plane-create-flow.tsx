@@ -382,6 +382,9 @@ export function PlaneCreateFlow({
     {},
     initial.objectStorageConfigs,
   );
+  const [bucketsFresh] = useWatchesFresh([
+    { kind: "ObjectStorageConfig", opts: {} },
+  ]);
   const planes = usePlanes(initial.planes);
   const managementClusters = useResources(
     "CamundaManagementCluster",
@@ -432,7 +435,7 @@ export function PlaneCreateFlow({
       DatabaseServerClass: modelsOf<DatabaseServerClass>(classes.items),
       DatabaseConfig: modelsOf<DatabaseConfig>(databaseConfigs.items),
       ObjectStorageConfig: modelsOf<ObjectStorageConfig>(
-        buckets.error ? [] : buckets.items,
+        bucketsFresh && !buckets.error ? buckets.items : [],
       ),
     },
     planes: planes.planes,

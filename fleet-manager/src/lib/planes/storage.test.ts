@@ -944,7 +944,7 @@ describe("storageErrors and a live choice that is gone", () => {
     storageErrors(d, c, {}, planeSectionViews(d, c, objects), objects);
   const keycloakOnly = { mode: "keycloak" as const };
 
-  it("checks a resolved backup bucket only in the plane namespace", () => {
+  it("checks a resolved backup bucket only in the plane namespace without revealing its name", () => {
     const c = live({
       databaseServerClasses: ["large"],
       parameters: {
@@ -977,7 +977,7 @@ describe("storageErrors and a live choice that is gone", () => {
     expect(errorsOf(d, c, objects("platform"))).toEqual([]);
     for (const inventory of [objects(), objects("other")]) {
       expect(errorsOf(d, c, inventory)).toEqual([
-        "Pick another ObjectStorageConfig for Backup storage. archive is not in platform.",
+        "Backup storage is unavailable in platform. Choose another bucket or ask your admin.",
       ]);
     }
   });
@@ -1027,7 +1027,7 @@ describe("storageErrors and a live choice that is gone", () => {
     expect(
       errorsOf(draft(), locked, { ...objects, ObjectStorageConfig: [] }),
     ).toEqual([
-      "The ObjectStorageConfig archive that the policy gives Backup storage is not in platform. Ask your admin to change the policy of the Environment.",
+      "Backup storage is unavailable in platform. Ask your admin to check the Environment.",
     ]);
     const withDays = draft({
       storage: {
