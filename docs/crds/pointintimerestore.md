@@ -41,7 +41,23 @@ graph LR
 | `external` (default) | You, before you create the restore. | Suspend the cluster, so that it writes nothing more to the database. Roll the database back to the point. Then create the restore. |
 | `operator` | The producer of the contract, for example a [DatabaseServer](databaseserver.md), when the restore asks. | Nothing. Create the restore. |
 
-With `external`, the database must hold the state of `spec.timestamp` when you create the restore. On a self-hosted server, use the point-in-time recovery of PostgreSQL. On a managed service, use the point-in-time restore of the provider. If the provider creates a new instance, for example Amazon RDS, update `host` on the `DatabaseServerConfig` before you create the restore.
+With `external`, the database must hold the state of `spec.timestamp` when you create the restore. On a self-hosted server, use the point-in-time recovery of PostgreSQL. On a managed service, use the point-in-time restore of the provider. If the provider creates a new instance, update the `DatabaseServerConfig` before you create the restore.
+
+Use the new host name. If the CA changes, first save its [public certificates](databaseserverconfig.md#server-ca) in a new Secret in the same namespace. Change `host` and `caSecretRef` together.
+
+```yaml
+apiVersion: core.camunda.io/v1
+kind: DatabaseServerConfig
+metadata:
+  name: my-db-server
+  namespace: my-cluster-ns
+spec:
+  host: restored.postgres.example.com
+  caSecretRef:
+    name: my-db-restored-ca
+    key: ca.crt
+  # ... the rest of your server configuration
+```
 
 With `operator`, the restore writes the request in `spec.recovery` of the contract and waits in `RestoringDatabase` until `spec.pitr.lastRecovery` answers it. The request carries the UID of the restore, so an answer to an earlier restore never counts for this one. A rollback usually moves the endpoint on the contract. The restore continues when the contract reports `Ready` for the new endpoint, and the cluster holds that endpoint. The answer ends the restore when it is not a success:
 

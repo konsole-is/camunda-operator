@@ -406,6 +406,8 @@ When the settings of the class turn on monitoring, each server gets a `PodMonito
 
 `spec.suspend: true` stops the instances and keeps their volumes. `ClusterReady` reports `Suspending`, then `Suspended`. A missing archive alone leaves `Ready` at `True` with reason `Suspended`. If the server loses trust in the published CA, `Ready` and `ContractReady` turn `False`.
 
+Once you repair the certificates, the operator restores the CA reference even if the archive is still missing. `ContractReady` returns to `Healthy` and `Ready` to `Suspended`. The instances stay stopped.
+
 The base backup schedule stops with the server. The write-ahead log of the last moments before the stop still reaches the bucket.
 
 The published contract stays, but the server does not answer. Suspend a server only after every cluster that uses it is suspended.

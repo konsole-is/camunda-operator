@@ -29,6 +29,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	v1 "github.com/konsole-is/camunda-operator/api/v1"
@@ -53,7 +54,12 @@ func (r *Reconciler) clusterForApply(
 		return derivedCluster{}, err
 	}
 	resolved.contract, resolved.contractTaken = contract, taken
+	return r.clusterWithCA(ctx, server, resolved)
+}
 
+func (r *Reconciler) clusterWithCA(
+	ctx context.Context, server *components.Server, resolved *resolvedSpec,
+) (derivedCluster, error) {
 	source, err := r.readDerivedCluster(ctx, server)
 	if err != nil || source.taken != "" || resolved.contractTaken != "" {
 		return source, err
@@ -105,17 +111,25 @@ func preserveTransitionTime(server, read *components.Server, conditionType strin
 	}
 }
 
+type heldCheck struct {
+	report    bool
+	suspended bool
+}
+
 // checkHeldCA withdraws trust even when a failed precheck stops normal publication.
 func (r *Reconciler) checkHeldCA(
 	ctx context.Context,
 	server *components.Server,
 	name string,
-	report bool,
+	check heldCheck,
 ) error {
 	values := components.Resolved{DatabaseServerConfig: name}
 	published, _, err := r.publishedContract(ctx, server, values)
 	if err != nil || published == nil {
 		return err
+	}
+	if check.suspended && published.DeletionTimestamp.IsZero() && matchesEndpoint(server, published.Spec) {
+		return r.reconcileSuspendedCA(ctx, server, published, check.report)
 	}
 	// The withdrawal can succeed while the status write loses a conflict.
 	if published.Spec.CASecretRef == nil &&
@@ -128,7 +142,7 @@ func (r *Reconciler) checkHeldCA(
 		return err
 	}
 
-	if report {
+	if check.report {
 		stageCAFailure(server, failure)
 		if !meta.IsStatusConditionFalse(server.Status.Conditions, v1.ConditionReady) {
 			stageReadyFailure(server, failure)
@@ -138,14 +152,91 @@ func (r *Reconciler) checkHeldCA(
 	if published.Spec.CASecretRef == nil {
 		return nil
 	}
-	return r.withdrawCA(ctx, published)
+	return r.applyCAReference(ctx, published, nil)
+}
+
+func matchesEndpoint(server *components.Server, spec v1.DatabaseServerConfigSpec) bool {
+	ref := spec.AdminCredentialsSecretRef
+	return spec.Engine == v1.DatabaseEnginePostgres && spec.Host == components.ReadWriteHost(server) &&
+		spec.Port == components.PostgresPort &&
+		ref.Name == components.SuperuserSecretName(server) && ref.UsernameKey == components.SuperuserUsernameKey &&
+		ref.PasswordKey == components.SuperuserPasswordKey
+}
+
+// An unavailable archive holds the other components in place, including the recovery settings.
+func (r *Reconciler) reconcileSuspendedCA(
+	ctx context.Context, server *components.Server, published *v1.DatabaseServerConfig, report bool,
+) error {
+	resolved := resolvedSpec{contract: published}
+	source, err := r.clusterWithCA(ctx, server, &resolved)
+	if err != nil {
+		return err
+	}
+	if source.taken != "" {
+		resolved.caFailure = &conditions.PreCheckFailure{Reason: v1.ReasonInvalidReference, Message: source.taken}
+	}
+	if !ptr.Equal(published.Spec.CASecretRef, resolved.ca) {
+		if err := r.applyCAReference(ctx, published, resolved.ca); err != nil {
+			if resolved.caFailure == nil {
+				resolved.caFailure = &conditions.PreCheckFailure{
+					Reason:  v1.ReasonInvalidReference,
+					Message: "Could not update the CA reference on DatabaseServerConfig " + published.Name,
+				}
+			}
+			if resolved.ca != nil && published.Spec.CASecretRef != nil {
+				err = errors.Join(err, r.applyCAReference(ctx, published, nil))
+			}
+			resolved.caError = errors.Join(resolved.caError, err)
+		}
+	}
+	if report {
+		stageSuspendedCA(server, resolved.caFailure)
+	}
+	return resolved.caError
+}
+
+func stageSuspendedCA(server *components.Server, failure *conditions.PreCheckFailure) {
+	contract := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionContractReady)
+	ready := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionReady)
+	// Preserve a failure that the contract did not cause.
+	restore := contract != nil && ready != nil && ready.Status == metav1.ConditionFalse &&
+		ready.Reason == contract.Reason && ready.Message == contract.Message
+	if failure != nil {
+		if restore || ready == nil || ready.Status != metav1.ConditionFalse {
+			stageReadyFailure(server, failure)
+		}
+		stageCAFailure(server, failure)
+		return
+	}
+	if contract == nil || contract.Status != metav1.ConditionFalse {
+		return
+	}
+	switch contract.Reason {
+	case v1.ReasonMissingSecret, v1.ReasonInvalidReference, v1.ReasonCNPGNotInstalled, string(component.GuardBlocked):
+	default:
+		return
+	}
+	meta.SetStatusCondition(&server.Status.Conditions, metav1.Condition{
+		Type: v1.ConditionContractReady, Status: metav1.ConditionTrue, Reason: string(component.Healthy),
+		Message: "The contract is published", ObservedGeneration: server.Generation,
+	})
+	if restore {
+		cluster := meta.FindStatusCondition(server.Status.Conditions, v1.ConditionClusterReady)
+		conditions.Stage(server, conditions.Ready(cluster.Status, cluster.Reason, cluster.Message, server.Generation))
+	}
 }
 
 // Omitting the field from an apply leaves it in place when another manager also owns it.
-// Apply an explicit null to the exact contract whose ownership we checked.
-func (r *Reconciler) withdrawCA(ctx context.Context, published *v1.DatabaseServerConfig) error {
+// An explicit null withdraws it on the exact contract whose ownership we checked.
+func (r *Reconciler) applyCAReference(
+	ctx context.Context, published *v1.DatabaseServerConfig, ref *v1.LocalSecretKeyRef,
+) error {
+	var value any
+	if ref != nil {
+		value = map[string]any{"name": ref.Name, "key": ref.Key}
+	}
 	patch := &unstructured.Unstructured{Object: map[string]any{
-		"spec": map[string]any{"caSecretRef": nil},
+		"spec": map[string]any{"caSecretRef": value},
 	}}
 	patch.SetGroupVersionKind(v1.GroupVersion.WithKind(published.GetKind()))
 	patch.SetNamespace(published.Namespace)
@@ -159,7 +250,7 @@ func (r *Reconciler) withdrawCA(ctx context.Context, published *v1.DatabaseServe
 		client.ForceOwnership,
 	); err != nil {
 		return fmt.Errorf(
-			"withdrawing the CA from DatabaseServerConfig %s: %w",
+			"updating the CA on DatabaseServerConfig %s: %w",
 			client.ObjectKeyFromObject(published),
 			err,
 		)

@@ -115,7 +115,7 @@ CAUTION: Choose a point at least one period of `spec.backup.primaryStorage.sched
 1. With `external`, select **Suspend the cluster** in **Basics** on the **Claim** tab. See [Change the claim in the Claim tab](change-a-cluster.md#change-the-claim-in-the-claim-tab). A cluster that runs writes to the database after the rollback.
 2. Select **Restore to a point in time**.
 3. Enter the time in **Time (UTC)**. The field refuses a time outside the restore window.
-4. With `external`, roll the database server back to that time. Roll back only a server that holds no other database. A rollback also undoes a database that no `Database` resource describes. If the provider creates a new instance for the rollback, set `host` on the `DatabaseServerConfig` to that instance. Amazon RDS is one such provider.
+4. With `external`, roll the database server back to that time. Roll back only a server that holds no other database. A rollback also undoes a database that no `Database` resource describes. If the provider creates a new instance, [update the DatabaseServerConfig](../crds/pointintimerestore.md#who-rolls-the-database-back) before you confirm. If its CA differs, save the public CA certificates in a new Secret in the same namespace. Change `host` and `caSecretRef` together.
 5. Read the confirm. The restore loses everything that the cluster wrote after that time.
 6. With `external`, select **I rolled the database server back to this time**.
 7. Type the name of the cluster, and select **Restore**.

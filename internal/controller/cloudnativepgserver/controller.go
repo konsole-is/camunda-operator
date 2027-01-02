@@ -283,9 +283,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	// Every exit stages ParametersReady, the early ones as not checked.
 	var parameters parametersStage
 	var published string
+	var suspended bool
 	defer func() {
 		// A failure before publication can still leave clients using an obsolete CA.
-		if retainedErr := r.reconcileRetainedContracts(ctx, server, published); retainedErr != nil {
+		if retainedErr := r.reconcileRetainedContracts(ctx, server, published, suspended); retainedErr != nil {
 			result, err = ctrl.Result{}, errors.Join(err, retainedErr)
 		}
 		preserveTransitionTime(server, read, v1.ConditionReady)
@@ -360,7 +361,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	}
 
 	if resolved.holdForSuspension {
-		return ctrl.Result{}, nil
+		suspended = true
+		return ctrl.Result{RequeueAfter: r.RetryInterval}, nil
 	}
 
 	// The move is decided before the components build, and a reconcile that

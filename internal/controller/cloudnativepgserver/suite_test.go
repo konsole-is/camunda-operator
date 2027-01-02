@@ -32,6 +32,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	ctrl "sigs.k8s.io/controller-runtime"
@@ -437,19 +438,32 @@ type backupListCounter struct {
 	// failStatusPatch makes the next status patch fail, when a spec set it.
 	failStatusPatch bool
 	fullNamespace   string
+	refuseCAIn      string
 	afterWithdrawal func()
 }
 
-// Apply lets a spec cause a status conflict after the CA reference is gone.
+// Apply lets a spec refuse a new CA reference or cause a status conflict after withdrawal.
 func (c *backupListCounter) Apply(
 	ctx context.Context,
 	obj runtime.ApplyConfiguration,
 	opts ...client.ApplyOption,
 ) error {
+	if new(client.ApplyOptions).ApplyOptions(opts).FieldManager != string(caManager) {
+		return c.Client.Apply(ctx, obj, opts...)
+	}
+	patch := obj.(runtime.Unstructured).UnstructuredContent()
+	ns, _, _ := unstructured.NestedString(patch, "metadata", "namespace")
+	_, setting, _ := unstructured.NestedString(patch, "spec", "caSecretRef", "name")
+	c.mu.Lock()
+	refuse := setting && ns == c.refuseCAIn
+	c.mu.Unlock()
+	if refuse {
+		return errors.New("the spec refuses the new CA reference")
+	}
 	if err := c.Client.Apply(ctx, obj, opts...); err != nil {
 		return err
 	}
-	if new(client.ApplyOptions).ApplyOptions(opts).FieldManager == string(caManager) {
+	if !setting {
 		c.mu.Lock()
 		hook := c.afterWithdrawal
 		c.afterWithdrawal = nil
@@ -459,6 +473,12 @@ func (c *backupListCounter) Apply(
 		}
 	}
 	return nil
+}
+
+func (c *backupListCounter) refuseCA(namespace string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.refuseCAIn = namespace
 }
 
 func (c *backupListCounter) onWithdrawal(hook func()) {

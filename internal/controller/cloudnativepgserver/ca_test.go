@@ -355,32 +355,74 @@ var _ = Describe("PostgreSQL server CA", func() {
 		}, Entry("does not recreate a deleted contract", false), Entry("leaves an external replacement alone", true),
 	)
 
-	It("reports trust loss while suspension holds the archive", func() {
-		bucket := archiveBucket()
-		server := serverInBucketNamespace(bucket, &components.Archive{
-			ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
-		})
-		source := writeCertificates(server, server.Name)
-		writeCredentials(server)
-		makeClusterHealthy(server, "7000000000000000001")
-		expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
-		suspend(server)
-		hibernate(server)
-		expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
-		Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
-		By("renaming the contract while the missing bucket blocks publication")
-		renameContract(server, "new-contract")
+	DescribeTable(
+		"repairs trust while suspension holds the archive", func(rename bool) {
+			bucket := archiveBucket()
+			server := serverInBucketNamespace(bucket, &components.Archive{
+				ObjectStorageRef: bucket.Name, RetentionPeriodDays: 30,
+			})
+			source := writeCertificates(server, server.Name)
+			writeCredentials(server)
+			makeClusterHealthy(server, "7000000000000000001")
+			expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+			suspend(server)
+			hibernate(server)
+			expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+			Expect(k8sClient.Delete(ctx, bucket)).To(Succeed())
+			original := publishedContract(Default, server).Spec
+			if rename {
+				By("renaming the contract while the missing bucket blocks publication")
+				renameContract(server, "new-contract")
+			}
 
-		By("losing the status write after the controller clears the reference")
-		touched := make(chan error, 1)
-		backupLists.onWithdrawal(func() { touched <- touchServer(server) })
-		DeferCleanup(func() { backupLists.onWithdrawal(nil) })
-		Expect(k8sClient.Delete(ctx, source)).To(Succeed())
-		Eventually(touched, timeout, interval).Should(Receive(Succeed()))
-		expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
-		Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
-		Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
-	})
+			By("losing the status write after the controller clears the reference")
+			touched := make(chan error, 1)
+			backupLists.onWithdrawal(func() { touched <- touchServer(server) })
+			DeferCleanup(func() { backupLists.onWithdrawal(nil) })
+			Expect(k8sClient.Delete(ctx, source)).To(Succeed())
+			Eventually(touched, timeout, interval).Should(Receive(Succeed()))
+			expectConditionReason(server, v1.ConditionContractReady, metav1.ConditionFalse, v1.ReasonMissingSecret)
+			Expect(publishedContract(Default, server).Spec.CASecretRef).To(BeNil())
+			Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+
+			By("repairing trust before the archive returns")
+			source.ObjectMeta = metav1.ObjectMeta{Name: source.Name, Namespace: server.Namespace}
+			Expect(k8sClient.Create(ctx, source)).To(Succeed())
+			Eventually(func(g Gomega) {
+				g.Expect(publishedContract(g, server).Spec).To(Equal(original))
+			}, timeout, interval).Should(Succeed())
+			expectCondition(server, v1.ConditionContractReady, metav1.ConditionTrue)
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+
+			By("rotating the CA while the instances remain stopped")
+			chain, _, err := cert.GenerateSelfSignedCertKey(components.ReadWriteHost(providerState(server)), nil, nil)
+			Expect(err).NotTo(HaveOccurred())
+			_, next := pem.Decode(chain)
+			source.Data["ca.crt"] = append(source.Data["ca.crt"], next...)
+			if rename {
+				backupLists.refuseCA(server.Namespace)
+				DeferCleanup(backupLists.refuseCA, "")
+			}
+			Expect(k8sClient.Update(ctx, source)).To(Succeed())
+			if rename {
+				By("withdrawing the obsolete CA when the contract rejects the new one")
+				Eventually(func(g Gomega) {
+					g.Expect(publishedContract(g, server).Spec.CASecretRef).To(BeNil())
+					g.Expect(conditionOf(server, v1.ConditionReady).Status).To(Equal(metav1.ConditionFalse))
+				}, timeout, interval).Should(Succeed())
+				backupLists.refuseCA("")
+			}
+			Eventually(func(g Gomega) {
+				current := publishedContract(g, server)
+				g.Expect(publicCA(g, server, current).Data).
+					To(Equal(map[string][]byte{"ca.crt": source.Data["ca.crt"]}))
+				current.Spec.CASecretRef = original.CASecretRef
+				g.Expect(current.Spec).To(Equal(original))
+			}, timeout, interval).Should(Succeed())
+			expectConditionReason(server, v1.ConditionClusterReady, metav1.ConditionTrue, string(component.Suspended))
+			expectConditionReason(server, v1.ConditionReady, metav1.ConditionTrue, string(component.Suspended))
+		}, Entry("on the current contract", false), Entry("during a rename", true),
+	)
 
 	It("withdraws the CA while missing archive credentials block publication", func() {
 		bucket := archiveBucket()
