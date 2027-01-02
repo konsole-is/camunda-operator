@@ -4,26 +4,26 @@
     "8.10": {
       "camunda": {
         "repository": "camunda/camunda",
-        "version": "8.10.13"
+        "version": "8.10.15"
       },
       "connectors": {
         "repository": "camunda/connectors-bundle",
-        "version": "8.10.11"
+        "version": "8.10.12"
       },
       "elasticsearch": {
         "version": "9.4.10"
       },
       "hub-restapi": {
         "repository": "camunda/hub",
-        "version": "8.10.9"
+        "version": "8.10.10"
       },
       "hub-websockets": {
         "repository": "camunda/hub-websockets",
-        "version": "8.10.9"
+        "version": "8.10.10"
       },
       "identity": {
         "repository": "camunda/identity",
-        "version": "8.10.7"
+        "version": "8.10.9"
       },
       "keycloak": {
         "repository": "camunda/keycloak",
@@ -32,7 +32,7 @@
       },
       "optimize": {
         "repository": "camunda/optimize",
-        "version": "8.10.13"
+        "version": "8.10.15"
       },
       "postgres": {
         "version": "17"
@@ -41,11 +41,11 @@
     "8.9": {
       "camunda": {
         "repository": "camunda/camunda",
-        "version": "8.9.30"
+        "version": "8.9.32"
       },
       "connectors": {
         "repository": "camunda/connectors-bundle",
-        "version": "8.9.22"
+        "version": "8.9.25"
       },
       "console": {
         "repository": "camunda/console",
@@ -56,7 +56,7 @@
       },
       "identity": {
         "repository": "camunda/identity",
-        "version": "8.9.16"
+        "version": "8.9.18"
       },
       "keycloak": {
         "repository": "camunda/keycloak",
@@ -65,18 +65,18 @@
       },
       "optimize": {
         "repository": "camunda/optimize",
-        "version": "8.9.30"
+        "version": "8.9.32"
       },
       "postgres": {
         "version": "17"
       },
       "web-modeler-restapi": {
         "repository": "camunda/web-modeler-restapi",
-        "version": "8.9.16"
+        "version": "8.9.19"
       },
       "web-modeler-websockets": {
         "repository": "camunda/web-modeler-websockets",
-        "version": "8.9.16"
+        "version": "8.9.19"
       }
     }
   }
