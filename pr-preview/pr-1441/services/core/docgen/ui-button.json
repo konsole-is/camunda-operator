@@ -1,0 +1,204 @@
+{
+  "components": {
+    "ui-button": {
+      "id": "ui-button",
+      "path": "./src/components/ui/button.stories.tsx",
+      "name": "Button",
+      "description": "Button is a button with the theme of the app. It does not submit a form\nunless type is \"submit\".",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "Button",
+        "exportName": "Button",
+        "filePath": "src/components/ui/button.tsx",
+        "props": {
+          "variant": {
+            "name": "variant",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null",
+              "value": [
+                {
+                  "value": "\"default\""
+                },
+                {
+                  "value": "\"destructive\""
+                },
+                {
+                  "value": "\"ghost\""
+                },
+                {
+                  "value": "\"link\""
+                },
+                {
+                  "value": "\"outline\""
+                },
+                {
+                  "value": "\"secondary\""
+                },
+                {
+                  "value": "null"
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"default\""
+            }
+          },
+          "size": {
+            "name": "size",
+            "required": false,
+            "type": {
+              "name": "enum",
+              "raw": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null",
+              "value": [
+                {
+                  "value": "\"default\""
+                },
+                {
+                  "value": "\"icon\""
+                },
+                {
+                  "value": "\"icon-lg\""
+                },
+                {
+                  "value": "\"icon-sm\""
+                },
+                {
+                  "value": "\"icon-xs\""
+                },
+                {
+                  "value": "\"lg\""
+                },
+                {
+                  "value": "\"sm\""
+                },
+                {
+                  "value": "\"xs\""
+                },
+                {
+                  "value": "null"
+                }
+              ]
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"default\""
+            }
+          },
+          "asChild": {
+            "name": "asChild",
+            "required": false,
+            "type": {
+              "name": "boolean"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "false"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/ui/button.tsx"
+              }
+            ]
+          }
+        },
+        "hiddenProps": [
+          {
+            "fileName": "node_modules/.pnpm/@types+react@19.3.4/node_modules/@types/react/index.d.ts",
+            "types": [
+              "DOMAttributes",
+              "HTMLAttributes",
+              "AriaAttributes",
+              "ButtonHTMLAttributes",
+              "Attributes",
+              "RefAttributes"
+            ],
+            "count": 290
+          },
+          {
+            "fileName": "node_modules/.pnpm/next@16.4.6_@babel+core@7.29.7_supports-color@7.2.0__@playwright+test@1.66.1_@types+nod_c06fb36bfd1e9dc5938a79e68ee7002c/node_modules/next/dist/compiled/@vercel/og/types.d.ts",
+            "types": [
+              "HTMLAttributes"
+            ],
+            "count": 1
+          }
+        ]
+      },
+      "argTypes": {
+        "variant": {
+          "name": "variant",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null",
+            "name": "enum",
+            "value": [
+              "default",
+              "destructive",
+              "ghost",
+              "link",
+              "outline",
+              "secondary",
+              null
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"default\" | \"destructive\" | \"ghost\" | \"link\" | \"outline\" | \"secondary\" | null"
+            },
+            "defaultValue": {
+              "summary": "\"default\""
+            }
+          }
+        },
+        "size": {
+          "name": "size",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null",
+            "name": "enum",
+            "value": [
+              "default",
+              "icon",
+              "icon-lg",
+              "icon-sm",
+              "icon-xs",
+              "lg",
+              "sm",
+              "xs",
+              null
+            ]
+          },
+          "table": {
+            "type": {
+              "summary": "\"default\" | \"icon\" | \"icon-lg\" | \"icon-sm\" | \"icon-xs\" | \"lg\" | \"sm\" | \"xs\" | null"
+            },
+            "defaultValue": {
+              "summary": "\"default\""
+            }
+          }
+        },
+        "asChild": {
+          "name": "asChild",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "boolean"
+          },
+          "table": {
+            "type": {
+              "summary": "boolean"
+            },
+            "defaultValue": {
+              "summary": "false"
+            }
+          }
+        }
+      }
+    }
+  }
+}

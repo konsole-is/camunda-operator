@@ -1,0 +1,158 @@
+{
+  "components": {
+    "fleet-conditionstable": {
+      "id": "fleet-conditionstable",
+      "path": "./src/components/fleet/conditions-table.stories.tsx",
+      "name": "ConditionsTable",
+      "description": "ConditionsTable lists conditions with their type, status, reason, message,\nand the time since their last change. The conditions without a group come first, then each group under\nits label, in the order given. now is the time that the ages count to.",
+      "jsDocTags": {},
+      "reactComponentMeta": {
+        "displayName": "ConditionsTable",
+        "exportName": "ConditionsTable",
+        "filePath": "src/components/fleet/conditions-table.tsx",
+        "props": {
+          "conditions": {
+            "name": "conditions",
+            "required": true,
+            "type": {
+              "name": "ConditionRow[]",
+              "element": {
+                "name": "ConditionRow"
+              }
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/conditions-table.tsx"
+              }
+            ]
+          },
+          "groups": {
+            "name": "groups",
+            "required": false,
+            "type": {
+              "name": "{ label: string; conditions: ConditionRow[]; }[]",
+              "element": {
+                "name": "{ label: string; conditions: ConditionRow[]; }"
+              }
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "[]"
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/conditions-table.tsx"
+              }
+            ]
+          },
+          "now": {
+            "name": "now",
+            "required": true,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": null,
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/conditions-table.tsx"
+              }
+            ]
+          },
+          "label": {
+            "name": "label",
+            "required": false,
+            "type": {
+              "name": "string"
+            },
+            "description": "",
+            "defaultValue": {
+              "value": "\"Conditions\""
+            },
+            "declarations": [
+              {
+                "name": "TypeLiteral",
+                "fileName": "src/components/fleet/conditions-table.tsx"
+              }
+            ]
+          }
+        }
+      },
+      "argTypes": {
+        "conditions": {
+          "name": "conditions",
+          "description": "",
+          "type": {
+            "required": true,
+            "raw": "ConditionRow[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "ConditionRow"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "ConditionRow[]"
+            }
+          }
+        },
+        "groups": {
+          "name": "groups",
+          "description": "",
+          "type": {
+            "required": false,
+            "raw": "{ label: string; conditions: ConditionRow[]; }[]",
+            "name": "array",
+            "value": {
+              "name": "other",
+              "value": "{ label: string; conditions: ConditionRow[]; }"
+            }
+          },
+          "table": {
+            "type": {
+              "summary": "{ label: string; conditions: ConditionRow[]; }[]"
+            },
+            "defaultValue": {
+              "summary": "[]"
+            }
+          }
+        },
+        "now": {
+          "name": "now",
+          "description": "",
+          "type": {
+            "required": true,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            }
+          }
+        },
+        "label": {
+          "name": "label",
+          "description": "",
+          "type": {
+            "required": false,
+            "name": "string"
+          },
+          "table": {
+            "type": {
+              "summary": "string"
+            },
+            "defaultValue": {
+              "summary": "\"Conditions\""
+            }
+          }
+        }
+      }
+    }
+  }
+}
